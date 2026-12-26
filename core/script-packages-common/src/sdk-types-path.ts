@@ -35,8 +35,6 @@ export const SdkTypesResponseSchema = z.object({
   ),
 });
 
-export type SdkTypesResponse = z.infer<typeof SdkTypesResponseSchema>;
-
 /**
  * Build the plugin-relative request path for a release version. Pure; used by
  * the frontend resolver. The version is percent-encoded so any unusual
@@ -54,7 +52,7 @@ export function buildSdkTypesPath({
  * Parse a request pathname's trailing `:releaseVersion` segment back into the
  * decoded version. Pure; used by the backend handler. Returns undefined when
  * the path doesn't match (missing, empty, or contains further path segments -
- * a defence against traversal).
+ * a defense against traversal).
  *
  * `pathnameAfterPrefix` is the portion AFTER `SDK_TYPES_PATH_PREFIX` (e.g.
  * `/<version>`), with or without a leading slash.

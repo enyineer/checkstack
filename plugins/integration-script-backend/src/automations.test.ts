@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the two script-plugin automation actions.
+ * Behavior tests for the two script-plugin automation actions.
  *
  *   - `run_shell` is exercised against a fake `ShellScriptRunner`.
  *   - `run_script` is exercised against a fake `EsmScriptRunner`.
@@ -9,23 +9,15 @@
  * Template expansion happens upstream in the dispatch engine — by the
  * time `execute` runs, `config.script` is already the rendered source.
  */
+import { type EsmScriptRunner, type EsmScriptRunOptions, type EsmScriptRunResult, type ShellScriptRunner, type ShellScriptRunOptions, type ShellScriptRunResult } from "@checkstack/backend-api/sandbox";
 import { describe, it, expect, mock } from "bun:test";
-import type {
-  EsmScriptRunner,
-  EsmScriptRunOptions,
-  EsmScriptRunResult,
-  Logger,
-  RpcClient,
-  ShellScriptRunner,
-  ShellScriptRunOptions,
-  ShellScriptRunResult,
-} from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
+import { SYSTEM_ACTOR, toJsonSchema } from "@checkstack/common";
 
 import {
   createSecretResolverService,
-  secretResolverRef,
   type SecretStore,
 } from "@checkstack/secrets-backend";
 import {
@@ -59,8 +51,8 @@ function makeGetService(secrets: Record<string, string>) {
   };
   const resolver = createSecretResolverService({ secretStore: store });
   return <T,>(ref: ServiceRef<T>): Promise<T> => {
-    if (ref.id === secretResolverRef.id) {
-      return Promise.resolve(resolver as unknown as T);
+    if (ref.id === coreServices.secrets.id) {
+      return Promise.resolve({ resolver } as unknown as T);
     }
     throw new Error(`Unexpected service: ${ref.id}`);
   };
@@ -86,7 +78,7 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 // ─── Shell action ──────────────────────────────────────────────────────────
@@ -110,7 +102,7 @@ const shellBaseConfig = {
 
 describe("shellResultArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = shellResultArtifactType.schema.safeParse({
+    const ok = shellResultArtifactType.schema.safeValidate({
       exitCode: 0,
       stdout: "hi",
       stderr: "",
@@ -120,7 +112,7 @@ describe("shellResultArtifactType", () => {
   });
 
   it("rejects a negative durationMs", () => {
-    const bad = shellResultArtifactType.schema.safeParse({
+    const bad = shellResultArtifactType.schema.safeValidate({
       exitCode: 0,
       stdout: "",
       stderr: "",
@@ -145,8 +137,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("hello world");
     const artifact = result.artifact as ShellResultArtifact;
     expect(artifact.exitCode).toBe(0);
@@ -224,8 +216,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/exited with code 2/);
     expect(result.error).toMatch(/boom/);
     const artifact = result.artifact as ShellResultArtifact;
@@ -246,8 +238,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/useful stdout error/);
   });
 
@@ -265,11 +257,11 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toBeDefined();
     expect(result.error).toMatch(/exited with code 1/);
-    expect(result.error!.length).toBeLessThanOrEqual(
+    expect(String(result.error).length).toBeLessThanOrEqual(
       "Shell script exited with code 1: ".length + 500,
     );
   });
@@ -287,8 +279,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/timed out/i);
     const artifact = result.artifact as ShellResultArtifact;
     expect(artifact.timedOut).toBe(true);
@@ -303,8 +295,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Execution error/);
     expect(result.error).toMatch(/spawn failed/);
     expect(result.artifact).toBeUndefined();
@@ -323,8 +315,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBeUndefined();
   });
 
@@ -342,8 +334,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe(long.slice(0, 100));
   });
 });
@@ -369,7 +361,7 @@ const scriptBaseConfig = {
 
 describe("scriptResultArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = scriptResultArtifactType.schema.safeParse({
+    const ok = scriptResultArtifactType.schema.safeValidate({
       result: { id: "x" },
       stdout: "",
       stderr: "",
@@ -379,7 +371,7 @@ describe("scriptResultArtifactType", () => {
   });
 
   it("rejects a negative durationMs", () => {
-    const bad = scriptResultArtifactType.schema.safeParse({
+    const bad = scriptResultArtifactType.schema.safeValidate({
       stdout: "",
       stderr: "",
       durationMs: -1,
@@ -403,8 +395,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("ext-42");
     const artifact = result.artifact as ScriptResultArtifact;
     expect(artifact.result).toEqual({ id: "ext-42", extra: "info" });
@@ -456,27 +448,9 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("17");
-  });
-
-  it("accepts externalId as an alternative to id", async () => {
-    const runner = makeEsmRunner({
-      result: { externalId: "alt-1" },
-      stdout: "",
-      stderr: "",
-      timedOut: false,
-    });
-    const action = createScriptRunAction({ runner });
-    const result = await action.execute({
-      ...ctxBase,
-      consumedArtifacts: {},
-      config: scriptBaseConfig,
-    });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.externalId).toBe("alt-1");
   });
 
   it("omits externalId when the script does not return one", async () => {
@@ -492,8 +466,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBeUndefined();
   });
 
@@ -534,8 +508,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Script error/);
     expect(result.error).toMatch(/TypeError/);
     const artifact = result.artifact as ScriptResultArtifact;
@@ -555,8 +529,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/timed out/i);
     const artifact = result.artifact as ScriptResultArtifact;
     expect(artifact.timedOut).toBe(true);
@@ -570,8 +544,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Execution error/);
     expect(result.error).toMatch(/subprocess crashed/);
     expect(result.artifact).toBeUndefined();
@@ -596,8 +570,8 @@ describe("script-action secret env injection + masking (leak guard)", () => {
         secretEnv: { API_TOKEN: "${{ secrets.jira_token }}" },
       },
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     // Only the declared secret was injected into the runner env.
     expect(runner.runMock).toHaveBeenCalledTimes(1);
     const runArgs = runner.runMock.mock.calls[0][0] as EsmScriptRunOptions;
@@ -627,8 +601,8 @@ describe("script-action secret env injection + masking (leak guard)", () => {
         secretEnv: { DB_PASSWORD: "${{ secrets.db_pass }}" },
       },
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const runArgs = runner.runMock.mock.calls[0][0] as ShellScriptRunOptions;
     expect(runArgs.env?.DB_PASSWORD).toBe("db-password-456");
     const artifact = result.artifact as ShellResultArtifact;
@@ -652,8 +626,8 @@ describe("script-action secret env injection + masking (leak guard)", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const runArgs = runner.runMock.mock.calls[0][0] as ShellScriptRunOptions;
     expect(runArgs.env?.DB_PASSWORD).toBeUndefined();
     const artifact = result.artifact as ShellResultArtifact;
@@ -677,8 +651,8 @@ describe("script-action secret env injection + masking (leak guard)", () => {
         secretEnv: { DB_PASSWORD: "${{ secrets.missing }}" },
       },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Secret error/);
     expect(runner.runMock).not.toHaveBeenCalled();
   });
@@ -706,20 +680,21 @@ function makeGetServiceWithConfig({
   };
   const resolver = createSecretResolverService({ secretStore });
   const configService: ConfigService = {
-    set: async (configId, _schema, _version, data) => {
-      store.set(configId, data);
+    set: async ({ id, data }) => {
+      store.set(id, data);
     },
-    get: async (configId) =>
-      store.has(configId) ? store.get(configId) : undefined,
+    get: async ({ id }) => (store.has(id) ? store.get(id) : undefined),
     getRedacted: async () => undefined,
-    delete: async (configId) => {
-      store.delete(configId);
+    getMany: async ({ entries }) =>
+      new Map(entries.flatMap(({ id }) => (store.has(id) ? [[id, store.get(id)] as const] : []))) as never,
+    delete: async ({ id }) => {
+      store.delete(id);
     },
     list: async () => [...store.keys()],
   } as ConfigService;
   return <T,>(ref: ServiceRef<T>): Promise<T> => {
-    if (ref.id === secretResolverRef.id) {
-      return Promise.resolve(resolver as unknown as T);
+    if (ref.id === coreServices.secrets.id) {
+      return Promise.resolve({ resolver } as unknown as T);
     }
     if (ref.id === coreServices.config.id) {
       return Promise.resolve(configService as unknown as T);
@@ -916,6 +891,40 @@ describe("script-action config migration-chain contract", () => {
         problem,
         `Action "${action.id}" config (version ${action.config.version}) has a broken migration chain: ${problem}`,
       ).toBeUndefined();
+    }
+  });
+});
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("script actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: shellRunAction.config.schema, fields: ["script", "env", "secretEnv", "workingDirectory", "timeout"] },
+      { schema: scriptRunAction.config.schema, fields: ["script", "secretEnv", "timeout"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
     }
   });
 });

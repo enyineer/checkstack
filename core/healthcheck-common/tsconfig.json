@@ -20,10 +20,22 @@
       "path": "../notification-common"
     },
     {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../satellite-common"
+    },
+    {
       "path": "../secrets-common"
     },
     {
       "path": "../signal-common"
+    },
+    {
+      "path": "../tips-common"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

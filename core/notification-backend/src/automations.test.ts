@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the notification automation triggers + send action.
+ * Behavior tests for the notification automation triggers + send action.
  *
  * The triggers wrap two new hooks fired from `dispatchWithAttempt`,
  * so the surface tested here is dataclass-ish (payload validation +
@@ -11,8 +11,10 @@
  * lock down the artifact mapping.
  */
 import { describe, expect, it, mock } from "bun:test";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { toJsonSchema } from "@checkstack/common";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   notificationSendAction,
@@ -32,7 +34,7 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 // ─── Triggers ──────────────────────────────────────────────────────────
@@ -55,7 +57,7 @@ describe("notification triggers", () => {
       durationMs: 42,
       timestamp: "2026-05-29T11:00:00Z",
     };
-    expect(notificationDeliveredTrigger.contextKey?.(delivered)).toBe("n-1");
+    expect(notificationDeliveredTrigger.contextKey?.({ payload: delivered })).toBe("n-1");
 
     const failed = {
       notificationId: "n-2",
@@ -64,16 +66,19 @@ describe("notification triggers", () => {
       durationMs: 12,
       timestamp: "2026-05-29T11:00:00Z",
     };
-    expect(notificationFailedTrigger.contextKey?.(failed)).toBe("n-2");
+    expect(notificationFailedTrigger.contextKey?.({ payload: failed })).toBe("n-2");
   });
 
   it("rejects payloads missing required fields", () => {
-    const bad = notificationFailedTrigger.payloadSchema.safeParse({
+    const schema = notificationFailedTrigger.payloadSchema;
+    const input = {
       notificationId: "n-2",
       strategyQualifiedId: "webex.bot",
       durationMs: 12,
       timestamp: "2026-05-29T11:00:00Z",
-    });
+    };
+    // The trigger's payload schema is a plain zod schema or a Versioned one.
+    const bad = "safeValidate" in schema ? schema.safeValidate(input) : schema.safeParse(input);
     expect(bad.success).toBe(false);
   });
 });
@@ -82,7 +87,7 @@ describe("notification triggers", () => {
 
 describe("notificationSendArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = notificationSendArtifactType.schema.safeParse({
+    const ok = notificationSendArtifactType.schema.safeValidate({
       userId: "user-1",
       deliveredCount: 2,
       results: [
@@ -101,18 +106,18 @@ interface SendTransactionalResult {
   results: Array<{ strategyId: string; success: boolean; error?: string }>;
 }
 
-function makeRpcClient(behaviour:
+function makeRpcClient(behavior:
   | { ok: true; result: SendTransactionalResult }
   | { ok: false; error: Error },
 ): RpcClient & { sendMock: ReturnType<typeof mock> } {
   const sendMock = mock(async (_input: unknown) => {
-    if (!behaviour.ok) throw behaviour.error;
-    return behaviour.result;
+    if (!behavior.ok) throw behavior.error;
+    return behavior.result;
   });
-  return {
+  return stubRpcClient({
     forPlugin: () => ({ sendTransactional: sendMock }),
     sendMock,
-  } as unknown as RpcClient & { sendMock: ReturnType<typeof mock> };
+  });
 }
 
 describe("notification.send", () => {
@@ -140,8 +145,8 @@ describe("notification.send", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("user-1");
     const artifact = result.artifact as {
       userId: string;
@@ -184,8 +189,8 @@ describe("notification.send", () => {
       } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     const artifact = result.artifact as { deliveredCount: number };
     expect(artifact.deliveredCount).toBe(0);
   });
@@ -262,8 +267,95 @@ describe("notification.send", () => {
       } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/rpc unreachable/);
+  });
+});
+
+describe("notification.send dry run", () => {
+  const throwingClient = () => {
+    const sendTransactional = mock(async () => {
+      throw new Error("must not send");
+    });
+    return {
+      sendTransactional,
+      rpcClient: stubRpcClient({
+        forPlugin: () => ({ sendTransactional }),
+      }),
+    };
+  };
+
+  it("shows the exact send input and sends nothing", async () => {
+    const { sendTransactional, rpcClient } = throwingClient();
+    const result = await notificationSendAction.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: {
+        userId: "u-1",
+        title: "Disk full",
+        body: "db-1",
+        importance: "critical",
+        actionLabel: "Open",
+        actionUrl: "https://x/y",
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.dryRun?.payload).toEqual({
+      userId: "u-1",
+      notification: {
+        title: "Disk full",
+        body: "db-1",
+        importance: "critical",
+        action: { label: "Open", url: "https://x/y" },
+      },
+    });
+    expect(sendTransactional).not.toHaveBeenCalled();
+  });
+
+  it("reports an empty recipient and a half-set action button", async () => {
+    const result = await notificationSendAction.dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { userId: " ", title: "t", body: "b", actionLabel: "Open" },
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("No recipient");
+    expect(result.error).toContain("button text and the button link");
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("notification actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: notificationSendAction.config.schema, fields: ["userId", "body", "importance", "actionLabel", "actionUrl"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

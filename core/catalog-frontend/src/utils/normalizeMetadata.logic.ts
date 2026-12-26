@@ -11,7 +11,7 @@ export interface MetadataEntry {
 }
 
 /**
- * Normalise a raw `Record<string, unknown>` metadata object into a flat list
+ * Normalize a raw `Record<string, unknown>` metadata object into a flat list
  * of `{ key, displayValue }` pairs suitable for key/value rendering.
  *
  * - Primitives (`string`, `number`, `boolean`) are displayed as their string

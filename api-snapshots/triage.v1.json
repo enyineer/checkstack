@@ -1,0 +1,2511 @@
+{
+  "pluginId": "triage",
+  "procedures": {
+    "acknowledgeSystem": {
+      "input": {
+        "properties": {
+          "note": {
+            "maxLength": 280,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledgement": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "byName": {
+                "type": "string"
+              },
+              "byUserId": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "byUserId",
+              "byName",
+              "at",
+              "note"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "acknowledgement"
+        ],
+        "type": "object"
+      }
+    },
+    "createWallLink": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiresInDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "systems",
+                    "type": "string"
+                  },
+                  "systemIds": {
+                    "items": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "systemIds"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "teams",
+                    "type": "string"
+                  },
+                  "teamIds": {
+                    "items": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "teamIds"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": {},
+                "properties": {
+                  "kind": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "view": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "wallLink": {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {},
+              "createdByName": {
+                "type": "string"
+              },
+              "environmentId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "lastUsedAt": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": "string"
+              },
+              "revokedAt": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scope": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "systems",
+                        "type": "string"
+                      },
+                      "systemIds": {
+                        "items": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "systemIds"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "teams",
+                        "type": "string"
+                      },
+                      "teamIds": {
+                        "items": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "teamIds"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": {},
+                    "properties": {
+                      "kind": {
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "expired",
+                  "revoked"
+                ],
+                "type": "string"
+              },
+              "view": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "prefix",
+              "view",
+              "scope",
+              "environmentId",
+              "createdByName",
+              "createdAt",
+              "expiresAt",
+              "lastUsedAt",
+              "revokedAt",
+              "status"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "token",
+          "wallLink"
+        ],
+        "type": "object"
+      }
+    },
+    "getCoverageGapSystems": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gapId": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scope": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "gapId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "systemIds": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 100000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      }
+    },
+    "getCoverageGaps": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "href": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "id": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "label": {
+                  "maxLength": 100,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "count",
+                "href"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "partial"
+        ],
+        "type": "object"
+      }
+    },
+    "getHomePreferences": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hiddenSections": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "lastVisitAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "hiddenSections",
+          "lastVisitAt",
+          "saved"
+        ],
+        "type": "object"
+      }
+    },
+    "getIssueCount": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "scope": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemStatuses": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "up",
+                    "degraded",
+                    "down",
+                    "maintenance",
+                    "nodata",
+                    "paused"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "unacknowledged": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "worstStatus": {
+            "anyOf": [
+              {
+                "enum": [
+                  "up",
+                  "degraded",
+                  "down",
+                  "maintenance",
+                  "nodata",
+                  "paused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "unacknowledged",
+          "total",
+          "worstStatus",
+          "scope",
+          "systemStatuses"
+        ],
+        "type": "object"
+      }
+    },
+    "getIssues": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "includeAcknowledged": {
+            "type": "boolean"
+          },
+          "includeSnoozed": {
+            "type": "boolean"
+          },
+          "scope": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "systemIds": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "availableScopes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "order"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "checkedSources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "earlySignals": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "systemCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "systemCount",
+                  "href"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failedSources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "acknowledgement": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "byName": {
+                          "type": "string"
+                        },
+                        "byUserId": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "byUserId",
+                        "byName",
+                        "at",
+                        "note"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "downstream": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "since": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down",
+                              "maintenance",
+                              "nodata",
+                              "paused"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "systemId": {
+                        "type": "string"
+                      },
+                      "visitorStatus": {
+                        "enum": [
+                          "up",
+                          "degraded",
+                          "down",
+                          "maintenance",
+                          "nodata",
+                          "paused"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "systemId",
+                      "status",
+                      "since"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "fingerprint": {
+                  "type": "string"
+                },
+                "foldedTotal": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "issues": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "accessRule": {
+                        "type": "string"
+                      },
+                      "causedBySystemId": {
+                        "type": "string"
+                      },
+                      "countsForVisitors": {
+                        "type": "boolean"
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "environmentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "expectedDuringMaintenance": {
+                        "type": "boolean"
+                      },
+                      "foldedCount": {
+                        "maximum": 9007199254740991,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "foldedIssueIds": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "foldedUnit": {
+                        "type": "string"
+                      },
+                      "href": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.[a-z][a-z0-9_]{0,63}$",
+                        "type": "string"
+                      },
+                      "kindLabel": {
+                        "type": "string"
+                      },
+                      "kindReason": {
+                        "type": "string"
+                      },
+                      "primaryActionLabel": {
+                        "type": "string"
+                      },
+                      "problemHref": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "reference": {
+                        "type": "string"
+                      },
+                      "relatedIncidentId": {
+                        "type": "string"
+                      },
+                      "severity": {
+                        "enum": [
+                          "critical",
+                          "error",
+                          "warn",
+                          "info"
+                        ],
+                        "type": "string"
+                      },
+                      "since": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "spanningId": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down",
+                              "maintenance",
+                              "nodata",
+                              "paused"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "systemId": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "tone": {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "info"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "systemId",
+                      "environmentId",
+                      "source",
+                      "kind",
+                      "kindLabel",
+                      "kindReason",
+                      "severity",
+                      "tone",
+                      "status",
+                      "title",
+                      "since",
+                      "foldedCount",
+                      "foldedUnit",
+                      "problemHref",
+                      "foldedIssueIds",
+                      "expectedDuringMaintenance"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "ownerSource": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "owner",
+                        "editor"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ownerTeam": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "responder": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "others": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "userId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "userId",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "snoozedUntil": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "up",
+                        "degraded",
+                        "down",
+                        "maintenance",
+                        "nodata",
+                        "paused"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "systemHref": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "systemId": {
+                  "type": "string"
+                },
+                "systemName": {
+                  "type": "string"
+                },
+                "worstSeverity": {
+                  "enum": [
+                    "critical",
+                    "error",
+                    "warn",
+                    "info"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "systemId",
+                "systemName",
+                "systemHref",
+                "ownerTeam",
+                "ownerSource",
+                "status",
+                "worstSeverity",
+                "since",
+                "issues",
+                "foldedTotal",
+                "downstream",
+                "acknowledgement",
+                "snoozedUntil",
+                "fingerprint"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "healthy": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "noData": {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "count",
+              "noData"
+            ],
+            "type": "object"
+          },
+          "inaccessibleSources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outsideScope": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "degraded": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "down": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "down",
+                  "degraded"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scopeInfo": {
+            "additionalProperties": false,
+            "properties": {
+              "emptyText": {
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "summary"
+            ],
+            "type": "object"
+          },
+          "snoozed": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "sourceLabels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "spanningIssues": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accessRule": {
+                  "type": "string"
+                },
+                "acknowledgement": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "byName": {
+                          "type": "string"
+                        },
+                        "byUserId": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "byUserId",
+                        "byName",
+                        "at",
+                        "note"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "actionLabel": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "inScope": {
+                  "type": "boolean"
+                },
+                "kind": {
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.[a-z][a-z0-9_]{0,63}$",
+                  "type": "string"
+                },
+                "kindLabel": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "severity": {
+                  "enum": [
+                    "critical",
+                    "error",
+                    "warn",
+                    "info"
+                  ],
+                  "type": "string"
+                },
+                "severityLabel": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "up",
+                        "degraded",
+                        "down",
+                        "maintenance",
+                        "nodata",
+                        "paused"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "systemCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "systems": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "source",
+                "kind",
+                "kindLabel",
+                "severity",
+                "status",
+                "title",
+                "since",
+                "updatedAt",
+                "systems",
+                "systemCount",
+                "inScope",
+                "acknowledgement"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "systemStatuses": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "up",
+                    "degraded",
+                    "down",
+                    "maintenance",
+                    "nodata",
+                    "paused"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "totals": {
+            "additionalProperties": false,
+            "properties": {
+              "folded": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "issues": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "systems": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "issues",
+              "systems",
+              "folded"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "groups",
+          "spanningIssues",
+          "healthy",
+          "totals",
+          "snoozed",
+          "scope",
+          "availableScopes",
+          "scopeInfo",
+          "checkedSources",
+          "inaccessibleSources",
+          "failedSources",
+          "generatedAt",
+          "systemStatuses",
+          "earlySignals",
+          "outsideScope"
+        ],
+        "type": "object"
+      }
+    },
+    "getMyTasks": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "checkedSources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "failedSources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "inaccessibleSources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sourceLabels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "systemTaskCounts": {
+            "additionalProperties": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "tasks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "actionLabel": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "dueNoun": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "kindLabel": {
+                  "type": "string"
+                },
+                "rank": {
+                  "type": "number"
+                },
+                "sourceId": {
+                  "type": "string"
+                },
+                "systemId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "sourceId",
+                "kind",
+                "kindLabel",
+                "rank",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "systemTaskCounts",
+          "checkedSources",
+          "inaccessibleSources",
+          "failedSources"
+        ],
+        "type": "object"
+      }
+    },
+    "getScopeSystemIds": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "systemIds": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 100000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      }
+    },
+    "getWall": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "generatedAt": {
+            "type": "string"
+          },
+          "incomplete": {
+            "type": "boolean"
+          },
+          "kpis": {
+            "additionalProperties": false,
+            "properties": {
+              "degraded": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "down": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "maintenance": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "nodata": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "up": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "down",
+              "degraded",
+              "maintenance",
+              "up",
+              "nodata"
+            ],
+            "type": "object"
+          },
+          "systemStatuses": {
+            "additionalProperties": {
+              "enum": [
+                "up",
+                "degraded",
+                "down",
+                "maintenance",
+                "nodata",
+                "paused"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "tiles": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "heartbeat": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "up",
+                          "degraded",
+                          "down",
+                          "maintenance",
+                          "nodata",
+                          "paused"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                "incidentReference": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "issueCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "maintenanceEndsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "nextMaintenanceAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "up",
+                    "degraded",
+                    "down",
+                    "maintenance",
+                    "nodata",
+                    "paused"
+                  ],
+                  "type": "string"
+                },
+                "viaName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "status",
+                "since",
+                "issueCount",
+                "incidentReference",
+                "viaName",
+                "nextMaintenanceAt",
+                "heartbeat"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "window": {
+            "additionalProperties": false,
+            "properties": {
+              "buckets": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "buckets"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "title",
+          "generatedAt",
+          "window",
+          "kpis",
+          "tiles",
+          "truncated",
+          "incomplete",
+          "systemStatuses"
+        ],
+        "type": "object"
+      }
+    },
+    "getWallLinkSnapshot": {
+      "input": {
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "snapshot": {
+                "additionalProperties": false,
+                "properties": {
+                  "generatedAt": {
+                    "type": "string"
+                  },
+                  "incomplete": {
+                    "type": "boolean"
+                  },
+                  "kpis": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "degraded": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "down": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "maintenance": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "nodata": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "up": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "down",
+                      "degraded",
+                      "maintenance",
+                      "up",
+                      "nodata"
+                    ],
+                    "type": "object"
+                  },
+                  "tiles": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "heartbeat": {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "up",
+                                  "degraded",
+                                  "down",
+                                  "maintenance",
+                                  "nodata",
+                                  "paused"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "array"
+                        },
+                        "incidentReference": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "issueCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "maintenanceEndsAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "nextMaintenanceAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "since": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "up",
+                            "degraded",
+                            "down",
+                            "maintenance",
+                            "nodata",
+                            "paused"
+                          ],
+                          "type": "string"
+                        },
+                        "viaName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "name",
+                        "status",
+                        "since",
+                        "issueCount",
+                        "incidentReference",
+                        "viaName",
+                        "nextMaintenanceAt",
+                        "heartbeat"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  },
+                  "window": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "buckets": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "from": {
+                        "type": "string"
+                      },
+                      "to": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to",
+                      "buckets"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "title",
+                  "generatedAt",
+                  "window",
+                  "kpis",
+                  "tiles",
+                  "truncated",
+                  "incomplete"
+                ],
+                "type": "object"
+              },
+              "state": {
+                "const": "ok",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "snapshot"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "view",
+                "type": "string"
+              },
+              "view": {
+                "additionalProperties": false,
+                "properties": {
+                  "generatedAt": {
+                    "type": "string"
+                  },
+                  "payload": {
+                    "additionalProperties": {},
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "view": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "view",
+                  "title",
+                  "generatedAt",
+                  "payload"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "state",
+              "view"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "unavailable",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "retryAfterSeconds": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "state": {
+                "const": "rate_limited",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "retryAfterSeconds"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "listWallLinks": {
+      "input": {
+        "properties": {},
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "wallLinks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "createdByName": {
+                  "type": "string"
+                },
+                "environmentId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expiresAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "lastUsedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "prefix": {
+                  "type": "string"
+                },
+                "revokedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "scope": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "systems",
+                          "type": "string"
+                        },
+                        "systemIds": {
+                          "items": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 200,
+                          "minItems": 1,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "systemIds"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "teams",
+                          "type": "string"
+                        },
+                        "teamIds": {
+                          "items": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 200,
+                          "minItems": 1,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "teamIds"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": {},
+                      "properties": {
+                        "kind": {
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "active",
+                    "expired",
+                    "revoked"
+                  ],
+                  "type": "string"
+                },
+                "view": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "prefix",
+                "view",
+                "scope",
+                "environmentId",
+                "createdByName",
+                "createdAt",
+                "expiresAt",
+                "lastUsedAt",
+                "revokedAt",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "wallLinks"
+        ],
+        "type": "object"
+      }
+    },
+    "recordHomeVisit": {
+      "input": null,
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "previousVisitAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "previousVisitAt"
+        ],
+        "type": "object"
+      }
+    },
+    "revokeWallLink": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "type": "object"
+      }
+    },
+    "searchWallLinkSystems": {
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "systems": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "systems",
+          "total",
+          "hasMore"
+        ],
+        "type": "object"
+      }
+    },
+    "setHomePreferences": {
+      "input": {
+        "properties": {
+          "hiddenSections": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "scope": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hiddenSections": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "lastVisitAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "hiddenSections",
+          "lastVisitAt",
+          "saved"
+        ],
+        "type": "object"
+      }
+    },
+    "snoozeSystem": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "until"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "snoozedUntil": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "snoozedUntil"
+        ],
+        "type": "object"
+      }
+    },
+    "unacknowledgeSystem": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      }
+    },
+    "unsnoozeSystem": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

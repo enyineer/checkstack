@@ -19,39 +19,37 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 test.describe.configure({ mode: "serial" });
 
 test.describe("plugin manager", () => {
-  test("installed list renders the bundled plugins with versions and status", async ({
+  test("installed list folds the built-in plugins, each with the release version", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/", { timeout: 30_000 });
+    await page.goto("/settings/plugins", { timeout: 30_000 });
 
     await expect(
       page.getByRole("heading", { name: "Plugins", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The table's column headers prove the list rendered. Bundled platform
-    // plugins are always present on a fresh instance, so we expect the table
-    // (not the empty state).
+    // Nothing was installed here, so only the built-in plugins are listed. They
+    // are folded away: the page is about what an administrator installed.
+    const builtIn = page.getByRole("button", { name: /^Built-in plugins/ });
+    await expect(builtIn).toHaveAttribute("aria-expanded", "false");
+    await builtIn.click();
     await expect(
       page.getByRole("columnheader", { name: "Name" }),
     ).toBeVisible();
     await expect(
       page.getByRole("columnheader", { name: "Version" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("columnheader", { name: "Status" }),
-    ).toBeVisible();
 
-    // Bundled plugins are read-only and surface a "core" status badge.
-    await expect(page.getByText("core").first()).toBeVisible();
-
-    // The plugin manager itself is a bundled plugin, so at least one row exists.
-    await expect(page.getByRole("row").nth(1)).toBeVisible();
+    // The plugin manager itself is a built-in plugin, so at least one row
+    // exists. Built-in plugins show the release, never a package's own version.
+    await expect(page.getByRole("row").nth(1)).toContainText(/v\d+\.\d+\.\d+/);
+    await expect(page.getByText(/^v0\.0\.0/)).toHaveCount(0);
   });
 
   test("header links navigate to the events log and the install wizard", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/", { timeout: 30_000 });
+    await page.goto("/settings/plugins", { timeout: 30_000 });
 
     await expect(
       page.getByRole("heading", { name: "Plugins", exact: true }),
@@ -61,20 +59,20 @@ test.describe("plugin manager", () => {
     await expect(
       page.getByRole("heading", { name: "Plugin events" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page).toHaveURL(/\/pluginmanager\/events$/);
+    await expect(page).toHaveURL(/\/settings\/plugins\/events$/);
 
-    await page.goto("/pluginmanager/", { timeout: 30_000 });
+    await page.goto("/settings/plugins", { timeout: 30_000 });
     await page.getByRole("link", { name: "Install plugin" }).click();
     await expect(
       page.getByRole("heading", { name: "Install plugin" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page).toHaveURL(/\/pluginmanager\/install$/);
+    await expect(page).toHaveURL(/\/settings\/plugins\/install$/);
   });
 
   test("events page renders the lifecycle-log view", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/events", { timeout: 30_000 });
+    await page.goto("/settings/plugins/events", { timeout: 30_000 });
 
     // The page mounts (not the catch-all 404). We do NOT assert the empty
     // "No plugin events yet" state here: the event log is global/whole-DB
@@ -82,13 +80,13 @@ test.describe("plugin manager", () => {
     await expect(
       page.getByRole("heading", { name: "Plugin events" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
   test("install wizard renders the trust warning, source card and tabs", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/install", { timeout: 30_000 });
+    await page.goto("/settings/plugins/install", { timeout: 30_000 });
 
     await expect(
       page.getByRole("heading", { name: "Install plugin" }),
@@ -96,7 +94,7 @@ test.describe("plugin manager", () => {
 
     // Security warning about full platform access.
     await expect(
-      page.getByText("Plugins run with full platform access."),
+      page.getByText("A plugin can do everything Checkstack can."),
     ).toBeVisible();
 
     // The source picker card.
@@ -104,16 +102,14 @@ test.describe("plugin manager", () => {
       page.getByRole("heading", { name: "Source" }),
     ).toBeVisible();
 
-    // All four source tabs are present.
-    await expect(page.getByRole("tab", { name: "NPM" })).toBeVisible();
+    // Every install source the host offers is a tab (the host's source
+    // registry, not a fixed list).
+    await expect(page.getByRole("tab", { name: "npm registry" })).toBeVisible();
     await expect(
-      page.getByRole("tab", { name: "Tarball Upload" }),
+      page.getByRole("tab", { name: "File upload" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("tab", { name: "GitHub Release" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("tab", { name: "Catalog (Coming Soon)" }),
+      page.getByRole("tab", { name: "GitHub release" }),
     ).toBeVisible();
 
     // NPM is the default tab: its package-name field is shown.
@@ -123,7 +119,7 @@ test.describe("plugin manager", () => {
   test("npm preview is disabled until a package name is entered", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/install", { timeout: 30_000 });
+    await page.goto("/settings/plugins/install", { timeout: 30_000 });
 
     await expect(page.getByLabel("Package name")).toBeVisible({
       timeout: 30_000,
@@ -148,12 +144,12 @@ test.describe("plugin manager", () => {
   test("github tab requires owner, repo and tag before preview is enabled", async ({
     page,
   }) => {
-    await page.goto("/pluginmanager/install", { timeout: 30_000 });
+    await page.goto("/settings/plugins/install", { timeout: 30_000 });
 
-    await expect(page.getByRole("tab", { name: "GitHub Release" })).toBeVisible({
+    await expect(page.getByRole("tab", { name: "GitHub release" })).toBeVisible({
       timeout: 30_000,
     });
-    await page.getByRole("tab", { name: "GitHub Release" }).click();
+    await page.getByRole("tab", { name: "GitHub release" }).click();
 
     const previewButton = page.getByRole("button", { name: "Preview install" });
 
@@ -167,25 +163,7 @@ test.describe("plugin manager", () => {
     await expect(previewButton).toBeDisabled();
 
     // All three required fields filled -> enabled.
-    await page.getByLabel("Release tag").fill("v1.2.3");
+    await page.getByRole("textbox", { name: "Tag (required)" }).fill("v1.2.3");
     await expect(previewButton).toBeEnabled();
-  });
-
-  test("catalog tab shows the coming-soon zero state", async ({ page }) => {
-    await page.goto("/pluginmanager/install", { timeout: 30_000 });
-
-    const catalogTab = page.getByRole("tab", {
-      name: "Catalog (Coming Soon)",
-    });
-    await expect(catalogTab).toBeVisible({ timeout: 30_000 });
-
-    // The catalog tab is intentionally inert until the backend ships: clicking
-    // it is ignored by onTabChange, so the NPM source fields stay on screen and
-    // no catalog "Coming Soon" panel body is rendered.
-    await catalogTab.click();
-    await expect(page.getByLabel("Package name")).toBeVisible();
-    await expect(
-      page.getByText("The Checkstack plugin catalog is coming soon."),
-    ).not.toBeVisible();
   });
 });

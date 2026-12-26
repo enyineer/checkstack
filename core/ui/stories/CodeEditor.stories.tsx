@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { CodeEditor } from "../src/components/CodeEditor";
+import { TypefoxEditor } from "../src/components/CodeEditor/TypefoxEditor";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof CodeEditor> = {
   title: "Components/Inputs/CodeEditor",
@@ -24,7 +26,7 @@ const Demo = ({
   return (
     <CodeEditor
       value={value}
-      onChange={setValue}
+      onValueChange={setValue}
       language={language}
       minHeight={minHeight}
     />
@@ -69,7 +71,7 @@ export default async function check({ fetch }) {
 };
 
 /**
- * The top-right "Expand editor" affordance opens the same editor in a large
+ * The "Expand editor" button in the column beside the code opens the same editor in a large
  * full-screen overlay. The inline editor here is deliberately short so the
  * value of expanding a long script is obvious; both editors share the same
  * value, so edits made in the overlay persist after closing it.
@@ -79,7 +81,7 @@ export const Popout: Story = {
     <Demo
       language="typescript"
       minHeight="120px"
-      initial={`// A longer script - click the expand icon (top-right) to edit it in a
+      initial={`// A longer script - click the expand button beside it to edit it in a
 // comfortable full-screen overlay. Edits sync back to the inline editor.
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -95,6 +97,7 @@ export default async function run({ context }) {
 }`}
     />
   ),
+  play: pressToOpen({ name: /expand/i }),
 };
 
 /** Shell scripts get a "Edit script - Shell" overlay title. */
@@ -110,3 +113,25 @@ curl -fsS "$TARGET_URL" > /dev/null && echo "up" || echo "down"`}
     />
   ),
 };
+
+const TypefoxDemo = () => {
+  const [value, setValue] = useState(
+    "export default async function check(context) {\n  return { ok: true };\n}\n",
+  );
+  return (
+    <TypefoxEditor
+      id="typefox-story"
+      value={value}
+      onChange={setValue}
+      language="typescript"
+      minHeight={240}
+    />
+  );
+};
+
+/**
+ * The editor implementation behind `CodeEditor` (VS Code language services via
+ * monaco-languageclient). `CodeEditor` loads it lazily and adds the pop-out;
+ * use `CodeEditor` in pages.
+ */
+export const TypefoxImplementation: Story = { render: () => <TypefoxDemo /> };

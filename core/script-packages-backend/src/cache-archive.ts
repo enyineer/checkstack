@@ -56,7 +56,13 @@ export async function packEntries({
   if (entryNames.length === 0) {
     throw new Error("packEntries requires at least one entry name");
   }
-  return runTar(["-czf", "-", ...entryNames], parentDir);
+  // bsdtar (macOS) treats an operand starting with `@` as "read members from
+  // this archive", which breaks scoped packages (`@types/...`). A `./` prefix
+  // makes it a literal path on every tar flavor.
+  const operands = entryNames.map((name) =>
+    name.startsWith("@") ? `./${name}` : name,
+  );
+  return runTar(["-czf", "-", ...operands], parentDir);
 }
 
 /**
@@ -102,7 +108,7 @@ function unsafeArchivePath(entryPath: string): string | undefined {
  * TARGET (`-> /etc`, `-> ../../..`) passes the name check, then a later
  * regular-file entry can be written THROUGH the link and escape `targetDir`.
  * Reconstructed Bun-cache trees are plain files + dirs, so we reject every
- * symlink/hardlink/device/fifo entry outright (defence in depth, independent
+ * symlink/hardlink/device/fifo entry outright (defense in depth, independent
  * of any tar extraction flag).
  *
  * `line` is one row of `tar -tzvf` verbose output; its first character is the
@@ -136,7 +142,7 @@ function unsafeArchiveEntryType(line: string): string | undefined {
  *      THROUGH it and escape `targetDir`. Reconstructed Bun-cache trees never
  *      contain links, so any link/device/fifo entry is rejected.
  *
- * We validate explicitly (rather than relying on a tar flag) so the behaviour
+ * We validate explicitly (rather than relying on a tar flag) so the behavior
  * is identical across GNU and BSD/libarchive tar. The verbose listing
  * (`-tzvf`) carries both the type flag (column 0) and the path, so a single
  * listing pass covers both checks.

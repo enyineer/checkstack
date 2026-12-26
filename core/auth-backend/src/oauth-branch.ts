@@ -102,5 +102,9 @@ export function narrowedPrincipalFromSession({
   return {
     ...principal.base,
     accessRules: narrowedRules,
+    // Marks a delegated (OAuth / MCP) principal, e.g. so it cannot mint a
+    // personal access token. The MCP server reads the write level the user
+    // chose for this connection from the scopes.
+    credential: { kind: "oauth-token", scopes: granted },
   };
 }

@@ -31,16 +31,29 @@ permissions:
   # re-run against the tree that actually merges.
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   changeset:
     name: Generate lock-file changeset
+    # Keyed on the PR's AUTHOR and a same-repo head branch, not on
+    # `github.actor` (whoever triggered this event, which anyone pushing to the
+    # branch can be).
     if: >-
-      github.actor == 'renovate[bot]' &&
+      github.event.pull_request.user.login == 'renovate[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
       github.head_ref == 'renovate/lock-file-maintenance'
     runs-on: ubuntu-latest
+    env:
+      HEAD_REF: ${{ github.head_ref }}
+      BASE_REF: ${{ github.base_ref }}
     steps:
+      # Credentials stay persisted: the last step pushes the changeset with the
+      # bot token (a GITHUB_TOKEN push would not re-trigger PR Checks).
       - name: Checkout PR branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] the last step pushes with these credentials
         with:
           ref: ${{ github.head_ref }}
           fetch-depth: 0
@@ -50,23 +63,19 @@ jobs:
       # the lockfile can never reach the install/execute steps below. Renovate
       # only ever touches bun.lock here; the changeset file is ours.
       - name: Verify the PR touches only the lockfile
-        env:
-          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
           changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
-          echo "Changed files:"; echo "${changed}" | sed 's/^/  /'
+          echo "Changed files:"; awk '{ print "  " $0 }' <<< "${changed}"
           unexpected=$(echo "${changed}" | grep -v -x -e 'bun.lock' \
             -e '.changeset/renovate-lock-file-maintenance.md' || true)
           if [ -n "${unexpected}" ]; then
             echo "::error::Refusing to run. Unexpected files on a lock-file-maintenance branch:"
-            echo "${unexpected}" | sed 's/^/  /'
+            awk '{ print "  " $0 }' <<< "${unexpected}"
             exit 1
           fi
 
       - name: Extract the base lockfile and pending changeset
-        env:
-          BASE_REF: ${{ github.base_ref }}
         run: |
           git show "origin/${BASE_REF}:bun.lock" > /tmp/base-bun.lock
           # The changeset as it exists on the base branch. When a previous refresh
@@ -77,8 +86,11 @@ jobs:
           git show "origin/${BASE_REF}:.changeset/renovate-lock-file-maintenance.md" \
             > /tmp/pending-changeset.md 2>/dev/null || : > /tmp/pending-changeset.md
 
+      # No dependency cache in a job that pushes with the bot token.
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
 
       - name: Generate changeset
         run: |
@@ -108,4 +120,4 @@ jobs:
             exit 0
           fi
           git commit -m "chore(deps): add changeset for lock-file maintenance"
-          git push origin "HEAD:${{ github.head_ref }}"
+          git push origin "HEAD:${HEAD_REF}"

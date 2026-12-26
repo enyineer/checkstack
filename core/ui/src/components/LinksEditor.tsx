@@ -1,7 +1,12 @@
 import { useState } from "react";
+import { requiredMessage } from "@checkstack/common";
 import type { ReactNode } from "react";
-import { ExternalLink, Plus, Trash2, Pencil } from "lucide-react";
+import { ExternalLink, Plus } from "lucide-react";
+import { ActionIcon } from "./ActionIcon";
 import { Button } from "./Button";
+import { SaveChangesButton } from "./SaveChangesButton";
+import { CancelButton } from "./CancelButton";
+import { DeleteIconButton, IconButton } from "./IconButton";
 import { Input } from "./Input";
 import { Label } from "./Label";
 import {
@@ -11,6 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./Select";
+import { FormGrid, FormRow } from "./FormRow";
+import { cn, linkClass, touchTargetHeight } from "../utils";
 
 export interface HotLink {
   id: string;
@@ -81,8 +88,8 @@ export interface LinksEditorProps<T extends HotLink> {
   /** Called when the user removes a link. */
   onRemove: (link: T) => Promise<void> | void;
   /** Whether an add or remove mutation is currently in flight. */
-  busy?: boolean;
-  /** Heading shown above the list. Defaults to "Hotlinks". */
+  pending?: boolean;
+  /** Heading shown above the list. Defaults to "Links". */
   title?: string;
   /** Help text under the heading. */
   description?: string;
@@ -100,7 +107,7 @@ export interface LinksEditorProps<T extends HotLink> {
 }
 
 /**
- * Inline editor for a list of free-form URL "hotlinks" (e.g. Jira tickets,
+ * Inline editor for a list of free-form links (e.g. Jira tickets,
  * dashboards, runbooks). Used by the incident, maintenance, and catalog
  * plugins — the parent owns the data + mutation wiring; this component is
  * pure presentation.
@@ -110,15 +117,15 @@ export interface LinksEditorProps<T extends HotLink> {
 // same unsafe / malformed input before the server roundtrip.
 function validateLinkUrl(raw: string): { url: string } | { error: string } {
   const trimmed = raw.trim();
-  if (!trimmed) return { error: "URL is required" };
+  if (!trimmed) return { error: requiredMessage({ field: "URL" }) };
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
-    return { error: "Must be a valid URL (include http:// or https://)" };
+    return { error: "Enter a full URL, e.g. https://example.com." };
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return { error: "Only http:// and https:// URLs are allowed" };
+    return { error: "Enter a URL that starts with http:// or https://." };
   }
   return { url: trimmed };
 }
@@ -129,8 +136,8 @@ export function LinksEditor<T extends HotLink>({
   onAdd,
   onEdit,
   onRemove,
-  busy,
-  title = "Hotlinks",
+  pending,
+  title = "Links",
   description,
   hideTitle = false,
   visibility,
@@ -141,6 +148,8 @@ export function LinksEditor<T extends HotLink>({
     visibility?.default ?? "",
   );
   const [error, setError] = useState<string | undefined>();
+  // The add form opens on demand: a list with no links is not an open form.
+  const [adding, setAdding] = useState(false);
 
   // Inline edit state (only used when `onEdit` is supplied). `editingId` is the
   // link currently being edited; the edit-form fields mirror the add form.
@@ -195,6 +204,7 @@ export function LinksEditor<T extends HotLink>({
     setLabel("");
     setUrl("");
     setLinkVisibility(visibility?.default ?? "");
+    setAdding(false);
   };
 
   return (
@@ -209,7 +219,7 @@ export function LinksEditor<T extends HotLink>({
       )}
 
       {links.length > 0 ? (
-        <div className="border rounded-lg divide-y">
+        <div className="divide-y divide-border rounded-lg border border-border bg-card">
           {links.map((link) => {
             const href = safeHref(link.url);
             // Inline edit form for THIS link (only when onEdit is supplied and
@@ -217,39 +227,34 @@ export function LinksEditor<T extends HotLink>({
             if (onEdit && canManage && editingId === link.id) {
               return (
                 <div key={link.id} className="p-3 space-y-3">
-                  <div className="grid sm:grid-cols-[1fr_2fr] gap-3">
-                    <div className="space-y-1">
-                      <Label htmlFor={`edit-label-${link.id}`}>
-                        Label (optional)
-                      </Label>
+                  <FormGrid className="sm:grid-cols-[1fr_2fr]">
+                    <FormRow label="Label" optional htmlFor={`edit-label-${link.id}`}>
                       <Input
                         id={`edit-label-${link.id}`}
                         placeholder="e.g. Jira ticket"
                         value={editLabel}
                         onChange={(e) => setEditLabel(e.target.value)}
                       />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor={`edit-url-${link.id}`}>URL</Label>
+                    </FormRow>
+                    <FormRow label="URL" required htmlFor={`edit-url-${link.id}`} error={editError} errorId={`edit-url-${link.id}-error`}>
                       <Input
                         id={`edit-url-${link.id}`}
                         placeholder="https://example.com/..."
+                        invalid={editError !== undefined}
+                        aria-describedby={editError ? `edit-url-${link.id}-error` : undefined}
                         value={editUrl}
                         onChange={(e) => setEditUrl(e.target.value)}
                       />
-                    </div>
-                  </div>
+                    </FormRow>
+                  </FormGrid>
                   {visibility && (
-                    <div className="space-y-1">
-                      <Label htmlFor={`edit-visibility-${link.id}`}>
-                        Visibility
-                      </Label>
+                    <FormRow label="Visibility" htmlFor={`edit-visibility-${link.id}`}>
                       <Select
                         value={editVisibility}
                         onValueChange={setEditVisibility}
                       >
                         <SelectTrigger id={`edit-visibility-${link.id}`}>
-                          <SelectValue placeholder="Select visibility" />
+                          <SelectValue placeholder="Choose a visibility" />
                         </SelectTrigger>
                         <SelectContent>
                           {visibility.options.map((opt) => (
@@ -259,27 +264,20 @@ export function LinksEditor<T extends HotLink>({
                           ))}
                         </SelectContent>
                       </Select>
-                    </div>
-                  )}
-                  {editError && (
-                    <p className="text-xs text-destructive">{editError}</p>
+                    </FormRow>
                   )}
                   <div className="flex gap-2 justify-end">
-                    <Button
-                      variant="outline"
+                    <CancelButton size="sm" onClick={cancelEdit} disabled={pending} />
+                    <SaveChangesButton
                       size="sm"
-                      onClick={cancelEdit}
-                      disabled={busy}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => void handleSaveEdit()}
-                      disabled={!editUrl.trim() || busy}
-                    >
-                      Save
-                    </Button>
+                      dirty={
+                        editLabel !== (link.label ?? "") ||
+                        editUrl !== link.url ||
+                        editVisibility !== (link.visibility ?? visibility?.default ?? "")
+                      }
+                      pending={pending}
+                      onSave={() => void handleSaveEdit()}
+                    />
                   </div>
                 </div>
               );
@@ -297,7 +295,7 @@ export function LinksEditor<T extends HotLink>({
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-primary hover:underline truncate block"
+                        className={cn(linkClass, touchTargetHeight, "block truncate text-sm [@media(pointer:coarse)]:content-center")}
                       >
                         {link.label ?? link.url}
                       </a>
@@ -322,66 +320,65 @@ export function LinksEditor<T extends HotLink>({
                   </div>
                 )}
                 {canManage && onEdit && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <IconButton
+                    icon={<ActionIcon kind="edit" className="" />}
+                    label={`Edit ${link.label ?? link.url}`}
                     onClick={() => beginEdit(link)}
-                    disabled={busy}
-                    aria-label="Edit link"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
+                    disabled={pending}
+                  />
                 )}
                 {canManage && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <DeleteIconButton
+                    label={`Remove ${link.label ?? link.url}`}
                     onClick={() => void onRemove(link)}
-                    disabled={busy}
-                    aria-label="Remove link"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                    disabled={pending}
+                  />
                 )}
               </div>
             );
           })}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No links attached</p>
+        <p className="text-sm text-muted-foreground">No links yet</p>
       )}
 
-      {canManage && (
-        <div className="border rounded-lg p-4 space-y-3">
-          <div className="grid sm:grid-cols-[1fr_2fr] gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="hotlink-label">Label (optional)</Label>
+      {canManage && !adding && (
+        <Button variant="secondary" size="sm" onClick={() => setAdding(true)} disabled={pending}>
+          <Plus className="h-4 w-4" />
+          Add link
+        </Button>
+      )}
+
+      {canManage && adding && (
+        <div className="border rounded-lg bg-card p-4 space-y-3">
+          <FormGrid className="sm:grid-cols-[1fr_2fr]">
+            <FormRow label="Label" optional htmlFor="hotlink-label">
               <Input
                 id="hotlink-label"
                 placeholder="e.g. Jira ticket"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
               />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="hotlink-url">URL</Label>
+            </FormRow>
+            <FormRow label="URL" required htmlFor="hotlink-url" error={error} errorId="hotlink-url-error">
               <Input
                 id="hotlink-url"
                 placeholder="https://example.com/..."
+                invalid={error !== undefined}
+                aria-describedby={error ? "hotlink-url-error" : undefined}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
               />
-            </div>
-          </div>
+            </FormRow>
+          </FormGrid>
           {visibility && (
-            <div className="space-y-1">
-              <Label htmlFor="hotlink-visibility">Visibility</Label>
+            <FormRow label="Visibility" htmlFor="hotlink-visibility">
               <Select
                 value={linkVisibility}
                 onValueChange={setLinkVisibility}
               >
                 <SelectTrigger id="hotlink-visibility">
-                  <SelectValue placeholder="Select visibility" />
+                  <SelectValue placeholder="Choose a visibility" />
                 </SelectTrigger>
                 <SelectContent>
                   {visibility.options.map((opt) => (
@@ -391,17 +388,26 @@ export function LinksEditor<T extends HotLink>({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FormRow>
           )}
-          {error && <p className="text-xs text-destructive">{error}</p>}
-          <Button
-            onClick={() => void handleAdd()}
-            disabled={!url.trim() || busy}
-            size="sm"
-          >
-            <Plus className="h-4 w-4 mr-1" />
-            Add Link
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              onClick={() => void handleAdd()}
+              disabled={pending}
+              size="sm"
+            >
+              <Plus className="h-4 w-4" />
+              Add link
+            </Button>
+            <CancelButton
+              size="sm"
+              onClick={() => {
+                setAdding(false);
+                setError(undefined);
+              }}
+              disabled={pending}
+            />
+          </div>
         </div>
       )}
     </div>

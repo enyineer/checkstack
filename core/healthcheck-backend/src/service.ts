@@ -1,4 +1,10 @@
-import type { StatusRunFilter } from "./status-run-access";
+import type { StatusRunFilter } from "./status-run-scope";
+import {
+  failingRuleSql,
+  runVerdictFilterSql,
+  type RunVerdictFilter,
+  latestFailureSql,
+} from "./run-verdict-filters";
 import {
   HealthCheckConfiguration,
   CreateHealthCheckConfiguration,
@@ -11,31 +17,58 @@ import {
   type NotificationPolicy,
   NotificationPolicySchema,
   DEFAULT_NOTIFICATION_POLICY,
+  notificationDefaultsSettings,
   type CollectorConfigEntry,
   type HealthcheckSignalStatuses,
   type RunStats,
-  stripEphemeralFields,
   selectEffectiveRunSlices,
   isSourceSliceEffective,
   runSliceKeyOf,
   type RunSliceKey,
+  type AssignmentDefaults,
+  type AssignmentValues,
+  type InheritableAssignmentField,
+  readInheritedFields,
 } from "@checkstack/healthcheck-common";
-import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
-import { summarizeRuns, type StatRun } from "./run-stats.logic";
-import type { ConfigService } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
-import type { CatalogApi, Environment } from "@checkstack/catalog-common";
 import {
-  notificationDefaultsConfigV1,
-  NOTIFICATION_DEFAULTS_CONFIG_ID,
-  NOTIFICATION_DEFAULTS_CONFIG_VERSION,
-} from "./notification-defaults-config";
+  normalizeAssignmentDefaults,
+  planDefaultsPropagation,
+  readAssignmentDefaults,
+  removeSatelliteFromDefaults,
+  resolveAssignmentWrite,
+  mergeRetentionUpdate,
+  resolveRetentionWrite,
+  type PropagationRewrite,
+  type StoredAssignment,
+} from "./assignment-inheritance";
+import {
+  assertValidAssertionSets,
+  carryLegacyRules,
+  normalizedEntries,
+} from "./assertion-sets";
+import { gradeSatelliteResult } from "./satellite-grading";
+import type { ExplainedCheck } from "./run-explanation";
+import { assertNoSatellitesForPush } from "./push-guards";
+import { type HealthCheckStrategy, isPushStrategy } from "@checkstack/healthcheck-backend-api";
+import { resolveCheckSecretValues } from "./check-secret-values";
+import {
+  liftRunCaptures,
+  readRunCaptures,
+  storeRunCaptures,
+} from "./run-capture-store";
+import { notifyLinksChanged } from "./links-changed";
+import { summarizeRuns, type StatRun } from "./run-stats.logic";
+import {
+  storedSecretFieldsOf,
+  type SettingsService,
+} from "@checkstack/backend-api";
+import type { InferClient, ReadScope, Logger } from "@checkstack/common";
+import type { CatalogApi, Environment } from "@checkstack/catalog-common";
 import {
   healthCheckConfigurations,
   systemHealthChecks,
   healthCheckRuns,
   healthCheckAggregates,
-  VersionedStateThresholds,
 } from "./schema";
 import * as schema from "./schema";
 import {
@@ -51,25 +84,26 @@ import {
   inArray,
   max,
   count,
+  type SQL,
 } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { evaluateHealthStatus } from "./state-evaluator";
 import { computeHealthState, type HealthState } from "./health-state";
-import { parseHealthEntityId } from "./health-entity-id";
+import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
 import { stateThresholds } from "./state-thresholds-migrations";
+import { deleteHealthCheckProblems } from "./problem-reporter";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
-import type { Logger } from "@checkstack/backend-api";
 import {
   resolveEffectiveEnvironments,
   resolveSatelliteEnvironments,
 } from "./effective-environments";
 import { incrementHourlyAggregate } from "./realtime-aggregation";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
 import type {
   HealthCheckRegistry,
-  SafeDatabase,
   CollectorRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   aggregateCollectorData,
   extractLatencies,
@@ -87,14 +121,116 @@ import {
   deleteConfigurationSecrets,
   pruneOrphanedConfigurationSecrets,
   redactSecretFields,
-  listPopulatedSecretKeys,
   healthcheckConfigLockKey,
   type GetCollectorSchema,
   type HealthCheckSecretsDeps,
 } from "./config-secrets";
 
+/**
+ * SQL for the caller's status-run visibility clauses (OR of ANDs), applied
+ * before LIMIT / OFFSET. `undefined` = unrestricted; "nothing" = no row.
+ */
+function statusRunScopeCondition(
+  scope: StatusRunFilter[] | undefined,
+): SQL | undefined | "nothing" {
+  if (scope === undefined) return undefined;
+  const parts: SQL[] = [];
+  for (const clause of scope) {
+    if (clause.systemIds?.length === 0) continue;
+    if (clause.configurationIds?.length === 0) continue;
+    const dims: SQL[] = [];
+    if (clause.systemIds) {
+      dims.push(inArray(healthCheckRuns.systemId, clause.systemIds));
+    }
+    if (clause.configurationIds) {
+      dims.push(inArray(healthCheckRuns.configurationId, clause.configurationIds));
+    }
+    // A clause without dimensions admits every row.
+    if (dims.length === 0) return undefined;
+    parts.push(dims.length === 1 ? dims[0]! : and(...dims)!);
+  }
+  if (parts.length === 0) return "nothing";
+  return parts.length === 1 ? parts[0] : or(...parts);
+}
+
 // Drizzle type helper - uses SafeDatabase to prevent relational query API usage
 type Db = SafeDatabase<typeof schema>;
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * Runs as the LAST statement of a write's OWN transaction, on that
+ * transaction's handle. The mutation layer uses it to record an outbox event
+ * (`core.resource.*`) through `tx`, so the event commits or rolls back WITH
+ * the write; post-commit side effects (links-changed, problem cleanup) stay
+ * after the transaction.
+ */
+export type InWriteTransaction<Args extends object = object> = (
+  args: { tx: Tx } & Args,
+) => Promise<void>;
+
+/** The configurations a satellite scrub rewrote. */
+export interface ScrubbedConfigurations {
+  defaultsConfigurationIds: string[];
+  assignmentConfigurationIds: string[];
+}
+
+/** Options shared by the service's configuration writes. */
+export interface WriteTransactionOptions<Args extends object = object> {
+  inTransaction?: InWriteTransaction<Args>;
+}
+
+type AssignmentRow = InferSelectModel<typeof systemHealthChecks>;
+
+/** An assignment row's effective values and inherited settings. */
+async function readStoredAssignment(row: AssignmentRow): Promise<StoredAssignment> {
+  return {
+    values: {
+      stateThresholds: row.stateThresholds
+        ? await stateThresholds.parse(row.stateThresholds)
+        : null,
+      recoverySeconds: row.recoverySeconds,
+      includeLocal: row.includeLocal,
+      satelliteIds: row.satelliteIds,
+      environmentIds: row.environmentIds,
+      notificationPolicy: row.notificationPolicy,
+      retentionConfig: row.retentionConfig,
+    },
+    inheritedFields: readInheritedFields(row.inheritedFields),
+  };
+}
+
+/** The assignment columns that hold the inheritable settings. */
+function assignmentValueColumns(values: AssignmentValues) {
+  return {
+    stateThresholds: values.stateThresholds
+      ? stateThresholds.create(values.stateThresholds)
+      : null,
+    recoverySeconds: values.recoverySeconds,
+    includeLocal: values.includeLocal,
+    satelliteIds: values.satelliteIds,
+    environmentIds: values.environmentIds,
+    notificationPolicy: values.notificationPolicy,
+    retentionConfig: values.retentionConfig,
+  };
+}
+
+interface UpdateConfigurationOptions {
+  /**
+   * Whether a blank/absent `x-secret` field means "keep the stored value"
+   * (the UI editor round-trips the REDACTED config, so this is `true` by
+   * default). GitOps is DECLARATIVE - the authored source is the whole
+   * truth, so an omitted secret field means "not set". Pass `false` there
+   * so absent secrets are removed rather than silently re-restored.
+   */
+  mergeSecrets?: boolean;
+  /** Last statement of the write transaction; see {@link InWriteTransaction}. */
+  inTransaction?: InWriteTransaction<{ configuration: HealthCheckConfiguration }>;
+}
+
+/** The assignment rows a check-level defaults change rewrote. */
+export interface AssignmentDefaultsPropagation {
+  rewrites: PropagationRewrite[];
+}
 
 /**
  * Narrow a migrated config (typed `unknown` by the versioning chain) to a
@@ -102,6 +238,24 @@ type Db = SafeDatabase<typeof schema>;
  * object, so a successfully validated value is always object-shaped at
  * runtime; this guard keeps the type-level handling cast-free.
  */
+/** Raw data is rolled up into hourly, hourly into daily: each outlives the last. */
+function assertRetentionOrder({
+  retentionConfig: { rawRetentionDays, hourlyRetentionDays, dailyRetentionDays },
+}: {
+  retentionConfig: RetentionConfig;
+}): void {
+  if (rawRetentionDays >= hourlyRetentionDays) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `Raw retention (${rawRetentionDays} days) must be less than hourly retention (${hourlyRetentionDays} days)`,
+    });
+  }
+  if (hourlyRetentionDays >= dailyRetentionDays) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `Hourly retention (${hourlyRetentionDays} days) must be less than daily retention (${dailyRetentionDays} days)`,
+    });
+  }
+}
+
 function isConfigRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -169,7 +323,7 @@ export class HealthCheckService {
      * Kept optional so existing GitOps-only / test constructions don't
      * have to plumb it through.
      */
-    private configService?: ConfigService,
+    private settings?: SettingsService,
     /**
      * Optional — used to resolve human-readable system names when building
      * satellite assignment run-context. When absent (e.g. GitOps-only /
@@ -191,54 +345,72 @@ export class HealthCheckService {
   private getCollectorSchema: GetCollectorSchema = (collectorId) =>
     this.collectorRegistry.getCollector(collectorId)?.collector.config.schema;
 
+  /**
+   * The interval to store. A push check has no timer, so the strategy's
+   * expected gap between calls replaces whatever the caller sent (30 days at
+   * most); every other strategy keeps the caller's value.
+   */
+  private storedInterval({
+    strategyId,
+    config,
+    requested,
+  }: {
+    strategyId: string;
+    config: unknown;
+    requested: number;
+  }): number {
+    const strategy = this.registry.getStrategy(strategyId);
+    if (!isPushStrategy({ strategy })) return requested;
+    try {
+      const expected = strategy?.expectedIntervalSeconds?.(config);
+      if (expected === undefined) return requested;
+      return Math.min(Math.max(1, Math.round(expected)), 30 * 24 * 3600);
+    } catch {
+      return requested;
+    }
+  }
+
+  /** The registered strategy of a stored check (for its problem-story links). */
+  getStrategy(strategyId: string): ReturnType<HealthCheckRegistry["getStrategy"]> {
+    return this.registry.getStrategy(strategyId);
+  }
+
   /** Schema lookup for a strategy, or undefined when unregistered. */
   private getStrategySchema(strategyId: string) {
     return this.registry.getStrategy(strategyId)?.config.schema;
   }
 
   /**
-   * Resolve the platform-wide notification policy defaults. Returns
-   * the compile-time defaults when no `configService` was provided or
-   * nothing has ever been persisted. Stored values are passed through
-   * the schema so missing fields default in.
+   * Resolve the platform-wide notification policy defaults
+   * (`notificationDefaultsSettings`). Returns the compile-time defaults when
+   * no settings service was provided or nothing has ever been saved. The
+   * get / update procedures are served by the platform.
    */
   async getPlatformNotificationDefaults(): Promise<NotificationPolicy> {
-    if (!this.configService) {
+    if (!this.settings) {
       return DEFAULT_NOTIFICATION_POLICY;
     }
-    const stored = await this.configService.get(
-      NOTIFICATION_DEFAULTS_CONFIG_ID,
-      notificationDefaultsConfigV1,
-      NOTIFICATION_DEFAULTS_CONFIG_VERSION,
-    );
-    return stored ?? DEFAULT_NOTIFICATION_POLICY;
-  }
-
-  /**
-   * Persist platform-wide notification policy defaults. Per-assignment
-   * rows with `notificationPolicy = null` will read the new defaults
-   * on their next evaluation. In-flight auto-incidents are unaffected
-   * (their cooldown is snapshotted per-row at open time).
-   */
-  async setPlatformNotificationDefaults(
-    policy: NotificationPolicy,
-  ): Promise<void> {
-    if (!this.configService) {
-      throw new Error(
-        "ConfigService not configured; cannot persist platform notification defaults",
-      );
-    }
-    await this.configService.set(
-      NOTIFICATION_DEFAULTS_CONFIG_ID,
-      notificationDefaultsConfigV1,
-      NOTIFICATION_DEFAULTS_CONFIG_VERSION,
-      policy,
-    );
+    return this.settings.get(notificationDefaultsSettings);
   }
 
   async createConfiguration(
-    data: CreateHealthCheckConfiguration,
+    input: CreateHealthCheckConfiguration,
+    options?: WriteTransactionOptions<{ id: string }>,
   ): Promise<HealthCheckConfiguration> {
+    // Rules are validated against each collector's result contract (invalid
+    // regex / path / field rejected at save) and stored with stable ids.
+    assertValidAssertionSets({
+      collectors: input.collectors,
+      collectorRegistry: this.collectorRegistry,
+    });
+    assertNoSatellitesForPush({
+      strategy: this.registry.getStrategy(input.strategyId),
+      satelliteIds: input.assignmentDefaults?.satelliteIds,
+    });
+    const data = {
+      ...input,
+      collectors: normalizedEntries(input.collectors),
+    };
     // Generate the id up front: secret extraction keys internal secrets by
     // configuration id, and the raw values must never reach the row insert.
     const id = crypto.randomUUID();
@@ -266,18 +438,28 @@ export class HealthCheckService {
     }
 
     try {
-      const [config] = await this.db
-        .insert(healthCheckConfigurations)
-        .values({
-          id,
-          name: data.name,
-          strategyId: data.strategyId,
-          config: configToStore,
-          collectors: collectorsToStore ?? undefined,
-          intervalSeconds: data.intervalSeconds,
-          isTemplate: false, // Defaulting for now
-        })
-        .returning();
+      const config = await this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(healthCheckConfigurations)
+          .values({
+            id,
+            name: data.name,
+            strategyId: data.strategyId,
+            config: configToStore,
+            collectors: collectorsToStore ?? undefined,
+            intervalSeconds: this.storedInterval({
+              strategyId: data.strategyId,
+              config: data.config,
+              requested: data.intervalSeconds,
+            }),
+            isTemplate: false, // Defaulting for now
+            assignmentDefaults:
+              normalizeAssignmentDefaults(data.assignmentDefaults) ?? null,
+          })
+          .returning();
+        await options?.inTransaction?.({ tx, id: row.id });
+        return row;
+      });
       return this.mapConfig(config);
     } catch (error) {
       // The insert never committed, so the just-extracted internal secrets are
@@ -300,6 +482,56 @@ export class HealthCheckService {
       .from(healthCheckConfigurations)
       .where(eq(healthCheckConfigurations.id, id));
     return config ? this.mapConfig(config) : undefined;
+  }
+
+  /**
+   * The settings of each listed check that explaining its runs reads
+   * (`withRunExplanations`). One query for the whole page.
+   */
+  async getExplainedChecks({
+    ids,
+  }: {
+    ids: ReadonlyArray<string>;
+  }): Promise<Map<string, ExplainedCheck>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        id: healthCheckConfigurations.id,
+        strategyId: healthCheckConfigurations.strategyId,
+        config: healthCheckConfigurations.config,
+        collectors: healthCheckConfigurations.collectors,
+      })
+      .from(healthCheckConfigurations)
+      .where(inArray(healthCheckConfigurations.id, unique));
+    return new Map(
+      rows.map(({ id, strategyId, config, collectors }) => [
+        id,
+        { strategyId, config, collectors: collectors ?? [] },
+      ]),
+    );
+  }
+
+  /**
+   * id -> name of the given configurations (one query), so a run list can
+   * name its check instead of showing an id. Unknown ids are absent.
+   */
+
+  async getConfigurationNames({
+    ids,
+  }: {
+    ids: ReadonlyArray<string>;
+  }): Promise<Map<string, string>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        id: healthCheckConfigurations.id,
+        name: healthCheckConfigurations.name,
+      })
+      .from(healthCheckConfigurations)
+      .where(inArray(healthCheckConfigurations.id, unique));
+    return new Map(rows.map((row) => [row.id, row.name]));
   }
 
   /**
@@ -376,9 +608,9 @@ export class HealthCheckService {
     // show a misleading "a secret is stored" hint / Clear affordance.
     const configuredSecrets = {
       strategy: strategySchema
-        ? listPopulatedSecretKeys({
+        ? storedSecretFieldsOf({
             schema: strategySchema,
-            config: configuration.config,
+            data: configuration.config,
           })
         : [],
       collectors: Object.fromEntries(
@@ -387,7 +619,7 @@ export class HealthCheckService {
           return [
             entry.id,
             schema
-              ? listPopulatedSecretKeys({ schema, config: entry.config })
+              ? storedSecretFieldsOf({ schema, data: entry.config })
               : [],
           ];
         }),
@@ -403,29 +635,82 @@ export class HealthCheckService {
     return configuration ? this.redactConfiguration(configuration) : undefined;
   }
 
-  async getConfigurationsRedacted(): Promise<HealthCheckConfiguration[]> {
-    const configurations = await this.getConfigurations();
+  async getConfigurationsRedacted({
+    scope,
+  }: { scope?: ReadScope } = {}): Promise<HealthCheckConfiguration[]> {
+    const configurations = await this.getConfigurations({ scope });
     return configurations.map((c) => this.redactConfiguration(c));
   }
 
   async updateConfiguration(
     id: string,
-    data: UpdateHealthCheckConfiguration,
-    options?: {
-      /**
-       * Whether a blank/absent `x-secret` field means "keep the stored value"
-       * (the UI editor round-trips the REDACTED config, so this is `true` by
-       * default). GitOps is DECLARATIVE - the authored source is the whole
-       * truth, so an omitted secret field means "not set". Pass `false` there
-       * so absent secrets are removed rather than silently re-restored.
-       */
-      mergeSecrets?: boolean;
-    },
+    input: UpdateHealthCheckConfiguration,
+    options?: UpdateConfigurationOptions,
   ): Promise<HealthCheckConfiguration | undefined> {
+    const result = await this.updateConfigurationDetailed(id, input, options);
+    return result?.configuration;
+  }
+
+  /**
+   * {@link updateConfiguration}, also reporting the assignment rows a change
+   * of `assignmentDefaults` rewrote (in the same transaction as the config
+   * row), so the caller can run the per-system side effects an assignment
+   * write needs (reschedule, satellite resync, status recompute).
+   */
+  async updateConfigurationDetailed(
+    id: string,
+    requested: UpdateHealthCheckConfiguration,
+    options?: UpdateConfigurationOptions,
+  ): Promise<
+    | { configuration: HealthCheckConfiguration; propagation: AssignmentDefaultsPropagation }
+    | undefined
+  > {
     const mergeSecrets = options?.mergeSecrets ?? true;
+    const stored = requested.collectors ? await this.getConfiguration(id) : undefined;
+    const input: UpdateHealthCheckConfiguration = requested.collectors
+      ? {
+          ...requested,
+          collectors: carryLegacyRules({
+            collectors: requested.collectors,
+            stored: stored?.collectors,
+          }),
+        }
+      : requested;
+    assertValidAssertionSets({
+      collectors: input.collectors,
+      collectorRegistry: this.collectorRegistry,
+    });
+    // Check-level defaults may name satellites; a push check has none.
+    if (input.assignmentDefaults?.satelliteIds?.length) {
+      const stored = input.strategyId ? undefined : await this.getConfiguration(id);
+      const strategyId = input.strategyId ?? stored?.strategyId;
+      assertNoSatellitesForPush({
+        strategy: strategyId ? this.registry.getStrategy(strategyId) : undefined,
+        satelliteIds: input.assignmentDefaults.satelliteIds,
+      });
+    }
+    // Turning a check into a push check while satellites are assigned to it
+    // would leave assignments nothing can run.
+    const nextStrategy = input.strategyId
+      ? this.registry.getStrategy(input.strategyId)
+      : undefined;
+    if (isPushStrategy({ strategy: nextStrategy })) {
+      const assigned = await this.db
+        .select({ satelliteIds: systemHealthChecks.satelliteIds })
+        .from(systemHealthChecks)
+        .where(eq(systemHealthChecks.configurationId, id));
+      assertNoSatellitesForPush({
+        strategy: nextStrategy,
+        satelliteIds: assigned.flatMap((row) => row.satelliteIds ?? []),
+      });
+    }
+    const data: UpdateHealthCheckConfiguration = input.collectors
+      ? { ...input, collectors: normalizedEntries(input.collectors) }
+      : input;
 
     const applyUpdate = async (): Promise<
-      HealthCheckConfiguration | undefined
+      | { configuration: HealthCheckConfiguration; propagation: AssignmentDefaultsPropagation }
+      | undefined
     > => {
       let body = data;
       // Deferred until AFTER the row is written: deletes internal secrets
@@ -515,21 +800,85 @@ export class HealthCheckService {
         }
       }
 
-      const [config] = await this.db
-        .update(healthCheckConfigurations)
-        .set({
-          ...body,
-          updatedAt: new Date(),
-        })
-        .where(eq(healthCheckConfigurations.id, id))
-        .returning();
+      const { assignmentDefaults, ...parts } = body;
+      // A push check's stored interval follows its schedule (see storedInterval).
+      const rest = { ...parts };
+      if (parts.config !== undefined || parts.strategyId !== undefined) {
+        const current = await this.getConfiguration(id);
+        const strategyId = parts.strategyId ?? current?.strategyId;
+        if (
+          strategyId &&
+          isPushStrategy({ strategy: this.registry.getStrategy(strategyId) })
+        ) {
+          rest.intervalSeconds = this.storedInterval({
+            strategyId,
+            config: parts.config ?? current?.config,
+            requested: parts.intervalSeconds ?? current?.intervalSeconds ?? 60,
+          });
+        }
+      }
+      // The hook runs as the LAST statement of the write transaction and only
+      // for a row that exists (a missing id announces nothing).
+      let mapped: HealthCheckConfiguration | undefined;
+      const runHook = async (tx: Tx, row: typeof healthCheckConfigurations.$inferSelect | undefined) => {
+        if (!row) return;
+        mapped = await this.mapConfig(row);
+        await options?.inTransaction?.({ tx, configuration: mapped });
+      };
+      const { config, rewrites } =
+        assignmentDefaults === undefined
+          ? await this.db.transaction(async (tx) => {
+              const [updated] = await tx
+                .update(healthCheckConfigurations)
+                .set({ ...rest, updatedAt: new Date() })
+                .where(eq(healthCheckConfigurations.id, id))
+                .returning();
+              await runHook(tx, updated);
+              return { config: updated, rewrites: [] };
+            })
+          : // A defaults change rewrites every inheriting assignment in the
+            // SAME transaction, so no reader ever sees new defaults with old
+            // per-system values (or the reverse).
+            await this.db.transaction(async (tx) => {
+              const [before] = await tx
+                .select({ assignmentDefaults: healthCheckConfigurations.assignmentDefaults })
+                .from(healthCheckConfigurations)
+                .where(eq(healthCheckConfigurations.id, id))
+                .for("update");
+              const [updated] = await tx
+                .update(healthCheckConfigurations)
+                .set({
+                  ...rest,
+                  assignmentDefaults:
+                    normalizeAssignmentDefaults(assignmentDefaults) ?? null,
+                  updatedAt: new Date(),
+                })
+                .where(eq(healthCheckConfigurations.id, id))
+                .returning();
+              const propagated =
+                updated && before
+                  ? await this.propagateAssignmentDefaults({
+                      tx,
+                      configurationId: id,
+                      previous: readAssignmentDefaults(before.assignmentDefaults),
+                      next: readAssignmentDefaults(updated.assignmentDefaults),
+                    })
+                  : [];
+              await runHook(tx, updated);
+              return { config: updated, rewrites: propagated };
+            });
 
       // The row now holds the new markers; delete the internal secrets this
       // edit orphaned. Post-write so a dangling marker can never outlive its
       // secret.
       if (config) await pruneOrphans?.();
 
-      return config ? this.mapConfig(config) : undefined;
+      return config
+        ? {
+            configuration: mapped ?? (await this.mapConfig(config)),
+            propagation: { rewrites },
+          }
+        : undefined;
     };
 
     // Serialize the read-modify-write-prune per config id so a concurrent
@@ -582,7 +931,10 @@ export class HealthCheckService {
     });
   }
 
-  async deleteConfiguration(id: string): Promise<void> {
+  async deleteConfiguration(
+    id: string,
+    options?: WriteTransactionOptions,
+  ): Promise<void> {
     const applyDelete = async (): Promise<void> => {
       // Clean up the internal secrets the stored markers point at BEFORE the
       // row disappears (the markers are the only index into them). Schema-free,
@@ -599,9 +951,12 @@ export class HealthCheckService {
           });
         }
       }
-      await this.db
-        .delete(healthCheckConfigurations)
-        .where(eq(healthCheckConfigurations.id, id));
+      await this.db.transaction(async (tx) => {
+        await tx
+          .delete(healthCheckConfigurations)
+          .where(eq(healthCheckConfigurations.id, id));
+        await options?.inTransaction?.({ tx });
+      });
     };
 
     // Serialize delete under the SAME per-config lock updateConfiguration uses,
@@ -610,13 +965,15 @@ export class HealthCheckService {
     // update writes a fresh internal secret, orphaning it. Delete and update of
     // one id must be mutually exclusive.
     const lock = this.secrets?.advisoryLock;
-    if (lock) {
-      return lock.withXactLock({
-        key: healthcheckConfigLockKey(id),
-        fn: applyDelete,
-      });
-    }
-    return applyDelete();
+    await (lock
+      ? lock.withXactLock({
+          key: healthcheckConfigLockKey(id),
+          fn: applyDelete,
+        })
+      : applyDelete());
+    // The delete cascades the configuration's assignment rows.
+    await notifyLinksChanged();
+    await deleteHealthCheckProblems({ match: { configurationId: id } });
   }
 
   /**
@@ -648,23 +1005,35 @@ export class HealthCheckService {
     }
   }
 
-  async pauseConfiguration(id: string): Promise<void> {
-    await this.db
-      .update(healthCheckConfigurations)
-      .set({ paused: true, updatedAt: new Date() })
-      .where(eq(healthCheckConfigurations.id, id));
+  async pauseConfiguration(
+    id: string,
+    options?: WriteTransactionOptions,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(healthCheckConfigurations)
+        .set({ paused: true, updatedAt: new Date() })
+        .where(eq(healthCheckConfigurations.id, id));
+      await options?.inTransaction?.({ tx });
+    });
   }
 
-  async resumeConfiguration(id: string): Promise<void> {
-    await this.db
-      .update(healthCheckConfigurations)
-      .set({ paused: false, updatedAt: new Date() })
-      .where(eq(healthCheckConfigurations.id, id));
+  async resumeConfiguration(
+    id: string,
+    options?: WriteTransactionOptions,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(healthCheckConfigurations)
+        .set({ paused: false, updatedAt: new Date() })
+        .where(eq(healthCheckConfigurations.id, id));
+      await options?.inTransaction?.({ tx });
+    });
   }
 
   /**
    * Every configuration id (bare select, no migrate/redact). Candidate set for
-   * the status-run privacy filter (see status-run-access.ts).
+   * the status-run row rule (see status-run-scope.ts).
    */
   async getConfigurationIds(): Promise<string[]> {
     const rows = await this.db
@@ -673,12 +1042,22 @@ export class HealthCheckService {
     return rows.map((row) => row.id);
   }
 
-  async getConfigurations(): Promise<HealthCheckConfiguration[]> {
-    const configs = await this.db.select().from(healthCheckConfigurations);
+  async getConfigurations({
+    scope,
+  }: { scope?: ReadScope } = {}): Promise<HealthCheckConfiguration[]> {
+    const configs = await this.db
+      .select()
+      .from(healthCheckConfigurations)
+      .where(
+        scope
+          ? readScopeSql({ scope, column: healthCheckConfigurations.id })
+          : undefined,
+      );
     return Promise.all(configs.map((c) => this.mapConfig(c)));
   }
 
-  async associateSystem(props: {
+  async associateSystem(
+    props: {
     systemId: string;
     configurationId: string;
     enabled?: boolean;
@@ -692,65 +1071,168 @@ export class HealthCheckService {
      */
     satelliteEnvironmentIds?: Record<string, string[] | null>;
     /**
-     * Per-assignment environment selector. `null` (or `undefined`) = all
-     * current environments; `[]` = opt out (env-less); non-empty = those
-     * ids. `null` and `[]` are stored distinctly so the run-time resolver
-     * can tell "all" from "opt out". `undefined` is normalized to `null`.
+     * Per-assignment environment selector. `null` = all current environments;
+     * `[]` = opt out (env-less); non-empty = those ids. `null` and `[]` are
+     * stored distinctly so the run-time resolver can tell "all" from "opt
+     * out". `undefined` keeps the stored value (`null` on insert).
      */
     environmentIds?: string[] | null;
     includeLocal?: boolean;
-    notificationPolicy?: NotificationPolicy;
-  }) {
+    /** An omitted field keeps its value. */
+    notificationPolicy?: Partial<NotificationPolicy>;
+    /**
+     * Recovery time in seconds. `null` = Automatic; `undefined` = keep the
+     * stored value on update (Automatic on insert).
+     */
+    recoverySeconds?: number | null;
+    /**
+     * The settings that follow the check's `assignmentDefaults`. Omitted: a
+     * new assignment inherits every setting this call does not name, an
+     * existing one keeps what it inherited minus what this call names (see
+     * `resolveInheritedFields`). Values sent for an inherited setting are
+     * replaced by the defaults' values.
+     */
+    inherit?: InheritableAssignmentField[];
+  },
+    options?: WriteTransactionOptions,
+  ): Promise<{ enabled: boolean }> {
     const {
       systemId,
       configurationId,
-      enabled = true,
-      stateThresholds: stateThresholds_,
-      satelliteIds,
       satelliteEnvironmentIds,
-      environmentIds,
-      includeLocal = true,
-      notificationPolicy,
+      inherit,
     } = props;
 
-    // Preserve the null/[]/list distinction faithfully. `undefined` props
-    // mean "not provided" -> treat as `null` ("all current environments"),
-    // the default fan-out behavior. `[]` is kept verbatim (opt-out).
-    const environmentIdsValue: string[] | null = environmentIds ?? null;
-
-    // Wrap thresholds in versioned config if provided
-    const versionedThresholds: VersionedStateThresholds | undefined =
-      stateThresholds_ ? stateThresholds.create(stateThresholds_) : undefined;
-
-    await this.db
-      .insert(systemHealthChecks)
-      .values({
-        systemId,
-        configurationId,
-        enabled,
-        stateThresholds: versionedThresholds,
-        satelliteIds: satelliteIds ?? undefined,
-        satelliteEnvironmentIds: satelliteEnvironmentIds ?? undefined,
-        environmentIds: environmentIdsValue,
-        includeLocal,
-        notificationPolicy: notificationPolicy ?? undefined,
-      })
-      .onConflictDoUpdate({
-        target: [
-          systemHealthChecks.systemId,
-          systemHealthChecks.configurationId,
-        ],
-        set: {
-          enabled,
-          stateThresholds: versionedThresholds,
-          satelliteIds: satelliteIds ?? undefined,
-          satelliteEnvironmentIds: satelliteEnvironmentIds ?? undefined,
-          environmentIds: environmentIdsValue,
-          includeLocal,
-          notificationPolicy: notificationPolicy ?? undefined,
-          updatedAt: new Date(),
-        },
+    const enabled = await this.db.transaction(async (tx) => {
+      // Lock the configuration row: a concurrent defaults change rewrites the
+      // inheriting assignments under the same row lock, so this write either
+      // sees the new defaults or is rewritten by that change.
+      const [configuration] = await tx
+        .select({
+          assignmentDefaults: healthCheckConfigurations.assignmentDefaults,
+          strategyId: healthCheckConfigurations.strategyId,
+        })
+        .from(healthCheckConfigurations)
+        .where(eq(healthCheckConfigurations.id, configurationId))
+        .for("update");
+      const [existingRow] = await tx
+        .select()
+        .from(systemHealthChecks)
+        .where(
+          and(
+            eq(systemHealthChecks.systemId, systemId),
+            eq(systemHealthChecks.configurationId, configurationId),
+          ),
+        );
+      const { values, inheritedFields } = resolveAssignmentWrite({
+        existing: existingRow ? await readStoredAssignment(existingRow) : undefined,
+        body: props,
+        inherit,
+        defaults: readAssignmentDefaults(configuration?.assignmentDefaults),
       });
+      // A push check is called BY its job: no satellite can probe it.
+      if (configuration) {
+        assertNoSatellitesForPush({
+          strategy: this.registry.getStrategy(configuration.strategyId),
+          satelliteIds: values.satelliteIds,
+        });
+      }
+      const columns = {
+        ...assignmentValueColumns(values),
+        inheritedFields,
+        enabled: props.enabled ?? existingRow?.enabled ?? true,
+      };
+
+      await tx
+        .insert(systemHealthChecks)
+        .values({
+          systemId,
+          configurationId,
+          ...columns,
+          satelliteEnvironmentIds: satelliteEnvironmentIds ?? undefined,
+        })
+        .onConflictDoUpdate({
+          target: [
+            systemHealthChecks.systemId,
+            systemHealthChecks.configurationId,
+          ],
+          set: {
+            ...columns,
+            satelliteEnvironmentIds: satelliteEnvironmentIds ?? undefined,
+            updatedAt: new Date(),
+          },
+        });
+      await options?.inTransaction?.({ tx });
+      return columns.enabled;
+    });
+    await notifyLinksChanged();
+    return { enabled };
+  }
+
+  /**
+   * The settings an assignment inherits from its check's defaults, or
+   * `undefined` when the system is not assigned the check.
+   */
+  async getInheritedFields({
+    systemId,
+    configurationId,
+  }: {
+    systemId: string;
+    configurationId: string;
+  }): Promise<InheritableAssignmentField[] | undefined> {
+    const [row] = await this.db
+      .select({ inheritedFields: systemHealthChecks.inheritedFields })
+      .from(systemHealthChecks)
+      .where(
+        and(
+          eq(systemHealthChecks.systemId, systemId),
+          eq(systemHealthChecks.configurationId, configurationId),
+        ),
+      );
+    return row ? readInheritedFields(row.inheritedFields) : undefined;
+  }
+
+  /**
+   * Rewrite every assignment of a configuration that inherits a setting whose
+   * default changed (inside the caller's transaction). Overrides are never
+   * touched. Returns the rewritten rows for the caller's side effects.
+   */
+  private async propagateAssignmentDefaults({
+    tx,
+    configurationId,
+    previous,
+    next,
+  }: {
+    tx: Tx;
+    configurationId: string;
+    previous: AssignmentDefaults | undefined;
+    next: AssignmentDefaults | undefined;
+  }): Promise<PropagationRewrite[]> {
+    const rows = await tx
+      .select()
+      .from(systemHealthChecks)
+      .where(eq(systemHealthChecks.configurationId, configurationId))
+      .for("update");
+    const assignments = await Promise.all(
+      rows.map(async (row) => ({
+        systemId: row.systemId,
+        enabled: row.enabled,
+        ...(await readStoredAssignment(row)),
+      })),
+    );
+    const rewrites = planDefaultsPropagation({ previous, next, assignments });
+    for (const rewrite of rewrites) {
+      await tx
+        .update(systemHealthChecks)
+        .set({ ...assignmentValueColumns(rewrite.values), updatedAt: new Date() })
+        .where(
+          and(
+            eq(systemHealthChecks.systemId, rewrite.systemId),
+            eq(systemHealthChecks.configurationId, configurationId),
+          ),
+        );
+    }
+    return rewrites;
   }
 
   /**
@@ -761,7 +1243,8 @@ export class HealthCheckService {
    * assignment row commit together or not at all. Scheduling of the first run
    * is the caller's (router's) responsibility, mirroring `associateSystem`.
    */
-  async createAndAssign(props: {
+  async createAndAssign(
+    props: {
     configuration: CreateHealthCheckConfiguration;
     systemId: string;
     enabled?: boolean;
@@ -781,23 +1264,36 @@ export class HealthCheckService {
     environmentIds?: string[] | null;
     includeLocal?: boolean;
     notificationPolicy?: NotificationPolicy;
-  }): Promise<HealthCheckConfiguration> {
+    /** Recovery time in seconds; `null`/absent = Automatic. */
+    recoverySeconds?: number | null;
+    /** The settings that follow the new check's defaults (see associateSystem). */
+    inherit?: InheritableAssignmentField[];
+  },
+    options?: WriteTransactionOptions<{ id: string }>,
+  ): Promise<HealthCheckConfiguration> {
     const {
       configuration,
       systemId,
       enabled = true,
-      stateThresholds: stateThresholds_,
-      satelliteIds,
       satelliteEnvironmentIds,
-      environmentIds,
-      includeLocal = true,
-      notificationPolicy,
+      inherit,
     } = props;
 
-    // Preserve the null/[]/list distinction faithfully (see associateSystem).
-    const environmentIdsValue: string[] | null = environmentIds ?? null;
-    const versionedThresholds: VersionedStateThresholds | undefined =
-      stateThresholds_ ? stateThresholds.create(stateThresholds_) : undefined;
+    // The new assignment inherits every setting the call does not name (or
+    // exactly `inherit`), taking the new check's defaults for those.
+    const assignmentDefaults = normalizeAssignmentDefaults(
+      configuration.assignmentDefaults,
+    );
+    const assignment = resolveAssignmentWrite({
+      existing: undefined,
+      body: props,
+      inherit,
+      defaults: assignmentDefaults,
+    });
+    assertNoSatellitesForPush({
+      strategy: this.registry.getStrategy(configuration.strategyId),
+      satelliteIds: assignment.values.satelliteIds,
+    });
 
     // Extract inline secrets into the encrypted internal store BEFORE insert -
     // identical to createConfiguration. Without this, the first-check wizard
@@ -835,8 +1331,13 @@ export class HealthCheckService {
             strategyId: configuration.strategyId,
             config: configToStore,
             collectors: collectorsToStore ?? undefined,
-            intervalSeconds: configuration.intervalSeconds,
+            intervalSeconds: this.storedInterval({
+              strategyId: configuration.strategyId,
+              config: configuration.config,
+              requested: configuration.intervalSeconds,
+            }),
             isTemplate: false,
+            assignmentDefaults: assignmentDefaults ?? null,
           })
           .returning();
 
@@ -844,14 +1345,12 @@ export class HealthCheckService {
           systemId,
           configurationId: config.id,
           enabled,
-          stateThresholds: versionedThresholds,
-          satelliteIds: satelliteIds ?? undefined,
+          ...assignmentValueColumns(assignment.values),
+          inheritedFields: assignment.inheritedFields,
           satelliteEnvironmentIds: satelliteEnvironmentIds ?? undefined,
-          environmentIds: environmentIdsValue,
-          includeLocal,
-          notificationPolicy: notificationPolicy ?? undefined,
         });
 
+        await options?.inTransaction?.({ tx, id: config.id });
         return config;
       });
     } catch (error) {
@@ -865,6 +1364,7 @@ export class HealthCheckService {
       throw error;
     }
 
+    await notifyLinksChanged();
     return this.mapConfig(created);
   }
 
@@ -883,29 +1383,46 @@ export class HealthCheckService {
     systemId: string,
     configurationId: string,
     enabled: boolean,
+    options?: WriteTransactionOptions,
   ): Promise<boolean> {
-    const result = await this.db
-      .update(systemHealthChecks)
-      .set({ enabled, updatedAt: new Date() })
-      .where(
-        and(
-          eq(systemHealthChecks.systemId, systemId),
-          eq(systemHealthChecks.configurationId, configurationId),
-        ),
-      )
-      .returning({ systemId: systemHealthChecks.systemId });
-    return result.length > 0;
+    // The write and whatever `inTransaction` records (the lifecycle outbox
+    // event) commit or roll back together.
+    return this.db.transaction(async (tx) => {
+      const result = await tx
+        .update(systemHealthChecks)
+        .set({ enabled, updatedAt: new Date() })
+        .where(
+          and(
+            eq(systemHealthChecks.systemId, systemId),
+            eq(systemHealthChecks.configurationId, configurationId),
+          ),
+        )
+        .returning({ systemId: systemHealthChecks.systemId });
+      if (result.length === 0) return false;
+      await options?.inTransaction?.({ tx });
+      return true;
+    });
   }
 
-  async disassociateSystem(systemId: string, configurationId: string) {
-    await this.db
-      .delete(systemHealthChecks)
-      .where(
-        and(
-          eq(systemHealthChecks.systemId, systemId),
-          eq(systemHealthChecks.configurationId, configurationId),
-        ),
-      );
+  async disassociateSystem(
+    systemId: string,
+    configurationId: string,
+    options?: WriteTransactionOptions,
+  ) {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(systemHealthChecks)
+        .where(
+          and(
+            eq(systemHealthChecks.systemId, systemId),
+            eq(systemHealthChecks.configurationId, configurationId),
+          ),
+        );
+      await options?.inTransaction?.({ tx });
+    });
+    await notifyLinksChanged();
+    // No run will clear this assignment's problems again.
+    await deleteHealthCheckProblems({ match: { systemId, configurationId } });
   }
 
   /**
@@ -936,36 +1453,55 @@ export class HealthCheckService {
   async updateRetentionConfig(
     systemId: string,
     configurationId: string,
-    retentionConfig: RetentionConfig | null,
+    update: Partial<RetentionConfig> | null,
   ): Promise<void> {
-    // Validate retention hierarchy: raw < hourly < daily
-    if (retentionConfig) {
-      if (
-        retentionConfig.rawRetentionDays >= retentionConfig.hourlyRetentionDays
-      ) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: "Raw retention must be less than hourly retention",
-        });
-      }
-      if (
-        retentionConfig.hourlyRetentionDays >=
-        retentionConfig.dailyRetentionDays
-      ) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: "Hourly retention must be less than daily retention",
-        });
-      }
-    }
-
-    await this.db
-      .update(systemHealthChecks)
-      .set({ retentionConfig, updatedAt: new Date() })
-      .where(
-        and(
-          eq(systemHealthChecks.systemId, systemId),
-          eq(systemHealthChecks.configurationId, configurationId),
-        ),
-      );
+    // A value is a per-system override; null returns the assignment to the
+    // check's default retention (it inherits again).
+    await this.db.transaction(async (tx) => {
+      const [configuration] = await tx
+        .select({ assignmentDefaults: healthCheckConfigurations.assignmentDefaults })
+        .from(healthCheckConfigurations)
+        .where(eq(healthCheckConfigurations.id, configurationId))
+        .for("update");
+      const [row] = await tx
+        .select()
+        .from(systemHealthChecks)
+        .where(
+          and(
+            eq(systemHealthChecks.systemId, systemId),
+            eq(systemHealthChecks.configurationId, configurationId),
+          ),
+        );
+      if (!row) return;
+      const existing = await readStoredAssignment(row);
+      // The hierarchy is checked on the MERGED value: an update may name one of
+      // the three periods only.
+      const retentionConfig = update
+        ? mergeRetentionUpdate({
+            current: existing.values.retentionConfig,
+            update,
+          })
+        : null;
+      if (retentionConfig) assertRetentionOrder({ retentionConfig });
+      const next = resolveRetentionWrite({
+        existing,
+        retentionConfig,
+        defaults: readAssignmentDefaults(configuration?.assignmentDefaults),
+      });
+      await tx
+        .update(systemHealthChecks)
+        .set({
+          retentionConfig: next.values.retentionConfig,
+          inheritedFields: next.inheritedFields,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(systemHealthChecks.systemId, systemId),
+            eq(systemHealthChecks.configurationId, configurationId),
+          ),
+        );
+    });
   }
 
   /**
@@ -976,6 +1512,7 @@ export class HealthCheckService {
     await this.db
       .delete(systemHealthChecks)
       .where(eq(systemHealthChecks.systemId, systemId));
+    await notifyLinksChanged();
   }
 
   async getSystemConfigurations(
@@ -1010,8 +1547,11 @@ export class HealthCheckService {
   /**
    * Get system associations with their threshold configurations.
    */
-  async getSystemAssociations(systemId: string) {
-    const rows = await this.db
+  async getSystemAssociations(
+    systemId: string,
+    executor: Db | Tx = this.db,
+  ) {
+    const rows = await executor
       .select({
         configurationId: systemHealthChecks.configurationId,
         configName: healthCheckConfigurations.name,
@@ -1022,6 +1562,9 @@ export class HealthCheckService {
         environmentIds: systemHealthChecks.environmentIds,
         includeLocal: systemHealthChecks.includeLocal,
         notificationPolicy: systemHealthChecks.notificationPolicy,
+        recoverySeconds: systemHealthChecks.recoverySeconds,
+        retentionConfig: systemHealthChecks.retentionConfig,
+        inheritedFields: systemHealthChecks.inheritedFields,
       })
       .from(systemHealthChecks)
       .innerJoin(
@@ -1048,6 +1591,9 @@ export class HealthCheckService {
         environmentIds: row.environmentIds,
         includeLocal: row.includeLocal,
         notificationPolicy: row.notificationPolicy ?? undefined,
+        recoverySeconds: row.recoverySeconds,
+        retentionConfig: row.retentionConfig ?? null,
+        inheritedFields: readInheritedFields(row.inheritedFields),
       });
     }
     return results;
@@ -1070,6 +1616,9 @@ export class HealthCheckService {
         environmentIds: systemHealthChecks.environmentIds,
         includeLocal: systemHealthChecks.includeLocal,
         notificationPolicy: systemHealthChecks.notificationPolicy,
+        recoverySeconds: systemHealthChecks.recoverySeconds,
+        retentionConfig: systemHealthChecks.retentionConfig,
+        inheritedFields: systemHealthChecks.inheritedFields,
       })
       .from(systemHealthChecks)
       .where(eq(systemHealthChecks.configurationId, configurationId));
@@ -1092,6 +1641,9 @@ export class HealthCheckService {
         environmentIds: row.environmentIds,
         includeLocal: row.includeLocal,
         notificationPolicy: row.notificationPolicy ?? undefined,
+        recoverySeconds: row.recoverySeconds,
+        retentionConfig: row.retentionConfig ?? null,
+        inheritedFields: readInheritedFields(row.inheritedFields),
       });
     }
     return results;
@@ -1103,6 +1655,99 @@ export class HealthCheckService {
    * a bare id select so the auth path never pays for the full assignment
    * rows.
    */
+  /**
+   * The systems each of these configurations is assigned to (ONE set-based
+   * query): the `parentsOf` half of the team-access inheritance edge.
+   * Unassigned configurations are absent from the map.
+   */
+  async listSystemIdsByConfiguration(
+    configurationIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const byConfiguration = new Map<string, string[]>();
+    if (configurationIds.length === 0) return byConfiguration;
+    const rows = await this.db
+      .select({
+        configurationId: systemHealthChecks.configurationId,
+        systemId: systemHealthChecks.systemId,
+      })
+      .from(systemHealthChecks)
+      .where(
+        inArray(systemHealthChecks.configurationId, [
+          ...new Set(configurationIds),
+        ]),
+      );
+    for (const r of rows) {
+      const list = byConfiguration.get(r.configurationId);
+      if (list) list.push(r.systemId);
+      else byConfiguration.set(r.configurationId, [r.systemId]);
+    }
+    return byConfiguration;
+  }
+
+  /**
+   * The environment selector (`environmentIds`, `null` = every environment the
+   * system belongs to) of each ENABLED assignment of a running (not paused)
+   * configuration, per system, in ONE set-based query. A system absent from
+   * the map has no `health` entity: this is the same existence gate the
+   * entity's `read` applies (`getSystemHealthStatus` with no enabled,
+   * unpaused checks). Used by the automation outcomes' `instancesFor`.
+   */
+  async listEnabledAssignmentEnvironments(
+    systemIds: ReadonlyArray<string>,
+  ): Promise<Map<string, Array<string[] | null>>> {
+    const bySystem = new Map<string, Array<string[] | null>>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .select({
+        systemId: systemHealthChecks.systemId,
+        environmentIds: systemHealthChecks.environmentIds,
+      })
+      .from(systemHealthChecks)
+      .innerJoin(
+        healthCheckConfigurations,
+        eq(systemHealthChecks.configurationId, healthCheckConfigurations.id),
+      )
+      .where(
+        and(
+          inArray(systemHealthChecks.systemId, [...new Set(systemIds)]),
+          eq(systemHealthChecks.enabled, true),
+          eq(healthCheckConfigurations.paused, false),
+        ),
+      );
+    for (const r of rows) {
+      const selector = r.environmentIds ?? null;
+      const list = bySystem.get(r.systemId);
+      if (list) list.push(selector);
+      else bySystem.set(r.systemId, [selector]);
+    }
+    return bySystem;
+  }
+
+  /**
+   * The configurations assigned to each of these systems (ONE set-based
+   * query): the `childrenOf` half of the team-access inheritance edge. Systems
+   * with no assignment are absent from the map.
+   */
+  async listConfigurationIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .select({
+        systemId: systemHealthChecks.systemId,
+        configurationId: systemHealthChecks.configurationId,
+      })
+      .from(systemHealthChecks)
+      .where(inArray(systemHealthChecks.systemId, [...new Set(systemIds)]));
+    for (const r of rows) {
+      const list = bySystem.get(r.systemId);
+      if (list) list.push(r.configurationId);
+      else bySystem.set(r.systemId, [r.configurationId]);
+    }
+    return bySystem;
+  }
+
   async getAssignedSystemIds(configurationId: string): Promise<string[]> {
     const rows = await this.db
       .select({ systemId: systemHealthChecks.systemId })
@@ -1118,7 +1763,7 @@ export class HealthCheckService {
    * getSystemAssociations} - each of those held a pooled connection and
    * contended with the run executor. Every requested system appears in the
    * result (`0` when it has no `system_health_checks` rows, since the grouped
-   * query only returns systems that have at least one); the RPC's `recordKey`
+   * query only returns systems that have at least one); the RPC's `record`
    * gating then drops any keys the caller may not read.
    */
   async getBulkAssignedHealthCheckCounts(
@@ -1178,7 +1823,7 @@ export class HealthCheckService {
    *   1. Per-assignment override (`systemHealthChecks.notificationPolicy`)
    *      when non-null. Stored as a full policy; missing keys defaulted
    *      via zod parse.
-   *   2. Platform-wide defaults via `ConfigService`.
+   *   2. Platform-wide defaults via `notificationDefaultsSettings`.
    *   3. Compile-time `DEFAULT_NOTIFICATION_POLICY`.
    *
    * The all-or-nothing semantic is intentional: assignment rows are
@@ -1246,238 +1891,247 @@ export class HealthCheckService {
     // BEGIN/SET LOCAL/COMMIT and holds one connection, instead of 1+N
     // standalone scoped queries each checking a connection out. Pure
     // evaluation runs inside too (it issues no DB). See withScopedTransaction.
-    const checkStatuses = await withScopedTransaction(this.db, async (tx) => {
-      // Get all associations for this system with their thresholds and config names
-      const associations = await tx
-        .select({
-          configurationId: systemHealthChecks.configurationId,
-          stateThresholds: systemHealthChecks.stateThresholds,
-          configName: healthCheckConfigurations.name,
-          enabled: systemHealthChecks.enabled,
-          // The per-assignment environment selector. Drives the rollup's
-          // effective-slice filter below so a per-env slice whose environment
-          // was DISABLED for this assignment (removed from `environmentIds`)
-          // stops dragging the aggregate the instant it is disabled - instead
-          // of lingering until its stale runs age out of the bounded window.
-          environmentIds: systemHealthChecks.environmentIds,
-          // The SOURCE half of the fan-out. Runs are sliced by (environment,
-          // source), so these decide which satellites' (and the core's) run
-          // streams still contribute - exactly as `environmentIds` does for
-          // environments.
-          satelliteIds: systemHealthChecks.satelliteIds,
-          satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
-          includeLocal: systemHealthChecks.includeLocal,
-        })
-        .from(systemHealthChecks)
-        .innerJoin(
-          healthCheckConfigurations,
-          eq(systemHealthChecks.configurationId, healthCheckConfigurations.id),
-        )
-        .where(
-          and(
-            eq(systemHealthChecks.systemId, systemId),
-            eq(systemHealthChecks.enabled, true),
-            // A paused configuration contributes no signal to the system's
-            // health: its execution is skipped (see queue-executor pause gate)
-            // and its historical runs MUST NOT keep the aggregate degraded
-            // while it is paused. Excluding it here makes the rollup reflect
-            // only the actively-running checks, so pausing the sole failing
-            // check clears the system's status and downstream SLO downtime.
-            eq(healthCheckConfigurations.paused, false),
-          ),
-        );
+    const checkStatuses = await withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        // Get all associations for this system with their thresholds and config names
+        const associations = await tx
+          .select({
+            configurationId: systemHealthChecks.configurationId,
+            stateThresholds: systemHealthChecks.stateThresholds,
+            configName: healthCheckConfigurations.name,
+            enabled: systemHealthChecks.enabled,
+            // The per-assignment environment selector. Drives the rollup's
+            // effective-slice filter below so a per-env slice whose environment
+            // was DISABLED for this assignment (removed from `environmentIds`)
+            // stops dragging the aggregate the instant it is disabled - instead
+            // of lingering until its stale runs age out of the bounded window.
+            environmentIds: systemHealthChecks.environmentIds,
+            // The SOURCE half of the fan-out. Runs are sliced by (environment,
+            // source), so these decide which satellites' (and the core's) run
+            // streams still contribute - exactly as `environmentIds` does for
+            // environments.
+            satelliteIds: systemHealthChecks.satelliteIds,
+            satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
+            includeLocal: systemHealthChecks.includeLocal,
+          })
+          .from(systemHealthChecks)
+          .innerJoin(
+            healthCheckConfigurations,
+            eq(
+              systemHealthChecks.configurationId,
+              healthCheckConfigurations.id,
+            ),
+          )
+          .where(
+            and(
+              eq(systemHealthChecks.systemId, systemId),
+              eq(systemHealthChecks.enabled, true),
+              // A paused configuration contributes no signal to the system's
+              // health: its execution is skipped (see queue-executor pause gate)
+              // and its historical runs MUST NOT keep the aggregate degraded
+              // while it is paused. Excluding it here makes the rollup reflect
+              // only the actively-running checks, so pausing the sole failing
+              // check clears the system's status and downstream SLO downtime.
+              eq(healthCheckConfigurations.paused, false),
+            ),
+          );
 
-      if (associations.length === 0) return [];
+        if (associations.length === 0) return [];
 
-      // For each association, get recent runs and evaluate status
-      const out: SystemCheckStatus[] = [];
-      const maxWindowSize = 100; // Max configurable window size
+        // For each association, get recent runs and evaluate status
+        const out: SystemCheckStatus[] = [];
+        const maxWindowSize = 100; // Max configurable window size
 
-      // Environment filter for the per-check run window. `undefined` (rollup)
-      // adds no predicate; `null` filters to the env-less slice; a string
-      // filters to that environment. `health_check_runs_slice_recent_idx`
-      // (system_id, configuration_id, environment_id, timestamp) serves the
-      // env-scoped ORDER BY timestamp DESC LIMIT read as an index range scan.
-      //
-      // For the rollup, we deliberately do NOT apply a single envFilter to one
-      // flat run list — see the per-association branch below for why.
-      const envFilter =
-        environmentId === undefined
-          ? undefined
-          : environmentId === null
-            ? isNull(healthCheckRuns.environmentId)
-            : eq(healthCheckRuns.environmentId, environmentId);
+        // Environment filter for the per-check run window. `undefined` (rollup)
+        // adds no predicate; `null` filters to the env-less slice; a string
+        // filters to that environment. `health_check_runs_slice_recent_idx`
+        // (system_id, configuration_id, environment_id, timestamp) serves the
+        // env-scoped ORDER BY timestamp DESC LIMIT read as an index range scan.
+        //
+        // For the rollup, we deliberately do NOT apply a single envFilter to one
+        // flat run list — see the per-association branch below for why.
+        const envFilter =
+          environmentId === undefined
+            ? undefined
+            : environmentId === null
+              ? isNull(healthCheckRuns.environmentId)
+              : eq(healthCheckRuns.environmentId, environmentId);
 
-      for (const assoc of associations) {
-        // Extract and migrate thresholds from versioned config
-        let thresholds: StateThresholds | undefined;
-        if (assoc.stateThresholds) {
-          thresholds = await stateThresholds.parse(assoc.stateThresholds);
-        }
+        for (const assoc of associations) {
+          // Extract and migrate thresholds from versioned config
+          let thresholds: StateThresholds | undefined;
+          if (assoc.stateThresholds) {
+            thresholds = await stateThresholds.parse(assoc.stateThresholds);
+          }
 
-        // Can be `unknown`: a check whose slices produced no runs.
-        let status: SystemHealthStatus;
-        let runsConsidered: number;
-        let lastRunAt: Date | undefined;
-        // Fan-out accounting for the honest "X of Y checks failing" denominator:
-        // how many (environment, source) slices this check currently spans, and
-        // how many are non-healthy. A check that neither fans out nor uses
-        // satellites is one slice.
-        let sliceCount = 1;
-        let failingSliceCount = 0;
-        // The per-slice breakdown, so the system page can name the failing
-        // location rather than showing one combined verdict.
-        const slices: SystemCheckSliceStatus[] = [];
+          // Can be `unknown`: a check whose slices produced no runs.
+          let status: SystemHealthStatus;
+          let runsConsidered: number;
+          let lastRunAt: Date | undefined;
+          // Fan-out accounting for the honest "X of Y checks failing" denominator:
+          // how many (environment, source) slices this check currently spans, and
+          // how many are non-healthy. A check that neither fans out nor uses
+          // satellites is one slice.
+          let sliceCount = 1;
+          let failingSliceCount = 0;
+          // The per-slice breakdown, so the system page can name the failing
+          // location rather than showing one combined verdict.
+          const slices: SystemCheckSliceStatus[] = [];
 
-        {
-          // Evaluate the threshold window PER SLICE - one (environment, source)
-          // pair - then take worst-wins ACROSS slices. Flattening a check's runs
-          // into one list feeds interleaved statuses to
-          // `evaluateConsecutive` (the default mode): the streak breaks on the
-          // first interleaving slice, so the evaluator collapses to whatever
-          // single slice's status the most recent run landed on - and when no
-          // streak survives long enough to meet a threshold, evaluation falls
-          // through to its healthy default. That masks any permanently-failing
-          // sibling slice ("the healthy one wins"), and flaps
-          // healthy<->degraded whenever insertion order drifts across ticks.
-          //
-          // BOTH dimensions must key the slice. Environments were handled here
-          // first (see the regression test `rollup — worst-wins across
-          // environments within an association`); the SOURCE dimension was not,
-          // and produced the same masking: a system whose local check passed
-          // while its satellite check failed every time read HEALTHY, because
-          // both sources' runs interleaved inside one environment slice. The
-          // rule is one stream per (environment, source).
-          //
-          // Each slice is windowed SEPARATELY (`maxWindowSize` runs PER slice),
-          // not via one shared `LIMIT maxWindowSize` across the mixed pool. A
-          // shared window silently truncates a check that fans out widely: with
-          // S slices each sees only ~maxWindowSize/S of its own runs, so a small
-          // consecutive threshold can miss a genuine per-slice streak once S
-          // grows. Per-slice windows give every stream its full evaluation depth
-          // regardless of how many siblings it has.
-          const distinctSliceRows = await tx
-            .selectDistinct({
-              environmentId: healthCheckRuns.environmentId,
-              sourceId: healthCheckRuns.sourceId,
-            })
-            .from(healthCheckRuns)
-            .where(
-              and(
-                eq(healthCheckRuns.systemId, systemId),
-                eq(healthCheckRuns.configurationId, assoc.configurationId),
-                ...(envFilter ? [envFilter] : []),
-              ),
-            );
-
-          // Keep only slices that are still EFFECTIVE for this assignment: a
-          // concrete environment removed from `environmentIds` (the reported
-          // "disable env for assignment" bug), the stale env-less slice of a
-          // check that now fans out, and the runs of a DE-ASSIGNED satellite,
-          // are all dropped. Without this their last unhealthy runs keep
-          // dragging the rollup via worst-wins, because no health-change event
-          // fires for a slice that stopped producing runs, so the event-driven
-          // rollup consumer never recomputes it away. Every input is durable
-          // Postgres state (the assignment's selectors), so this is catalog-free
-          // and returns the same answer on every pod.
-          const effectiveSlices = selectEffectiveRunSlices({
-            environmentIds: assoc.environmentIds,
-            includeLocal: assoc.includeLocal,
-            satelliteIds: assoc.satelliteIds,
-            satelliteEnvironmentIds: assoc.satelliteEnvironmentIds,
-            presentSlices: distinctSliceRows.map((r) => ({
-              environmentId: r.environmentId ?? null,
-              sourceId: r.sourceId ?? null,
-            })),
-            // A pinned environment (the per-environment view) is the user's
-            // explicit choice, so it is not re-derived - but its sources are
-            // still split apart, or the masking bug simply reappears inside
-            // that one environment's view.
-            ...(environmentId === undefined ? {} : { environmentScope: environmentId }),
-          });
-
-          // Start from "no signal", NOT from healthy: a check whose slices
-          // have produced no runs has measured nothing, and inventing health
-          // for it is what made a misconfigured check read green everywhere.
-          status = "unknown";
-          runsConsidered = 0;
-          lastRunAt = undefined;
-          // A check with runs across N effective slices fans out to N; before it
-          // has ever run (no slice at all) it is still one logical slice.
-          sliceCount = Math.max(effectiveSlices.length, 1);
-          failingSliceCount = 0;
-          for (const slice of effectiveSlices) {
-            const sliceRuns = await tx
-              .select({
-                status: healthCheckRuns.status,
-                timestamp: healthCheckRuns.timestamp,
-                sourceLabel: healthCheckRuns.sourceLabel,
+          {
+            // Evaluate the threshold window PER SLICE - one (environment, source)
+            // pair - then take worst-wins ACROSS slices. Flattening a check's runs
+            // into one list feeds interleaved statuses to
+            // `evaluateConsecutive` (the default mode): the streak breaks on the
+            // first interleaving slice, so the evaluator collapses to whatever
+            // single slice's status the most recent run landed on - and when no
+            // streak survives long enough to meet a threshold, evaluation falls
+            // through to its healthy default. That masks any permanently-failing
+            // sibling slice ("the healthy one wins"), and flaps
+            // healthy<->degraded whenever insertion order drifts across ticks.
+            //
+            // BOTH dimensions must key the slice. Environments were handled here
+            // first (see the regression test `rollup — worst-wins across
+            // environments within an association`); the SOURCE dimension was not,
+            // and produced the same masking: a system whose local check passed
+            // while its satellite check failed every time read HEALTHY, because
+            // both sources' runs interleaved inside one environment slice. The
+            // rule is one stream per (environment, source).
+            //
+            // Each slice is windowed SEPARATELY (`maxWindowSize` runs PER slice),
+            // not via one shared `LIMIT maxWindowSize` across the mixed pool. A
+            // shared window silently truncates a check that fans out widely: with
+            // S slices each sees only ~maxWindowSize/S of its own runs, so a small
+            // consecutive threshold can miss a genuine per-slice streak once S
+            // grows. Per-slice windows give every stream its full evaluation depth
+            // regardless of how many siblings it has.
+            const distinctSliceRows = await tx
+              .selectDistinct({
+                environmentId: healthCheckRuns.environmentId,
+                sourceId: healthCheckRuns.sourceId,
               })
               .from(healthCheckRuns)
               .where(
                 and(
                   eq(healthCheckRuns.systemId, systemId),
                   eq(healthCheckRuns.configurationId, assoc.configurationId),
-                  slice.environmentId === null
-                    ? isNull(healthCheckRuns.environmentId)
-                    : eq(healthCheckRuns.environmentId, slice.environmentId),
-                  slice.sourceId === null
-                    ? isNull(healthCheckRuns.sourceId)
-                    : eq(healthCheckRuns.sourceId, slice.sourceId),
+                  ...(envFilter ? [envFilter] : []),
                 ),
-              )
-              .orderBy(desc(healthCheckRuns.timestamp))
-              .limit(maxWindowSize);
+              );
 
-            runsConsidered += sliceRuns.length;
-            const newest = sliceRuns[0]?.timestamp;
-            if (newest && (!lastRunAt || newest > lastRunAt)) lastRunAt = newest;
-            // A slice always has runs (it was derived from them), but an empty
-            // one must contribute nothing rather than invent health.
-            const sliceStatus: SystemHealthStatus =
-              sliceRuns.length === 0
-                ? "unknown"
-                : evaluateHealthStatus({ runs: sliceRuns, thresholds });
-
-            const sourceLabel = sliceRuns[0]?.sourceLabel;
-            slices.push({
-              environmentId: slice.environmentId,
-              sourceId: slice.sourceId,
-              ...(sourceLabel ? { sourceLabel } : {}),
-              status: sliceStatus,
-              runsConsidered: sliceRuns.length,
-              ...(newest ? { lastRunAt: newest } : {}),
+            // Keep only slices that are still EFFECTIVE for this assignment: a
+            // concrete environment removed from `environmentIds` (the reported
+            // "disable env for assignment" bug), the stale env-less slice of a
+            // check that now fans out, and the runs of a DE-ASSIGNED satellite,
+            // are all dropped. Without this their last unhealthy runs keep
+            // dragging the rollup via worst-wins, because no health-change event
+            // fires for a slice that stopped producing runs, so the event-driven
+            // rollup consumer never recomputes it away. Every input is durable
+            // Postgres state (the assignment's selectors), so this is catalog-free
+            // and returns the same answer on every pod.
+            const effectiveSlices = selectEffectiveRunSlices({
+              environmentIds: assoc.environmentIds,
+              includeLocal: assoc.includeLocal,
+              satelliteIds: assoc.satelliteIds,
+              satelliteEnvironmentIds: assoc.satelliteEnvironmentIds,
+              presentSlices: distinctSliceRows.map((r) => ({
+                environmentId: r.environmentId ?? null,
+                sourceId: r.sourceId ?? null,
+              })),
+              // A pinned environment (the per-environment view) is the user's
+              // explicit choice, so it is not re-derived - but its sources are
+              // still split apart, or the masking bug simply reappears inside
+              // that one environment's view.
+              ...(environmentId === undefined
+                ? {}
+                : { environmentScope: environmentId }),
             });
 
-            // Count EVERY failing slice (don't break early): the failing count
-            // feeds the dashboard numerator, so all of them must tally.
-            // `unknown` is not a failure - it is the absence of a measurement.
-            if (sliceStatus !== "healthy" && sliceStatus !== "unknown") {
-              failingSliceCount++;
-            }
-            if (sliceRuns.length === 0) continue;
-            if (sliceStatus === "unhealthy") {
-              status = "unhealthy";
-            } else if (sliceStatus === "degraded" && status !== "unhealthy") {
-              status = "degraded";
-            } else if (status === "unknown") {
-              status = "healthy";
+            // Start from "no signal", NOT from healthy: a check whose slices
+            // have produced no runs has measured nothing, and inventing health
+            // for it is what made a misconfigured check read green everywhere.
+            status = "unknown";
+            runsConsidered = 0;
+            lastRunAt = undefined;
+            // A check with runs across N effective slices fans out to N; before it
+            // has ever run (no slice at all) it is still one logical slice.
+            sliceCount = Math.max(effectiveSlices.length, 1);
+            failingSliceCount = 0;
+            for (const slice of effectiveSlices) {
+              const sliceRuns = await tx
+                .select({
+                  status: healthCheckRuns.status,
+                  timestamp: healthCheckRuns.timestamp,
+                  sourceLabel: healthCheckRuns.sourceLabel,
+                })
+                .from(healthCheckRuns)
+                .where(
+                  and(
+                    eq(healthCheckRuns.systemId, systemId),
+                    eq(healthCheckRuns.configurationId, assoc.configurationId),
+                    slice.environmentId === null
+                      ? isNull(healthCheckRuns.environmentId)
+                      : eq(healthCheckRuns.environmentId, slice.environmentId),
+                    slice.sourceId === null
+                      ? isNull(healthCheckRuns.sourceId)
+                      : eq(healthCheckRuns.sourceId, slice.sourceId),
+                  ),
+                )
+                .orderBy(desc(healthCheckRuns.timestamp))
+                .limit(maxWindowSize);
+
+              runsConsidered += sliceRuns.length;
+              const newest = sliceRuns[0]?.timestamp;
+              if (newest && (!lastRunAt || newest > lastRunAt))
+                lastRunAt = newest;
+              // A slice always has runs (it was derived from them), but an empty
+              // one must contribute nothing rather than invent health.
+              const sliceStatus: SystemHealthStatus =
+                sliceRuns.length === 0
+                  ? "unknown"
+                  : evaluateHealthStatus({ runs: sliceRuns, thresholds });
+
+              const sourceLabel = sliceRuns[0]?.sourceLabel;
+              slices.push({
+                environmentId: slice.environmentId,
+                sourceId: slice.sourceId,
+                ...(sourceLabel ? { sourceLabel } : {}),
+                status: sliceStatus,
+                runsConsidered: sliceRuns.length,
+                ...(newest ? { lastRunAt: newest } : {}),
+              });
+
+              // Count EVERY failing slice (don't break early): the failing count
+              // feeds the dashboard numerator, so all of them must tally.
+              // `unknown` is not a failure - it is the absence of a measurement.
+              if (sliceStatus !== "healthy" && sliceStatus !== "unknown") {
+                failingSliceCount++;
+              }
+              if (sliceRuns.length === 0) continue;
+              if (sliceStatus === "unhealthy") {
+                status = "unhealthy";
+              } else if (sliceStatus === "degraded" && status !== "unhealthy") {
+                status = "degraded";
+              } else if (status === "unknown") {
+                status = "healthy";
+              }
             }
           }
-        }
 
-        out.push({
-          configurationId: assoc.configurationId,
-          configurationName: assoc.configName,
-          status,
-          runsConsidered,
-          lastRunAt,
-          sliceCount,
-          failingSliceCount,
-          slices,
-        });
-      }
-      return out;
+          out.push({
+            configurationId: assoc.configurationId,
+            configurationName: assoc.configName,
+            status,
+            runsConsidered,
+            lastRunAt,
+            sliceCount,
+            failingSliceCount,
+            slices,
+          });
+        }
+        return out;
+      },
     });
 
     // Aggregate status: worst status wins (unhealthy > degraded > healthy),
@@ -1658,26 +2312,34 @@ export class HealthCheckService {
   }
 
   /**
-   * Distinct environment ids a system currently has runs for (the env-less
-   * slice is excluded — it is folded into the rollup and is never a real
-   * environment id). Used by the status cache's `readMatrix` to enumerate which
-   * per-environment slices to read (each slice is then served from the same
-   * per-env cache the badge path warms), so the bulk matrix no longer fans out
-   * uncached `getSystemHealthStatus` calls of its own.
+   * The environments each system currently has runs for, one query for all of
+   * them (the env-less slice is excluded: it is folded into the rollup and is
+   * never a real environment id). A system without any is not in the map. Used
+   * by the status cache's `readMatrix` to know which per-environment slices to
+   * read; each slice then comes from the per-env cache the badge path warms.
    */
-  async getSystemEnvironmentIds(systemId: string): Promise<string[]> {
-    const envRows = await this.db
-      .selectDistinct({ environmentId: healthCheckRuns.environmentId })
+  async getEnvironmentIdsBySystem(systemIds: string[]): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .selectDistinct({
+        systemId: healthCheckRuns.systemId,
+        environmentId: healthCheckRuns.environmentId,
+      })
       .from(healthCheckRuns)
       .where(
         and(
-          eq(healthCheckRuns.systemId, systemId),
+          inArray(healthCheckRuns.systemId, systemIds),
           isNotNull(healthCheckRuns.environmentId),
         ),
       );
-    return envRows
-      .map((r) => r.environmentId)
-      .filter((id): id is string => id !== null);
+    for (const { systemId, environmentId } of rows) {
+      if (environmentId === null) continue;
+      const known = bySystem.get(systemId);
+      if (known) known.push(environmentId);
+      else bySystem.set(systemId, [environmentId]);
+    }
+    return bySystem;
   }
 
   /**
@@ -1693,268 +2355,274 @@ export class HealthCheckService {
     // evaluateHealthStatus, selectEffectiveEnvKeys) sits between the queries —
     // no DB-external await — so wrapping is safe. This mirrors the sibling
     // getSystemHealthStatus above. See withScopedTransaction.
-    const checks = await withScopedTransaction(this.db, async (tx) => {
-      // Get all associations with config details
-      const associations = await tx
-        .select({
-          configurationId: systemHealthChecks.configurationId,
-          configName: healthCheckConfigurations.name,
-          strategyId: healthCheckConfigurations.strategyId,
-          intervalSeconds: healthCheckConfigurations.intervalSeconds,
-          enabled: systemHealthChecks.enabled,
-          paused: healthCheckConfigurations.paused,
-          stateThresholds: systemHealthChecks.stateThresholds,
-          // The per-assignment environment selector, surfaced so the check-level
-          // rollup status here excludes slices whose env was disabled for this
-          // assignment, and so the response can carry it to the frontend orphan
-          // detection (a disabled-for-assignment env is tucked under "Old checks"
-          // even though it is still part of the system's membership).
-          environmentIds: systemHealthChecks.environmentIds,
-          // The SOURCE half of the fan-out: which satellites (and whether the
-          // core) still run this check, so a de-assigned satellite's slice can
-          // be marked orphaned rather than left dragging the rollup.
-          satelliteIds: systemHealthChecks.satelliteIds,
-          satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
-          includeLocal: systemHealthChecks.includeLocal,
-        })
-        .from(systemHealthChecks)
-        .innerJoin(
-          healthCheckConfigurations,
-          eq(systemHealthChecks.configurationId, healthCheckConfigurations.id),
-        )
-        .where(eq(systemHealthChecks.systemId, systemId));
-
-      const checks = [];
-      const sparklineLimit = 25;
-
-      for (const assoc of associations) {
-        // Get last 25 runs for sparkline (newest first, then reverse for chronological display)
-        const runs = await tx
+    const checks = await withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        // Get all associations with config details
+        const associations = await tx
           .select({
-            id: healthCheckRuns.id,
-            status: healthCheckRuns.status,
-            timestamp: healthCheckRuns.timestamp,
-            environmentId: healthCheckRuns.environmentId,
-            sourceId: healthCheckRuns.sourceId,
+            configurationId: systemHealthChecks.configurationId,
+            configName: healthCheckConfigurations.name,
+            strategyId: healthCheckConfigurations.strategyId,
+            intervalSeconds: healthCheckConfigurations.intervalSeconds,
+            enabled: systemHealthChecks.enabled,
+            paused: healthCheckConfigurations.paused,
+            stateThresholds: systemHealthChecks.stateThresholds,
+            // The per-assignment environment selector, surfaced so the check-level
+            // rollup status here excludes slices whose env was disabled for this
+            // assignment, and so the response can carry it to the frontend orphan
+            // detection (a disabled-for-assignment env is tucked under "Old checks"
+            // even though it is still part of the system's membership).
+            environmentIds: systemHealthChecks.environmentIds,
+            // The SOURCE half of the fan-out: which satellites (and whether the
+            // core) still run this check, so a de-assigned satellite's slice can
+            // be marked orphaned rather than left dragging the rollup.
+            satelliteIds: systemHealthChecks.satelliteIds,
+            satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
+            includeLocal: systemHealthChecks.includeLocal,
           })
-          .from(healthCheckRuns)
-          .where(
-            and(
-              eq(healthCheckRuns.systemId, systemId),
-              eq(healthCheckRuns.configurationId, assoc.configurationId),
+          .from(systemHealthChecks)
+          .innerJoin(
+            healthCheckConfigurations,
+            eq(
+              systemHealthChecks.configurationId,
+              healthCheckConfigurations.id,
             ),
           )
-          .orderBy(desc(healthCheckRuns.timestamp))
-          .limit(sparklineLimit);
+          .where(eq(systemHealthChecks.systemId, systemId));
 
-        // Reverse to chronological order (oldest first) for sparkline display
-        const chronologicalRuns = runs.toReversed();
+        const checks = [];
+        const sparklineLimit = 25;
 
-        // Migrate and extract thresholds
-        let thresholds: StateThresholds | undefined;
-        if (assoc.stateThresholds) {
-          thresholds = await stateThresholds.parse(assoc.stateThresholds);
-        }
-
-        // Most recent HEALTHY run per environment, computed OUTSIDE the bounded
-        // sparkline window so "last successful run" stays correct even when a
-        // check has been failing for far longer than the last 25 runs. One
-        // grouped aggregate query per check (env-less = the `null` group).
-        // `health_check_runs_slice_recent_idx` (system_id, configuration_id,
-        // environment_id, timestamp) makes this a cheap max-per-group scan.
-        const lastHealthyRows = await tx
-          .select({
-            environmentId: healthCheckRuns.environmentId,
-            lastSuccessAt: max(healthCheckRuns.timestamp),
-          })
-          .from(healthCheckRuns)
-          .where(
-            and(
-              eq(healthCheckRuns.systemId, systemId),
-              eq(healthCheckRuns.configurationId, assoc.configurationId),
-              eq(healthCheckRuns.status, "healthy"),
-            ),
-          )
-          .groupBy(healthCheckRuns.environmentId);
-        const lastHealthyByEnv = new Map<string | null, Date>();
-        let checkLastSuccessfulRunAt: Date | undefined;
-        for (const row of lastHealthyRows) {
-          if (!row.lastSuccessAt) continue;
-          lastHealthyByEnv.set(row.environmentId ?? null, row.lastSuccessAt);
-          if (
-            !checkLastSuccessfulRunAt ||
-            row.lastSuccessAt > checkLastSuccessfulRunAt
-          ) {
-            checkLastSuccessfulRunAt = row.lastSuccessAt;
-          }
-        }
-
-        // Group the fetched runs into SLICES - one (environment, source) pair.
-        // Each slice is queried and evaluated separately below on its own
-        // monotonic run window, then worst-wins across slices. This is the same
-        // derivation `getSystemHealthStatus(systemId)` uses for the rollup; see
-        // that method for the rationale (flattening slices feeds interleaved
-        // statuses to the consecutive evaluator, which masks a sibling outage -
-        // originally observed across environments, then reported again across
-        // sources when a satellite failed behind a passing local check).
-        const perEnvironment: {
-          environmentId: string | null;
-          sourceId: string | null;
-          sourceLabel?: string;
-          sourceOrphaned?: boolean;
-          status: HealthCheckStatus;
-          lastSuccessfulRunAt?: Date;
-          recentRuns: {
-            id: string;
-            status: HealthCheckStatus;
-            timestamp: Date;
-          }[];
-        }[] = [];
-
-        // Stable ordering of slice keys: in the order they were first
-        // encountered in the mixed pool (membership order is otherwise
-        // unobservable here without a catalog read; recent runs surface stable,
-        // recent order).
-        const sliceKeys: RunSliceKey[] = [];
-        const seenSlice = new Set<string>();
-        for (const r of runs) {
-          const key: RunSliceKey = {
-            environmentId: r.environmentId ?? null,
-            sourceId: r.sourceId ?? null,
-          };
-          const id = runSliceKeyOf(key);
-          if (!seenSlice.has(id)) {
-            seenSlice.add(id);
-            sliceKeys.push(key);
-          }
-        }
-        // If no runs at all, surface a single env-less local entry so UI can
-        // render an empty row rather than nothing.
-        if (sliceKeys.length === 0)
-          sliceKeys.push({ environmentId: null, sourceId: null });
-
-        // The slices that currently CONTRIBUTE to this check's rollup status: a
-        // concrete env removed from `environmentIds` (disabled for the
-        // assignment), the stale env-less slice of a check that now fans out,
-        // and a de-assigned satellite's slice are all excluded, mirroring
-        // `getSystemHealthStatus`. The orphaned slices are still emitted in
-        // `perEnvironment` (the frontend tucks them under "Old checks"); they
-        // just no longer drag the check-level worst-wins `status`.
-        const effectiveKeys = new Set(
-          selectEffectiveRunSlices({
-            environmentIds: assoc.environmentIds,
-            includeLocal: assoc.includeLocal,
-            satelliteIds: assoc.satelliteIds,
-            satelliteEnvironmentIds: assoc.satelliteEnvironmentIds,
-            presentSlices: sliceKeys,
-          }).map((slice) => runSliceKeyOf(slice)),
-        );
-
-        let aggregateStatus: HealthCheckStatus = "healthy";
-        for (const slice of sliceKeys) {
-          const envRuns = await tx
+        for (const assoc of associations) {
+          // Get last 25 runs for sparkline (newest first, then reverse for chronological display)
+          const runs = await tx
             .select({
               id: healthCheckRuns.id,
               status: healthCheckRuns.status,
               timestamp: healthCheckRuns.timestamp,
-              sourceLabel: healthCheckRuns.sourceLabel,
+              environmentId: healthCheckRuns.environmentId,
+              sourceId: healthCheckRuns.sourceId,
             })
             .from(healthCheckRuns)
             .where(
               and(
                 eq(healthCheckRuns.systemId, systemId),
                 eq(healthCheckRuns.configurationId, assoc.configurationId),
-                slice.environmentId === null
-                  ? isNull(healthCheckRuns.environmentId)
-                  : eq(healthCheckRuns.environmentId, slice.environmentId),
-                slice.sourceId === null
-                  ? isNull(healthCheckRuns.sourceId)
-                  : eq(healthCheckRuns.sourceId, slice.sourceId),
               ),
             )
             .orderBy(desc(healthCheckRuns.timestamp))
             .limit(sparklineLimit);
 
-          const envStatus = evaluateHealthStatus({
-            runs: envRuns,
-            thresholds,
-          });
-          // Worst-wins across EFFECTIVE slices (unhealthy > degraded > healthy).
-          // An orphaned slice's status is still reported per-slice but must not
-          // move the aggregate.
-          if (effectiveKeys.has(runSliceKeyOf(slice))) {
-            if (envStatus === "unhealthy") {
-              aggregateStatus = "unhealthy";
-            } else if (
-              envStatus === "degraded" &&
-              aggregateStatus === "healthy"
+          // Reverse to chronological order (oldest first) for sparkline display
+          const chronologicalRuns = runs.toReversed();
+
+          // Migrate and extract thresholds
+          let thresholds: StateThresholds | undefined;
+          if (assoc.stateThresholds) {
+            thresholds = await stateThresholds.parse(assoc.stateThresholds);
+          }
+
+          // Most recent HEALTHY run per environment, computed OUTSIDE the bounded
+          // sparkline window so "last successful run" stays correct even when a
+          // check has been failing for far longer than the last 25 runs. One
+          // grouped aggregate query per check (env-less = the `null` group).
+          // `health_check_runs_slice_recent_idx` (system_id, configuration_id,
+          // environment_id, timestamp) makes this a cheap max-per-group scan.
+          const lastHealthyRows = await tx
+            .select({
+              environmentId: healthCheckRuns.environmentId,
+              lastSuccessAt: max(healthCheckRuns.timestamp),
+            })
+            .from(healthCheckRuns)
+            .where(
+              and(
+                eq(healthCheckRuns.systemId, systemId),
+                eq(healthCheckRuns.configurationId, assoc.configurationId),
+                eq(healthCheckRuns.status, "healthy"),
+              ),
+            )
+            .groupBy(healthCheckRuns.environmentId);
+          const lastHealthyByEnv = new Map<string | null, Date>();
+          let checkLastSuccessfulRunAt: Date | undefined;
+          for (const row of lastHealthyRows) {
+            if (!row.lastSuccessAt) continue;
+            lastHealthyByEnv.set(row.environmentId ?? null, row.lastSuccessAt);
+            if (
+              !checkLastSuccessfulRunAt ||
+              row.lastSuccessAt > checkLastSuccessfulRunAt
             ) {
-              aggregateStatus = "degraded";
+              checkLastSuccessfulRunAt = row.lastSuccessAt;
             }
           }
 
-          const sourceLabel = envRuns[0]?.sourceLabel;
-          perEnvironment.push({
-            environmentId: slice.environmentId,
-            sourceId: slice.sourceId,
-            ...(sourceLabel ? { sourceLabel } : {}),
-            // The frontend classifies orphaned ENVIRONMENTS itself (it knows
-            // system membership and the env selector) but has no view of the
-            // satellite selectors, so the source verdict is resolved here.
-            ...(isSourceSliceEffective({
-              sourceId: slice.sourceId,
+          // Group the fetched runs into SLICES - one (environment, source) pair.
+          // Each slice is queried and evaluated separately below on its own
+          // monotonic run window, then worst-wins across slices. This is the same
+          // derivation `getSystemHealthStatus(systemId)` uses for the rollup; see
+          // that method for the rationale (flattening slices feeds interleaved
+          // statuses to the consecutive evaluator, which masks a sibling outage -
+          // originally observed across environments, then reported again across
+          // sources when a satellite failed behind a passing local check).
+          const perEnvironment: {
+            environmentId: string | null;
+            sourceId: string | null;
+            sourceLabel?: string;
+            sourceOrphaned?: boolean;
+            status: HealthCheckStatus;
+            lastSuccessfulRunAt?: Date;
+            recentRuns: {
+              id: string;
+              status: HealthCheckStatus;
+              timestamp: Date;
+            }[];
+          }[] = [];
+
+          // Stable ordering of slice keys: in the order they were first
+          // encountered in the mixed pool (membership order is otherwise
+          // unobservable here without a catalog read; recent runs surface stable,
+          // recent order).
+          const sliceKeys: RunSliceKey[] = [];
+          const seenSlice = new Set<string>();
+          for (const r of runs) {
+            const key: RunSliceKey = {
+              environmentId: r.environmentId ?? null,
+              sourceId: r.sourceId ?? null,
+            };
+            const id = runSliceKeyOf(key);
+            if (!seenSlice.has(id)) {
+              seenSlice.add(id);
+              sliceKeys.push(key);
+            }
+          }
+          // If no runs at all, surface a single env-less local entry so UI can
+          // render an empty row rather than nothing.
+          if (sliceKeys.length === 0)
+            sliceKeys.push({ environmentId: null, sourceId: null });
+
+          // The slices that currently CONTRIBUTE to this check's rollup status: a
+          // concrete env removed from `environmentIds` (disabled for the
+          // assignment), the stale env-less slice of a check that now fans out,
+          // and a de-assigned satellite's slice are all excluded, mirroring
+          // `getSystemHealthStatus`. The orphaned slices are still emitted in
+          // `perEnvironment` (the frontend tucks them under "Old checks"); they
+          // just no longer drag the check-level worst-wins `status`.
+          const effectiveKeys = new Set(
+            selectEffectiveRunSlices({
+              environmentIds: assoc.environmentIds,
               includeLocal: assoc.includeLocal,
               satelliteIds: assoc.satelliteIds,
-            })
-              ? {}
-              : { sourceOrphaned: true }),
-            status: envStatus,
-            lastSuccessfulRunAt: lastHealthyByEnv.get(slice.environmentId),
-            recentRuns: envRuns.toReversed().map((r) => ({
+              satelliteEnvironmentIds: assoc.satelliteEnvironmentIds,
+              presentSlices: sliceKeys,
+            }).map((slice) => runSliceKeyOf(slice)),
+          );
+
+          let aggregateStatus: HealthCheckStatus = "healthy";
+          for (const slice of sliceKeys) {
+            const envRuns = await tx
+              .select({
+                id: healthCheckRuns.id,
+                status: healthCheckRuns.status,
+                timestamp: healthCheckRuns.timestamp,
+                sourceLabel: healthCheckRuns.sourceLabel,
+              })
+              .from(healthCheckRuns)
+              .where(
+                and(
+                  eq(healthCheckRuns.systemId, systemId),
+                  eq(healthCheckRuns.configurationId, assoc.configurationId),
+                  slice.environmentId === null
+                    ? isNull(healthCheckRuns.environmentId)
+                    : eq(healthCheckRuns.environmentId, slice.environmentId),
+                  slice.sourceId === null
+                    ? isNull(healthCheckRuns.sourceId)
+                    : eq(healthCheckRuns.sourceId, slice.sourceId),
+                ),
+              )
+              .orderBy(desc(healthCheckRuns.timestamp))
+              .limit(sparklineLimit);
+
+            const envStatus = evaluateHealthStatus({
+              runs: envRuns,
+              thresholds,
+            });
+            // Worst-wins across EFFECTIVE slices (unhealthy > degraded > healthy).
+            // An orphaned slice's status is still reported per-slice but must not
+            // move the aggregate.
+            if (effectiveKeys.has(runSliceKeyOf(slice))) {
+              if (envStatus === "unhealthy") {
+                aggregateStatus = "unhealthy";
+              } else if (
+                envStatus === "degraded" &&
+                aggregateStatus === "healthy"
+              ) {
+                aggregateStatus = "degraded";
+              }
+            }
+
+            const sourceLabel = envRuns[0]?.sourceLabel;
+            perEnvironment.push({
+              environmentId: slice.environmentId,
+              sourceId: slice.sourceId,
+              ...(sourceLabel ? { sourceLabel } : {}),
+              // The frontend classifies orphaned ENVIRONMENTS itself (it knows
+              // system membership and the env selector) but has no view of the
+              // satellite selectors, so the source verdict is resolved here.
+              ...(isSourceSliceEffective({
+                sourceId: slice.sourceId,
+                includeLocal: assoc.includeLocal,
+                satelliteIds: assoc.satelliteIds,
+              })
+                ? {}
+                : { sourceOrphaned: true }),
+              status: envStatus,
+              lastSuccessfulRunAt: lastHealthyByEnv.get(slice.environmentId),
+              recentRuns: envRuns.toReversed().map((r) => ({
+                id: r.id,
+                status: r.status,
+                timestamp: r.timestamp,
+              })),
+            });
+          }
+
+          // Evaluate current status (runs are in DESC order - newest first - as evaluateHealthStatus expects).
+          // For a paused configuration the runs are stale (execution is skipped),
+          // so the evaluated `status` is NOT a meaningful current verdict — the
+          // frontend renders a "Paused" pill from the `paused` flag instead.
+          // We still compute it so the historical/sparkline path stays uniform,
+          // and so a non-paused consumer that ignores `paused` sees a best-
+          // effort status rather than a hard null. `aggregateStatus` is the
+          // worst-wins-across-envs rollup derived above (it equals what
+          // evaluateHealthStatus would return on the flat pool if only ONE env is
+          // present, preserving per-check single-env behavior).
+          const status = aggregateStatus;
+
+          checks.push({
+            configurationId: assoc.configurationId,
+            configurationName: assoc.configName,
+            strategyId: assoc.strategyId,
+            intervalSeconds: assoc.intervalSeconds,
+            enabled: assoc.enabled,
+            paused: assoc.paused,
+            status,
+            stateThresholds: thresholds,
+            // Surface the per-assignment environment selector so the frontend can
+            // treat a slice whose env was disabled for THIS assignment as orphaned
+            // (system membership alone can't tell - the env is still in the system).
+            environmentIds: assoc.environmentIds,
+            lastSuccessfulRunAt: checkLastSuccessfulRunAt,
+            recentRuns: chronologicalRuns.map((r) => ({
               id: r.id,
               status: r.status,
               timestamp: r.timestamp,
+              environmentId: r.environmentId,
             })),
+            perEnvironment,
           });
         }
 
-        // Evaluate current status (runs are in DESC order - newest first - as evaluateHealthStatus expects).
-        // For a paused configuration the runs are stale (execution is skipped),
-        // so the evaluated `status` is NOT a meaningful current verdict — the
-        // frontend renders a "Paused" pill from the `paused` flag instead.
-        // We still compute it so the historical/sparkline path stays uniform,
-        // and so a non-paused consumer that ignores `paused` sees a best-
-        // effort status rather than a hard null. `aggregateStatus` is the
-        // worst-wins-across-envs rollup derived above (it equals what
-        // evaluateHealthStatus would return on the flat pool if only ONE env is
-        // present, preserving per-check single-env behavior).
-        const status = aggregateStatus;
-
-        checks.push({
-          configurationId: assoc.configurationId,
-          configurationName: assoc.configName,
-          strategyId: assoc.strategyId,
-          intervalSeconds: assoc.intervalSeconds,
-          enabled: assoc.enabled,
-          paused: assoc.paused,
-          status,
-          stateThresholds: thresholds,
-          // Surface the per-assignment environment selector so the frontend can
-          // treat a slice whose env was disabled for THIS assignment as orphaned
-          // (system membership alone can't tell - the env is still in the system).
-          environmentIds: assoc.environmentIds,
-          lastSuccessfulRunAt: checkLastSuccessfulRunAt,
-          recentRuns: chronologicalRuns.map((r) => ({
-            id: r.id,
-            status: r.status,
-            timestamp: r.timestamp,
-            environmentId: r.environmentId,
-          })),
-          perEnvironment,
-        });
-      }
-
-      return checks;
+        return checks;
+      },
     });
 
     return { systemId, checks };
@@ -1976,10 +2644,11 @@ export class HealthCheckService {
     offset?: number;
     sortOrder: "asc" | "desc";
     /**
-     * Caller visibility filter (status-run-access.ts). A present list
-     * restricts that dimension; an empty list means nothing is visible.
+     * Caller visibility (status-run-scope.ts): rows matching ANY clause; a
+     * present list restricts that dimension. Absent = unrestricted, an empty
+     * clause list = nothing visible.
      */
-    scope?: StatusRunFilter;
+    scope?: StatusRunFilter[];
   }) {
     const {
       systemId,
@@ -1995,22 +2664,13 @@ export class HealthCheckService {
       scope,
     } = props;
 
-    if (
-      scope?.systemIds?.length === 0 ||
-      scope?.configurationIds?.length === 0
-    ) {
+    const scopeCondition = statusRunScopeCondition(scope);
+    if (scopeCondition === "nothing") {
       return { runs: [], total: 0 };
     }
 
     const conditions = [];
-    if (scope?.systemIds) {
-      conditions.push(inArray(healthCheckRuns.systemId, scope.systemIds));
-    }
-    if (scope?.configurationIds) {
-      conditions.push(
-        inArray(healthCheckRuns.configurationId, scope.configurationIds),
-      );
-    }
+    if (scopeCondition) conditions.push(scopeCondition);
     if (systemId) conditions.push(eq(healthCheckRuns.systemId, systemId));
     if (configurationId)
       conditions.push(eq(healthCheckRuns.configurationId, configurationId));
@@ -2093,8 +2753,8 @@ export class HealthCheckService {
     environmentId?: string | null;
     environmentIds?: string[];
     maxBuckets?: number;
-    /** Caller visibility filter; same semantics as `getHistory`. */
-    scope?: StatusRunFilter;
+    /** Caller visibility clauses; same semantics as `getHistory`. */
+    scope?: StatusRunFilter[];
   }): Promise<RunStats> {
     const {
       systemId,
@@ -2109,10 +2769,8 @@ export class HealthCheckService {
       scope,
     } = props;
 
-    if (
-      scope?.systemIds?.length === 0 ||
-      scope?.configurationIds?.length === 0
-    ) {
+    const scopeCondition = statusRunScopeCondition(scope);
+    if (scopeCondition === "nothing") {
       return summarizeRuns({ runs: [], startDate, endDate, maxBuckets });
     }
 
@@ -2120,14 +2778,7 @@ export class HealthCheckService {
       gte(healthCheckRuns.timestamp, startDate),
       lte(healthCheckRuns.timestamp, endDate),
     ];
-    if (scope?.systemIds) {
-      conditions.push(inArray(healthCheckRuns.systemId, scope.systemIds));
-    }
-    if (scope?.configurationIds) {
-      conditions.push(
-        inArray(healthCheckRuns.configurationId, scope.configurationIds),
-      );
-    }
+    if (scopeCondition) conditions.push(scopeCondition);
     if (systemId) conditions.push(eq(healthCheckRuns.systemId, systemId));
     if (configurationId)
       conditions.push(eq(healthCheckRuns.configurationId, configurationId));
@@ -2232,6 +2883,63 @@ export class HealthCheckService {
   }
 
   /**
+   * Per-check run statistics of one system over one window in a SINGLE read
+   * (one indexed `system_id` + time query, grouped by configuration in JS,
+   * summarized with the same pure `summarizeRuns` as {@link getRunStats}).
+   * Backs the hub's heartbeat strips; checks without runs are omitted.
+   */
+  async getSystemCheckHeartbeats(props: {
+    systemId: string;
+    startDate: Date;
+    endDate: Date;
+    buckets?: number;
+    environmentId?: string | null;
+  }): Promise<Record<string, RunStats>> {
+    const { systemId, startDate, endDate, buckets = 96, environmentId } = props;
+    const conditions = [
+      eq(healthCheckRuns.systemId, systemId),
+      gte(healthCheckRuns.timestamp, startDate),
+      lte(healthCheckRuns.timestamp, endDate),
+    ];
+    if (environmentId === null) {
+      conditions.push(isNull(healthCheckRuns.environmentId));
+    } else if (environmentId !== undefined) {
+      conditions.push(eq(healthCheckRuns.environmentId, environmentId));
+    }
+
+    const rows = await this.db
+      .select({
+        configurationId: healthCheckRuns.configurationId,
+        timestamp: healthCheckRuns.timestamp,
+        status: healthCheckRuns.status,
+        latencyMs: healthCheckRuns.latencyMs,
+      })
+      .from(healthCheckRuns)
+      .where(and(...conditions));
+
+    const byConfiguration = new Map<string, StatRun[]>();
+    for (const row of rows) {
+      const list = byConfiguration.get(row.configurationId) ?? [];
+      list.push({
+        timestamp: row.timestamp,
+        status: row.status,
+        latencyMs: row.latencyMs ?? undefined,
+      });
+      byConfiguration.set(row.configurationId, list);
+    }
+    const out: Record<string, RunStats> = {};
+    for (const [configurationId, runs] of byConfiguration) {
+      out[configurationId] = summarizeRuns({
+        runs,
+        startDate,
+        endDate,
+        maxBuckets: buckets,
+      });
+    }
+    return out;
+  }
+
+  /**
    * Get detailed health check run history with full result data.
    * Restricted to users with manage access.
    * @param sortOrder - 'asc' for chronological (oldest first), 'desc' for reverse (newest first)
@@ -2265,6 +2973,16 @@ export class HealthCheckService {
     endDate?: Date;
     sourceFilter?: string;
     statusFilter?: HealthCheckStatus[];
+    /**
+     * Verdict split of failing runs, applied in SQL (see
+     * `run-verdict-filters.ts`): `transport` = the probe could not complete,
+     * `failed` = unhealthy because a rule failed.
+     */
+    verdictFilter?: RunVerdictFilter;
+    /** Only runs where the rule with this semantic key failed or errored. */
+    failingRuleKey?: string;
+    /** Only the newest run that did not pass of each of these (check, system) pairs. */
+    latestFailureOf?: ReadonlyArray<{ configurationId: string; systemId: string }>;
     environmentId?: string | null;
     limit?: number;
     offset?: number;
@@ -2278,6 +2996,9 @@ export class HealthCheckService {
       endDate,
       sourceFilter,
       statusFilter,
+      verdictFilter,
+      failingRuleKey,
+      latestFailureOf,
       environmentId,
       limit = 10,
       offset = 0,
@@ -2325,6 +3046,14 @@ export class HealthCheckService {
       conditions.push(inArray(healthCheckRuns.status, statusFilter));
     }
 
+    // Verdict + failing-rule filters run in SQL so `total` and the pages
+    // agree with the filter (the viewer used to narrow only the loaded page).
+    if (verdictFilter) conditions.push(runVerdictFilterSql({ verdict: verdictFilter }));
+    if (failingRuleKey) conditions.push(failingRuleSql({ ruleKey: failingRuleKey }));
+    if (latestFailureOf && latestFailureOf.length > 0) {
+      conditions.push(latestFailureSql({ checks: latestFailureOf, environmentId }));
+    }
+
     // Server-side env filter; same semantics as `getHistory`.
     if (environmentId === null) {
       conditions.push(isNull(healthCheckRuns.environmentId));
@@ -2367,6 +3096,11 @@ export class HealthCheckService {
   /**
    * Get a single health check run by its ID.
    */
+  /** The raw responses captured for a run (no authorization; see router). */
+  async getRunCaptures(props: { runId: string }) {
+    return readRunCaptures({ db: this.db, runId: props.runId });
+  }
+
   async getRunById(props: { runId: string }) {
     const run = await this.db
       .select()
@@ -2638,16 +3372,7 @@ export class HealthCheckService {
     }>;
     bucketIntervalMs: number;
     rangeStart: Date;
-    strategy?: {
-      mergeResult: (
-        existing: Record<string, unknown> | undefined,
-        newRun: {
-          status: "healthy" | "unhealthy" | "degraded";
-          latencyMs?: number;
-          metadata?: unknown;
-        },
-      ) => unknown;
-    };
+    strategy?: Pick<HealthCheckStrategy, "mergeResult">;
   }): NormalizedBucket[] {
     const { runs, bucketIntervalMs, rangeStart, strategy } = params;
 
@@ -2705,12 +3430,11 @@ export class HealthCheckService {
       let aggregatedResult: Record<string, unknown> | undefined;
       if (strategy) {
         // Incrementally merge each run's result
-        let strategyResult: Record<string, unknown> | undefined;
+        let strategyResult:
+          | ReturnType<HealthCheckStrategy["mergeResult"]>
+          | undefined;
         for (const run of bucket.runs) {
-          strategyResult = strategy.mergeResult(strategyResult, run) as Record<
-            string,
-            unknown
-          >;
+          strategyResult = strategy.mergeResult({ existing: strategyResult, run });
         }
 
         // Aggregate collector data if collector registry is available
@@ -2780,6 +3504,7 @@ export class HealthCheckService {
   private async mapConfig(
     row: InferSelectModel<typeof healthCheckConfigurations>,
   ): Promise<HealthCheckConfiguration> {
+    const assignmentDefaults = readAssignmentDefaults(row.assignmentDefaults);
     return {
       id: row.id,
       name: row.name,
@@ -2788,6 +3513,7 @@ export class HealthCheckService {
       collectors: await this.migrateCollectorEntries(row.collectors),
       intervalSeconds: row.intervalSeconds,
       paused: row.paused,
+      ...(assignmentDefaults ? { assignmentDefaults } : {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -2805,7 +3531,7 @@ export class HealthCheckService {
     const strategy = this.registry?.getStrategy(strategyId);
     if (!strategy) return rawConfig;
     try {
-      const migrated = await strategy.config.parseAssumingV1(rawConfig);
+      const migrated = await strategy.config.parseStoredAssumingV1({ rawData: rawConfig });
       return { ...migrated };
     } catch {
       return rawConfig;
@@ -2828,9 +3554,9 @@ export class HealthCheckService {
         );
         if (!registered) return entry;
         try {
-          const migrated = await registered.collector.config.parseAssumingV1(
-            entry.config,
-          );
+          const migrated = await registered.collector.config.parseStoredAssumingV1({
+            rawData: entry.config,
+          });
           // A registered collector's config schema is always an object, so a
           // successful migrate yields a record; fall back to the raw entry if
           // the validated value is somehow not object-shaped.
@@ -2846,10 +3572,42 @@ export class HealthCheckService {
   /**
    * Remove a satellite ID from all systemHealthChecks.satelliteIds arrays.
    * Called when a satellite is deleted via the satellite.removed hook.
+   * Returns the configurations whose check-level defaults, and those whose
+   * assignments, were rewritten, so the caller announces their change.
    */
-  async scrubSatelliteFromAssociations(satelliteId: string): Promise<void> {
+  async scrubSatelliteFromAssociations(
+    satelliteId: string,
+    options?: WriteTransactionOptions<ScrubbedConfigurations>,
+  ): Promise<ScrubbedConfigurations> {
+    // ONE transaction: every rewrite and the hook (the outbox event) commit
+    // or roll back together.
+    return this.db.transaction(async (tx) => {
+    const defaultsConfigurationIds: string[] = [];
+    const assignmentConfigurationIds = new Set<string>();
+    // Check-level defaults first, so no new inheriting assignment picks up
+    // the deleted satellite.
+    const configurations = await tx
+      .select({
+        id: healthCheckConfigurations.id,
+        assignmentDefaults: healthCheckConfigurations.assignmentDefaults,
+      })
+      .from(healthCheckConfigurations)
+      .where(isNotNull(healthCheckConfigurations.assignmentDefaults));
+    for (const configuration of configurations) {
+      const next = removeSatelliteFromDefaults({
+        defaults: readAssignmentDefaults(configuration.assignmentDefaults),
+        satelliteId,
+      });
+      if (next === false) continue;
+      await tx
+        .update(healthCheckConfigurations)
+        .set({ assignmentDefaults: next ?? null, updatedAt: new Date() })
+        .where(eq(healthCheckConfigurations.id, configuration.id));
+      defaultsConfigurationIds.push(configuration.id);
+    }
+
     // Get all associations that reference this satellite
-    const associations = await this.db
+    const associations = await tx
       .select({
         systemId: systemHealthChecks.systemId,
         configurationId: systemHealthChecks.configurationId,
@@ -2863,7 +3621,7 @@ export class HealthCheckService {
       if (!assoc.satelliteIds?.includes(satelliteId)) continue;
 
       const updated = assoc.satelliteIds.filter((id) => id !== satelliteId);
-      await this.db
+      await tx
         .update(systemHealthChecks)
         .set({
           satelliteIds: updated.length > 0 ? updated : undefined,
@@ -2875,7 +3633,15 @@ export class HealthCheckService {
             eq(systemHealthChecks.configurationId, assoc.configurationId),
           ),
         );
+      assignmentConfigurationIds.add(assoc.configurationId);
     }
+    const scrubbed = {
+      defaultsConfigurationIds,
+      assignmentConfigurationIds: [...assignmentConfigurationIds],
+    };
+    await options?.inTransaction?.({ tx, ...scrubbed });
+    return scrubbed;
+    });
   }
 
   /**
@@ -2905,7 +3671,7 @@ export class HealthCheckService {
     // Resolve human-readable system name + free-form metadata once per distinct
     // systemId. Falls back to the systemId (and empty metadata) when no catalog
     // client is wired or the lookup fails, mirroring the queue-executor's
-    // resolution behaviour. The metadata rides the assignment so satellite runs
+    // resolution behavior. The metadata rides the assignment so satellite runs
     // template `{{ system.metadata.<key> }}` identically to local runs.
     const systemCache = new Map<
       string,
@@ -2939,7 +3705,7 @@ export class HealthCheckService {
     // system. A satellite must fan out exactly as the local executor does, or
     // its results land env-less and every per-environment surface loses them.
     // A catalog failure degrades to "no environments" - a single env-less run,
-    // which is the pre-fan-out behaviour - rather than dropping the check.
+    // which is the pre-fan-out behavior - rather than dropping the check.
     const membershipCache = new Map<string, Environment[]>();
     const resolveMembership = async (
       systemId: string,
@@ -3065,11 +3831,21 @@ export class HealthCheckService {
    * configuration CURRENT at ingest time. Ephemeral result fields (e.g. raw
    * HTTP bodies) are needed for JSONPath assertions and are stripped right
    * after evaluation, matching what the local executor stores.
+   *
+   * Secrets: the satellite does not mask. Every secret value the core delivers
+   * for this check is resolved again here (memory-only) and masked out of the
+   * result and its captures by the SAME post-processing a local run uses, so a
+   * target echoing a credential back never stores it in clear.
    */
   async processSatelliteResult(props: {
     configId: string;
     status: HealthCheckStatus;
     result?: HealthCheckRunResult;
+    /**
+     * Secret resolution for the masking above. Required (`undefined` only for
+     * a harness with no secret services) so a caller cannot skip it silently.
+     */
+    secretDeps: HealthCheckSecretsDeps | undefined;
   }): Promise<{
     status: HealthCheckStatus;
     resultRecord: Record<string, unknown>;
@@ -3078,82 +3854,39 @@ export class HealthCheckService {
   }> {
     const { configId, result } = props;
 
-    const resultRecord = result
-      ? ({ ...result } as Record<string, unknown>)
-      : {};
-
-    let status = props.status;
-
     // Resolve the config once: its NAME (for the notification the shared
-    // post-run path sends) and its collector entries (for assertion eval).
+    // post-run path sends), its collector entries (for assertion eval) and
+    // its strategy config (for the secret values to mask).
     const [configRow] = await this.db
       .select({
         name: healthCheckConfigurations.name,
+        strategyId: healthCheckConfigurations.strategyId,
+        config: healthCheckConfigurations.config,
         collectors: healthCheckConfigurations.collectors,
       })
       .from(healthCheckConfigurations)
       .where(eq(healthCheckConfigurations.id, configId));
     const configName = configRow?.name;
 
-    const metadata = resultRecord.metadata as
-      | Record<string, unknown>
-      | undefined;
-    const collectorsMeta = metadata?.collectors as
-      | Record<string, Record<string, unknown>>
-      | undefined;
-    if (collectorsMeta && Object.keys(collectorsMeta).length > 0) {
-      const entries: CollectorConfigEntry[] = configRow?.collectors ?? [];
+    const secretValues = configRow
+      ? await resolveCheckSecretValues({
+          configurationId: configId,
+          strategyId: configRow.strategyId,
+          config: configRow.config,
+          collectors: configRow.collectors ?? [],
+          registry: this.registry,
+          collectorRegistry: this.collectorRegistry,
+          deps: props.secretDeps,
+        })
+      : new Set<string>();
 
-      let firstFailure: string | undefined;
-      const nextCollectorsMeta: Record<string, Record<string, unknown>> = {
-        ...collectorsMeta,
-      };
-      for (const entry of entries) {
-        const entryResult = nextCollectorsMeta[entry.id];
-        if (!entryResult || typeof entryResult !== "object") continue;
-
-        let evaluated: Record<string, unknown> = { ...entryResult };
-        if (entry.assertions?.length) {
-          const evaluation = evaluateCollectorAssertionOutcomes({
-            assertions: entry.assertions,
-            result: evaluated,
-          });
-          evaluated._assertions = evaluation.outcomes;
-          evaluated._assertionFailed = evaluation.firstFailureMessage;
-          if (
-            evaluation.firstFailureMessage !== undefined &&
-            firstFailure === undefined
-          ) {
-            firstFailure = evaluation.firstFailureMessage;
-          }
-        }
-
-        // Parity with the local executor: satellites send raw results, so
-        // ephemeral fields (assertable but never persisted) get stripped
-        // here, AFTER assertions ran against them.
-        const registered = this.collectorRegistry.getCollector(
-          entry.collectorId,
-        );
-        if (registered) {
-          evaluated = stripEphemeralFields(
-            evaluated,
-            registered.collector.result.schema,
-          );
-        }
-        nextCollectorsMeta[entry.id] = evaluated;
-      }
-
-      resultRecord.metadata = { ...metadata, collectors: nextCollectorsMeta };
-
-      // Mirror the local executor: a failed assertion downgrades a run the
-      // satellite reported healthy.
-      if (firstFailure !== undefined && status === "healthy") {
-        status = "unhealthy";
-        resultRecord.status = status;
-        resultRecord.message = `Check failed: Assertion failed: ${firstFailure}`;
-      }
-    }
-
+    const { status, resultRecord } = gradeSatelliteResult({
+      status: props.status,
+      result,
+      entries: configRow?.collectors ?? [],
+      collectorRegistry: this.collectorRegistry,
+      secretValues,
+    });
     return { status, resultRecord, configName };
   }
 
@@ -3182,22 +3915,39 @@ export class HealthCheckService {
       environmentId,
       status,
       latencyMs,
-      result,
       sourceId,
       sourceLabel,
       executedAt,
     } = props;
+    // Same lift as the shared post-run path: the run row never carries a raw
+    // response; captures go to health_check_run_captures.
+    const { result, captures } = liftRunCaptures(props.result);
     await this.db.transaction(async (tx) => {
-      await tx.insert(healthCheckRuns).values({
-        configurationId: configId,
-        systemId,
-        status,
-        latencyMs,
-        result,
-        sourceId,
-        sourceLabel,
-        environmentId,
-      });
+      const [inserted] = await tx
+        .insert(healthCheckRuns)
+        .values({
+          configurationId: configId,
+          systemId,
+          status,
+          latencyMs,
+          result,
+          sourceId,
+          sourceLabel,
+          environmentId,
+        })
+        .returning({ id: healthCheckRuns.id });
+      if (captures && inserted) {
+        await storeRunCaptures({
+          db: tx,
+          runId: inserted.id,
+          configurationId: configId,
+          systemId,
+          environmentId,
+          sourceId,
+          status,
+          captures,
+        });
+      }
       await incrementHourlyAggregate({
         db: tx,
         systemId,
@@ -3212,4 +3962,39 @@ export class HealthCheckService {
       });
     });
   }
+}
+
+/**
+ * The service every WRITE surface uses (the RPC router, GitOps, the shared
+ * contributions and automation actions), wired with ALL of its dependencies so
+ * the surfaces behave identically: platform notification defaults come from
+ * `settings`, satellite assignments resolve system names and environments
+ * through `catalogClient`, and config credentials go through `secrets`. Every
+ * dependency is a required key, so a surface cannot silently drop one (the
+ * GitOps path once ran without settings and the catalog client).
+ */
+export function createHealthCheckWriteService({
+  database,
+  registry,
+  collectorRegistry,
+  settings,
+  catalogClient,
+  secrets,
+}: {
+  database: Db;
+  registry: HealthCheckRegistry;
+  collectorRegistry: CollectorRegistry;
+  settings: SettingsService;
+  catalogClient: CatalogClient;
+  /** `undefined` only in tests that exercise no credential fields. */
+  secrets: HealthCheckSecretsDeps | undefined;
+}): HealthCheckService {
+  return new HealthCheckService(
+    database,
+    registry,
+    collectorRegistry,
+    settings,
+    catalogClient,
+    secrets,
+  );
 }

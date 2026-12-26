@@ -5,6 +5,7 @@
  * exhaustively unit-tested.
  */
 
+import { trimCharsEnd } from "@checkstack/common";
 import {
   bandFromLevelName,
   bandFromSeverityNumber,
@@ -141,6 +142,8 @@ export function resolveSeverity({
  * resolved config rather than once per line - and a `WeakMap` lets a rotated
  * config's old map be collected. Insertion order preserves first-match-wins for
  * two keys that collide after lowercasing.
+ *
+ * @perCopy a cache of derived lookup maps.
  */
 const loweredValueMaps = new WeakMap<
   Record<string, SeverityBand>,
@@ -205,7 +208,7 @@ export function truncateBody({
   // `fatal: false` (default) replaces a trailing partial sequence; strip the
   // replacement char so we never emit U+FFFD from a clean cut.
   const sliced = encoded.subarray(0, maxBytes);
-  return new TextDecoder().decode(sliced).replace(/�+$/u, "");
+  return trimCharsEnd({ value: new TextDecoder().decode(sliced), chars: "\uFFFD" });
 }
 
 /**

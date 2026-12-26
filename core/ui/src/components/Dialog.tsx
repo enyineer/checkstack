@@ -1,73 +1,87 @@
 import * as React from "react";
 import { isEscapeOwnedByOpenCombobox } from "./escape-guard";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { X } from "lucide-react";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { PortalContainerContext } from "./portalContainer";
-import { OVERLAY_ENTER_ANIMATION } from "./overlayAnimation";
+import { ModalScrim } from "./ModalScrim";
+import { Button, type ButtonProps } from "./Button";
+import { CancelButton } from "./CancelButton";
+import { IconButton } from "./IconButton";
+import { dialogWrapperClass, type DialogAnchor } from "./dialogAnchor";
+import type {
+  DialogDescriptionProps,
+  DialogPortalProps,
+  DialogProps,
+  DialogTitleProps,
+  LayerContentProps,
+  PrimitiveButtonProps,
+} from "./primitive-props";
 
-const Dialog = DialogPrimitive.Root;
+const Dialog: React.FC<DialogProps> = DialogPrimitive.Root;
 
-const DialogTrigger = DialogPrimitive.Trigger;
+const DialogTrigger: React.ForwardRefExoticComponent<
+  PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
+> = DialogPrimitive.Trigger;
 
-const DialogPortal = DialogPrimitive.Portal;
+const DialogPortal: React.FC<DialogPortalProps> = DialogPrimitive.Portal;
 
-const DialogClose = DialogPrimitive.Close;
+/** @public Closes the dialog from a button of your own. */
+const DialogClose: React.ForwardRefExoticComponent<
+  PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
+> = DialogPrimitive.Close;
 
-const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => {
-  const { isLowPower } = usePerformance();
-  return (
-    <DialogPrimitive.Overlay
-      ref={ref}
-      className={cn(
-        "fixed inset-0 z-50 bg-black/50",
-        // Enter-only animation; see `overlayAnimation.ts` for why the overlay
-        // must NOT animate out (orphaned-scrim bug). The Content animates out.
-        !isLowPower && OVERLAY_ENTER_ANIMATION,
-        className,
-      )}
-      {...props}
-    />
-  );
-});
-DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
+const DialogOverlay = ModalScrim;
 
 const dialogContentVariants = cva(
-  "w-full border border-border bg-background text-foreground p-6 shadow-lg sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible",
+  "w-full outline-none border border-border bg-card text-foreground p-6 shadow-float sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible [--page-gutter:0px] [--shell-top-offset:0px]",
   {
     variants: {
       size: {
         sm: "max-w-sm",
-        default: "max-w-lg",
+        md: "max-w-lg",
         lg: "max-w-2xl",
         xl: "max-w-4xl",
         full: "max-w-[90vw]",
       },
     },
     defaultVariants: {
-      size: "default",
+      size: "md",
     },
   },
 );
 
-interface DialogContentProps
-  extends
-    React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>,
-    VariantProps<typeof dialogContentVariants> {}
+interface DialogContentProps extends LayerContentProps {
+  size?: "sm" | "md" | "lg" | "xl" | "full";
+}
 
 interface DialogContentExtraProps {
   hideCloseButton?: boolean;
+  /**
+   * The close button is shown but does nothing: an action runs that closing
+   * the dialog would not stop. Ignore `onOpenChange(false)` as well then.
+   */
+  closeDisabled?: boolean;
+  /**
+   * Vertical placement. Use `"top"` for a dialog whose content grows after it
+   * opens (async pickers), so its controls do not jump under the pointer.
+   */
+  anchor?: DialogAnchor;
+  /**
+   * Edge-to-edge content: no padding and no gap, for a dialog that lays out
+   * its own panes and borders. Use this instead of `className="p-0"`, which
+   * leaves the body's focus-ring gutter hanging outside the dialog and makes
+   * it scroll sideways.
+   */
+  flush?: boolean;
 }
 
 const DialogContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
+  HTMLDivElement,
   DialogContentProps & DialogContentExtraProps
->(({ className, children, size, hideCloseButton, onEscapeKeyDown, ...props }, ref) => {
+>(({ className, children, size, hideCloseButton, closeDisabled = false, anchor = "center", flush = false, onEscapeKeyDown, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   // Expose the content element so popovers/comboboxes inside the dialog portal
   // INTO it, otherwise the modal scroll-lock blocks their internal scrolling.
@@ -83,12 +97,13 @@ const DialogContent = React.forwardRef<
   return (
     <DialogPortal>
       <DialogOverlay />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div className={dialogWrapperClass({ anchor })}>
         <DialogPrimitive.Content
           ref={setRefs}
           className={cn(
             "pointer-events-auto relative",
             dialogContentVariants({ size }),
+            flush && "p-0",
             !isLowPower &&
               "duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
             className,
@@ -109,16 +124,28 @@ const DialogContent = React.forwardRef<
                 CodeEditor popout, so a `fillHeight` editor fills the body).
                 Inert for the default (non-flex) dialog: `flex-1` only affects
                 flex items, and `min-h-0` is the block default. */}
-            <div className="-mx-2 px-2 flex min-h-0 flex-1 flex-col gap-6">
+            <div
+              className={cn(
+                "flex min-h-0 flex-1 flex-col",
+                // The gutter keeps focus rings at the edge visible inside the
+                // scrolling content; it lives in the padding, so a flush
+                // dialog (no padding) must not have it.
+                flush ? "gap-0" : "-mx-2 px-2 gap-6",
+                // The gap above a footer that sits directly in the body; its own
+                // margin is for a footer inside a `<form>`.
+                "[&>[data-dialog-footer]]:mt-0",
+              )}
+            >
               {children}
             </div>
             {!hideCloseButton && (
-              <DialogPrimitive.Close
-                className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" />
-                <span className="sr-only">Close</span>
+              <DialogPrimitive.Close asChild>
+                <IconButton
+                  label="Close"
+                  icon={<X aria-hidden />}
+                  disabled={closeDisabled}
+                  className="absolute right-2 top-2"
+                />
               </DialogPrimitive.Close>
             )}
           </PortalContainerContext.Provider>
@@ -135,7 +162,7 @@ const DialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col space-y-1.5 text-center sm:text-left",
+      "flex flex-col space-y-1.5 text-left",
       className,
     )}
     {...props}
@@ -148,8 +175,16 @@ const DialogFooter = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
+    data-dialog-footer=""
     className={cn(
-      "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
+      // Sticky: a long form keeps its Save/Cancel in view at the bottom of
+      // the scrolling dialog instead of below the fold (UX critic M16). It
+      // sticks to the dialog's bottom EDGE, not its padding edge, and covers
+      // the bottom padding itself, so the form never shows through below it.
+      // `!` on the bottom margin: a form around it with `space-y-*` sets the
+      // margin of its children, which left an empty strip under the buttons.
+      // shell-sticky-ok: pins inside the dialog, not to the page
+      "sticky -bottom-6 z-10 -mx-6 !-mb-6 mt-6 flex flex-col-reverse gap-2 border-t border-border bg-card px-6 pb-6 pt-4 sm:flex-row sm:justify-end sm:gap-0 sm:space-x-2",
       className,
     )}
     {...props}
@@ -158,13 +193,14 @@ const DialogFooter = ({
 DialogFooter.displayName = "DialogFooter";
 
 const DialogTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
+  HTMLHeadingElement,
+  DialogTitleProps
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-none tracking-tight",
+      // `pr-6`: the close button sits in this corner. A long name wraps.
+      "pr-6 text-lg font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]",
       className,
     )}
     {...props}
@@ -173,8 +209,8 @@ const DialogTitle = React.forwardRef<
 DialogTitle.displayName = DialogPrimitive.Title.displayName;
 
 const DialogDescription = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
+  HTMLParagraphElement,
+  DialogDescriptionProps
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
@@ -184,7 +220,33 @@ const DialogDescription = React.forwardRef<
 ));
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
 
+/**
+ * The {@link CancelButton} of a dialog footer: closes the dialog, and runs
+ * `onClick` first when given (reset a draft, ...).
+ */
+const DialogCancel = React.forwardRef<
+  HTMLButtonElement,
+  Omit<ButtonProps, "asChild" | "variant"> & {
+    /** `primary` only where staying is the main answer ("Keep editing"). */
+    variant?: "secondary" | "primary";
+  }
+>(({ children = "Cancel", variant = "secondary", ...props }, ref) => (
+  <DialogPrimitive.Close asChild>
+    {variant === "primary" ? (
+      <Button ref={ref} {...props}>
+        {children}
+      </Button>
+    ) : (
+      <CancelButton ref={ref} {...props}>
+        {children}
+      </CancelButton>
+    )}
+  </DialogPrimitive.Close>
+));
+DialogCancel.displayName = "DialogCancel";
+
 export {
+  DialogCancel,
   Dialog,
   DialogPortal,
   DialogOverlay,

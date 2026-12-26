@@ -1,11 +1,10 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { z } from "zod";
-import {
-  createConnectionStore,
-  type ConnectionStore,
-} from "./connection-store";
-import type { ConfigService, Logger } from "@checkstack/backend-api";
-import { Versioned, configString, configSecret } from "@checkstack/backend-api";
+import type { ConnectionStore } from "@checkstack/integration-backend-api";
+import { createConnectionStore } from "./connection-store";
+import type { ConfigService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { Versioned, configString, secret } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 
@@ -22,7 +21,7 @@ import type { IntegrationProviderRegistry } from "./provider-registry";
 // Test connection config schema with secret field
 const testConnectionSchema = z.object({
   baseUrl: configString({}).url(),
-  apiKey: configString({ "x-secret": true }),
+  apiKey: secret(),
 });
 
 // Mock logger
@@ -40,8 +39,8 @@ function createMockConfigService() {
 
   return {
     storage,
-    get: mock(async (key: string) => storage.get(key)),
-    getRedacted: mock(async (key: string) => {
+    get: mock(async ({ id: key }: { id: string }) => storage.get(key)),
+    getRedacted: mock(async ({ id: key }: { id: string }) => {
       const data = storage.get(key);
       if (!data) return undefined;
       // Simulate redaction: if data is an object with apiKey or token, remove it
@@ -55,16 +54,11 @@ function createMockConfigService() {
       return data;
     }),
     set: mock(
-      async (
-        key: string,
-        _schema: z.ZodType<unknown>,
-        _version: number,
-        value: unknown
-      ) => {
+      async ({ id: key, data: value }: { id: string; data: unknown }) => {
         storage.set(key, value);
       }
     ),
-    delete: mock(async (key: string) => {
+    delete: mock(async ({ id: key }: { id: string }) => {
       storage.delete(key);
     }),
     list: mock(async () => [...storage.keys()]),
@@ -75,7 +69,7 @@ function createMockConfigService() {
 function createMockProviderRegistry() {
   const providers = new Map<
     string,
-    { qualifiedId: string; connectionSchema?: unknown }
+    { qualifiedId: string; config?: unknown }
   >();
 
   const registry = {
@@ -85,12 +79,12 @@ function createMockProviderRegistry() {
     getProviders: mock(() => {
       return [...providers.entries()].map(([id, p]) => ({
         qualifiedId: id,
-        connectionSchema: p.connectionSchema,
+        config: p.config,
       }));
     }),
     getProviderConnectionSchema: mock((qualifiedId: string) => {
       const provider = providers.get(qualifiedId);
-      if (!provider?.connectionSchema) return undefined;
+      if (!provider?.config) return undefined;
       return { type: "object" }; // Simplified JSON schema
     }),
   } as unknown as IntegrationProviderRegistry;
@@ -103,7 +97,7 @@ describe("ConnectionStore", () => {
   let mockConfigService: ReturnType<typeof createMockConfigService>;
   let mockProviders: Map<
     string,
-    { qualifiedId: string; connectionSchema?: unknown }
+    { qualifiedId: string; config?: unknown }
   >;
 
   beforeEach(() => {
@@ -114,7 +108,7 @@ describe("ConnectionStore", () => {
     // Register a test provider with connection schema
     mockProviders.set("test-plugin.jira", {
       qualifiedId: "test-plugin.jira",
-      connectionSchema: new Versioned({
+      config: new Versioned({
         version: 1,
         schema: testConnectionSchema,
       }),
@@ -232,6 +226,7 @@ describe("ConnectionStore", () => {
         "https://secret.atlassian.net"
       );
       expect(connections[0].configPreview.apiKey).toBeUndefined();
+      expect(connections[0].storedSecretFields).toEqual(["apiKey"]);
     });
   });
 
@@ -341,6 +336,23 @@ describe("ConnectionStore", () => {
       expect(updated.config.apiKey).toBe("newkey");
     });
 
+    it("keeps the stored credential when the patch leaves it blank", async () => {
+      const created = await connectionStore.createConnection({
+        providerId: "test-plugin.jira",
+        name: "Keep",
+        config: { baseUrl: "https://old.atlassian.net", apiKey: "oldkey" },
+      });
+      await connectionStore.updateConnection({
+        connectionId: created.id,
+        updates: { config: { baseUrl: "https://new.atlassian.net", apiKey: "" } },
+      });
+      const stored = await connectionStore.getConnectionWithCredentials(created.id);
+      expect(stored?.config).toMatchObject({
+        baseUrl: "https://new.atlassian.net",
+        apiKey: "oldkey",
+      });
+    });
+
     it("updates updatedAt timestamp", async () => {
       const created = await connectionStore.createConnection({
         providerId: "test-plugin.jira",
@@ -397,10 +409,10 @@ describe("ConnectionStore", () => {
   // ─────────────────────────────────────────────────────────────────────────
 
   describe("deleteConnection with credentials wired", () => {
-    // A credential schema on the extraction channel MUST use configSecret.
+    // A credential schema on the extraction channel MUST use secret({ id }).
     const credSchema = z.object({
       baseUrl: configString({}).url(),
-      apiToken: configSecret({ id: "apiToken" }),
+      apiToken: secret({ id: "apiToken" }),
     });
 
     const isConfigKey = (k: string) =>
@@ -413,24 +425,19 @@ describe("ConnectionStore", () => {
       let failConfigRead = false;
       const cfg = {
         storage,
-        get: mock(async (key: string) => {
+        get: mock(async ({ id: key }: { id: string }) => {
           if (failConfigRead && isConfigKey(key)) {
             throw new Error("decrypt failed");
           }
           return storage.get(key);
         }),
-        getRedacted: mock(async (key: string) => storage.get(key)),
+        getRedacted: mock(async ({ id: key }: { id: string }) => storage.get(key)),
         set: mock(
-          async (
-            key: string,
-            _s: z.ZodType<unknown>,
-            _v: number,
-            value: unknown
-          ) => {
+          async ({ id: key, data: value }: { id: string; data: unknown }) => {
             storage.set(key, value);
           }
         ),
-        delete: mock(async (key: string) => {
+        delete: mock(async ({ id: key }: { id: string }) => {
           storage.delete(key);
         }),
         list: mock(async () => [...storage.keys()]),
@@ -439,7 +446,7 @@ describe("ConnectionStore", () => {
       const { registry, providers } = createMockProviderRegistry();
       providers.set("test-plugin.jira", {
         qualifiedId: "test-plugin.jira",
-        connectionSchema: new Versioned({ version: 1, schema: credSchema }),
+        config: new Versioned({ version: 1, schema: credSchema }),
       });
 
       const internalStore = new Map<string, string>();
@@ -543,11 +550,11 @@ describe("ConnectionStore", () => {
       // Register a second provider
       mockProviders.set("test-plugin.slack", {
         qualifiedId: "test-plugin.slack",
-        connectionSchema: new Versioned({
+        config: new Versioned({
           version: 1,
           schema: z.object({
             webhookUrl: configString({}).url(),
-            token: configString({ "x-secret": true }),
+            token: secret(),
           }),
         }),
       });

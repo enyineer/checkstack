@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { Loader2 } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { Spinner } from "../src/components/Spinner";
 import { Button } from "../src/components/Button";
 import { cn } from "../src/utils";
@@ -22,7 +22,14 @@ const meta: Meta<typeof Spinner> = {
 export default meta;
 type Story = StoryObj<typeof Spinner>;
 
-export const Default: Story = {};
+/** Beside words, which say what is going on. */
+export const Default: Story = {
+  render: (args) => (
+    <p className="flex items-center gap-2 text-sm">
+      <Spinner {...args} /> Saving...
+    </p>
+  ),
+};
 
 export const Sizes: Story = {
   render: () => (
@@ -50,7 +57,7 @@ export const InButton: Story = {
         <Spinner size="sm" className="mr-2" />
         Saving...
       </Button>
-      <Button variant="outline" disabled>
+      <Button variant="secondary" disabled>
         <Spinner size="sm" className="mr-2" />
         Loading
       </Button>
@@ -60,7 +67,7 @@ export const InButton: Story = {
 
 export const WithAriaLabel: Story = {
   args: {
-    "aria-label": "Loading",
+    ariaLabel: "Loading",
   },
 };
 
@@ -85,6 +92,16 @@ export const LowPowerStatic: Story = {
         <Loader2 className={cn("h-6 w-6")} aria-hidden />
         <span className="text-xs text-muted-foreground">lg (no spin)</span>
       </div>
+    </div>
+  ),
+};
+
+/** `label` shows visible text as a status row; `icon` spins another icon behind the same low-power gate. */
+export const WithLabelAndIcon: Story = {
+  render: () => (
+    <div className="flex flex-col items-start gap-3">
+      <Spinner label="Loading teams..." />
+      <Spinner icon={RefreshCw} ariaLabel="Refreshing" />
     </div>
   ),
 };

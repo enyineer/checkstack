@@ -1,60 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import {
+  FIT_VIEW_OPTIONS,
+  gridBlock,
+  layoutSaveStatusText,
   autoLayout,
   centerLayout,
-  combineStatus,
   getBadgeLabel,
-  getBadgeTone,
+  getBadgeStatus,
   type SavedNodePosition,
   sugiyamaLayout,
 } from "./dependencyDisplay.logic";
 
-describe("combineStatus", () => {
-  test("defaults to operational when nothing is provided", () => {
-    expect(combineStatus({})).toBe("operational");
-  });
-
-  test("info ranks as operational (non-degrading signal)", () => {
-    expect(combineStatus({ status: "info", derivedState: "info" })).toBe(
-      "operational",
-    );
-  });
-
-  test("takes the worse of own status and derived state", () => {
-    expect(
-      combineStatus({ status: "operational", derivedState: "degraded" }),
-    ).toBe("degraded");
-    expect(combineStatus({ status: "down", derivedState: "info" })).toBe("down");
-  });
-
-  test("down dominates degraded regardless of which side it is on", () => {
-    expect(combineStatus({ status: "degraded", derivedState: "down" })).toBe(
-      "down",
-    );
-    expect(combineStatus({ status: "down", derivedState: "degraded" })).toBe(
-      "down",
-    );
-  });
-
-  test("unknown status strings are treated as operational", () => {
-    expect(combineStatus({ status: "bogus", derivedState: "bogus" })).toBe(
-      "operational",
-    );
-  });
-});
-
-describe("getBadgeTone", () => {
+describe("getBadgeStatus", () => {
   test("maps each derived state to a tone", () => {
-    expect(getBadgeTone({ state: "down" })).toBe("error");
-    expect(getBadgeTone({ state: "degraded" })).toBe("warn");
-    expect(getBadgeTone({ state: "info" })).toBe("info");
+    expect(getBadgeStatus({ state: "down" })).toBe("down");
+    expect(getBadgeStatus({ state: "degraded" })).toBe("degraded");
+    expect(getBadgeStatus({ state: "info" })).toBe("neutral");
   });
 });
 
 describe("getBadgeLabel", () => {
   test("maps each derived state to a label", () => {
-    expect(getBadgeLabel({ state: "down" })).toBe("Upstream down");
-    expect(getBadgeLabel({ state: "degraded" })).toBe("Upstream degraded");
+    expect(getBadgeLabel({ state: "down" })).toBe("Dependency down");
+    expect(getBadgeLabel({ state: "degraded" })).toBe("Dependency degraded");
     expect(getBadgeLabel({ state: "info" })).toBe("Dependency info");
   });
 });
@@ -205,5 +173,39 @@ describe("autoLayout", () => {
     expect(
       autoLayout({ systemIds: [], savedPositions: [], edges: [] }).size,
     ).toBe(0);
+  });
+});
+
+describe("unconnected systems (UX critic M7)", () => {
+  test("lay out in a grid, not one long column", () => {
+    const ids = Array.from({ length: 20 }, (_, i) => `s${i}`);
+    const map = sugiyamaLayout({ systemIds: ids, edges: [] });
+    const xs = new Set([...map.values()].map((p) => p.x));
+    const ys = new Set([...map.values()].map((p) => p.y));
+    expect(xs.size).toBe(5);
+    expect(ys.size).toBe(4);
+  });
+
+  test("gridBlock places one system at the origin", () => {
+    expect(gridBlock({ ids: ["a"], origin: { x: 10, y: 20 } }).get("a")).toEqual({
+      x: 10,
+      y: 20,
+    });
+  });
+
+  test("Fit never zooms out past half size", () => {
+    expect(FIT_VIEW_OPTIONS.minZoom).toBeGreaterThanOrEqual(0.5);
+  });
+});
+
+describe("layoutSaveStatusText (UX critic M7)", () => {
+  test("names the automatic save state", () => {
+    expect(layoutSaveStatusText({ saving: true, unsaved: true })).toBe("Saving layout...");
+    expect(layoutSaveStatusText({ saving: false, unsaved: true })).toBe(
+      "Layout changed, saving shortly",
+    );
+    expect(layoutSaveStatusText({ saving: false, unsaved: false })).toBe(
+      "Layout saves automatically",
+    );
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Pure, DOM-free line diff for the chat confirm/applied cards, modelled on the
+ * Pure, DOM-free line diff for the chat confirm/applied cards, modeled on the
  * GitHub split (side-by-side) diff. Produces aligned rows carrying:
  *  - old/new LINE NUMBERS (gutters),
  *  - the per-side text split into SEGMENTS, where the exact changed tokens of an

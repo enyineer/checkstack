@@ -1,11 +1,18 @@
+import { registerSandboxPolicyProvider } from "@checkstack/backend-api/host";
 import type { SatelliteAssignment } from "@checkstack/satellite-common";
-import { registerSandboxPolicyProvider } from "@checkstack/backend-api";
-import { resolveScriptPackagesDir } from "@checkstack/script-packages-backend";
+
+import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
+import {
+  createScriptPackageRootService,
+  resolveScriptPackagesDir,
+} from "@checkstack/script-packages-backend";
 import { SatelliteClient } from "./satellite-client";
 import { SatelliteSandboxPolicyCache } from "./sandbox-policy-cache";
 import { Scheduler } from "./scheduler";
-import { loadStrategies } from "./strategy-loader";
+import { loadStrategies, provideService } from "./strategy-loader";
+import { collectStrategyReadiness } from "./strategy-readiness";
 import { executeAssignment } from "./execute-assignment";
+import { handleTestRun } from "./test-run";
 import { SatelliteScriptPackages } from "./satellite-script-packages";
 import { TelemetryClient } from "./telemetry-client";
 import { AgentCapabilityRegistry } from "./capability-config-registry";
@@ -88,6 +95,17 @@ logger.info("Loading health check strategies...");
 
 const { healthCheckRegistry, collectorRegistry } = await loadStrategies({
   logger,
+  services: [
+    provideService({
+      ref: scriptPackageRootRef,
+      impl: createScriptPackageRootService({
+        storeRoot: resolveScriptPackagesDir(),
+        hostLabel: "satellite",
+        // Read when a script runs, long after `scriptPackages` below exists.
+        configuredHash: async () => scriptPackages.configuredHash,
+      }),
+    }),
+  ],
 });
 
 // =============================================================================
@@ -128,6 +146,12 @@ const client = new SatelliteClient({
   version: VERSION,
   logger,
   ...(telemetryEnabled ? { capabilities } : {}),
+  // What this host can run (e.g. whether it has a browser), reported with every
+  // authenticate/heartbeat. NOT a capability: it never turns telemetry on.
+  strategyReadiness: () =>
+    collectStrategyReadiness({
+      strategies: healthCheckRegistry.getStrategiesWithMeta(),
+    }),
   onAssignments: (assignments: SatelliteAssignment[]) => {
     scheduler.updateAssignments(assignments);
   },
@@ -149,6 +173,13 @@ const client = new SatelliteClient({
   },
   onCapabilityConfig: (input) => {
     capabilityRegistry?.handleCapabilityConfig(input);
+  },
+  onTestRun: (message) => {
+    // "Test now": run once, answer, persist nothing.
+    void handleTestRun({
+      message,
+      runtime: { healthCheckRegistry, collectorRegistry, logger },
+    }).then((answer) => client.sendTestResult(answer));
   },
   onDisconnect: () => {
     scheduler.stop();

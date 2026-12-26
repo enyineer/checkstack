@@ -1,0 +1,36 @@
+{
+  "package": "@checkstack/gitops-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "DiscoveredFile": "interface",
+      "EntityKindDefinition": "type",
+      "EntityKindDefinitionBase": "interface",
+      "EntityKindExtensionDefinition": "interface",
+      "FetchFn": "type",
+      "GitOpsKindExtensionPoint": "interface",
+      "GitOpsManagedEntity": "interface",
+      "GitOpsProviderPreviewArgs": "interface",
+      "GitOpsProviderPreviewPlan": "type",
+      "GitOpsProviderType": "interface",
+      "GitOpsProviderTypeExtensionPoint": "interface",
+      "GitOpsSourceUrlArgs": "interface",
+      "KindDeleteFn": "type",
+      "KindDeletion": "type",
+      "KindDocsInput": "interface",
+      "KindExtensionDocsInput": "interface",
+      "KindSpecIssue": "interface",
+      "ReconcileContext": "interface",
+      "Scraper": "interface",
+      "ScraperOptions": "interface",
+      "SpecSchemaDocumentation": "interface",
+      "SpecSchemaDocumentationProvider": "type",
+      "entityKindExtensionPoint": "const",
+      "gitopsHooks": "const",
+      "gitopsProviderTypeExtensionPoint": "const",
+      "resolveKindDocs": "function",
+      "resolveKindExtensionDocs": "function"
+    }
+  },
+  "patterns": []
+}

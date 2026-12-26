@@ -18,7 +18,7 @@ const pa = (action: string, config: Record<string, unknown>): ActionInput => ({
 
 const RUN_SCRIPT: ActionInfo = {
   qualifiedId: "integration-script.run_script",
-  displayName: "Run Script (TypeScript)",
+  displayName: "Run script (TypeScript)",
   description: undefined,
   category: "Scripts",
   ownerPluginId: "integration-script",

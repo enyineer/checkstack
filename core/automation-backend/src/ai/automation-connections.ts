@@ -1,13 +1,10 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   AutomationApi,
-  automationAccess,
-  pluginMetadata as automationPluginMetadata,
-} from "@checkstack/automation-common";
+  automationAccess } from "@checkstack/automation-common";
 import { IntegrationApi } from "@checkstack/integration-common";
 import { z } from "zod";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /**
  * Gated by the automation read rule, identically to the capability tools. The
@@ -22,10 +19,7 @@ import type { RegisteredAiTool } from "@checkstack/ai-backend";
  * (`automation-propose-validate.ts`), and degrades gracefully: any FORBIDDEN or
  * transient read collapses to a soft empty result, never a hard tool error.
  */
-const AUTOMATION_READ_RULE = qualifyAccessRuleId(
-  automationPluginMetadata,
-  automationAccess.read,
-);
+const AUTOMATION_READ_RULE = automationAccess.read.qualifiedId;
 
 const AutomationListConnectionsInputSchema = z.object({
   /**
@@ -88,7 +82,8 @@ export function createAutomationListConnectionsTool(): RegisteredAiTool<
   AutomationListConnectionsOutput
 > {
   return {
-    name: "automation.listConnections",
+    id: "automation.listConnections",
+    label: "List automation connections",
     description:
       "List the configured integration connections you can reference as a connectionId in an integration action's config (e.g. jira.create_issue's connectionId). Call this without a providerId so you see every provider's connections; pass providerId only to narrow, and then use the fully qualified id (e.g. \"integration-jira.jira\"), never a short name like \"jira\" (a short or unknown providerId returns an empty list, which does not mean no connections exist; call again without the filter). Always use one of these real connectionIds rather than a hand-rolled URL, token or credential. Returns connections grouped by provider as { providerId, connections: [{ id, name }] }.",
     effect: "read",

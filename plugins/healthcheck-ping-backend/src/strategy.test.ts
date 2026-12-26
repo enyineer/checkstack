@@ -1,5 +1,10 @@
 import { describe, expect, it, mock, beforeEach, afterEach } from "bun:test";
-import { PingHealthCheckStrategy } from "./strategy";
+import {
+  buildPingArgs,
+  pingExecutable,
+  resolvePingIpVersion,
+  PingHealthCheckStrategy,
+} from "./strategy";
 
 // Mock Bun.spawn for testing
 const mockSpawn = mock(() => ({
@@ -41,7 +46,7 @@ describe("PingHealthCheckStrategy", () => {
 
   describe("createClient", () => {
     it("should return a connected client", async () => {
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       expect(connectedClient.client).toBeDefined();
       expect(connectedClient.client.exec).toBeDefined();
@@ -49,7 +54,7 @@ describe("PingHealthCheckStrategy", () => {
     });
 
     it("should allow closing the client", async () => {
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       // Close should not throw
       expect(() => connectedClient.close()).not.toThrow();
@@ -58,7 +63,7 @@ describe("PingHealthCheckStrategy", () => {
 
   describe("client.exec", () => {
     it("should return healthy result for successful ping", async () => {
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
       const result = await connectedClient.client.exec({
         host: "8.8.8.8",
         count: 3,
@@ -93,7 +98,7 @@ describe("PingHealthCheckStrategy", () => {
         exited: Promise.resolve(1),
       }));
 
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
       const result = await connectedClient.client.exec({
         host: "10.0.0.1",
         count: 3,
@@ -111,7 +116,7 @@ describe("PingHealthCheckStrategy", () => {
         throw new Error("Command not found");
       }) as typeof Bun.spawn;
 
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
       const result = await connectedClient.client.exec({
         host: "8.8.8.8",
         count: 3,
@@ -124,7 +129,7 @@ describe("PingHealthCheckStrategy", () => {
     });
 
     it("never spawns ping for a host starting with '-' (argument injection)", async () => {
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
       const result = await connectedClient.client.exec({
         host: "-f",
         count: 3,
@@ -139,7 +144,7 @@ describe("PingHealthCheckStrategy", () => {
     });
 
     it("should use strategy timeout as fallback", async () => {
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       // The exec should work without timeout specified in request
       const result = await connectedClient.client.exec({
@@ -187,8 +192,8 @@ describe("PingHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       // (0 + 33) / 2 = 16.5
       expect(aggregated.avgPacketLoss.avg).toBeCloseTo(16.5, 1);
@@ -212,7 +217,7 @@ describe("PingHealthCheckStrategy", () => {
         },
       };
 
-      const aggregated = strategy.mergeResult(undefined, run);
+      const aggregated = strategy.mergeResult({ existing: undefined, run });
 
       expect(aggregated.errorCount.count).toBe(1);
     });
@@ -225,7 +230,7 @@ describe("PingHealthCheckStrategy", () => {
         throw new Error("Command not found");
       });
 
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
       await connectedClient.client.exec({
         host: "8.8.8.8",
         count: 3,
@@ -251,7 +256,7 @@ describe("PingHealthCheckStrategy", () => {
 
       process.env.SUPER_SECRET = "leaked";
 
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
       await connectedClient.client.exec({
         host: "8.8.8.8",
         count: 3,
@@ -285,5 +290,54 @@ describe("PingHealthCheckStrategy", () => {
     it("has a complete v1->version migration chain", () => {
       expect(strategy.config.validateMigrationChainFromV1()).toBeUndefined();
     });
+  });
+});
+
+describe("buildPingArgs", () => {
+  it("passes the wait in milliseconds on macOS (ping -W is ms there)", () => {
+    expect(
+      buildPingArgs({ platform: "darwin", host: "h", count: 2, timeoutMs: 5000 }),
+    ).toEqual(["-c", "2", "-W", "5000", "h"]);
+  });
+
+  it("passes the wait in whole seconds on Linux (ping -W is seconds there)", () => {
+    expect(
+      buildPingArgs({ platform: "linux", host: "h", count: 2, timeoutMs: 5000 }),
+    ).toEqual(["-c", "2", "-W", "5", "h"]);
+    expect(
+      buildPingArgs({ platform: "linux", host: "h", count: 1, timeoutMs: 1500 }),
+    ).toEqual(["-c", "1", "-W", "2", "h"]);
+  });
+});
+
+describe("IPv6 support", () => {
+  it("auto follows the host: an IPv6 literal is IPv6, a hostname is left to the system", () => {
+    expect(resolvePingIpVersion({ host: "::1", ipVersion: "auto" })).toBe("6");
+    expect(resolvePingIpVersion({ host: "2001:db8::1", ipVersion: "auto" })).toBe("6");
+    expect(resolvePingIpVersion({ host: "example.com", ipVersion: "auto" })).toBe("auto");
+    expect(resolvePingIpVersion({ host: "::1", ipVersion: "4" })).toBe("4");
+    expect(resolvePingIpVersion({ host: "example.com", ipVersion: "6" })).toBe("6");
+  });
+
+  it("Linux pins the family with -6 / -4 on the normal ping", () => {
+    expect(
+      buildPingArgs({ platform: "linux", host: "::1", count: 1, timeoutMs: 2000, ipVersion: "auto" }),
+    ).toEqual(["-6", "-c", "1", "-W", "2", "::1"]);
+    expect(
+      buildPingArgs({ platform: "linux", host: "h", count: 1, timeoutMs: 2000, ipVersion: "4" }),
+    ).toEqual(["-4", "-c", "1", "-W", "2", "h"]);
+    expect(
+      buildPingArgs({ platform: "linux", host: "h", count: 1, timeoutMs: 2000 }),
+    ).toEqual(["-c", "1", "-W", "2", "h"]);
+  });
+
+  it("macOS uses ping6 without -W (ping6 has no per-reply wait)", () => {
+    expect(pingExecutable({ platform: "darwin", host: "::1", ipVersion: "auto" })).toBe("ping6");
+    expect(pingExecutable({ platform: "darwin", host: "h", ipVersion: "6" })).toBe("ping6");
+    expect(pingExecutable({ platform: "darwin", host: "h", ipVersion: "auto" })).toBe("ping");
+    expect(pingExecutable({ platform: "linux", host: "::1", ipVersion: "6" })).toBe("ping");
+    expect(
+      buildPingArgs({ platform: "darwin", host: "::1", count: 2, timeoutMs: 5000, ipVersion: "auto" }),
+    ).toEqual(["-c", "2", "::1"]);
   });
 });

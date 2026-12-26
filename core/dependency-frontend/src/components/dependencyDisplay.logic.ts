@@ -1,62 +1,32 @@
+import type { StatusOrNeutral } from "@checkstack/common";
 import type { DerivedState } from "@checkstack/dependency-common";
-import type { StatusTone } from "@checkstack/ui";
 
 /**
  * Pure, DOM-free display helpers for the dependency plugin.
  *
  * These translate a system's `DerivedState` (the worst upstream impact) into the
- * badge tone/label shown on the dashboard, and combine a node's own status with
- * its derived state for the dependency-graph node color. The `StatusTone` import
- * is type-only, so it is erased at runtime and this module stays free of any
- * `@checkstack/ui` runtime dependency.
+ * badge status/label shown on the dashboard, and lay out the dependency graph.
  */
-
-/** Combined own-status + derived-state level for a dependency-graph node. */
-export type NodeStatus = "operational" | "degraded" | "down";
-
-/** Severity ranking shared by own status and derived state. Higher = worse. */
-const STATUS_LEVEL: Record<string, number> = {
-  operational: 0,
-  info: 0,
-  degraded: 1,
-  down: 2,
-};
 
 /**
- * Resolve the worst of a node's own status and its derived warning state. Both
- * inputs are optional; an unknown value (including `undefined`) is treated as
- * `operational` (level 0). `info` ranks the same as `operational` because it is
- * an informational, non-degrading signal.
+ * Porcelain status for a derived dependency state. `down` and `degraded` map to
+ * the same kinds; the informational `info` state carries no status color
+ * (`neutral`, word only).
  */
-export function combineStatus({
-  status,
-  derivedState,
+export function getBadgeStatus({
+  state,
 }: {
-  status?: string;
-  derivedState?: string;
-}): NodeStatus {
-  const ownLevel = STATUS_LEVEL[status ?? "operational"] ?? 0;
-  const derivedLevel = STATUS_LEVEL[derivedState ?? "operational"] ?? 0;
-  const level = Math.max(ownLevel, derivedLevel);
-  if (level >= 2) return "down";
-  if (level >= 1) return "degraded";
-  return "operational";
-}
-
-/**
- * Badge tone for a derived dependency state. `down` is an error, `degraded` a
- * warning, and the informational `info` state maps to the neutral `info` tone.
- */
-export function getBadgeTone({ state }: { state: DerivedState }): StatusTone {
+  state: DerivedState;
+}): StatusOrNeutral {
   switch (state) {
     case "down": {
-      return "error";
+      return "down";
     }
     case "degraded": {
-      return "warn";
+      return "degraded";
     }
     default: {
-      return "info";
+      return "neutral";
     }
   }
 }
@@ -65,10 +35,10 @@ export function getBadgeTone({ state }: { state: DerivedState }): StatusTone {
 export function getBadgeLabel({ state }: { state: DerivedState }): string {
   switch (state) {
     case "down": {
-      return "Upstream down";
+      return "Dependency down";
     }
     case "degraded": {
-      return "Upstream degraded";
+      return "Dependency degraded";
     }
     default: {
       return "Dependency info";
@@ -104,6 +74,55 @@ const ROW_SPACING = 140;
 const BLOCK_GAP = 160;
 /** Default origin for a from-scratch layout. */
 const DEFAULT_ORIGIN = { x: 100, y: 100 } as const;
+
+/**
+ * Fit-to-view options for the map: never zoom out past half size, so "Fit"
+ * on a big map stays readable instead of shrinking boxes to specks (UX
+ * critic M7). Pan to see the rest.
+ */
+export const FIT_VIEW_OPTIONS = { padding: 0.3, minZoom: 0.5 } as const;
+
+/**
+ * The map's layout save status. Saving is automatic, so there is no Save
+ * button, only this line (UX critic M7). Pure.
+ */
+export function layoutSaveStatusText({
+  saving,
+  unsaved,
+}: {
+  saving: boolean;
+  unsaved: boolean;
+}): string {
+  if (saving) return "Saving layout...";
+  if (unsaved) return "Layout changed, saving shortly";
+  return "Layout saves automatically";
+}
+
+/**
+ * Place systems with no dependency in a compact grid (about as wide as it is
+ * tall on screen) starting at `origin`, instead of one long column that
+ * forces "Fit" to zoom out to specks (UX critic M7). Pure.
+ */
+export function gridBlock({
+  ids,
+  origin,
+}: {
+  ids: readonly string[];
+  origin: { x: number; y: number };
+}): NodePositionMap {
+  const map: NodePositionMap = new Map();
+  if (ids.length === 0) return map;
+  // Columns are twice as wide as rows are tall, so ~sqrt(n) columns give a
+  // roughly 2:1 (landscape) block.
+  const columns = Math.max(1, Math.ceil(Math.sqrt(ids.length)));
+  for (const [index, id] of ids.entries()) {
+    map.set(id, {
+      x: origin.x + (index % columns) * COL_SPACING,
+      y: origin.y + Math.floor(index / columns) * ROW_SPACING,
+    });
+  }
+  return map;
+}
 
 /**
  * Place a set of nodes given a signed column index per node. Each distinct
@@ -208,7 +227,7 @@ function layerNodes({
  * across columns and edges cross as little as possible. Uses the classic
  * barycenter heuristic: sweep columns left→right ordering each by the average
  * row of its parents (previous column), then right→left by its children (next
- * column), repeated a few times. Nodes with no neighbour on the relevant side
+ * column), repeated a few times. Nodes with no neighbor on the relevant side
  * keep their current relative order (stable). Returns the flattened node list in
  * final per-column order, suitable for {@link placeColumns}.
  */
@@ -255,11 +274,11 @@ function orderByBarycenter({
 
   const orderColumn = (
     bucket: string[],
-    neighbours: Map<string, string[]>,
+    neighbors: Map<string, string[]>,
   ): string[] => {
     const score = new Map<string, number>();
     for (const [index, id] of bucket.entries()) {
-      const list = neighbours.get(id) ?? [];
+      const list = neighbors.get(id) ?? [];
       if (list.length === 0) {
         score.set(id, index); // no anchor → keep current position
         continue;
@@ -301,7 +320,7 @@ function orderByBarycenter({
  * Sugiyama-style layered layout for a set of systems. Systems connected by any
  * edge are arranged left→right by dependency depth (upstream to the right).
  * Systems with no edge to any other node in the set are "edgeless" and parked in
- * a single column off to the right so they never tangle with the wired graph.
+ * a compact grid off to the right so they never tangle with the wired graph.
  */
 export function sugiyamaLayout({
   systemIds,
@@ -347,8 +366,11 @@ export function sugiyamaLayout({
     const maxX = Math.max(...[...map.values()].map((p) => p.x));
     parkX = maxX + COL_SPACING + BLOCK_GAP;
   }
-  for (const [index, id] of edgeless.entries()) {
-    map.set(id, { x: parkX, y: origin.y + index * ROW_SPACING });
+  for (const [id, pos] of gridBlock({
+    ids: edgeless,
+    origin: { x: parkX, y: origin.y },
+  })) {
+    map.set(id, pos);
   }
 
   return map;
@@ -432,11 +454,11 @@ export function centerLayout({
   if (disconnected.length > 0) {
     const maxY = Math.max(origin.y, ...[...map.values()].map((p) => p.y));
     const parkTop = maxY + ROW_SPACING + BLOCK_GAP;
-    for (const [index, id] of disconnected.entries()) {
-      map.set(id, {
-        x: origin.x + index * COL_SPACING,
-        y: parkTop,
-      });
+    for (const [id, pos] of gridBlock({
+      ids: disconnected,
+      origin: { x: origin.x, y: parkTop },
+    })) {
+      map.set(id, pos);
     }
   }
 

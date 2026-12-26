@@ -7,10 +7,7 @@ import { NotificationSubjectSchema } from "./schemas";
 
 describe("createSubjectKindBuilder", () => {
   const pluginMetadata = { pluginId: "catalog" };
-  const createSystemSubject = createSubjectKindBuilder(
-    pluginMetadata,
-    "system",
-  );
+  const createSystemSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "system" });
 
   it("namespaces the kind as '<pluginId>.<localKind>'", () => {
     const subject = createSystemSubject({ id: "sys-1", name: "Test" });
@@ -39,14 +36,8 @@ describe("createSubjectKindBuilder", () => {
   });
 
   it("each builder is independent across plugins and local kinds", () => {
-    const incidentSubject = createSubjectKindBuilder(
-      { pluginId: "incident" },
-      "incident",
-    )({ id: "inc-1", name: "Outage" });
-    const groupSubject = createSubjectKindBuilder(
-      pluginMetadata,
-      "group",
-    )({ id: "grp-1", name: "Team" });
+    const incidentSubject = createSubjectKindBuilder({ plugin: { pluginId: "incident" }, id: "incident" })({ id: "inc-1", name: "Outage" });
+    const groupSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "group" })({ id: "grp-1", name: "Team" });
 
     expect(incidentSubject.kind).toBe("incident.incident");
     expect(groupSubject.kind).toBe("catalog.group");
@@ -55,20 +46,14 @@ describe("createSubjectKindBuilder", () => {
 
 describe("createCollapseKeyBuilder", () => {
   const pluginMetadata = { pluginId: "incident" };
-  const incidentCollapseKey = createCollapseKeyBuilder(
-    pluginMetadata,
-    "incident",
-  );
+  const incidentCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "incident" });
 
   it("returns '<pluginId>.<localKind>.<entityId>' for single ids", () => {
     expect(incidentCollapseKey("inc-1")).toBe("incident.incident.inc-1");
   });
 
   it("joins multiple id components with dots", () => {
-    const anomalyKey = createCollapseKeyBuilder(
-      { pluginId: "anomaly" },
-      "anomaly",
-    );
+    const anomalyKey = createCollapseKeyBuilder({ plugin: { pluginId: "anomaly" }, id: "anomaly" });
     expect(anomalyKey("sys-1", "cpu.usage")).toBe(
       "anomaly.anomaly.sys-1.cpu.usage",
     );

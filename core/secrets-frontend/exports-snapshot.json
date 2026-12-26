@@ -1,0 +1,17 @@
+{
+  "package": "@checkstack/secrets-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "SecretCreate": "const",
+      "SecretPicker": "const",
+      "SecretPickerProps": "interface",
+      "default": "const",
+      "matchSecretNames": "function",
+      "secretNameProblem": "function",
+      "secretPickerReads": "const",
+      "useSecretNames": "function"
+    }
+  },
+  "patterns": []
+}

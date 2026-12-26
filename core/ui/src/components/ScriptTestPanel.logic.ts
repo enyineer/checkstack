@@ -1,4 +1,8 @@
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  type ResultEnvelope,
+  type ResultSection,
+} from "@checkstack/common";
 
 /**
  * Pure logic for the script-test panel, extracted so it can be unit-tested
@@ -17,32 +21,14 @@ export interface ScriptTestPanelResult {
   error?: string;
 }
 
-/** A run is a failure if it errored or timed out. */
+/** The script ended with a code that means "it went wrong". */
+function hasBadExit(result: ScriptTestPanelResult): boolean {
+  return result.exitCode !== undefined && result.exitCode !== 0;
+}
+
+/** A run is a failure if it errored, timed out or ended with a code other than 0. */
 export function isFailedResult(result: ScriptTestPanelResult): boolean {
-  return result.error !== undefined || result.timedOut;
-}
-
-/** Pretty-print a script's return value for display. */
-export function formatReturnValue(value: unknown): string {
-  if (value === undefined) return "undefined";
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
-}
-
-/**
- * True when a result has nothing to show in the detail body (no error,
- * no return value, no stdout/stderr) - the panel shows "No output." then.
- */
-export function hasNoOutput(result: ScriptTestPanelResult): boolean {
-  return (
-    result.error === undefined &&
-    result.result === undefined &&
-    result.stdout.length === 0 &&
-    result.stderr.length === 0
-  );
+  return result.error !== undefined || result.timedOut || hasBadExit(result);
 }
 
 /**
@@ -57,6 +43,49 @@ export function validateSampleContextJson(value: string): string | null {
   } catch (error) {
     return extractErrorMessage(error, "Invalid JSON");
   }
+}
+
+/**
+ * The script test as a `ResultEnvelope` for the shared `ResultViewer`:
+ * passed, or failed with the error (a timeout says so) as the summary, and
+ * the return value, stdout and stderr as sections.
+ */
+export function scriptTestEnvelope(result: ScriptTestPanelResult): ResultEnvelope {
+  const failed = isFailedResult(result);
+  const exit = result.exitCode === undefined ? "" : `, exit ${result.exitCode}`;
+  const summary = result.timedOut
+    ? `Script timed out after ${result.durationMs} ms`
+    : failed
+      ? (result.error ?? `Script stopped with exit code ${result.exitCode}`)
+      : `Script ran in ${result.durationMs} ms${exit}`;
+  const sections: ResultSection[] = [];
+  if (result.result !== undefined) {
+    sections.push({ kind: "value", id: "return", label: "Return value", value: result.result });
+  }
+  if (result.stdout.length > 0) {
+    sections.push({ kind: "stream", id: "stdout", label: "stdout", stream: "stdout", text: result.stdout });
+  }
+  if (result.stderr.length > 0) {
+    sections.push({ kind: "stream", id: "stderr", label: "stderr", stream: "stderr", text: result.stderr });
+  }
+  return {
+    verdict: failed ? "failed" : "passed",
+    summary,
+    durationMs: result.durationMs,
+    sections,
+  };
+}
+
+/** Short label for the collapsed panel header after a run. */
+export function collapsedRunLabel(envelope: ResultEnvelope): string {
+  return envelope.verdict === "passed" ? "Passed" : "Failed";
+}
+
+/** Badge tone for {@link collapsedRunLabel}. */
+export function collapsedRunTone(
+  envelope: ResultEnvelope,
+): "secondary" | "destructive" {
+  return envelope.verdict === "passed" ? "secondary" : "destructive";
 }
 
 /** Build the failure result the panel shows when `onRun` rejects. */

@@ -5,14 +5,15 @@
  * Registered as HTTP handlers at `/api/notification/oauth/{strategyId}/callback`.
  */
 
-import {
-  verifyOAuthState,
-  type NotificationStrategyRegistry,
-  type ConfigService,
-  type Logger,
-} from "@checkstack/backend-api";
+import { type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
+import { verifyOAuthState, type ConfigService } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveRoute,
+  type Logger,
+} from "@checkstack/common";
+import { notificationRoutes } from "@checkstack/notification-common";
 import { createStrategyService } from "./strategy-service";
 import type * as schema from "./schema";
 
@@ -32,7 +33,9 @@ export interface OAuthCallbackDeps {
 }
 
 /** Default post-link landing page. */
-export const NOTIFICATION_OAUTH_DEFAULT_RETURN_URL = "/notification/settings";
+export const NOTIFICATION_OAUTH_DEFAULT_RETURN_URL = resolveRoute(
+  notificationRoutes.routes.settings,
+);
 
 /**
  * The signed-state `purpose` for a notification strategy's OAuth flow. Binds a
@@ -84,7 +87,7 @@ export function createOAuthCallbackHandler(
     }
 
     // Find strategy
-    const strategy = strategyRegistry.getStrategy(strategyId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
     if (!strategy) {
       return new Response(`Strategy not found: ${strategyId}`, { status: 404 });
     }
@@ -107,7 +110,7 @@ export function createOAuthCallbackHandler(
       const errorDescription =
         url.searchParams.get("error_description") || error;
       return Response.redirect(
-        `${baseUrl}/notification/settings?error=${encodeURIComponent(
+        `${baseUrl}${NOTIFICATION_OAUTH_DEFAULT_RETURN_URL}?error=${encodeURIComponent(
           errorDescription
         )}`,
         302
@@ -116,7 +119,7 @@ export function createOAuthCallbackHandler(
 
     if (!code || !state) {
       return Response.redirect(
-        `${baseUrl}/notification/settings?error=${encodeURIComponent(
+        `${baseUrl}${NOTIFICATION_OAUTH_DEFAULT_RETURN_URL}?error=${encodeURIComponent(
           "Missing code or state parameter"
         )}`,
         302
@@ -168,9 +171,7 @@ export function createOAuthCallbackHandler(
 
     try {
       // Get strategy config to pass to OAuth functions
-      const strategyConfig = await strategyService.getStrategyConfig(
-        strategyId
-      );
+      const strategyConfig = await strategyService.getStrategyConfig({ strategy });
       if (!strategyConfig) {
         return Response.redirect(
           `${baseUrl}${finalReturnUrl}?error=${encodeURIComponent(
@@ -183,10 +184,9 @@ export function createOAuthCallbackHandler(
       // Exchange code for tokens
       const callbackUrl = `${baseUrl}/api/notification/oauth/${strategyId}/callback`;
 
-      // Call OAuth config functions with strategy config
-      const clientId = oauth.clientId(strategyConfig);
-      const clientSecret = oauth.clientSecret(strategyConfig);
-      const tokenUrl = oauth.tokenUrl(strategyConfig);
+      // Ask the channel for its credentials and endpoints (may be async).
+      const { clientId, clientSecret } = await oauth.client({ config: strategyConfig });
+      const { tokenUrl } = await oauth.endpoints({ config: strategyConfig });
 
       // Exchange authorization code for tokens
       const tokenResponse = await fetch(tokenUrl, {
@@ -217,18 +217,22 @@ export function createOAuthCallbackHandler(
 
       const tokens = (await tokenResponse.json()) as Record<string, unknown>;
 
-      // Extract tokens using strategy's extractors or defaults
+      // The channel says who the response links; token fields default to
+      // the standard response names.
+      const account = oauth.parseTokenResponse({ response: tokens });
       const accessToken =
-        oauth.extractAccessToken?.(tokens) || (tokens.access_token as string);
+        account.accessToken ??
+        (typeof tokens.access_token === "string" ? tokens.access_token : undefined);
+      if (!accessToken) {
+        throw new Error("The token response carries no access token");
+      }
       const refreshToken =
-        oauth.extractRefreshToken?.(tokens) ||
-        (tokens.refresh_token as string | undefined);
+        account.refreshToken ??
+        (typeof tokens.refresh_token === "string" ? tokens.refresh_token : undefined);
       const expiresIn =
-        oauth.extractExpiresIn?.(tokens) ||
+        account.expiresInSeconds ??
         (typeof tokens.expires_in === "number" ? tokens.expires_in : undefined);
-
-      // Extract external ID using strategy's extractor
-      const externalId = oauth.extractExternalId(tokens);
+      const externalId = account.externalId;
 
       // Calculate expiration date
       const expiresAt = expiresIn

@@ -1,32 +1,84 @@
 import React from "react";
-import { Card, cn } from "@checkstack/ui";
-
-export interface AuthLandingCardProps {
-  children: React.ReactNode;
-  className?: string;
-}
+import { CircleAlert } from "lucide-react";
+import {
+  Alert,
+  AlertContent,
+  AlertDescription,
+  AlertIcon,
+  Card,
+  CardContent,
+  CardFooter,
+  cn,
+  usePerformance,
+} from "@checkstack/ui";
+import { AuthCardHeader, type AuthCardHeaderProps } from "./AuthCardHeader";
 
 /**
- * The premium shell of the auth-landing surface (Login): a layered-shadow,
- * gradient card with a thin primary top accent so the first screen an operator
- * sees carries a quiet brand cue rather than a stock framework form. (Profile
- * uses plain cards so its sections match each other.) The top accent
- * is purely decorative (aria-hidden); all content lives in {children}.
+ * The shell of every page before the app (sign in, sign up, setup, reset,
+ * consent): one flat opaque card at a fixed reading width, in the middle of the
+ * screen.
  */
-export const AuthLandingCard: React.FC<AuthLandingCardProps> = ({
+export const AuthLandingCard: React.FC<{ children: React.ReactNode }> = ({
   children,
-  className,
 }) => (
-  <Card
-    className={cn(
-      "relative w-full max-w-md overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
-      className,
-    )}
-  >
-    <span
-      className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary/0 via-primary/60 to-primary/0"
-      aria-hidden
-    />
-    {children}
-  </Card>
+  <div className="flex min-h-[80dvh] items-center justify-center">
+    <Card className="relative w-full max-w-md overflow-hidden">{children}</Card>
+  </div>
+);
+
+/** The card while the page reads what it needs. */
+export const AuthCardLoading: React.FC = () => {
+  const { isLowPower } = usePerformance();
+  return (
+    <AuthLandingCard>
+      <CardContent className="space-y-4 pt-6" role="status" aria-label="Loading">
+        {["h-4", "h-10", "h-10", "h-10"].map((height, row) => (
+          <div
+            key={row}
+            className={cn("rounded bg-muted", height, !isLowPower && "animate-pulse")}
+          />
+        ))}
+      </CardContent>
+    </AuthLandingCard>
+  );
+};
+
+export interface AuthMessageCardProps extends Omit<AuthCardHeaderProps, "className"> {
+  /**
+   * The next step: a button or a link. Required, because a card that only says
+   * what is wrong leaves somebody stuck in front of the app.
+   */
+  action: React.ReactNode;
+  /** A quieter second way on, under the first one. */
+  secondaryAction?: React.ReactNode;
+  children?: React.ReactNode;
+}
+
+/** A card that says one thing ("Check your email") and has a way on. */
+export const AuthMessageCard: React.FC<AuthMessageCardProps> = ({
+  action,
+  secondaryAction,
+  children,
+  ...header
+}) => (
+  <AuthLandingCard>
+    <AuthCardHeader {...header} />
+    {children && <CardContent>{children}</CardContent>}
+    <CardFooter className="flex flex-col gap-4">
+      {action}
+      {secondaryAction}
+    </CardFooter>
+  </AuthLandingCard>
+);
+
+/** Why the last try failed, above the fields of an auth card. */
+export const AuthFailure: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Alert tone="danger">
+    <AlertIcon>
+      <CircleAlert className="h-4 w-4" />
+    </AlertIcon>
+    <AlertContent>
+      <AlertDescription>{children}</AlertDescription>
+    </AlertContent>
+  </Alert>
 );

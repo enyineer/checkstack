@@ -18,6 +18,13 @@ interface Logger {
 export interface AgentCapabilityConsumer {
   /** The capability kind this consumer handles (e.g. "metric-scrape"). */
   kind: string;
+  /**
+   * The newest `capability_config` payload version this consumer applies
+   * (default 1). A config stamped with a newer version is ignored with a
+   * warning instead of being misread; the core re-pushes it once the agent is
+   * upgraded.
+   */
+  payloadVersion?: number;
   /** Apply a pushed capability configuration (opaque payload). */
   onCapabilityConfig?(input: { payload: unknown }): void | Promise<void>;
 }
@@ -49,11 +56,23 @@ export class AgentCapabilityRegistry {
   }
 
   /** Route a pushed capability_config to its consumer. */
-  handleCapabilityConfig(input: { kind: string; payload: unknown }): void {
+  handleCapabilityConfig(input: {
+    kind: string;
+    /** The payload version the core stamped (1 when it sent none). */
+    version?: number;
+    payload: unknown;
+  }): void {
     const consumer = this.consumers.get(input.kind);
     if (!consumer?.onCapabilityConfig) {
       this.opts.logger?.debug(
         `No agent consumer for capability_config kind "${input.kind}"; ignoring`,
+      );
+      return;
+    }
+    const understood = consumer.payloadVersion ?? 1;
+    if ((input.version ?? 1) > understood) {
+      this.opts.logger?.warn(
+        `Capability "${input.kind}" config is version ${input.version}, newer than the version ${understood} this agent applies; ignoring (upgrade the agent)`,
       );
       return;
     }

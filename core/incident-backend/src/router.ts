@@ -1,46 +1,64 @@
-import { implement, ORPCError } from "@orpc/server";
+import { canReadIncidentById } from "./reference-access";
+import {
+  keepReadableIncidents,
+  keepReadableIncidentsBySystem,
+} from "./system-read-filter";
+import { ORPCError } from "@orpc/server";
 import {
   incidentAccess,
   incidentContract,
   INCIDENT_UPDATED,
-  pluginMetadata as incidentPluginMetadata,
-} from "@checkstack/incident-common";
+  parseIncidentReference,
+  ListIncidentsInputSchema } from "@checkstack/incident-common";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  fillReadablePage,
-  Logger,
+  readScopeOf,
   type EventBus,
-  type RpcContext,
+  implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
-import type { IncidentLifecycleChangedPayload } from "@checkstack/incident-common";
-import { emitIncidentLifecycleChanged } from "./hooks";
+import {
+  emitHookOf,
+  announceInTransaction,
+  incidentChangedFields,
+  type IncidentChange,
+} from "./hooks";
 import type { IncidentService } from "./service";
 import {
   CatalogApi,
   callerHasGlobalRule,
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
-import type { InferClient } from "@checkstack/common";
-import { notifyAffectedSystems } from "./notifications";
+import {
+  filterIdsByReadScope,
+  type InferClient,
+  Logger,
+} from "@checkstack/common";
+import {
+  notifyAffectedSystems,
+  removeIncidentFollowResource,
+  upsertIncidentFollowResource,
+} from "./notifications";
 import type {
   IncidentUpdate,
   IncidentWithSystems,
   BulkIncidentActionResult,
 } from "@checkstack/incident-common";
 import type { IncidentCache } from "./cache";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import {
   writeIncidentEntity,
   removeIncidentEntity,
   toIncidentEntityState,
   type IncidentEntityState,
 } from "./incident-entity";
+import type { ProblemLinkHandle } from "@checkstack/problems-backend-api";
+import { actorOf, linkProblemsToIncident, requireLinks } from "./problems";
 import {
   resolveIncidentAudience,
+  resolveIncidentManage,
+  canEditIncidentUpdate,
   filterByAudience,
   scopeEditHistory,
 } from "./read-visibility";
@@ -49,10 +67,11 @@ export interface IncidentRouterDeps {
   service: IncidentService;
   signalService: SignalService;
   /**
-   * Distributed event bus used to emit the `incident.lifecycle.changed` hook on
-   * every lifecycle mutation (alongside the realtime `INCIDENT_UPDATED` signal),
-   * so backend consumers (e.g. SLO downtime reconciliation) react with
-   * exactly-once `work-queue` delivery. Optional so tests can omit it.
+   * Distributed event bus used to emit the `incident.incident.*` and
+   * `core.resource.*` lifecycle hooks on every write (alongside the realtime
+   * `INCIDENT_UPDATED` signal), so backend consumers (e.g. SLO downtime
+   * reconciliation) react with exactly-once `work-queue` delivery. Optional so
+   * tests can omit it.
    */
   eventBus?: EventBus;
   catalogClient: InferClient<typeof CatalogApi>;
@@ -64,6 +83,11 @@ export interface IncidentRouterDeps {
   cache: IncidentCache;
   /** Resolver for the reactive `incident` entity (§10.1). Undefined in tests. */
   getIncidentEntity?: () => EntityHandle<IncidentEntityState> | undefined;
+  /**
+   * The `incident.incident` problem link handle (problems platform). Undefined
+   * in tests that do not exercise problem links.
+   */
+  problemLinks?: ProblemLinkHandle;
 }
 
 export function createRouter({
@@ -76,21 +100,29 @@ export function createRouter({
   logger,
   cache,
   getIncidentEntity,
+  problemLinks,
 }: IncidentRouterDeps) {
+  const emitHook = emitHookOf({ eventBus });
   /**
-   * Announce an incident lifecycle change: broadcast the realtime
-   * `INCIDENT_UPDATED` signal (frontend refetch) AND emit the distributed
-   * `incident.lifecycle.changed` hook (backend consumers, e.g. SLO downtime).
-   * Kept as one call so the signal and the hook can never drift apart. Both are
-   * best-effort: the write is already committed, so a delivery failure must
-   * never surface as a client error (the signal is inherently non-throwing; the
-   * hook emit is guarded here).
+   * Broadcast the realtime `INCIDENT_UPDATED` signal (frontend refetch) for a
+   * COMMITTED incident change. The distributed lifecycle hooks
+   * (`core.resource.*` + `incident.incident.*`) are NOT sent here: every write
+   * records them through its own transaction (`announceInTransaction`, passed
+   * to the service write), so they commit or roll back with it. A no-op
+   * `updated` (no changed field) still refreshes open pages.
    */
-  const notifyIncidentChanged = async (
-    payload: IncidentLifecycleChangedPayload,
-  ) => {
-    await signalService.broadcast(INCIDENT_UPDATED, payload);
-    await emitIncidentLifecycleChanged({ eventBus, logger, payload });
+  const broadcastIncidentChanged = async ({ change }: { change: IncidentChange }) => {
+    const { incident } = change;
+    const action =
+      change.event === "updated"
+        ? incident.status === "resolved" && change.changedFields.includes("status")
+          ? "resolved"
+          : "updated"
+        : change.event;
+    await signalService.broadcast({
+      signal: INCIDENT_UPDATED,
+      payload: { incidentId: incident.id, systemIds: incident.systemIds, action },
+    });
   };
   /**
    * Resolve user IDs to profile names for a list of updates.
@@ -177,7 +209,15 @@ export function createRouter({
       handle: getIncidentEntity?.(),
       incidentId: id,
       apply: async () => {
-        resolved = await service.resolveIncident(id, message, userId);
+        resolved = await service.resolveIncident(id, message, userId, {
+          // A resolve always writes a resolution timeline entry.
+          inTransaction: announceInTransaction({
+            emitHook,
+            event: "updated",
+            before: existing,
+            extra: ["updates"],
+          }),
+        });
         // A race could delete the incident between probe and write; fall back
         // to the pre-write snapshot so the entity diff is a no-op.
         return toIncidentEntityState(resolved ?? existing);
@@ -189,10 +229,17 @@ export function createRouter({
       incidentId: resolved.id,
       systemIds: resolved.systemIds,
     });
-    await notifyIncidentChanged({
-      incidentId: resolved.id,
-      systemIds: resolved.systemIds,
-      action: "resolved",
+    await broadcastIncidentChanged({
+      change: {
+        event: "updated",
+        incident: resolved,
+        // A resolve always writes a resolution timeline entry.
+        changedFields: incidentChangedFields({
+          before: existing,
+          after: resolved,
+          extra: ["updates"],
+        }),
+      },
     });
     const systemNames = await resolveSystemNames(resolved.systemIds);
     await notifyAffectedSystems({
@@ -226,7 +273,9 @@ export function createRouter({
       handle: getIncidentEntity?.(),
       incidentId: id,
       apply: async () => {
-        success = await service.deleteIncident(id);
+        success = await service.deleteIncident(id, {
+          inTransaction: announceInTransaction({ emitHook, event: "deleted" }),
+        });
       },
     });
     if (!success) return "notFound";
@@ -235,76 +284,88 @@ export function createRouter({
       incidentId: id,
       systemIds: incident.systemIds,
     });
-    await notifyIncidentChanged({
+    await broadcastIncidentChanged({ change: { event: "deleted", incident } });
+    // Everyone's follows and mutes of the deleted incident go with it.
+    await removeIncidentFollowResource({
+      notificationClient,
+      logger,
       incidentId: id,
-      systemIds: incident.systemIds,
-      action: "deleted",
     });
+    // ... and so do its links to problems.
+    try {
+      await problemLinks?.deleteForObject({ objectId: id });
+    } catch (error) {
+      logger.warn(`Failed to remove the problem links of deleted incident ${id}:`, error);
+    }
     return "deleted";
   }
 
-  const os = implement(incidentContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(incidentContract);
 
   return os.router({
-    listIncidents: os.listIncidents.handler(async ({ input, context }) => {
-      // A SQL LIMIT runs BEFORE the `listKey` read post-filter, so a team-scoped
-      // caller could get fewer than `limit` rows. When the platform exposes the
-      // `listAccess` pre-filter hook, page until `limit` READABLE rows are
-      // collected. The post-filter still enforces on the final output.
-      const readable = context.listAccess?.incidents;
-      if (input?.limit !== undefined && readable) {
-        const incidents = await fillReadablePage({
-          limit: input.limit,
-          filterReadableIds: readable.filterReadableIds,
-          fetchBatch: ({ offset, size }) => {
-            const batch = { ...input, limit: size, offset };
-            // Same cache-vs-no-cache decision as the unlimited path.
-            return input.query
-              ? service.listIncidents(batch)
-              : cache.wrapList(batch, () => service.listIncidents(batch));
-          },
-        });
-        return { incidents };
-      }
-      // Free-text searches are unbounded in shape, so they bypass the shared
-      // list cache instead of fragmenting it into one entry per search term.
-      if (input?.query) {
-        return { incidents: await service.listIncidents(input) };
-      }
-      return {
-        incidents: await cache.wrapList(input ?? {}, () =>
-          service.listIncidents(input ?? {}),
-        ),
-      };
+    listIncidents: os.listIncidents.handler(async ({ input: rawInput, context }) => {
+      // The contract defaults only apply when an input object is sent.
+      const { limit, offset, ...filters } = ListIncidentsInputSchema.parse(
+        rawInput ?? {},
+      );
+      // The caller's read scope (global rule / team grants / private objects)
+      // is applied inside the query, so the page and `total` are exact.
+      const { items, total } = await service.listIncidentPage({
+        filters,
+        scope: readScopeOf({ context }),
+        limit,
+        offset,
+      });
+      return { items, total, limit, offset };
     }),
 
-    resolveIncidentRefs: os.resolveIncidentRefs.handler(async ({ input }) => {
-      // Existence is checked here; READ permission is applied by the
-      // contract's `listKey: "incidents"` post-filter on the way out. An id
-      // that fails either test is simply absent from the response, so a
-      // deleted incident and an unreadable one look identical to the caller.
-      const ids = await service.findExistingIncidentIds(input.ids);
-      return { incidents: ids.map((id) => ({ id })) };
+    resolveIncidentRefs: os.resolveIncidentRefs.handler(async ({ input, context }) => {
+      // Existence is checked here; READ permission is the caller's read scope
+      // (a bounded id list, so it is applied in memory). An id that fails
+      // either test is simply absent from the response, so a deleted incident
+      // and an unreadable one look identical to the caller.
+      const existing = await service.findExistingIncidentIds(input.ids);
+      const readable = filterIdsByReadScope({
+        scope: readScopeOf({ context }),
+        ids: existing,
+      });
+      return { incidents: readable.map((id) => ({ id })) };
     }),
 
     getIncident: os.getIncident.handler(async ({ input, context }) => {
-      const result = await cache.wrapIncident(input.id, () =>
-        service.getIncident(input.id),
+      // `id` may be an `INC-<n>` reference: resolve it to the incident id and
+      // re-apply the per-incident read gate to THAT id (the contract's idParam
+      // check ran on the reference string; see reference-access.ts).
+      let incidentId = input.id;
+      const referencedNumber = parseIncidentReference(input.id);
+      if (referencedNumber !== undefined) {
+        const resolved = await service.findIncidentIdByNumber(referencedNumber);
+        if (
+          !resolved ||
+          !(await canReadIncidentById({
+            user: context.user,
+            auth: context.auth,
+            incidentId: resolved,
+          }))
+        ) {
+          // Unknown and unreadable look the same: no existence oracle.
+          return null;
+        }
+        incidentId = resolved;
+      }
+      const result = await cache.wrapIncident(incidentId, () =>
+        service.getIncident(incidentId),
       );
       if (!result) {
-
         return null;
       }
-      // Item 3/5: filter updates + hotlinks by the caller's audience SERVER-SIDE
+      // Item 3/5: filter updates + links by the caller's audience SERVER-SIDE
       // (never CSS). The cache stores the full record; visibility is applied
       // per-request so an internal note or logged-in-only link never ships to an
       // anonymous or non-manager caller.
       const audience = await resolveIncidentAudience({
         context: { user: context.user, auth: context.auth },
-        incidentId: input.id,
+        incidentId,
       });
       // User-name resolution stays outside the cache: it's a foreign-system
       // lookup with its own freshness needs and is cheap relative to the
@@ -322,15 +383,22 @@ export function createRouter({
     }),
 
     getIncidentsForSystem: os.getIncidentsForSystem.handler(
-      async ({ input }) => {
-        return cache.wrapSystem(input.systemId, () =>
+      async ({ input, context }) => {
+        const incidents = await cache.wrapSystem(input.systemId, () =>
           service.getIncidentsForSystem(input.systemId),
         );
+        // The parent gate authorized the SYSTEM; a team-private incident on
+        // it is still hidden from callers who cannot read that incident.
+        return keepReadableIncidents({
+          user: context.user,
+          auth: context.auth,
+          incidents,
+        });
       },
     ),
 
     getBulkIncidentsForSystems: os.getBulkIncidentsForSystems.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Per-entity caching: each system's incidents are cached individually
         // so dashboards with overlapping (but non-identical) system sets share
         // cache entries. See ./cache.ts for the key/TTL/invalidation contract.
@@ -345,12 +413,23 @@ export function createRouter({
             );
           }),
         );
-        return { incidents };
+        // The parentRecord gate drops unreadable SYSTEMS after the handler;
+        // team-private incidents on readable systems are dropped here, with
+        // ONE batched readability check over every listed incident.
+        return {
+          incidents: await keepReadableIncidentsBySystem({
+            user: context.user,
+            auth: context.auth,
+            incidentsBySystem: incidents,
+          }),
+        };
       },
     ),
 
     getBulkIncidentUpdates: os.getBulkIncidentUpdates.handler(
       async ({ input, context }) => {
+        // The contract's `record` post-filter drops incidents the caller may
+        // not read (private systems propagate in the platform decision).
         const raw = await service.getBulkIncidentUpdates(input.incidentIds);
         // Mirror getIncident's per-incident audience filter (Item 3/5) so this
         // bulk endpoint can never leak logged-in/internal updates - or author
@@ -393,8 +472,17 @@ export function createRouter({
 
       // `teamId` is consumed exclusively by autoAuthMiddleware (create-mode
       // ownership grant). Strip it here so it is never forwarded to the
-      // service layer or written into the incident row.
-      const { teamId: _teamId, ...serviceInput } = input;
+      // service layer or written into the incident row. `fromProblemIds` is
+      // handled here: the caller must read every problem BEFORE anything is
+      // written (checked with the acting principal).
+      const { teamId: _teamId, fromProblemIds, ...serviceInput } = input;
+      const problemIds = fromProblemIds ?? [];
+      if (problemIds.length > 0) {
+        await requireLinks({ links: problemLinks }).assertReadable({
+          problemIds,
+          actor: actorOf({ user: context.user }),
+        });
+      }
 
       // Drive the create through the reactive `incident` entity (§10.1):
       // `apply` performs the REAL `incidents`/junction write (the plugin's own
@@ -408,7 +496,9 @@ export function createRouter({
         handle: getIncidentEntity?.(),
         incidentId,
         apply: async () => {
-          result = await service.createIncident(serviceInput, userId, incidentId);
+          result = await service.createIncident(serviceInput, userId, incidentId, {
+            inTransaction: announceInTransaction({ emitHook, event: "created" }),
+          });
           return toIncidentEntityState(result);
         },
       });
@@ -422,13 +512,19 @@ export function createRouter({
       });
 
       // Broadcast signal for realtime updates
-      await notifyIncidentChanged({
-        incidentId: result.id,
-        systemIds: result.systemIds,
-        action: "created",
+      await broadcastIncidentChanged({
+        change: { event: "created", incident: result },
       });
 
-      // Send notifications to system subscribers
+      // Keep the follow resource's label current (follow lists show it).
+      await upsertIncidentFollowResource({
+        notificationClient,
+        logger,
+        incidentId: result.id,
+        title: result.title,
+      });
+
+      // Notify followers of the incident, its systems and their groups
       const systemNames = await resolveSystemNames(result.systemIds);
       await notifyAffectedSystems({
         catalogClient,
@@ -443,7 +539,80 @@ export function createRouter({
         updateMessage: input.initialMessage,
       });
 
+      // Link the problems it was opened from. The problem details go only into
+      // an INTERNAL update; the public title and messages stay system-level.
+      if (problemIds.length > 0) {
+        await linkProblemsToIncident({
+          links: requireLinks({ links: problemLinks }),
+          service,
+          incident: result,
+          problemIds,
+          actor: actorOf({ user: context.user }),
+          verb: "opened",
+          userId,
+        });
+        await cache.invalidateForMutation({
+          incidentId: result.id,
+          systemIds: result.systemIds,
+        });
+      }
+
       return result;
+    }),
+
+    linkProblems: os.linkProblems.handler(async ({ input, context }) => {
+      const links = requireLinks({ links: problemLinks });
+      const actor = actorOf({ user: context.user });
+      const incident = await service.getIncident(input.incidentId);
+      if (!incident) {
+        throw notFound({ what: "Incident" });
+      }
+      await links.assertReadable({ problemIds: input.problemIds, actor });
+      const userId =
+        context.user && "id" in context.user ? context.user.id : undefined;
+      const linked = await linkProblemsToIncident({
+        links,
+        service,
+        incident,
+        problemIds: input.problemIds,
+        actor,
+        verb: "linked",
+        userId,
+        // Linking problems posts an internal timeline entry: an update of the
+        // incident, recorded in that write's transaction.
+        inTransaction: announceInTransaction({
+          emitHook,
+          event: "updated",
+          extra: ["updates"],
+        }),
+      });
+      if (linked > 0) {
+        await cache.invalidateForMutation({
+          incidentId: incident.id,
+          systemIds: incident.systemIds,
+        });
+        await broadcastIncidentChanged({
+          change: {
+            event: "updated",
+            incident,
+            // Linking problems posts an internal timeline entry.
+            changedFields: ["updates"],
+          },
+        });
+      }
+      return { linked };
+    }),
+
+    unlinkProblem: os.unlinkProblem.handler(async ({ input, context }) => {
+      const links = requireLinks({ links: problemLinks });
+      const actor = actorOf({ user: context.user });
+      await links.assertReadable({ problemIds: [input.problemId], actor });
+      const linked = await links.listLinked({ objectId: input.incidentId, actor });
+      if (!linked.some((problem) => problem.id === input.problemId)) {
+        return { success: false };
+      }
+      await links.unlink({ problemId: input.problemId, objectId: input.incidentId });
+      return { success: true };
     }),
 
     updateIncident: os.updateIncident.handler(async ({ input, context }) => {
@@ -451,7 +620,7 @@ export function createRouter({
       // NOT_FOUND without driving an entity write.
       const exists = await service.getIncident(input.id);
       if (!exists) {
-        throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+        throw notFound({ what: "Incident" });
       }
 
       // Newly ATTACHED systems need the same MANAGE the create.parent gate
@@ -463,10 +632,7 @@ export function createRouter({
         nextSystemIds: input.systemIds,
         hasGlobalOverride: callerHasGlobalRule({
           user: context.user,
-          qualifiedRuleId: qualifyAccessRuleId(
-            incidentPluginMetadata,
-            incidentAccess.incident.manage,
-          ),
+          qualifiedRuleId: incidentAccess.incident.manage.qualifiedId,
         }),
       });
       if (denied.length > 0) {
@@ -484,9 +650,15 @@ export function createRouter({
         handle: getIncidentEntity?.(),
         incidentId: input.id,
         apply: async () => {
-          const updated = await service.updateIncident(input);
+          const updated = await service.updateIncident(input, {
+            inTransaction: announceInTransaction({
+              emitHook,
+              event: "updated",
+              before: exists,
+            }),
+          });
           if (!updated) {
-            throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+            throw notFound({ what: "Incident" });
           }
           result = updated;
           return toIncidentEntityState(result);
@@ -499,13 +671,24 @@ export function createRouter({
       });
 
       // Broadcast signal for realtime updates
-      await notifyIncidentChanged({
-        incidentId: result.id,
-        systemIds: result.systemIds,
-        action: "updated",
+      await broadcastIncidentChanged({
+        change: {
+          event: "updated",
+          incident: result,
+          changedFields: incidentChangedFields({ before: exists, after: result }),
+        },
       });
 
-      // Send notifications to system subscribers
+      if (result.title !== exists.title) {
+        await upsertIncidentFollowResource({
+          notificationClient,
+          logger,
+          incidentId: result.id,
+          title: result.title,
+        });
+      }
+
+      // Notify followers of the incident, its systems and their groups
       const systemNames = await resolveSystemNames(result.systemIds);
       await notifyAffectedSystems({
         catalogClient,
@@ -526,10 +709,8 @@ export function createRouter({
       const userId =
         context.user && "id" in context.user ? context.user.id : undefined;
 
-      // Get previous status before update for reopening detection
-      const previousIncident = input.statusChange
-        ? await service.getIncident(input.incidentId)
-        : undefined;
+      // The incident as it was: reopening detection and the lifecycle diff.
+      const previousIncident = await service.getIncident(input.incidentId);
       const previousStatus = previousIncident?.status;
 
       // Drive the update through the reactive `incident` entity (§10.1).
@@ -545,12 +726,19 @@ export function createRouter({
         handle: getIncidentEntity?.(),
         incidentId: input.incidentId,
         apply: async () => {
-          result = await service.addUpdate(input, userId);
+          result = await service.addUpdate(input, userId, {
+            inTransaction: announceInTransaction({
+              emitHook,
+              event: "updated",
+              before: previousIncident,
+              extra: ["updates"],
+            }),
+          });
           incident = await service.getIncident(input.incidentId);
           // The incident must exist (the update FK-references it); guard for
           // the type and to fail loudly if it vanished mid-write.
           if (!incident) {
-            throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+            throw notFound({ what: "Incident" });
           }
           return toIncidentEntityState(incident);
         },
@@ -562,17 +750,25 @@ export function createRouter({
           systemIds: incident.systemIds,
         });
 
-        await notifyIncidentChanged({
-          incidentId: input.incidentId,
-          systemIds: incident.systemIds,
-          action: "updated",
+        await broadcastIncidentChanged({
+          change: {
+            event: "updated",
+            incident,
+            changedFields: previousIncident
+              ? incidentChangedFields({
+                  before: previousIncident,
+                  after: incident,
+                  extra: ["updates"],
+                })
+              : ["updates"],
+          },
         });
 
-        // Notify subscribers on every update EXCEPT an internal-only operator
-        // note: an internal update (Item 3/5) must NEVER reach system
-        // subscribers. A status change picks the matching verb
+        // Notify followers on every update EXCEPT an internal-only operator
+        // note: an internal update (Item 3/5) must NEVER reach
+        // followers. A status change picks the matching verb
         // (resolved / reopened); a message-only update (no status change) still
-        // reaches subscribers as an "updated" notification so the latest update
+        // reaches followers as an "updated" notification so the latest update
         // text is delivered rather than silently swallowed.
         if (input.visibility !== "internal") {
           const isStatusChange =
@@ -608,41 +804,81 @@ export function createRouter({
       return result;
     }),
 
-    editUpdate: os.editUpdate.handler(async ({ input }) => {
+    editUpdate: os.editUpdate.handler(async ({ input, context }) => {
+      // A caller who can only RESPOND (operate) edits just their own updates;
+      // MANAGE (global or on this incident) edits any. The procedure's own
+      // access rule is operate, so this is the handler-enforced half.
+      const isManager = await resolveIncidentManage({
+        context: { user: context.user, auth: context.auth },
+        incidentId: input.incidentId,
+      });
+      if (!isManager) {
+        const existing = await service.getIncident(input.incidentId);
+        const target = existing?.updates.find((u) => u.id === input.id);
+        if (!target) {
+          throw notFound({ what: "Update" });
+        }
+        const userId =
+          context.user && "id" in context.user ? context.user.id : undefined;
+        if (
+          !canEditIncidentUpdate({
+            isManager,
+            updateCreatedBy: target.createdBy,
+            userId,
+          })
+        ) {
+          throw new ORPCError("FORBIDDEN", {
+            message:
+              "You can only edit updates you posted yourself. Editing another person's update needs Manage incidents.",
+          });
+        }
+      }
       // Drive the edit through the reactive `incident` entity: a `statusChange`
       // edit on the LATEST update re-derives the incident status (service
       // layer), so `apply` re-reads and returns the post-write reactive state
       // and the deriver fires the right change event. Editing an update never
-      // re-notifies subscribers (only status transitions via addUpdate do).
+      // re-notifies followers (only status transitions via addUpdate do).
+      const before = await service.getIncident(input.incidentId);
       let updateResult: IncidentUpdate | undefined;
       let incident: Awaited<ReturnType<typeof service.getIncident>>;
       await writeIncidentEntity({
         handle: getIncidentEntity?.(),
         incidentId: input.incidentId,
         apply: async () => {
-          updateResult = await service.editUpdate(input);
+          updateResult = await service.editUpdate(input, {
+            inTransaction: announceInTransaction({
+              emitHook,
+              event: "updated",
+              before,
+              extra: ["updates"],
+            }),
+          });
           if (!updateResult) {
-            throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+            throw notFound({ what: "Update" });
           }
           incident = await service.getIncident(input.incidentId);
           if (!incident) {
-            throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+            throw notFound({ what: "Incident" });
           }
           return toIncidentEntityState(incident);
         },
       });
       if (!updateResult || !incident) {
-        throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+        throw notFound({ what: "Update" });
       }
 
       await cache.invalidateForMutation({
         incidentId: input.incidentId,
         systemIds: incident.systemIds,
       });
-      await notifyIncidentChanged({
-        incidentId: input.incidentId,
-        systemIds: incident.systemIds,
-        action: "updated",
+      await broadcastIncidentChanged({
+        change: {
+          event: "updated",
+          incident,
+          changedFields: before
+            ? incidentChangedFields({ before, after: incident, extra: ["updates"] })
+            : ["updates"],
+        },
       });
       return updateResult;
     }),
@@ -665,10 +901,17 @@ export function createRouter({
         handle: getIncidentEntity?.(),
         incidentId: input.incidentId,
         apply: async () => {
-          await service.deleteUpdate(input.id, input.incidentId);
+          await service.deleteUpdate(input.id, input.incidentId, {
+            inTransaction: announceInTransaction({
+              emitHook,
+              event: "updated",
+              before,
+              extra: ["updates"],
+            }),
+          });
           incident = await service.getIncident(input.incidentId);
           if (!incident) {
-            throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+            throw notFound({ what: "Incident" });
           }
           return toIncidentEntityState(incident);
         },
@@ -678,10 +921,16 @@ export function createRouter({
           incidentId: input.incidentId,
           systemIds: incident.systemIds,
         });
-        await notifyIncidentChanged({
-          incidentId: input.incidentId,
-          systemIds: incident.systemIds,
-          action: "updated",
+        await broadcastIncidentChanged({
+          change: {
+            event: "updated",
+            incident,
+            changedFields: incidentChangedFields({
+              before,
+              after: incident,
+              extra: ["updates"],
+            }),
+          },
         });
       }
       return { success: true };
@@ -699,7 +948,7 @@ export function createRouter({
         userId,
       });
       if (outcome.status !== "resolved" || !outcome.incident) {
-        throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+        throw notFound({ what: "Incident" });
       }
       return outcome.incident;
     }),
@@ -714,7 +963,7 @@ export function createRouter({
 
     bulkDeleteIncidents: os.bulkDeleteIncidents.handler(
       async ({ input, context }) => {
-        // The `bulkManage` instance-access mode pre-partitioned `input.ids`
+        // The `bulk` instance-access mode pre-partitioned `input.ids`
         // into the caller's manageable subset and the denied remainder. A
         // missing partition means we cannot prove authorization, so treat the
         // whole batch as denied (fail closed) rather than acting on any id.
@@ -782,119 +1031,19 @@ export function createRouter({
         return { suppressed };
       }),
 
-    createAutoIncident: os.createAutoIncident.handler(
-      async ({ input }) => {
-        // No user context for service-initiated incidents; createdBy stays
-        // null and the timeline shows the originating plugin via the entity
-        // state. Driven through the reactive `incident` entity (§10.1); the
-        // deriver fires `incident.created` from the resulting change. The id
-        // is generated up front so the create's `prev` snapshot is null.
-        const incidentId = crypto.randomUUID();
-        let result!: Awaited<ReturnType<typeof service.createIncident>>;
-        await writeIncidentEntity({
-          handle: getIncidentEntity?.(),
-          incidentId,
-          apply: async () => {
-            result = await service.createIncident(input, undefined, incidentId);
-            return toIncidentEntityState(result);
-          },
-        });
-
-        await cache.invalidateForMutation({
-          incidentId: result.id,
-          systemIds: result.systemIds,
-        });
-
-        await notifyIncidentChanged({
-          incidentId: result.id,
-          systemIds: result.systemIds,
-          action: "created",
-        });
-
-        const systemNames = await resolveSystemNames(result.systemIds);
-        await notifyAffectedSystems({
-          catalogClient,
-          notificationClient,
-          logger,
-          incidentId: result.id,
-          incidentTitle: result.title,
-          systemIds: result.systemIds,
-          systemNames,
-          action: "created",
-          severity: result.severity,
-          updateMessage: input.initialMessage,
-        });
-
-        return { id: result.id };
-      },
-    ),
-
-    resolveAutoIncident: os.resolveAutoIncident.handler(
-      async ({ input }) => {
-        // Idempotent: a missing incident is treated as success so the
-        // auto-close worker can be re-run safely. Probe first so the no-op
-        // case never drives an entity write.
-        const exists = await service.getIncident(input.id);
-        if (!exists) {
-          return { success: true };
-        }
-
-        // Drive the resolve through the reactive `incident` entity (§10.1):
-        // the REAL resolve runs INSIDE `apply`, so `prev` is snapshotted
-        // before the status flips and the deriver fires `incident.resolved`
-        // from the status → resolved transition. An already-resolved incident
-        // yields an empty diff and no event — the idempotent re-run case.
-        let result: IncidentWithSystems | undefined;
-        await writeIncidentEntity({
-          handle: getIncidentEntity?.(),
-          incidentId: input.id,
-          apply: async () => {
-            result = await service.resolveIncident(input.id, input.message);
-            // The probe found it; a race could still delete it mid-write.
-            // Fall back to the pre-write state so the diff is a no-op.
-            return toIncidentEntityState(result ?? exists);
-          },
-        });
-        if (!result) {
-          return { success: true };
-        }
-
-        await cache.invalidateForMutation({
-          incidentId: result.id,
-          systemIds: result.systemIds,
-        });
-
-        await notifyIncidentChanged({
-          incidentId: result.id,
-          systemIds: result.systemIds,
-          action: "resolved",
-        });
-
-        const systemNames = await resolveSystemNames(result.systemIds);
-        await notifyAffectedSystems({
-          catalogClient,
-          notificationClient,
-          logger,
-          incidentId: result.id,
-          incidentTitle: result.title,
-          systemIds: result.systemIds,
-          systemNames,
-          action: "resolved",
-          severity: result.severity,
-          updateMessage: input.message,
-        });
-
-        return { success: true };
-      },
-    ),
-
     addLink: os.addLink.handler(async ({ input }) => {
       // Verify incident exists so the FK violation surfaces as NOT_FOUND.
       const incident = await service.getIncident(input.incidentId);
       if (!incident) {
-        throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+        throw notFound({ what: "Incident" });
       }
-      const link = await service.addLink(input);
+      const link = await service.addLink(input, {
+        inTransaction: announceInTransaction({
+          emitHook,
+          event: "updated",
+          extra: ["links"],
+        }),
+      });
       await cache.invalidateForMutation({
         incidentId: incident.id,
         systemIds: incident.systemIds,
@@ -903,9 +1052,15 @@ export function createRouter({
     }),
 
     updateLink: os.updateLink.handler(async ({ input }) => {
-      const link = await service.updateLink(input);
+      const link = await service.updateLink(input, {
+        inTransaction: announceInTransaction({
+          emitHook,
+          event: "updated",
+          extra: ["links"],
+        }),
+      });
       if (!link) {
-        throw new ORPCError("NOT_FOUND", { message: "Link not found" });
+        throw notFound({ what: "Link" });
       }
       const incident = await service.getIncident(input.incidentId);
       if (incident) {
@@ -918,7 +1073,13 @@ export function createRouter({
     }),
 
     removeLink: os.removeLink.handler(async ({ input }) => {
-      const incidentId = await service.removeLink(input.id, input.incidentId);
+      const incidentId = await service.removeLink(input.id, input.incidentId, {
+        inTransaction: announceInTransaction({
+          emitHook,
+          event: "updated",
+          extra: ["links"],
+        }),
+      });
       if (!incidentId) {
         return { success: false };
       }

@@ -1,16 +1,20 @@
 import { useMemo, useState } from "react";
+import { NO_TEAM_LABEL } from "@checkstack/common";
+import { RowActionSlotCell } from "./rowActionSlots";
+import { manageRowActions } from "./manage-row-actions";
 import {
   Button,
-  Card,
-  Checkbox,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
   EmptyState,
-  ListEmptyState,
+  usePageCreateAction,
   RowAction,
-  RowActions,
+  type RowActionSet,
+  NoValue,
+  teamColumn,
 } from "@checkstack/ui";
 import {
+  GIT_MANAGED_REASON,
   useProvenanceLocks,
   GitOpsSourceBadge,
 } from "@checkstack/gitops-frontend";
@@ -26,9 +30,10 @@ import {
   catalogAccess,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { Plus, Boxes, Pencil, Copy, Trash2, Trash, Eye } from "lucide-react";
+import { Plus, Boxes, Eye } from "lucide-react";
 import type { Environment, System } from "../../api";
 import { AssignMenu } from "./AssignMenu";
+import { BulkBar } from "./BulkBar";
 import { MembershipChips } from "./MembershipChips";
 import { EnvironmentFieldsDialog } from "../EnvironmentFieldsDialog";
 import { resolveEnvironmentFieldsAccess } from "../environment-access.logic";
@@ -72,7 +77,7 @@ export function EnvironmentsTab(
   // edited or deleted (the backend `enforceNotGitOpsLocked` rejects both).
   const { getLock } = useProvenanceLocks();
 
-  // `Add Environment` is gated on the create verdict (true for env creators AND,
+  // `New environment` is gated on the create verdict (true for env creators AND,
   // via `alsoAcceptCreatorOf`, system creators); per-row edit/delete are gated on
   // a manage grant for THAT environment. Resolved once for the whole tab.
   const accessApi = useApi(accessApiRef);
@@ -121,17 +126,6 @@ export function EnvironmentsTab(
     [environments, canManageEnvironment],
   );
   const selectedVisible = selectableIds.filter((id) => selected.has(id));
-  const allSelected =
-    selectableIds.length > 0 && selectedVisible.length === selectableIds.length;
-  const toggle = (id: string): void =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const toggleAll = (): void =>
-    setSelected(allSelected ? new Set() : new Set(selectableIds));
   const clearSelection = (): void => setSelected(new Set());
   // Systems offered in the bulk "Add system" menu. Attaching a system to an
   // environment is authorized by MANAGE on that SYSTEM, so only offer manageable
@@ -144,178 +138,135 @@ export function EnvironmentsTab(
     [allSystems, canManageSystem],
   );
 
-  const header = (
-    <div className="mb-4 flex items-center justify-between gap-2">
-      <div>
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <Boxes className="h-5 w-5 text-muted-foreground" />
-          Environments
-          <span className="text-sm font-normal text-muted-foreground">
-            {totalCount}
-          </span>
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Environments carry free-form custom fields and can be attached to any
-          system. They are shared across the instance and everyone can see
-          them. If you can attach a system, you can view every
-          environment&apos;s fields. Only the owning team (or a global admin)
-          can edit or delete one.
-        </p>
-      </div>
-      {canCreate && (
-        <Button size="sm" onClick={onAddEnvironment}>
-          <Plus className="mr-2 h-4 w-4" />
-          Add Environment
-        </Button>
-      )}
-    </div>
-  );
-
-  const columns: DataTableColumn<Environment>[] = [
-    {
-      id: "select",
-      headClassName: "w-10",
-      header: (
-        <Checkbox
-          checked={allSelected}
-          onCheckedChange={toggleAll}
-          aria-label="Select all environments"
-        />
-      ),
-      cell: (environment) => (
-        <Checkbox
-          checked={selected.has(environment.id)}
-          disabled={!canManageEnvironment(environment.id)}
-          onCheckedChange={() => toggle(environment.id)}
-          aria-label={`Select ${environment.name}`}
-        />
-      ),
-    },
-    {
-      id: "name",
-      header: "Name",
-      truncate: true,
-      sortValue: (environment) => environment.name,
-      cell: (environment) => {
+  const columns: ListColumns<Environment> = {
+    name: {
+      text: (environment) => environment.name,
+      description: (environment) => environment.description,
+      badge: (environment) => {
         const { isLocked, provenance } = getLock({
           kind: "Environment",
           entityId: environment.id,
         });
-        return (
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="truncate font-medium text-foreground">
-                {environment.name}
-              </span>
-              <ResourceOwnerBadge ownership={getOwnership(environment.id)} />
-              {isLocked && provenance && (
-                <GitOpsSourceBadge provenance={provenance} />
-              )}
-            </div>
-            {environment.description && (
-              <div
-                title={environment.description}
-                className="truncate text-xs text-muted-foreground"
-              >
-                {environment.description}
-              </div>
-            )}
-          </div>
-        );
+        return isLocked && provenance ? (
+          <GitOpsSourceBadge provenance={provenance} />
+        ) : null;
       },
     },
-    {
-      id: "systems",
-      header: "Systems",
-      cell: (environment) => {
-        const { members, available } = deriveEnvironmentMembers({
-          environment,
-          systemsById,
-          allSystems,
-          canManageSystem,
-        });
-        return (
-          <EnvironmentMembers
-            environment={environment}
-            members={members}
-            available={available}
-            canRemoveSystem={canManageSystem}
-            onAddSystemToEnvironment={props.onAddSystemToEnvironment}
-            onRemoveSystemFromEnvironment={props.onRemoveSystemFromEnvironment}
+    facts: [
+      {
+        id: "systems",
+        header: "Systems",
+        priority: "medium",
+        card: true,
+        width: "14rem",
+        cell: (environment) => {
+          const { members, available } = deriveEnvironmentMembers({
+            environment,
+            systemsById,
+            allSystems,
+            canManageSystem,
+          });
+          return (
+            <EnvironmentMembers
+              environment={environment}
+              members={members}
+              available={available}
+              canRemoveSystem={canManageSystem}
+              onAddSystemToEnvironment={props.onAddSystemToEnvironment}
+              onRemoveSystemFromEnvironment={props.onRemoveSystemFromEnvironment}
+            />
+          );
+        },
+      },
+      {
+        ...teamColumn<Environment>({
+          teams: (environment) => getOwnership(environment.id)?.teamNames ?? [],
+        }),
+        // The badge also says whether the team owns it or looks after it.
+        cell: (environment) => (
+          <ResourceOwnerBadge
+            ownership={getOwnership(environment.id)}
+            empty={<span className="text-muted-foreground">{NO_TEAM_LABEL}</span>}
           />
-        );
-      },
-    },
-    {
-      id: "fields",
-      header: "Fields",
-      headClassName: "w-20",
-      cellClassName: "text-sm text-muted-foreground",
-      sortValue: (environment) =>
-        Object.keys(environment.metadata ?? {}).length,
-      // Fields withheld by the server (caller cannot attach) are not "0".
-      cell: (environment) =>
-        environment.fieldsHidden ? (
-          <span title="You can view fields once you manage a system">-</span>
-        ) : (
-          Object.keys(environment.metadata ?? {}).length
         ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "w-px text-right",
-      cell: (environment) => (
-        <EnvironmentActions
-          environment={environment}
-          canManage={canManageEnvironment(environment.id)}
-          canCreate={canCreate}
-          isLocked={
-            getLock({ kind: "Environment", entityId: environment.id }).isLocked
-          }
-          onViewEnvironment={setViewingEnvironment}
-          onEditEnvironment={props.onEditEnvironment}
-          onCloneEnvironment={props.onCloneEnvironment}
-          onDeleteEnvironment={props.onDeleteEnvironment}
-        />
-      ),
-    },
-  ];
+      },
+      {
+        id: "fields",
+        header: "Fields",
+        priority: "low",
+        card: true,
+        width: "6rem",
+        numeric: true,
+        sortValue: (environment) =>
+          Object.keys(environment.metadata ?? {}).length,
+        // Fields withheld by the server (caller cannot attach) are not "0".
+        cell: (environment) =>
+          environment.fieldsHidden ? (
+            <span title="You can view fields once you manage a system"><NoValue ariaLabel="Hidden" /></span>
+          ) : (
+            Object.keys(environment.metadata ?? {}).length
+          ),
+      },
+    ],
+    actions: (environment) =>
+      environmentActions({
+        environment,
+        canManage: canManageEnvironment(environment.id),
+        canCreate,
+        isLocked: getLock({ kind: "Environment", entityId: environment.id })
+          .isLocked,
+        onViewEnvironment: setViewingEnvironment,
+        onEditEnvironment: props.onEditEnvironment,
+        onCloneEnvironment: props.onCloneEnvironment,
+        onDeleteEnvironment: props.onDeleteEnvironment,
+      }),
+  };
+
+  usePageCreateAction(
+    canCreate && (
+      <Button onClick={onAddEnvironment}>
+        <Plus className="mr-2 h-4 w-4" />
+        New environment
+      </Button>
+    ),
+  );
 
   if (totalCount === 0) {
     return (
-      <div>
-        {header}
         <EmptyState
+          ownsCreateAction
           icon={<Boxes className="size-10" />}
           title="No environments yet"
-          description="Environments (prod, staging, eu-west, …) hold custom fields you can attach to systems and reference in templates."
+          description="An environment is a place your systems run, such as production, staging or a region. Add one, then attach systems to it."
           actions={
             canCreate ? (
               <Button onClick={onAddEnvironment}>
                 <Plus className="mr-2 h-4 w-4" />
-                Add your first environment
+                New environment
               </Button>
             ) : undefined
           }
         />
-      </div>
     );
   }
 
   return (
-    <div>
-      {header}
+    <>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Visible to everyone who can see the catalog, unless set to private. Only
+        the owning team or an administrator can edit or delete an environment.
+      </p>
       <EnvironmentFieldsDialog
         environment={viewingEnvironment}
         onClose={() => setViewingEnvironment(undefined)}
       />
 
       {selectedVisible.length > 0 && (
-        <div className="mb-3 flex items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2">
-          <span className="text-sm font-medium">
-            {selectedVisible.length} selected
-          </span>
+        <BulkBar
+          selectedCount={selectedVisible.length}
+          // The rows that go leave the selection; the ones that stay keep it.
+          onDelete={() => props.onBulkDeleteEnvironments(selectedVisible)}
+        >
           <AssignMenu
             triggerLabel="Attach a system to the selected environments"
             trigger={<span>Add system</span>}
@@ -327,128 +278,34 @@ export function EnvironmentsTab(
             }}
           />
           <BulkScopeToTeamAction
+            noun="environment"
             resourceType={catalogResourceTypes.environment}
             resources={selectedVisible.map((id) => ({
               id,
-              name: environments.find((e) => e.id === id)?.name ?? id,
+              name: environments.find((e) => e.id === id)?.name ?? "Unknown environment",
             }))}
             onDone={clearSelection}
           />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
-            onClick={() => {
-              props.onBulkDeleteEnvironments(selectedVisible);
-              clearSelection();
-            }}
-          >
-            <Trash className="mr-1.5 h-4 w-4" />
-            Delete
-          </Button>
-        </div>
+        </BulkBar>
       )}
 
       <DataTable
+        noun={{ singular: "environment", plural: "environments" }}
         data={environments}
         columns={columns}
         getRowId={(environment) => environment.id}
         searchable={false}
+        // The search sits above the tabs. "None yet" is handled above.
+        narrowed
+        onClearFilters={props.onClearFilters}
         defaultSort={{ columnId: "name", direction: "asc" }}
-        getRowProps={(environment) => ({ selected: selected.has(environment.id) })}
-        noResultsState={
-          <ListEmptyState
-            resource="environments"
-            description="No environments match the current search."
-            actions={
-              <Button variant="outline" onClick={props.onClearFilters}>
-                Clear filters
-              </Button>
-            }
-          />
-        }
-        renderMobileCard={(environment) => {
-          const { members, available, fieldCount } = deriveEnvironmentMembers({
-            environment,
-            systemsById,
-            allSystems,
-            canManageSystem,
-          });
-          const { isLocked, provenance } = getLock({
-            kind: "Environment",
-            entityId: environment.id,
-          });
-          return (
-            <Card
-              className="p-3"
-              data-state={
-                selected.has(environment.id) ? "selected" : undefined
-              }
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-start gap-2">
-                  <Checkbox
-                    className="mt-0.5"
-                    checked={selected.has(environment.id)}
-                    disabled={!canManageEnvironment(environment.id)}
-                    onCheckedChange={() => toggle(environment.id)}
-                    aria-label={`Select ${environment.name}`}
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-medium text-foreground">
-                        {environment.name}
-                      </span>
-                      <ResourceOwnerBadge
-                        ownership={getOwnership(environment.id)}
-                      />
-                      {isLocked && provenance && (
-                        <GitOpsSourceBadge provenance={provenance} />
-                      )}
-                    </div>
-                    {environment.description && (
-                      <div
-                        title={environment.description}
-                        className="truncate text-xs text-muted-foreground"
-                      >
-                        {environment.description}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <EnvironmentActions
-                  environment={environment}
-                  canManage={canManageEnvironment(environment.id)}
-                  canCreate={canCreate}
-                  isLocked={isLocked}
-                  onViewEnvironment={setViewingEnvironment}
-                  onEditEnvironment={props.onEditEnvironment}
-                  onCloneEnvironment={props.onCloneEnvironment}
-                  onDeleteEnvironment={props.onDeleteEnvironment}
-                />
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {environment.fieldsHidden
-                  ? "Fields hidden"
-                  : `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`}
-              </p>
-              <div className="mt-2">
-                <EnvironmentMembers
-                  environment={environment}
-                  members={members}
-                  available={available}
-                  canRemoveSystem={canManageSystem}
-                  onAddSystemToEnvironment={props.onAddSystemToEnvironment}
-                  onRemoveSystemFromEnvironment={
-                    props.onRemoveSystemFromEnvironment
-                  }
-                />
-              </div>
-            </Card>
-          );
+        selection={{
+          selected,
+          onSelectedChange: setSelected,
+          canSelect: (environment) => canManageEnvironment(environment.id),
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -514,8 +371,8 @@ function EnvironmentMembers({
   );
 }
 
-/** Team-scope / edit / delete action cluster, shared by row and card. */
-function EnvironmentActions({
+/** What can be done with an environment: team scope, view fields, edit, duplicate, delete. */
+function environmentActions({
   environment,
   canManage,
   canCreate,
@@ -529,8 +386,8 @@ function EnvironmentActions({
   /** Manage grant on THIS environment gates edit/delete (backend-enforced). */
   canManage: boolean;
   /**
-   * Whether the caller may CREATE environments. Cloning writes a new one, so it
-   * is gated on create - not on manage of the source. Resolved once at tab
+   * Whether the caller may CREATE environments. Duplicating writes a new one, so
+   * it is gated on create - not on manage of the source. Resolved once at tab
    * level and passed down: the verdict is row-independent.
    */
   canCreate: boolean;
@@ -540,7 +397,7 @@ function EnvironmentActions({
   onEditEnvironment: (environment: Environment) => void;
   onCloneEnvironment: (environment: Environment) => void;
   onDeleteEnvironment: (id: string) => void;
-}): React.ReactElement {
+}): RowActionSet {
   const fieldsAccess = resolveEnvironmentFieldsAccess({
     canManage,
     isLocked,
@@ -548,49 +405,44 @@ function EnvironmentActions({
   });
   // A GitOps-managed environment is edited/deleted through its source repo; the
   // backend rejects both here, so disable them rather than 409 on click.
-  const lockTitle = isLocked ? "Managed by GitOps" : undefined;
-  return (
-    <RowActions>
-      <ScopeToTeamAction
-        resourceType={catalogResourceTypes.environment}
-        resourceId={environment.id}
-        resourceName={environment.name}
-      />
-      {fieldsAccess === "view" && (
-        <RowAction
-          icon={Eye}
-          label={`View fields of ${environment.name}`}
-          onClick={() => onViewEnvironment(environment)}
+  const lockReason = isLocked ? GIT_MANAGED_REASON : undefined;
+  return manageRowActions({
+    controls: (
+      <RowActionSlotCell widthClass="min-w-[3.75rem]">
+        <ScopeToTeamAction
+          noun="environment"
+          resourceType={catalogResourceTypes.environment}
+          resourceId={environment.id}
+          resourceName={environment.name}
         />
-      )}
-      {canManage && (
-        <RowAction
-          icon={Pencil}
-          label={`Edit ${environment.name}`}
-          disabled={isLocked}
-          title={lockTitle}
-          onClick={() => onEditEnvironment(environment)}
-        />
-      )}
-      {/* A GitOps lock on the source does not block cloning - the copy is a
-          new, unmanaged environment. */}
-      {canCreate && (
-        <RowAction
-          icon={Copy}
-          label={`Clone ${environment.name}`}
-          onClick={() => onCloneEnvironment(environment)}
-        />
-      )}
-      {canManage && (
-        <RowAction
-          icon={Trash2}
-          tone="destructive"
-          label={`Delete ${environment.name}`}
-          disabled={isLocked}
-          title={lockTitle}
-          onClick={() => onDeleteEnvironment(environment.id)}
-        />
-      )}
-    </RowActions>
-  );
+        {fieldsAccess === "view" && (
+          <RowAction
+            icon={Eye}
+            label="View fields"
+            name={`of ${environment.name}`}
+            onClick={() => onViewEnvironment(environment)}
+          />
+        )}
+      </RowActionSlotCell>
+    ),
+    edit: canManage
+      ? {
+          kind: "edit",
+          disabledReason: lockReason,
+          onClick: () => onEditEnvironment(environment),
+        }
+      : undefined,
+    // A GitOps lock on the source does not block duplicating - the copy is a
+    // new, unmanaged environment.
+    duplicate: canCreate
+      ? { kind: "duplicate", onClick: () => onCloneEnvironment(environment) }
+      : undefined,
+    remove: canManage
+      ? {
+          kind: "delete",
+          disabledReason: lockReason,
+          onClick: () => onDeleteEnvironment(environment.id),
+        }
+      : undefined,
+  });
 }

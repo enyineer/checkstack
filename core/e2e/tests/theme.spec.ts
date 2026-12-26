@@ -4,12 +4,12 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 /**
  * Theme switcher (cross-cutting appearance).
  *
- * For a logged-in user the theme control lives in the user menu (the
- * `UserMenu` popover, opened from the trigger button labelled with the admin's
- * name). `ThemeToggleMenuItem` (theme-frontend) renders `ThemeModeSelector`: a
- * `role="radiogroup"` labelled "Theme" holding three `role="radio"` options -
- * Light, Dark and Auto. Auto persists `system`, which follows the OS preference
- * rather than pinning a colour.
+ * For a signed-in user the theme control lives on Settings > Appearance
+ * (`/settings/appearance`), reached through the account menu's "Settings" item.
+ * Its Theme section renders `ThemeModeSelector`: a `role="radiogroup"`
+ * labeled "Theme" holding three `role="radio"` options - Light, Dark and
+ * Auto. Auto persists `system`, which follows the OS preference rather than
+ * pinning a color.
  *
  * The applied signal comes from `@checkstack/ui`'s `ThemeProvider`: it
  * `classList.remove("light", "dark")` then `classList.add(resolvedTheme)` on
@@ -32,16 +32,19 @@ const ADMIN_NAME = "E2E Admin";
 // ThemeProvider's storage key (core/ui ThemeProvider `storageKey` default).
 const THEME_STORAGE_KEY = "checkstack-ui-theme";
 
-/** Opens the user menu and returns the theme options inside its popover. */
+const APPEARANCE_PATH = "/settings/appearance";
+
+/**
+ * Opens Settings > Appearance (unless already there) and returns the theme
+ * options of its Theme section.
+ */
 async function openThemeSelector(page: Page) {
-  await page.getByRole("button", { name: ADMIN_NAME }).click();
-  // The desktop UserMenu renders a Radix Popover (role="dialog").
-  const menu = page.getByRole("dialog");
-  await expect(menu).toBeVisible({ timeout: NAV_TIMEOUT });
-  const group = menu.getByRole("radiogroup", { name: "Theme" });
-  await expect(group).toBeVisible();
+  if (new URL(page.url()).pathname !== APPEARANCE_PATH) {
+    await page.goto(APPEARANCE_PATH);
+  }
+  const group = page.getByRole("radiogroup", { name: "Theme" });
+  await expect(group).toBeVisible({ timeout: NAV_TIMEOUT });
   return {
-    menu,
     group,
     light: group.getByRole("radio", { name: "Light" }),
     dark: group.getByRole("radio", { name: "Dark" }),
@@ -57,7 +60,7 @@ async function openThemeSelector(page: Page) {
  * fetches the signed-in user's stored theme from the BACKEND on load and applies
  * it, overwriting whatever was seeded. (An earlier version of this spec seeded
  * localStorage and appeared to pass only because the backend default `system`
- * happened to resolve to the same colour.) Clicking the option writes both the
+ * happened to resolve to the same color.) Clicking the option writes both the
  * backend and localStorage, so the state is real and survives a reload.
  */
 async function chooseTheme(page: Page, name: "Light" | "Dark" | "Auto") {
@@ -67,15 +70,23 @@ async function chooseTheme(page: Page, name: "Light" | "Dark" | "Auto") {
     "aria-checked",
     "true",
   );
-  // Close the popover so the next navigation/assertion is not covered by it.
-  await page.keyboard.press("Escape");
 }
 
 test.describe("theme switcher", () => {
-  test("the theme selector lives in the user menu and reflects the applied theme", async ({
+  test("the account menu leads to Appearance, whose theme selector reflects the applied theme", async ({
     page,
   }) => {
     await page.goto("/");
+
+    // The account menu's "Settings" item opens Settings; Appearance is a page
+    // in its Personal section and holds the theme selector.
+    await page.getByRole("button", { name: ADMIN_NAME }).click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
+    await expect(page).toHaveURL(/\/settings(\/|$)/, { timeout: NAV_TIMEOUT });
+    await page.getByRole("link", { name: "Appearance", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings\/appearance$/, {
+      timeout: NAV_TIMEOUT,
+    });
 
     const html = page.locator("html");
     // Resolved theme is always one of the two classes once ThemeProvider runs.
@@ -154,13 +165,13 @@ test.describe("theme switcher", () => {
     await auto.click();
 
     // Auto resolves against the emulated OS preference, so <html> flips to dark
-    // even though no colour was chosen.
+    // even though no color was chosen.
     await expect(html).toHaveClass(/(?:^|\s)dark(?:\s|$)/, {
       timeout: NAV_TIMEOUT,
     });
     await expect(auto).toHaveAttribute("aria-checked", "true");
 
-    // The persisted value is the MODE, not the resolved colour.
+    // The persisted value is the MODE, not the resolved color.
     await expect
       .poll(async () =>
         page.evaluate(([key]) => localStorage.getItem(key), [
@@ -187,10 +198,17 @@ test.describe("theme switcher", () => {
 
     // Choose dark via the selector (writes localStorage AND the backend prefs).
     const { dark } = await openThemeSelector(page);
+    // A reload cancels a request that is still on its way, and the backend's
+    // value wins afterwards: wait until it is saved.
+    const saved = page.waitForResponse((response) =>
+      /\/api\/theme\/(?:v\d+\/)?setTheme/.test(response.url()),
+    );
     await dark.click();
     await expect(html).toHaveClass(/(?:^|\s)dark(?:\s|$)/, {
       timeout: NAV_TIMEOUT,
     });
+    const response = await saved;
+    expect(response.ok()).toBe(true);
 
     // localStorage holds the explicit choice.
     await expect

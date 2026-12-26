@@ -13,7 +13,7 @@
  * of truth and Stage-1 routing/wake (later phases) re-reads it.
  */
 import type { EntityChanged } from "@checkstack/automation-common";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 export type EmitEntityChanged = (payload: EntityChanged) => Promise<void>;
 

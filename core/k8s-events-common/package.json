@@ -5,10 +5,12 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "common",
-    "pluginId": "k8s-events"
+    "pluginId": "k8s-events",
+    "publicApi": true
   },
   "exports": {
     ".": "./src/index.ts",
+    "./host": "./src/host.ts",
     "./plugin-metadata": "./src/plugin-metadata.ts"
   },
   "scripts": {

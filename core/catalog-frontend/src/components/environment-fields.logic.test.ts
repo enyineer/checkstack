@@ -3,15 +3,10 @@ import {
   metadataToRows,
   rowsToMetadata,
   hasDuplicateKeys,
-  emptyRow,
   type CustomFieldRow,
 } from "./environment-fields.logic";
 
-const row = (key: string, value: string): CustomFieldRow => ({
-  rowId: `r-${key}-${value}`,
-  key,
-  value,
-});
+const row = (key: string, value: string): CustomFieldRow => ({ key, value });
 
 describe("metadataToRows", () => {
   it("returns no rows for null/undefined/empty", () => {
@@ -34,21 +29,6 @@ describe("metadataToRows", () => {
     expect(byKey.tier).toBe("1");
     expect(byKey.enabled).toBe("true");
     expect(byKey.list).toBe('["a"]');
-  });
-
-  it("assigns unique row ids", () => {
-    const rows = metadataToRows({ a: "1", b: "2" });
-    expect(rows[0].rowId).not.toBe(rows[1].rowId);
-  });
-});
-
-describe("emptyRow", () => {
-  it("creates a blank row with a fresh id", () => {
-    const r1 = emptyRow();
-    const r2 = emptyRow();
-    expect(r1.key).toBe("");
-    expect(r1.value).toBe("");
-    expect(r1.rowId).not.toBe(r2.rowId);
   });
 });
 

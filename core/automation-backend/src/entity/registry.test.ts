@@ -1,7 +1,9 @@
+import { entityKind } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 
-import { createEntityRegistry } from "./registry";
+import { createEntityRegistry, isEntityKindOwnedBy } from "./registry";
 import { createChangeEmitter } from "./change-emitter";
 import { createFakeEntityStore } from "./fake-entity-store";
 import { createRunSecretRegistry } from "../dispatch/run-secret-registry";
@@ -20,7 +22,7 @@ describe("entity registry — validation (§6.3)", () => {
   it("rejects a missing/empty kind", () => {
     const reg = makeRegistry();
     expect(() =>
-      reg.defineEntity({ kind: "   ", state: stateSchema, read: emptyRead }),
+      reg.defineEntity({ kind: entityKind("   "), state: stateSchema, read: emptyRead }),
     ).toThrow(/non-empty string/);
   });
 
@@ -28,7 +30,7 @@ describe("entity registry — validation (§6.3)", () => {
     const reg = makeRegistry();
     expect(() =>
       reg.defineEntity({
-        kind: "bad",
+        kind: entityKind("bad"),
         // @ts-expect-error — deliberately not a z.object
         state: z.string(),
         read: emptyRead,
@@ -38,28 +40,70 @@ describe("entity registry — validation (§6.3)", () => {
 
   it("rejects a duplicate kind (globally unique)", () => {
     const reg = makeRegistry();
-    reg.defineEntity({ kind: "incident", state: stateSchema, read: emptyRead });
+    reg.defineEntity({ kind: entityKind("incident"), state: stateSchema, read: emptyRead });
     expect(() =>
       reg.defineEntity({
-        kind: "incident",
+        kind: entityKind("incident"),
         state: stateSchema,
         read: emptyRead,
       }),
-    ).toThrow(/duplicate kind/);
+    ).toThrow(/Duplicate automation\.entityKind "incident"/);
   });
 
   it("rejects a missing `read` (Model B requires a plugin read accessor)", () => {
     const reg = makeRegistry();
     expect(() =>
       // @ts-expect-error — `read` is required in Model B
-      reg.defineEntity({ kind: "incident", state: stateSchema }),
+      reg.defineEntity({ kind: entityKind("incident"), state: stateSchema }),
     ).toThrow(/`read` must be a function/);
+  });
+
+  it("names both plugins when two plugins define the same kind", () => {
+    const reg = makeRegistry();
+    reg
+      .forPlugin({ owner: { pluginId: "health" } })
+      .defineEntity({ kind: entityKind("health"), state: stateSchema, read: emptyRead });
+    expect(() =>
+      reg
+        .forPlugin({ owner: { pluginId: "healthcheck" } })
+        .defineEntity({ kind: entityKind("health"), state: stateSchema, read: emptyRead }),
+    ).toThrow(/health.*healthcheck/);
+  });
+
+  it("refuses a kind that does not name its owning plugin", () => {
+    const reg = makeRegistry();
+    expect(() =>
+      reg
+        .forPlugin({ owner: { pluginId: "my-plugin" } })
+        .defineEntity({ kind: entityKind("incident"), state: stateSchema, read: emptyRead }),
+    ).toThrow(/cannot register entity kind "incident"/);
+  });
+
+  it("drops an uninstalled plugin's kinds, resolvers and declarations, leaving others", () => {
+    const reg = makeRegistry();
+    const gone = reg.forPlugin({ owner: { pluginId: "entity-uninstalled" } });
+    const kept = reg.forPlugin({ owner: { pluginId: "entity-kept" } });
+    gone.defineEntity({ kind: entityKind("entity-uninstalled-gone"), state: stateSchema, read: emptyRead });
+    kept.defineEntity({ kind: entityKind("entity-kept-kept"), state: stateSchema, read: emptyRead });
+    gone.declareNonReactiveState({ table: "gone_t", reason: "raw-sample", note: "n" });
+    kept.declareNonReactiveState({ table: "kept_t", reason: "raw-sample", note: "n" });
+
+    unregisterAllRegistriesByOwner({ pluginId: "entity-uninstalled" });
+
+    expect(reg.getKinds()).toEqual(["entity-kept-kept"]);
+    expect(reg.entityResolverFor("entity-uninstalled-gone")).toBeUndefined();
+    expect(reg.entityResolverFor("entity-kept-kept")).toBeDefined();
+    expect(reg.getNonReactiveDeclarations().map((d) => d.table)).toEqual(["kept_t"]);
+    // The kind is free again (a reinstall can define it).
+    expect(() =>
+      gone.defineEntity({ kind: entityKind("entity-uninstalled-gone"), state: stateSchema, read: emptyRead }),
+    ).not.toThrow();
   });
 
   it("tracks registered kinds in order", () => {
     const reg = makeRegistry();
-    reg.defineEntity({ kind: "a", state: stateSchema, read: emptyRead });
-    reg.defineEntity({ kind: "b", state: stateSchema, read: emptyRead });
+    reg.defineEntity({ kind: entityKind("a"), state: stateSchema, read: emptyRead });
+    reg.defineEntity({ kind: entityKind("b"), state: stateSchema, read: emptyRead });
     expect(reg.getKinds()).toEqual(["a", "b"]);
   });
 });
@@ -87,7 +131,7 @@ describe("entity registry — store binding", () => {
     const reg = makeRegistry();
     const store = createFakeEntityStore();
     const handle = reg.defineEntity({
-      kind: "incident",
+      kind: entityKind("incident"),
       state: stateSchema,
       read: store.readFor("incident"),
     });
@@ -107,7 +151,7 @@ describe("entity registry — store binding", () => {
     const reg = makeRegistry();
     const store = createFakeEntityStore();
     const handle = reg.defineEntity({
-      kind: "incident",
+      kind: entityKind("incident"),
       state: stateSchema,
       read: store.readFor("incident"),
     });
@@ -134,7 +178,7 @@ describe("entity registry — Model B read + entityResolverFor", () => {
     const reg = makeRegistry();
     expect(() =>
       reg.defineEntity({
-        kind: "incident",
+        kind: entityKind("incident"),
         state: incidentSchema,
         // @ts-expect-error — deliberately not a function
         read: 42,
@@ -149,7 +193,7 @@ describe("entity registry — Model B read + entityResolverFor", () => {
       for (const id of ids) out[id] = { status: "open", severity: "high" };
       return out;
     };
-    reg.defineEntity({ kind: "incident", state: incidentSchema, read });
+    reg.defineEntity({ kind: entityKind("incident"), state: incidentSchema, read });
     const resolver = reg.entityResolverFor("incident");
     expect(resolver).toBeDefined();
     expect(await resolver!(["inc-1"])).toEqual({
@@ -161,7 +205,7 @@ describe("entity registry — Model B read + entityResolverFor", () => {
     const reg = makeRegistry();
     const store = createFakeEntityStore();
     reg.defineEntity({
-      kind: "health",
+      kind: entityKind("health"),
       state: incidentSchema,
       read: store.readFor("health"),
     });
@@ -177,5 +221,19 @@ describe("entity registry — Model B read + entityResolverFor", () => {
   it("entityResolverFor returns undefined for an unknown kind", () => {
     const reg = makeRegistry();
     expect(reg.entityResolverFor("nope")).toBeUndefined();
+  });
+});
+
+describe("isEntityKindOwnedBy", () => {
+  it("accepts a kind that names its owner", () => {
+    expect(isEntityKindOwnedBy({ kind: "incident", pluginId: "incident" })).toBe(true);
+    expect(isEntityKindOwnedBy({ kind: "catalog-system", pluginId: "catalog" })).toBe(true);
+    expect(isEntityKindOwnedBy({ kind: "health", pluginId: "healthcheck" })).toBe(true);
+    expect(isEntityKindOwnedBy({ kind: "oncall.schedule", pluginId: "oncall" })).toBe(true);
+  });
+
+  it("refuses a kind that squats another plugin's name", () => {
+    expect(isEntityKindOwnedBy({ kind: "incident", pluginId: "my-plugin" })).toBe(false);
+    expect(isEntityKindOwnedBy({ kind: "catalog.system", pluginId: "other" })).toBe(false);
   });
 });

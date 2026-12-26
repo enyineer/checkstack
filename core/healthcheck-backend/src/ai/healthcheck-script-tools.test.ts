@@ -8,6 +8,7 @@ import {
   createHealthcheckGetScriptContextTool,
   createHealthcheckTestScriptTool,
 } from "./healthcheck-script-tools";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -27,17 +28,17 @@ const CANNED_RESULT = {
 };
 
 function fakeHealthcheckRpcClient(): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       testCollectorScript: mock(() => Promise.resolve(CANNED_RESULT)),
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 describe("healthcheck.getScriptContext tool", () => {
   test("declares read effect + healthcheck manage gate, no dryRun", () => {
     const tool = createHealthcheckGetScriptContextTool();
-    expect(tool.name).toBe("healthcheck.getScriptContext");
+    expect(tool.id).toBe("healthcheck.getScriptContext");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual([
       "healthcheck.healthcheck.manage",
@@ -61,7 +62,7 @@ describe("healthcheck.getScriptContext tool", () => {
 describe("healthcheck.testScript tool", () => {
   test("declares read effect + healthcheck manage gate, no dryRun", () => {
     const tool = createHealthcheckTestScriptTool();
-    expect(tool.name).toBe("healthcheck.testScript");
+    expect(tool.id).toBe("healthcheck.testScript");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual([
       "healthcheck.healthcheck.manage",

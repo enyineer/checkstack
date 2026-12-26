@@ -17,10 +17,10 @@
       "path": "../frontend-api"
     },
     {
-      "path": "../signal-frontend"
+      "path": "../status-page-common"
     },
     {
-      "path": "../status-page-common"
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../tips-frontend"

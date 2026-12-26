@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/healthcheck-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "useHealthCheckData": "function"
+    }
+  },
+  "patterns": []
+}

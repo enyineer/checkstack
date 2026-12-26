@@ -1,0 +1,1 @@
+CREATE INDEX "system_contacts_user_idx" ON "system_contacts" USING btree ("user_id");

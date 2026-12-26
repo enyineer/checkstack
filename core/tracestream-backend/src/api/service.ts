@@ -1,6 +1,15 @@
-import { ORPCError } from "@orpc/server";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import type { ReadScope } from "@checkstack/common";
+import {
+  emitResourceLifecycle,
+  type EmitHookFn,
+  type RpcClient,
+} from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
+import {
+  acceptAnyEnvironment,
+  type EnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   tracestreamResourceTypes,
@@ -35,7 +44,12 @@ import type {
   ListLinkedStreamStatusesResult,
 } from "@checkstack/telemetry-common";
 import type { Storage } from "../storage";
+import {
+  createTraceMultiStreamReads,
+  type TraceMultiStreamReads,
+} from "./multi-stream";
 import { resolveGrain } from "./grain";
+import { notFound } from "@checkstack/backend-api";
 
 /** Overview / streams-list rollups look back this far. */
 const OVERVIEW_WINDOW_MS = 24 * 3_600_000;
@@ -54,14 +68,34 @@ const OVERVIEW_TOP_SERVICES = 10;
  * telemetry platform (`tracestream.push` source instances), so this service no
  * longer mints/revokes tokens or invalidates ingest-auth caches.
  */
-export interface TracestreamService {
-  createStream(input: CreateTraceStream): Promise<TraceStream>;
-  updateStream(input: { id: string; body: UpdateTraceStream }): Promise<TraceStream>;
-  deleteStream(input: { id: string }): Promise<void>;
-  listStreams(): Promise<{ streams: TraceStream[] }>;
-  listStreamSummaries(): Promise<ListStreamSummariesResult>;
+export interface TracestreamService extends TraceMultiStreamReads {
+  /**
+   * Stream writes record their `core.resource.*` lifecycle event through the
+   * SAME transaction as the write (`emitHook` with `tx`), so the event commits
+   * or rolls back with it. Side effects outside the database (grant cleanup,
+   * link-change announcement, source cascade) run after the commit.
+   */
+  createStream(
+    input: CreateTraceStream,
+    options: { emitHook: EmitHookFn },
+  ): Promise<TraceStream>;
+  updateStream(
+    input: { id: string; body: UpdateTraceStream },
+    options: { emitHook: EmitHookFn },
+  ): Promise<TraceStream>;
+  /** `deleted` is false when no such stream existed (nothing to announce). */
+  deleteStream(
+    input: { id: string },
+    options: { emitHook: EmitHookFn },
+  ): Promise<{ deleted: boolean }>;
+  /** `scope`: the caller's read scope, applied in the query (absent = trusted internal read). */
+  listStreams(input?: { scope?: ReadScope }): Promise<{ streams: TraceStream[] }>;
+  listStreamSummaries(input?: {
+    scope?: ReadScope;
+  }): Promise<ListStreamSummariesResult>;
   getStream(input: { id: string }): Promise<TraceStream>;
-  listStreamsForPicker(): Promise<StreamForPicker[]>;
+  /** Streams the caller can read (`scope` from `resolveCallerReadScope`). */
+  listStreamsForPicker(input: { scope: ReadScope }): Promise<StreamForPicker[]>;
 
   searchTraces(input: SearchTraces): Promise<SearchTracesResult>;
   getTrace(input: GetTrace): Promise<GetTraceResult>;
@@ -70,7 +104,9 @@ export interface TracestreamService {
   listOperations(input: ListOperations): Promise<ListOperationsResult>;
   getStreamOverview(input: { streamId: string }): Promise<StreamOverview>;
   listImportantEvents(input: ListImportantEvents): Promise<ListImportantEventsResult>;
-  findTraceById(input: FindTraceById): Promise<FindTraceByIdResult>;
+  findTraceById(
+    input: FindTraceById & { scope?: ReadScope },
+  ): Promise<FindTraceByIdResult>;
 
   listSystemLinks(input: ListSystemLinks): Promise<ListSystemLinksResult>;
   /**
@@ -79,12 +115,24 @@ export interface TracestreamService {
    * the router can compute the added-diff and readability-check only new ids.
    */
   getSystemLinksForWrite(input: { streamId: string }): Promise<string[]>;
-  setSystemLinks(input: SetSystemLinks): Promise<void>;
+  setSystemLinks(
+    input: SetSystemLinks,
+    options: { emitHook: EmitHookFn },
+  ): Promise<void>;
+  /**
+   * Drop every link to a deleted catalog system and announce each stream that
+   * lost one as an `updated` stream, in the SAME transaction. Returns the ids
+   * of the streams whose links were removed.
+   */
+  removeSystemLinks(
+    input: { systemId: string },
+    options: { emitHook: EmitHookFn },
+  ): Promise<string[]>;
   listStreamsForSystem(
-    input: ListStreamsForSystem,
+    input: ListStreamsForSystem & { scope?: ReadScope },
   ): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(
-    input: ListLinkedStreamStatuses,
+    input: ListLinkedStreamStatuses & { scope?: ReadScope },
   ): Promise<ListLinkedStreamStatusesResult>;
 }
 
@@ -93,6 +141,8 @@ export function createTracestreamService({
   logger,
   rpcClient,
   sourceLifecycle,
+  validateEnvironment = acceptAnyEnvironment,
+  onLinksChanged,
   now = () => new Date(),
 }: {
   storage: Storage;
@@ -108,47 +158,115 @@ export function createTracestreamService({
    * cascade (the stream deletion itself already succeeded).
    */
   sourceLifecycle?: TelemetrySourceLifecycle;
+  /**
+   * Gate for a stream's `environmentId` on create/update: rejects an id the
+   * catalog does not know. Optional so lightweight tests can omit it (any id
+   * is then accepted); `registerApi` wires the catalog-backed validator.
+   */
+  validateEnvironment?: EnvironmentValidator;
+  /**
+   * Announces a committed change to the stream -> system links (system links
+   * edited, a stream deleted) to the team-access inheritance edge.
+   */
+  onLinksChanged?: () => Promise<void>;
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
 }): TracestreamService {
+  /** Never fail a committed write over a cache-invalidation hiccup. */
+  async function announceLinksChanged(): Promise<void> {
+    try {
+      await onLinksChanged?.();
+    } catch (error) {
+      logger.warn(`tracestream: link-change announcement failed: ${String(error)}`);
+    }
+  }
+
   async function getStreamOrThrow(id: string): Promise<TraceStream> {
     const stream = await storage.streams.get({ id });
     if (!stream) {
-      throw new ORPCError("NOT_FOUND", { message: "Trace stream not found" });
+      throw notFound({ what: "Trace stream" });
     }
     return stream;
   }
 
-  return {
-    async createStream(input) {
-      return storage.streams.create({
-        name: input.name,
-        description: input.description ?? null,
-        config: input.config,
+  const singleStream: Omit<TracestreamService, keyof TraceMultiStreamReads> = {
+    async createStream(input, { emitHook }) {
+      await validateEnvironment({ environmentId: input.environmentId });
+      return storage.withWriteTransaction(async ({ tx, streams }) => {
+        const created = await streams.create({
+          name: input.name,
+          description: input.description ?? null,
+          environmentId: input.environmentId ?? null,
+          config: input.config,
+        });
+        await emitResourceLifecycle({
+          emitHook,
+          event: "created",
+          resourceType: tracestreamResourceTypes.stream,
+          ids: [created.id],
+          tx,
+        });
+        return created;
       });
     },
 
-    async updateStream({ id, body }) {
-      const updated = await storage.streams.update({
-        id,
-        ...(body.name === undefined ? {} : { name: body.name }),
-        ...(body.description === undefined ? {} : { description: body.description }),
-        ...(body.config === undefined ? {} : { config: body.config }),
+    async updateStream({ id, body }, { emitHook }) {
+      await validateEnvironment({ environmentId: body.environmentId });
+      return storage.withWriteTransaction(async ({ tx, streams }) => {
+        const updated = await streams.update({
+          id,
+          ...(body.name === undefined ? {} : { name: body.name }),
+          ...(body.description === undefined
+            ? {}
+            : { description: body.description }),
+          ...(body.environmentId === undefined
+            ? {}
+            : { environmentId: body.environmentId }),
+          ...(body.config === undefined ? {} : { config: body.config }),
+        });
+        if (!updated) {
+          throw notFound({ what: "Trace stream" });
+        }
+        await emitResourceLifecycle({
+          emitHook,
+          event: "updated",
+          resourceType: tracestreamResourceTypes.stream,
+          ids: [updated.id],
+          changedFields: Object.entries(body)
+            .filter(([, value]) => value !== undefined)
+            .map(([field]) => field),
+          tx,
+        });
+        return updated;
       });
-      if (!updated) {
-        throw new ORPCError("NOT_FOUND", { message: "Trace stream not found" });
-      }
-      return updated;
     },
 
-    async deleteStream({ id }) {
+    async deleteStream({ id }, { emitHook }) {
       // Data cascade (all stream-scoped tables) then the stream ROW itself. Push
       // tokens are no longer tracestream-owned (they live on the telemetry
       // platform's `tracestream.push` source instances), so there is nothing to
       // evict here; the platform invalidates its own ingest-auth caches when a
       // source bound to a deleted stream is disabled/removed.
       await storage.deleteStreamData({ streamId: id });
-      await storage.streams.delete({ id });
+      // The row delete and its `deleted` event are ONE transaction; only a
+      // stream that actually existed is announced.
+      const deleted = await storage.withWriteTransaction(
+        async ({ tx, streams }) => {
+          const removed = await streams.delete({ id });
+          if (removed) {
+            await emitResourceLifecycle({
+              emitHook,
+              event: "deleted",
+              resourceType: tracestreamResourceTypes.stream,
+              ids: [id],
+              tx,
+            });
+          }
+          return removed;
+        },
+      );
+      // The stream's links went with it: drop what the inheritance edge derived.
+      await announceLinksChanged();
       await deleteStreamGrants({ rpcClient, streamId: id, logger });
 
       // Cascade the deletion to the telemetry platform: strip this stream's
@@ -161,17 +279,19 @@ export function createTracestreamService({
         streamId: id,
         logger,
       });
+
+      return { deleted };
     },
 
-    async listStreams() {
-      return { streams: await storage.streams.list() };
+    async listStreams({ scope } = {}) {
+      return { streams: await storage.streams.list({ scope }) };
     },
 
-    async listStreamSummaries() {
+    async listStreamSummaries({ scope } = {}) {
       // ONE set-based batch per rollup (no per-row N+1): the stream list plus
-      // three batched, streamId-keyed lookups the ports expose. `listKey`
-      // filters each summary by its `id` (the stream id) to the readable set.
-      const streams = await storage.streams.listForPicker();
+      // three batched, streamId-keyed lookups the ports expose. Only the
+      // streams inside the caller's read scope are summarized.
+      const streams = await storage.streams.listForPicker({ scope });
       if (streams.length === 0) return { summaries: [] };
       const streamIds = streams.map((s) => s.id);
       const since = new Date(now().getTime() - OVERVIEW_WINDOW_MS);
@@ -197,8 +317,8 @@ export function createTracestreamService({
       return getStreamOrThrow(id);
     },
 
-    async listStreamsForPicker() {
-      return storage.streams.listForPicker();
+    async listStreamsForPicker({ scope }) {
+      return storage.streams.listForPicker({ scope });
     },
 
     async searchTraces(input) {
@@ -208,7 +328,7 @@ export function createTracestreamService({
     async getTrace({ streamId, traceId }) {
       const summary = await storage.summaries.getSummary({ streamId, traceId });
       if (!summary) {
-        throw new ORPCError("NOT_FOUND", { message: "Trace not found" });
+        throw notFound({ what: "Trace" });
       }
       const spans = await storage.spans.listSpansForTrace({ streamId, traceId });
       return { summary, spans };
@@ -281,8 +401,8 @@ export function createTracestreamService({
       });
     },
 
-    async findTraceById({ traceId }) {
-      const found = await storage.summaries.findByTraceId({ traceId });
+    async findTraceById({ traceId, scope }) {
+      const found = await storage.summaries.findByTraceId({ traceId, scope });
       if (found.length === 0) return { matches: [] };
       // Resolve stream names cheaply from the id+name picker projection.
       const pickers = await storage.streams.listForPicker();
@@ -311,28 +431,80 @@ export function createTracestreamService({
       return storage.systemLinks.listSystemIdsForStream({ streamId });
     },
 
-    async setSystemLinks({ streamId, systemIds }) {
+    async setSystemLinks({ streamId, systemIds }, { emitHook }) {
       // Pure replace-all persistence. The router guarantees the stream exists
       // (via getSystemLinksForWrite) and that every NEWLY ADDED system is
       // readable by the caller (the injected authorizer) BEFORE calling this.
-      await storage.systemLinks.setSystemLinks({ streamId, systemIds });
+      // The replacement and the `updated` event (only for a real change) are
+      // ONE transaction.
+      await storage.withWriteTransaction(async ({ tx, systemLinks }) => {
+        const previous = new Set(
+          await systemLinks.listSystemIdsForStream({ streamId }),
+        );
+        await systemLinks.setSystemLinks({ streamId, systemIds });
+        const requested = new Set(systemIds);
+        const changed =
+          requested.size !== previous.size ||
+          [...requested].some((id) => !previous.has(id));
+        if (changed) {
+          await emitResourceLifecycle({
+            emitHook,
+            event: "updated",
+            resourceType: tracestreamResourceTypes.stream,
+            ids: [streamId],
+            changedFields: ["systemLinks"],
+            tx,
+          });
+        }
+      });
+      await announceLinksChanged();
     },
 
-    async listStreamsForSystem({ systemId }) {
+    async removeSystemLinks({ systemId }, { emitHook }) {
+      const streamIds = await storage.withWriteTransaction(
+        async ({ tx, systemLinks }) => {
+          const removed = await systemLinks.removeLinksForSystem({ systemId });
+          await emitResourceLifecycle({
+            emitHook,
+            event: "updated",
+            resourceType: tracestreamResourceTypes.stream,
+            ids: removed,
+            changedFields: ["systemLinks"],
+            tx,
+          });
+          return removed;
+        },
+      );
+      if (streamIds.length > 0) await announceLinksChanged();
+      return streamIds;
+    },
+
+    async listStreamsForSystem({ systemId, scope }) {
       return {
-        streams: await storage.systemLinks.listStreamsForSystem({ systemId }),
+        streams: await storage.systemLinks.listStreamsForSystem({
+          systemId,
+          scope,
+        }),
       };
     },
 
-    async listLinkedStreamStatuses({ systemIds }) {
+    async listLinkedStreamStatuses({ systemIds, scope }) {
       const since = new Date(now().getTime() - LINKED_STATUS_WINDOW_MS);
       return {
         matches: await storage.systemLinks.listLinkedStreamStatuses({
           systemIds,
           since,
+          scope,
         }),
       };
     },
+  };
+
+  return {
+    ...singleStream,
+    // Multi-stream reads for the Signals explorer (see ./multi-stream). The
+    // router authorizes the stream scope before calling them.
+    ...createTraceMultiStreamReads({ storage }),
   };
 }
 

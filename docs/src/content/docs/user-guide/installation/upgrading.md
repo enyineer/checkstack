@@ -1,22 +1,17 @@
 ---
 title: Upgrading
-description: How to pin image tags, plan a safe upgrade, and what the BETA versioning policy means for your operations.
+description: How to pin image tags, plan a safe upgrade, and how Checkstack versions its packages and APIs.
 ---
 
-Checkstack ships a new Docker image on every release. Upgrades are usually one image tag bump away, but the BETA status of the project changes the safety story compared to a v1.x-style stable SemVer. This page covers the policy, the practical steps, and the one footgun (`:latest`) you must avoid.
+Checkstack ships a new Docker image on every release. Upgrades are usually one image tag bump away. Your data and settings are migrated automatically when the new version starts; you never run a migration, save a setting again or follow an order. This page covers the version policy, how to roll out the new tag, and how to roll back.
 
 ## The current version policy
 
-Checkstack is **BETA software** at the time of writing. The platform's versioning works as follows:
+From 1.0 on, Checkstack follows standard SemVer:
 
-- All packages follow semantic-ish version numbers, but **breaking changes ship as minor version bumps**, not major. This is the explicit project policy while in BETA.
-- Breaking changes are always called out in the release notes under a "Breaking changes" heading. Read the notes for every minor bump.
-- Patch versions never include breaking changes. They are safe to pick up automatically once you have a green CI run on a representative pre-prod environment.
-
-> [!IMPORTANT]
-> Because breaking changes can hide in a minor bump, you cannot upgrade Checkstack the way you would upgrade a v3.x-stable library. Read the release notes before any minor-version upgrade. Treat every minor as if it could be a major.
-
-When Checkstack reaches v1.0 stable, this policy will change to standard SemVer (breaking changes only in majors). Until then, plan for the BETA behaviour.
+- A breaking change to a package is a **major** bump, and the release notes list it under a "Breaking changes" heading.
+- New features are minor bumps; fixes are patch bumps. Patch versions never include breaking changes, so you can pick them up once you have a green run on a representative pre-prod environment.
+- A breaking change to an RPC contract ships as a new contract version served next to the old one (see [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/)). What 1.0 looks like after an upgrade from 0.x: [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/).
 
 ## Pin your image tag
 
@@ -48,10 +43,13 @@ Replace `<version>` with the exact tag you want to run (for example, the latest 
 
 The two-minute pre-flight check:
 
-1. **Read the release notes.** GitHub releases at [https://github.com/enyineer/checkstack/releases](https://github.com/enyineer/checkstack/releases) list breaking changes, new features, and bug fixes for each version.
-2. **Have a recent database backup.** Checkstack stores plugin artifacts and encrypted secrets in Postgres. A backup is your only rollback path if a migration fails. See the backup notes in [Docker Compose](/checkstack/user-guide/installation/docker-compose/) or your Kubernetes Postgres operator docs.
-3. **Note your `ENCRYPTION_MASTER_KEY`.** You will need it after restore. Losing it means losing every encrypted secret.
-4. **Plan downtime.** Single-replica deployments take a brief outage during the restart. Schedule the window.
+1. **Have a recent database backup.** Checkstack stores plugin artifacts and encrypted secrets in Postgres. A backup is your only rollback path if a migration fails. See the backup notes in [Docker Compose](/checkstack/user-guide/installation/docker-compose/) or your Kubernetes Postgres operator docs.
+2. **Note your `ENCRYPTION_MASTER_KEY`.** You will need it after restore. Losing it means losing every encrypted secret.
+3. **Plan downtime.** Single-replica deployments take a brief outage during the restart. With several replicas you can roll them one by one: old and new versions run side by side on the same database. Until the last old replica stops, a health check run that it picks up can be skipped; a new replica does the next one.
+
+## Large tables and new indexes
+
+Upgrades that add an index to an existing table, such as the health-check run history, build it online automatically while the platform starts. The index is created with `CREATE INDEX CONCURRENTLY`, so writes to the table are not blocked, and the log shows each index with its table and build time. You do not run any SQL beforehand. On very large tables the build can take minutes and startup waits for it. If you run several replicas, one builds the index and the others wait for it to finish.
 
 ## The upgrade itself
 
@@ -88,15 +86,20 @@ With `strategy.type: Recreate` (recommended for single-replica deployments), Kub
 > [!NOTE]
 > Migrations run automatically on startup. There is no separate migration step you need to schedule. Each plugin owns its own Postgres schema and applies its own migrations on boot.
 
+## Satellites
+
+Update satellites whenever it suits you, before or after the core. A satellite on an older version keeps running its checks and forwarding telemetry to a newer core, and the other way round.
+
 ## Runtime-installed plugins after a restart
 
-Plugins installed at runtime (via the Plugin Manager UI from npm, GitHub, or uploaded tarballs) are persisted in Postgres as `bytea` blobs in the `plugin_artifacts` table. On boot, the platform loads every plugin from that table.
+Plugins installed at runtime (from **Settings > Platform > Plugins** via npm, GitHub, or uploaded tarballs) are persisted in Postgres as `bytea` blobs in the `plugin_artifacts` table. On boot, the platform loads every plugin from that table.
 
 That means:
 
 - After a restart (upgrade or otherwise), all your runtime-installed plugins come back without you doing anything.
 - A fresh replica boot reconstructs the full plugin set from the database.
 - You do not need to "reinstall" plugins after every upgrade.
+- A plugin the new release does not support is left out and shown as "Not running" on the Plugins page. Its data stays.
 
 > [!TIP]
 > Because plugin artifacts live in the database, your Postgres backup also backs up your plugin set. Restoring the database to a fresh container also restores its plugins.
@@ -107,27 +110,18 @@ A quick post-flight check:
 
 1. **Hit `/.checkstack/ready`.** It should return 200. If it returns 503 for more than a few minutes, see [Installation troubleshooting](/checkstack/user-guide/troubleshooting/).
 2. **Log in.** Open `BASE_URL` and confirm the UI loads. New features from the release notes should be visible.
-3. **Verify health checks still run.** Open a system detail page and confirm the latest run timestamp is recent.
-4. **Verify external delivery still works.** Send a test notification or check the integrations delivery log for recent success entries.
-5. **Watch the logs for an hour.** Some misconfigurations only surface under traffic.
+3. **Verify health checks still run.** Open a system's **Checks** tab (`/systems/<id>/checks`) and confirm the latest run timestamp is recent.
+4. **Verify external delivery still works.** Send a test notification, or check **Settings > Organization > Notification routing > Deliveries** (`/settings/notification-routing/attempts`) for recent successful entries.
+5. **Read the notice.** If the upgrade changed how something works on your instance, administrators see it once in the app, and later under **Settings > About this installation > Updates**, section **What changed**.
 
 ## Rolling back
 
 Rollback is the same flow in reverse: change the image tag back, restart the container. There are two caveats:
 
 - **Database migrations are not auto-reversed.** Most Checkstack migrations are additive (new columns with defaults, new tables); those are safe to leave behind when running an older image. Destructive migrations are the exception; if the release notes flag one, plan to restore the database from backup as part of the rollback rather than just changing the tag.
-- **Runtime plugins built against the new core may not load against the old core.** If you upgraded plugin versions through the Plugin Manager during the same window, downgrade them as well or be ready to remove the incompatible ones from the UI.
+- **Runtime plugins built against the new core may not load against the old core.** If you upgraded plugin versions on **Settings > Platform > Plugins** during the same window, downgrade them as well or be ready to remove the incompatible ones from the UI.
 
 For anything more complex than a quick patch-version revert, restoring from your Postgres backup is the cleanest path.
-
-## Special-case: changes that touch encryption
-
-When a release explicitly calls out an encryption-related change (a new key derivation, a re-encryption pass, ...) you may need extra steps beyond a tag bump. The release notes will spell out the procedure. Common patterns:
-
-- **Background re-encryption job.** New code re-encrypts existing rows in the background on boot. You can keep using the system; just wait for the job to finish before rotating the master key.
-- **Manual rotation step.** The notes give a CLI command or admin UI action. Run it once after upgrading and before deleting any old key material.
-
-See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/) for the underlying model.
 
 ## Long-running deployments
 

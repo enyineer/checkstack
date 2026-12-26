@@ -1,36 +1,74 @@
 {
   "name": "@checkstack/frontend-api",
   "version": "0.20.0",
+  "description": "What a Checkstack frontend plugin is built with: createFrontendPlugin, slots, typed clients, gated queries and the Module Federation build.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
     "**/*.css"
   ],
   "main": "./src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "types": "./src/index.ts"
+    },
+    "./host": {
+      "import": "./src/host.ts",
+      "types": "./src/host.ts"
+    },
+    "./federation": {
+      "import": "./src/federation-entry.ts",
+      "types": "./src/federation-entry.ts"
+    },
+    "./host/federation-shared": {
+      "import": "./src/federation-shared.ts",
+      "types": "./src/federation-shared.ts"
+    },
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0"
   },
-  "peerDependencies": {
-    "react": "19.2.7"
-  },
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@orpc/client": "1.15.0",
-    "@orpc/contract": "^1.15.7",
-    "@orpc/tanstack-query": "^1.14.4",
-    "@tanstack/react-query": "^5.100.14"
+    "@orpc/contract": "1.15.0",
+    "@orpc/tanstack-query": "1.15.0",
+    "@types/react": "^19.0.0"
+  },
+  "peerDependencies": {
+    "@module-federation/vite": "1.26.2",
+    "@tanstack/react-query": "^5.100.14",
+    "@vitejs/plugin-react": "^6.0.2",
+    "react": "^19.2.0",
+    "vite": "^8.4.0"
   },
   "devDependencies": {
-    "@types/bun": "^1.3.5",
-    "@types/react": "^19.0.0",
-    "typescript": "^5.0.0",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-dom-setup": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@testing-library/react": "^16.3.2",
+    "@types/bun": "^1.5.0",
+    "typescript": "^5.0.0",
+    "zod": "^4.2.1"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
+  },
+  "peerDependenciesMeta": {
+    "@module-federation/vite": {
+      "optional": true
+    },
+    "@vitejs/plugin-react": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
   }
 }

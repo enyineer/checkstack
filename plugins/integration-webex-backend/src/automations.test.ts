@@ -1,17 +1,15 @@
 /**
- * Behaviour tests for the Webex automation action.
+ * Behavior tests for the Webex automation action.
  *
  * The ConnectionStore is faked; fetch is stubbed in-process so we can
  * exercise the full action.execute flow including the connection
  * lookup + Graph-style response mapping.
  */
 import { describe, it, expect, beforeEach, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
-import {
-  connectionStoreRef,
-  type ConnectionStore,
-} from "@checkstack/integration-backend";
+import { toJsonSchema } from "@checkstack/common";
+import type { Logger } from "@checkstack/common";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 import type { RpcClient, ServiceRef } from "@checkstack/backend-api";
 
 import {
@@ -59,7 +57,7 @@ function setupFetchSequence(responses: StagedResponse[]) {
 }
 
 function makeConnectionStore(): ConnectionStore {
-  return {
+  const store = {
     listConnections: mock(async () => []),
     getConnection: mock(async () => undefined),
     getConnectionWithCredentials: mock(async (id: string) =>
@@ -82,6 +80,15 @@ function makeConnectionStore(): ConnectionStore {
     }),
     deleteConnection: mock(async () => false),
     findConnectionProvider: mock(async () => undefined),
+  };
+  // The actions read through the typed accessor; the stub resolves it from
+  // the same canned connection (the real store parses it via the schema).
+  return {
+    ...store,
+    getConnectionForProvider: mock(
+      async ({ connectionId }: { connectionId: string }) =>
+        store.getConnectionWithCredentials(connectionId),
+    ),
   } as unknown as ConnectionStore;
 }
 
@@ -104,7 +111,7 @@ function makeCtx(store: ConnectionStore) {
       }
       throw new Error(`Unstubbed service requested: ${ref.id}`);
     },
-    rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+    rpcClient: createMockRpcClient(),
   };
 }
 
@@ -112,7 +119,7 @@ const ctxBase = makeCtx(makeConnectionStore());
 
 describe("webexMessageArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = webexMessageArtifactType.schema.safeParse({
+    const ok = webexMessageArtifactType.schema.safeValidate({
       messageId: "msg-1",
       roomId: "room-1",
     });
@@ -120,7 +127,7 @@ describe("webexMessageArtifactType", () => {
   });
 
   it("rejects when messageId is missing", () => {
-    const bad = webexMessageArtifactType.schema.safeParse({
+    const bad = webexMessageArtifactType.schema.safeValidate({
       roomId: "room-1",
     });
     expect(bad.success).toBe(false);
@@ -141,8 +148,8 @@ describe("webex.post_message", () => {
         markdown: "**hello**",
       } as never,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("msg-42");
     const artifact = result.artifact as { messageId: string; roomId: string };
     expect(artifact.messageId).toBe("msg-42");
@@ -172,8 +179,8 @@ describe("webex.post_message", () => {
         markdown: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/connection not found/i);
   });
 
@@ -192,9 +199,44 @@ describe("webex.post_message", () => {
         markdown: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Webex API error \(400\)/);
     expect(result.error).toMatch(/bad request/);
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("Webex actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [postMessage] = createWebexActions();
+    const cases = [
+      { schema: postMessage!.config.schema, fields: ["connectionId", "roomId", "markdown"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

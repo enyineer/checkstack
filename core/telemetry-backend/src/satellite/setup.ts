@@ -7,9 +7,9 @@
  * time (once the db / registries / secret store are built) is load-order safe.
  */
 
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-import { pluginMetadata } from "@checkstack/telemetry-common";
-import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend-api";
 import * as schema from "../schema";
 import type { SourceSecretStore } from "../secrets";
 import type {
@@ -18,6 +18,7 @@ import type {
 } from "../extension-points";
 import { createTelemetryPullCapabilityHandler } from "./pull-capability";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
+import type { TelemetrySourceHealthEvent } from "../problems";
 
 export function registerSatellitePullCapability({
   registry,
@@ -27,6 +28,7 @@ export function registerSatellitePullCapability({
   secretStore,
   secretResolver,
   logger,
+  reportHealth,
 }: {
   registry: SatelliteCapabilityRegistry;
   db: SafeDatabase<typeof schema>;
@@ -35,8 +37,10 @@ export function registerSatellitePullCapability({
   secretStore: SourceSecretStore;
   secretResolver: SecretResolverService;
   logger: Logger;
+  /** Source-health edges implied by the satellite-reported counts. */
+  reportHealth?: (event: TelemetrySourceHealthEvent) => Promise<void>;
 }): void {
-  registry.registerCapability(
+  registry.register(
     createTelemetryPullCapabilityHandler({
       db,
       sourceRegistry,
@@ -44,8 +48,8 @@ export function registerSatellitePullCapability({
       secretStore,
       secretResolver,
       logger,
+      ...(reportHealth ? { reportHealth } : {}),
     }),
-    pluginMetadata,
   );
   logger.debug("telemetry: registered satellite capability (telemetry-pull)");
 }

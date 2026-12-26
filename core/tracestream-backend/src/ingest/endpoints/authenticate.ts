@@ -16,7 +16,7 @@ import {
   PreAuthRateLimiter,
   type IngestAuthenticator,
 } from "@checkstack/ingest-utils";
-import { rateLimited, unauthorized } from "./respond";
+import { rateLimited, unauthorized } from "@checkstack/ingest-utils";
 
 export type AuthenticatedSource = { streamId: string; tokenId: string };
 

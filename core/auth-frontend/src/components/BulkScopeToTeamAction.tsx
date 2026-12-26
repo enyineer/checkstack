@@ -8,6 +8,8 @@ import { ScopeToTeamDialog } from "./ScopeToTeamDialog";
 export interface BulkScopeToTeamActionProps {
   /** Qualified resource type, e.g. "catalog.group". */
   resourceType: string;
+  /** What one of them is called: "system", "group". */
+  noun: string;
   /** The selected resources to scope in one apply. */
   resources: Array<{ id: string; name: string }>;
   /** Clear the caller's selection after a successful apply. */
@@ -17,7 +19,7 @@ export interface BulkScopeToTeamActionProps {
 }
 
 /**
- * A reusable multi-select "Scope to team" action for a management bulk bar: a
+ * A reusable multi-select "Give a team access" action for a management bulk bar: a
  * ghost button that opens the shared additive {@link ScopeToTeamDialog} for the
  * SELECTED resources of one team-scoped type (systems, groups, environments,
  * ...), so an owner can grant a team Manage/Read on many at once. Hidden unless
@@ -28,9 +30,10 @@ export interface BulkScopeToTeamActionProps {
  */
 export const BulkScopeToTeamAction: React.FC<BulkScopeToTeamActionProps> = ({
   resourceType,
+  noun,
   resources,
   onDone,
-  label = "Scope to team",
+  label = "Give a team access",
 }) => {
   const accessApi = useApi(accessApiRef);
   const { allowed: canManageTeams } = accessApi.useAccess(
@@ -50,6 +53,7 @@ export const BulkScopeToTeamAction: React.FC<BulkScopeToTeamActionProps> = ({
         open={open}
         onOpenChange={setOpen}
         resourceType={resourceType}
+        noun={noun}
         resources={resources}
         onApplied={onDone}
       />

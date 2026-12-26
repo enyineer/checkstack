@@ -1,0 +1,26 @@
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { secretBackendExtensionPoint } from "@checkstack/secrets-backend-api";
+import { createEnvSecretBackend } from "./env-backend";
+import { pluginMetadata } from "./plugin-metadata";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: { logger: coreServices.logger },
+      init: async ({ logger }) => {
+        env
+          .getExtensionPoint(secretBackendExtensionPoint)
+          .register(createEnvSecretBackend());
+        logger.debug("{{pluginTitle}} secrets backend registered.");
+      },
+    });
+  },
+});
+
+export { pluginMetadata } from "./plugin-metadata";
+export {
+  createEnvSecretBackend,
+  BACKEND_ID,
+  DEFAULT_PREFIX,
+} from "./env-backend";

@@ -2,7 +2,7 @@
   "extends": "@checkstack/tsconfig/backend.json",
   "references": [
     {
-      "path": "../../core/automation-backend"
+      "path": "../../core/automation-backend-api"
     },
     {
       "path": "../../core/backend-api"
@@ -11,7 +11,7 @@
       "path": "../../core/common"
     },
     {
-      "path": "../../core/integration-backend"
+      "path": "../../core/integration-backend-api"
     },
     {
       "path": "../../core/test-utils-backend"

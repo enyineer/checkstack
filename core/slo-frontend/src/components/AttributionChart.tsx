@@ -1,122 +1,101 @@
 import React from "react";
 import { cn, usePerformance } from "@checkstack/ui";
+import { buildAttributionView, type AttributionEntry } from "./attribution.logic";
 
 interface AttributionChartProps {
-  attribution: Array<{
-    sourceType: "self" | "upstream";
-    systemId?: string;
-    systemName?: string;
-    minutes: number;
-  }>;
-  totalBudgetMinutes: number;
+  attribution: readonly AttributionEntry[];
+  /** How much downtime the SLO allows over its window. */
+  allowedMinutes: number;
+  /** False when the SLO ignores downtime caused by a dependency. */
+  countsDependencies: boolean;
+  /** Names of the systems the person may see, by id. */
+  systemNames: ReadonlyMap<string, string>;
 }
 
-/**
- * Horizontal stacked bar showing error budget consumption split by attribution.
- * Self-caused downtime in red, upstream-attributed in amber, remaining in green.
- */
-export const AttributionChart: React.FC<AttributionChartProps> = ({
-  attribution,
-  totalBudgetMinutes,
-}) => {
+const Part: React.FC<{ percent: number; className: string }> = ({ percent, className }) => {
   const { isLowPower } = usePerformance();
-  if (totalBudgetMinutes <= 0) return;
-
-  const selfMinutes = attribution
-    .filter((a) => a.sourceType === "self")
-    .reduce((sum, a) => sum + a.minutes, 0);
-
-  const upstreamMinutes = attribution
-    .filter((a) => a.sourceType === "upstream")
-    .reduce((sum, a) => sum + a.minutes, 0);
-
-  const selfPercent = Math.min(
-    (selfMinutes / totalBudgetMinutes) * 100,
-    100,
+  if (percent <= 0) return <></>;
+  return (
+    <div
+      className={cn(className, !isLowPower && "transition-all duration-500")}
+      style={{ width: `${percent}%` }}
+    />
   );
-  const upstreamPercent = Math.min(
-    (upstreamMinutes / totalBudgetMinutes) * 100,
-    100 - selfPercent,
-  );
-  const remainingPercent = Math.max(
-    100 - selfPercent - upstreamPercent,
-    0,
+};
+
+const LegendItem: React.FC<{ swatch: string; children: React.ReactNode }> = ({
+  swatch,
+  children,
+}) => (
+  <li className="flex items-center gap-1.5">
+    <span aria-hidden className={cn("size-2.5 shrink-0 rounded-sm", swatch)} />
+    {children}
+  </li>
+);
+
+/**
+ * What used up the allowed downtime: the system itself or its dependencies, as
+ * one stacked bar. When more was used than allowed, a mark shows where the
+ * allowed downtime ended.
+ */
+export const AttributionChart: React.FC<AttributionChartProps> = (props) => {
+  const view = buildAttributionView(props);
+  const texts = [view.ownText, view.dependencyText, view.balanceText].filter(
+    (text) => text !== null,
   );
 
   return (
     <div className="space-y-2">
-      {/* Stacked bar */}
-      <div className="h-6 rounded-full overflow-hidden flex bg-muted/30 border border-border">
-        {selfPercent > 0 && (
-          <div
-            className={cn(
-              "bg-destructive/80",
-              !isLowPower && "transition-all duration-500",
-            )}
-            style={{ width: `${selfPercent}%` }}
-            title={`Self: ${selfMinutes.toFixed(1)} min`}
-          />
-        )}
-        {upstreamPercent > 0 && (
-          <div
-            className={cn(
-              "bg-amber-500/80",
-              !isLowPower && "transition-all duration-500",
-            )}
-            style={{ width: `${upstreamPercent}%` }}
-            title={`Upstream: ${upstreamMinutes.toFixed(1)} min`}
-          />
-        )}
-        {remainingPercent > 0 && (
-          <div
-            className={cn(
-              "bg-success/30",
-              !isLowPower && "transition-all duration-500",
-            )}
-            style={{ width: `${remainingPercent}%` }}
-            title={`Remaining: ${(totalBudgetMinutes - selfMinutes - upstreamMinutes).toFixed(1)} min`}
-          />
-        )}
-      </div>
-
-      {/* Legend */}
-      <div className="flex flex-wrap gap-4 text-xs">
-        <div className="flex items-center gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-full bg-destructive/80" />
-          <span className="text-muted-foreground">
-            Self: {selfMinutes.toFixed(1)} min
-          </span>
+      <div className={cn("relative", view.usedUpAtPercent !== null && "pt-5")}>
+        <div
+          role="img"
+          aria-label={texts.join(". ")}
+          className="flex h-6 overflow-hidden rounded-sm border border-border bg-inset"
+        >
+          <Part percent={view.ownPercent} className="bg-status-down" />
+          <Part percent={view.dependencyPercent} className="bg-status-degraded" />
         </div>
-        {upstreamMinutes > 0 && (
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
-            <span className="text-muted-foreground">
-              Upstream: {upstreamMinutes.toFixed(1)} min
+        {view.usedUpAtPercent !== null && (
+          <div
+            data-testid="attribution-used-up"
+            className="pointer-events-none absolute inset-y-0 w-0.5 bg-foreground"
+            style={{ left: `${view.usedUpAtPercent}%` }}
+          >
+            {/* The word goes to the side of the mark that has room for it. */}
+            <span
+              className={cn(
+                "absolute top-0 whitespace-nowrap text-xs leading-none text-foreground",
+                view.usedUpAtPercent > 50 ? "right-1.5" : "left-1.5",
+              )}
+            >
+              All used up
             </span>
           </div>
         )}
-        <div className="flex items-center gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-full bg-success/30" />
-          <span className="text-muted-foreground">
-            Remaining:{" "}
-            {(totalBudgetMinutes - selfMinutes - upstreamMinutes).toFixed(1)}{" "}
-            min
-          </span>
-        </div>
       </div>
 
-      {/* Per-upstream breakdown */}
-      {attribution.some((a) => a.sourceType === "upstream") && (
-        <div className="text-xs text-muted-foreground space-y-0.5 pt-1">
-          {attribution
-            .filter((a) => a.sourceType === "upstream")
-            .map((a) => (
-              <div key={a.systemId ?? "unknown"} className="flex justify-between">
-                <span>↳ {a.systemName ?? a.systemId ?? "Unknown"}</span>
-                <span>{a.minutes.toFixed(1)} min</span>
-              </div>
-            ))}
-        </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <LegendItem swatch="bg-status-down">{view.ownText}</LegendItem>
+        {view.dependencyText && (
+          <LegendItem swatch="bg-status-degraded">{view.dependencyText}</LegendItem>
+        )}
+        {view.usedUpAtPercent === null ? (
+          <LegendItem swatch="border border-border bg-inset">{view.balanceText}</LegendItem>
+        ) : (
+          // The part above the allowance is not a color of its own in the bar.
+          <li>{view.balanceText}</li>
+        )}
+      </ul>
+
+      {view.dependencies.length > 0 && (
+        <ul className="space-y-0.5 pt-1 text-xs text-muted-foreground">
+          {view.dependencies.map((dependency) => (
+            <li key={dependency.key} className="flex justify-between gap-3">
+              <span className="min-w-0 break-words">{dependency.name}</span>
+              <span className="shrink-0 tabular-nums">{dependency.text}</span>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

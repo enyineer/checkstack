@@ -1,89 +1,87 @@
 import {
-  toJsonSchema,
-  ConfigService,
-  RpcContext,
-  autoAuthMiddleware,
-  correlationMiddleware,
+  notFound,
+  SettingsService,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   queueContract,
-  QueueLagThresholdsSchema,
-  type QueueLagThresholds,
-  type LagSeverity,
+  queueLagThresholds,
 } from "@checkstack/queue-common";
-import { implement, ORPCError } from "@orpc/server";
-import { extractErrorMessage } from "@checkstack/common";
+import { ORPCError } from "@orpc/server";
+import {
+  extractErrorMessage,
+  toRegistryMetaDto,
+  mergePartialUpdate,
+  toJsonSchema,
+} from "@checkstack/common";
 
-const os = implement(queueContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+import { calculateLagSeverity } from "./problems";
 
-// Config key for lag thresholds
-const LAG_THRESHOLDS_KEY = "queue:lag-thresholds";
+const os = implementContract(queueContract);
 
-// Default thresholds
-const DEFAULT_THRESHOLDS: QueueLagThresholds = {
-  warningThreshold: 100,
-  criticalThreshold: 500,
-};
-
-/**
- * Calculate lag severity based on pending count and thresholds
- */
-function calculateSeverity(
-  pending: number,
-  thresholds: QueueLagThresholds
-): LagSeverity {
-  if (pending >= thresholds.criticalThreshold) {
-    return "critical";
-  }
-  if (pending >= thresholds.warningThreshold) {
-    return "warning";
-  }
-  return "none";
-}
-
-export const createQueueRouter = (configService: ConfigService) => {
+export const createQueueRouter = ({
+  settings,
+}: {
+  settings: SettingsService;
+}) => {
   return os.router({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
-      const plugins = context.queuePluginRegistry.getPlugins().map((p) => ({
-        id: p.id,
-        displayName: p.displayName,
-        description: p.description,
-        configVersion: p.configVersion,
-        configSchema: toJsonSchema(p.configSchema),
+      const plugins = context.queueManager.getPlugins().map((p) => ({
+        ...toRegistryMetaDto({ definition: p }),
+        capabilities: p.capabilities,
+        isDefault: p.isDefault === true,
+        configVersion: p.config.version,
+        configSchema: toJsonSchema(p.config.schema),
       }));
       return plugins;
     }),
 
     getConfiguration: os.getConfiguration.handler(async ({ context }) => {
+      const state = context.queueManager.getActiveState();
       const activePluginId = context.queueManager.getActivePlugin();
-      const plugin = context.queuePluginRegistry.getPlugin(activePluginId);
+      const plugin = context.queueManager.getPlugin(activePluginId);
 
       if (!plugin) {
-        throw new Error("Active queue plugin not found");
+        // The active backend's plugin is not installed: say so (the page shows
+        // it as an error) instead of failing the whole page.
+        return {
+          pluginId: activePluginId,
+          config: {},
+          storedSecretFields: [],
+          status: "unavailable" as const,
+          unavailableReason:
+            state.status === "unavailable"
+              ? state.reason
+              : "The active queue backend is not installed.",
+        };
       }
 
-      // Get redacted config from ConfigService using plugin's schema
-      const config = await configService.getRedacted(
-        activePluginId,
-        plugin.configSchema,
-        plugin.configVersion
-      );
+      const shown = await context.queueManager.getConfigView({
+        pluginId: activePluginId,
+      });
 
       return {
         pluginId: activePluginId,
-        config: config || {},
+        ...shown,
+        status: state.status,
+        ...(state.status === "unavailable"
+          ? { unavailableReason: state.reason }
+          : {}),
       };
     }),
 
     updateConfiguration: os.updateConfiguration.handler(
       async ({ input, context }) => {
         const { pluginId, config } = input;
+        let warnings: string[];
         try {
-          await context.queueManager.setActiveBackend(pluginId, config);
+          ({ warnings } = await context.queueManager.setActiveBackend({
+            pluginId,
+            config,
+          }));
         } catch (error) {
+          // A refusal that names the field to fix reaches the form as it is.
+          if (error instanceof ORPCError) throw error;
           throw new ORPCError("INTERNAL_SERVER_ERROR", {
             message: extractErrorMessage(error),
           });
@@ -91,16 +89,43 @@ export const createQueueRouter = (configService: ConfigService) => {
         context.logger.info(
           `Queue configuration updated to plugin: ${pluginId}`
         );
+        const plugin = context.queueManager.getPlugin(pluginId);
+        // Never echo the submitted config: it carries the typed secrets.
         return {
           pluginId,
-          config,
+          ...(plugin
+            ? await context.queueManager.getConfigView({ pluginId })
+            : { config: {}, storedSecretFields: [] }),
+          status: "active" as const,
+          ...(warnings.length > 0 ? { warnings } : {}),
         };
       }
     ),
 
+    testConnection: os.testConnection.handler(async ({ input, context }) => {
+      if (!context.queueManager.getPlugin(input.pluginId)) {
+        throw notFound({ what: "queue plugin", id: input.pluginId });
+      }
+      try {
+        return await context.queueManager.testBackend({
+          pluginId: input.pluginId,
+          config: input.config,
+        });
+      } catch (error) {
+        if (error instanceof ORPCError) throw error;
+        // A config that fails the backend's schema cannot be tested at all.
+        throw new ORPCError("BAD_REQUEST", {
+          message: extractErrorMessage(error),
+        });
+      }
+    }),
+
     getStats: os.getStats.handler(async ({ context }) => {
-      const stats = await context.queueManager.getAggregatedStats();
-      return stats;
+      const [stats, skipped] = await Promise.all([
+        context.queueManager.getAggregatedStats(),
+        context.queueManager.listSkippedJobs(),
+      ]);
+      return { ...stats, skipped };
     }),
 
     getLagStatus: os.getLagStatus.handler(async ({ context }) => {
@@ -108,13 +133,9 @@ export const createQueueRouter = (configService: ConfigService) => {
 
       // Load thresholds from config
       const thresholds =
-        (await configService.get<QueueLagThresholds>(
-          LAG_THRESHOLDS_KEY,
-          QueueLagThresholdsSchema,
-          1
-        )) ?? DEFAULT_THRESHOLDS;
+        await settings.get(queueLagThresholds);
 
-      const severity = calculateSeverity(stats.pending, thresholds);
+      const severity = calculateLagSeverity({ pending: stats.pending, thresholds });
 
       return {
         pending: stats.pending,
@@ -128,7 +149,9 @@ export const createQueueRouter = (configService: ConfigService) => {
       return {
         items: result.items.map((s) => ({
           id: s.id,
+          label: s.label,
           name: s.name,
+          consumerGroup: s.consumerGroup,
           state: s.state,
           enqueuedAt: s.enqueuedAt,
           startedAt: s.startedAt,
@@ -145,25 +168,24 @@ export const createQueueRouter = (configService: ConfigService) => {
 
     updateLagThresholds: os.updateLagThresholds.handler(
       async ({ input, context }) => {
-        // Validate that warning < critical
-        if (input.warningThreshold >= input.criticalThreshold) {
+        const next = mergePartialUpdate({
+          schema: queueLagThresholds.schema,
+          current: await settings.get(queueLagThresholds),
+          update: input,
+        });
+        if (next.warningThreshold >= next.criticalThreshold) {
           throw new ORPCError("BAD_REQUEST", {
-            message: "Warning threshold must be less than critical threshold",
+            message: "The warning number must be lower than the critical number.",
           });
         }
 
-        await configService.set(
-          LAG_THRESHOLDS_KEY,
-          QueueLagThresholdsSchema,
-          1,
-          input
-        );
+        await settings.set({ def: queueLagThresholds, value: next });
 
         context.logger.info(
-          `Queue lag thresholds updated: warning=${input.warningThreshold}, critical=${input.criticalThreshold}`
+          `Queue lag thresholds updated: warning=${next.warningThreshold}, critical=${next.criticalThreshold}`
         );
 
-        return input;
+        return next;
       }
     ),
   });

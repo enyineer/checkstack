@@ -1,221 +1,142 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router";
-import { Lock, ArrowLeft, CheckCircle, AlertCircle, Key } from "lucide-react";
-import { passwordSchema } from "@checkstack/auth-common";
+import React, { useState } from "react";
+import { Link } from "react-router";
+import { CircleCheck, Key } from "lucide-react";
+import { authRoutes } from "@checkstack/auth-common";
+import { resolveRoute } from "@checkstack/common";
 import {
-  Button,
-  Input,
-  Label,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Alert,
-  AlertIcon,
   AlertContent,
-  AlertTitle,
   AlertDescription,
+  AlertIcon,
+  AlertTitle,
+  Button,
   Checkbox,
+  FormRow,
+  Label,
+  PageLayout,
+  SettingsSection,
+  useFormErrors,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
-import { extractErrorMessage } from "@checkstack/common";
+import { AuthFailure } from "./AuthLandingCard";
+import { NewPasswordFields, useNewPassword } from "./NewPasswordFields";
+import { PasswordField } from "./PasswordField";
+import { changePasswordFailureText, isWrongCurrentPassword } from "./auth-failure.logic";
 
+/** Settings > Personal > Profile > Password: a normal settings page. */
 export const ChangePasswordPage = () => {
-  const navigate = useNavigate();
-
   const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const newPassword = useNewPassword({
+    id: "newPassword",
+    confirmId: "confirmPassword",
+  });
   const [revokeOtherSessions, setRevokeOtherSessions] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const [currentError, setCurrentError] = useState<string>();
   const [success, setSuccess] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const authClient = getAuthClientLazy();
 
-  // Validate new password on change
-  useEffect(() => {
-    if (newPassword) {
-      const result = passwordSchema.safeParse(newPassword);
-      if (result.success) {
-        setValidationErrors([]);
-      } else {
-        setValidationErrors(result.error.issues.map((issue) => issue.message));
-      }
-    } else {
-      setValidationErrors([]);
-    }
-  }, [newPassword]);
-
+  const formErrors = useFormErrors();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(undefined);
-
-    // Frontend validation
-    if (newPassword !== confirmPassword) {
-      setError("New passwords do not match");
-      return;
-    }
-
-    const result = passwordSchema.safeParse(newPassword);
-    if (!result.success) {
-      setError(result.error.issues[0].message);
-      return;
-    }
-
-    if (!currentPassword) {
-      setError("Current password is required");
-      return;
-    }
-
+    setCurrentError(undefined);
+    if (!newPassword.check()) return;
     setLoading(true);
+    const fail = (failure: unknown) => {
+      if (isWrongCurrentPassword({ error: failure })) {
+        setCurrentError("This is not your current password.");
+        document.querySelector<HTMLElement>("#currentPassword")?.focus();
+        return;
+      }
+      setError(changePasswordFailureText({ error: failure }));
+    };
     try {
       const response = await authClient.changePassword({
         currentPassword,
-        newPassword,
+        newPassword: newPassword.password,
         revokeOtherSessions,
       });
-
       if (response.error) {
-        setError(response.error.message ?? "Failed to change password");
-      } else {
-        setSuccess(true);
+        fail(response.error);
+        return;
       }
+      setCurrentPassword("");
+      newPassword.reset();
+      setSuccess(true);
     } catch (error_) {
-      setError(
-        extractErrorMessage(error_, "Failed to change password")
-      );
+      fail(error_);
     } finally {
       setLoading(false);
     }
   };
 
-  // Success state
-  if (success) {
-    return (
-      <div className="min-h-[80vh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-              <CheckCircle className="h-6 w-6 text-primary" />
-            </div>
-            <CardTitle className="text-2xl font-bold">
-              Password Changed Successfully
-            </CardTitle>
-            <CardDescription>
-              Your password has been updated.
-              {revokeOtherSessions &&
-                " All other sessions have been signed out."}
-            </CardDescription>
-          </CardHeader>
-          <CardFooter>
-            <Button className="w-full" onClick={() => navigate("/")}>
-              Go to Dashboard
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
-    );
-  }
+  const profilePath = resolveRoute(authRoutes.routes.profile);
+  const currentFieldError = formErrors.errorOf("currentPassword") ?? currentError;
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Change Password</CardTitle>
-          <CardDescription>
-            Enter your current password and choose a new password.
-          </CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            {error && (
-              <Alert variant="error">
-                <AlertIcon>
-                  <AlertCircle className="h-4 w-4" />
-                </AlertIcon>
-                <AlertContent>
-                  <AlertTitle>Error</AlertTitle>
-                  <AlertDescription>{error}</AlertDescription>
-                </AlertContent>
-              </Alert>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="currentPassword">Current Password</Label>
-              <div className="relative">
-                <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="currentPassword"
-                  type="password"
-                  placeholder="Enter current password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="pl-10"
-                  required
-                  autoFocus
-                />
-              </div>
+    <PageLayout
+      title="Change password"
+      subtitle="The password you sign in to Checkstack with."
+      maxWidth="4xl"
+      loadingKind="form"
+    >
+      <SettingsSection id="change-password">
+        {success ? (
+          <div className="space-y-4">
+            <Alert tone="success">
+              <AlertIcon>
+                <CircleCheck className="h-4 w-4" />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>Password changed</AlertTitle>
+                <AlertDescription>
+                  Use the new password from now on.
+                  {revokeOtherSessions && " Your other sessions were signed out."}
+                </AlertDescription>
+              </AlertContent>
+            </Alert>
+            <div className="flex justify-end">
+              <Button asChild>
+                <Link to={profilePath}>Back to profile</Link>
+              </Button>
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="newPassword">New Password</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="newPassword"
-                  type="password"
-                  placeholder="Enter new password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="pl-10"
-                  required
-                />
-              </div>
-              {validationErrors.length > 0 && (
-                <ul className="text-sm text-muted-foreground list-disc pl-5 space-y-1">
-                  {validationErrors.map((validationError, i) => (
-                    <li key={i} className="text-destructive">
-                      {validationError}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm New Password</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  placeholder="Confirm new password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="pl-10"
-                  required
-                />
-              </div>
-              {confirmPassword && newPassword !== confirmPassword && (
-                <p className="text-sm text-destructive">
-                  Passwords do not match
-                </p>
-              )}
-            </div>
-
-            <div className="text-xs text-muted-foreground">
-              Password must be at least 8 characters and contain:
-              <ul className="list-disc pl-5 mt-1">
-                <li>At least one uppercase letter</li>
-                <li>At least one lowercase letter</li>
-                <li>At least one number</li>
-              </ul>
-            </div>
-
-            <div className="flex items-center space-x-2">
+          </div>
+        ) : (
+          <form
+            className="grid max-w-md gap-4"
+            onSubmitCapture={newPassword.attempt}
+            {...formErrors.formProps({ onSubmit: (e) => void handleSubmit(e) })}
+          >
+            {error && <AuthFailure>{error}</AuthFailure>}
+            <FormRow
+              label="Current password"
+              htmlFor="currentPassword"
+              error={currentFieldError}
+              errorId="currentPassword-error"
+            >
+              <PasswordField
+                leadingIcon={<Key />}
+                id="currentPassword"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  setCurrentError(undefined);
+                }}
+                aria-invalid={currentFieldError ? true : undefined}
+                aria-describedby={currentFieldError ? "currentPassword-error" : undefined}
+                required
+              />
+            </FormRow>
+            <NewPasswordFields
+              field={newPassword}
+              label="New password"
+              confirmLabel="Confirm new password"
+              errorOf={formErrors.errorOf}
+            />
+            <div className="flex items-center gap-2">
               <Checkbox
                 id="revokeOtherSessions"
                 checked={revokeOtherSessions}
@@ -223,38 +144,21 @@ export const ChangePasswordPage = () => {
                   setRevokeOtherSessions(checked === true)
                 }
               />
-              <Label
-                htmlFor="revokeOtherSessions"
-                className="text-sm font-normal"
-              >
+              <Label htmlFor="revokeOtherSessions" className="text-sm font-normal">
                 Sign out of all other sessions
               </Label>
             </div>
-          </CardContent>
-          <CardFooter className="flex flex-col gap-4">
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={
-                loading ||
-                validationErrors.length > 0 ||
-                newPassword !== confirmPassword ||
-                !currentPassword
-              }
-            >
-              {loading ? "Changing..." : "Change Password"}
-            </Button>
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Go Back
-            </button>
-          </CardFooter>
-        </form>
-      </Card>
-    </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" asChild>
+                <Link to={profilePath}>Cancel</Link>
+              </Button>
+              <Button type="submit" disabled={loading}>
+                {loading ? "Changing..." : "Change password"}
+              </Button>
+            </div>
+          </form>
+        )}
+      </SettingsSection>
+    </PageLayout>
   );
 };

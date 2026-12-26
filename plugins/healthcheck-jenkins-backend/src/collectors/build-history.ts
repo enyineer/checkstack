@@ -1,7 +1,11 @@
+import { z } from "zod";
 import {
+  defineCollectorResult,
   Versioned,
-  z,
   configString,
+} from "@checkstack/common";
+import { MAX_PATH_CHARS } from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -9,10 +13,13 @@ import {
   VersionedAggregated,
   aggregatedAverage,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+  quoteInstanceValue,
+} from "@checkstack/healthcheck-backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { JenkinsTransportClient } from "../transport-client";
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+} from "../transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -24,8 +31,9 @@ const buildHistoryConfigSchema = z.object({
   // render must not silently probe an empty job path and look healthy).
   jobName: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_PATH_CHARS)
     .describe(
-      "Full job path (e.g., 'folder/job-name' or 'my-job'). Supports templating, e.g. {{ environment.jobName }}",
+      "Full job path (e.g., 'folder/job-name' or 'my-job').",
     ),
   buildCount: z
     .number()
@@ -57,7 +65,7 @@ const buildHistoryResultSchema = z.object({
   // success rate carries the real signal.
   totalBuilds: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Total Builds",
+    "x-chart-label": "Total builds",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -92,7 +100,7 @@ const buildHistoryResultSchema = z.object({
   // floor so small jitter near a noisy baseline does not alert.
   successRate: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -103,7 +111,7 @@ const buildHistoryResultSchema = z.object({
   }),
   avgDurationMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Duration",
+    "x-chart-label": "Avg duration",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -117,7 +125,7 @@ const buildHistoryResultSchema = z.object({
   // stable baseline. Average duration carries the latency signal.
   minDurationMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Min Duration",
+    "x-chart-label": "Min duration",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": false,
     "x-chart-priority": 30,
@@ -125,7 +133,7 @@ const buildHistoryResultSchema = z.object({
   }),
   maxDurationMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Max Duration",
+    "x-chart-label": "Max duration",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": false,
     "x-chart-priority": 40,
@@ -149,7 +157,7 @@ export type BuildHistoryResult = z.infer<typeof buildHistoryResultSchema>;
 const buildHistoryAggregatedFields = {
   avgSuccessRate: aggregatedAverage({
     "x-chart-type": "gauge",
-    "x-chart-label": "Avg Success Rate",
+    "x-chart-label": "Avg success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -160,7 +168,7 @@ const buildHistoryAggregatedFields = {
   }),
   avgBuildDuration: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Build Duration",
+    "x-chart-label": "Avg build duration",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -181,6 +189,24 @@ export type BuildHistoryAggregatedResult = InferAggregatedResult<
 // BUILD HISTORY COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const buildHistoryResultContract = defineCollectorResult({
+  schema: buildHistoryResultSchema,
+  assertable: {
+    totalBuilds: { label: "Total builds", symptom: "has an unexpected number of builds", kind: "number" },
+    successCount: { label: "Successful", symptom: "had too few successful builds", kind: "number" },
+    failureCount: { label: "Failed", symptom: "had failed builds", kind: "number" },
+    unstableCount: { label: "Unstable", symptom: "had unstable builds", kind: "number" },
+    abortedCount: { label: "Aborted", symptom: "had aborted builds", kind: "number" },
+    successRate: { label: "Success rate", symptom: "had a low success rate", kind: "percent", unit: "%" },
+    avgDurationMs: { label: "Average duration", symptom: "builds too slowly", kind: "duration", unit: "ms" },
+    minDurationMs: { label: "Minimum duration", symptom: "had an unexpected shortest build", kind: "duration", unit: "ms" },
+    maxDurationMs: { label: "Maximum duration", symptom: "had a very long build", kind: "duration", unit: "ms" },
+    lastSuccessBuildNumber: { label: "Last successful build number", symptom: "has an unexpected last successful build", kind: "number" },
+    lastFailureBuildNumber: { label: "Last failed build number", symptom: "has an unexpected last failed build", kind: "number" },
+  },
+});
+
 /**
  * Collector for Jenkins build history.
  * Analyzes recent builds for trends and patterns.
@@ -189,17 +215,30 @@ export class BuildHistoryCollector implements CollectorStrategy<
   JenkinsTransportClient,
   BuildHistoryConfig,
   BuildHistoryResult,
-  BuildHistoryAggregatedResult
+  typeof buildHistoryAggregatedFields
 > {
   id = "build-history";
-  displayName = "Build History";
+  label = "Build history";
+  instanceNoun = { singular: "build history", plural: "build histories" };
   description = "Analyze recent build trends for a Jenkins job";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [jenkinsTransportPlugin];
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: BuildHistoryConfig | undefined;
+    result: BuildHistoryResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: config?.jobName });
+    return quoted ? `Builds of ${quoted}` : undefined;
+  }
 
   config = new Versioned({ version: 1, schema: buildHistoryConfigSchema });
   result = new Versioned({ version: 1, schema: buildHistoryResultSchema });
+  resultContract = buildHistoryResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: buildHistoryAggregatedFields,
@@ -347,19 +386,16 @@ export class BuildHistoryCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: BuildHistoryAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<BuildHistoryResult>,
+    { existing, run }: { existing: BuildHistoryAggregatedResult | undefined; run: HealthCheckRunForAggregation<BuildHistoryResult> },
   ): BuildHistoryAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgSuccessRate: mergeAverage(
-        existing?.avgSuccessRate,
-        metadata?.successRate,
+        { existing: existing?.avgSuccessRate, value: metadata?.successRate },
       ),
       avgBuildDuration: mergeAverage(
-        existing?.avgBuildDuration,
-        metadata?.avgDurationMs,
+        { existing: existing?.avgBuildDuration, value: metadata?.avgDurationMs },
       ),
     };
   }

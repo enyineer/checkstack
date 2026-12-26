@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/automation-common",
   "version": "0.12.1",
+  "description": "Contract of automations: the definition format, runs, triggers, actions and templates.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -14,11 +15,14 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/integration-common": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/template-engine": "workspace:*",
-    "@orpc/contract": "^1.15.7",
-    "zod": "^4.0.0",
-    "@checkstack/frontend-api": "workspace:*"
+    "@checkstack/tips-common": "workspace:*",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
@@ -32,6 +36,7 @@
     "test": "bun test"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

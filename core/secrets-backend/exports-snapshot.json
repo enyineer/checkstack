@@ -1,0 +1,38 @@
+{
+  "package": "@checkstack/secrets-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "ConfigSecretChannel": "interface",
+      "DestinationSecretConflicts": "interface",
+      "InternalSecretsService": "interface",
+      "MissingSecretIdError": "class",
+      "SECRET_LIST_PAGE_SIZE": "const",
+      "SecretAdminService": "interface",
+      "SecretBackendRegistry": "interface",
+      "SecretFieldVisit": "interface",
+      "SecretResolutionResult": "interface",
+      "SecretResolverService": "interface",
+      "SecretStore": "interface",
+      "aggregateSecretUsage": "function",
+      "collectScopeSecretValues": "function",
+      "createInternalSecretsService": "function",
+      "createMaskingContext": "function",
+      "createSecretAdminService": "function",
+      "createSecretBackendRegistry": "function",
+      "createSecretResolverService": "function",
+      "dedupeDestinationSecretConflicts": "function",
+      "default": "const",
+      "deleteScopeSecrets": "function",
+      "extractScopeSecrets": "function",
+      "inflateScopeSecrets": "function",
+      "listAllSecretMetadata": "function",
+      "pruneScopeSecrets": "function",
+      "redactSecretFields": "function",
+      "resolveSecretsBySchema": "function",
+      "scanDestinationSecretScope": "function",
+      "walkSecretFields": "function"
+    }
+  },
+  "patterns": []
+}

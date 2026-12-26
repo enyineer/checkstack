@@ -51,6 +51,17 @@ describe("assessSandboxHostReadiness", () => {
     expect(r.guidance).toContain("degrade");
   });
 
+  it("names bwrap's own message and the AppArmor setting when the mounts are denied", () => {
+    const error = "bwrap: Failed to make / slave: Permission denied";
+    const r = assessSandboxHostReadiness({
+      caps: { ...LINUX_READY, userNsCreatable: false, netNamespaces: false, isolationError: error },
+    });
+    expect(r.enforceable).toBe(false);
+    expect(r.reasons).toHaveLength(1);
+    expect(r.reasons[0]).toContain(error);
+    expect(r.reasons[0]).toContain("apparmor=unconfined");
+  });
+
   it("flags a missing wrapper and missing prlimit on Linux", () => {
     const r = assessSandboxHostReadiness({
       caps: { ...LINUX_READY, wrapper: null, rlimitNative: false },

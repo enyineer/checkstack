@@ -16,8 +16,7 @@ import { evaluateSizeCap } from "./size-cap";
 /**
  * Coordinates one `installNow`: installer election (advisory lock), resolve
  * + publish, size-cap enforcement, install-state persistence, and emitting
- * `script-packages.changed`. Refuses to run while a storage migration is in
- * flight.
+ * `script-packages.changed`.
  *
  * All collaborators are injected so the orchestration is unit-testable
  * without a DB, a registry, or a real blob store.
@@ -35,8 +34,6 @@ export interface InstallControllerDeps {
     ignoreScripts: boolean;
   }>;
   sizeCap(): Promise<SizeCapConfig>;
-  /** True while a storage migration is in flight (blocks installs). */
-  isMigrationInFlight(): Promise<boolean>;
   /** Emit `script-packages.changed { lockfileHash }` after a successful install. */
   emitChanged(input: { lockfileHash: string }): Promise<void>;
   /**
@@ -58,25 +55,17 @@ export interface InstallOutcome {
 
 /**
  * Run an install if eligible. Returns `{ started: false, reason }` when
- * refused (migration in flight, another installer holds the lock, or the
- * resolved size exceeds the block threshold). The advisory lock is always
- * released.
+ * refused (another installer holds the lock, or the resolved size exceeds the
+ * block threshold). The advisory lock is always released.
  */
 export async function runInstallNow(
   deps: InstallControllerDeps,
 ): Promise<InstallOutcome> {
-  if (await deps.isMigrationInFlight()) {
-    return {
-      started: false,
-      reason: "A storage migration is in progress; try again once it completes.",
-    };
-  }
-
   const lock = await deps.installerLock.tryInstallerLock();
   if (!lock) {
     return {
       started: false,
-      reason: "Another instance is currently installing.",
+      reason: "Another server is installing right now.",
     };
   }
 

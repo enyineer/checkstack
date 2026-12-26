@@ -6,7 +6,13 @@ import type {
   AcquiredTypeFile,
 } from "../CodeEditor";
 import type { TemplateCompletionProvider } from "../TemplateValueInput";
-import type { EditorType } from "@checkstack/common";
+import type {
+  EditorType,
+  FieldDurationHint,
+  FieldEnumLabel,
+  FieldResourceHint,
+  FormSection,
+} from "@checkstack/common";
 
 // Re-export types used by multi-type editor
 export type { EditorType } from "./utils";
@@ -17,7 +23,10 @@ import type {
   JsonSchemaPropertyCore,
   JsonSchemaBase,
 } from "@checkstack/common";
+import type { FieldIssue } from "@checkstack/frontend-api";
+import type { FieldHelpContent } from "../FieldHelp.logic";
 import type { FieldErrorMap } from "./validation.logic";
+import type { FieldProblem } from "./fieldMessages.logic";
 
 /**
  * JSON Schema property with DynamicForm-specific x-* extensions for config rendering.
@@ -26,6 +35,7 @@ import type { FieldErrorMap } from "./validation.logic";
 export interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> {
   // Config-specific x-* extensions
   "x-secret"?: boolean; // Field contains sensitive data
+  "x-suggest"?: "time-zone" | "language-tag"; // Free text with a searchable list of known values (IANA time zones, BCP 47 tags). Inferred from keys named timeZone/timezone/tz and locale/language.
   "x-color"?: boolean; // Field is a color picker
   "x-options-resolver"?: string; // Name of resolver function for dynamic options
   "x-options-style"?: "select" | "catalog"; // How resolved options render: a compact Select (default) or a browsable catalog modal showing each option's description
@@ -34,10 +44,37 @@ export interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaPro
   "x-searchable"?: boolean; // Shows search input for filtering dropdown options
   "x-editor-types"?: EditorType[]; // Available editor types for multi-type input
   "x-hidden-when"?: Record<string, string[]>; // Conditionally hide based on sibling field values
-  "x-duration"?: boolean; // Render a DurationInput (single-unit duration object)
+  "x-duration"?: boolean | FieldDurationHint; // Render a DurationInput (`true` = single-unit object; the hint names the storage unit, presets and bounds)
   "x-script-testable"?: boolean; // Field is an inline script that can be tested in-UI
   "x-secret-env"?: boolean; // Record field is a secret -> env mapping (SecretEnvEditor)
+  "x-help"?: FieldHelpContent; // Rich help (summary, details, example, docsPath) shown behind an "i" button next to the label
   "x-templatable"?: boolean; // String value is rendered through the template engine at run time
+  // Field system hints (`field.*` / `defineForm` in @checkstack/common).
+  "x-section"?: string; // Section id the field belongs to
+  "x-advanced"?: boolean; // Under the section's "More options"
+  "x-order"?: number; // Position within the section
+  "x-placeholder"?: string; // Example text in an empty input
+  "x-messages"?: { title?: string; description?: string; placeholder?: string; help?: string }; // Message keys of the translatable texts (a translation provider reads them)
+  "x-width"?: "sm" | "md" | "full";
+  "x-enum-labels"?: Record<string, FieldEnumLabel>; // Labels of enum values
+  "x-enum-style"?: "select" | "segmented" | "cards";
+  "x-unit"?: string; // Unit shown next to a number
+  "x-multiline"?: boolean; // Multi-line text
+  "x-secret-reference"?: boolean; // Secret may reference a stored secret
+  "x-key-value"?: { keyLabel?: string; valueLabel?: string }; // Key-value record editor
+  "x-resource"?: FieldResourceHint; // Resource picker (contributed renderer)
+  "x-field-kind"?: string; // Plugin-defined field kind
+  "x-field-options"?: Record<string, unknown>; // Options of a plugin-defined kind
+  "x-sections"?: FormSection[]; // Sections, on the root
+  examples?: unknown[]; // JSON Schema examples (shown as an example)
+  minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
+  minItems?: number;
+  maxItems?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
 }
 
 /**
@@ -88,27 +125,100 @@ export interface ResolverOption {
   description?: string;
 }
 
-/** Function that resolves dynamic options, receives form values as context */
+/**
+ * What a picker asks of a resolver beyond the form values: the text the user
+ * typed (`query`), the page to fetch (`cursor`), the page size (`limit`), and
+ * an `AbortSignal` that fires when the answer is no longer needed. A resolver
+ * over a small fixed set may ignore all of it.
+ */
+export interface OptionsRequest {
+  query?: string;
+  cursor?: string;
+  limit?: number;
+  signal?: AbortSignal;
+}
+
+/** One page of resolved options. */
+export interface OptionsResult {
+  items: ResolverOption[];
+  /** More options exist: request them with this as `cursor`. */
+  nextCursor?: string;
+  /** Cut at `limit` by a resolver that only filters by `query` (see `OptionsPage.truncated`). */
+  truncated?: boolean;
+}
+
+/**
+ * Function that resolves dynamic options, receives form values as context.
+ * Returns the options (a plain array when the set is small and complete) or a
+ * page of them.
+ */
 export type OptionsResolver = (
   formValues: Record<string, unknown>,
-) => Promise<ResolverOption[]>;
+  request?: OptionsRequest,
+) => Promise<ResolverOption[] | OptionsResult>;
 
 /**
  * JSON Schema for config forms with DynamicForm-specific extensions.
  */
-export type JsonSchema = JsonSchemaBase<JsonSchemaProperty>;
+export type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & {
+  /** Sections of the form (`defineForm`), in order. */
+  "x-sections"?: FormSection[];
+};
 
 /**
- * Default starter templates per editor language. Used to populate empty
- * multi-type editor fields so users see a working example instead of a
- * blank canvas. Keyed by `EditorType` (e.g. "typescript", "shell").
+ * One named starter for a script editor language (e.g. "Return success",
+ * "Fetch a URL and check JSON"). The first choice of a language seeds an
+ * empty field; the rest are offered in the field's "Start from" menu while
+ * the script is empty or still an unchanged starter.
  */
-export type EditorStarterTemplates = Partial<Record<EditorType, string>>;
+export interface StarterTemplateChoice {
+  /** Stable id (unique within the language). */
+  id: string;
+  /** Sentence-case label shown in the menu. */
+  label: string;
+  /** Optional one-line hint. */
+  description?: string;
+  /** The script source the choice installs. */
+  content: string;
+}
+
+/**
+ * Starter templates per editor language. Used to populate empty
+ * multi-type editor fields so users see a working example instead of a
+ * blank canvas. Keyed by `EditorType` (e.g. "typescript", "shell"). A value
+ * is either one starter string, or a list of named choices (the first one
+ * seeds the empty field, all of them show in a "Start from" menu).
+ */
+export type EditorStarterTemplates = Partial<
+  Record<EditorType, string | ReadonlyArray<StarterTemplateChoice>>
+>;
 
 export interface DynamicFormProps {
   schema: JsonSchema;
   value: Record<string, unknown>;
-  onChange: (value: Record<string, unknown>) => void;
+  /** Called when the person changes a field. Never called by the form itself. */
+  onValueChange: (value: Record<string, unknown>) => void;
+  /**
+   * Called when the form opens on a value that lacks something the schema
+   * knows: a default (a field a newer version added) or a fixed key. It gets a
+   * function that fills them in. Apply it to your form value AND to the value
+   * you compare it with, so opening a record is not a change:
+   *
+   * - `useEditorForm`: `(fill) => editor.fillDefaults((form) => ({ ...form, config: fill(form.config) }))`
+   * - a plain `useState`: pass its setter, and the setter of the saved copy too.
+   *
+   * Nothing is saved by this; the filled values are stored with the next save
+   * the person makes.
+   */
+  onDefaultsFilled: (
+    fill: (value: Record<string, unknown>) => Record<string, unknown>,
+  ) => void;
+  /**
+   * Called with every problem the form has right now, in the order of its
+   * fields, whether it is shown or not. `fieldId` is the DOM id to jump to, so
+   * a save bar can name the first problem and lead there.
+   */
+  onProblemsChange?: (problems: readonly FieldProblem[]) => void;
   /**
    * Optional callback when form validity changes.
    * Reports true if all required fields are filled.
@@ -224,13 +334,12 @@ export interface DynamicFormProps {
    */
   templatePreviewContext?: TemplatePreviewContext;
   /**
-   * Opt-in. When `true`, the form shows inline per-field validation messages
-   * (for empty required fields) REACTIVELY once a field has been touched and
-   * blurred, so the user can see WHY the submit button is disabled without
-   * the form nagging while they are still typing. Defaults to `false`, so
-   * every existing consumer is visually unchanged unless it opts in.
+   * Show the message of EVERY field that still needs something, touched or
+   * not. Set it once a save was tried and failed. Before that the form only
+   * shows a problem of a field the person has changed or left, so nothing is
+   * red on a form that was just opened.
    */
-  showInlineErrors?: boolean;
+  revealAllErrors?: boolean;
   /**
    * Optional externally-supplied per-field error messages, keyed by field
    * path (dot-joined for nested object fields, e.g. `spendCap.tokenBudget`).
@@ -240,24 +349,54 @@ export interface DynamicFormProps {
    */
   fieldErrors?: FieldErrorMap;
   /**
-   * Optional list of `x-secret` field keys whose value is already stored
-   * server-side (EDIT mode). A blank input on such a field means "keep the
+   * The secrets whose value is already stored server-side (EDIT mode), as the
+   * dotted paths a read returns (`password`, `auth.password`,
+   * `webhooks.1.token`), describing the value the form was loaded with. A blank input on such a field means "keep the
    * existing secret" and is therefore VALID, not missing-required - the
    * redacted preview never returns the value, so the input is expected to be
    * empty. CREATE mode omits this (or passes `[]`) so blank required secrets
    * stay invalid. Drives both the validity boolean and the inline errors.
    */
   keepExistingSecretFields?: string[];
+  /** Prefix of field DOM ids. Set it when a page shows several forms. */
+  idPrefix?: string;
+  /**
+   * Render only one part of the form: `essential` (required fields without
+   * a default) or `rest` (everything else, flat). A page that splits a form
+   * renders it twice with the same value and `onChange`; validity
+   * (`onValidChange`) always covers the WHOLE schema, so wire it on one.
+   * Omit for the whole form.
+   */
+  part?: "essential" | "rest";
 }
 
 /** Props for the FormField component */
 export interface FormFieldProps {
   id: string;
+  /**
+   * Render a nested object WITHOUT its own card and heading: the caller (an
+   * array row) already frames it and names it.
+   */
+  bare?: boolean;
+  /**
+   * The property key of the field in its object (`retentionDays`). Lets the
+   * renderer read the unit a plain time-keyed number is stored in.
+   */
+  fieldKey?: string;
   label: string;
   propSchema: JsonSchemaProperty;
   value: unknown;
   isRequired?: boolean;
+  /** Says "Optional" after the label (see `isMarkedOptional`). */
+  isOptional?: boolean;
   formValues: Record<string, unknown>;
+  /**
+   * Replace several top-level fields of the form at once (forwarded to a
+   * contributed renderer as `onFormChange`). Absent when the form cannot.
+   */
+  onFormChange?: (args: { patch: Readonly<Record<string, unknown>> }) => void;
+  /** Forwarded to a contributed renderer as `reportIssues`. Absent when the form cannot take reports. */
+  onReportIssues?: (issues: readonly FieldIssue[]) => void;
   optionsResolvers?: Record<string, OptionsResolver>;
   /**
    * Fingerprint of external (non-form) state resolvers depend on; forwarded to
@@ -292,29 +431,21 @@ export interface FormFieldProps {
    */
   siblingSecretEnv?: Record<string, string>;
   /**
-   * Whether this field currently has an inline validation error. When true the
-   * top-level Label/Input render their invalid affordance (`aria-invalid` +
-   * destructive styling). Additive; defaults to no error.
+   * The messages the form shows right now, by path (`steps.2.url`). Each
+   * field draws the one of its own `path` under itself. A contributed
+   * renderer receives the entries under this field as `issues` with paths
+   * relative to the field.
    */
-  invalid?: boolean;
+  fieldErrors?: Readonly<Record<string, string>>;
+  /** Dotted path of this field from the form root (`auth.password`, `hooks.0.token`). */
+  path: string;
   /**
-   * DOM id of the inline error node (rendered by the parent form), wired to the
-   * field control's `aria-describedby` so assistive tech links field -> error.
+   * EDIT mode: the paths of the secrets that have a value stored server-side
+   * (their redacted preview arrives blank). A secret input at one of them says
+   * so, and offers "Clear" when it is optional, which emits
+   * {@link SECRET_CLEAR_SENTINEL} so the backend removes the stored value.
    */
-  errorId?: string;
-  /**
-   * EDIT mode: this `x-secret` field already has a value stored server-side
-   * (its redacted preview arrives blank). When true, the secret input shows a
-   * "keep existing" affordance so the empty field reads as intentional rather
-   * than lost. Defaults to false (create mode / non-secret fields).
-   */
-  storedSecret?: boolean;
-  /**
-   * When true (an OPTIONAL stored secret), the secret input offers a "Clear"
-   * affordance that emits {@link SECRET_CLEAR_SENTINEL} so the backend removes
-   * the stored value instead of keeping it. Defaults to false.
-   */
-  clearableSecret?: boolean;
+  storedSecretPaths?: ReadonlySet<string>;
   /** Callback when value changes. Omit val to clear the field. */
   onChange: (val?: unknown) => void;
 }
@@ -323,10 +454,15 @@ export interface FormFieldProps {
 /** Props for the DynamicOptionsField component */
 export interface DynamicOptionsFieldProps {
   id: string;
+  /** Names the control; the label itself is drawn by the row around it. */
   label: string;
+  /** Shown in the catalog dialog. */
   description?: string;
   value: unknown;
   isRequired?: boolean;
+  /** The field shows a problem, and the id of its message. */
+  invalid?: boolean;
+  errorId?: string;
   resolverName: string;
   dependsOn?: string[];
   searchable?: boolean;
@@ -353,15 +489,21 @@ export interface DynamicOptionsFieldProps {
   resolversDependencyKey?: string;
   /** Callback when value changes. Omit val to clear the field. */
   onChange: (val?: unknown) => void;
-  /** Skip the label/description header (a wrapper renders it). */
-  hideHeader?: boolean;
-  /** Called after each options fetch with the result (or the error). */
-  onOptionsLoaded?: (result: { options: ResolverOption[]; error?: string }) => void;
+  /** Called after each options fetch with the result (or the failure). */
+  onOptionsLoaded?: (result: { options: ResolverOption[]; failure?: OptionsFailure }) => void;
+}
+
+/** Options that could not be loaded, and how to ask again. */
+export interface OptionsFailure {
+  error: unknown;
+  retry: () => void;
 }
 
 /** Props for the JsonField component */
 export interface JsonFieldProps {
   id: string;
+  /** The field's label; names the entries in a problem ("Header 2"). */
+  label: string;
   value: Record<string, unknown>;
   propSchema: JsonSchemaProperty;
   onChange: (val: Record<string, unknown>) => void;

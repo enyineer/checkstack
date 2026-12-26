@@ -1,12 +1,13 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import type { TypedQueryEditorProps } from "@checkstack/dashboards-common";
 import {
-  Label,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import { SloApi } from "../api";
 import {
@@ -14,7 +15,7 @@ import {
   SloQueryModeSchema,
   objectiveLabel,
   type SloObjectivesQuery,
-} from "./sloObjectives.logic";
+} from "@checkstack/slo-common";
 
 // Radix Select disallows "" as an item value.
 const ALL_OBJECTIVES = "__all__";
@@ -26,15 +27,18 @@ export function SloObjectivesQueryEditor({
   onChange,
 }: TypedQueryEditorProps<SloObjectivesQuery>) {
   const client = usePluginClient(SloApi);
-  const { data: items = [] } = client.getObjectivesForSystem.useQuery(
-    { systemId },
-    { enabled: systemId !== "" },
-  );
+  // Picker options: without ready data the picker offers "All SLOs".
+  const items =
+    readyData(
+      client.getObjectivesForSystem.useGatedQuery(
+        { systemId },
+        { enabled: systemId !== "" },
+      ),
+    ) ?? [];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="grid gap-1.5">
-        <Label>Show</Label>
+    <FormGrid>
+      <FormRow label="Show">
         <Select
           value={query.mode}
           onValueChange={(value) => {
@@ -53,10 +57,8 @@ export function SloObjectivesQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="grid gap-1.5">
-        <Label>Objective</Label>
+      </FormRow>
+      <FormRow label="SLO">
         <Select
           value={query.objectiveId === "" ? ALL_OBJECTIVES : query.objectiveId}
           onValueChange={(value) =>
@@ -67,18 +69,18 @@ export function SloObjectivesQueryEditor({
           }
         >
           <SelectTrigger>
-            <SelectValue placeholder="Select an objective" />
+            <SelectValue placeholder="Choose an SLO" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_OBJECTIVES}>All objectives</SelectItem>
+            <SelectItem value={ALL_OBJECTIVES}>All SLOs</SelectItem>
             {items.map((item) => (
               <SelectItem key={item.objective.id} value={item.objective.id}>
-                {objectiveLabel(item.objective)}
+                {objectiveLabel(item)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-      </div>
-    </div>
+      </FormRow>
+    </FormGrid>
   );
 }

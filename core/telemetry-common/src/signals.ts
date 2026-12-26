@@ -8,13 +8,13 @@ import { pluginMetadata } from "./plugin-metadata";
  * tab) auto-invalidate the `[[telemetry]]` query cache; the `resourceKey`
  * scopes invalidation to the changed instance so unrelated editors don't
  * refetch. List queries opt back into whole-plugin refresh with
- * `meta: { signalScope: "plugin" }`.
+ * `signalScope: "plugin"`.
  */
 export const TELEMETRY_SOURCE_CHANGED = createSignal({
-  pluginMetadata,
-  event: "source_changed",
+  plugin: pluginMetadata,
+  id: "source_changed",
   payloadSchema: z.object({
     sourceId: z.string(),
   }),
-  resourceKey: (payload) => payload.sourceId,
+  scope: { resourceKey: (payload) => payload.sourceId },
 });

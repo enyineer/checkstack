@@ -1,6 +1,7 @@
 import { useState, useCallback, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, ChevronDown, ChevronUp } from "lucide-react";
+import { tourAnchor } from "@checkstack/tips-frontend";
 import {
   Badge,
   Popover,
@@ -12,22 +13,31 @@ import {
   SheetHeader,
   SheetTitle,
   Button,
+  Chip,
   stripMarkdown,
   useToast,
+  withToast,
   useIsMobile,
   usePerformance,
   cn,
+  StatusGlyph,
+  QueryErrorState,
+  Spinner,
+  standaloneLinkClass,
+  SectionCardAction,
 } from "@checkstack/ui";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import {
   NotificationApi,
   notificationRoutes,
+  type NotificationThread,
 } from "@checkstack/notification-common";
 import { NotificationSubjects } from "./NotificationSubjects";
-import { groupByCollapseKey, type CollapsedNotification } from "./collapse";
+import { NotificationTimes } from "./NotificationTimes";
 import { CollapsedGroupTimeline } from "./CollapsedGroupTimeline";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { isThreadCollapsed, timelineTruncationNote } from "./threads.logic";
+import { presentImportance } from "./notificationDisplay.logic";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 
 export const NotificationBell = () => {
@@ -57,14 +67,15 @@ export const NotificationBell = () => {
 
   // Realtime updates arrive via SignalAutoInvalidator on `[["notification"]]`,
   // so both queries stay fresh without per-component signal handlers.
-  const { data: unreadData, isLoading: unreadLoading } =
-    notificationClient.getUnreadCount.useQuery(undefined, {
-      enabled: !!session,
-      staleTime: 30_000,
-    });
+  const unreadRead = notificationClient.getUnreadCount.useGatedQuery(undefined, {
+    enabled: !!session,
+    staleTime: 30_000,
+  });
 
-  const { data: notificationsData, isLoading: notificationsLoading } =
-    notificationClient.getNotifications.useQuery(
+  const threadsRead =
+    notificationClient.getNotificationThreads.useGatedQuery(
+      // Threads, not raw rows: five related updates are ONE card, so the
+      // badge (counted per thread) and this list always agree.
       { limit: 5, offset: 0, unreadOnly: true },
       {
         enabled: !!session && isOpen,
@@ -74,37 +85,57 @@ export const NotificationBell = () => {
 
   const markAsReadMutation = notificationClient.markAsRead.useMutation();
 
-  const unreadCount = unreadData?.count ?? 0;
-  const recentNotifications = notificationsData?.items ?? [];
+  // A failed count shows the bell without a badge, never "0 unread".
+  const unreadCount = unreadRead.state === "ready" ? unreadRead.data.count : 0;
+  const unreadUnknown = unreadRead.state === "error";
 
   const handleMarkAllAsRead = async () => {
-    try {
-      await markAsReadMutation.mutateAsync({});
-    } catch {
-      toast.error("Failed to mark all as read");
-    }
+    await withToast(toast, markAsReadMutation.mutateAsync({}), {
+      fail: "Could not mark all as read",
+    });
   };
 
   const handleClose = useCallback(() => {
     setIsOpen(false);
   }, []);
 
-  if (isAuthLoading || !session) {
+  // No bell for a caller who may not read their notifications.
+  if (isAuthLoading || !session || unreadRead.state === "denied") {
     return;
   }
 
-  const loading = unreadLoading || notificationsLoading;
-
-  if (loading) {
+  // Only the badge query gates the trigger. Gating on the list query too would
+  // swap the trigger for a bare button the moment the popover opens (the list
+  // query only starts then), unmounting the popover that was just opened.
+  if (unreadRead.state === "loading" || unreadRead.state === "idle") {
     return (
-      <Button variant="ghost" size="icon" className="relative" disabled>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="relative"
+        aria-label="Notifications"
+        {...tourAnchor("notification.bell")}
+        disabled
+      >
         <Bell className="h-5 w-5" />
       </Button>
     );
   }
 
   const trigger = (
-    <Button variant="ghost" size="icon" className="relative group">
+    <Button
+      variant="ghost"
+      size="icon"
+      className="relative group"
+      {...tourAnchor("notification.bell")}
+      aria-label={
+        unreadUnknown
+          ? "Notifications, unread count unavailable"
+          : unreadCount > 0
+            ? `Notifications, ${unreadCount} unread`
+            : "Notifications"
+      }
+    >
       <Bell
         className={cn(
           "h-5 w-5",
@@ -113,9 +144,6 @@ export const NotificationBell = () => {
       />
       {unreadCount > 0 && (
         <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center">
-          {!isLowPower && (
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-75" />
-          )}
           <Badge
             variant="destructive"
             className="relative h-5 min-w-[20px] flex items-center justify-center p-0 text-xs font-bold"
@@ -142,105 +170,116 @@ export const NotificationBell = () => {
       </Button>
     ) : undefined;
 
-  const renderItem = (group: CollapsedNotification): ReactNode => {
+  const renderItem = (group: NotificationThread): ReactNode => {
     const notification = group.representative;
+    const collapsed = isThreadCollapsed({ thread: group });
     const isExpanded = expandedGroups.has(group.key);
+    const importance = presentImportance({
+      importance: notification.importance,
+    });
     return (
       <div
         key={group.key}
-        className={`flex flex-col items-start gap-1 px-3 py-2 hover:bg-accent transition-colors ${
-          notification.importance === "critical"
-            ? "border-l-2 border-l-destructive"
-            : notification.importance === "warning"
-              ? "border-l-2 border-l-warning"
-              : ""
-        }`}
+        className={cn(
+          "flex flex-col items-start gap-1 px-3 py-2 hover:bg-hover",
+          !isLowPower && "transition-colors",
+        )}
       >
         <div className="flex items-center gap-2 w-full">
-          <div
-            className={`font-medium text-sm flex-1 truncate ${
-              notification.importance === "critical"
-                ? "text-destructive"
-                : notification.importance === "warning"
-                  ? "text-warning"
-                  : "text-foreground"
-            }`}
-          >
+          {importance.status !== "neutral" && (
+            <StatusGlyph
+              status={importance.status}
+              size={8}
+              label={importance.label}
+            />
+          )}
+          <div className="font-medium text-sm flex-1 truncate text-foreground">
             {notification.title}
           </div>
-          {group.collapsed && (
-            <button
-              type="button"
-              className="inline-flex items-center gap-0.5 shrink-0"
-              onClick={(e: React.MouseEvent) => {
-                e.stopPropagation();
-                toggleExpanded(group.key);
-              }}
-              aria-label={
-                isExpanded
-                  ? "Collapse update history"
-                  : "Show update history"
-              }
-            >
-              <Badge
-                variant="secondary"
-                className="text-[10px] h-5 cursor-pointer hover:bg-accent"
-              >
-                +{group.count - 1} updates
-                {isExpanded ? (
-                  <ChevronUp className="ml-0.5 h-3 w-3" />
-                ) : (
-                  <ChevronDown className="ml-0.5 h-3 w-3" />
-                )}
-              </Badge>
-            </button>
-          )}
         </div>
+        <NotificationTimes details={notification.details} className="text-xs" />
         <div className="text-xs text-muted-foreground line-clamp-2">
           {stripMarkdown(notification.body)}
         </div>
         {notification.subjects && notification.subjects.length > 0 && (
           <NotificationSubjects subjects={notification.subjects} />
         )}
-        {notification.action && (
-          <div className="flex gap-2 mt-1">
-            <Link
-              to={notification.action.url}
-              className="text-xs text-primary hover:underline"
-              onClick={(e: React.MouseEvent) => {
-                e.stopPropagation();
-              }}
-            >
-              {notification.action.label}
-            </Link>
+        {(notification.action || collapsed) && (
+          // The "+N updates" chip sits on this meta line, so it never cuts the title.
+          <div className="mt-1 flex items-center gap-2">
+            {notification.action && (
+              <Link
+                to={notification.action.url}
+                className={cn(standaloneLinkClass, "text-xs")}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                }}
+              >
+                {notification.action.label}
+              </Link>
+            )}
+            {collapsed && (
+              <Chip
+                className="shrink-0"
+                onClick={() => toggleExpanded(group.key)}
+                aria-expanded={isExpanded}
+                aria-controls={`bell-thread-history-${group.key}`}
+                trailingIcon={isExpanded ? <ChevronUp /> : <ChevronDown />}
+              >
+                {`+${countLabel({ count: group.count - 1, singular: "update" })}`}
+              </Chip>
+            )}
           </div>
         )}
-        {group.collapsed && isExpanded && (
-          <CollapsedGroupTimeline notifications={group.notifications} />
+        {collapsed && isExpanded && (
+          <CollapsedGroupTimeline
+            id={`bell-thread-history-${group.key}`}
+            notifications={group.notifications}
+            truncationNote={timelineTruncationNote({ thread: group })}
+          />
         )}
       </div>
     );
   };
 
-  const collapsedGroups = groupByCollapseKey(recentNotifications);
-
   const list =
-    collapsedGroups.length === 0 ? (
+    threadsRead.state === "error" ? (
+      <div className="p-3">
+        <QueryErrorState
+          error={threadsRead.error}
+          resource="notifications"
+          onRetry={() => void threadsRead.refetch()}
+        />
+      </div>
+    ) : threadsRead.state === "denied" ? null : threadsRead.state === "loading" ||
+      threadsRead.state === "idle" ? (
+      <div className="flex justify-center px-3 py-6">
+        <Spinner label="Loading notifications..." />
+      </div>
+    ) : threadsRead.data.items.length === 0 ? (
       <div className="px-3 py-6 text-center text-sm text-muted-foreground">
         No unread notifications
       </div>
     ) : (
-      <>{collapsedGroups.map((g) => renderItem(g))}</>
+      <>
+        {threadsRead.data.items.map((g) => renderItem(g))}
+        {threadsRead.data.total > threadsRead.data.items.length && (
+          <div className="px-3 py-2 text-center text-xs text-muted-foreground">
+            {threadsRead.data.total - threadsRead.data.items.length} more unread
+          </div>
+        )}
+      </>
     );
 
   const footer = (
-    <Link
-      to={resolveRoute(notificationRoutes.routes.home)}
-      className="block w-full text-center text-sm text-primary hover:bg-accent transition-colors px-3 py-2"
-      onClick={handleClose}
-    >
-      View all notifications
-    </Link>
+    <div className="flex justify-center px-3 py-2">
+      <SectionCardAction
+        to={resolveRoute(notificationRoutes.routes.home)}
+        onClick={handleClose}
+      >
+        View all notifications
+      </SectionCardAction>
+    </div>
   );
 
   if (isMobile) {

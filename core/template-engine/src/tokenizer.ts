@@ -55,6 +55,8 @@ export interface Token {
  */
 export class Tokenizer {
   private pos = 0;
+  /** True right after a `|` token (the next identifier is a filter name). */
+  private afterPipe = false;
   private line = 1;
   private column = 1;
   private mode: "literal" | "expression" = "literal";
@@ -132,6 +134,10 @@ export class Tokenizer {
       });
     }
     const start = this.position();
+    // A filter name right after `|` may carry hyphens (`my-plugin.age`): the
+    // qualified id of a plugin-contributed filter starts with a plugin id.
+    const filterNameStart = this.afterPipe;
+    this.afterPipe = false;
 
     // Closing braces }}
     if (this.peek() === "}" && this.peekAt(1) === "}") {
@@ -159,11 +165,13 @@ export class Tokenizer {
 
     // Identifier / keyword
     if (this.isIdentStart(c)) {
-      return this.readIdentifier(start);
+      return this.readIdentifier(start, filterNameStart);
     }
 
     // Operators & punctuation
-    return this.readOperator(start);
+    const operator = this.readOperator(start);
+    this.afterPipe = operator.kind === "PIPE";
+    return operator;
   }
 
   private readNumber(start: SourcePosition): Token {
@@ -224,10 +232,17 @@ export class Tokenizer {
     };
   }
 
-  private readIdentifier(start: SourcePosition): Token {
+  private readIdentifier(start: SourcePosition, allowHyphen = false): Token {
     let value = "";
-    while (this.pos < this.source.length && this.isIdentCont(this.peek())) {
-      value += this.peek();
+    while (this.pos < this.source.length) {
+      const c = this.peek();
+      // Only a filter name (right after `|`) may contain hyphens, so a plugin id
+      // (`integration-jira`) can qualify it (`integration-jira.age`). Member
+      // access to a hyphenated key still needs brackets.
+      const hyphenInside =
+        allowHyphen && c === "-" && /[A-Za-z_]/.test(this.peekAt(1) ?? "");
+      if (!this.isIdentCont(c) && !hyphenInside) break;
+      value += c;
       this.advance();
     }
     const range = { start, end: this.position() };

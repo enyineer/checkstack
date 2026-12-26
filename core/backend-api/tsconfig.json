@@ -11,9 +11,6 @@
       "path": "../common"
     },
     {
-      "path": "../healthcheck-common"
-    },
-    {
       "path": "../queue-api"
     },
     {

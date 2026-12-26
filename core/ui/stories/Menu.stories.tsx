@@ -4,10 +4,12 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  MenuList,
 } from "../src/components/Menu";
 
 const meta: Meta = {
   title: "Components/Overlays/Menu (Dropdown items)",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -15,7 +17,10 @@ type Story = StoryObj;
 
 export const Items: Story = {
   render: () => (
-    <div className="w-64 rounded-md border border-border bg-popover p-1 shadow-md">
+    <MenuList
+      ariaLabel="Account menu"
+      className="w-64 rounded-md border border-border bg-popover p-1 shadow-md"
+    >
       <DropdownMenuLabel>Account</DropdownMenuLabel>
       <DropdownMenuItem icon={<User className="h-4 w-4" />}>
         Profile
@@ -30,6 +35,27 @@ export const Items: Story = {
       <DropdownMenuItem icon={<LogOut className="h-4 w-4" />}>
         Sign out
       </DropdownMenuItem>
-    </div>
+    </MenuList>
+  ),
+};
+
+/** Disabled with a reason, destructive tone, dense rows and a selected (checked) choice. */
+export const States: Story = {
+  render: () => (
+    <MenuList
+      ariaLabel="Row actions"
+      className="w-64 rounded-md border border-border bg-popover p-1 shadow-md"
+    >
+      <DropdownMenuItem selected>Last 24 hours</DropdownMenuItem>
+      <DropdownMenuItem selected={false}>Last 7 days</DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem dense>Rename</DropdownMenuItem>
+      <DropdownMenuItem dense disabled disabledReason="You cannot edit this system">
+        Edit
+      </DropdownMenuItem>
+      <DropdownMenuItem dense tone="danger">
+        Delete
+      </DropdownMenuItem>
+    </MenuList>
   ),
 };

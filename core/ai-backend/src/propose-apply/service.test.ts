@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
+import { field } from "@checkstack/common";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createAiToolRegistry } from "../tool-registry";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAiToolResolver } from "../resolver";
 import {
   createProposeApplyService,
@@ -11,6 +12,7 @@ import {
 import { generateProposalNonce } from "./token";
 import type { AiToolCallStore } from "./store";
 import type { AiToolCallRow } from "../schema";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * In-memory `AiToolCallStore` that faithfully mimics the atomic single-use
@@ -135,7 +137,8 @@ function mutatingTool(
 ): RegisteredAiTool<{ value: string }, { created: string }> {
   let executed = 0;
   const tool: RegisteredAiTool<{ value: string }, { created: string }> = {
-    name: "demo_mutate",
+    id: "demo_mutate",
+    label: "Test tool",
     description: "demo mutating tool",
     effect: "mutate",
     input: ManageInput,
@@ -167,11 +170,11 @@ const notAllowed: AuthUser = {
 
 // The demo tool's dryRun/execute ignore the RPC client, so a never-called stub
 // satisfies the user-scoped `rpcClient` arg threaded through propose/apply.
-const rpcClient = {
+const rpcClient = stubRpcClient({
   forPlugin: () => {
     throw new Error("demo tool must not call the RPC client");
   },
-} as unknown as RpcClient;
+});
 
 function setup(tool: RegisteredAiTool, clock = () => new Date()) {
   const registry = createAiToolRegistry();
@@ -213,6 +216,30 @@ describe("propose/apply lifecycle (matrix #11)", () => {
     await expect(
       service.apply({ principal: allowed, token: proposal.token }),
     ).rejects.toMatchObject({ code: "consumed" });
+  });
+
+  test("an update is described in plain words, not in field paths", async () => {
+    const { service } = setup(
+      mutatingTool({
+        input: z.object({
+          body: z.object({ runEvery: field.duration({ label: "Runs every", storedAs: "s" }) }),
+        }),
+        dryRun: async ({ input }) => ({
+          summary: "Update it",
+          payload: input,
+          diff: [{ path: "runEvery", before: 60, after: 120 }],
+        }),
+      }),
+    );
+    const proposal = await service.propose({
+      principal: allowed,
+      toolName: "demo_mutate",
+      input: { body: { runEvery: 120 } },
+      transport: "chat",
+    });
+    expect(proposal.changes).toEqual([
+      { label: "Runs every", before: "1 minute", after: "2 minutes" },
+    ]);
   });
 
   test("an expired token is rejected", async () => {

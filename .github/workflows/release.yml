@@ -10,43 +10,56 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  packages: write
-  pull-requests: write
-  id-token: write
+# Nothing by default: every job names exactly the scopes it needs.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  # Quality checks (typecheck, lint, test) are enforced via pr-checks.yml
-  # and GitHub branch protection rules. They are not repeated here to avoid
-  # ~6 minutes of redundant CI time on every merge to main.
+  # Quality checks run in pr-checks.yml (its `Report` job is the one check to
+  # require on main). They are not repeated here to avoid redundant CI time on
+  # every merge.
 
-  release:
-    name: Release & Publish NPM
+  # Two jobs, so the Version Packages PR never waits for an approval:
+  #
+  # - `version` (no environment, no npm token) opens or updates the Version
+  #   Packages PR on every push to main while changesets are pending.
+  # - `release` runs in `npm-publish` (required reviewer, holds NPM_TOKEN) ONLY
+  #   when no changesets are pending and some package version is not on npm
+  #   yet, i.e. after the Version Packages PR is merged. The approval is asked
+  #   for exactly when there is something to publish.
+  version:
+    name: Version Packages pull request
     runs-on: ubuntu-latest
+    permissions:
+      # Push the Version Packages branch, open/edit its PR.
+      contents: write
+      pull-requests: write
     outputs:
-      published: ${{ steps.changesets.outputs.published }}
-      publishedPackages: ${{ steps.changesets.outputs.publishedPackages }}
-      releasePublished: ${{ steps.changesets.outputs.published }}
+      hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
+      unpublished: ${{ steps.unpublished.outputs.unpublished }}
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the Version Packages branch
         with:
           fetch-depth: 0
 
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
 
-      - name: Create Release Pull Request or Publish to npm
+      # Without a `publish` command the action only versions: with pending
+      # changesets it opens/updates the PR, without them it does nothing.
+      - name: Create or update the Version Packages pull request
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
           version: bun run version-packages
-          publish: bun run scripts/publish-packages.ts
-          createGithubReleases: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       # Best-effort: de-duplicate the Version Packages PR body.
       #
@@ -82,193 +95,167 @@ jobs:
 
           gh pr edit "${PR_NUMBER}" --body-file /tmp/pr-body.md
 
-
-  # Multi-arch build by DIGEST: each platform builds on its OWN NATIVE runner
-  # (amd64 on ubuntu-latest, arm64 on ubuntu-24.04-arm), then `docker-merge`
-  # assembles the manifest list. This replaces a single emulated build that ran
-  # BOTH platforms on one runner: arm64 under QEMU plus both heavy frontend
-  # builds contending for ~7GB RAM made the amd64 frontend build OOM-thrash and
-  # appear to hang. Native runners remove the emulation AND the contention.
-  docker:
-    name: Build ${{ matrix.image }} (${{ matrix.platform }})
-    needs: release
-    if: needs.release.outputs.releasePublished == 'true' || github.event_name == 'workflow_dispatch'
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # `pair` is the slash-free form of `platform`, used in cache scopes and
-        # artifact names (which cannot contain "/"). Kept as a static matrix
-        # field so no runtime env juggling is needed.
-        include:
-          - image: checkstack
-            dockerfile: Dockerfile
-            platform: linux/amd64
-            pair: linux-amd64
-            runner: ubuntu-latest
-          - image: checkstack
-            dockerfile: Dockerfile
-            platform: linux/arm64
-            pair: linux-arm64
-            runner: ubuntu-24.04-arm
-          - image: checkstack-satellite
-            dockerfile: Dockerfile.satellite
-            platform: linux/amd64
-            pair: linux-amd64
-            runner: ubuntu-latest
-          - image: checkstack-satellite
-            dockerfile: Dockerfile.satellite
-            platform: linux/arm64
-            pair: linux-arm64
-            runner: ubuntu-24.04-arm
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-        with:
-          # LFS pulled (cached) by the step below - the production image builds
-          # the Astro docs, which need the smudged LFS images.
-          lfs: false
-
-      - name: Cache & pull Git LFS
-        uses: ./.github/actions/lfs-cache
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push by digest
-        id: build
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ${{ matrix.dockerfile }}
-          platforms: ${{ matrix.platform }}
-          # Push by digest only; the merge job applies the version/latest tags
-          # to the assembled manifest. Cache is scoped per image AND platform so
-          # the two native builds never clobber each other's cache.
-          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
-          # Cache lives in the GHCR registry (a dedicated `buildcache-<platform>`
-          # tag per image+platform), NOT the GitHub Actions Cache. Rationale:
-          # `type=gha,mode=max` exported every intermediate layer of this
-          # multi-stage build for all 4 build variants on every release, churning
-          # ~5.6 GB of blobs. The Actions Cache has a hard 10 GB/repo cap, so those
-          # blobs evicted each other (and the useful tsgo cache) by LRU before they
-          # could ever be reused — paying the full export cost every run for a low
-          # hit rate. The registry cache has no such cap and survives between runs.
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:buildcache-${{ matrix.pair }}
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:buildcache-${{ matrix.pair }},mode=max
-
-      - name: Export digest
+      # Same decision the publish script makes (`--dry-run` compares every
+      # public package's version with npm), so the gated job only starts when
+      # it would publish something.
+      - name: Find package versions not yet on npm
+        id: unpublished
+        if: steps.changesets.outputs.hasChangesets == 'false'
         run: |
-          mkdir -p /tmp/digests
-          digest="${{ steps.build.outputs.digest }}"
-          touch "/tmp/digests/${digest#sha256:}"
+          set -euo pipefail
+          bun run scripts/publish-packages.ts --dry-run | tee /tmp/publish-dry-run.txt
+          count="$(sed -n 's/.*Would publish: \([0-9][0-9]*\).*/\1/p' /tmp/publish-dry-run.txt | tail -1)"
+          if [ -z "$count" ]; then
+            echo "::error::Could not read the 'Would publish' count from the dry run."
+            exit 1
+          fi
+          if [ "$count" -gt 0 ]; then unpublished=true; else unpublished=false; fi
+          echo "unpublished=$unpublished" >> "$GITHUB_OUTPUT"
 
-      - name: Upload digest
-        uses: actions/upload-artifact@v7
+  # Build and TEST every image of this exact commit BEFORE anything irreversible:
+  # `release` (npm publish, which also pushes the git tags changesets creates)
+  # needs this job, and the image tags below only retag the digests it tested.
+  # A broken image fails here, with nothing published. It runs whenever a
+  # release will happen, and on a manual dispatch (which re-tags the images of
+  # the current version without publishing npm).
+  preflight:
+    name: Preflight
+    needs: version
+    if: (needs.version.outputs.hasChangesets == 'false' && needs.version.outputs.unpublished == 'true') || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/release-preflight.yml
+    with:
+      ref: ${{ github.sha }}
+      write-cache: true
+
+  release:
+    name: Release & Publish NPM
+    needs: [version, preflight]
+    if: needs.version.outputs.hasChangesets == 'false' && needs.version.outputs.unpublished == 'true'
+    runs-on: ubuntu-latest
+    # NPM_TOKEN is an environment secret of `npm-publish`, which only `main` and
+    # `v*` tags may use and which needs a reviewer, so nothing else can read it.
+    environment: npm-publish
+    permissions:
+      contents: write
+      # npm provenance.
+      id-token: write
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+      publishedPackages: ${{ steps.changesets.outputs.publishedPackages }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the release tags
         with:
-          # `__` separates image from platform: image names contain hyphens
-          # ("checkstack" is a PREFIX of "checkstack-satellite"), so a hyphen
-          # boundary would let the merge job's `digests-checkstack-*` glob also
-          # match satellite digests. `__` never appears in an image name.
-          name: digests-${{ matrix.image }}__${{ matrix.pair }}
-          path: /tmp/digests/*
-          if-no-files-found: error
-          retention-days: 1
+          fetch-depth: 0
 
-  # Assemble the per-platform digests of each image into one multi-arch manifest
-  # list and apply the version + latest tags.
+      # No dependency cache in a publishing job: a cache entry written by a PR
+      # run must never be restored where the npm token lives.
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      - name: Publish to npm
+        id: changesets
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
+        with:
+          publish: bun run scripts/publish-packages.ts
+          createGithubReleases: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  # Tag the tested digests: the version and `latest`. Retags only; the images
+  # were built and tested by `preflight`, and this runs after the npm publish.
   docker-merge:
     name: Merge ${{ matrix.image }} manifest
-    needs: [release, docker]
-    if: needs.release.outputs.releasePublished == 'true' || github.event_name == 'workflow_dispatch'
+    needs: [release, preflight]
+    if: ${{ !cancelled() && !failure() && needs.preflight.result == 'success' && (needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
-        image: [checkstack, checkstack-satellite]
+        image: [checkstack, checkstack-satellite, checkstack-browser, checkstack-satellite-browser]
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-
-      - name: Download digests
-        uses: actions/download-artifact@v8
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          path: /tmp/digests
-          # `__` boundary so this does not also match the other image's digests
-          # (see the upload step's note: image names share a hyphen prefix).
-          pattern: digests-${{ matrix.image }}__*
-          merge-multiple: true
+          persist-credentials: false
+          sparse-checkout: |
+            core/release
+            .github/actions
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract version from package.json
+      - name: Read the release version
         id: version
-        run: |
-          VERSION=$(jq -r '.version' ./core/release/package.json)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(jq -r '.version' core/release/package.json)" >> "$GITHUB_OUTPUT"
 
-      - name: Create manifest list and push
-        working-directory: /tmp/digests
-        run: |
-          docker buildx imagetools create \
-            -t ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.version.outputs.version }} \
-            -t ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:latest \
-            $(printf 'ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}@sha256:%s ' *)
+      - name: Tag the tested image
+        uses: ./.github/actions/publish-image-tags
+        with:
+          image: ${{ matrix.image }}
+          tags: |
+            ${{ steps.version.outputs.version }}
+            latest
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Inspect image
-        run: |
-          docker buildx imagetools inspect \
-            ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.version.outputs.version }}
+  # The usage-report Worker ships with stable releases only (never with a
+  # release candidate). It runs next to the image build, so the Worker that
+  # accepts a new report schema is live before instances upgrade to it.
+  deploy-usage-ingest:
+    name: Deploy usage ingest
+    needs: [release]
+    if: needs.release.outputs.published == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-usage-ingest.yml
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   create-github-release:
     name: Create GitHub Release
     needs: [release, docker-merge]
-    if: needs.release.outputs.releasePublished == 'true' || github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && !failure() && (needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
+      # aggregate-changelog.ts only reads CHANGELOG files: no install needed.
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: ./.github/actions/bun-install
         with:
-          bun-version: latest
-
-      - name: Extract version from package.json
-        id: version
-        run: |
-          VERSION=$(jq -r '.version' ./core/release/package.json)
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          cache: "false"
+          install: "false"
 
       - name: Generate release notes
+        id: notes
+        env:
+          OWNER: ${{ github.repository_owner }}
         run: |
-          # Start with Docker and NPM info
-          cat > /tmp/changelog.md << EOF
+          VERSION=$(jq -r '.version' ./core/release/package.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          cat > /tmp/changelog.md <<EOF
           ## Docker Images
 
           \`\`\`bash
           # Core platform
-          docker pull ghcr.io/${{ github.repository_owner }}/checkstack:${{ steps.version.outputs.version }}
+          docker pull ghcr.io/${OWNER}/checkstack:${VERSION}
 
           # Satellite agent
-          docker pull ghcr.io/${{ github.repository_owner }}/checkstack-satellite:${{ steps.version.outputs.version }}
+          docker pull ghcr.io/${OWNER}/checkstack-satellite:${VERSION}
+          docker pull ghcr.io/${OWNER}/checkstack-browser:${VERSION}
+          docker pull ghcr.io/${OWNER}/checkstack-satellite-browser:${VERSION}
           \`\`\`
 
           ## NPM Packages
@@ -278,17 +265,14 @@ jobs:
           > ⚠️ **Note**: NPM packages require [Bun](https://bun.sh) runtime (not compatible with Node.js).
 
           EOF
-
-          # Generate aggregated changelog from all packages
           echo "" >> /tmp/changelog.md
           bun run scripts/aggregate-changelog.ts >> /tmp/changelog.md
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: Checkstack v${{ steps.version.outputs.version }}
+          tag_name: v${{ steps.notes.outputs.version }}
+          name: Checkstack v${{ steps.notes.outputs.version }}
           body_path: /tmp/changelog.md
           generate_release_notes: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}

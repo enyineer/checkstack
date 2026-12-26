@@ -2,7 +2,7 @@
  * Generalized config-secret channel for telemetry source instances.
  *
  * A source type's config schema may mark fields `x-secret` (via
- * `configString({ "x-secret": true })` / `configSecret`). Those fields NEVER
+ * `secret()`). Those fields NEVER
  * hold plaintext in the persisted `config` jsonb: they hold the marker
  * `__tlsecret__:<sourceId>:<field>`, and the plaintext lives encrypted at rest
  * in the platform's `InternalSecretsService` (the same AES-GCM store the
@@ -11,7 +11,7 @@
  *
  * V1 CONSTRAINT: secret fields must be TOP-LEVEL string fields of the config
  * object. The marker is a plain string, so a `z.string()` (or `configString` /
- * `configSecret`) field parses it back; an x-secret field MUST NOT carry a
+ * `secret()`) field parses it back; an x-secret field MUST NOT carry a
  * refinement that rejects the marker string (see the extension-point docs).
  * Nested / array / record secret fields are out of scope for this version.
  *
@@ -20,11 +20,18 @@
  */
 
 import { z } from "zod";
-import { getConfigMeta } from "@checkstack/backend-api";
-import { isSecretClearSentinel } from "@checkstack/common";
+import {
+  isSecretClearSentinel,
+  schemaAlternatives,
+  secretSchemaPaths,
+  topLevelSecretFields,
+  isSecretSchema,
+  secret,
+} from "@checkstack/common";
 import {
   configSecretMarker,
   isConfigSecretMarker,
+  isSecretReference,
   readConfigSecretMarkerId,
 } from "@checkstack/secrets-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
@@ -137,43 +144,13 @@ export function isSecretMarkerFor({
 }
 
 /**
- * The TOP-LEVEL config keys a source type marks `x-secret`. Unwraps the schema
- * (optional/default/nullable) to reach the object shape; returns `[]` when the
- * config is not a plain object (no secret extraction for such a type).
+ * The TOP-LEVEL config keys a source type marks `x-secret`. A nested one is
+ * refused when the type registers (see {@link assertConfigSecretFieldsValid}).
  */
 export function listSecretFields(schema: z.ZodType): string[] {
-  const unwrapped = unwrapToObject(schema);
-  if (!unwrapped) return [];
-  const fields: string[] = [];
-  for (const [key, fieldSchema] of Object.entries(unwrapped.shape)) {
-    if (getConfigMeta(fieldSchema as z.ZodType)?.["x-secret"] === true) {
-      fields.push(key);
-    }
-  }
-  return fields;
-}
-
-function unwrapToObject(
-  schema: z.ZodType,
-): z.ZodObject<z.ZodRawShape> | null {
-  const peeled = peelWrappers(schema);
-  return peeled instanceof z.ZodObject ? peeled : null;
-}
-
-/** Peel optional/default/nullable wrappers, returning the inner schema. */
-function peelWrappers(schema: z.ZodType): z.ZodType {
-  let current: z.ZodType = schema;
-  for (;;) {
-    if (current instanceof z.ZodOptional || current instanceof z.ZodNullable) {
-      current = current.unwrap() as z.ZodType;
-      continue;
-    }
-    if (current instanceof z.ZodDefault) {
-      current = current.def.innerType as z.ZodType;
-      continue;
-    }
-    return current;
-  }
+  return secretSchemaPaths(schema)
+    .filter((path) => path.length === 1)
+    .map(([key]) => key);
 }
 
 /**
@@ -192,25 +169,23 @@ export function assertConfigSecretFieldsValid({
   schema: z.ZodType;
   label: string;
 }): void {
-  const top = unwrapToObject(schema);
-  // A non-object config carries no extractable secret fields; nothing to guard.
-  if (!top) return;
+  // (1) Reject any x-secret field found BELOW the top level.
+  const fields = topLevelSecretFields({
+    schema,
+    label: `telemetry: source type "${label}"`,
+  });
 
-  for (const [key, field] of Object.entries(top.shape)) {
-    // (1) Reject any x-secret field found BELOW the top level.
-    const nested = findNestedSecretPaths(field as z.ZodType, key);
-    if (nested.length > 0) {
-      throw new Error(
-        `telemetry: source type "${label}" declares nested x-secret field(s) ` +
-          `[${nested.join(", ")}]. Config secrets must be TOP-LEVEL string fields ` +
-          `(the internal-secret marker cannot address nested / array entries).`,
-      );
-    }
-
-    // (2) A top-level x-secret field must accept the marker string.
-    if (getConfigMeta(field as z.ZodType)?.["x-secret"] === true) {
-      const probe = `${TELEMETRY_SECRET_MARKER_PREFIX}probe:${key}`;
-      if (!(field as z.ZodType).safeParse(probe).success) {
+  // (2) A top-level x-secret field must accept the marker string, wherever the
+  // schema declares it (a union may declare it once per branch).
+  for (const key of fields) {
+    const probe = `${TELEMETRY_SECRET_MARKER_PREFIX}probe:${key}`;
+    const declarations = schemaAlternatives(schema).flatMap((candidate) =>
+      candidate instanceof z.ZodObject && key in candidate.shape
+        ? [candidate.shape[key] as z.ZodType]
+        : [],
+    );
+    for (const field of declarations) {
+      if (isSecretSchema(field) && !field.safeParse(probe).success) {
         throw new Error(
           `telemetry: source type "${label}" x-secret field "${key}" rejects the ` +
             `internal secret marker string. An x-secret field must accept a plain ` +
@@ -221,24 +196,28 @@ export function assertConfigSecretFieldsValid({
   }
 }
 
-/** Paths of x-secret fields strictly BELOW `node` (nested objects / arrays). */
-function findNestedSecretPaths(node: z.ZodType, path: string): string[] {
-  const peeled = peelWrappers(node);
-  const found: string[] = [];
-  if (peeled instanceof z.ZodObject) {
-    for (const [key, field] of Object.entries(peeled.shape)) {
-      const childPath = `${path}.${key}`;
-      if (getConfigMeta(field as z.ZodType)?.["x-secret"] === true) {
-        found.push(childPath);
-      }
-      found.push(...findNestedSecretPaths(field as z.ZodType, childPath));
-    }
-  } else if (peeled instanceof z.ZodArray) {
-    found.push(
-      ...findNestedSecretPaths(peeled.element as z.ZodType, `${path}[]`),
-    );
-  }
-  return found;
+/**
+ * The secret a stored row holds IN THE CLEAR, or undefined. Such a row was
+ * written while the platform could not see that its field is a secret (a plugin
+ * installed at runtime by an older release, or a field that became a
+ * `secret()`). A marker of this row and a `${{ secrets.NAME }}` reference are
+ * not values.
+ */
+export function clearSecretValue({
+  value,
+  sourceId,
+  field,
+}: {
+  value: unknown;
+  sourceId: string;
+  field: string;
+}): string | undefined {
+  return typeof value === "string" &&
+    value.trim() !== "" &&
+    !isSecretMarkerFor({ value, sourceId, field }) &&
+    !isSecretReference(value)
+    ? value
+    : undefined;
 }
 
 /**
@@ -253,7 +232,7 @@ function findNestedSecretPaths(node: z.ZodType, path: string): string[] {
  *
  * Sentinels on a secret field (per the platform-standard update convention -
  * see `SECRET_CLEAR_SENTINEL` in `@checkstack/common`):
- * - OMITTED (`undefined`) => keep the stored value (re-insert its marker so a
+ * - OMITTED (`undefined`) or blank => keep the stored value (re-insert its marker so a
  *   `z.string()` field still parses).
  * - the `SECRET_CLEAR_SENTINEL` (or an explicit `null`) => clear an optional
  *   secret (delete the stored value). The frontend `SecretField` widget emits
@@ -289,11 +268,17 @@ export function partitionSecretsForWrite({
       field,
     });
 
-    if (incoming === undefined) {
+    if (incoming === undefined || incoming === "") {
       // Keep: re-insert the marker so the persisted config keeps referencing the
-      // stored value; absent when nothing was stored.
-      if (hadStored) configToStore[field] = secretMarker({ sourceId, field });
-      else delete configToStore[field];
+      // stored value; absent when nothing was stored. A value still stored in
+      // the clear is moved into the secret store on the way.
+      const clear = clearSecretValue({ value: storedConfig?.[field], sourceId, field });
+      if (clear !== undefined) toStore.push({ field, value: clear });
+      if (hadStored || clear !== undefined) {
+        configToStore[field] = secretMarker({ sourceId, field });
+      } else {
+        delete configToStore[field];
+      }
       continue;
     }
     if (incoming === null || isSecretClearSentinel(incoming)) {
@@ -316,7 +301,8 @@ export function partitionSecretsForWrite({
 }
 
 /**
- * Strip every secret marker out of a stored config for a read, returning the
+ * Strip every secret out of a stored config for a read: this row's markers, and
+ * a value a secret field still holds in the clear. Returns returning the
  * safe config plus the list of fields that currently hold a stored value.
  * Recognition is SCOPED to `sourceId`, so a legitimate non-secret value that
  * happens to start with the marker prefix survives the read un-stripped.
@@ -324,9 +310,12 @@ export function partitionSecretsForWrite({
 export function stripSecretsForRead({
   storedConfig,
   sourceId,
+  secretFields,
 }: {
   storedConfig: Record<string, unknown>;
   sourceId: string;
+  /** The type's secret fields; `undefined` when the type is not installed. */
+  secretFields: readonly string[] | undefined;
 }): {
   config: Record<string, unknown>;
   storedSecretFields: string[];
@@ -334,11 +323,16 @@ export function stripSecretsForRead({
   const config: Record<string, unknown> = {};
   const storedSecretFields: string[] = [];
   for (const [key, value] of Object.entries(storedConfig)) {
-    if (isSecretMarkerFor({ value, sourceId, field: key })) {
+    if (
+      isSecretMarkerFor({ value, sourceId, field: key }) ||
+      (secretFields?.includes(key) &&
+        clearSecretValue({ value, sourceId, field: key }) !== undefined)
+    ) {
       storedSecretFields.push(key);
       continue;
     }
-    config[key] = value;
+    // FAIL CLOSED: without the type nobody knows which fields are secret.
+    if (secretFields !== undefined) config[key] = value;
   }
   return { config, storedSecretFields };
 }

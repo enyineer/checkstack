@@ -4,6 +4,7 @@ import { LinksEditor, type HotLink } from "../src/components/LinksEditor";
 
 const meta: Meta = {
   title: "Components/Inputs/LinksEditor",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -12,11 +13,13 @@ type Story = StoryObj;
 const Demo = ({
   canManage,
   hideTitle,
+  empty,
 }: {
   canManage: boolean;
+  empty?: boolean;
   hideTitle?: boolean;
 }) => {
-  const [links, setLinks] = useState<HotLink[]>([
+  const [links, setLinks] = useState<HotLink[]>(empty ? [] : [
     { id: "1", label: "Runbook", url: "https://example.com/runbook" },
     { id: "2", label: null, url: "https://example.com/dashboards/api" },
   ]);
@@ -46,3 +49,6 @@ export const ReadOnly: Story = { render: () => <Demo canManage={false} /> };
 export const HiddenTitle: Story = {
   render: () => <Demo canManage hideTitle />,
 };
+
+/** Nothing linked yet: one line, not a boxed empty state. */
+export const Empty: Story = { render: () => <Demo canManage empty /> };

@@ -26,7 +26,7 @@
  * unit-tested with a deterministic fake - no real threads required.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { DrainPatternRow, LoadPatternRows } from "../../drain/engine";
 import type { FlushPlan } from "../flush";
 import type { FlushExecutor } from "../flush-executor";
@@ -148,6 +148,10 @@ export function createWorkerFlushExecutor({
 
   let flushSeq = 0;
   let stopSeq = 0;
+  // Set by `stop()`: a worker that exits during shutdown (it exits after
+  // acking `stop`, or is terminated) is ending as asked, not crashing - it
+  // must neither log a crash nor respawn.
+  let stopping = false;
 
   const slots: Slot[] = Array.from({ length: poolSize }, (_, index) =>
     createSlot(index),
@@ -250,6 +254,16 @@ export function createWorkerFlushExecutor({
     // fire for one death).
     if (slot.transport !== transport) return;
 
+    if (stopping) {
+      for (const pending of slot.pendingFlushes.values()) {
+        pending.reject(new Error(`ingest worker ${slot.index} stopped`));
+      }
+      slot.pendingFlushes.clear();
+      slot.pendingStop?.resolve();
+      slot.pendingStop = null;
+      return;
+    }
+
     // This slot's tree state is gone (a respawn gets an empty tree; going dead
     // hands its streams to the fallback tree). Bump the epoch so the pipeline
     // re-pushes each affected stream's referenced protected set on the next
@@ -296,10 +310,10 @@ export function createWorkerFlushExecutor({
   }
 
   return {
-    prepare({ streamId, lines, config, now, flushIntervalMs }) {
+    prepare({ streamId, lines, config, now }) {
       const slot = slotFor(streamId);
       if (slot.dead) {
-        return fallback.prepare({ streamId, lines, config, now, flushIntervalMs });
+        return fallback.prepare({ streamId, lines, config, now });
       }
       const requestId = ++flushSeq;
       const promise = new Promise<FlushPlan>((resolve, reject) => {
@@ -312,7 +326,6 @@ export function createWorkerFlushExecutor({
         lines,
         config,
         nowMs: now.getTime(),
-        flushIntervalMs,
       };
       slot.transport.post(message);
       return promise;
@@ -375,6 +388,7 @@ export function createWorkerFlushExecutor({
     },
 
     async stop() {
+      stopping = true;
       await Promise.all(
         slots.map((slot) => (slot.dead ? Promise.resolve() : stopSlot(slot))),
       );

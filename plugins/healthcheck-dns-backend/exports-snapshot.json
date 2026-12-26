@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/healthcheck-dns-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

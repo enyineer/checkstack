@@ -51,3 +51,23 @@ describe("isApplicationBindable", () => {
     ).toBe(true);
   });
 });
+
+describe("isApplicationBindable - level implication", () => {
+  test("a caller holding x.manage may bind an app holding x.read and x.operate", () => {
+    expect(
+      isApplicationBindable({
+        appAccessRules: ["a.thing.read", "a.thing.operate"],
+        callerAccessRules: ["a.thing.manage"],
+      }),
+    ).toBe(true);
+  });
+
+  test("a caller holding only x.read may not bind an app holding x.manage", () => {
+    expect(
+      isApplicationBindable({
+        appAccessRules: ["a.thing.manage"],
+        callerAccessRules: ["a.thing.read"],
+      }),
+    ).toBe(false);
+  });
+});

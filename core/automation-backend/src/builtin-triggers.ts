@@ -1,115 +1,111 @@
 /**
- * Built-in triggers shipped by automation-backend itself.
+ * Built-in triggers shipped by automation-backend itself:
  *
- * Two setup-backed triggers (no plugin hook to subscribe to):
- *
- *   - `time.cron` — recurring queue job on a cron pattern.
- *   - `time.interval` — recurring queue job on a fixed interval.
+ *   - `automation.cron` — a recurring queue job on a cron pattern.
+ *   - `automation.interval` — a recurring queue job on a fixed interval.
  *
  * (The polling `template` trigger was removed in the reactive engine —
  * §7. Its real cases are covered reactively by the `numeric_state` /
  * `state` triggers + conditions, which wake on `ENTITY_CHANGED` instead of
  * re-evaluating on a timer.)
  *
- * Both share the same two-stage runtime structure:
- *
- *   1. A single shared queue (`automation-builtin-triggers`) accepts
- *      every recurring tick. A consumer registered at plugin init reads
- *      the payload's `jobId` and dispatches to whichever fire-callback
- *      was registered for that jobId.
- *   2. `setup()` is invoked once per (automation, trigger-config) pair
- *      by the standard trigger-subscriber machinery. It registers a
- *      fire-callback in a module-scoped map and calls
- *      `queue.scheduleRecurring(...)`; the matching teardown cancels
- *      the recurring job and drops the map entry.
- *
- * Restart semantics work the same way regardless of the queue
- * backend: `setupTriggerSubscriptions` re-runs every enabled
- * automation's `setup()` during `afterPluginsReady` on every boot,
- * and `setup()` calls `scheduleRecurring(...)` with a deterministic
- * jobId. On a persistent queue (BullMQ/Redis), the second call is an
- * in-place update of the surviving recurring job. On the in-memory
- * queue — whose recurring-schedule map gets wiped at shutdown — it
- * re-creates the schedule from scratch. Either way the schedule is
- * back in place by the time the consumer would dispatch.
+ * Nothing of them lives in a process. The schedules are recurring jobs of one
+ * shared queue, one per (automation, trigger), and their job id names both.
+ * {@link createTimeTriggerScheduler} brings them in line with the enabled
+ * automations in the database: at boot, when an automation changes, and once a
+ * minute (an instance of an older release cancels them when it shuts down). A
+ * tick is handled by whichever instance gets it: it reads the automation the id
+ * names and starts a run of that one.
  */
 import { z } from "zod";
-import { createHook, Versioned, type Logger } from "@checkstack/backend-api";
-import type { QueueManager } from "@checkstack/queue-api";
-import type { PluginMetadata } from "@checkstack/common";
+import type { Queue, RecurringSchedule } from "@checkstack/queue-api";
+import {
+  extractErrorMessage,
+  type PluginMetadata,
+  Versioned,
+  type Logger,
+} from "@checkstack/common";
+import { createProblemTriggers } from "./problem-triggers";
 
-import type { TriggerDefinition } from "./action-types";
-import { extractNumericField, matchesThreshold } from "./dispatch/numeric";
+import {
+  defineTrigger,
+  makeEntityDrivenTriggerSetup,
+  type DefinedTrigger,
+  type DefinedTriggerOf,
+} from "@checkstack/automation-backend-api";
 
 // ─── Shared queue plumbing ─────────────────────────────────────────────
 
 export const BUILTIN_TRIGGER_QUEUE = "automation-builtin-triggers";
-const BUILTIN_TRIGGER_CONSUMER_GROUP = "automation-builtin-triggers-worker";
 
-export interface BuiltinTriggerTickPayload {
-  /**
-   * Stable identifier matching the recurring `jobId` so the consumer
-   * can route the tick to the right fire-callback.
-   */
-  jobId: string;
-}
+export const BuiltinTriggerTickPayloadSchema = z.object({
+  /** The schedule's `jobId`, see {@link timeTriggerJobId}. */
+  jobId: z.string(),
+});
+export type BuiltinTriggerTickPayload = z.infer<
+  typeof BuiltinTriggerTickPayloadSchema
+>;
 
-/**
- * Module-scoped registry of `jobId` → tick handler. Populated by
- * `setup()` on automation start, drained by the teardown returned
- * from `setup()` on disable/delete.
- *
- * Scoped here (not under a `Map` in init's closure) so the queue
- * consumer registered in init can look up the live entries.
- */
-const tickHandlers = new Map<string, (logger: Logger) => Promise<void>>();
+type TimeTriggerKind = "cron" | "interval";
 
-export async function registerBuiltinTriggerConsumer(args: {
-  queueManager: QueueManager;
-  logger: Logger;
-}): Promise<void> {
-  const { queueManager, logger } = args;
-  const queue = queueManager.getQueue<BuiltinTriggerTickPayload>(
-    BUILTIN_TRIGGER_QUEUE,
-  );
-  await queue.consume(
-    async (job) => {
-      const handler = tickHandlers.get(job.data.jobId);
-      if (!handler) {
-        // Schedule may have outlived the trigger's setup — could
-        // happen across a restart while jobs flush. Logging is
-        // enough; the consumer keeps going.
-        logger.debug(
-          `Built-in trigger tick for ${job.data.jobId} has no registered handler — skipping`,
-        );
-        return;
-      }
-      await handler(logger);
-    },
-    {
-      consumerGroup: BUILTIN_TRIGGER_CONSUMER_GROUP,
-      // Time / template ticks are idempotent in spirit but a missed
-      // fire is preferable to a duplicate fire (operators wire
-      // mutation actions on these). Don't retry.
-      maxRetries: 0,
-    },
-  );
-}
+const TIME_TRIGGER_PREFIX = "builtin:";
 
-function buildJobId(args: {
-  kind: "cron" | "interval";
+/** PERSISTED: the key of the recurring job in the queue backend. */
+export function timeTriggerJobId({
+  kind,
+  automationId,
+  triggerId,
+}: {
+  kind: TimeTriggerKind;
   automationId: string;
   triggerId: string;
 }): string {
-  return `builtin:${args.kind}:${args.automationId}:${args.triggerId}`;
+  return `${TIME_TRIGGER_PREFIX}${kind}:${automationId}:${triggerId}`;
+}
+
+export function parseTimeTriggerJobId({ jobId }: { jobId: string }):
+  | { kind: TimeTriggerKind; automationId: string; triggerId: string }
+  | undefined {
+  // An automation id has no colon; a trigger id is whatever the operator typed.
+  const match = /^builtin:(cron|interval):([^:]+):(.+)$/s.exec(jobId);
+  if (!match) return undefined;
+  return {
+    kind: match[1] === "cron" ? "cron" : "interval",
+    automationId: match[2]!,
+    triggerId: match[3]!,
+  };
+}
+
+/** Which automation each schedule starts, for the list of jobs. */
+export function nameTimeSchedules({
+  scheduleIds,
+  automations,
+}: {
+  scheduleIds: readonly string[];
+  automations: ReadonlyArray<{ id: string; name: string }>;
+}): ReadonlyMap<string, string> {
+  const names = new Map(automations.map(({ id, name }) => [id, name]));
+  const named = new Map<string, string>();
+  for (const scheduleId of scheduleIds) {
+    const automationId = parseTimeTriggerJobId({ jobId: scheduleId })?.automationId;
+    const name = automationId === undefined ? undefined : names.get(automationId);
+    if (name) named.set(scheduleId, name);
+  }
+  return named;
 }
 
 // ─── time.cron ─────────────────────────────────────────────────────────
+
+/** Local id of the cron trigger (`automation.cron`). */
+export const TIME_CRON_TRIGGER_ID = "cron";
+/** Local id of the interval trigger (`automation.interval`). */
+export const TIME_INTERVAL_TRIGGER_ID = "interval";
 
 const cronConfigSchema = z.object({
   cronPattern: z
     .string()
     .min(1)
+    .max(200)
     .describe("Cron expression — fires on each match (e.g. `*/5 * * * *`)"),
 });
 
@@ -117,50 +113,27 @@ const timeTickPayloadSchema = z.object({
   firedAt: z.string().describe("ISO timestamp of when the tick fired"),
 });
 
+const cronConfig = new Versioned({ version: 1, schema: cronConfigSchema });
+
 export type TimeCronConfig = z.infer<typeof cronConfigSchema>;
 export type TimeTickPayload = z.infer<typeof timeTickPayloadSchema>;
 
-export interface BuiltinTriggerDeps {
-  queueManager: QueueManager;
-}
-
-export function createTimeCronTrigger(
-  deps: BuiltinTriggerDeps,
-): TriggerDefinition<TimeTickPayload, TimeCronConfig> {
-  return {
-    id: "cron",
-    displayName: "Cron Schedule",
+export function createTimeCronTrigger(): DefinedTriggerOf<
+  TimeTickPayload,
+  TimeCronConfig
+> {
+  return defineTrigger({
+    id: TIME_CRON_TRIGGER_ID,
+    label: "Cron schedule",
     description:
       "Fires on a recurring cron pattern. Use for daily reports, periodic reconciliation, etc.",
     category: "Time",
     icon: "Clock",
     payloadSchema: timeTickPayloadSchema,
-    config: new Versioned({ version: 1, schema: cronConfigSchema }),
-    setup: async ({ config, identity, fire, logger }) => {
-      const jobId = buildJobId({
-        kind: "cron",
-        automationId: identity.automationId,
-        triggerId: identity.triggerId,
-      });
-      tickHandlers.set(jobId, async () => {
-        await fire({ firedAt: new Date().toISOString() });
-      });
-      const queue = deps.queueManager.getQueue<BuiltinTriggerTickPayload>(
-        BUILTIN_TRIGGER_QUEUE,
-      );
-      await queue.scheduleRecurring(
-        { jobId },
-        { jobId, cronPattern: config.cronPattern },
-      );
-      logger.debug(
-        `Scheduled time.cron trigger for automation ${identity.automationId}: ${config.cronPattern}`,
-      );
-      return async () => {
-        tickHandlers.delete(jobId);
-        await queue.cancelRecurring(jobId);
-      };
-    },
-  };
+    config: cronConfig,
+    // Fired by the schedules, not by a listener in this process.
+    setup: makeEntityDrivenTriggerSetup<TimeTickPayload, TimeCronConfig>(),
+  });
 }
 
 // ─── time.interval ─────────────────────────────────────────────────────
@@ -174,150 +147,197 @@ const intervalConfigSchema = z.object({
     .describe("Interval between fires, in seconds (1s – 1y)"),
 });
 
+const intervalConfig = new Versioned({
+  version: 1,
+  schema: intervalConfigSchema,
+});
+
 export type TimeIntervalConfig = z.infer<typeof intervalConfigSchema>;
 
-export function createTimeIntervalTrigger(
-  deps: BuiltinTriggerDeps,
-): TriggerDefinition<TimeTickPayload, TimeIntervalConfig> {
-  return {
-    id: "interval",
-    displayName: "Interval",
+export function createTimeIntervalTrigger(): DefinedTriggerOf<
+  TimeTickPayload,
+  TimeIntervalConfig
+> {
+  return defineTrigger({
+    id: TIME_INTERVAL_TRIGGER_ID,
+    label: "Interval",
     description: "Fires on a fixed time interval (seconds).",
     category: "Time",
     icon: "Timer",
     payloadSchema: timeTickPayloadSchema,
-    config: new Versioned({ version: 1, schema: intervalConfigSchema }),
-    setup: async ({ config, identity, fire, logger }) => {
-      const jobId = buildJobId({
-        kind: "interval",
-        automationId: identity.automationId,
-        triggerId: identity.triggerId,
-      });
-      tickHandlers.set(jobId, async () => {
-        await fire({ firedAt: new Date().toISOString() });
-      });
-      const queue = deps.queueManager.getQueue<BuiltinTriggerTickPayload>(
-        BUILTIN_TRIGGER_QUEUE,
-      );
-      await queue.scheduleRecurring(
-        { jobId },
-        {
-          jobId,
-          intervalSeconds: config.intervalSeconds,
-          // Delay the first fire by the interval so an operator doesn't
-          // see a tick the instant they save the automation.
-          startDelay: config.intervalSeconds,
-        },
-      );
-      logger.debug(
-        `Scheduled time.interval trigger for automation ${identity.automationId}: every ${config.intervalSeconds}s`,
-      );
-      return async () => {
-        tickHandlers.delete(jobId);
-        await queue.cancelRecurring(jobId);
-      };
-    },
-  };
-}
-
-// ─── numeric_state ───────────────────────────────────────────────────────
-
-/**
- * The `healthcheck.check.completed` hook this trigger rides. Referenced
- * by id only (a `Hook` is just `{ id }`), so automation-backend needs no
- * compile-time dependency on healthcheck-backend — the id must match what
- * healthcheck emits.
- */
-const HEALTHCHECK_CHECK_COMPLETED = "healthcheck.check.completed";
-
-interface CheckCompletedPayload {
-  systemId: string;
-  configurationId: string;
-  status: string;
-  latencyMs?: number;
-  result?: Record<string, unknown>;
-  timestamp?: string;
-}
-
-const numericStateConfigSchema = z
-  .object({
-    field: z
-      .string()
-      .min(1)
-      .describe(
-        "Numeric field to watch: `latencyMs`, `p95LatencyMs`, or a collector path like `collectors.http.responseTimeMs`.",
-      ),
-    above: z
-      .number()
-      .optional()
-      .describe("Fire when the field is strictly greater than this."),
-    below: z
-      .number()
-      .optional()
-      .describe("Fire when the field is strictly less than this."),
-  })
-  .refine((c) => c.above !== undefined || c.below !== undefined, {
-    message: "numeric_state trigger requires at least one of `above` / `below`",
+    config: intervalConfig,
+    setup: makeEntityDrivenTriggerSetup<TimeTickPayload, TimeIntervalConfig>(),
   });
+}
 
-export type NumericStateConfig = z.infer<typeof numericStateConfigSchema>;
+// ─── Schedules ─────────────────────────────────────────────────────────
 
-const numericStatePayloadSchema = z.object({
-  systemId: z.string(),
-  configurationId: z.string(),
-  status: z.string(),
-  field: z.string().describe("The watched field path."),
-  value: z.number().describe("The numeric value that crossed the threshold."),
-  timestamp: z.string().optional(),
-});
+/** An enabled automation, as far as its time triggers are concerned. */
+export interface TimeTriggerAutomation {
+  id: string;
+  definition: {
+    triggers: ReadonlyArray<{ id?: string; event: string; config?: unknown }>;
+  };
+}
 
-export type NumericStatePayload = z.infer<typeof numericStatePayloadSchema>;
+export interface TimeTriggerScheduler {
+  /** Bring every schedule in line with the enabled automations. */
+  reconcileAll(): Promise<void>;
+  /** The same for one automation, after it changed. */
+  reconcile(args: { automationId: string }): Promise<void>;
+}
+
+export function createTimeTriggerScheduler({
+  queue,
+  pluginMetadata,
+  listEnabled,
+  triggerIdOf,
+  logger,
+}: {
+  queue: Pick<
+    Queue<BuiltinTriggerTickPayload>,
+    | "scheduleRecurring"
+    | "cancelRecurring"
+    | "listRecurringJobs"
+    | "getRecurringJobDetails"
+  >;
+  pluginMetadata: PluginMetadata;
+  listEnabled: () => Promise<TimeTriggerAutomation[]>;
+  /** The id of a trigger declaration (given, or derived from its event). */
+  triggerIdOf: (
+    trigger: TimeTriggerAutomation["definition"]["triggers"][number],
+  ) => string;
+  logger: Logger;
+}): TimeTriggerScheduler {
+  const cronEvent = `${pluginMetadata.pluginId}.${TIME_CRON_TRIGGER_ID}`;
+  const intervalEvent = `${pluginMetadata.pluginId}.${TIME_INTERVAL_TRIGGER_ID}`;
+
+  const wantedSchedules = async () => {
+    const wanted = new Map<string, RecurringSchedule>();
+    for (const { id: automationId, definition } of await listEnabled()) {
+      for (const trigger of definition.triggers) {
+        if (trigger.event !== cronEvent && trigger.event !== intervalEvent) {
+          continue;
+        }
+        const isCron = trigger.event === cronEvent;
+        const triggerId = triggerIdOf(trigger);
+        const rawData = trigger.config ?? {};
+        try {
+          // The parsed config is exactly the schedule: `{ cronPattern }` or
+          // `{ intervalSeconds }`.
+          const schedule = isCron
+            ? await cronConfig.parseStoredAssumingV1({ rawData })
+            : await intervalConfig.parseStoredAssumingV1({ rawData });
+          wanted.set(
+            timeTriggerJobId({
+              kind: isCron ? "cron" : "interval",
+              automationId,
+              triggerId,
+            }),
+            schedule,
+          );
+        } catch (error) {
+          logger.warn(
+            `Time trigger '${triggerId}' of automation ${automationId} has an invalid configuration and does not run: ${extractErrorMessage(error)}`,
+          );
+        }
+      }
+    }
+    return wanted;
+  };
+
+  const reconcileJobs = async ({
+    includes,
+  }: {
+    includes: (jobId: string) => boolean;
+  }) => {
+    const [wanted, existing] = await Promise.all([
+      wantedSchedules(),
+      queue.listRecurringJobs(),
+    ]);
+    for (const jobId of existing) {
+      if (!jobId.startsWith(TIME_TRIGGER_PREFIX) || !includes(jobId)) continue;
+      if (!wanted.has(jobId)) await queue.cancelRecurring({ jobId });
+    }
+    for (const [jobId, schedule] of wanted) {
+      if (!includes(jobId)) continue;
+      const current = await queue.getRecurringJobDetails({ jobId });
+      if (
+        current &&
+        current.cronPattern === schedule.cronPattern &&
+        current.intervalSeconds === schedule.intervalSeconds
+      ) {
+        continue;
+      }
+      try {
+        await queue.scheduleRecurring({
+          data: { jobId },
+          options:
+            schedule.cronPattern === undefined
+              ? {
+                  jobId,
+                  intervalSeconds: schedule.intervalSeconds,
+                  // Delay the first fire by the interval so an operator doesn't
+                  // see a tick the instant they save the automation.
+                  startDelay: schedule.intervalSeconds,
+                }
+              : { jobId, cronPattern: schedule.cronPattern },
+        });
+      } catch (error) {
+        logger.warn(
+          `Time trigger ${jobId} could not be scheduled: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
+  };
+
+  return {
+    reconcileAll: () => reconcileJobs({ includes: () => true }),
+    reconcile: ({ automationId }) =>
+      reconcileJobs({
+        includes: (jobId) =>
+          parseTimeTriggerJobId({ jobId })?.automationId === automationId,
+      }),
+  };
+}
 
 /**
- * `numeric_state` — fires off `healthcheck.check.completed` when a numeric
- * field crosses an `above` / `below` threshold. Hook-backed; the per-
- * automation threshold is enforced via `evaluateConfig` (a structured gate
- * the trigger fan-in calls before starting a run). Combine with a
- * trigger-level `for:` (Phase 15) for "above X for Y minutes".
- *
- * v1 is LEVEL-triggered: it fires on every completed check whose field is
- * past the threshold. Edge (false → true) de-duplication is deferred;
- * `mode: single` + `for:` already prevent alert storms in practice.
+ * Handle one tick, on whichever instance received it. `fire` starts the run and
+ * says whether the automation still wants it; a schedule nobody wants anymore
+ * is canceled.
  */
-export function createNumericStateTrigger(): TriggerDefinition<
-  NumericStatePayload,
-  NumericStateConfig
-> {
-  return {
-    id: "numeric_state",
-    displayName: "Numeric Threshold",
-    description:
-      "Fires when a health-check numeric field (latency, p95, a collector metric) crosses an above/below threshold. Pair with `for:` for sustained thresholds.",
-    category: "Health",
-    icon: "Gauge",
-    payloadSchema: numericStatePayloadSchema,
-    config: new Versioned({ version: 1, schema: numericStateConfigSchema }),
-    // Rides the healthcheck check-completed hook; the threshold gate below
-    // decides whether a given completion fires this automation.
-    hook: createHook<NumericStatePayload>(HEALTHCHECK_CHECK_COMPLETED),
-    contextKey: (payload) => payload.systemId,
-    contextKeyLabel: "system",
-    evaluateConfig: (payload, config) => {
-      // The hook delivers the raw `healthcheck.check.completed` payload
-      // (latencyMs top-level, `result` = collectors map). extractNumericField
-      // knows that shape.
-      const raw = payload as unknown as CheckCompletedPayload;
-      const value = extractNumericField(
-        raw as unknown as Record<string, unknown>,
-        config.field,
-      );
-      return matchesThreshold({
-        value,
-        above: config.above,
-        below: config.below,
-      });
-    },
-  };
+export async function runTimeTriggerTick({
+  jobId,
+  now = new Date(),
+  pluginMetadata,
+  fire,
+  cancel,
+  logger,
+}: {
+  jobId: string;
+  now?: Date;
+  pluginMetadata: PluginMetadata;
+  fire: (args: {
+    automationId: string;
+    triggerId: string;
+    qualifiedEventId: string;
+    triggerPayload: TimeTickPayload;
+  }) => Promise<boolean>;
+  cancel: (args: { jobId: string }) => Promise<void>;
+  logger: Logger;
+}): Promise<void> {
+  const parsed = parseTimeTriggerJobId({ jobId });
+  const fired =
+    parsed !== undefined &&
+    (await fire({
+      automationId: parsed.automationId,
+      triggerId: parsed.triggerId,
+      qualifiedEventId: `${pluginMetadata.pluginId}.${parsed.kind === "cron" ? TIME_CRON_TRIGGER_ID : TIME_INTERVAL_TRIGGER_ID}`,
+      triggerPayload: { firedAt: now.toISOString() },
+    }));
+  if (fired) return;
+  logger.debug(`Canceling the schedule ${jobId}: its automation is gone or disabled`);
+  await cancel({ jobId });
 }
 
 // ─── Public registry helper ────────────────────────────────────────────
@@ -328,35 +348,12 @@ export function createNumericStateTrigger(): TriggerDefinition<
  * the trigger registry).
  */
 export function registerBuiltinTriggers(args: {
-  queueManager: QueueManager;
   pluginMetadata: PluginMetadata;
-  registerTrigger: (
-    trigger: TriggerDefinition<unknown, unknown>,
-    metadata: PluginMetadata,
-  ) => void;
+  registerTrigger: (trigger: DefinedTrigger, metadata: PluginMetadata) => void;
 }): void {
-  const deps: BuiltinTriggerDeps = { queueManager: args.queueManager };
-  args.registerTrigger(
-    createTimeCronTrigger(deps) as unknown as TriggerDefinition<unknown, unknown>,
-    args.pluginMetadata,
-  );
-  args.registerTrigger(
-    createTimeIntervalTrigger(deps) as unknown as TriggerDefinition<unknown, unknown>,
-    args.pluginMetadata,
-  );
-  args.registerTrigger(
-    createNumericStateTrigger() as unknown as TriggerDefinition<
-      unknown,
-      unknown
-    >,
-    args.pluginMetadata,
-  );
-}
-
-/**
- * Test-only helper — exported so the test file can verify the
- * module-scoped map is empty between test cases.
- */
-export function _resetBuiltinTriggerTickHandlersForTests(): void {
-  tickHandlers.clear();
+  args.registerTrigger(createTimeCronTrigger(), args.pluginMetadata);
+  args.registerTrigger(createTimeIntervalTrigger(), args.pluginMetadata);
+  for (const trigger of createProblemTriggers()) {
+    args.registerTrigger(trigger, args.pluginMetadata);
+  }
 }

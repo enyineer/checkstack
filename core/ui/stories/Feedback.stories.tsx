@@ -2,24 +2,25 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Inbox } from "lucide-react";
 import { Button } from "../src/components/Button";
 import { EmptyState } from "../src/components/EmptyState";
-import { HealthBadge } from "../src/components/HealthBadge";
+import { StatusBadge } from "../src/components/status/StatusBadge";
 import { LoadingSpinner } from "../src/components/LoadingSpinner";
 
 const meta: Meta = {
   title: "Components/Feedback/Status & Empty",
+  tags: ["autodocs"],
 };
 
 export default meta;
 
 type Story = StoryObj;
 
-export const HealthBadges: Story = {
+export const StatusBadges: Story = {
   render: () => (
     <div className="flex flex-wrap gap-3">
-      <HealthBadge status="healthy" />
-      <HealthBadge status="degraded" />
-      <HealthBadge status="unhealthy" />
-      <HealthBadge status="healthy" variant="compact" />
+      <StatusBadge status="up" />
+      <StatusBadge status="degraded" />
+      <StatusBadge status="down" />
+      <StatusBadge status="up" size="sm" />
     </div>
   ),
 };

@@ -1,0 +1,217 @@
+import { z } from "zod";
+import { MAX_URL_CHARS } from "@checkstack/backend-api";
+import {
+  defineTransportPlugin,
+  type TransportClient,
+  Versioned,
+  configString,
+  field,
+} from "@checkstack/common";
+import {
+  HealthCheckStrategyBase,
+  VersionedAggregated,
+  aggregatedAverage,
+  aggregatedRate,
+  baseStrategyConfigSchema,
+  mergeAverage,
+  mergeRate,
+  type ConnectedClient,
+  type HealthCheckConnectParams,
+  type HealthCheckRunForAggregation,
+  type InferAggregatedResult,
+  type TransportTimings,
+} from "@checkstack/healthcheck-backend-api";
+import {
+  healthResultBoolean,
+  healthResultNumber,
+  healthResultSchema,
+  healthResultString,
+  StrategyCategory,
+} from "@checkstack/healthcheck-common";
+import { pluginMetadata } from "./plugin-metadata";
+
+// ============================================================================
+// TRANSPORT
+// ============================================================================
+
+/** What a collector asks the connected client for. */
+export interface {{localNamePascal}}Request {
+  type: "probe";
+}
+
+/** What the connected client answers. A status code is a METRIC, never a failure. */
+export interface {{localNamePascal}}Result {
+  statusCode: number;
+}
+
+export type {{localNamePascal}}TransportClient = TransportClient<
+  {{localNamePascal}}Request,
+  {{localNamePascal}}Result
+>;
+
+/**
+ * The strategy plugin, typed by its transport client. Collectors list it in
+ * `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const {{localNameCamel}}TransportPlugin =
+  defineTransportPlugin<{{localNamePascal}}TransportClient>({ pluginMetadata });
+
+// ============================================================================
+// CONFIG, RESULT AND AGGREGATED METRICS
+// ============================================================================
+
+/** Stored configuration: the check timeout of the base config plus the URL. */
+export const {{localNameCamel}}ConfigSchema = baseStrategyConfigSchema.extend({
+  url: field.ui(configString({}).url().max(MAX_URL_CHARS), {
+    label: "URL",
+    description: "The page or endpoint the check requests.",
+    placeholder: "https://example.com/health",
+  }),
+});
+
+export type {{localNamePascal}}Config = z.infer<typeof {{localNameCamel}}ConfigSchema>;
+
+/** One run's metrics: charted, asserted on and watched for anomalies. */
+const {{localNameCamel}}ResultSchema = healthResultSchema({
+  connected: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Connected",
+    "x-chart-true-label": "connected",
+    "x-chart-false-label": "disconnected",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "dominance",
+    "x-chart-good-direction": "up",
+  }),
+  connectionTimeMs: healthResultNumber({
+    "x-chart-type": "line",
+    "x-chart-label": "Response time",
+    "x-chart-unit": "ms",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "lower-is-better",
+    "x-chart-priority": 10,
+  }),
+  error: healthResultString({
+    "x-chart-type": "status",
+    "x-chart-label": "Error",
+    "x-anomaly-enabled": false,
+  }).optional(),
+});
+
+type {{localNamePascal}}RunResult = z.infer<typeof {{localNameCamel}}ResultSchema>;
+
+/** How runs fold into time buckets. */
+const {{localNameCamel}}AggregatedFields = {
+  avgResponseTime: aggregatedAverage({
+    "x-chart-type": "line",
+    "x-chart-label": "Avg response time",
+    "x-chart-unit": "ms",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "lower-is-better",
+    "x-chart-priority": 10,
+  }),
+  successRate: aggregatedRate({
+    "x-chart-type": "gauge",
+    "x-chart-label": "Success rate",
+    "x-chart-unit": "%",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "higher-is-better",
+  }),
+};
+
+type {{localNamePascal}}Aggregated = InferAggregatedResult<
+  typeof {{localNameCamel}}AggregatedFields
+>;
+
+// ============================================================================
+// STRATEGY
+// ============================================================================
+
+/**
+ * The strategy fails ONLY when the probe could not complete (DNS, refused
+ * connection, timeout): `fetch` rejects and `connect` lets it propagate. An
+ * HTTP 404 or 500 is a COMPLETED request: it is returned as `statusCode` for
+ * assertions and the anomaly engine to judge. See
+ * https://enyineer.github.io/checkstack/developer-guide/backend/healthchecks/collectors/
+ */
+export class {{localNamePascal}}HealthCheckStrategy extends HealthCheckStrategyBase<
+  {{localNamePascal}}Config,
+  {{localNamePascal}}TransportClient,
+  {{localNamePascal}}RunResult,
+  typeof {{localNameCamel}}AggregatedFields
+> {
+  // The id this plugin contributes; stored as `{{pluginBaseName}}.{{localName}}`.
+  id = "{{localName}}";
+  label = "{{localTitle}} URL";
+  description = "Check that a URL answers a request";
+  category = StrategyCategory.NETWORKING;
+  // `connect` below makes no request, so a check without a check item would
+  // test nothing: the editor asks for one before it saves a new check.
+  connectionIsTheCheck = false;
+  example = "a web address";
+
+  transport = {{localNameCamel}}TransportPlugin;
+
+  config = new Versioned({
+    version: 1,
+    schema: {{localNameCamel}}ConfigSchema,
+  });
+
+  result = new Versioned({
+    version: 1,
+    schema: {{localNameCamel}}ResultSchema,
+  });
+
+  aggregatedResult = new VersionedAggregated({
+    version: 1,
+    fields: {{localNameCamel}}AggregatedFields,
+  });
+
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: {{localNamePascal}}Aggregated | undefined;
+    run: HealthCheckRunForAggregation<{{localNamePascal}}RunResult>;
+  }): {{localNamePascal}}Aggregated {
+    return {
+      avgResponseTime: mergeAverage({
+        existing: existing?.avgResponseTime,
+        value: run.metadata?.connectionTimeMs,
+      }),
+      successRate: mergeRate({
+        existing: existing?.successRate,
+        success: run.metadata?.connected ?? false,
+      }),
+    };
+  }
+
+  protected async connect({
+    config,
+    signal,
+  }: HealthCheckConnectParams<{{localNamePascal}}Config>): Promise<
+    ConnectedClient<{{localNamePascal}}TransportClient>
+  > {
+    const started = performance.now();
+    // Rejects on DNS failure, refused connection or timeout: a transport failure.
+    const response = await fetch(config.url, {
+      method: "HEAD",
+      redirect: "manual",
+      signal: AbortSignal.any([
+        AbortSignal.timeout(config.timeout),
+        ...(signal ? [signal] : []),
+      ]),
+    });
+    const timings: TransportTimings = {
+      connectMs: Math.max(0, Math.round(performance.now() - started)),
+    };
+    return {
+      client: {
+        exec: async () => ({ statusCode: response.status }),
+      },
+      timings,
+      close: async () => {
+        await response.body?.cancel();
+      },
+    };
+  }
+}

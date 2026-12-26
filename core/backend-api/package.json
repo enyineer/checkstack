@@ -1,9 +1,33 @@
 {
   "name": "@checkstack/backend-api",
   "version": "0.38.0",
+  "description": "What a Checkstack backend plugin is built with: createBackendPlugin, services, extension points, jobs, versioned configs and the test-friendly host interfaces.",
   "license": "Elastic-2.0",
   "type": "module",
   "main": "./src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "types": "./src/index.ts"
+    },
+    "./host": {
+      "import": "./src/host.ts",
+      "types": "./src/host.ts"
+    },
+    "./sandbox": {
+      "import": "./src/sandbox.ts",
+      "types": "./src/sandbox.ts"
+    },
+    "./host/recording-proxy": {
+      "import": "./src/recording-proxy.ts",
+      "types": "./src/recording-proxy.ts"
+    },
+    "./host/dev-state": {
+      "import": "./src/dev-state.ts",
+      "types": "./src/dev-state.ts"
+    },
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
@@ -12,30 +36,26 @@
   "dependencies": {
     "@checkstack/cache-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/queue-api": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/template-engine": "workspace:*",
     "@opentelemetry/api": "^1.9.1",
     "@orpc/client": "1.15.0",
-    "@orpc/contract": "^1.15.7",
-    "@orpc/openapi": "^1.14.4",
+    "@orpc/contract": "1.15.0",
+    "@orpc/openapi": "1.15.0",
     "@orpc/server": "1.15.0",
-    "@orpc/zod": "^1.14.4",
+    "@orpc/zod": "1.15.0",
+    "@types/tdigest": "^0.1.5",
     "drizzle-orm": "^0.45.0",
     "hono": "^4.13.16",
-    "marked": "^17.0.1",
-    "sanitize-html": "^2.18.1",
     "tdigest": "^0.1.2",
     "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "latest",
+    "@types/bun": "^1.5.0",
     "@types/pg": "^8.20.0",
-    "@types/sanitize-html": "^2.16.1",
-    "@types/tdigest": "^0.1.5",
     "pg": "^8.21.0"
   },
   "peerDependencies": {
@@ -43,6 +63,7 @@
     "drizzle-orm": "^0.45.0"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   }
 }

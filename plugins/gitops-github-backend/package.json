@@ -1,0 +1,39 @@
+{
+  "name": "@checkstack/gitops-github-backend",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "backend",
+    "pluginId": "gitops-github"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./plugin-metadata": "./src/plugin-metadata.ts"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "pack": "bunx @checkstack/scripts plugin-pack"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/gitops-backend-api": "workspace:*",
+    "@checkstack/gitops-common": "workspace:*",
+    "minimatch": "^11.0.8",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "typescript": "^5.0.0"
+  },
+  "description": "Checkstack GitOps provider type: sync manifests from github repositories.",
+  "author": {
+    "name": "Checkstack contributors"
+  },
+  "license": "Elastic-2.0"
+}

@@ -11,7 +11,7 @@ import type { VersionResolver } from "./rewrite-workspace-versions";
  *
  *   - In a monorepo, the version is read from the sibling package's own
  *     `package.json` on disk (a `name -> dir` workspace map). This is the
- *     behaviour `plugin-pack` has always had.
+ *     behavior `plugin-pack` has always had.
  *   - In a standalone scaffold (Phase 2), the version is resolved from the
  *     registry's `latest` dist-tag via `npm view`. That resolver lives in
  *     `create-checkstack-plugin`; the engine only sees the injected
@@ -34,7 +34,7 @@ function readJson<T>(filePath: string): T {
  *
  * Returns `undefined` for names not present in the map; the caller decides
  * whether an unresolved dep is fatal (`plugin-pack` throws, mirroring its
- * previous behaviour).
+ * previous behavior).
  */
 export function createWorkspaceMapResolver({
   workspaceMap,

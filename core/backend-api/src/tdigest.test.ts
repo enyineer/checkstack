@@ -12,7 +12,7 @@ import {
 describe("serialize/deserialize", () => {
   it("round-trips an empty digest to []", () => {
     expect(serializeTDigest(createTDigest())).toEqual([]);
-    expect(deserializeTDigest([]).size()).toBe(0);
+    expect(deserializeTDigest([]).toArray()).toEqual([]);
   });
 
   it("preserves percentiles across a round-trip", () => {

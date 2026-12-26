@@ -1,19 +1,50 @@
 import {
   createBackendPlugin,
   coreServices,
+{{#if hasBackendApi}}
+  createOwnedRegistry,
+{{/if}}
 } from "@checkstack/backend-api";
 import {
-  {{pluginNameCamel}}AccessRules,
+  {{pluginNameCamel}}Capabilities,
+  {{pluginNameCamel}}Resource,
   pluginMetadata,
   {{pluginNameCamel}}Contract,
-} from "{{scoped pluginBaseName}}-common";
+} from "{{commonImport}}";
+{{#if hasBackendApi}}
+import {
+  {{pluginNameCamel}}ExtensionPoint,
+  type {{pluginNamePascal}}Contributor,
+} from "{{scoped pluginBaseName}}-backend-api";
+{{/if}}
 import * as schema from "./schema";
 import { create{{pluginNamePascal}}Router } from "./router";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules({{pluginNameCamel}}AccessRules);
+    env.registerResource({ resource: {{pluginNameCamel}}Resource });
+    env.registerCapabilities(Object.values({{pluginNameCamel}}Capabilities));
+{{#if hasBackendApi}}
+
+    // Other plugins contribute through the extension point declared in the
+    // `{{scoped pluginBaseName}}-backend-api` contract package; they never import this backend.
+    // The registry refuses a foreign or repeated id, and drops what a plugin
+    // contributed when that plugin is uninstalled.
+    const contributors = createOwnedRegistry<{{pluginNamePascal}}Contributor>({
+      name: {{pluginNameCamel}}ExtensionPoint.id,
+      idMode: "verify",
+      idOf: (contributor) => contributor.id,
+    });
+    env.registerExtensionPoint({
+      ref: {{pluginNameCamel}}ExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (contributor) => {
+          contributors.register({ owner: plugin, definition: contributor });
+        },
+      }),
+    });
+{{/if}}
 
     env.registerInit({
       schema,
@@ -23,12 +54,17 @@ export default createBackendPlugin({
       },
       init: async ({ database, rpc, logger }) => {
         logger.debug("Initializing {{pluginNamePascal}} Backend...");
+{{#if hasBackendApi}}
+        logger.debug(
+          `{{pluginNamePascal}}: ${contributors.size} contributor(s) registered.`,
+        );
+{{/if}}
 
         // Create and register router with plugin-scoped database
         const router = create{{pluginNamePascal}}Router({ database });
-        rpc.registerRouter(router, {{pluginNameCamel}}Contract);
+        rpc.registerRouter({ router, contract: {{pluginNameCamel}}Contract });
 
-        logger.debug("✅ {{pluginNamePascal}} Backend initialized.");
+        logger.debug("{{pluginNamePascal}} Backend initialized.");
       },
     });
   },

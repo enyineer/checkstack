@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createProbeUrlTool } from "./probe-url";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -10,16 +11,16 @@ const principal: AuthUser = {
 
 // probeUrl never touches the RPC client (it only issues an outbound fetch), so a
 // never-called stub satisfies the user-scoped `rpcClient` arg of `execute`.
-const rpcClient = {
+const rpcClient = stubRpcClient({
   forPlugin: () => {
     throw new Error("probeUrl must not call the RPC client");
   },
-} as unknown as RpcClient;
+});
 
 describe("ai.probeUrl tool", () => {
   test("is a read tool gated by the chat-read surface", () => {
     const tool = createProbeUrlTool();
-    expect(tool.name).toBe("probeUrl");
+    expect(tool.id).toBe("probeUrl");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["ai.chat.read"]);
   });

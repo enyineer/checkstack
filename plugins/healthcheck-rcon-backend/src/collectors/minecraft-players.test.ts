@@ -109,8 +109,14 @@ describe("MinecraftPlayersCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgOnlinePlayers.avg).toBe(10);
       expect(aggregated.maxOnlinePlayers.max).toBe(15);
@@ -122,7 +128,7 @@ describe("MinecraftPlayersCollector", () => {
       const collector = new MinecraftPlayersCollector();
 
       expect(collector.id).toBe("minecraft-players");
-      expect(collector.displayName).toBe("Minecraft Players");
+      expect(collector.label).toBe("Minecraft players");
       expect(collector.allowMultiple).toBe(false);
     });
   });

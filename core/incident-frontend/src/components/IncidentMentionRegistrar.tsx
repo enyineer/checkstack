@@ -1,12 +1,14 @@
+import { useAllIncidents } from "../use-all-incidents";
 import { useEffect } from "react";
 import {
   filterMentionCandidates,
+  readyData,
   setMentionResolve,
   setMentionSearch,
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { IncidentApi } from "../api";
-import { INCIDENT_MENTION_TYPE } from "../utils/mentions";
+import { incidentMention } from "../utils/mentions";
 
 /**
  * Headless component that installs incident search for the `#` mention picker.
@@ -39,12 +41,12 @@ export const IncidentMentionRegistrar = () => {
   // and excluding them made those references impossible to author even though
   // they render perfectly well. `filterMentionCandidates` sorts them behind
   // everything still open so they cannot crowd out live incidents.
-  const { data } = incidentClient.listIncidents.useQuery({
-    includeResolved: true,
-  });
+  const read = useAllIncidents({ filters: { includeResolved: true } });
+  // Picker options have a neutral fallback (no suggestions), not an empty state.
+  const data = readyData(read);
 
   useEffect(() => {
-    const candidates = (data?.incidents ?? []).map((incident) => ({
+    const candidates = (data?.items ?? []).map((incident) => ({
       id: incident.id,
       label: incident.title,
       description: `Incident - ${incident.status}`,
@@ -52,7 +54,7 @@ export const IncidentMentionRegistrar = () => {
     }));
 
     setMentionSearch({
-      type: INCIDENT_MENTION_TYPE,
+      mention: incidentMention,
       search: async ({ query }) => filterMentionCandidates({ candidates, query }),
     });
   }, [data]);
@@ -62,7 +64,7 @@ export const IncidentMentionRegistrar = () => {
   // eslint-disable-next-line checkstack/no-state-seed-in-effect -- this registers a global mention resolver, not editable component state; keep the client dependency so a changed client gets a current resolver.
   useEffect(() => {
     setMentionResolve({
-      type: INCIDENT_MENTION_TYPE,
+      mention: incidentMention,
       resolveRefs: async ({ ids }) => {
         const result = await incidentClient.resolveIncidentRefs.call({ ids });
         return result.incidents.map((incident) => incident.id);

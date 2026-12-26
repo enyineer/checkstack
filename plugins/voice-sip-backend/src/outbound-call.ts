@@ -1,0 +1,514 @@
+import { extractErrorMessage } from "@checkstack/common";
+/**
+ * One outbound call, SIP signaling + RTP media glued together.
+ *
+ * `dial` places the call and resolves with either a non-connected outcome
+ * (busy / no_answer / failed) or an `ActiveSipCall` the caller drives:
+ * `play` a prompt (digits interrupt it when barge-in is on), `gather` digits,
+ * `hangup`. The flow interpretation (WHAT to say or do) lives above this file.
+ *
+ * Pod-local for the life of the call (see `endpoint-pool.ts`): the RTP socket,
+ * the dialog and the timers die with the call.
+ */
+import { buildTargetUri, type SipConfig } from "./config";
+import {
+  type PlaybackResult,
+  RtpSession,
+  type RtpSessionStats,
+} from "./rtp/session";
+import { buildAudioOffer, parseAudioSdp } from "./sip/sdp";
+import { SipCall } from "./sip/call";
+import {
+  SAMPLE_RATE,
+  SpeechEndpointDetector,
+  type EndpointDetectorOptions,
+} from "./rtp/vad";
+import {
+  defaultEndpointPool,
+  type EndpointLease,
+  type EndpointPool,
+} from "./sip/endpoint-pool";
+
+export type CallEndReason =
+  "remote_hangup" | "local_hangup" | "max_duration" | "transport_closed";
+
+export interface DialLogger {
+  debug: (message: string) => void;
+  warn: (message: string) => void;
+}
+
+export interface DialArgs {
+  config: SipConfig;
+  to: string;
+  pool?: EndpointPool;
+  logger?: DialLogger;
+  /** Called once when the far end rings (180/183). */
+  onRinging?: () => void;
+  /** Abort while ringing (CANCEL); an answered call is hung up by the caller. */
+  signal?: AbortSignal;
+}
+
+export type DialResult =
+  | { kind: "answered"; call: ActiveSipCall }
+  | { kind: "busy" | "no_answer" | "failed"; detail: string };
+
+export type GatherResult =
+  | { reason: "digits"; digits: string }
+  | { reason: "timeout"; digits: string }
+  | { reason: "hangup"; digits: string };
+
+export interface GatherArgs {
+  /** Prompt to play first (8 kHz 16-bit mono PCM); a digit interrupts it. */
+  promptPcm?: Uint8Array;
+  /** How long to wait for a digit after the prompt finished. */
+  timeoutMs: number;
+  maxDigits: number;
+}
+
+export type ListenResult =
+  | { reason: "digits"; digits: string }
+  /** The caller spoke: 8 kHz 16-bit little-endian mono PCM of the answer. */
+  | { reason: "speech"; pcm: Uint8Array; endedBy: "silence" | "max_duration" }
+  | { reason: "timeout" }
+  | { reason: "hangup" };
+
+export interface ListenArgs {
+  /** Prompt to play first (8 kHz 16-bit mono PCM); a digit interrupts it. */
+  promptPcm?: Uint8Array;
+  /** How long to wait for the caller to start speaking (or press a key) after the prompt. */
+  timeoutMs: number;
+  /** Longest answer recorded. */
+  maxMs: number;
+  /** Tuning of the end-of-speech detection (tests). */
+  detector?: Partial<EndpointDetectorOptions>;
+  /** Clock for the detector (tests). */
+  now?: () => number;
+}
+
+/** Audio kept from before the speech was detected, so a soft first syllable is not clipped. */
+const PREROLL_MS = 300;
+/** How often the detector's clocks are checked: audio may stop arriving. */
+const LISTEN_TICK_MS = 50;
+
+export class ActiveSipCall {
+  private readonly queue: string[] = [];
+  private digitListener: ((digit: string) => void) | undefined;
+  private endReason: CallEndReason | undefined;
+  private readonly endListeners = new Set<() => void>();
+  private maxTimer: ReturnType<typeof setTimeout> | undefined;
+  private cleaned = false;
+  /** Resolves when the call is over, whoever ended it. */
+  readonly ended: Promise<CallEndReason>;
+  private resolveEnded!: (reason: CallEndReason) => void;
+
+  /** @internal use `dial`. */
+  constructor(
+    private readonly parts: {
+      rtp: RtpSession;
+      call: SipCall;
+      lease: EndpointLease;
+      maxCallMs: number;
+      logger?: DialLogger;
+    },
+  ) {
+    this.ended = new Promise<CallEndReason>((resolve) => {
+      this.resolveEnded = resolve;
+    });
+    parts.rtp.onDigit({ listener: ({ digit }) => this.pushDigit({ digit }) });
+    parts.lease.endpoint.onClose({
+      listener: () => this.finish({ reason: "transport_closed" }),
+    });
+    this.maxTimer = setTimeout(() => {
+      parts.logger?.warn("Maximum call duration reached, hanging up");
+      void this.hangup({ reason: "max_duration" });
+    }, parts.maxCallMs);
+  }
+
+  get stats(): RtpSessionStats {
+    return this.parts.rtp.stats;
+  }
+
+  /** False when the trunk did not negotiate RFC 4733: only SIP INFO digits can arrive. */
+  get dtmfNegotiated(): boolean {
+    return this.parts.rtp.dtmfNegotiated;
+  }
+
+  get hasEnded(): boolean {
+    return this.endReason !== undefined;
+  }
+
+  /** @internal Called by dial() wiring. */
+  pushDigit({ digit }: { digit: string }): void {
+    if (this.endReason !== undefined) return;
+    if (this.digitListener === undefined) {
+      this.queue.push(digit);
+      if (this.queue.length > 16) this.queue.shift();
+    } else {
+      this.digitListener(digit);
+    }
+  }
+
+  /** @internal */
+  remoteHangup(): void {
+    this.finish({ reason: "remote_hangup" });
+  }
+
+  /** @internal */
+  updateRemoteSdp({ sdp }: { sdp: string }): void {
+    const answer = parseAudioSdp({ sdp });
+    if (answer?.address === undefined) return; // hold: keep sending to the old address
+    this.parts.rtp.configure({
+      remote: { address: answer.address, port: answer.port },
+      law: answer.audio?.law ?? "ulaw",
+      audioPayloadType: answer.audio?.payloadType ?? 0,
+      dtmfPayloadType: answer.telephoneEventPayloadType,
+    });
+  }
+
+  /** Play a prompt to completion (not interruptible). */
+  async say({ pcm }: { pcm: Uint8Array }): Promise<PlaybackResult> {
+    if (this.hasEnded) return "interrupted";
+    return this.parts.rtp.play({ pcm });
+  }
+
+  /** Comfort silence for `ms` (the stream keeps flowing). Resolves early on hangup. */
+  async pause({ ms }: { ms: number }): Promise<void> {
+    if (this.hasEnded) return;
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.endListeners.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      this.endListeners.add(done);
+    });
+  }
+
+  /**
+   * Play an optional prompt (barge-in: the first digit cuts it) and collect
+   * digits. Digits pressed before the gather starts are discarded.
+   */
+  async gather({
+    promptPcm,
+    timeoutMs,
+    maxDigits,
+  }: GatherArgs): Promise<GatherResult> {
+    if (this.hasEnded) return { reason: "hangup", digits: "" };
+    this.queue.length = 0;
+    const collected: string[] = [];
+    return new Promise<GatherResult>((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let settled = false;
+      const finish = (result: GatherResult) => {
+        if (settled) return;
+        settled = true;
+        if (timer !== undefined) clearTimeout(timer);
+        this.digitListener = undefined;
+        this.endListeners.delete(onEnd);
+        resolve(result);
+      };
+      const onEnd = () =>
+        finish({ reason: "hangup", digits: collected.join("") });
+      this.endListeners.add(onEnd);
+      const armTimeout = () => {
+        if (timer !== undefined) clearTimeout(timer);
+        timer = setTimeout(
+          () => finish({ reason: "timeout", digits: collected.join("") }),
+          timeoutMs,
+        );
+      };
+      this.digitListener = (digit) => {
+        collected.push(digit);
+        this.parts.rtp.stopPlayback(); // barge-in
+        if (collected.length >= maxDigits)
+          finish({ reason: "digits", digits: collected.join("") });
+        else armTimeout();
+      };
+      if (promptPcm !== undefined && promptPcm.length > 0) {
+        void this.parts.rtp.play({ pcm: promptPcm }).then((result) => {
+          if (!settled && result === "completed" && collected.length === 0)
+            armTimeout();
+          // interrupted by a digit: the digit handler already armed the timer
+        });
+      } else {
+        armTimeout();
+      }
+    });
+  }
+
+  /**
+   * Play an optional prompt, then record the caller's spoken answer until they
+   * stop talking (energy-based end-of-speech detection, see `rtp/vad.ts`). A
+   * key press at any point wins: during the prompt it cuts it, during the wait
+   * or the recording it ends the listen with the digit. Resolves with the
+   * recording as 8 kHz PCM, a timeout (nobody spoke), a digit or a hangup.
+   * Never keeps audio longer than the answer plus a short pre-roll.
+   */
+  async listen({
+    promptPcm,
+    timeoutMs,
+    maxMs,
+    detector: detectorOptions,
+    now = () => performance.now(),
+  }: ListenArgs): Promise<ListenResult> {
+    if (this.hasEnded) return { reason: "hangup" };
+    this.queue.length = 0;
+    return new Promise<ListenResult>((resolve) => {
+      let settled = false;
+      let listening = false;
+      let detector: SpeechEndpointDetector | undefined;
+      let ticker: ReturnType<typeof setInterval> | undefined;
+      let unsubscribeAudio: (() => void) | undefined;
+      /** Frames since the last quiet-to-loud edge (the pre-roll while waiting, then the answer). */
+      const frames: Int16Array[] = [];
+      let bufferedSamples = 0;
+      const prerollSamples = Math.round((PREROLL_MS * SAMPLE_RATE) / 1000);
+
+      const finish = (result: ListenResult) => {
+        if (settled) return;
+        settled = true;
+        if (ticker !== undefined) clearInterval(ticker);
+        unsubscribeAudio?.();
+        this.digitListener = undefined;
+        this.endListeners.delete(onEnd);
+        resolve(result);
+      };
+      const onEnd = () => finish({ reason: "hangup" });
+      this.endListeners.add(onEnd);
+
+      // Keys always win, during the prompt and afterwards.
+      this.digitListener = (digit) => {
+        this.parts.rtp.stopPlayback();
+        finish({ reason: "digits", digits: digit });
+      };
+
+      const conclude = () => {
+        const decision = detector?.decision;
+        if (decision === undefined) return;
+        if (decision.kind === "no_speech") {
+          finish({ reason: "timeout" });
+          return;
+        }
+        const total = frames.reduce((sum, frame) => sum + frame.length, 0);
+        const joined = new Int16Array(total);
+        let offset = 0;
+        for (const frame of frames) {
+          joined.set(frame, offset);
+          offset += frame.length;
+        }
+        finish({
+          reason: "speech",
+          pcm: new Uint8Array(
+            joined.buffer,
+            joined.byteOffset,
+            joined.byteLength,
+          ),
+          endedBy: decision.reason,
+        });
+      };
+
+      const startListening = () => {
+        if (settled || listening) return;
+        listening = true;
+        detector = new SpeechEndpointDetector(
+          {
+            noSpeechTimeoutMs: timeoutMs,
+            maxSpeechMs: maxMs,
+            ...detectorOptions,
+          },
+          now(),
+        );
+        unsubscribeAudio = this.parts.rtp.onAudio({
+          listener: ({ samples }) => {
+            if (settled || detector === undefined) return;
+            frames.push(samples);
+            bufferedSamples += samples.length;
+            if (!detector.speaking) {
+              // Waiting: keep only the pre-roll.
+              while (
+                bufferedSamples - (frames[0]?.length ?? 0) >=
+                prerollSamples
+              ) {
+                bufferedSamples -= frames.shift()?.length ?? 0;
+              }
+            }
+            detector.push({ samples, nowMs: now() });
+            conclude();
+          },
+        });
+        ticker = setInterval(() => {
+          detector?.tick({ nowMs: now() });
+          conclude();
+        }, LISTEN_TICK_MS);
+      };
+
+      if (promptPcm !== undefined && promptPcm.length > 0) {
+        void this.parts.rtp.play({ pcm: promptPcm }).then((result) => {
+          // Interrupted by a key: the digit listener already finished the listen.
+          if (result === "completed") startListening();
+        });
+      } else {
+        startListening();
+      }
+    });
+  }
+
+  /** Hang up (BYE) and release the media and signaling resources. */
+  async hangup({
+    reason = "local_hangup",
+  }: { reason?: CallEndReason } = {}): Promise<void> {
+    if (this.hasEnded) {
+      await this.parts.lease.release();
+      return;
+    }
+    this.finish({ reason });
+    await this.parts.call.hangup();
+    await this.parts.lease.release();
+  }
+
+  /** Wait for the call to end and make sure everything is released. */
+  async closeWhenEnded(): Promise<CallEndReason> {
+    const reason = await this.ended;
+    await this.parts.lease.release();
+    return reason;
+  }
+
+  private finish({ reason }: { reason: CallEndReason }): void {
+    if (this.endReason !== undefined) return;
+    this.endReason = reason;
+    this.resolveEnded(reason);
+    if (this.maxTimer !== undefined) clearTimeout(this.maxTimer);
+    this.maxTimer = undefined;
+    for (const listener of this.endListeners) listener();
+    this.endListeners.clear();
+    if (!this.cleaned) {
+      this.cleaned = true;
+      this.parts.rtp.close();
+    }
+  }
+}
+
+/** Place a call. Never throws for network problems; they become `failed`. */
+export async function dial({
+  config,
+  to,
+  pool = defaultEndpointPool,
+  logger,
+  onRinging,
+  signal,
+}: DialArgs): Promise<DialResult> {
+  if (signal?.aborted)
+    return { kind: "failed", detail: "Call canceled before dialing" };
+  let lease: EndpointLease;
+  try {
+    lease = await pool.acquire({ config });
+  } catch (error) {
+    return { kind: "failed", detail: extractErrorMessage(error) };
+  }
+
+  let rtp: RtpSession;
+  try {
+    rtp = await RtpSession.open({
+      portRange: { min: config.rtpPortMin, max: config.rtpPortMax },
+    });
+  } catch (error) {
+    await lease.release();
+    return { kind: "failed", detail: extractErrorMessage(error) };
+  }
+
+  const codecs =
+    config.preferredCodec === "ulaw"
+      ? (["ulaw", "alaw"] as const)
+      : (["alaw", "ulaw"] as const);
+  const sdpOffer = buildAudioOffer({
+    address: lease.address,
+    rtpPort: rtp.localPort,
+    sessionId: String(Math.floor(Date.now() / 1000)),
+    codecs: [...codecs],
+  });
+
+  const holder: { active?: ActiveSipCall } = {};
+  const pendingDigits: string[] = [];
+  const call = new SipCall({
+    endpoint: lease.endpoint,
+    targetUri: buildTargetUri({ to, config }),
+    fromUser: config.fromNumber,
+    fromDisplayName: config.fromDisplayName,
+    fromDomain: config.domain ?? config.host,
+    credentials:
+      config.username !== undefined && config.password !== undefined
+        ? { username: config.username, password: config.password }
+        : undefined,
+    sdpOffer,
+    ringTimeoutMs: config.ringTimeoutSeconds * 1000,
+    callbacks: {
+      onRinging: () => onRinging?.(),
+      onEarlyMedia: ({ sdp }) => {
+        const early = parseAudioSdp({ sdp });
+        if (early?.address !== undefined) {
+          rtp.configure({
+            remote: { address: early.address, port: early.port },
+            law: early.audio?.law ?? "ulaw",
+            audioPayloadType: early.audio?.payloadType ?? 0,
+            dtmfPayloadType: early.telephoneEventPayloadType,
+          });
+        }
+      },
+      onRemoteSdp: ({ sdp }) => holder.active?.updateRemoteSdp({ sdp }),
+      onInfoDigit: ({ digit }) => {
+        if (holder.active) holder.active.pushDigit({ digit });
+        else pendingDigits.push(digit);
+      },
+      onRemoteBye: () => holder.active?.remoteHangup(),
+    },
+  });
+
+  const onAbort = () => void call.hangup();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  const outcome = await call.invite();
+  signal?.removeEventListener("abort", onAbort);
+  if (outcome.kind !== "answered") {
+    rtp.close();
+    await lease.release();
+    return { kind: outcome.kind, detail: outcome.detail };
+  }
+
+  const answer = parseAudioSdp({ sdp: outcome.answerSdp });
+  if (answer?.audio === undefined) {
+    logger?.warn("Trunk answered without a usable G.711 stream");
+    await call.hangup();
+    rtp.close();
+    await lease.release();
+    return {
+      kind: "failed",
+      detail:
+        "The trunk answered without PCMU/PCMA audio (only G.711 is supported)",
+    };
+  }
+  rtp.configure({
+    remote:
+      answer.address === undefined
+        ? undefined
+        : { address: answer.address, port: answer.port },
+    law: answer.audio.law,
+    audioPayloadType: answer.audio.payloadType,
+    dtmfPayloadType: answer.telephoneEventPayloadType,
+  });
+  if (answer.telephoneEventPayloadType === undefined) {
+    logger?.warn(
+      "The trunk did not negotiate telephone-event (RFC 4733); keypad presses only work via SIP INFO",
+    );
+  }
+  rtp.start();
+  const active = new ActiveSipCall({
+    rtp,
+    call,
+    lease,
+    maxCallMs: config.maxCallSeconds * 1000,
+    logger,
+  });
+  holder.active = active;
+  for (const digit of pendingDigits) active.pushDigit({ digit });
+  return { kind: "answered", call: active };
+}

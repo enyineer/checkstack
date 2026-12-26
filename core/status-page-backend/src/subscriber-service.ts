@@ -1,25 +1,23 @@
-import { and, count, eq, gte } from "drizzle-orm";
+import { and, count, eq, gte, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
-  Logger,
   RpcClient,
-  ScopedQueryRunner,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA,
   clampSubscriptionCategories,
-  DEFAULT_SUBSCRIPTION_CATEGORIES,
+  defaultSubscriptionCategories,
   clampSubscriptionSystemIds,
-  sourcePluginIdToCategory,
-  SubscriptionCategorySchema,
   type StatusPageLayout,
-  type SubscriptionCategory,
   type StatusPageSubscriber,
+  type SubscribeResult,
+  type SubscriptionLinkResult,
 } from "@checkstack/status-page-common";
 import * as schema from "./schema";
-import { effectivePublishedEnvironmentIds } from "./service";
+import { acceptsEmailSubscribers, effectivePublishedEnvironmentIds } from "./service";
 import { resolveSurfacedSystemIds } from "./scoped-systems";
 import {
   statusPages,
@@ -30,9 +28,11 @@ import {
   subscriberUrls,
   type SubscriberMailer,
 } from "./subscriber-mailer";
-import type {
-  WidgetResolveContext,
-  WidgetTypeRegistry,
+import type { WidgetResolveContext } from "@checkstack/status-page-backend-api";
+import {
+  subscriptionCategoryForSource,
+  subscriptionCategoryIdOf,
+  type WidgetTypeRegistry,
 } from "./widget-registry";
 
 /** A public-safe notification summary for the email fan-out (no internal fields). */
@@ -43,7 +43,7 @@ export interface SystemsFanoutEvent {
   /** Concrete affected catalog system ids. */
   systemIds: string[];
   /**
-   * The notification's SOURCE plugin id (the subscription spec's `ownerPlugin`),
+   * The notification's SOURCE plugin id (the alert type's `ownerPlugin`),
    * mapped to a subscriber category to honor each subscriber's category scope.
    */
   sourcePluginId: string;
@@ -149,7 +149,13 @@ export class SubscriberService {
   private makeCache(
     memo: Map<string, Promise<unknown>>,
   ): WidgetResolveContext["cache"] {
-    return <T,>(key: string, loader: () => Promise<T>): Promise<T> => {
+    return <T,>({
+      key,
+      loader,
+    }: {
+      key: string;
+      loader: () => Promise<T>;
+    }): Promise<T> => {
       const existing = memo.get(key);
       if (existing) return existing as Promise<T>;
       const created = loader();
@@ -168,6 +174,8 @@ export class SubscriberService {
     return {
       rpcClient: this.deps.rpcClient,
       cache: this.makeCache(new Map<string, Promise<unknown>>()),
+      locale: "en",
+      now: new Date(),
       publishedEnvironmentIds: envIds,
     };
   }
@@ -196,11 +204,16 @@ export class SubscriberService {
     // Categories: explicit -> clamp; omitted + existing -> preserve; else default.
     let categories: string[] | null;
     if (input.categories !== undefined) {
-      categories = clampSubscriptionCategories(input.categories);
+      categories = clampSubscriptionCategories({
+        raw: input.categories,
+        available: this.deps.registry.listSubscriptionCategories(),
+      });
     } else if (input.existing) {
       categories = input.existing.categories;
     } else {
-      categories = [...DEFAULT_SUBSCRIPTION_CATEGORIES];
+      categories = defaultSubscriptionCategories({
+        available: this.deps.registry.listSubscriptionCategories(),
+      });
     }
 
     // Systems: explicit -> clamp to surfaced; omitted + existing -> preserve;
@@ -255,260 +268,234 @@ export class SubscriberService {
     categories?: string[];
     /** Systems to restrict to; clamped to what the page surfaces (else "all"). */
     systemIds?: string[];
-  }): Promise<{ ok: true }> {
+  }): Promise<SubscribeResult> {
     const email = input.email.trim().toLowerCase();
-    try {
-      // Only published, public pages that OPTED IN accept subscriptions. A miss
-      // (or opt-out) still returns ok (constant outcome) so a prober cannot tell
-      // a page apart from a typo or a disabled page (fail closed, no leak).
-      const [page] = await this.deps.db
-        .select({
-          id: statusPages.id,
-          slug: statusPages.slug,
-          title: statusPages.title,
-          publishedLayout: statusPages.publishedLayout,
-          publishedEnvironmentIds: statusPages.publishedEnvironmentIds,
-          emailSubscriptionsEnabled: statusPages.emailSubscriptionsEnabled,
-          emailSubscribersHourlyQuota: statusPages.emailSubscribersHourlyQuota,
-          emailVerificationRequired: statusPages.emailVerificationRequired,
-        })
-        .from(statusPages)
-        .where(eq(statusPages.slug, input.slug))
-        .limit(1);
-      if (!page || !page.emailSubscriptionsEnabled) return { ok: true };
+    // Only published, public pages that OPTED IN accept subscriptions. A miss
+    // (or opt-out) still returns ok (constant outcome) so a prober cannot tell
+    // a page apart from a typo or a disabled page (fail closed, no leak).
+    const [page] = await this.deps.db
+      .select({
+        id: statusPages.id,
+        slug: statusPages.slug,
+        title: statusPages.title,
+        publishedLayout: statusPages.publishedLayout,
+        publishedEnvironmentIds: statusPages.publishedEnvironmentIds,
+        emailSubscriptionsEnabled: statusPages.emailSubscriptionsEnabled,
+        emailSubscribersHourlyQuota: statusPages.emailSubscribersHourlyQuota,
+        emailVerificationRequired: statusPages.emailVerificationRequired,
+        visibility: statusPages.visibility,
+      })
+      .from(statusPages)
+      .where(eq(statusPages.slug, input.slug))
+      .limit(1);
+    if (
+      !page ||
+      page.publishedLayout === null ||
+      !acceptsEmailSubscribers(page)
+    ) {
+      return { ok: true };
+    }
 
-      const [existing] = await this.deps.db
-        .select()
-        .from(statusPageSubscribers)
-        .where(
-          and(
-            eq(statusPageSubscribers.statusPageId, page.id),
-            eq(statusPageSubscribers.email, email),
-          ),
-        )
-        .limit(1);
+    // Asked before the address is looked up, so the answer is the same for a
+    // new address and one that is already subscribed.
+    if (
+      await this.isOverHourlyQuota({
+        statusPageId: page.id,
+        quota: page.emailSubscribersHourlyQuota,
+      })
+    ) {
+      return { ok: false, reason: "tryLater" };
+    }
 
-      // Resolve the subscription's scope: an EXPLICIT categories/systemIds list
-      // is clamped (invalid categories dropped, hidden systems dropped - so the
-      // endpoint's constant outcome is preserved) and wins. When a field is
-      // OMITTED, a re-subscribe PRESERVES the existing row's value (so a legacy
-      // `null` = "everything" is never silently narrowed to the defaults) while a
-      // brand-new subscription uses the defaults.
-      const scope = await this.resolveSubscriptionScope({
-        slug: page.slug,
-        publishedLayout: page.publishedLayout,
-        publishedEnvironmentIds: effectivePublishedEnvironmentIds(page),
-        categories: input.categories,
-        systemIds: input.systemIds,
-        ...(existing
-          ? {
-              existing: {
-                categories: existing.categories,
-                systemIds: existing.systemIds,
-              },
-            }
-          : {}),
-      });
+    const [existing] = await this.deps.db
+      .select()
+      .from(statusPageSubscribers)
+      .where(
+        and(
+          eq(statusPageSubscribers.statusPageId, page.id),
+          eq(statusPageSubscribers.email, email),
+        ),
+      )
+      .limit(1);
 
-      if (existing?.verified) {
-        // Already active: re-subscribing just updates the scope (the visitor
-        // changed which categories / systems they want). No new email.
-        await this.deps.db
-          .update(statusPageSubscribers)
-          .set({ categories: scope.categories, systemIds: scope.systemIds })
-          .where(eq(statusPageSubscribers.id, existing.id));
-        return { ok: true };
-      }
-
-      const unsubscribeToken = existing?.unsubscribeToken ?? newToken("unsub");
-      const now = new Date();
-
-      // Decide whether this subscription becomes ACTIVE immediately (no
-      // verification email): either the page opted out of verification, or the
-      // address is already globally proven.
-      const globallyVerified =
-        page.emailVerificationRequired &&
-        (await this.isEmailGloballyVerified(email));
-      const activateImmediately =
-        !page.emailVerificationRequired || globallyVerified;
-
-      if (activateImmediately) {
-        if (existing) {
-          await this.deps.db
-            .update(statusPageSubscribers)
-            .set({
-              verified: true,
-              verifiedAt: now,
-              verificationToken: null,
-              categories: scope.categories,
-              systemIds: scope.systemIds,
-            })
-            .where(eq(statusPageSubscribers.id, existing.id));
-        } else {
-          if (
-            await this.isOverHourlyQuota({
-              statusPageId: page.id,
-              quota: page.emailSubscribersHourlyQuota,
-            })
-          ) {
-            return { ok: true };
+    // Resolve the subscription's scope: an EXPLICIT categories/systemIds list
+    // is clamped (invalid categories dropped, hidden systems dropped - so the
+    // endpoint's constant outcome is preserved) and wins. When a field is
+    // OMITTED, a re-subscribe PRESERVES the existing row's value (so a legacy
+    // `null` = "everything" is never silently narrowed to the defaults) while a
+    // brand-new subscription uses the defaults.
+    const scope = await this.resolveSubscriptionScope({
+      slug: page.slug,
+      publishedLayout: page.publishedLayout,
+      publishedEnvironmentIds: effectivePublishedEnvironmentIds(page),
+      categories: input.categories,
+      systemIds: input.systemIds,
+      ...(existing
+        ? {
+            existing: {
+              categories: existing.categories,
+              systemIds: existing.systemIds,
+            },
           }
-          await this.deps.db.insert(statusPageSubscribers).values({
-            statusPageId: page.id,
-            email,
-            verificationToken: null,
-            unsubscribeToken,
-            verified: true,
-            verifiedAt: now,
-            categories: scope.categories,
-            systemIds: scope.systemIds,
-          });
-        }
-        // Verification-required page reached here => the address was already
-        // globally proven: always tell the owner (courtesy) so a malicious add is
-        // caught. An opt-out page sends NOTHING (the operator's trust choice).
-        if (globallyVerified) {
-          const { unsubscribeUrl } = subscriberUrls({
-            baseUrl: this.deps.baseUrl,
-            slug: page.slug,
-            verificationToken: "",
-            unsubscribeToken,
-          });
-          await this.deps.mailer.sendRaw({
-            to: email,
-            subject: `You were subscribed to ${page.title} status updates`,
-            body:
-              `You were subscribed to ${page.title} status updates because this ` +
-              "address has already been verified on our status pages. If this " +
-              "wasn't you, unsubscribe using the link below.",
-            unsubscribeUrl,
-          });
-        }
-        return { ok: true };
-      }
+        : {}),
+    });
 
-      // Verification required and the address is NOT yet proven: pending row +
-      // verification email (respecting the resend cooldown).
-      const verificationToken = newToken("verify");
-      if (existing) {
-        const age = Date.now() - existing.createdAt.getTime();
-        if (age < VERIFICATION_RESEND_COOLDOWN_MS) return { ok: true };
-        await this.deps.db
+    if (existing?.verified) {
+      // Already active: re-subscribing just updates the scope (the visitor
+      // changed which categories / systems they want). No new email.
+      await this.deps.db
+        .update(statusPageSubscribers)
+        .set({ categories: scope.categories, systemIds: scope.systemIds })
+        .where(eq(statusPageSubscribers.id, existing.id));
+      return { ok: true };
+    }
+
+    const unsubscribeToken = existing?.unsubscribeToken ?? newToken("unsub");
+    const now = new Date();
+
+    // Decide whether this subscription becomes ACTIVE immediately (no
+    // verification email): either the page opted out of verification, or the
+    // address is already globally proven.
+    const globallyVerified =
+      page.emailVerificationRequired &&
+      (await this.isEmailGloballyVerified(email));
+    const activateImmediately =
+      !page.emailVerificationRequired || globallyVerified;
+
+    if (activateImmediately) {
+      await (existing ? this.deps.db
           .update(statusPageSubscribers)
           .set({
-            verificationToken,
-            createdAt: now,
+            verified: true,
+            verifiedAt: now,
+            verificationToken: null,
             categories: scope.categories,
             systemIds: scope.systemIds,
           })
-          .where(eq(statusPageSubscribers.id, existing.id));
-      } else {
-        if (
-          await this.isOverHourlyQuota({
-            statusPageId: page.id,
-            quota: page.emailSubscribersHourlyQuota,
-          })
-        ) {
-          return { ok: true };
-        }
-        await this.deps.db.insert(statusPageSubscribers).values({
+          .where(eq(statusPageSubscribers.id, existing.id)) : this.deps.db.insert(statusPageSubscribers).values({
           statusPageId: page.id,
           email,
-          verificationToken,
+          verificationToken: null,
           unsubscribeToken,
-          verified: false,
+          verified: true,
+          verifiedAt: now,
           categories: scope.categories,
           systemIds: scope.systemIds,
+        }));
+      // Verification-required page reached here => the address was already
+      // globally proven: always tell the owner (courtesy) so a malicious add is
+      // caught. An opt-out page sends NOTHING (the operator's trust choice).
+      if (globallyVerified) {
+        const { unsubscribeUrl } = subscriberUrls({
+          baseUrl: this.deps.baseUrl,
+          slug: page.slug,
+          verificationToken: "",
+          unsubscribeToken,
+        });
+        await this.deps.mailer.sendRaw({
+          to: email,
+          subject: `You were subscribed to ${page.title} status updates`,
+          body:
+            `You were subscribed to ${page.title} status updates because this ` +
+            "address has already been verified on our status pages. If this " +
+            "wasn't you, unsubscribe using the link below.",
+          unsubscribeUrl,
         });
       }
+      return { ok: true };
+    }
 
-      const { verifyUrl, unsubscribeUrl } = subscriberUrls({
-        baseUrl: this.deps.baseUrl,
-        slug: page.slug,
+    // Verification required and the address is NOT yet proven: pending row +
+    // verification email (respecting the resend cooldown).
+    const verificationToken = newToken("verify");
+    if (existing) {
+      const age = Date.now() - existing.createdAt.getTime();
+      if (age < VERIFICATION_RESEND_COOLDOWN_MS) return { ok: true };
+      await this.deps.db
+        .update(statusPageSubscribers)
+        .set({
+          verificationToken,
+          createdAt: now,
+          categories: scope.categories,
+          systemIds: scope.systemIds,
+        })
+        .where(eq(statusPageSubscribers.id, existing.id));
+    } else {
+      await this.deps.db.insert(statusPageSubscribers).values({
+        statusPageId: page.id,
+        email,
         verificationToken,
         unsubscribeToken,
+        verified: false,
+        categories: scope.categories,
+        systemIds: scope.systemIds,
       });
-      await this.deps.mailer.sendRaw({
-        to: email,
-        subject: "Confirm your status page subscription",
-        body:
-          "Confirm your subscription to status updates by opening this link:\n\n" +
-          `${verifyUrl}\n`,
-        unsubscribeUrl,
-      });
-    } catch (error) {
-      // Never surface internal failures to the anonymous caller.
-      this.deps.logger.warn("status-page subscribe failed", { error });
     }
+
+    const { verifyUrl, unsubscribeUrl } = subscriberUrls({
+      baseUrl: this.deps.baseUrl,
+      slug: page.slug,
+      verificationToken,
+      unsubscribeToken,
+    });
+    await this.deps.mailer.sendRaw({
+      to: email,
+      subject: "Confirm your status page subscription",
+      body:
+        "Confirm your subscription to status updates by opening this link:\n\n" +
+        `${verifyUrl}\n`,
+      unsubscribeUrl,
+    });
     return { ok: true };
   }
 
   /**
-   * True when the subscriber row's owning page currently has email
-   * subscriptions enabled. Fails closed (false) on a missing row/page so the
-   * token endpoints do nothing when the page opted out.
-   */
-  private async tokenPageEnabled(opts: {
-    /** Scoped db, or the batching `tx` when composed inside verify/unsubscribe. */
-    runner: ScopedQueryRunner<typeof schema>;
-    subscriberId: string;
-    statusPageId: string;
-  }): Promise<boolean> {
-    const { runner, subscriberId, statusPageId } = opts;
-    const [page] = await runner
-      .select({
-        emailSubscriptionsEnabled: statusPages.emailSubscriptionsEnabled,
-      })
-      .from(statusPages)
-      .where(eq(statusPages.id, statusPageId))
-      .limit(1);
-    // subscriberId is threaded through only for readability at call sites.
-    void subscriberId;
-    return page?.emailSubscriptionsEnabled ?? false;
-  }
-
-  /**
-   * Confirm a subscription by its verification token. Always resolves ok.
+   * Confirm a subscription by the token of its verification mail.
    *
    * Beyond flipping this row to verified, it (1) UPSERTS the address into the
    * platform-global verified-email registry (proving ownership once, for all
    * pages), and (2) activates any OTHER pending rows for the SAME address in one
    * update, so a user who subscribed to several pages before clicking does not
    * have to confirm each - and no extra email goes out (those were self-initiated
-   * and already received their own verification mail). Idempotent.
+   * and already received their own verification mail).
+   *
+   * Idempotent: the token stays on the row, so opening the link twice (or after
+   * a mail scanner opened it) says "confirmed" again. It can do nothing but
+   * confirm an address that is still subscribed.
+   *
+   * A failure of the database is thrown, so the page never claims a success
+   * that did not happen.
    */
-  async verify(input: { token: string }): Promise<{ ok: true }> {
-    try {
-      // All four steps are pure db with no email between them, so the token
-      // lookup, page-enabled check, sibling activation, and global-registry
-      // upsert share ONE scoped transaction (single SET LOCAL search_path).
-      await withScopedTransaction(this.deps.db, async (tx) => {
+  async verify(input: { token: string }): Promise<SubscriptionLinkResult> {
+    // All four steps are pure db with no email between them, so the token
+    // lookup, page check, sibling activation, and global-registry upsert share
+    // ONE scoped transaction (single SET LOCAL search_path).
+    return withScopedTransaction({
+      db: this.deps.db,
+      run: async (tx): Promise<SubscriptionLinkResult> => {
         const [sub] = await tx
           .select({
-            id: statusPageSubscribers.id,
-            statusPageId: statusPageSubscribers.statusPageId,
             email: statusPageSubscribers.email,
+            verified: statusPageSubscribers.verified,
+            visibility: statusPages.visibility,
+            emailSubscriptionsEnabled: statusPages.emailSubscriptionsEnabled,
           })
           .from(statusPageSubscribers)
+          .innerJoin(
+            statusPages,
+            eq(statusPages.id, statusPageSubscribers.statusPageId),
+          )
           .where(eq(statusPageSubscribers.verificationToken, input.token))
           .limit(1);
-        // Fail closed when the owning page disabled subscriptions.
-        if (
-          !sub ||
-          !(await this.tokenPageEnabled({
-            runner: tx,
-            subscriberId: sub.id,
-            statusPageId: sub.statusPageId,
-          }))
-        ) {
-          return;
-        }
+        if (!sub) return { ok: false, reason: "unknown" };
+        if (!acceptsEmailSubscribers(sub)) return { ok: false, reason: "closed" };
+        if (sub.verified) return { ok: true };
         const now = new Date();
         // Activate THIS row plus every other still-pending row for the same
         // address (global-once confirmation). A single update covers both.
         await tx
           .update(statusPageSubscribers)
-          .set({ verified: true, verifiedAt: now, verificationToken: null })
+          .set({ verified: true, verifiedAt: now })
           .where(
             and(
               eq(statusPageSubscribers.email, sub.email),
@@ -521,44 +508,22 @@ export class SubscriberService {
           .insert(statusPageVerifiedEmails)
           .values({ email: sub.email, verifiedAt: now })
           .onConflictDoNothing({ target: statusPageVerifiedEmails.email });
-      });
-    } catch (error) {
-      this.deps.logger.warn("status-page verify failed", { error });
-    }
-    return { ok: true };
+        return { ok: true };
+      },
+    });
   }
 
-  /** Remove a subscription by its unsubscribe token. Always resolves ok. */
-  async unsubscribe(input: { token: string }): Promise<{ ok: true }> {
-    try {
-      // Token lookup, page-enabled check, and delete are all pure db: one
-      // scoped transaction pays a single SET LOCAL search_path.
-      await withScopedTransaction(this.deps.db, async (tx) => {
-        const [sub] = await tx
-          .select({
-            id: statusPageSubscribers.id,
-            statusPageId: statusPageSubscribers.statusPageId,
-          })
-          .from(statusPageSubscribers)
-          .where(eq(statusPageSubscribers.unsubscribeToken, input.token))
-          .limit(1);
-        if (
-          sub &&
-          (await this.tokenPageEnabled({
-            runner: tx,
-            subscriberId: sub.id,
-            statusPageId: sub.statusPageId,
-          }))
-        ) {
-          await tx
-            .delete(statusPageSubscribers)
-            .where(eq(statusPageSubscribers.id, sub.id));
-        }
-      });
-    } catch (error) {
-      this.deps.logger.warn("status-page unsubscribe failed", { error });
-    }
-    return { ok: true };
+  /**
+   * Remove a subscription by its unsubscribe token. Works whatever the page's
+   * settings are: leaving must always be possible. A failure of the database is
+   * thrown, so nobody is told "unsubscribed" while mails keep coming.
+   */
+  async unsubscribe(input: { token: string }): Promise<SubscriptionLinkResult> {
+    const removed = await this.deps.db
+      .delete(statusPageSubscribers)
+      .where(eq(statusPageSubscribers.unsubscribeToken, input.token))
+      .returning({ id: statusPageSubscribers.id });
+    return removed.length > 0 ? { ok: true } : { ok: false, reason: "unknown" };
   }
 
   /** Admin: list a page's subscribers (tokens never exposed). */
@@ -574,15 +539,9 @@ export class SubscriberService {
       createdAt: r.createdAt.toISOString(),
       verifiedAt: r.verifiedAt ? r.verifiedAt.toISOString() : null,
       // NULL categories = legacy row that receives every category; expose as-is
-      // so the admin can see "All" vs a specific opt-in. Stored values are
-      // written valid, but narrow defensively to the enum (no cast) so a stray
-      // value can never break the DTO.
-      categories: r.categories
-        ? r.categories.filter(
-            (c): c is SubscriptionCategory =>
-              SubscriptionCategorySchema.safeParse(c).success,
-          )
-        : null,
+      // so the admin can see "All" vs a specific opt-in. A stored id whose
+      // owning plugin is no longer installed is kept (it just matches nothing).
+      categories: r.categories ?? null,
       systemIds: r.systemIds ?? null,
     }));
   }
@@ -620,6 +579,49 @@ export class SubscriberService {
   }
 
   /**
+   * Reconcile subscriber filters with a deleted catalog system.
+   *
+   * `system_ids` is a narrowing filter where NULL or EMPTY means "all systems
+   * the page surfaces". So stripping the dead id from a filter that named ONLY
+   * that system must NOT leave an empty list: that would silently widen the
+   * subscription to every system, emailing someone about things they never
+   * asked for. The subscription's one subject is gone, so the row is deleted
+   * (an unsubscribe: the email address is dropped from that page, no tokens
+   * outlive it). A filter that also named other systems just loses the dead id.
+   *
+   * Idempotent, so a retried once-per-cluster delivery is harmless.
+   */
+  async removeSystemReferences({
+    systemId,
+  }: {
+    systemId: string;
+  }): Promise<{ narrowed: number; removed: number }> {
+    return withScopedTransaction({
+      db: this.deps.db,
+      run: async (tx) => {
+        // Delete first: a row whose filter is exactly the deleted system(s).
+        const removed = await tx
+          .delete(statusPageSubscribers)
+          .where(
+            and(
+              sql`${systemId} = ANY(${statusPageSubscribers.systemIds})`,
+              sql`cardinality(array_remove(${statusPageSubscribers.systemIds}, ${systemId})) = 0`,
+            ),
+          )
+          .returning({ id: statusPageSubscribers.id });
+        const narrowed = await tx
+          .update(statusPageSubscribers)
+          .set({
+            systemIds: sql`array_remove(${statusPageSubscribers.systemIds}, ${systemId})`,
+          })
+          .where(sql`${systemId} = ANY(${statusPageSubscribers.systemIds})`)
+          .returning({ id: statusPageSubscribers.id });
+        return { narrowed: narrowed.length, removed: removed.length };
+      },
+    });
+  }
+
+  /**
    * Fan a notification (incident / maintenance / health) out to the VERIFIED
    * email subscribers of every PUBLISHED, public, email-ENABLED page that
    * CURRENTLY surfaces at least one of the affected systems through a widget OF
@@ -628,7 +630,7 @@ export class SubscriberService {
    * SEND-TIME SCOPING IS THE PRIVACY BOUNDARY, and it is SINGLE-SOURCE: for each
    * page we ask every event-feed widget for its CURRENT effective system scope
    * via the widget's own `resolveScopedSystems`, which expands catalog groups
-   * from the SAME live source (`getGroups`) the widget renders from. So the
+   * from the SAME live source (`listGroups`) the widget renders from. So the
    * fan-out can never over- or under-deliver relative to what the page actually
    * shows: a removed system, disabled page, emptied/removed widget, changed group
    * membership, or deleted page is honored by construction, never off a stale
@@ -664,7 +666,7 @@ export class SubscriberService {
       .from(statusPages);
 
     // One memo for the WHOLE fan-out: the widget scope resolvers read the catalog
-    // (e.g. getGroups) through this cache, so the fan-out issues a single catalog
+    // (e.g. listGroups) through this cache, so the fan-out issues a single catalog
     // fetch shared across every page instead of one per page. Per-page env scope
     // is applied via a per-page ctx that shares this cache (env-visible-system
     // lookups are cache-keyed by their env set, so same-env pages still share).
@@ -674,7 +676,10 @@ export class SubscriberService {
     // The subscriber-facing category this notification maps to (null for an
     // uncategorized source): a scoped subscriber only receives its opted-in
     // categories; a legacy (NULL categories) subscriber receives everything.
-    const category = sourcePluginIdToCategory(event.sourcePluginId);
+    const category = subscriptionCategoryForSource({
+      categories: this.deps.registry.listSubscriptionCategories(),
+      sourcePluginId: event.sourcePluginId,
+    });
 
     let sent = 0;
     for (const page of pages) {
@@ -700,6 +705,8 @@ export class SubscriberService {
       const ctx: WidgetResolveContext = {
         rpcClient: this.deps.rpcClient,
         cache,
+        locale: "en",
+        now: new Date(),
         publishedEnvironmentIds: pubEnvs,
       };
       // The affected systems this page CURRENTLY surfaces through its event-feed
@@ -717,7 +724,10 @@ export class SubscriberService {
         // widgets of its own category (a health change through a health widget,
         // an incident through an incident widget). An uncategorized source
         // (category === null) falls back to every scoping widget.
-        if (category !== null && widget.subscriptionCategory !== category) {
+        if (
+          category !== null &&
+          subscriptionCategoryIdOf({ widget }) !== category
+        ) {
           continue;
         }
         try {

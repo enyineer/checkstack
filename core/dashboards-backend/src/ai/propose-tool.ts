@@ -1,17 +1,17 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   CreateDashboardInputSchema,
   DashboardsApi,
   UpdateDashboardInputSchema,
   dashboardsAccess,
-  pluginMetadata,
   type Dashboard,
   type Panel,
+  describePublicAccessGap,
+  dashboardsAiTools,
 } from "@checkstack/dashboards-common";
-import type { AiFieldDiff, AiProposalPreview } from "@checkstack/ai-common";
-import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
+import { diffConfig, type AiFieldDiff, type AiProposalPreview } from "@checkstack/ai-common";
+import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { BuildingBlocksRegistry } from "../building-blocks";
 import {
   renderLayoutPreview,
@@ -58,12 +58,12 @@ export interface DashboardsProposeResult {
 
 /** Feedback the chat loop and MCP server hand back to the model to fix. */
 function draftError(issues: DraftIssue[]): ToolValidationError {
-  return new ToolValidationError(
-    `The dashboard draft is invalid. Fix these and propose again:\n${issues
+  return new ToolValidationError({
+    message: `The dashboard draft is invalid. Fix these and propose again:\n${issues
       .map((issue) => `- ${issue.path}: ${issue.message}`)
       .join("\n")}`,
-    issues.map((issue) => ({ path: [issue.path], message: issue.message })),
-  );
+    issues: issues.map((issue) => ({ path: [issue.path], message: issue.message })),
+  });
 }
 
 function plural({ count, word }: { count: number; word: string }): string {
@@ -89,14 +89,76 @@ export function diffPanels({
   };
 }
 
-const DIFF_FIELDS = [
-  "title",
-  "description",
-  "tags",
-  "settings",
-  "visibility",
-  "visibleRoleIds",
-] as const;
+const FIELD_LABELS = {
+  title: "Title",
+  description: "Description",
+  tags: "Tags",
+  settings: "Dashboard settings",
+  visibility: "Who can see it",
+  visibleRoleIds: "Roles that can see it",
+} as const;
+
+const DIFF_FIELDS = Object.keys(FIELD_LABELS) as Array<keyof typeof FIELD_LABELS>;
+
+/** What a person calls a panel: its title, else where it is. */
+function panelName({ panel }: { panel: Panel }): string {
+  return panel.title ? `Panel ${panel.title}` : "Panel without a title";
+}
+
+function panelPlace({ panel }: { panel: Panel }): string {
+  const { x, y, w, h } = panel.gridPos;
+  return `column ${x + 1}, row ${y + 1}, ${w} wide, ${h} high`;
+}
+
+/** Before -> after of the panels, panel by panel, without their ids. */
+export function describePanelChanges({
+  before,
+  after,
+}: {
+  before: Panel[];
+  after: Panel[];
+}): AiFieldDiff[] {
+  const old = new Map(before.map((panel) => [panel.id, panel]));
+  const next = new Set(after.map((panel) => panel.id));
+  return [
+    ...after.flatMap((panel): AiFieldDiff[] => {
+      const label = panelName({ panel });
+      const path = `panels.${panel.id}`;
+      const was = old.get(panel.id);
+      if (!was) return [{ path, label, before: undefined, after: "Added" }];
+      const { gridPos: _was, id: _wasId, ...settingsBefore } = was;
+      const { gridPos: _now, id: _nowId, ...settingsAfter } = panel;
+      const places = [panelPlace({ panel: was }), panelPlace({ panel })];
+      return [
+        ...diffConfig({
+          before: settingsBefore,
+          after: settingsAfter,
+          schema: undefined,
+          path,
+          label,
+        }),
+        ...(places[0] === places[1]
+          ? []
+          : [
+              {
+                path: `${path}.gridPos`,
+                label: `${label} > Place`,
+                before: places[0],
+                after: places[1],
+              },
+            ]),
+      ];
+    }),
+    ...before
+      .filter((panel) => !next.has(panel.id))
+      .map((panel) => ({
+        path: `panels.${panel.id}`,
+        label: panelName({ panel }),
+        before: "On the dashboard",
+        after: undefined,
+      })),
+  ];
+}
 
 /** Before -> after of the top-level fields an update touches. */
 export function diffDashboardFields({
@@ -112,7 +174,7 @@ export function diffDashboardFields({
     if (after === undefined) continue;
     const before = current[field];
     if (JSON.stringify(before) !== JSON.stringify(after)) {
-      diff.push({ path: field, before, after });
+      diff.push({ path: field, label: FIELD_LABELS[field], before, after });
     }
   }
   return diff;
@@ -151,6 +213,34 @@ function appliedResult({
 }
 
 /**
+ * Warnings for a public draft: the data sources whose panels would be empty for
+ * a guest, with the capability the Anonymous role lacks. A failed check is
+ * skipped (it is advice, not validation).
+ */
+export async function publicAccessWarnings({
+  rpcClient,
+  panels,
+}: {
+  rpcClient: RpcClient;
+  panels: Panel[];
+}): Promise<DraftIssue[]> {
+  const dataSourceIds = [
+    ...new Set(panels.flatMap((p) => (p.queries ?? []).map((q) => q.dataSourceId))),
+  ];
+  try {
+    const { gaps } = await rpcClient
+      .forPlugin(DashboardsApi)
+      .getPublicAccessGaps({ dataSourceIds });
+    return gaps.map((gap) => ({
+      path: "visibility",
+      message: describePublicAccessGap({ gap }),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * `dashboards.propose` - create or edit a dashboard from a drafted panel list.
  * The dry run validates every panel against the registered data sources,
  * visualizations and widgets and the grid, and renders a text picture of the
@@ -166,13 +256,14 @@ export function createDashboardsProposeTool({
   baseUrl?: () => string;
 }): RegisteredAiTool<DashboardsProposeInput, DashboardsProposeResult> {
   return {
-    name: "dashboards.propose",
+    id: dashboardsAiTools.propose.id,
+    label: "Propose a dashboard",
     description:
-      "Create a dashboard, or edit one (pass dashboardId), from a drafted list of panels. First call {{tool:dashboards.getBuildingBlocks}} for the panel types, data sources and their query fields, and use the discovery tools it names to find real ids (never invent ids). For an edit, read the dashboard with {{tool:dashboards.getDashboard}} and send the complete new panel list. The draft is validated (known panel types and data sources, valid queries and options, panels inside the 24-column grid without overlaps) and an invalid draft is rejected with every problem listed. A system dashboard sets systemId (from {{tool:catalog.listSystems}}); a global or home dashboard omits it and sets systemId on each query instead. Once applied, the result has the URL to open it in a browser tool and check it visually ({{tool:dashboards.inspect}} gives the same for any dashboard).",
+      "Create a dashboard, or edit one (pass dashboardId), from a drafted list of panels. First call {{tool:dashboards.getBuildingBlocks}} for the panel types, data sources and their query fields, and use the discovery tools it names to find real ids (never invent ids). For an edit, read the dashboard with {{tool:dashboards.getDashboard}} and send the complete new panel list. The draft is validated (known panel types and data sources, valid queries and options, panels inside the 24-column grid without overlaps) and an invalid draft is rejected with every problem listed. A system dashboard sets systemId (from {{tool:catalog.listSystems}}); a global dashboard omits it and sets systemId on each query instead. Once applied, the result has the URL to open it in a browser tool and check it visually ({{tool:dashboards.inspect}} gives the same for any dashboard).",
     effect: "mutate",
     input: DashboardsProposeInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, dashboardsAccess.dashboard.manage),
+      dashboardsAccess.dashboard.manage.qualifiedId,
     ],
     async dryRun({
       input,
@@ -199,6 +290,15 @@ export function createDashboardsProposeTool({
         registry,
       });
       if (errors.length > 0) throw draftError(errors);
+
+      // A public dashboard is queried as the visitor: warn (never block) about
+      // data sources the Anonymous role cannot use, naming the capability.
+      const visibility = input.visibility ?? current?.visibility;
+      if (visibility === "public") {
+        warnings.push(
+          ...(await publicAccessWarnings({ rpcClient, panels })),
+        );
+      }
 
       const layoutPreview = renderLayoutPreview({ panels });
       const warningText =
@@ -230,13 +330,13 @@ export function createDashboardsProposeTool({
       const fieldDiff = diffDashboardFields({ current, input });
       const diff: AiFieldDiff[] = [
         ...fieldDiff,
-        ...changes.added.map((id) => ({ path: `panels.${id}`, before: undefined, after: "added" })),
-        ...changes.removed.map((id) => ({ path: `panels.${id}`, before: "present", after: undefined })),
-        ...changes.changed.map((id) => ({ path: `panels.${id}`, before: "previous", after: "changed" })),
+        ...(input.panels
+          ? describePanelChanges({ before: current.panels, after: input.panels })
+          : []),
       ];
       const what = [
         ...parts,
-        ...fieldDiff.map((d) => `set ${d.path}`),
+        ...fieldDiff.map((d) => `set "${d.label}"`),
       ].join(", ");
       return {
         summary: `Update dashboard "${current.title}": ${what || "no changes"}.${warningText}`,

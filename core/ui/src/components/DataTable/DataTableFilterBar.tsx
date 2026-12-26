@@ -1,8 +1,10 @@
 import * as React from "react";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
+import { midSentence } from "@checkstack/common/host";
 import { cn } from "../../utils";
 import { Button } from "../Button";
-import { Input } from "../Input";
+import { SearchInput } from "../SearchInput";
+import { SegmentedControl, type SegmentedControlOption } from "../SegmentedControl";
 import {
   Select,
   SelectContent,
@@ -10,10 +12,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../Select";
-import { pillToneStyles } from "../status-tone";
+import { FacetSearch } from "./FacetSearch";
+import { listCount } from "./helpers";
+import type { ListNoun } from "./list-columns";
+import { statusKindStyles } from "../status/status-styles";
 import {
   ANY_FACET_VALUE,
-  hasActiveTableFilters,
+  activeNarrowing,
+  clearNarrowingLabel,
   selectedFacetValue,
   withFacetValue,
   withQuery,
@@ -21,8 +27,28 @@ import {
   type DataTableFilterState,
 } from "./facets.logic";
 
+/** "Any severity": the option of a filter that filters nothing. */
+const anyOption = (facet: DataTableFacetControl) => `Any ${midSentence({ text: facet.label })}`;
+/** The accessible name of a filter. */
+const filterName = (facet: DataTableFacetControl) =>
+  `Filter by ${midSentence({ text: facet.label })}`;
+
 /**
- * The search box + facet selects + Clear affordance shown above a
+ * Which part of a list is shown ("Open", "Closed", "All"). Unlike a filter it
+ * always has a value, may load other rows, and is not cleared by "Clear
+ * filters".
+ */
+export interface ListView<TView extends string> {
+  /** Accessible name of the switch: "Which problems to show". */
+  ariaLabel: string;
+  /** Each option may carry a `count`. */
+  options: readonly SegmentedControlOption<TView>[];
+  value: TView;
+  onValueChange: (view: TView) => void;
+}
+
+/**
+ * The view switch + search box + facet selects + Clear affordance shown above a
  * {@link DataTable}.
  *
  * This is the extraction of `CatalogBrowseToolbar` and `HealthCheckListToolbar`,
@@ -39,25 +65,32 @@ import {
  * cannot express (multi-valued, or across two row types - see the catalog) is
  * not shut out of the shared bar. A `DataTable`'s facets satisfy this too.
  */
-export function DataTableFilterBar({
+export function DataTableFilterBar<TView extends string = string>({
+  view,
   filters,
   onFiltersChange,
   facets,
   searchable = true,
-  searchPlaceholder,
+  noun,
+  count,
   onClear,
   className,
   children,
 }: {
+  /** The view switch; always the first control of the row. */
+  view?: ListView<TView>;
   filters: DataTableFilterState;
   onFiltersChange: (next: DataTableFilterState) => void;
   facets: ReadonlyArray<DataTableFacetControl>;
   /** Hide the search box for a facet-only bar. */
   searchable?: boolean;
-  searchPlaceholder?: string;
+  /** What the list holds; the search box says "Search {plural}". */
+  noun: ListNoun;
+  /** How many rows are shown of how many, written at the end of the bar. */
+  count?: { shown: number; total: number; noun?: ListNoun };
   /**
-   * Reset handler for the Clear button, which appears only while something is
-   * actually filtered. Omit to suppress the button entirely (a surface that
+   * Reset handler for the Clear button, which appears only while a filter is
+   * set and names what it clears ("Clear search and filters"). Omit to suppress the button entirely (a surface that
    * offers its own reset).
    */
   onClear?: () => void;
@@ -65,7 +98,8 @@ export function DataTableFilterBar({
   /** Extra controls (a date range, a density toggle) appended to the row. */
   children?: React.ReactNode;
 }): React.ReactElement {
-  const active = hasActiveTableFilters(filters);
+  const active = activeNarrowing({ state: filters });
+  const reasonId = React.useId();
 
   return (
     <div
@@ -74,23 +108,23 @@ export function DataTableFilterBar({
         className,
       )}
     >
+      {view && (
+        <SegmentedControl
+          size="sm"
+          ariaLabel={view.ariaLabel}
+          options={view.options}
+          value={view.value}
+          onValueChange={view.onValueChange}
+        />
+      )}
+
       {searchable && (
-        <div className="relative w-full md:w-56">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            value={filters.query}
-            onChange={(event) =>
-              onFiltersChange(withQuery(filters, event.target.value))
-            }
-            placeholder={searchPlaceholder ?? "Search..."}
-            aria-label={searchPlaceholder ?? "Search"}
-            className="pl-8"
-          />
-        </div>
+        <SearchInput
+          value={filters.query}
+          onValueChange={(query) => onFiltersChange(withQuery(filters, query))}
+          what={noun.plural}
+          className="w-full md:w-64"
+        />
       )}
 
       {facets.map((facet) =>
@@ -103,6 +137,19 @@ export function DataTableFilterBar({
               onFiltersChange(withFacetValue(filters, facet.id, value))
             }
           />
+        ) : facet.kind === "search" ? (
+          <FacetSearch
+            key={facet.id}
+            name={filterName(facet)}
+            any={{ value: ANY_FACET_VALUE, label: anyOption(facet) }}
+            options={facet.options}
+            selected={selectedFacetValue(filters, facet.id)}
+            onSelect={(value) =>
+              onFiltersChange(withFacetValue(filters, facet.id, value))
+            }
+            disabled={facet.disabled}
+            className={facet.triggerClassName}
+          />
         ) : (
           <Select
             key={facet.id}
@@ -114,8 +161,10 @@ export function DataTableFilterBar({
           >
             <SelectTrigger
               className={cn("w-full md:w-44", facet.triggerClassName)}
-              aria-label={`Filter by ${facet.label.toLowerCase()}`}
-              title={facet.disabled ? facet.disabledReason : undefined}
+              aria-label={filterName(facet)}
+              aria-describedby={
+                facet.disabled && facet.disabledReason ? `${reasonId}-${facet.id}` : undefined
+              }
             >
               <SelectValue />
             </SelectTrigger>
@@ -123,7 +172,7 @@ export function DataTableFilterBar({
               {/* Named rather than blank, so the unconstrained state is
                   something you can read and deliberately return to. */}
               <SelectItem value={ANY_FACET_VALUE}>
-                {facet.anyLabel ?? `Any ${facet.label.toLowerCase()}`}
+                {anyOption(facet)}
               </SelectItem>
               {facet.options.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
@@ -135,12 +184,35 @@ export function DataTableFilterBar({
         ),
       )}
 
+      {/* Written out: a disabled control shows no tooltip, and a phone has none. */}
+      {facets.map((facet) =>
+        facet.disabled && facet.disabledReason ? (
+          <span
+            key={`${facet.id}-reason`}
+            id={`${reasonId}-${facet.id}`}
+            className="text-xs text-muted-foreground"
+          >
+            {facet.disabledReason}
+          </span>
+        ) : null,
+      )}
+
       {children}
 
-      {onClear && active && (
+      {count && (
+        <span
+          aria-live="polite"
+          className="text-sm tabular-nums text-muted-foreground md:order-last md:ml-auto"
+        >
+          {listCount({ ...count, noun: count.noun ?? noun })}
+        </span>
+      )}
+
+      {/* A search alone is cleared by the X in its box. */}
+      {onClear && active.filters && (
         <Button variant="ghost" size="sm" onClick={onClear}>
-          <X className="mr-1 h-4 w-4" />
-          Clear
+          <X className="size-4" />
+          {clearNarrowingLabel(active)}
         </Button>
       )}
     </div>
@@ -165,25 +237,25 @@ function FacetPills({
   onSelect: (value: string) => void;
 }): React.ReactElement {
   const options = [
-    {
-      value: ANY_FACET_VALUE,
-      label: facet.anyLabel ?? `All ${facet.label.toLowerCase()}`,
-    },
+    { value: ANY_FACET_VALUE, label: anyOption(facet) },
     ...facet.options,
   ];
 
   return (
     <div
-      className="flex items-center gap-1 rounded-md border border-border bg-surface-inset p-0.5"
+      className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border bg-surface-inset p-0.5"
       role="group"
-      aria-label={`Filter by ${facet.label.toLowerCase()}`}
+      aria-label={filterName(facet)}
     >
       {options.map((option) => {
         const active = option.value === selected;
         // A selected option that names a status wears that status's hue; every
         // other selection is neutral. Applied only when SELECTED, so an idle
         // group stays a quiet row of buttons rather than a traffic light.
-        const toned = active && option.tone ? pillToneStyles[option.tone] : undefined;
+        const toned =
+          active && option.status
+            ? statusKindStyles[option.status]
+            : undefined;
         return (
           <Button
             key={option.value}
@@ -192,9 +264,16 @@ function FacetPills({
             variant={active && !toned ? "secondary" : "ghost"}
             aria-pressed={active}
             disabled={facet.disabled}
-            title={facet.disabled ? facet.disabledReason : undefined}
             onClick={() => onSelect(option.value)}
-            className={cn("h-7 px-2 text-xs", toned?.pill)}
+            // Every pill carries a 1px border: the selected `secondary` pill
+            // has a visible one, so an unselected `ghost` pill gets a
+            // transparent one of the same width. Without it selecting a pill
+            // widens it by 2px and the row shifts.
+            className={cn(
+              "h-7 border px-2 text-xs",
+              !(active && !toned) && "border-transparent",
+              toned?.text,
+            )}
           >
             {option.label}
           </Button>

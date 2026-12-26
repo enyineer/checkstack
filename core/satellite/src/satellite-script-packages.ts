@@ -1,6 +1,7 @@
 import {
   reconcileToHash,
   createReconcileFsDeps,
+  packageSync,
 } from "@checkstack/script-packages-backend";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -47,6 +48,7 @@ export class SatelliteScriptPackages {
   // "no packages"), so the first reconcile to null still runs + reports.
   private readyHash: string | null | undefined;
   private lastError: string | undefined;
+  private requestedHash: string | null | undefined;
 
   constructor(deps: SatelliteScriptPackagesDeps) {
     this.deps = deps;
@@ -57,11 +59,17 @@ export class SatelliteScriptPackages {
     return this.readyHash ?? null;
   }
 
+  /** The hash core asked for last; `undefined` before the first message. */
+  get configuredHash(): string | null | undefined {
+    return this.requestedHash;
+  }
+
   /**
    * Request convergence to `lockfileHash` (null = no packages). Coalesces
    * concurrent requests to the latest desired hash.
    */
   async reconcile(lockfileHash: string | null): Promise<void> {
+    this.requestedHash = lockfileHash;
     this.pendingHash = lockfileHash;
     if (this.running) return;
     this.running = true;
@@ -72,7 +80,7 @@ export class SatelliteScriptPackages {
         const target = this.pendingHash;
         if (target === undefined || target === this.readyHash) break;
         this.pendingHash = undefined;
-        await this.reconcileOnce(target);
+        await packageSync.track({ work: this.reconcileOnce(target) });
       }
     } finally {
       this.running = false;

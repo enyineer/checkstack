@@ -6,35 +6,41 @@ import {
 } from "@checkstack/test-utils-frontend/playwright";
 
 /**
- * The left tab-rail entry ("Queue"), scoped to the tab-rail nav so it never
- * collides with a same-named column-header sort button in the Queue runtime
- * data table (the "Queue" column header is now a sortable button).
+ * A section tab of the settings page ("Queue"). The section tabs are the first
+ * tablist on the page; scoping to it keeps the locator from colliding with the
+ * job-state sub-tabs or the "Queue" column-header sort button in the Queue
+ * runtime data table.
  */
 const infraTab = (page: Page, name: string): Locator =>
   page
-    .getByRole("navigation", { name: "Infrastructure settings" })
-    .getByRole("button", { name, exact: true });
+    .getByRole("tablist", { name: "Tabs" })
+    .first()
+    .getByRole("tab", { name, exact: true });
+
+/** A job-state choice of the Queue section (a segmented control, not tabs). */
+const jobState = (page: Page, name: string) =>
+  page
+    .getByRole("radiogroup", { name: "Job state" })
+    .getByRole("radio", { name, exact: true });
 
 /**
  * Queue admin area E2E.
  *
- * The queue has NO route of its own: `core/queue-frontend` contributes a
- * "Queue" tab into the `InfrastructureTabsSlot`, so the admin surface lives
- * inside the Infrastructure Settings shell at `/infrastructure/config`
- * (verified: `infrastructureRoutes` = `createRoutes("infrastructure", { config:
- * "/config" })`, prefixed to `/infrastructure/config`). Queue is the
- * lowest-order tab (order 10), so it is the default active tab.
+ * `core/queue-frontend` owns Settings > Queue and cache
+ * (`/settings/queue-and-cache`, `queueRoutes.routes.settings`; the old
+ * infrastructure URL redirects). Queue is the first section, so it is the
+ * default active tab.
  *
- * The tab stacks two sub-sections (see `QueueInfrastructureTab`):
- *  - `QueueRuntimePanel`: an observability view — instance-scope banner,
- *    aggregated count tiles, and a job-state sub-tab table.
+ * The section stacks two parts (see `QueueAndCachePage`):
+ *  - `QueueStatusCard` and `JobsCard`: one state, the counts, at most one
+ *    notice, and the jobs by state.
  *  - `QueueConfigTab`: provider selection + tuning guidance.
  *
  * These tests assert only structure that is deterministic on a fresh, empty DB
  * with the default in-memory queue. They never assert volatile job counts or
  * timing. On a fresh boot the platform self-registers recurring system jobs, so
- * the Pending listing is POPULATED (not empty) while Active / Recent failed have
- * no jobs and surface their empty-states — this matches the runtime behaviour
+ * the Scheduled listing is POPULATED (not empty) while Running / Failed have
+ * no jobs and surface their empty-states — this matches the runtime behavior
  * the sibling `infrastructure.empty.spec.ts` already relies on.
  *
  * Empty-state variant (`*.empty.spec.ts`): the suite boots the backend ONCE and
@@ -48,105 +54,98 @@ const infraTab = (page: Page, name: string): Locator =>
 test.describe.configure({ mode: "serial" });
 
 const NAV_TIMEOUT = 30_000;
-const CONFIG_ROUTE = "/infrastructure/config";
+const CONFIG_ROUTE = "/settings/queue-and-cache";
 
 test.describe("Queue admin area", () => {
-  test("opens the Queue runtime panel from the infrastructure shell", async ({
+  test("opens the Queue section from the infrastructure shell", async ({
     page,
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
 
     // The shell mounted (PageHeader renders the title as a heading).
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Queue is the default active tab, but click it explicitly so this test
     // does not depend on tab-ordering staying at order 10. The left-nav entry
     // is a plain button whose accessible name is exactly "Queue" (label +
-    // icon); `exact` keeps it from matching "Queue Runtime"/"Queue
-    // Configuration" headings under substring rules.
+    // icon); `exact` keeps it from matching "Queue
+    // settings" headings under substring rules.
     await infraTab(page, "Queue").click();
 
     // Runtime panel header (CardTitle -> <h3>).
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Jobs", exact: true }),
     ).toBeVisible();
-    // Its description is static copy that pins the live-refresh contract.
-    await expect(
-      page.getByText("Live aggregated job counts.", { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText(/^Working, /)).toBeVisible();
 
     // The stats load must succeed, not show the error fallback.
     await expect(
-      page.getByText("Failed to load queue stats."),
+      page.getByText("Could not load the queue status."),
     ).toHaveCount(0);
   });
 
-  test("the runtime panel shows the instance-scope banner and count tiles", async ({
+  test("the runtime panel shows one notice and the counts", async ({
     page,
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Jobs", exact: true }),
     ).toBeVisible();
 
-    // The default in-memory queue reports an "instance" scope, so the
-    // InstanceScopeBanner renders (it returns null only for "cluster"). Its
-    // title is an <h6> heading naming the subject.
+    // The default queue lives in the memory of each server: one notice says so.
     await expect(
-      page.getByRole("heading", { name: "Queue: instance-local metrics" }),
-    ).toBeVisible();
+      page.getByRole("heading", { name: "Each server has its own queue" }),
+    ).toHaveCount(1);
 
-    // Aggregated count tiles (CountTile labels). "Processing", "Completed" and
-    // "Failed" are unique to the tiles; use { exact: true } because getByText is
-    // a case-insensitive substring match. "Pending" also names a job sub-tab, so
-    // it is asserted via the tab role in the sub-tab test instead.
-    await expect(page.getByText("Processing", { exact: true })).toBeVisible();
-    await expect(page.getByText("Completed", { exact: true })).toBeVisible();
-    await expect(page.getByText("Failed", { exact: true })).toBeVisible();
+    // Aggregated count tiles (StatTile labels). The labels also name a
+    // job state below, so the notes under the numbers are asserted.
+    await expect(page.getByText("right now", { exact: true })).toBeVisible();
+    await expect(page.getByText("recently", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
   });
 
   test("the job-state sub-tabs render their listings", async ({ page }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Jobs", exact: true }),
     ).toBeVisible();
 
-    // Pending is the default sub-tab. The platform self-registers recurring
-    // system jobs on boot, so this listing is populated: the ResponsiveTable
-    // chrome renders. Scope column-header assertions to the table roles —
-    // the ResponsiveTable also emits a display:none MobileCardList that would
-    // duplicate row text and trip strict mode for an unscoped getByText. "Queue"
-    // is also the tab label, so { exact: true } disambiguates the columnheader.
-    await page.getByRole("tab", { name: "Pending" }).click();
+    // Scheduled is the default. The platform registers recurring jobs on boot,
+    // so the list has rows, each with what the job does and when it runs next.
+    // The soonest come first, so look for one that runs every minute: a weekly
+    // job is on a later page.
+    await expect(jobState(page, "Scheduled")).toHaveAttribute("aria-checked", "true");
     await expect(
-      page.getByRole("columnheader", { name: "Job ID" }),
+      page.getByRole("columnheader", { name: "Name", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("columnheader", { name: "Queue", exact: true }),
+      page.getByRole("columnheader", { name: "Next run" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: "Check that satellites are online" }),
     ).toBeVisible();
 
-    // Active and Recent failed have no jobs on a fresh boot, so they surface the
-    // "No <state> jobs." informational empty-state.
-    await page.getByRole("tab", { name: "Active" }).click();
-    await expect(page.getByText("No active jobs.")).toBeVisible();
+    // Nothing runs and nothing failed on a fresh boot.
+    await jobState(page, "Running").click();
+    await expect(page.getByText("No jobs are running.")).toBeVisible();
 
-    await page.getByRole("tab", { name: "Recent failed" }).click();
-    await expect(page.getByText("No failed jobs.")).toBeVisible();
+    await jobState(page, "Failed").click();
+    await expect(page.getByText("No jobs have failed.")).toBeVisible();
 
-    // Recent completed may or may not have rows depending on boot timing; only
+    // Finished may or may not have rows depending on boot timing; only
     // assert it is selectable and does not show the error fallback.
-    await page.getByRole("tab", { name: "Recent completed" }).click();
-    await expect(page.getByText("Failed to load jobs.")).toHaveCount(0);
+    await jobState(page, "Finished").click();
+    await expect(page.getByText("Could not load the jobs.")).toHaveCount(0);
   });
 
   test("the Queue tab also exposes the configuration sub-section", async ({
@@ -154,22 +153,78 @@ test.describe("Queue admin area", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
 
     // The Configuration sub-section is stacked below the runtime panel inside
     // the same Queue tab.
     await expect(
-      page.getByRole("heading", { name: "Queue Configuration" }),
+      page.getByRole("heading", { name: "Queue settings" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Save Configuration" }),
+      page.getByRole("button", { name: "No changes" }).first(),
     ).toBeVisible();
 
-    // The static performance-tuning guidance card is always present.
-    await expect(
-      page.getByRole("heading", { name: "Performance Tuning" }),
-    ).toBeVisible();
+    // The tips are closed until asked for.
+    const advanced = page.getByRole("button", { name: "Advanced" }).last();
+    await expect(advanced).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("the failed jobs fit a tablet and a phone without scrolling sideways", async ({
+    page,
+  }) => {
+    const longError =
+      "Request to https://hooks.example.com/services/T00000000/B00000000/a-very-long-path failed: connect ECONNREFUSED 10.20.30.40:443";
+    await page.route("**/api/queue/v1/listJobs", async (route) => {
+      if (!route.request().postData()?.includes("failed")) return route.continue();
+      const failed = Array.from({ length: 3 }, (_, index) => ({
+        id: `integration-delivery:webhook:0b9c7f0e-${index}`,
+        label: "Send a message to Slack",
+        name: "integration-delivery",
+        state: "failed",
+        attempts: 3,
+        failedReason: longError,
+        enqueuedAt: "2026-12-01T10:00:00.000Z",
+        startedAt: "2026-12-01T10:04:58.000Z",
+        finishedAt: "2026-12-01T10:05:00.000Z",
+      }));
+      // The wire format of the API marks which strings are dates.
+      const meta = failed.flatMap((_, index) =>
+        ["enqueuedAt", "startedAt", "finishedAt"].map((field) => [1, "items", index, field]),
+      );
+      await route.fulfill({
+        json: { json: { items: failed, total: failed.length, hasMore: false }, meta },
+      });
+    });
+    for (const width of [768, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
+      if (width === 768) {
+        await jobState(page, "Failed").click();
+      } else {
+        // On a phone the choice is a list instead of a row of buttons.
+        await page.getByRole("combobox", { name: "Job state" }).click();
+        await page.getByRole("option", { name: "Failed", exact: true }).click();
+      }
+      await expect(page.getByText(/ECONNREFUSED/).first()).toBeVisible({ timeout: NAV_TIMEOUT });
+      const tooWide = await page.evaluate(() =>
+        [...document.querySelectorAll("#section-queue *")]
+          .filter(
+            (el) =>
+              el.scrollWidth > el.clientWidth + 1 &&
+              /auto|scroll/.test(getComputedStyle(el).overflowX) &&
+              el.querySelector("table, [role=table], [role=list]"),
+          )
+          .map((el) => `${el.tagName} ${el.scrollWidth} > ${el.clientWidth}`),
+      );
+      expect(tooWide, `${width}px`).toEqual([]);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+        `${width}px page`,
+      ).toBeLessThanOrEqual(1);
+    }
   });
 });

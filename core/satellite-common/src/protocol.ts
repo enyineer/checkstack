@@ -1,9 +1,68 @@
 import { z } from "zod";
-import {
-  HealthCheckStatusSchema,
-  HealthCheckRunResultSchema,
-} from "@checkstack/healthcheck-common";
-import { sandboxPolicySchema } from "@checkstack/common";
+import { sandboxPolicySchema, TransportStageIdSchema } from "@checkstack/common";
+import { SatelliteStrategyReadinessMapSchema } from "./schemas";
+
+/**
+ * The version of ONE capability payload (`telemetry_batch`, `capability_status`,
+ * `capability_secret_request`, `capability_config`). Each capability kind owns
+ * its payload shape and versions it independently of the protocol: the sender
+ * stamps the version it produced, the receiving handler declares the newest one
+ * it understands and migrates older ones. Absent means 1 (a pre-versioning
+ * build).
+ */
+const CapabilityPayloadVersionSchema = z.number().int().min(1).optional();
+
+// =============================================================================
+// RESULT WIRE SHAPES (Satellite → Core)
+// =============================================================================
+//
+// The satellite platform owns the shape of a reported check result. The
+// health-check plugin (a domain plugin, so it may depend on satellite-common)
+// reuses these exact schemas as its canonical run status / timings / result, so
+// there is ONE definition and the wire shape can never drift from the stored one.
+
+/** Run status of one reported check result. */
+export const SatelliteRunStatusSchema = z.enum([
+  "healthy",
+  "unhealthy",
+  "degraded",
+]);
+
+/** Structured per-run transport timing breakdown (ms); every phase optional. */
+export const SatelliteRunTimingsSchema = z.object({
+  dnsMs: z.number().optional(),
+  connectMs: z.number().optional(),
+  tlsMs: z.number().optional(),
+  waitMs: z.number().optional(),
+  transferMs: z.number().optional(),
+  processingMs: z.number().optional(),
+});
+
+/** The structured result of one check run executed by a satellite. */
+export const SatelliteRunResultSchema = z.object({
+  status: SatelliteRunStatusSchema,
+  latencyMs: z.number(),
+  message: z.string().optional(),
+  metadata: z.object({
+    connected: z.boolean(),
+    connectionTimeMs: z.number().optional(),
+    timings: SatelliteRunTimingsSchema.optional(),
+    collectors: z.record(z.string(), z.unknown()).optional(),
+    error: z.string().optional(),
+    /**
+     * Where a transport failure happened (DNS > Connect > TLS > Request >
+     * Response) and whether it timed out. Present only on a transport
+     * failure.
+     */
+    transport: z
+      .object({
+        stage: TransportStageIdSchema,
+        timedOut: z.boolean(),
+        message: z.string(),
+      })
+      .optional(),
+  }),
+});
 
 // =============================================================================
 // SATELLITE ASSIGNMENT (Core → Satellite configuration payload)
@@ -16,16 +75,12 @@ const SatelliteCollectorConfigSchema = z.object({
   id: z.string(),
   collectorId: z.string(),
   config: z.record(z.string(), z.unknown()),
-  assertions: z
-    .array(
-      z.object({
-        field: z.string(),
-        jsonPath: z.string().optional(),
-        operator: z.string(),
-        value: z.unknown().optional(),
-      }),
-    )
-    .optional(),
+  /**
+   * The collector's rule set. The satellite does not evaluate it (the core
+   * grades results on ingest); it is carried for diagnostics only, so it is
+   * typed loosely to accept every stored version.
+   */
+  assertions: z.array(z.unknown()).optional(),
 });
 
 /**
@@ -70,7 +125,7 @@ export const SatelliteAssignmentSchema = z.object({
    * environment's id.
    *
    * Absent or empty means one env-less run - which is also what an older core
-   * sends, so an older core keeps producing exactly today's behaviour.
+   * sends, so an older core keeps producing exactly today's behavior.
    */
   environments: z.array(SatelliteEnvironmentSchema).optional(),
 });
@@ -108,6 +163,19 @@ const AuthenticateMessageSchema = z.object({
    * core persists this on the satellite row for UI + assignment gating.
    */
   capabilities: z.array(z.string()).optional(),
+  /**
+   * Per-strategy readiness (can this host run the strategy, and why not).
+   * Independent of `capabilities` so reporting it never turns the telemetry
+   * client on. Optional for version-skew safety: an older agent omits it and
+   * the core keeps what it has.
+   */
+  strategyReadiness: SatelliteStrategyReadinessMapSchema.optional(),
+  /**
+   * The satellite protocol version this agent speaks (see
+   * `SATELLITE_PROTOCOL_VERSION`). Optional: an older agent omits it and counts
+   * as the baseline.
+   */
+  protocolVersion: z.number().int().min(1).optional(),
 });
 
 const HeartbeatMessageSchema = z.object({
@@ -121,6 +189,8 @@ const HeartbeatMessageSchema = z.object({
    * version-skew safety.
    */
   capabilities: z.array(z.string()).optional(),
+  /** Re-reported readiness (see {@link AuthenticateMessageSchema}). */
+  strategyReadiness: SatelliteStrategyReadinessMapSchema.optional(),
 });
 
 // =============================================================================
@@ -148,7 +218,10 @@ const HeartbeatMessageSchema = z.object({
 const TelemetryBatchMessageSchema = z.object({
   type: z.literal("telemetry_batch"),
   batchId: z.string(),
+  /** The capability kind, qualified by its owning plugin (`<pluginId>.<id>`). */
   kind: z.string(),
+  /** Version of `payload` (see {@link CapabilityPayloadVersionSchema}). */
+  version: CapabilityPayloadVersionSchema,
   payload: z.unknown(),
   droppedByGroup: z.record(z.string(), z.number()).optional(),
 });
@@ -161,6 +234,8 @@ const TelemetryBatchMessageSchema = z.object({
 const CapabilityStatusMessageSchema = z.object({
   type: z.literal("capability_status"),
   kind: z.string(),
+  /** Version of `payload` (see {@link CapabilityPayloadVersionSchema}). */
+  version: CapabilityPayloadVersionSchema,
   payload: z.unknown(),
 });
 
@@ -182,6 +257,8 @@ const CapabilitySecretRequestMessageSchema = z.object({
   type: z.literal("capability_secret_request"),
   requestId: z.string(),
   kind: z.string(),
+  /** Version of `payload` (see {@link CapabilityPayloadVersionSchema}). */
+  version: CapabilityPayloadVersionSchema,
   payload: z.unknown(),
 });
 
@@ -189,10 +266,10 @@ const ResultMessageSchema = z.object({
   type: z.literal("result"),
   configId: z.string(),
   systemId: z.string(),
-  status: HealthCheckStatusSchema,
+  status: SatelliteRunStatusSchema,
   latencyMs: z.number().optional(),
   /** Structured run result — typed to enforce parity with the local executor */
-  result: HealthCheckRunResultSchema.optional(),
+  result: SatelliteRunResultSchema.optional(),
   executedAt: z.string(),
   /**
    * The environment this run executed for, or `null`/absent for an env-less
@@ -290,6 +367,20 @@ const RequestConfigSecretsMessageSchema = z.object({
 });
 
 /**
+ * The outcome of an ad-hoc `test_run` ("Test now" on a satellite location),
+ * correlated by `correlationId`. Carries the RAW result (the core grades it
+ * against the draft's rules) or an `error` when the run could not start.
+ * Never persisted as a run.
+ */
+export const TestResultMessageSchema = z.object({
+  type: z.literal("test_result"),
+  correlationId: z.string().min(1).max(100),
+  result: ResultMessageSchema.optional(),
+  error: z.string().max(10_000).optional(),
+});
+export type TestResultMessage = z.infer<typeof TestResultMessageSchema>;
+
+/**
  * Discriminated union of all messages that a satellite can send to the core.
  */
 export const SatelliteToCoreMessageSchema = z.discriminatedUnion("type", [
@@ -305,31 +396,16 @@ export const SatelliteToCoreMessageSchema = z.discriminatedUnion("type", [
   TelemetryBatchMessageSchema,
   CapabilityStatusMessageSchema,
   CapabilitySecretRequestMessageSchema,
+  TestResultMessageSchema,
 ]);
 
 export type SatelliteToCoreMessage = z.infer<
   typeof SatelliteToCoreMessageSchema
 >;
 
-// Re-export individual message types for use in handler type narrowing
-export type AuthenticateMessage = z.infer<typeof AuthenticateMessageSchema>;
-export type HeartbeatMessage = z.infer<typeof HeartbeatMessageSchema>;
 export type ResultMessage = z.infer<typeof ResultMessageSchema>;
-export type StrategyErrorMessage = z.infer<typeof StrategyErrorMessageSchema>;
 export type ScriptPackageSyncStateMessage = z.infer<
   typeof ScriptPackageSyncStateMessageSchema
->;
-export type RequestScriptPackageManifestMessage = z.infer<
-  typeof RequestScriptPackageManifestMessageSchema
->;
-export type RequestScriptPackageBlobMessage = z.infer<
-  typeof RequestScriptPackageBlobMessageSchema
->;
-export type RequestRunSecretsMessage = z.infer<
-  typeof RequestRunSecretsMessageSchema
->;
-export type RequestConfigSecretsMessage = z.infer<
-  typeof RequestConfigSecretsMessageSchema
 >;
 export type TelemetryBatchMessage = z.infer<
   typeof TelemetryBatchMessageSchema
@@ -366,6 +442,11 @@ const AuthenticatedMessageSchema = z.object({
    * `sandbox_policy` push or a reconnect against a newer core delivers it.
    */
   sandboxPolicy: sandboxPolicySchema.optional(),
+  /**
+   * The satellite protocol version of the core (see `SATELLITE_PROTOCOL_VERSION`).
+   * Optional: an older core omits it and counts as the baseline.
+   */
+  protocolVersion: z.number().int().min(1).optional(),
 });
 
 const AuthFailedMessageSchema = z.object({
@@ -504,6 +585,8 @@ const TelemetryAckMessageSchema = z.object({
 const CapabilityConfigMessageSchema = z.object({
   type: z.literal("capability_config"),
   kind: z.string(),
+  /** Version of `payload` (see {@link CapabilityPayloadVersionSchema}). */
+  version: CapabilityPayloadVersionSchema,
   payload: z.unknown(),
 });
 
@@ -524,6 +607,25 @@ const CapabilitySecretResponseMessageSchema = z.object({
 });
 
 /**
+ * Run one assignment ONCE, now, without scheduling or reporting it as a run
+ * ("Test now" on a satellite location). The assignment's config secrets are
+ * already resolved (the core resolved them for this test), and `runSecrets`
+ * carries the resolved `secretEnv` per collector entry id, so the satellite
+ * needs no JIT round-trip. Reply with `test_result` and the same
+ * `correlationId`.
+ */
+export const TestRunMessageSchema = z.object({
+  type: z.literal("test_run"),
+  correlationId: z.string().min(1).max(100),
+  assignment: SatelliteAssignmentSchema,
+  environment: SatelliteEnvironmentSchema.nullable(),
+  runSecrets: z
+    .record(z.string(), z.record(z.string(), z.string()))
+    .optional(),
+});
+export type TestRunMessage = z.infer<typeof TestRunMessageSchema>;
+
+/**
  * Discriminated union of all messages that the core can send to a satellite.
  */
 export const CoreToSatelliteMessageSchema = z.discriminatedUnion("type", [
@@ -540,33 +642,11 @@ export const CoreToSatelliteMessageSchema = z.discriminatedUnion("type", [
   TelemetryAckMessageSchema,
   CapabilityConfigMessageSchema,
   CapabilitySecretResponseMessageSchema,
+  TestRunMessageSchema,
 ]);
 
 export type CoreToSatelliteMessage = z.infer<
   typeof CoreToSatelliteMessageSchema
 >;
 
-// Re-export individual message types
-export type AuthenticatedMessage = z.infer<typeof AuthenticatedMessageSchema>;
-export type AuthFailedMessage = z.infer<typeof AuthFailedMessageSchema>;
-export type ConfigUpdatedMessage = z.infer<typeof ConfigUpdatedMessageSchema>;
-export type ShutdownMessage = z.infer<typeof ShutdownMessageSchema>;
-export type RefreshScriptPackagesMessage = z.infer<
-  typeof RefreshScriptPackagesMessageSchema
->;
-export type SandboxPolicyMessage = z.infer<typeof SandboxPolicyMessageSchema>;
-export type ScriptPackageManifestMessage = z.infer<
-  typeof ScriptPackageManifestMessageSchema
->;
-export type ScriptPackageBlobMessage = z.infer<
-  typeof ScriptPackageBlobMessageSchema
->;
-export type RunSecretsMessage = z.infer<typeof RunSecretsMessageSchema>;
-export type ConfigSecretsMessage = z.infer<typeof ConfigSecretsMessageSchema>;
 export type TelemetryAckMessage = z.infer<typeof TelemetryAckMessageSchema>;
-export type CapabilityConfigMessage = z.infer<
-  typeof CapabilityConfigMessageSchema
->;
-export type CapabilitySecretResponseMessage = z.infer<
-  typeof CapabilitySecretResponseMessageSchema
->;

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import { useTheme } from "@checkstack/ui";
 import { ThemeApi } from "@checkstack/theme-common";
+import { forgetChoices, wasChosen } from "../hooks/early-choices";
 
 /**
  * Headless component that synchronizes theme on app initialization.
@@ -11,7 +12,7 @@ import { ThemeApi } from "@checkstack/theme-common";
  * - For non-logged-in users: theme is already read from local storage by ThemeProvider
  * - Also syncs backend theme to local storage for continuity when logging out
  *
- * Must be rendered early in the app (e.g., via NavbarRightSlot) to ensure theme
+ * Must be rendered early in the app (via ShellHeadlessSlot) to ensure theme
  * is applied before the user sees the page.
  */
 export const ThemeSynchronizer = () => {
@@ -25,12 +26,11 @@ export const ThemeSynchronizer = () => {
   const lastUserIdRef = useRef<string | undefined>(undefined);
 
   // Fetch theme from backend - only enabled when user is logged in
-  const { data: themeData, isSuccess } = themeClient.getTheme.useQuery(
-    undefined,
-    {
+  const themeData = readyData(
+    themeClient.getTheme.useGatedQuery(undefined, {
       enabled: !!session?.user && !isPending && !hasSyncedRef.current,
       staleTime: Infinity, // Don't refetch automatically
-    }
+    }),
   );
 
   useEffect(() => {
@@ -53,15 +53,16 @@ export const ThemeSynchronizer = () => {
     }
 
     // For logged-in users, apply theme from backend when query succeeds
-    if (session?.user && isSuccess && themeData) {
-      setTheme(themeData.theme);
+    if (session?.user && themeData) {
+      if (!wasChosen({ field: "theme" })) setTheme(themeData.theme);
       hasSyncedRef.current = true;
     } else if (!session?.user) {
       // For non-logged-in users, local storage theme is already applied
       // by ThemeProvider, so nothing to do
+      forgetChoices();
       hasSyncedRef.current = true;
     }
-  }, [session, isPending, setTheme, themeData, isSuccess]);
+  }, [session, isPending, setTheme, themeData]);
 
   // Headless component - renders nothing
   return <></>;

@@ -4,15 +4,16 @@
  * These are kept private to `automation-backend` — public API lives in
  * `@checkstack/automation-common` and the package's index re-exports.
  */
-import type { Logger, ServiceRef, RpcClient } from "@checkstack/backend-api";
+import type { ServiceRef, RpcClient } from "@checkstack/backend-api";
+import type { ReadScope, Logger } from "@checkstack/common";
 import type {
   AutomationDefinition,
   Condition,
+  RunSubject,
 } from "@checkstack/automation-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { FilterRegistry } from "@checkstack/template-engine";
-import type { InferClient } from "@checkstack/common";
-import type { HealthCheckApi } from "@checkstack/healthcheck-common";
+import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 
 import type { ActionRegistry } from "../action-registry";
 import type { ArtifactTypeRegistry } from "../artifact-type-registry";
@@ -22,6 +23,34 @@ import type { ArtifactStore } from "../artifact-store";
 import type { RunStateStore } from "./run-state-store";
 import type { RunSecretRegistry } from "./run-secret-registry";
 import type { EntityKindResolver } from "./state-scope";
+import type { OutcomeConditionDeps } from "../outcomes/outcome-conditions";
+import type { LatchStore } from "./latch-store";
+import type { RegisteredOutcome, TargetReader } from "@checkstack/automation-backend-api";
+import type { TargetProviderLookup } from "../outcomes/target-resolver";
+
+/**
+ * What the outcome-trigger gate needs at dispatch time (see
+ * `dispatch/outcome-gate.ts`). Optional on {@link DispatchDeps}: without it an
+ * outcome trigger never fires (fail closed).
+ */
+export interface OutcomeDispatchDeps {
+  /** Registered outcomes, by qualified id (the trigger's `event`). */
+  outcomes: { getOutcome(qualifiedId: string): RegisteredOutcome | undefined };
+  /** Target-dimension providers. */
+  targets: TargetProviderLookup;
+  /**
+   * A reader bound to the automation's `runAs` application: members it
+   * cannot read are excluded at run time (RLAC).
+   */
+  readerForApplication: (applicationId: string) => Promise<TargetReader>;
+  /** Durable latches for `first` / `all`. */
+  latchStore: LatchStore;
+  /**
+   * Serialize an aggregate evaluation + latch settle per (automation,
+   * trigger) with `pg_advisory_xact_lock`. Optional for tests (unserialized).
+   */
+  withLatchLock?: <T>(key: string, fn: () => Promise<T>) => Promise<T>;
+}
 
 /**
  * Persistent dependency bundle threaded through the dispatch engine.
@@ -56,6 +85,14 @@ export interface DispatchDeps {
    * omitted, actions that declare `requiredAccessRules` fail closed.
    */
   resolveRunAsAccessRules?: (applicationId: string) => Promise<string[]>;
+  /**
+   * The automations whose artifacts the run's `runAs` application may read
+   * (`find_artifact` with `from: any_automation` or another automation's id):
+   * the same `automation.automation.read` rule as the UI, global or through
+   * team grants (see `resolveArtifactReadScope`). Optional so unit harnesses
+   * can omit it; when omitted, cross-automation reads fail closed (nothing).
+   */
+  artifactReadScopeFor?: (applicationId: string) => Promise<ReadScope>;
   /** Persistence backend for runs / steps / wait locks. */
   runStore: RunStore;
   /** Per-run scope snapshot + heartbeat + advisory-lock helpers. */
@@ -72,7 +109,7 @@ export interface DispatchDeps {
    * omit it — enrichment then fails open to an empty `health` namespace,
    * and a dwell with no client re-confirms without a status gate.
    */
-  healthCheckClient?: InferClient<typeof HealthCheckApi>;
+  healthStateProvider?: AutomationHealthStateProvider;
   /**
    * Kind-agnostic entity resolver for reactive `wait_until` wake re-eval
    * (reactive automation engine §3.6, §8). On wake, the engine re-enriches
@@ -82,9 +119,17 @@ export interface DispatchDeps {
    * enrichment then leaves that kind unresolved, fail-open). Optional so test
    * harnesses / minimal installs without the entity store omit it — non-health
    * waits then can't re-resolve their state (health waits still work via
-   * `healthCheckClient`).
+   * `healthStateProvider`).
    */
   entityResolverFor?: (kind: string) => EntityKindResolver | undefined;
+  /**
+   * Outcome and target-provider registries for outcome CONDITIONS
+   * (`enrichScopeWithOutcomes`). Read with the automation's run-as reader
+   * (`rpcClientForApplication`) and each kind's durable `read`
+   * (`entityResolverFor`). Optional so harnesses without outcomes omit it;
+   * an outcome condition then fails closed.
+   */
+  outcomeConditions?: OutcomeConditionDeps;
   /** Persistence backend for pre-run `for:` dwell timers. */
   dwellStore: DwellStore;
   /** Persistence backend for windowed-count / rate trigger gates. */
@@ -94,13 +139,13 @@ export interface DispatchDeps {
    * `getService` so resolving the secret resolver / connection store
    * registers the resolved values, and the run store masks step / run
    * output before persistence. Optional so tests / minimal installs skip
-   * masking. `secretResolverRefId` / `connectionStoreRefId` carry the
+   * masking. `secretResolverRef` / `connectionStoreRef` carry the
    * service-ref ids to intercept (passed as strings to avoid a dependency
    * cycle from the dispatch core onto the secrets / integration packages).
    */
   secretRegistry?: RunSecretRegistry;
-  secretResolverRefId?: string;
-  connectionStoreRefId?: string;
+  secretResolverRef?: ServiceRef<unknown>;
+  connectionStoreRef?: ServiceRef<unknown>;
   /**
    * Serialize a short critical section under a transaction-scoped advisory
    * lock keyed on `key` (blocks until granted, auto-releases at COMMIT).
@@ -111,6 +156,12 @@ export interface DispatchDeps {
    * unserialized check (correct under a single in-process caller).
    */
   withConcurrencyLock?: <T>(key: string, fn: () => Promise<T>) => Promise<T>;
+  /**
+   * Outcome-trigger runtime (target membership, edge, behavior, latches).
+   * Optional so harnesses without outcomes omit it; outcome triggers then
+   * never fire.
+   */
+  outcomes?: OutcomeDispatchDeps;
 }
 
 /**
@@ -236,12 +287,23 @@ export interface DispatchContext {
 export interface RunStore {
   // Runs
   createRun(input: CreateRunInput): Promise<string>;
+  /** Whether a delivery already started a run (`automation_runs.dispatch_key`). */
+  hasRunFor(args: {
+    automationId: string;
+    dispatchKey: string;
+  }): Promise<boolean>;
   updateRunStatus(
     runId: string,
     status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped",
     errorMessage?: string,
   ): Promise<void>;
   loadRun(runId: string): Promise<LoadedRun | undefined>;
+  /**
+   * Replace the run's stored subject (the systems it is about). Used when a
+   * step widens the subject from an artifact's entity refs
+   * (`setRunSubjectFromArtifact`).
+   */
+  updateRunSubject(runId: string, subject: RunSubject): Promise<void>;
   /**
    * Active-run count. When `contextKey` is omitted, counts across the
    * whole automation (the default per-automation concurrency scope);
@@ -324,7 +386,13 @@ export interface CreateRunInput {
   triggerId: string;
   triggerEventId: string;
   triggerPayload: Record<string, unknown>;
+  /** The trigger's payload schema version `triggerPayload` was written at (default 1). */
+  triggerPayloadVersion?: number;
   contextKey: string | null;
+  /** See `automation_runs.dispatch_key`. */
+  dispatchKey?: string;
+  /** The systems the run is about, resolved at run start (see `resolveRunSubject`). Default: empty. */
+  subject?: RunSubject;
 }
 
 export interface LoadedRun {
@@ -334,6 +402,8 @@ export interface LoadedRun {
   triggerEventId: string;
   triggerPayload: Record<string, unknown>;
   contextKey: string | null;
+  /** Null (or absent) for runs created before subjects existed. */
+  subject?: RunSubject | null;
   status: string;
   errorMessage: string | null;
   startedAt: Date;
@@ -426,6 +496,8 @@ export interface UpsertDwellInput {
   contextKey: string | null;
   armedStatus: string | null;
   payloadSnapshot: Record<string, unknown>;
+  /** The payload schema version `payloadSnapshot` was written at (default 1). */
+  payloadVersion?: number;
   actorSnapshot: Record<string, unknown>;
   fireAt: Date;
 }
@@ -438,6 +510,7 @@ export interface LoadedDwell {
   contextKey: string | null;
   armedStatus: string | null;
   payloadSnapshot: Record<string, unknown>;
+  payloadVersion: number;
   actorSnapshot: Record<string, unknown>;
   fireAt: Date;
   createdAt: Date;
@@ -516,6 +589,8 @@ export interface RecordWindowInput {
   triggerId: string;
   eventId: string;
   contextKey: string | null;
+  /** Recording the same key again counts once (a redelivered event). */
+  dispatchKey?: string;
   /** When the qualifying occurrence happened (the recorded row's timestamp). */
   occurredAt: Date;
   /** Trailing sliding window, in minutes. */
@@ -541,7 +616,8 @@ export interface WindowStore {
    *      `every` → `newCount >= threshold`,
    *      `once`  → `newCount === threshold` (the crossing edge).
    *
-   * Single INSERT per claimed emission ⇒ no double-count across pods.
+   * An occurrence whose `dispatchKey` is recorded already is not added again; the
+   * answer is the one it got the first time.
    */
   recordAndCount(input: RecordWindowInput): Promise<boolean>;
   /** Delete occurrences older than `cutoff` — the sweeper's TTL prune. */

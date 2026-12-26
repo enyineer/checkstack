@@ -108,8 +108,14 @@ Swap:          4096         512        3584`,
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgUsedPercent.avg).toBe(50);
       expect(aggregated.maxUsedPercent.max).toBe(75);
@@ -122,7 +128,7 @@ Swap:          4096         512        3584`,
       const collector = new MemoryCollector();
 
       expect(collector.id).toBe("memory");
-      expect(collector.displayName).toBe("Memory Metrics");
+      expect(collector.label).toBe("Memory metrics");
       expect(collector.supportedPlugins).toHaveLength(1);
     });
   });

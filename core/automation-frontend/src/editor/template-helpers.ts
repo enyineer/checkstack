@@ -1,7 +1,6 @@
+import type { CompletionField, CompletionFilter, ShellEnvVar } from "@checkstack/ui";
 import type { VariableEntry, VariableScope } from "@checkstack/automation-common";
 import { toShellEnvKey } from "@checkstack/automation-common";
-import type { ShellEnvVar } from "@checkstack/ui";
-import type { CompletionField, CompletionFilter } from "./template-completion";
 
 /**
  * Built-in template filters shipped by the engine. Mirrors the registry
@@ -15,10 +14,10 @@ export const TEMPLATE_FILTERS: readonly CompletionFilter[] = [
   { name: "default", signature: "fallback", description: "Substitute when null / undefined / empty.", hasArgs: true },
   { name: "upper", description: "Uppercase a string." },
   { name: "lower", description: "Lowercase a string." },
-  { name: "capitalize", description: "Capitalise the first letter." },
+  { name: "capitalize", description: "Capitalize the first letter." },
   { name: "trim", description: "Strip leading + trailing whitespace." },
   { name: "truncate", signature: "length", description: "Truncate to N chars, append …", hasArgs: true },
-  { name: "length", description: "Length of a string / array / object." },
+  { name: "length", description: "How long a text or a list is." },
   { name: "json", description: "Stringify a value as JSON." },
   { name: "iso", description: "Format a date as ISO-8601." },
   { name: "date", signature: "format", description: 'Format: "ISO" | "date" | "time" | "unix" | "rfc2822".', hasArgs: true },

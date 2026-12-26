@@ -1,15 +1,11 @@
+import { Versioned } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { createPullRunner, truncateError, type PullRunRow, type PullRunStore } from "./runner";
 import type { SourceSecretStore } from "./secrets";
-import {
-  defineTelemetrySourceType,
-  type RegisteredTelemetrySourceType,
-  type TelemetryPullContext,
-  type TelemetrySinkRegistry,
-  type TelemetrySourceRegistry,
-} from "./extension-points";
+import { type RegisteredTelemetrySourceType, type TelemetrySinkRegistry, type TelemetrySourceRegistry } from "./extension-points";
+import { defineTelemetrySourceType, type TelemetryPullContext } from "@checkstack/telemetry-backend-api";
 
 const passthroughSecrets: SourceSecretStore = {
   apply: async () => {},
@@ -45,10 +41,10 @@ function registryFor(
   const type: RegisteredTelemetrySourceType = {
     ...defineTelemetrySourceType({
       id: "poller",
-      displayName: "Poller",
+      label: "Poller",
       description: "",
       signals: ["logs"],
-      configSchema,
+      config: new Versioned({ version: 1, schema: configSchema }),
       pull: {
         defaultIntervalSeconds: 60,
         minIntervalSeconds: 30,
@@ -80,6 +76,7 @@ function registryFor(
   };
   return {
     register: () => {},
+    onRemoved: () => {},
     get: (id) => (id === "p.poller" ? type : undefined),
     list: () => [type],
   };
@@ -227,7 +224,7 @@ describe("createPullRunner", () => {
     expect(hookCalls.failure).toEqual([
       {
         consecutiveFailures: 1,
-        error: "Error: connection refused",
+        error: "connection refused",
         sourceName: "Prod poller",
       },
     ]);

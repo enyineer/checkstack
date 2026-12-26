@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Signal } from "@checkstack/signal-common";
 import { useSignalContext, type SignalAllCallback } from "./SignalProvider";
 
@@ -88,4 +88,44 @@ export function useSubscribeAllSignals(callback: SignalAllCallback): void {
 
     return subscribeAll(stableCallback);
   }, [subscribeAll]);
+}
+
+/**
+ * When the last realtime signal arrived (any plugin), throttled so a burst of
+ * signals re-renders the caller at most once per `throttleMs` (default 1s).
+ * Feeds the shell's freshness marker.
+ */
+export function useSignalActivity({
+  throttleMs = 1000,
+}: { throttleMs?: number } = {}): { lastSignalAt: Date | undefined } {
+  const [lastSignalAt, setLastSignalAt] = useState<Date | undefined>();
+  const lastPublishedRef = useRef(0);
+  const pendingRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+
+  useEffect(
+    () => () => {
+      if (pendingRef.current !== undefined) clearTimeout(pendingRef.current);
+    },
+    [],
+  );
+
+  useSubscribeAllSignals(() => {
+    const now = Date.now();
+    const elapsed = now - lastPublishedRef.current;
+    if (elapsed >= throttleMs) {
+      lastPublishedRef.current = now;
+      setLastSignalAt(new Date(now));
+      return;
+    }
+    if (pendingRef.current !== undefined) return;
+    pendingRef.current = setTimeout(() => {
+      pendingRef.current = undefined;
+      lastPublishedRef.current = Date.now();
+      setLastSignalAt(new Date());
+    }, throttleMs - elapsed);
+  });
+
+  return { lastSignalAt };
 }

@@ -1,7 +1,8 @@
-import { createSlot } from "@checkstack/frontend-api";
+import { pluginMetadata } from "./plugin-metadata";
+import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
 
 /**
- * Render slot for the platform "About Checkstack" page.
+ * Render slot for the "About this installation" page.
  *
  * The About page is a general, platform-owned surface, so it must not depend on
  * any specific plugin. Instead, plugins CONTRIBUTE self-contained section cards
@@ -10,21 +11,19 @@ import { createSlot } from "@checkstack/frontend-api";
  * dependency: the owning plugin imports `@checkstack/about-common`, never the
  * other way round.
  *
- * Extensions declare an optional `priority` in their metadata; the page renders
+ * Extensions declare an optional `order` in their metadata; the page renders
  * them sorted ascending (lower = first), mirroring `DashboardSlot`. Unspecified
- * priority defaults to 0.
+ * order defaults to 0.
  *
  * @example
- * import { createSlotExtension } from "@checkstack/frontend-api";
+ * import { extensionScope } from "@checkstack/frontend-api";
  * import { AboutSectionsSlot } from "@checkstack/about-common";
  *
- * createSlotExtension(AboutSectionsSlot, {
- *   id: "my-plugin.about.section",
- *   metadata: { priority: 10 },
+ * ext.slot(AboutSectionsSlot, {
+ *   id: "section",
+ *   metadata: { order: 10 },
  *   load: () =>
  *     import("./MyAboutSection").then((m) => ({ default: m.MyAboutSection })),
  * });
  */
-export const AboutSectionsSlot = createSlot<undefined, { priority?: number }>(
-  "plugin.about.sections",
-);
+export const AboutSectionsSlot = createSlot<undefined, SlotOrdering>({ plugin: pluginMetadata, id: "sections" });

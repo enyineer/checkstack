@@ -1,0 +1,129 @@
+import { z } from "zod";
+import {
+  defineForm,
+  field,
+  Versioned,
+  configString,
+  secret,
+} from "@checkstack/common";
+import { MAX_URL_CHARS } from "@checkstack/backend-api";
+import {
+  buildPlainTextMessage,
+  createWebhookFetch,
+  plainTextMessageFormat,
+  postJson,
+  truncateText,
+  validateWebhookUrl,
+  type NotificationDeliveryResult,
+  type NotificationSendContext,
+  type NotificationStrategy,
+  type WebhookEgressOptions,
+} from "@checkstack/notification-backend-api";
+
+/**
+ * What an administrator configures once for the channel: where to post.
+ * `defineForm` + `field.ui` give the settings page its labels, help and
+ * sections; every user-visible string is a `Text`.
+ */
+export const {{localNameCamel}}ConfigSchema = defineForm(
+  z.object({
+    url: field.ui(configString({}).url().max(MAX_URL_CHARS), {
+      label: "Endpoint URL",
+      description: "Where each notification is posted as JSON",
+      help: {
+        summary: "An https address that accepts a JSON POST. It must be reachable from the Checkstack server.",
+      },
+      placeholder: "https://hooks.example.com/notify",
+      section: "endpoint",
+    }),
+    token: field.ui(secret().max(1024).optional(), {
+      label: "Bearer token",
+      description: "Sent as an Authorization header when set",
+      section: "endpoint",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "endpoint",
+        title: "Endpoint",
+        description: "The service that receives your notifications.",
+      },
+    ],
+  },
+).schema;
+
+export type {{localNamePascal}}Config = z.infer<typeof {{localNameCamel}}ConfigSchema>;
+
+const MAX_BODY_CHARS = 2000;
+
+/**
+ * The strategy. `egress` is the test seam: production passes nothing (real DNS
+ * and the pinned transport); a test injects a DNS and `fetch` stub so it never
+ * touches the network.
+ */
+export function create{{localNamePascal}}Strategy({
+  egress = {},
+}: {
+  egress?: WebhookEgressOptions;
+} = {}): NotificationStrategy<{{localNamePascal}}Config> {
+  return {
+    // Stored as `{{pluginBaseName}}.{{localName}}`.
+    id: "{{localName}}",
+    label: "{{localTitle}}",
+    description: "Post notifications as JSON to an endpoint",
+    icon: "Bell",
+    config: new Versioned({
+      version: 1,
+      schema: {{localNameCamel}}ConfigSchema,
+    }),
+    messageFormat: plainTextMessageFormat,
+    // Recipients are addressed by their sign-in e-mail address.
+    contactResolution: { type: "auth-email" },
+    async send(
+      context: NotificationSendContext<{{localNamePascal}}Config>,
+    ): Promise<NotificationDeliveryResult> {
+      const { strategyConfig, notification, contact, logger } = context;
+
+      // The URL is administrator-supplied: refuse internal addresses up front,
+      // pin the connection to the validated IP and fail closed on a redirect.
+      const validation = await validateWebhookUrl({
+        url: strategyConfig.url,
+        lookupFn: egress.lookupFn,
+      });
+      if (!validation.ok) {
+        logger.warn(`Blocked delivery to ${strategyConfig.url}: ${validation.error}`);
+        return { ok: false, error: validation.error };
+      }
+
+      const result = await postJson({
+        url: strategyConfig.url,
+        headers: strategyConfig.token
+          ? { Authorization: `Bearer ${strategyConfig.token}` }
+          : undefined,
+        body: {
+          to: contact,
+          title: notification.title,
+          message: truncateText({
+            text: buildPlainTextMessage({ notification }),
+            max: MAX_BODY_CHARS,
+          }),
+          importance: notification.importance,
+        },
+        fetchImpl: createWebhookFetch({ logger, ...egress }),
+        serviceName: "{{localTitle}}",
+        logger,
+      });
+      if (!result.ok) {
+        return {
+          ok: false,
+          error: result.error,
+          // Whether repeating the send can help, and when.
+          failure: result.failure,
+          retryAfterMs: result.retryAfterMs,
+        };
+      }
+      return { ok: true };
+    },
+  };
+}

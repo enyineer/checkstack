@@ -1,8 +1,11 @@
+import { z } from "zod";
+import type { TlsChainEntry } from "@checkstack/healthcheck-common";
 import * as tls from "node:tls";
+import { MAX_HOSTNAME_CHARS } from "@checkstack/backend-api";
+import { Versioned, configString, migrationChain } from "@checkstack/common";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
@@ -10,13 +13,12 @@ import {
   mergeAverage,
   mergeCounter,
   mergeMinMax,
-  z,
-  configString,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-} from "@checkstack/backend-api";
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -24,10 +26,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  TlsTransportClient,
-  TlsInspectRequest,
-  TlsCertificateInfo,
+import {
+  tlsTransportPlugin,
+  type TlsTransportClient,
+  type TlsInspectRequest,
+  type TlsCertificateInfo,
 } from "./transport-client";
 
 // ============================================================================
@@ -41,27 +44,36 @@ export const tlsConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.host }}` etc. so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently connect to an empty host).
-  host: configString({ "x-templatable": true }).describe(
-    "Hostname to connect to. Supports templating, e.g. {{ environment.host }}",
-  ),
-  port: z.number().int().min(1).max(65_535).default(443).describe("TLS port"),
+  host: configString({ "x-templatable": true, "x-placeholder": "www.example.com" })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe("The name of the server whose certificate is checked."),
+  port: z.number().int().min(1).max(65_535).default(443).describe("Usually 443."),
   // Templatable and optional: an empty render legitimately means "unset" (SNI
   // falls back to host), so no post-render presence guard is applied.
   servername: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Server name for SNI (defaults to host). Supports templating, e.g. {{ environment.host }}",
-    ),
+      "Server name sent in the TLS handshake (SNI); defaults to the host.",
+    )
+    .meta({ title: "Server name (SNI)" }),
   minDaysUntilExpiry: z
     .number()
     .int()
     .min(0)
+    .max(3650)
     .default(30)
-    .describe("Minimum days before certificate expiry to consider healthy"),
+    .describe(
+      "Fail when the certificate expires in fewer days than this (0 to 3650)",
+    )
+    .meta({ title: "Minimum days before expiry" }),
   rejectUnauthorized: z
     .boolean()
     .default(true)
-    .describe("Reject invalid/self-signed certificates"),
+    .describe(
+      "Fail when the certificate is invalid or self-signed",
+    )
+    .meta({ title: "Reject untrusted certificates" }),
 });
 
 export type TlsConfig = z.infer<typeof tlsConfigSchema>;
@@ -125,7 +137,7 @@ const tlsResultSchema = healthResultSchema({
   // Off by default; remains chartable.
   daysUntilExpiry: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Days Until Expiry",
+    "x-chart-label": "Days until expiry",
     "x-chart-unit": "days",
     "x-chart-priority": 10,
     "x-chart-good-direction": "up",
@@ -147,7 +159,7 @@ const tlsAggregatedFields = {
   // expiry is governed by the static minDaysUntilExpiry threshold.
   avgDaysUntilExpiry: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Days Until Expiry",
+    "x-chart-label": "Avg days until expiry",
     "x-chart-unit": "days",
     "x-chart-priority": 10,
     "x-chart-good-direction": "up",
@@ -157,7 +169,7 @@ const tlsAggregatedFields = {
   // baseline does not apply. Off by default, still chartable.
   minDaysUntilExpiry: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Min Days Until Expiry",
+    "x-chart-label": "Min days until expiry",
     "x-chart-unit": "days",
     "x-chart-priority": 20,
     "x-chart-good-direction": "up",
@@ -167,7 +179,7 @@ const tlsAggregatedFields = {
   // problem. Debounce so a single bucket blip does not alert.
   invalidCount: aggregatedCounter({
     "x-chart-type": "counter",
-    "x-chart-label": "Invalid Certificates",
+    "x-chart-label": "Invalid certificates",
     "x-chart-priority": 30,
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -203,6 +215,46 @@ export interface CertificateInfo {
   issuer: { CN?: string; O?: string };
   valid_from: string;
   valid_to: string;
+  /** SHA-256 fingerprint (detailed peer certificate only). */
+  fingerprint256?: string;
+  /** Subject alternative names, e.g. "DNS:example.com, DNS:www.example.com". */
+  subjectaltname?: string;
+  /** The issuer's certificate; a self-signed root points at itself. */
+  issuerCertificate?: CertificateInfo;
+}
+
+/** Longest chain walked; real chains are 2-4 certificates. */
+const MAX_CHAIN_LENGTH = 10;
+
+/**
+ * Flatten a detailed peer certificate into its chain, leaf first. Stops at a
+ * self-signed root (whose issuer certificate is itself) or after
+ * {@link MAX_CHAIN_LENGTH} entries.
+ */
+export function buildCertificateChain(leaf: CertificateInfo): TlsChainEntry[] {
+  const chain: TlsChainEntry[] = [];
+  const seen = new Set<CertificateInfo>();
+  let current: CertificateInfo | undefined = leaf;
+  while (current && !seen.has(current) && chain.length < MAX_CHAIN_LENGTH) {
+    seen.add(current);
+    const subject = current.subject?.CN || "Unknown";
+    const issuer = current.issuer?.O || current.issuer?.CN || "Unknown";
+    const next: CertificateInfo | undefined = current.issuerCertificate;
+    const selfSigned =
+      next === current ||
+      (next === undefined && current.issuer?.CN === current.subject?.CN);
+    chain.push({
+      subject,
+      issuer,
+      validFrom: current.valid_from,
+      validTo: current.valid_to,
+      ...(current.fingerprint256 ? { fingerprint: current.fingerprint256 } : {}),
+      ...(current.subjectaltname ? { altNames: current.subjectaltname } : {}),
+      selfSigned,
+    });
+    current = next;
+  }
+  return chain;
 }
 
 /** @internal */
@@ -211,6 +263,11 @@ export interface TlsConnection {
   getPeerCertificate(): CertificateInfo;
   getProtocol(): string | null;
   getCipher(): { name: string } | null;
+  /**
+   * Does the peer certificate cover `hostname` (SAN first, CN fallback, per
+   * RFC 6125)? Optional: a test double may not implement it.
+   */
+  matchesHostname?(hostname: string): boolean;
   end(): void;
 }
 
@@ -236,7 +293,13 @@ export interface TlsClient {
   }): Promise<TimedTlsConnection>;
 }
 
-// Default client using Node.js tls module
+// Default client using Node.js tls module.
+//
+// Deliberately NO "Trust Checkstack's certificates" option here: this check's
+// job is to judge the server's certificate (validity, expiry, chain) against the
+// SYSTEM roots only. Adding the platform's Trusted certificates would make a
+// certificate issued by a corporate/private CA look valid to this check. See the
+// ALLOWED list in scripts/outbound-tls-trust-guard.test.ts.
 const defaultTlsClient: TlsClient = {
   connect(options): Promise<TimedTlsConnection> {
     return new Promise((resolve, reject) => {
@@ -256,9 +319,12 @@ const defaultTlsClient: TlsClient = {
             connection: {
               authorized: socket.authorized,
               getPeerCertificate: () =>
-                socket.getPeerCertificate() as unknown as CertificateInfo,
+                socket.getPeerCertificate(true) as unknown as CertificateInfo,
               getProtocol: () => socket.getProtocol(),
               getCipher: () => socket.getCipher(),
+              matchesHostname: (hostname) =>
+                tls.checkServerIdentity(hostname, socket.getPeerCertificate()) ===
+                undefined,
               end: () => socket.end(),
             },
             // TCP connect: socket `connect` to first byte of the handshake.
@@ -291,47 +357,60 @@ const defaultTlsClient: TlsClient = {
 // STRATEGY
 // ============================================================================
 
-export class TlsHealthCheckStrategy implements HealthCheckStrategy<
+export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
   TlsConfig,
   TlsTransportClient,
   TlsResult,
   typeof tlsAggregatedFields
 > {
   id = "tls";
-  displayName = "TLS/SSL Health Check";
-  description = "SSL/TLS certificate validation and expiry monitoring";
+  transport = tlsTransportPlugin;
+  label = "TLS certificate";
+  description = "Check a TLS (SSL) certificate is valid and not about to expire";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = true;
+  example = "when the certificate expires";
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "certificate",
+      label: "Certificate",
+      description: "Check a TLS certificate's validity and days until expiry.",
+      icon: "ShieldCheck",
+      featuredOrder: 6,
+      collectors: [{ collectorId: "healthcheck-tls.certificate" }],
+    },
+  ];
 
   private tlsClient: TlsClient;
 
   constructor(tlsClient: TlsClient = defaultTlsClient) {
+    super();
     this.tlsClient = tlsClient;
   }
 
   config: Versioned<TlsConfig> = new Versioned({
     version: 2, // Bumped for createClient pattern
     schema: tlsConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof tlsConfigSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   result: Versioned<TlsResult> = new Versioned({
     version: 2,
     schema: tlsResultSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof tlsResultSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -340,35 +419,30 @@ export class TlsHealthCheckStrategy implements HealthCheckStrategy<
   });
 
   mergeResult(
-    existing: TlsAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<TlsResult>,
+    { existing, run }: { existing: TlsAggregatedResult | undefined; run: HealthCheckRunForAggregation<TlsResult> },
   ): TlsAggregatedResult {
     const metadata = run.metadata;
 
     const avgDaysUntilExpiry = mergeAverage(
-      existing?.avgDaysUntilExpiry,
-      metadata?.daysUntilExpiry,
+      { existing: existing?.avgDaysUntilExpiry, value: metadata?.daysUntilExpiry },
     );
 
     const minDaysUntilExpiry = mergeMinMax(
-      existing?.minDaysUntilExpiry,
-      metadata?.daysUntilExpiry,
+      { existing: existing?.minDaysUntilExpiry, value: metadata?.daysUntilExpiry },
     );
 
     const isInvalid = metadata?.isValid === false;
-    const invalidCount = mergeCounter(existing?.invalidCount, isInvalid);
+    const invalidCount = mergeCounter({ existing: existing?.invalidCount, increment: isInvalid });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
     return { avgDaysUntilExpiry, minDaysUntilExpiry, invalidCount, errorCount };
   }
 
-  async createClient(
-    config: TlsConfig,
+  protected async connect(
+    { config: validatedConfig }: { config: TlsConfig },
   ): Promise<ConnectedClient<TlsTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.host`; reject a render that collapsed to empty here so the
@@ -411,6 +485,14 @@ export class TlsHealthCheckStrategy implements HealthCheckStrategy<
       daysRemaining: daysUntilExpiry,
       protocol: connection.getProtocol() ?? undefined,
       cipher: connection.getCipher()?.name,
+      ...(connection.matchesHostname
+        ? {
+            hostnameMatch: connection.matchesHostname(
+              validatedConfig.servername || host.data,
+            ),
+          }
+        : {}),
+      chain: JSON.stringify(buildCertificateChain(cert)),
     };
 
     const client: TlsTransportClient = {
@@ -423,7 +505,7 @@ export class TlsHealthCheckStrategy implements HealthCheckStrategy<
     return {
       client,
       timings,
-      close: () => connection.end(),
+      close: async () => connection.end(),
     };
   }
 }

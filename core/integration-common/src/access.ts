@@ -1,44 +1,34 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * Access rules for the Integration plugin.
+ *
+ * - `read`: see the providers and the saved connections with their REDACTED
+ *   config (secret fields removed), and resolve dynamic field options. This is
+ *   also what an automation author needs to pick a connection.
+ * - `operate`: test a saved connection against the live provider.
+ * - `manage`: create, change and delete connections, which carry credentials.
  */
 export const integrationAccess = {
-  /**
-   * Manage webhook integrations and view delivery logs.
-   */
-  manage: access(
-    "integration",
-    "manage",
-    "Manage webhook integrations and view delivery logs",
-    {
-      pluginId: pluginMetadata.pluginId,
-    }
-  ),
-  /**
-   * Read integration connections (name-only summaries + dynamic field options)
-   * for use when authoring automations - WITHOUT the admin-level `manage` rights
-   * that expose config previews and CRUD. Gates `listConnectionSummaries` and
-   * `resolveConnectionOptions`, so referencing a connection in an automation
-   * action requires a deliberate grant rather than being open to any
-   * authenticated user.
-   */
-  read: access(
-    "integration",
-    "read",
-    "Read integration connections and field options when authoring automations",
-    {
-      pluginId: pluginMetadata.pluginId,
-    }
-  ),
+  read: defineAccessRule({
+    plugin: pluginMetadata,
+    resource: "integration", label: "Integration connection", labelPlural: "Integration connections",
+    level: "read",
+    description:
+      "View integration providers and connections (secrets are never shown)",
+  }),
+  operate: defineAccessRule({
+    plugin: pluginMetadata,
+    resource: "integration", label: "Integration connection", labelPlural: "Integration connections",
+    level: "operate",
+    description: "Test a saved integration connection",
+  }),
+  manage: defineAccessRule({
+    plugin: pluginMetadata,
+    resource: "integration", label: "Integration connection", labelPlural: "Integration connections",
+    level: "manage",
+    description: "Create, change and delete integration connections",
+  }),
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const integrationAccessRules = [
-  integrationAccess.manage,
-  integrationAccess.read,
-];

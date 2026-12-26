@@ -1,41 +1,90 @@
+import { createScopedCache } from "@checkstack/cache-api";
 import type { Hono } from "hono";
-import { matchWellKnownHandler } from "./plugin-manager/well-known";
-import path from "node:path";
-import fs from "node:fs";
-import { adminPool, db } from "./db";
-import { ServiceRegistry } from "./services/service-registry";
-import type { CoreCollectorRegistry } from "./services/collector-registry";
-import type { WebSocketRouteStoreImpl } from "./services/ws-route-registry";
-import type { CoreReadinessRegistry } from "./services/readiness-registry";
-import { ObservableContractMap } from "./services/contract-registry";
+import { and, eq, isNull, ne, or } from "drizzle-orm";
 import {
-  BackendPlugin,
-  ServiceRef,
-  ExtensionPoint,
-  coreServices,
   coreHooks,
-  HookUnsubscribe,
+  coreServices,
+  type BackendPlugin,
+  type CleanupHandler,
+  type ExtensionPoint,
+  type ExtensionPointFactory,
+  type HookUnsubscribe,
+  type ServiceRef,
+  type ShutdownHook,
 } from "@checkstack/backend-api";
-import type { AnyContractRouter } from "@orpc/contract";
-import type {
-  AccessRule,
-  PluginMetadata,
-  ProcedureMetadata,
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
+import { type ExtensionPointListing } from "@checkstack/backend-api/host";
+import { assertCapabilitiesOwnedBy, hostServices } from "@checkstack/backend-api/host";
+import {
+  extractErrorMessage,
+  type AccessRule,
+  type CapabilityDefinition,
+  type PluginMetadata,
+  type ProcedureMetadata,
 } from "@checkstack/common";
-import { extractErrorMessage } from "@checkstack/common";
-
-// Extracted modules
+import { corePluginMetadata } from "@checkstack/common/host";
+import type { AnyContractRouter } from "@orpc/contract";
+import { adminPool, db } from "./db";
+import { RELEASE_VERSION } from "./generated/release-version";
+import { rootLogger } from "./logger";
+import { PluginInstallError } from "./services/plugin-installers/plugin-install-error";
+import { newOwnedContractRules } from "./plugin-manager/contract-access-rules";
 import { registerCoreServices } from "./plugin-manager/core-services";
 import { createExtensionPointManager } from "./plugin-manager/extension-points";
-import { loadPlugins as loadPluginsImpl } from "./plugin-manager/plugin-loader";
-import { rootLogger } from "./logger";
+import type { SkippedPlugin } from "./plugin-manager/host-compatibility";
+import { hasPluginThatNeedsUpdate } from "./plugin-manager/upgrade-notice";
+import { bodyLimitFor } from "./plugin-manager/http-body-limits";
+import { PluginHttpHandlers } from "./plugin-manager/plugin-http-handlers";
+import { isBuiltinPluginId } from "./plugin-manager/plugin-identity";
+import type { PluginJobs } from "./plugin-manager/plugin-jobs";
+import { migrationsFolderOf } from "./plugin-manager/plugin-phases";
+import {
+  loadPlugins as loadPluginsImpl,
+  type LoadedPackage,
+} from "./plugin-manager/plugin-loader";
+import { teardownPluginInProcess } from "./plugin-manager/plugin-teardown";
+import type { PluginHostState } from "./plugin-manager/register-plugin";
+import {
+  RuntimePlugins,
+  type RunningPlugin,
+  type RuntimePluginRow,
+} from "./plugin-manager/runtime-plugins";
+import type { PendingInit } from "./plugin-manager/types";
+import {
+  removeTopLevelMountsOf,
+  topLevelBodyLimit,
+} from "./plugin-manager/top-level-handlers";
+import { deregisterVersionedRouters } from "./plugin-manager/versioned-router";
+import { matchWellKnownHandler } from "./plugin-manager/well-known";
+import { plugins } from "./schema";
+import {
+  listPluginDataConflicts,
+  resolvePluginDataConflict,
+  type PluginDataConflict,
+} from "./utils/adopt-previous-plugin-data";
+import { prepareRuntimeMigrationsFolder } from "./utils/strip-public-schema";
+import {
+  ObservableContractMap,
+  type VersionedContract,
+} from "./services/contract-registry";
 import type { PluginEventRecorder } from "./services/plugin-event-recorder";
-import { installBundleFromArtifacts } from "./services/plugin-installers/install-from-tarball";
-import { verifyAndBackfillArtifactDigest } from "./services/plugin-installers/reload-verification";
-import { getPluginSchemaName } from "@checkstack/drizzle-helper";
-import { stripPublicSchemaFromMigrations } from "./utils/strip-public-schema";
-import { runPluginMigrations } from "./utils/run-plugin-migrations";
-import { createScopedDb } from "./utils/scoped-db";
+import { groupByBundle } from "./services/plugin-installers/runtime-plugin-files";
+import {
+  INSTANCE_HEARTBEAT_MS,
+  type PluginInstanceStates,
+} from "./services/plugin-instance-states";
+import {
+  registerPluginReadinessCheck,
+  type CoreReadinessRegistry,
+} from "./services/readiness-registry";
+import { ServiceRegistry } from "./services/service-registry";
+import type { VerificationServiceImpl } from "./services/verification-service";
+import type { WebSocketRouteStoreImpl } from "./services/ws-route-registry";
+import {
+  runPluginShutdown,
+  type PluginShutdownResult,
+} from "./shutdown/plugin-shutdown";
+import { systemClock, type ShutdownClock } from "./shutdown/run-with-timeout";
 
 /**
  * Collect the qualified ids (`{pluginId}.{ruleId}`) of access rules an ANONYMOUS
@@ -67,24 +116,17 @@ export function collectAnonymousUsableRuleIds(
  * A team-scopable resource kind, derived from the contracts: any procedure
  * whose access rule carries `instanceAccess` contributes its `{pluginId}.{resource}`
  * type. `createCapable` is true when at least one procedure for that type opts
- * into create-mode (`instanceAccess.create`), i.e. a team can be granted the
+ * into create-mode (`instanceAccess: { by: "create" }`), i.e. a team can be granted the
  * authority to create resources of this type. Used by the teams admin UI to
  * enumerate the resource types it can manage create-capability grants for.
  */
 export interface ResourceKind {
   resourceType: string;
   label: string;
+  /** Plural of `label` ("Health checks"). */
+  labelPlural: string;
   pluginId: string;
   createCapable: boolean;
-}
-
-/** Title-case a resource segment for display ("system" -> "System"). */
-function humanizeResource(resource: string): string {
-  return resource
-    .split(/[._-]/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
 }
 
 /**
@@ -104,13 +146,24 @@ export function collectResourceKinds(
         procedure as { ["~orpc"]?: { meta?: ProcedureMetadata } } | undefined
       )?.["~orpc"]?.meta;
       if (!meta?.instanceAccess) continue;
+      // Only modes that key grants on the rule's OWN resource make it a
+      // team-scopable kind. `parent`/`parentRecord` authorize through the
+      // parent type's grants and `global` is the deliberate not-team-scoped
+      // marker, so a procedure declaring only those never makes its rule
+      // grantable (the health-check status rule is gated by a parent mode on
+      // catalog.system and is no resource of its own).
+      const mode = meta.instanceAccess.by;
+      if (mode === "global" || mode === "parent" || mode === "parentRecord") {
+        continue;
+      }
       // A PARENT-gated create is authorized by MANAGE on the parent (e.g. a
       // system manager creating an incident/maintenance "for" their system), so
       // it needs no per-type create-capability grant - offering one in the Teams
       // "Resource creation" toggles would be redundant and misleading. Only a
       // PARENT-LESS create (a standalone object like a health-check
       // configuration) is genuinely create-capability-gated and belongs there.
-      const createMode = meta.instanceAccess.create;
+      const createMode =
+        meta.instanceAccess.by === "create" ? meta.instanceAccess : undefined;
       const createCapable = Boolean(createMode) && !createMode?.parent;
       for (const rule of meta.access ?? []) {
         const resourceType = `${rule.pluginId}.${rule.resource}`;
@@ -120,7 +173,8 @@ export function collectResourceKinds(
         } else {
           kinds.set(resourceType, {
             resourceType,
-            label: humanizeResource(rule.resource),
+            label: rule.resourceLabel,
+            labelPlural: rule.resourceLabelPlural,
             pluginId: rule.pluginId,
             createCapable,
           });
@@ -133,27 +187,34 @@ export function collectResourceKinds(
   );
 }
 
-export interface DeregisterOptions {
-  deleteSchema: boolean;
-}
-
 export class PluginManager {
   private registry = new ServiceRegistry();
   private pluginRpcRouters = new Map<string, unknown>();
-  private pluginHttpHandlers = new Map<
-    string,
-    (req: Request) => Promise<Response>
-  >();
+  private pluginHttpHandlers = new PluginHttpHandlers();
   private extensionPointManager = createExtensionPointManager();
 
   // Access rule registry - stores all registered access rules with pluginId for hook emission
   private registeredAccessRules: (AccessRule & { pluginId: string })[] = [];
+  private registeredCapabilities: CapabilityDefinition[] = [];
+  // Resource types registered with `env.registerResource`.
+  private registeredResourceTypes = new Set<string>();
+  // True once the boot-time `accessRulesRegistered` hooks were emitted.
+  private accessRulesAnnounced = false;
 
   // Plugin metadata registry - stores PluginMetadata for request-time context injection
   private pluginMetadataRegistry = new Map<string, PluginMetadata>();
+  // Package directory of each plugin, to find its migrations again later
+  private pluginPaths = new Map<string, string>();
 
   // Cleanup handlers registered by plugins (LIFO execution)
-  private cleanupHandlers = new Map<string, Array<() => Promise<void>>>();
+  private cleanupHandlers = new Map<string, CleanupHandler[]>();
+
+  // Shutdown hooks registered by plugins (run LIFO per plugin, plugins in
+  // reverse dependency order, once, at process shutdown)
+  private shutdownHooks = new Map<string, ShutdownHook[]>();
+
+  // Topological init order (dependencies first); reversed for shutdown
+  private pluginInitOrder: string[] = [];
 
   // Contract registry - stores plugin contracts for OpenAPI generation
   private pluginContractRegistry = new ObservableContractMap();
@@ -161,8 +222,10 @@ export class PluginManager {
   // Hook subscriptions per plugin (for bulk unsubscribe)
   private hookSubscriptions = new Map<string, HookUnsubscribe[]>();
 
-  // Global collector registry reference for cleanup
-  private collectorRegistry: CoreCollectorRegistry;
+  // Started jobs and workers per plugin (metadata id), stopped on uninstall
+  private pluginJobs = new Map<string, PluginJobs>();
+  /** Jobs of plugins that stopped but were not uninstalled, by plugin id. */
+  private stoppedJobs = new Map<string, PluginJobs>();
 
   // Global WebSocket route store for server-level routing
   private wsStore: WebSocketRouteStoreImpl;
@@ -173,18 +236,18 @@ export class PluginManager {
   // Audit/error event recorder — wired post-construction in index.ts.
   private eventRecorder: PluginEventRecorder | undefined;
 
-  // Filesystem location plugins are installed into at runtime (set in
-  // index.ts). The runtime install pipeline reads from here on bootstrap
-  // and writes to here when handling broadcast install hooks.
-  private runtimeDir: string | undefined;
+  // Installed packages this instance runs without (package name -> why).
+  private skippedPlugins = new Map<string, SkippedPlugin>();
 
-  // In-process dedupe for bundle installs: the install broadcast fans out one
-  // `pluginInstallationRequested` event PER package, so all siblings of a
-  // bundle race to install the same set of tarballs into `runtimeDir`. Keyed
-  // by bundleId, the first handler runs the single co-install and the rest
-  // await the same promise (cross-pod isolation is inherent — each pod has its
-  // own filesystem and its own map).
-  private bundleInstallLocks = new Map<string, Promise<void>>();
+  // Warnings about plugins found before their state was recorded.
+  private pluginWarnings = new Map<string, string[]>();
+
+  // Filesystem location plugins are installed into at runtime (set in
+  // index.ts), and the shared record of what each instance runs.
+  private runtimeDir: string | undefined;
+  private instanceStates: PluginInstanceStates | undefined;
+  private runtimePlugins: RuntimePlugins | undefined;
+  private heartbeat: ReturnType<typeof setInterval> | undefined;
 
   // Resolves once `/api/:pluginId/*` is registered on the root router and
   // Phase 2 (per-plugin init) is starting. The HTTP server awaits this
@@ -193,6 +256,8 @@ export class PluginManager {
   // loadPlugins() runs.
   private resolveRoutesReady!: () => void;
   readonly routesReadyPromise: Promise<void>;
+  /** The platform verification service including its sweep (core jobs). */
+  readonly getVerificationService: () => Promise<VerificationServiceImpl>;
 
   constructor() {
     this.routesReadyPromise = new Promise<void>((resolve) => {
@@ -200,14 +265,82 @@ export class PluginManager {
     });
     const registries = registerCoreServices({
       registry: this.registry,
-      adminPool,
       pluginRpcRouters: this.pluginRpcRouters,
       pluginHttpHandlers: this.pluginHttpHandlers,
       pluginContractRegistry: this.pluginContractRegistry,
+      getPluginTitle: (pluginId) =>
+        this.pluginMetadataRegistry.get(pluginId)?.title,
+      getPluginMetadata: (pluginId) =>
+        this.pluginMetadataRegistry.get(pluginId),
+      registerContractAccessRules: (args) =>
+        this.registerContractAccessRules(args),
+      trackHookSubscription: ({ pluginId, unsubscribe }) =>
+        this.trackHookSubscription(pluginId, unsubscribe),
     });
-    this.collectorRegistry = registries.collectorRegistry;
+    this.getVerificationService = registries.getVerificationService;
     this.wsStore = registries.wsStore;
     this.readinessRegistry = registries.readinessRegistry;
+    this.registry.register(coreServices.capabilities, {
+      getAll: () => this.getAllCapabilities(),
+    });
+    this.registry.register(hostServices.pluginIntrospection, {
+      getAllAccessRules: () => this.getAllAccessRules(),
+      getAnonymousUsableAccessRuleIds: () =>
+        this.getAnonymousUsableAccessRuleIds(),
+      getResourceKinds: () => this.getResourceKinds(),
+      getRenamedPlugins: () => this.getRenamedPlugins(),
+    });
+  }
+
+  /**
+   * Register the plugin-owned access rules a just-registered contract uses.
+   * Before the boot-time `accessRulesRegistered` hooks went out they are only
+   * recorded (the loader emits them together); after that - a runtime-installed
+   * plugin - they are announced immediately.
+   */
+  private registerContractAccessRules({
+    pluginId,
+    contract,
+  }: {
+    pluginId: string;
+    contract: AnyContractRouter;
+  }): void {
+    const added = newOwnedContractRules({
+      pluginId,
+      contract,
+      registered: this.registeredAccessRules,
+    });
+    if (added.length === 0) return;
+    this.registeredAccessRules.push(...added);
+    this.announceAccessRules({ pluginId, accessRules: added });
+  }
+
+  /**
+   * Announce access rules registered after boot (a plugin installed into the
+   * running instance). Before that the loader announces all of them at once.
+   */
+  private announceAccessRules({
+    pluginId,
+    accessRules,
+  }: {
+    pluginId: string;
+    accessRules: AccessRule[];
+  }): void {
+    if (!this.accessRulesAnnounced) return;
+    void this.registry
+      .get(hostServices.eventBus, corePluginMetadata)
+      .then((eventBus) =>
+        eventBus.emit({
+          hook: coreHooks.accessRulesRegistered,
+          payload: { pluginId, accessRules },
+        }),
+      )
+      .catch((error: unknown) =>
+        rootLogger.error(
+          `Failed to announce the access rules of ${pluginId}:`,
+          error,
+        ),
+      );
   }
 
   /**
@@ -225,6 +358,20 @@ export class PluginManager {
       id: `${pluginId}.${rule.id}`,
     }));
     this.registeredAccessRules.push(...prefixed);
+  }
+
+  /**
+   * Register capabilities owned by a core router (not a regular plugin), e.g.
+   * `pluginmanager` and `api-docs`, which have no backend plugin to call
+   * `env.registerCapabilities`. Must run before `loadPlugins` so the auth
+   * plugin's role and preset computation sees them.
+   */
+  registerCoreCapabilities(
+    pluginId: string,
+    capabilities: readonly CapabilityDefinition[],
+  ): void {
+    assertCapabilitiesOwnedBy({ pluginId, capabilities });
+    this.registeredCapabilities.push(...capabilities);
   }
 
   /**
@@ -261,6 +408,81 @@ export class PluginManager {
     });
   }
 
+  /** The largest request body `pathname` accepts (a plugin handler may opt into more than the default). */
+  getRequestBodyLimit(pathname: string): number {
+    return (
+      topLevelBodyLimit({
+        pathname,
+        isPluginId: (id) => this.pluginMetadataRegistry.has(id),
+      }) ?? bodyLimitFor({ handlers: this.pluginHttpHandlers, pathname })
+    );
+  }
+
+  /**
+   * Whether an installed plugin does not start on this release. Not only by its
+   * declared range: a plugin from before 1.0 declares none and fails on the
+   * first API that changed. One that only lacks another plugin (CSP112) does
+   * not count: the missing one does, when it was left out here.
+   */
+  hasIncompatiblePlugins(): boolean {
+    return hasPluginThatNeedsUpdate({ skipped: [...this.skippedPlugins.values()] });
+  }
+
+  /**
+   * The installed frontend packages this instance can serve, with the version
+   * it has. A plugin that is not running here has no frontend either, so it is
+   * never half loaded; after an upgrade that failed here, the version still
+   * running is the one to load.
+   */
+  servedVersion({
+    name,
+    version,
+  }: {
+    name: string;
+    /** The version of the shared row, for an instance without runtime plugins. */
+    version: string;
+  }): string | undefined {
+    return this.runtimePlugins
+      ? this.runtimePlugins.runningVersion({ packageName: name })
+      : version;
+  }
+
+  /**
+   * Remember and report the plugins this boot left out: as this instance's
+   * state (the Plugins page) and as a failed `in-process-load` event, once per
+   * distinct message so a restart loop does not flood the log.
+   */
+  private async reportSkippedPlugins(skipped: SkippedPlugin[]): Promise<void> {
+    for (const plugin of skipped) {
+      this.skippedPlugins.set(plugin.name, plugin);
+      try {
+        const [latest] =
+          (await this.eventRecorder?.list({
+            pluginName: plugin.name,
+            limit: 1,
+          })) ?? [];
+        if (
+          latest?.phase === "in-process-load" &&
+          latest.status === "failed" &&
+          latest.error === plugin.message
+        ) {
+          continue;
+        }
+        await this.eventRecorder?.record({
+          pluginName: plugin.name,
+          action: "install",
+          phase: "in-process-load",
+          status: "failed",
+          error: plugin.message,
+        });
+      } catch (error) {
+        rootLogger.warn(
+          `Could not record why ${plugin.name} was left out: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
+  }
+
   setEventRecorder(recorder: PluginEventRecorder): void {
     this.eventRecorder = recorder;
   }
@@ -269,12 +491,61 @@ export class PluginManager {
     return this.eventRecorder;
   }
 
-  setRuntimeDir(dir: string): void {
-    this.runtimeDir = dir;
+  /**
+   * Let this instance run plugins installed at runtime: where it keeps their
+   * files, and where it says what it runs.
+   */
+  enableRuntimePlugins({
+    runtimeDir,
+    states,
+  }: {
+    runtimeDir: string;
+    states: PluginInstanceStates;
+  }): void {
+    this.runtimeDir = runtimeDir;
+    this.instanceStates = states;
+    this.runtimePlugins = new RuntimePlugins({
+      state: this.hostState(),
+      runtimeDir,
+      states,
+      teardown: (args) => this.teardownPlugin(args),
+      jobsOf: ({ pluginId }) => this.pluginJobs.get(pluginId),
+      onLoaded: ({ pluginId, packageName }) =>
+        this.recordBackendPlugins([{ packageName, metadataPluginId: pluginId }]),
+      forgetStopped: (args) => this.forgetStoppedPlugin(args),
+    });
   }
 
-  getRuntimeDir(): string | undefined {
-    return this.runtimeDir;
+  /** The registries plugins register into, shared by boot and installs. */
+  private hostState(): PluginHostState {
+    return {
+      registry: this.registry,
+      pluginRpcRouters: this.pluginRpcRouters,
+      pluginHttpHandlers: this.pluginHttpHandlers,
+      extensionPointManager: this.extensionPointManager,
+      registeredAccessRules: this.registeredAccessRules,
+      registeredCapabilities: this.registeredCapabilities,
+      registeredResourceTypes: this.registeredResourceTypes,
+      onAccessRulesRegistered: (args) => this.announceAccessRules(args),
+      db,
+      pluginMetadataRegistry: this.pluginMetadataRegistry,
+      pluginPaths: this.pluginPaths,
+      cleanupHandlers: this.cleanupHandlers,
+      shutdownHooks: this.shutdownHooks,
+      pluginContractRegistry: this.pluginContractRegistry,
+      registerReadinessCheck: ({ pluginId, check }) =>
+        registerPluginReadinessCheck({
+          registry: this.readinessRegistry,
+          pluginId,
+          check,
+        }),
+      trackHookSubscription: ({ pluginId, unsubscribe }) =>
+        this.trackHookSubscription(pluginId, unsubscribe),
+      trackPluginJobs: ({ pluginId, jobs }) => {
+        this.pluginJobs.set(pluginId, jobs);
+        this.stoppedJobs.delete(pluginId);
+      },
+    };
   }
 
   /**
@@ -293,12 +564,35 @@ export class PluginManager {
     return this.wsStore;
   }
 
-  registerExtensionPoint<T>(ref: ExtensionPoint<T>, impl: T) {
-    this.extensionPointManager.registerExtensionPoint(ref, impl);
+  /** Every extension point and what each plugin registered on it. */
+  listExtensionPoints(): ExtensionPointListing[] {
+    return this.extensionPointManager.list();
   }
 
-  getExtensionPoint<T>(ref: ExtensionPoint<T>): T {
-    return this.extensionPointManager.getExtensionPoint(ref);
+  /**
+   * Offer a HOST-owned extension point (one the platform itself owns, e.g. the
+   * public-host resolver registry). `create` builds the handle for one
+   * contributing plugin.
+   */
+  registerExtensionPoint<T>({
+    ref,
+    create,
+  }: {
+    ref: ExtensionPoint<T>;
+    create: ExtensionPointFactory<T>;
+  }) {
+    this.extensionPointManager.registerExtensionPoint({ ref, create, owner: "core" });
+  }
+
+  /** The handle of `ref` bound to `plugin` (what `env.getExtensionPoint` returns inside a plugin). */
+  getExtensionPoint<T>({
+    ref,
+    plugin,
+  }: {
+    ref: ExtensionPoint<T>;
+    plugin: PluginMetadata;
+  }): T {
+    return this.extensionPointManager.getExtensionPoint({ ref, plugin });
   }
 
   /**
@@ -316,12 +610,121 @@ export class PluginManager {
     return [...this.registeredAccessRules];
   }
 
+  /** Every capability registered by the loaded plugins, in registration order. */
+  getAllCapabilities(): CapabilityDefinition[] {
+    return [...this.registeredCapabilities];
+  }
+
   /**
    * Get all registered contracts for OpenAPI generation.
    * Returns a map of pluginId -> contract.
    */
   getAllContracts(): Map<string, AnyContractRouter> {
     return new Map(this.pluginContractRegistry);
+  }
+
+  /**
+   * The registered plugins that were renamed. An id that belongs to another
+   * plugin is left out: whatever is stored under it is not theirs to take.
+   */
+  private getRenamedPlugins(): Array<{
+    pluginId: string;
+    previousPluginIds: string[];
+  }> {
+    return [...this.pluginMetadataRegistry.values()].flatMap(
+      ({ pluginId, previousPluginIds = [] }) => {
+        const own = previousPluginIds.filter(
+          (id) =>
+            !isBuiltinPluginId({ pluginId: id }) &&
+            !this.pluginMetadataRegistry.has(id),
+        );
+        return own.length > 0 ? [{ pluginId, previousPluginIds: own }] : [];
+      },
+    );
+  }
+
+  /**
+   * Renamed plugins whose old and new data both exist, waiting for an
+   * administrator (see `adopt-previous-plugin-data.ts`). Only plugins that run
+   * here are listed: nothing can be decided for one that is not installed.
+   */
+  async listDataConflicts(): Promise<PluginDataConflict[]> {
+    const conflicts = await listPluginDataConflicts({ pool: adminPool });
+    return conflicts.filter((conflict) => this.isOwnConflict(conflict));
+  }
+
+  /** The plugin runs here, still names the old id, and nobody else has it. */
+  private isOwnConflict({
+    pluginId,
+    previousPluginId,
+  }: Pick<PluginDataConflict, "pluginId" | "previousPluginId">): boolean {
+    return this.getRenamedPlugins().some(
+      (plugin) =>
+        plugin.pluginId === pluginId &&
+        plugin.previousPluginIds.includes(previousPluginId),
+    );
+  }
+
+  /**
+   * Carry out an administrator's choice. Returns `false` when it was already
+   * decided. Every pod reads the plugin's data from the same schema name, so all
+   * of them switch at once; the plugin's shared cache is emptied for the same
+   * reason.
+   */
+  async resolveDataConflict({
+    pluginId,
+    previousPluginId,
+    choice,
+  }: {
+    pluginId: string;
+    previousPluginId: string;
+    choice: "current" | "previous";
+  }): Promise<boolean> {
+    if (!this.isOwnConflict({ pluginId, previousPluginId })) return false;
+    const migrationsFolder = migrationsFolderOf({
+      pluginPath: this.pluginPaths.get(pluginId) ?? "",
+    });
+    const runtime = migrationsFolder
+      ? prepareRuntimeMigrationsFolder({ migrationsFolder })
+      : undefined;
+    try {
+      const resolved = await resolvePluginDataConflict({
+        pool: adminPool,
+        pluginId,
+        previousPluginId,
+        choice,
+        migrationsFolder: runtime?.folder,
+        logger: rootLogger,
+      });
+      if (resolved && choice === "previous") {
+        const cacheManager = await this.registry.get(
+          coreServices.cacheManager,
+          corePluginMetadata,
+        );
+        await createScopedCache({
+          pluginId,
+          provider: cacheManager.getProvider(),
+        }).deleteByPrefix({ prefix: "" });
+      }
+      return resolved;
+    } finally {
+      runtime?.cleanup();
+    }
+  }
+
+  /** Display titles of the registered plugins (`pluginId -> title`), for the API reference. */
+  getPluginTitles(): Map<string, string> {
+    return new Map(
+      [...this.pluginMetadataRegistry].map(([id, meta]) => [id, meta.title ?? id]),
+    );
+  }
+
+  /**
+   * Every registered contract VERSION (`pluginId`, `version`, `contract`),
+   * ascending by version. OpenAPI emits one set of paths per entry.
+   */
+  getAllVersionedContracts(): VersionedContract[] {
+    return this.pluginContractRegistry.getAllVersions();
   }
 
   /**
@@ -355,30 +758,46 @@ export class PluginManager {
     options: {
       skipDiscovery?: boolean;
       manualPluginPaths?: Map<string, string>;
+      /** Awaited between the last `init` and the first `afterPluginsReady`. */
+      onPluginsInitialized?: () => Promise<void>;
     } = {}
   ) {
+    const started = new Map<string, PendingInit>();
     await loadPluginsImpl({
       rootRouter,
       manualPlugins,
       manualPluginPaths: options.manualPluginPaths,
       skipDiscovery: options.skipDiscovery,
       deps: {
-        registry: this.registry,
-        pluginRpcRouters: this.pluginRpcRouters,
-        pluginHttpHandlers: this.pluginHttpHandlers,
-        extensionPointManager: this.extensionPointManager,
-        registeredAccessRules: this.registeredAccessRules,
-        getAllAccessRules: () => this.getAllAccessRules(),
-        getAnonymousUsableAccessRuleIds: () =>
-          this.getAnonymousUsableAccessRuleIds(),
-        getResourceKinds: () => this.getResourceKinds(),
-        db,
-        pluginMetadataRegistry: this.pluginMetadataRegistry,
-        cleanupHandlers: this.cleanupHandlers,
-        pluginContractRegistry: this.pluginContractRegistry,
+        ...this.hostState(),
+        runtimeDir: this.runtimeDir,
+        hostVersion: RELEASE_VERSION,
+        onPluginsInitialized: options.onPluginsInitialized,
+        onInitOrder: (sortedIds) => {
+          this.pluginInitOrder = sortedIds;
+        },
         onApiRouteRegistered: () => this.resolveRoutesReady(),
+        onAccessRulesAnnounced: () => {
+          this.accessRulesAnnounced = true;
+        },
+        onPluginsSkipped: (skipped) => this.reportSkippedPlugins(skipped),
+        onPluginWarnings: async ({ pluginId, warnings }) => {
+          this.pluginWarnings.set(pluginId, [
+            ...(this.pluginWarnings.get(pluginId) ?? []),
+            ...warnings,
+          ]);
+        },
+        onBackendPluginsLoaded: (loaded) => this.recordBackendPlugins(loaded),
+        onRuntimePluginStarted: (pending) => {
+          if (pending.packageName) started.set(pending.packageName, pending);
+        },
+        // Left out, not uninstalled: other instances may run it, and its
+        // schedules and waiting jobs are there for the version that works.
+        unloadPlugin: ({ pluginId }) =>
+          this.unloadPlugin({ pluginId, reason: "upgrade" }),
       },
     });
+    await this.adoptRuntimePlugins({ started });
     // Defensive: if loadPlugins returned without ever calling the callback
     // (e.g. zero plugins discovered and no api route registered), unblock
     // the server gate anyway — by this point Hono is fully configured.
@@ -386,136 +805,277 @@ export class PluginManager {
   }
 
   /**
-   * In-process teardown of a plugin. Runs on EVERY instance that receives
-   * the deregistration broadcast (the originator AND all replicas).
-   *
-   * Strictly memory-only: clears registries, runs cleanup handlers, removes
-   * collectors and access rules. **Does NOT touch shared persistent state**
-   * (Postgres schemas, plugin_configs, plugin_artifacts, plugins rows) —
-   * destructive cleanup is the originator's job, see `deletePluginData`.
+   * Hand the installed plugins the boot started to the controller that
+   * installs, upgrades and removes them from now on, and record what this
+   * instance runs.
    */
-  async deregisterPluginInProcess(pluginId: string): Promise<void> {
-    rootLogger.info(`🔄 Deregistering plugin in-process: ${pluginId}...`);
-
-    const eventBus = await this.registry.get(coreServices.eventBus, {
-      pluginId: "core",
-    });
-    await eventBus.emitLocal(coreHooks.pluginDeregistering, {
-      pluginId,
-      reason: "uninstall" as const,
-    });
-
-    const handlers = this.cleanupHandlers.get(pluginId) || [];
-    for (const handler of handlers.toReversed()) {
-      try {
-        await handler();
-      } catch (error) {
-        rootLogger.error(`Cleanup handler failed for ${pluginId}:`, error);
+  private async adoptRuntimePlugins({
+    started,
+  }: {
+    started: ReadonlyMap<string, PendingInit>;
+  }): Promise<void> {
+    const { runtimePlugins, instanceStates } = this;
+    if (!runtimePlugins || !instanceStates) return;
+    await instanceStates.heartbeat();
+    const running: RunningPlugin[] = [];
+    for (const rows of groupByBundle(await this.installedRows())) {
+      const skipped = rows
+        .map((row) => this.skippedPlugins.get(row.name))
+        .find((entry) => entry !== undefined);
+      if (skipped) {
+        runtimePlugins.noteFailed({ rows, code: skipped.code });
+      } else {
+        const pending = rows
+          .map((row) => started.get(row.name))
+          .find((entry) => entry !== undefined);
+        running.push({
+          rows,
+          pending,
+          module:
+            pending?.packageName && pending.backendPlugin
+              ? {
+                  packageName: pending.packageName,
+                  path: pending.pluginPath,
+                  backendPlugin: pending.backendPlugin,
+                }
+              : undefined,
+        });
+      }
+      const pluginId = rows
+        .map((row) => row.metadataPluginId)
+        .find((id) => id !== null && id !== undefined);
+      for (const row of rows) {
+        await instanceStates.set({
+          pluginName: row.name,
+          status: skipped ? "failed" : "running",
+          version: row.version,
+          digest: row.installedDigest,
+          code: skipped?.code ?? null,
+          error: skipped?.message ?? null,
+          warnings: pluginId ? (this.pluginWarnings.get(pluginId) ?? []) : [],
+        });
       }
     }
-    this.cleanupHandlers.delete(pluginId);
+    runtimePlugins.adopt(running);
+  }
 
-    const subscriptions = this.hookSubscriptions.get(pluginId) || [];
-    for (const unsubscribe of subscriptions) {
-      try {
-        await unsubscribe();
-      } catch (error) {
-        rootLogger.error(`Failed to unsubscribe hook for ${pluginId}:`, error);
-      }
-    }
-    this.hookSubscriptions.delete(pluginId);
-
-    this.pluginRpcRouters.delete(pluginId);
-    this.pluginHttpHandlers.delete(pluginId);
-    this.pluginContractRegistry.delete(pluginId);
-    this.pluginMetadataRegistry.delete(pluginId);
-
-    this.collectorRegistry.unregisterByOwner(pluginId);
-    const loadedPluginIds = new Set(
-      [...this.pluginMetadataRegistry.keys()].filter((id) => id !== pluginId),
-    );
-    this.collectorRegistry.unregisterByMissingStrategies(loadedPluginIds);
-
-    this.registeredAccessRules = this.registeredAccessRules.filter(
-      (p) => p.pluginId !== pluginId,
-    );
-
-    await eventBus.emit(coreHooks.pluginDeregistered, { pluginId });
-    rootLogger.info(`✅ Plugin deregistered in-process: ${pluginId}`);
+  /** Every installed package that should run, from the shared table. */
+  private async installedRows(): Promise<RuntimePluginRow[]> {
+    return db
+      .select()
+      .from(plugins)
+      .where(
+        and(eq(plugins.isUninstallable, true), eq(plugins.enabled, true)),
+      )
+      .orderBy(plugins.id);
   }
 
   /**
-   * Originator-only destructive cleanup.
-   *
-   * Runs AFTER `deregisterPluginInProcess` has been broadcast and acked
-   * across all instances. Drops the plugin's Postgres schema, deletes its
-   * plugin_configs rows, deletes the artifact, deletes the `plugins` row.
-   *
-   * Multiple instances must NOT call this concurrently — coordination via
-   * the originator's request handler is the contract.
+   * Bring this instance to what the shared table says. Runs on every install
+   * and uninstall broadcast, and with the heartbeat, so a missed broadcast only
+   * delays an instance.
    */
-  async deletePluginData({
-    pluginIds,
-    bundleId,
-    deleteSchema,
-    deleteConfigs,
+  async syncRuntimePlugins({
+    retry,
+  }: { retry?: readonly string[] } = {}): Promise<void> {
+    await this.runtimePlugins?.reconcile({
+      loadRows: () => this.installedRows(),
+      retry,
+    });
+  }
+
+  /**
+   * Try an install or an upgrade on THIS instance, then `commit` it. Throws
+   * when the plugin does not start: nothing is committed, and what ran before
+   * runs again.
+   */
+  async tryRuntimePlugin({
+    rows,
+    commit,
   }: {
-    pluginIds: string[];
-    bundleId?: string | null;
-    deleteSchema: boolean;
-    deleteConfigs: boolean;
+    rows: readonly RuntimePluginRow[];
+    commit: () => Promise<void>;
   }): Promise<void> {
-    rootLogger.info(
-      `🗑 Originator: cleaning up data for ${pluginIds.join(", ")}...`,
-    );
-
-    const { plugins, pluginConfigs } = await import("./schema");
-    const { inArray, eq, and, sql } = await import("drizzle-orm");
-
-    if (deleteSchema) {
-      for (const pluginId of pluginIds) {
-        try {
-          // `getPluginSchemaName` asserts the pluginId charset, and
-          // `sql.identifier` emits a properly quoted+escaped identifier, so a
-          // hostile pluginId cannot break out of the DROP SCHEMA statement.
-          const schemaName = getPluginSchemaName(pluginId);
-          await db.execute(
-            sql`DROP SCHEMA IF EXISTS ${sql.identifier(schemaName)} CASCADE`,
-          );
-          rootLogger.info(`   -> Dropped schema: ${schemaName}`);
-        } catch (error) {
-          rootLogger.error(`Failed to drop schema for ${pluginId}:`, error);
-        }
-      }
+    if (!this.runtimePlugins) {
+      throw new PluginInstallError(
+        "NOT_IMPLEMENTED",
+        "This process cannot install plugins: runtime plugins are switched off for it.",
+      );
     }
+    await this.runtimePlugins.apply({ rows, commit });
+  }
 
-    if (deleteConfigs) {
+  /** The shared record of what each instance runs. */
+  getInstanceStates(): PluginInstanceStates | undefined {
+    return this.instanceStates;
+  }
+
+  /**
+   * Graceful-shutdown phase for plugins: runs every shutdown hook and cleanup
+   * handler once, dependents first (reverse init order), each with its own
+   * timeout. Errors are logged and never block other plugins.
+   */
+  async shutdownPlugins({
+    defaultTimeoutMs,
+    phaseDeadline,
+    phase,
+    clock = systemClock,
+  }: {
+    defaultTimeoutMs?: number;
+    phaseDeadline?: number;
+    /**
+     * `"quiesce"` runs only the hooks that stop intake / end long-lived
+     * streams (before the request drain); the default `"flush"` runs the rest
+     * plus the cleanup handlers.
+     */
+    phase?: "quiesce" | "flush";
+    clock?: ShutdownClock;
+  } = {}): Promise<PluginShutdownResult> {
+    return runPluginShutdown({
+      initOrder: this.pluginInitOrder,
+      hooks: this.shutdownHooks,
+      cleanups: this.cleanupHandlers,
+      defaultTimeoutMs,
+      phaseDeadline,
+      phase,
+      clock,
+      logger: {
+        info: (message) => rootLogger.info(message),
+        warn: (message, error) => rootLogger.warn(message, error),
+        error: (message, error) => rootLogger.error(message, error),
+      },
+    });
+  }
+
+  /**
+   * Record which metadata plugin id each loaded backend package registered
+   * under: in this pod's memory and in the shared `plugins` row (so the
+   * originator's destructive cleanup and every pod's teardown resolve the same
+   * id). Idempotent, written only when the value changed.
+   */
+  async recordBackendPlugins(
+    loaded: ReadonlyArray<LoadedPackage>,
+  ): Promise<void> {
+    for (const { packageName, metadataPluginId } of loaded) {
       await db
-        .delete(pluginConfigs)
-        .where(inArray(pluginConfigs.pluginId, pluginIds));
-      rootLogger.debug(`   -> Deleted plugin_configs rows`);
+        .update(plugins)
+        .set({ metadataPluginId })
+        .where(
+          and(
+            eq(plugins.name, packageName),
+            or(
+              isNull(plugins.metadataPluginId),
+              ne(plugins.metadataPluginId, metadataPluginId),
+            ),
+          ),
+        );
     }
+  }
 
-    const artifactStore = await this.registry.get(
-      coreServices.pluginArtifactStore,
-      { pluginId: "core" },
+  /**
+   * Remove everything a plugin registered in THIS process. Memory only: never
+   * touches shared state (its schema, settings, artifacts, rows). Deleting data
+   * is the job of the instance handling an uninstall, see `deletePluginData`.
+   *
+   * Everything is keyed by the plugin id; the package name only names it in the
+   * lifecycle hook.
+   */
+  private async teardownPlugin({
+    pluginId,
+    packageName,
+    reason,
+  }: {
+    pluginId: string;
+    packageName: string;
+    reason: "uninstall" | "upgrade";
+  }): Promise<void> {
+    const eventBus = await this.registry.get(
+      hostServices.eventBus,
+      corePluginMetadata,
     );
-    if (bundleId) {
-      await artifactStore.deleteByBundle({ bundleId });
-    } else {
-      for (const pluginName of pluginIds) {
-        await artifactStore.delete({ pluginName });
-      }
-    }
-    rootLogger.debug(`   -> Deleted plugin_artifacts rows`);
+    await eventBus.emitLocal({
+      hook: coreHooks.pluginDeregistering,
+      payload: { packageName, metadataPluginId: pluginId, reason },
+    });
+    await this.unloadPlugin({ pluginId, reason });
+  }
 
-    await (bundleId ? db.delete(plugins).where(eq(plugins.bundleId, bundleId)) : db.delete(plugins).where(
-        and(
-          inArray(plugins.name, pluginIds),
-          eq(plugins.isUninstallable, true),
-        ),
-      ));
-    rootLogger.info(`✅ Originator: data cleanup complete`);
+  private async unloadPlugin({
+    pluginId,
+    reason,
+  }: {
+    pluginId: string;
+    reason: "uninstall" | "upgrade";
+  }): Promise<void> {
+    const jobs = this.pluginJobs.get(pluginId);
+    if (jobs && reason === "upgrade") this.stoppedJobs.set(pluginId, jobs);
+    await teardownPluginInProcess({
+      pluginId,
+      reason,
+      state: {
+        cleanupHandlers: this.cleanupHandlers,
+        shutdownHooks: this.shutdownHooks,
+        hookSubscriptions: this.hookSubscriptions,
+        pluginMetadataRegistry: this.pluginMetadataRegistry,
+        pluginPaths: this.pluginPaths,
+        pluginJobs: this.pluginJobs,
+        removeHttpHandlers: ({ pluginId: owner }) => {
+          this.pluginHttpHandlers.removeByOwner({ owner });
+          removeTopLevelMountsOf({ owner });
+        },
+        removeServices: ({ pluginId: owner }) => {
+          this.registry.unregisterByOwner({ owner });
+          this.registry.allowHostServices({ pluginId: owner });
+        },
+        removeRouters: ({ pluginId: owner }) =>
+          deregisterVersionedRouters({
+            routers: this.pluginRpcRouters,
+            contracts: this.pluginContractRegistry,
+            pluginId: owner,
+          }),
+        // In place: the loader and the controller hold these very arrays.
+        removeAccessRules: ({ pluginId: owner }) => {
+          removeWhere(this.registeredAccessRules, (rule) => rule.pluginId === owner);
+          removeWhere(
+            this.registeredCapabilities,
+            (capability) => capability.pluginId === owner,
+          );
+          for (const type of this.registeredResourceTypes) {
+            if (type.startsWith(`${owner}.`)) this.registeredResourceTypes.delete(type);
+          }
+        },
+        removeExtensionPoints: ({ pluginId: owner }) => {
+          this.extensionPointManager.removePlugin({ pluginId: owner });
+          // Every owner-tracking registry (createOwnedRegistry) drops what
+          // the plugin contributed, so an uninstall leaves no ghost entries.
+          for (const { registry, ids } of unregisterAllRegistriesByOwner({
+            pluginId: owner,
+          })) {
+            rootLogger.debug(
+              `   -> Unregistered ${ids.length} ${registry} contribution(s) of ${owner}`,
+            );
+          }
+        },
+        logger: {
+          error: (message, error) => rootLogger.error(message, error),
+        },
+      },
+    });
+  }
+
+  /**
+   * A plugin that did not run here anymore (it failed to start) was
+   * uninstalled: cancel the schedules it still has, so they do not keep queueing
+   * runs for nobody.
+   */
+  private async forgetStoppedPlugin({
+    pluginId,
+  }: {
+    pluginId: string;
+  }): Promise<void> {
+    const jobs = this.stoppedJobs.get(pluginId);
+    this.stoppedJobs.delete(pluginId);
+    await jobs?.cancelSchedules({ queues: jobs.describe() });
   }
 
   /**
@@ -527,450 +1087,94 @@ export class PluginManager {
     this.hookSubscriptions.set(pluginId, existing);
   }
 
-  /**
-   * Originator-side: broadcast in-process deregistration to all instances.
-   * Carries plugin ids only — no destructive flags. Destructive ops happen
-   * locally on the originator after the broadcast settles
-   * (see `deletePluginData`).
-   */
-  async broadcastDeregistration(pluginIds: string[]): Promise<void> {
-    rootLogger.info(`📢 Broadcasting deregistration: ${pluginIds.join(", ")}`);
-    const eventBus = await this.registry.get(coreServices.eventBus, {
-      pluginId: "core",
-    });
-    for (const pluginId of pluginIds) {
-      await eventBus.emit(coreHooks.pluginDeregistrationRequested, {
-        pluginId,
-        deleteSchema: false, // unused by listeners now — destructive ops are originator-only
-      });
+  /** Tell every instance that the installed plugins changed. */
+  async broadcastPluginChange({
+    packageNames,
+    change,
+  }: {
+    packageNames: readonly string[];
+    change: "install" | "uninstall";
+  }): Promise<void> {
+    rootLogger.info(`📢 Broadcasting ${change}: ${packageNames.join(", ")}`);
+    const eventBus = await this.registry.get(hostServices.eventBus, corePluginMetadata);
+    for (const packageName of packageNames) {
+      await (change === "install"
+        ? eventBus.emit({
+            hook: coreHooks.pluginInstallationRequested,
+            payload: { packageName, pluginPath: "" },
+          })
+        : eventBus.emit({
+            hook: coreHooks.pluginDeregistrationRequested,
+            payload: { packageName, deleteSchema: false },
+          }));
     }
   }
 
   /**
-   * Originator-side: broadcast in-process installation to all instances.
-   * Each receiver pulls the artifact from `plugin_artifacts` and loads.
-   */
-  async broadcastInstallation(pluginIds: string[]): Promise<void> {
-    rootLogger.info(`📢 Broadcasting installation: ${pluginIds.join(", ")}`);
-    const eventBus = await this.registry.get(coreServices.eventBus, {
-      pluginId: "core",
-    });
-    for (const pluginId of pluginIds) {
-      await eventBus.emit(coreHooks.pluginInstallationRequested, {
-        pluginId,
-        pluginPath: "", // ignored — receivers resolve via plugin_artifacts
-      });
-    }
-  }
-
-  /**
-   * Setup lifecycle listeners for multi-instance coordination.
-   * Must be called after EventBus is available (after loadPlugins).
+   * Follow installs and uninstalls made on other instances. Must be called
+   * after EventBus is available (after loadPlugins).
    */
   async setupLifecycleListeners(): Promise<void> {
-    const eventBus = await this.registry.get(coreServices.eventBus, {
+    const eventBus = await this.registry.get(hostServices.eventBus, corePluginMetadata);
+    await eventBus.subscribe({
       pluginId: "core",
+      hook: coreHooks.pluginInstallationRequested,
+      listener: async ({ packageName }) => {
+        rootLogger.info(`📥 Received installation request for: ${packageName}`);
+        await this.syncRuntimePlugins({ retry: [packageName] });
+      },
+      options: { mode: "broadcast" },
     });
-
-    // Listen for deregistration broadcasts (from any instance) — every
-    // instance does in-process teardown only. Originator separately runs
-    // `deletePluginData` after the broadcast settles.
-    await eventBus.subscribe(
-      "core",
-      coreHooks.pluginDeregistrationRequested,
-      async ({ pluginId }) => {
-        rootLogger.info(`📥 Received deregistration request for: ${pluginId}`);
-        try {
-          await this.deregisterPluginInProcess(pluginId);
-          await this.eventRecorder?.record({
-            pluginName: pluginId,
-            action: "uninstall",
-            phase: "in-process-unload",
-            status: "succeeded",
-          });
-        } catch (error) {
-          await this.eventRecorder?.record({
-            pluginName: pluginId,
-            action: "uninstall",
-            phase: "in-process-unload",
-            status: "failed",
-            error: extractErrorMessage(error),
-          });
-          throw error;
-        }
+    await eventBus.subscribe({
+      pluginId: "core",
+      hook: coreHooks.pluginDeregistrationRequested,
+      listener: async ({ packageName }) => {
+        rootLogger.info(`📥 Received uninstall request for: ${packageName}`);
+        await this.syncRuntimePlugins();
       },
-    );
-
-    // Listen for installation broadcasts (from any instance) — every
-    // instance hydrates the artifact (if not already on disk) then loads.
-    await eventBus.subscribe(
-      "core",
-      coreHooks.pluginInstallationRequested,
-      async ({ pluginId }) => {
-        rootLogger.info(`📥 Received installation request for: ${pluginId}`);
-        try {
-          await this.hydrateAndLoadPlugin(pluginId);
-          await this.eventRecorder?.record({
-            pluginName: pluginId,
-            action: "install",
-            phase: "in-process-load",
-            status: "succeeded",
-          });
-        } catch (error) {
-          await this.eventRecorder?.record({
-            pluginName: pluginId,
-            action: "install",
-            phase: "in-process-load",
-            status: "failed",
-            error: extractErrorMessage(error),
-          });
-          throw error;
-        }
-      },
-    );
-
+      options: { mode: "broadcast" },
+    });
+    if (!this.runtimePlugins || !this.instanceStates) return;
+    // Catches a change made while this instance was booting, and one whose
+    // broadcast never arrived.
+    await this.syncRuntimePlugins();
+    const { instanceStates } = this;
+    this.heartbeat = setInterval(() => {
+      instanceStates
+        .heartbeat()
+        .then(() => this.syncRuntimePlugins())
+        .catch((error: unknown) =>
+          rootLogger.warn(
+            `Could not compare the installed plugins: ${extractErrorMessage(error)}`,
+          ),
+        );
+    }, INSTANCE_HEARTBEAT_MS);
+    this.heartbeat.unref?.();
     rootLogger.debug("🔗 Lifecycle listeners registered");
+  }
+
+  /** Stop following, and take this instance off the list. */
+  async leaveCluster(): Promise<void> {
+    clearInterval(this.heartbeat);
+    await this.instanceStates?.leave();
   }
 
   async getService<T>(ref: ServiceRef<T>): Promise<T | undefined> {
     try {
-      return await this.registry.get(ref, { pluginId: "core" });
+      return await this.registry.get(ref, corePluginMetadata);
     } catch {
       return undefined;
     }
   }
 
-  registerService<T>(ref: ServiceRef<T>, impl: T) {
+  registerService<T>({ ref, impl }: { ref: ServiceRef<T>; impl: T }) {
     this.registry.register(ref, impl);
   }
+}
 
-  /**
-   * Resolve a plugin's `plugins` row, fetch its artifact from the artifact
-   * store (or original `PluginSource` as a fallback), install it into the
-   * runtime dir if not present, and run `loadSinglePlugin`. Used by both
-   * the installation broadcast handler AND the fresh-instance bootstrap
-   * step in `loadPlugins`.
-   */
-  async hydrateAndLoadPlugin(pluginId: string): Promise<void> {
-    const { plugins: pluginsTable } = await import("./schema");
-    const { eq } = await import("drizzle-orm");
-
-    const rows = await db
-      .select()
-      .from(pluginsTable)
-      .where(eq(pluginsTable.name, pluginId))
-      .limit(1);
-
-    if (rows.length === 0) {
-      throw new Error(`Plugin '${pluginId}' has no row in 'plugins' table`);
-    }
-    const row = rows[0];
-
-    // Fast path: monorepo-local plugin, just load by package name / path.
-    if (!row.isUninstallable) {
-      if (row.type === "backend") {
-        await this.loadSinglePlugin(pluginId, row.path);
-      }
-      return;
-    }
-
-    if (!this.runtimeDir) {
-      throw new Error(
-        `Runtime plugin dir not configured — call setRuntimeDir before hydrating runtime plugins.`,
-      );
-    }
-
-    const pkgDir = path.join(this.runtimeDir, "node_modules", pluginId);
-    if (!fs.existsSync(path.join(pkgDir, "package.json"))) {
-      // Module not installed yet — pull from the artifact store and install.
-      if (row.bundleId) {
-        // Multi-package bundle: install ALL siblings in one `bun install` so a
-        // sibling that depends on another sibling resolves from the bundled
-        // tarballs instead of 404ing against a registry (the siblings are
-        // shipped inside the bundle and are usually unpublished). Deduped per
-        // bundleId so the parallel per-package broadcast handlers cooperate.
-        await this.ensureBundleInstalled(row.bundleId);
-      } else {
-        const artifactStore = await this.registry.get(
-          coreServices.pluginArtifactStore,
-          { pluginId: "core" },
-        );
-        const artifact = await artifactStore.fetch({
-          pluginName: pluginId,
-          version: row.version,
-        });
-        if (!artifact) {
-          throw new Error(
-            `No tarball found in plugin_artifacts for ${pluginId}@${row.version}. ` +
-              `The plugin row exists but its artifact is missing — re-install from the original source.`,
-          );
-        }
-        // Fail-closed integrity re-verification: re-hash the artifact bytes and
-        // compare against the digest pinned at install time. A mismatch throws
-        // (refuses to load this plugin); a missing digest is backfilled.
-        await verifyAndBackfillArtifactDigest({
-          db,
-          pluginName: pluginId,
-          tarball: artifact.tarball,
-          recordedDigest: row.installedDigest,
-        });
-        const allowInstallScripts =
-          (row.metadata as { checkstack?: { allowInstallScripts?: boolean } })
-            ?.checkstack?.allowInstallScripts === true;
-
-        const installerRegistry = await this.registry.get(
-          coreServices.pluginInstallerRegistry,
-          { pluginId: "core" },
-        );
-        // Any installer's installFromArtifact does the same thing (delegates
-        // to the shared install-from-tarball helper) — pick npm.
-        await installerRegistry
-          .forSource("npm")
-          .installFromArtifact({
-            tarball: artifact.tarball,
-            pluginName: pluginId,
-            allowInstallScripts,
-          });
-      }
-    }
-
-    // Only BACKEND packages register as backend plugins. A bundle's `common`
-    // (a plain library) and `frontend` (served to the browser via
-    // /api/plugins) siblings still need to be installed on disk — done above —
-    // but they export no `BackendPlugin`, so loading them here would throw.
-    // This mirrors the fresh-instance bootstrap, which installs every package
-    // but only imports `type = 'backend'` rows.
-    if (row.type === "backend") {
-      await this.loadSinglePlugin(pluginId, pkgDir);
-    }
-  }
-
-  /**
-   * Install every package of a bundle into `runtimeDir` in a single
-   * `bun install`, deduped per bundleId so the N parallel per-package install
-   * broadcasts run it exactly once. Resolves when the bundle is on disk.
-   */
-  private async ensureBundleInstalled(bundleId: string): Promise<void> {
-    const inflight = this.bundleInstallLocks.get(bundleId);
-    if (inflight) return inflight;
-    const promise = this.installBundleNow(bundleId).finally(() => {
-      this.bundleInstallLocks.delete(bundleId);
-    });
-    this.bundleInstallLocks.set(bundleId, promise);
-    return promise;
-  }
-
-  private async installBundleNow(bundleId: string): Promise<void> {
-    if (!this.runtimeDir) {
-      throw new Error(
-        `Runtime plugin dir not configured — call setRuntimeDir before hydrating runtime plugins.`,
-      );
-    }
-    const { plugins: pluginsTable } = await import("./schema");
-    const { eq } = await import("drizzle-orm");
-
-    const siblings = await db
-      .select()
-      .from(pluginsTable)
-      .where(eq(pluginsTable.bundleId, bundleId));
-    if (siblings.length === 0) {
-      throw new Error(`Bundle '${bundleId}' has no rows in 'plugins' table`);
-    }
-
-    const artifactStore = await this.registry.get(
-      coreServices.pluginArtifactStore,
-      { pluginId: "core" },
-    );
-    const packages: Array<{ tarball: Uint8Array; pluginName: string }> = [];
-    for (const sib of siblings) {
-      const artifact = await artifactStore.fetch({
-        pluginName: sib.name,
-        version: sib.version,
-      });
-      if (!artifact) {
-        throw new Error(
-          `No tarball found in plugin_artifacts for ${sib.name}@${sib.version} ` +
-            `(bundle ${bundleId}). Re-install from the original source.`,
-        );
-      }
-      // Fail-closed integrity re-verification per sibling before the bundle is
-      // installed; a tampered sibling aborts the whole bundle install.
-      await verifyAndBackfillArtifactDigest({
-        db,
-        pluginName: sib.name,
-        tarball: artifact.tarball,
-        recordedDigest: sib.installedDigest,
-      });
-      packages.push({ tarball: artifact.tarball, pluginName: sib.name });
-    }
-
-    // `--ignore-scripts` is all-or-nothing for one command; gate on the
-    // primary package the operator chose to trust.
-    const primary = siblings.find((s) => s.isPrimary) ?? siblings[0];
-    const allowInstallScripts =
-      (primary.metadata as { checkstack?: { allowInstallScripts?: boolean } })
-        ?.checkstack?.allowInstallScripts === true;
-
-    await installBundleFromArtifacts({
-      packages,
-      allowInstallScripts,
-      runtimeDir: this.runtimeDir,
-    });
-  }
-
-  /**
-   * Register + initialize an installed plugin module.
-   *
-   * Pre-condition: the package must already be importable (either monorepo
-   * source via the workspace, or installed under `runtime_plugins/node_modules`
-   * by `hydrateAndLoadPlugin`).
-   */
-  async loadSinglePlugin(pluginId: string, pluginPath: string): Promise<void> {
-    rootLogger.info(`🔌 Loading plugin at runtime: ${pluginId}`);
-
-    const eventBus = await this.registry.get(coreServices.eventBus, {
-      pluginId: "core",
-    });
-    await eventBus.emitLocal(coreHooks.pluginInstalling, { pluginId });
-
-    try {
-      let pluginModule;
-
-      try {
-        pluginModule = await import(pluginId);
-      } catch {
-        try {
-          pluginModule = await import(pluginPath);
-        } catch (error) {
-          throw new Error(
-            `Plugin ${pluginId} module not available locally — call hydrateAndLoadPlugin instead, or check that the plugin is correctly installed.`,
-            { cause: error },
-          );
-        }
-      }
-
-      const backendPlugin: BackendPlugin = pluginModule.default;
-
-      if (!backendPlugin || typeof backendPlugin.register !== "function") {
-        throw new Error(
-          `Plugin ${pluginId} does not export a valid BackendPlugin`
-        );
-      }
-
-      const metaPluginId = backendPlugin.metadata.pluginId;
-
-      // Store metadata for request-time context injection
-      this.pluginMetadataRegistry.set(metaPluginId, backendPlugin.metadata);
-
-      // 2. Register plugin (Phase 1)
-      const pendingInits: { pluginId: string; init: () => Promise<void> }[] =
-        [];
-
-      backendPlugin.register({
-        registerInit: (args) => {
-          pendingInits.push({
-            pluginId: metaPluginId,
-            init: async () => {
-              // Resolve dependencies
-              const resolvedDeps: Record<string, unknown> = {};
-              for (const [key, ref] of Object.entries(args.deps)) {
-                resolvedDeps[key] = await this.registry.get(
-                  ref as ServiceRef<unknown>,
-                  backendPlugin.metadata
-                );
-              }
-              // Inject the plugin-scoped database when a schema is declared —
-              // mirrors the full-system loader (plugin-loader Phase 2). Without
-              // this the `database` init arg is undefined and the plugin's
-              // service throws on its first query.
-              if (args.schema) {
-                resolvedDeps["database"] = createScopedDb(
-                  db,
-                  getPluginSchemaName(metaPluginId),
-                );
-              }
-              await args.init(resolvedDeps as never);
-            },
-          });
-        },
-        registerAccessRules: (accessRules) => {
-          const prefixed = accessRules.map((p) => ({
-            ...p,
-            id: `${metaPluginId}.${p.id}`,
-            pluginId: metaPluginId,
-          }));
-          this.registeredAccessRules.push(...prefixed);
-
-          // Emit access rule hook
-          eventBus.emit(coreHooks.accessRulesRegistered, {
-            pluginId: metaPluginId,
-            accessRules: prefixed,
-          });
-        },
-        registerService: (ref, impl) => {
-          this.registry.register(ref, impl);
-        },
-        // Registry-backed resolver for arbitrary cross-plugin refs, using
-        // this plugin's identity as the consumer. Mirrors the plugin-loader
-        // `env.getService`; resolves through the real ServiceRegistry and
-        // throws clearly on a missing ref (never silently undefined).
-        getService: <T>(ref: ServiceRef<T>) =>
-          this.registry.get(ref, backendPlugin.metadata),
-        registerExtensionPoint: (ref, impl) => {
-          this.extensionPointManager.registerExtensionPoint(ref, impl);
-        },
-        registerCleanup: (cleanup) => {
-          const handlers = this.cleanupHandlers.get(metaPluginId) || [];
-          handlers.push(cleanup);
-          this.cleanupHandlers.set(metaPluginId, handlers);
-        },
-        registerSubscriptionSpecs: () => {
-          // No-op in this single-plugin registration path; ordering
-          // only matters during full-system load (plugin-loader).
-        },
-        getExtensionPoint: <T>(ref: ExtensionPoint<T>) =>
-          this.extensionPointManager.getExtensionPoint(ref),
-        registerRouter: (router: unknown, contract: AnyContractRouter) => {
-          this.pluginRpcRouters.set(metaPluginId, router);
-          this.pluginContractRegistry.set(metaPluginId, contract);
-        },
-        pluginManager: {
-          getAllAccessRules: () => this.getAllAccessRules(),
-          getAnonymousUsableAccessRuleIds: () =>
-            this.getAnonymousUsableAccessRuleIds(),
-          getResourceKinds: () => this.getResourceKinds(),
-        },
-      });
-
-      // 2.5. Run this plugin's Drizzle migrations into its isolated schema
-      // before init, so its tables exist when the service issues its first
-      // query. Mirrors the full-system loader; a runtime-installed plugin
-      // ships its `drizzle/` folder inside the package.
-      const migrationsFolder = path.join(pluginPath, "drizzle");
-      if (fs.existsSync(migrationsFolder)) {
-        stripPublicSchemaFromMigrations(migrationsFolder);
-        await runPluginMigrations({
-          pool: adminPool,
-          migrationsFolder,
-          migrationsSchema: getPluginSchemaName(metaPluginId),
-        });
-      }
-
-      // 3. Initialize plugin (Phase 2)
-      for (const pending of pendingInits) {
-        await pending.init();
-      }
-
-      // 4. Emit pluginInitialized
-      await eventBus.emit(coreHooks.pluginInitialized, { pluginId });
-
-      // 5. Emit pluginInstalled
-      await eventBus.emit(coreHooks.pluginInstalled, { pluginId });
-
-      rootLogger.info(`✅ Plugin loaded at runtime: ${pluginId}`);
-    } catch (error) {
-      rootLogger.error(`❌ Failed to load plugin ${pluginId}:`, error);
-      throw error;
-    }
+/** Remove the matching entries of an array that others hold a reference to. */
+function removeWhere<T>(list: T[], matches: (item: T) => boolean): void {
+  for (let index = list.length - 1; index >= 0; index--) {
+    if (matches(list[index]!)) list.splice(index, 1);
   }
 }

@@ -23,15 +23,22 @@
  * cannot exhaust memory.
  */
 
+import {
+  countLabel,
+  field,
+  type Logger,
+  secret,
+  Versioned,
+  extractErrorMessage,
+} from "@checkstack/common";
 import { z } from "zod";
-import { configString, type Logger } from "@checkstack/backend-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import { isSecretReference } from "@checkstack/secrets-common";
 import {
   defineTelemetrySourceType,
   type TelemetryPullContext,
   type TelemetrySourceTypeDefinition,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type {
   NormalizedMetricPoint,
   SourceBinding,
@@ -91,19 +98,22 @@ export const PrometheusScrapeConfigSchema = z.object({
   url: ScrapeTargetUrlSchema.describe(
     "Prometheus text-exposition endpoint to scrape (e.g. https://app.internal:9090/metrics).",
   ),
-  timeoutMs: z
-    .number()
-    .int()
-    .min(1000)
-    .max(120_000)
-    .default(DEFAULT_SCRAPE_TIMEOUT_MS)
-    .describe(
-      "How long one scrape may take before it is aborted, in milliseconds (1000-120000).",
-    ),
-  bearerToken: configString({ "x-secret": true })
+  timeoutMs: field
+    .duration({
+      label: "Timeout",
+      description:
+        "How long one scrape may take before it is aborted, in milliseconds (1000-120000).",
+      storedAs: "ms",
+      presets: ["5s", "10s", "30s", "1m"],
+      min: "1s",
+      max: "2m",
+    })
+    .default(DEFAULT_SCRAPE_TIMEOUT_MS),
+  bearerToken: secret()
+    .max(4096)
     .optional()
     .describe(
-      "Optional bearer token sent as an Authorization header. Stored encrypted; supports a ${{ secrets.NAME }} reference.",
+      "Bearer token sent as an Authorization header. Stored encrypted; supports a ${{ secrets.NAME }} reference.",
     ),
 });
 export type PrometheusScrapeConfig = z.infer<typeof PrometheusScrapeConfigSchema>;
@@ -211,7 +221,7 @@ export async function executePrometheusPull({
     if (controller.signal.aborted) {
       throw new Error(`scrape timed out after ${config.timeoutMs}ms`);
     }
-    throw new Error(`scrape request failed: ${String(error)}`);
+    throw new Error(`scrape request failed: ${extractErrorMessage(error)}`);
   } finally {
     clearTimeout(timer);
     abortSignal.removeEventListener("abort", onParentAbort);
@@ -232,12 +242,15 @@ export async function executePrometheusPull({
   });
   if (parsed.seriesCount > seriesCount) {
     ctx.logger.warn(
-      `metricstream: prometheus scrape exposed ${parsed.seriesCount} series, ` +
+      `metricstream: prometheus scrape exposed ${countLabel({ count: parsed.seriesCount, singular: "series", plural: "series" })}, ` +
         `capped to ${seriesCount} (maxSeries ${maxSeries})`,
     );
   }
   if (kept.length === 0) return;
-  await sink.emit("metrics", kept.map((dp) => datapointToMetricPoint(dp)));
+  await sink.emit({
+    signal: "metrics",
+    records: kept.map((dp) => datapointToMetricPoint(dp)),
+  });
 }
 
 /**
@@ -269,7 +282,7 @@ async function recordScrapeFailingEvent({
     streamId: metricsBinding.streamId,
     ts: now(),
     type: "scrape_failing",
-    title: `Scrape target "${sourceName}" is failing`,
+    title: `Scrape target failing: ${sourceName}`,
     detail: {
       // The pre-telemetry reconciler keyed this on the scrape target id; the
       // source id is that same identity now (the migration reused it).
@@ -278,6 +291,17 @@ async function recordScrapeFailingEvent({
       lastError: error,
     },
   });
+}
+
+/** One scrape-health edge reported to the "Metric scrape failing" problem. */
+export interface ScrapeHealthEvent {
+  condition: "failing" | "recovered";
+  streamId: string;
+  sourceId: string;
+  sourceName: string;
+  consecutiveFailures: number;
+  error: string | null;
+  at: Date;
 }
 
 /**
@@ -290,31 +314,37 @@ async function recordScrapeFailingEvent({
 export function createPrometheusScrapeSourceType({
   secretResolver,
   recorder,
+  onScrapeHealth,
   now = () => new Date(),
 }: {
   secretResolver: Pick<SecretResolverService, "resolveForRun">;
   recorder: ImportantEventRecorder;
   now?: () => Date;
+  /**
+   * Scrape health for the "Metric scrape failing" problem: `failing` on every
+   * failure at or past {@link SCRAPE_FAILING_THRESHOLD}, `recovered` on the
+   * first success after failures. Only sources bound to a metrics stream report.
+   */
+  onScrapeHealth?: (event: ScrapeHealthEvent) => Promise<void>;
   logger?: Logger;
 }): TelemetrySourceTypeDefinition<PrometheusScrapeConfig> {
   return defineTelemetrySourceType({
     id: PROMETHEUS_SCRAPE_LOCAL_ID,
-    displayName: "Prometheus scrape",
+    label: "Scrape a Prometheus endpoint",
     description:
-      "Poll a Prometheus text-exposition endpoint (`/metrics`) and route the " +
-      "parsed series into a metric stream. Runs from the core or, when bound, " +
-      "from a satellite on the edge.",
+      "Checkstack regularly reads metrics from a Prometheus endpoint. It can " +
+      "run from the server or from a satellite close to the endpoint.",
     icon: "Activity",
     signals: ["metrics"],
     supportsSatellite: true,
-    configSchema: PrometheusScrapeConfigSchema,
+    config: new Versioned({ version: 1, schema: PrometheusScrapeConfigSchema }),
     pull: {
       defaultIntervalSeconds: 60,
       minIntervalSeconds: MIN_SCRAPE_INTERVAL_SECONDS,
       execute: (ctx) => executePrometheusPull({ ctx, secretResolver }),
-      // Record the `scrape_failing` event exactly on the threshold crossing.
-      // NO onRunRecovery: the pre-telemetry reconciler emitted no recovery
-      // event, so parity means not adding one here.
+      // Record the `scrape_failing` important event exactly on the threshold
+      // crossing (once per outage, for the stream timeline) and report every
+      // failure at or past it to the "Metric scrape failing" problem.
       onRunFailure: async ({
         sourceId,
         sourceName,
@@ -322,14 +352,43 @@ export function createPrometheusScrapeSourceType({
         consecutiveFailures,
         bindings,
       }) => {
-        if (consecutiveFailures !== SCRAPE_FAILING_THRESHOLD) return;
-        await recordScrapeFailingEvent({
-          recorder,
+        if (consecutiveFailures < SCRAPE_FAILING_THRESHOLD) return;
+        const streamId = bindings.find((b) => b.signal === "metrics")?.streamId;
+        if (consecutiveFailures === SCRAPE_FAILING_THRESHOLD) {
+          await recordScrapeFailingEvent({
+            recorder,
+            sourceId,
+            sourceName,
+            error,
+            bindings,
+            now,
+          });
+        }
+        if (streamId && onScrapeHealth) {
+          await onScrapeHealth({
+            condition: "failing",
+            streamId,
+            sourceId,
+            sourceName,
+            consecutiveFailures,
+            error,
+            at: now(),
+          });
+        }
+      },
+      // The first success after failures closes the problem (after its
+      // recovery time). The stream timeline records no recovery event.
+      onRunRecovery: async ({ sourceId, sourceName, bindings }) => {
+        const streamId = bindings.find((b) => b.signal === "metrics")?.streamId;
+        if (!streamId || !onScrapeHealth) return;
+        await onScrapeHealth({
+          condition: "recovered",
+          streamId,
           sourceId,
           sourceName,
-          error,
-          bindings,
-          now,
+          consecutiveFailures: 0,
+          error: null,
+          at: now(),
         });
       },
     },

@@ -1,17 +1,19 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { createSignal, type Signal, type SignalMessage } from "../src/index";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
 
-const testPlugin: PluginMetadata = { pluginId: "notification" };
-const otherPlugin: PluginMetadata = { pluginId: "system" };
+const testPlugin: PluginMetadata = testPluginMetadata({ pluginId: "notification" });
+const otherPlugin: PluginMetadata = testPluginMetadata({ pluginId: "system" });
 
 describe("createSignal", () => {
   it("constructs id as `${pluginId}.${event}` and stores pluginId", () => {
     const schema = z.object({ message: z.string() });
     const signal = createSignal({
-      pluginMetadata: testPlugin,
-      event: "test",
+      plugin: testPlugin,
+      id: "test",
+      scope: "plugin",
       payloadSchema: schema,
     });
 
@@ -22,13 +24,15 @@ describe("createSignal", () => {
 
   it("creates signals with different payload types and pluginIds", () => {
     const stringSignal = createSignal({
-      pluginMetadata: testPlugin,
-      event: "string",
+      plugin: testPlugin,
+      id: "string",
+      scope: "plugin",
       payloadSchema: z.string(),
     });
     const numberSignal = createSignal({
-      pluginMetadata: otherPlugin,
-      event: "number",
+      plugin: otherPlugin,
+      id: "number",
+      scope: "plugin",
       payloadSchema: z.number(),
     });
 
@@ -40,8 +44,9 @@ describe("createSignal", () => {
 
   it("validates payload against schema", () => {
     const signal = createSignal({
-      pluginMetadata: testPlugin,
-      event: "received",
+      plugin: testPlugin,
+      id: "received",
+      scope: "plugin",
       payloadSchema: z.object({
         id: z.string(),
         title: z.string(),
@@ -65,8 +70,9 @@ describe("createSignal", () => {
 
   it("supports multi-segment event names", () => {
     const signal = createSignal({
-      pluginMetadata: { pluginId: "healthcheck" },
-      event: "system.status_changed",
+      plugin: testPluginMetadata({ pluginId: "healthcheck" }),
+      id: "system.status_changed",
+      scope: "plugin",
       payloadSchema: z.object({ systemId: z.string() }),
     });
 
@@ -78,8 +84,9 @@ describe("createSignal", () => {
 describe("Signal type inference", () => {
   it("infers payload type from schema", () => {
     const signal = createSignal({
-      pluginMetadata: testPlugin,
-      event: "typed",
+      plugin: testPlugin,
+      id: "typed",
+      scope: "plugin",
       payloadSchema: z.object({ count: z.number(), name: z.string() }),
     });
 
@@ -109,18 +116,21 @@ describe("Signal ID conventions", () => {
   it("follows dot-notation naming convention", () => {
     const signals: Signal<unknown>[] = [
       createSignal({
-        pluginMetadata: { pluginId: "notification" },
-        event: "received",
+        plugin: testPluginMetadata({ pluginId: "notification" }),
+        id: "received",
+        scope: "plugin",
         payloadSchema: z.string(),
       }),
       createSignal({
-        pluginMetadata: { pluginId: "notification" },
-        event: "read",
+        plugin: testPluginMetadata({ pluginId: "notification" }),
+        id: "read",
+        scope: "plugin",
         payloadSchema: z.string(),
       }),
       createSignal({
-        pluginMetadata: { pluginId: "system" },
-        event: "maintenance.scheduled",
+        plugin: testPluginMetadata({ pluginId: "system" }),
+        id: "maintenance.scheduled",
+        scope: "plugin",
         payloadSchema: z.string(),
       }),
     ];
@@ -128,5 +138,43 @@ describe("Signal ID conventions", () => {
     for (const signal of signals) {
       expect(signal.id).toMatch(/^[a-z]+(\.[a-z_]+)+$/);
     }
+  });
+});
+
+describe("signal scope is required", () => {
+  it("rejects a signal that does not choose how the frontend refreshes (type error)", () => {
+    // Forgetting `scope` used to fall back to a plugin-wide refetch silently.
+    // It is now a compile error; the directive below fails `bun run typecheck`
+    // if the requirement is ever dropped.
+    expect(() =>
+      createSignal(
+        // @ts-expect-error - `scope` is required
+        {
+          plugin: testPluginMetadata({ pluginId: "scoped" }),
+          id: "forgot",
+          payloadSchema: z.string(),
+        },
+      ),
+    ).toThrow();
+  });
+
+  it("puts a resourceKey extractor on the signal for a scoped one", () => {
+    const signal = createSignal({
+      plugin: testPluginMetadata({ pluginId: "scoped" }),
+      id: "one",
+      payloadSchema: z.object({ id: z.string() }),
+      scope: { resourceKey: (payload) => payload.id },
+    });
+    expect(signal.resourceKey?.({ id: "x" })).toBe("x");
+  });
+
+  it("has no extractor for a plugin-wide one", () => {
+    const signal = createSignal({
+      plugin: testPluginMetadata({ pluginId: "scoped" }),
+      id: "wide",
+      payloadSchema: z.string(),
+      scope: "plugin",
+    });
+    expect(signal.resourceKey).toBeUndefined();
   });
 });

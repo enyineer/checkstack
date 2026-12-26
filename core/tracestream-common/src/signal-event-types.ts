@@ -1,8 +1,8 @@
 import type { ImportantEventType } from "./schemas";
 
 /**
- * The important-event types tracestream surfaces as dashboard "needs attention"
- * SIGNALS (via `SystemSignalsSlot`). An `error_spike` (a surge of error spans)
+ * The important-event types tracestream surfaces as "needs attention"
+ * triage ISSUES. An `error_spike` (a surge of error spans)
  * is a genuine attention event. `silence` is deliberately excluded - it is
  * already the tracestream HEALTH strategy's job (it drives the system's health
  * status), so surfacing it here too would double-report. Rate-limit / cap /

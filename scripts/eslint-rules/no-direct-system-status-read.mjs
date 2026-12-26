@@ -26,6 +26,7 @@
  * Severity is `error`: it is an exact structural match (a call of a named
  * method) with no false positives, and a bypass is a real perf + staleness bug.
  */
+/** @type {import("eslint").Rule.RuleModule} */
 export const noDirectSystemStatusRead = {
   meta: {
     type: "problem",

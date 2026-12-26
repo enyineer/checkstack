@@ -1,14 +1,18 @@
-import type { Logger } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
+import type { InferClient, Logger } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import { catalogRoutes, createSystemSubject } from "@checkstack/catalog-common";
+import {
+  catalogRoutes,
+  catalogSystemTarget,
+  createSystemSubject,
+} from "@checkstack/catalog-common";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
 import type { IncidentApi } from "@checkstack/incident-common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import {
   dependencyUpstreamCollapseKey,
-  dependencySystemSubscription,
+  dependencyAlertType,
 } from "@checkstack/dependency-common";
 import type { DerivedState } from "@checkstack/dependency-common";
 import { DEPENDENCY_WARNINGS_CHANGED } from "@checkstack/dependency-common";
@@ -64,13 +68,13 @@ export function buildNotificationTitle({
 
   switch (derivedState) {
     case "info": {
-      return `${prefix}Upstream dependency issue (informational)`;
+      return `${prefix}A dependency has a problem (for information)`;
     }
     case "degraded": {
-      return `${prefix}Availability impacted by upstream dependency`;
+      return `${prefix}Works worse because a dependency has a problem`;
     }
     case "down": {
-      return `${prefix}Availability critically impacted by upstream dependency`;
+      return `${prefix}Down because a dependency is down`;
     }
     default: {
       return `${prefix}Dependency impact changed`;
@@ -93,24 +97,26 @@ export function buildNotificationBody({
   systemName?: string;
 }): string {
   const upstreamList = upstreamNames.join(", ");
-  const systemRef = systemName ? `**${systemName}**` : "This system";
+  const systemRef = systemName ? `**${systemName}**` : "this system";
+  // For the start of a sentence.
+  const systemSubject = systemName ? systemRef : "This system";
 
   if (isRecovery) {
-    return `All upstream dependencies have recovered. ${systemRef} is no longer affected by dependency failures.`;
+    return `All dependencies have recovered. ${systemSubject} is no longer affected by dependency failures.`;
   }
 
   switch (derivedState) {
     case "info": {
-      return `An upstream dependency (${upstreamList}) is experiencing issues. ${systemRef} — this is informational, no direct impact expected.`;
+      return `A dependency (${upstreamList}) has a problem. This does not change the status of ${systemRef}.`;
     }
     case "degraded": {
-      return `An upstream dependency (${upstreamList}) is experiencing issues. ${systemRef}'s availability may be degraded.`;
+      return `A dependency (${upstreamList}) has a problem. ${systemSubject} may work worse.`;
     }
     case "down": {
-      return `A critical upstream dependency (${upstreamList}) is down. ${systemRef} is expected to be unavailable.`;
+      return `A dependency (${upstreamList}) is down. ${systemSubject} counts as down too.`;
     }
     default: {
-      return `Upstream dependency status has changed (${upstreamList}).`;
+      return `The status of a dependency has changed (${upstreamList}).`;
     }
   }
 }
@@ -142,41 +148,15 @@ function resolveWorstImportance(
 }
 
 /**
- * Format a per-system impact line with criticality indicator for multi-system
- * notification bodies.
- */
-export function formatSystemImpactLine(entry: SystemNotificationEntry): string {
-  if (entry.isRecovery) {
-    return `- ✅ **${entry.systemName}** — recovered`;
-  }
-
-  switch (entry.derivedState) {
-    case "down": {
-      return `- 🔴 **${entry.systemName}** — critically impacted`;
-    }
-    case "degraded": {
-      return `- 🟡 **${entry.systemName}** — degraded`;
-    }
-    case "info": {
-      return `- ℹ️ **${entry.systemName}** — informational`;
-    }
-    default: {
-      return `- **${entry.systemName}** — impact changed`;
-    }
-  }
-}
-
-/**
  * Evaluate downstream systems for dependency-driven state changes
- * and notify subscribers when the derived state transitions.
+ * and notify followers when the derived state transitions.
  *
  * This is the Sidecar Notification Orchestration function.
  * It runs when an upstream system's health status changes.
  *
- * Notification deduplication: Instead of sending one notification per
- * downstream system (which floods users subscribed to groups), we resolve
- * all affected subscribers and send one personalized notification per user
- * listing only the systems they are subscribed to.
+ * Notification deduplication: one notification per impacted downstream
+ * system, collapsed on the upstream system, so a user who follows several
+ * downstreams (or a group containing them) sees one card per upstream event.
  */
 export async function evaluateAndNotifyDownstream({
   changedSystemId,
@@ -191,6 +171,7 @@ export async function evaluateAndNotifyDownstream({
   signalService,
   logger,
   emitImpactPropagated,
+  occurredAt,
 }: {
   changedSystemId: string;
   db: Db;
@@ -220,6 +201,11 @@ export async function evaluateAndNotifyDownstream({
     }>;
     timestamp: string;
   }) => Promise<void>;
+  /**
+   * When the upstream changed. A change from long ago (no instance ran) brings
+   * the derived states in line, and nobody is told.
+   */
+  occurredAt: Date;
 }): Promise<void> {
   try {
     // 1. Find all downstream systems that depend on the changed system
@@ -403,7 +389,11 @@ export async function evaluateAndNotifyDownstream({
     }
 
     // 7. Send batched per-user notifications (deduplication)
-    if (systemsToNotify.length > 0) {
+    const late = isStale({
+      since: occurredAt,
+      staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+    });
+    if (systemsToNotify.length > 0 && !late) {
       await sendBatchedNotifications({
         systemsToNotify,
         changedSystemId,
@@ -416,12 +406,15 @@ export async function evaluateAndNotifyDownstream({
 
     // 8. Broadcast signal so frontends can react
     if (changedSystemIds.length > 0) {
-      await signalService.broadcast(DEPENDENCY_WARNINGS_CHANGED, {
-        affectedSystemIds: changedSystemIds,
+      await signalService.broadcast({
+        signal: DEPENDENCY_WARNINGS_CHANGED,
+        payload: {
+          affectedSystemIds: changedSystemIds,
+        },
       });
     }
 
-    // 9. Fire the `dependency.impact_propagated` automation hook
+    // 9. Fire the `dependency.impact.propagated` automation hook
     // exactly once per upstream event, with the full set of
     // downstream state transitions. Best-effort — failures are
     // logged but never propagated up so a misbehaving subscriber
@@ -431,11 +424,11 @@ export async function evaluateAndNotifyDownstream({
         await emitImpactPropagated({
           sourceSystemId: changedSystemId,
           affectedSystems: impactPropagatedAffected,
-          timestamp: new Date().toISOString(),
+          timestamp: occurredAt.toISOString(),
         });
       } catch (error) {
         logger.error(
-          `Failed to emit dependency.impact_propagated hook for upstream ${changedSystemId}:`,
+          `Failed to emit dependency.impact.propagated hook for upstream ${changedSystemId}:`,
           error,
         );
       }
@@ -450,12 +443,12 @@ export async function evaluateAndNotifyDownstream({
 }
 
 /**
- * Dispatch one notification per impacted downstream system using the
- * platform spec contract. Subscribers to each downstream system (and its
- * parent catalog groups, resolved server-side via stored target edges)
+ * Dispatch one notification per impacted downstream system to its
+ * followers. Followers of each downstream system (and of its parent catalog
+ * groups, or of everything, resolved server-side via the follow graph)
  * receive a notification describing the upstream impact. Multi-system
  * dispatches collapse on the *upstream* changedSystemId so a recipient
- * subscribed to several downstreams sees one card per upstream event,
+ * following several downstreams sees one card per upstream event,
  * not one per downstream.
  */
 async function sendBatchedNotifications({
@@ -500,13 +493,13 @@ async function sendBatchedNotifications({
       : resolveWorstImportance([entry]);
 
     try {
-      await notificationClient.notifyForSubscription({
-        specId: dependencySystemSubscription.specId,
-        resourceKeys: [entry.systemId],
+      await notificationClient.notifyFollowers({
+        alertTypeId: dependencyAlertType.id,
+        about: [dependencyAlertType.about(catalogSystemTarget, entry.systemId)],
         title,
         body,
         importance,
-        action: { label: "View Root Cause", url: upstreamSystemDetailPath },
+        action: { label: "View root cause", url: upstreamSystemDetailPath },
         collapseKey: dependencyUpstreamCollapseKey(changedSystemId),
         subjects: [
           createSystemSubject({

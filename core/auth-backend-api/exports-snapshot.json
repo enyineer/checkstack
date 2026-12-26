@@ -1,0 +1,43 @@
+{
+  "package": "@checkstack/auth-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "AuthGenericOAuthProvider": "interface",
+      "AuthOAuthDefinition": "interface",
+      "AuthOAuthMappedProfile": "interface",
+      "AuthStrategy": "interface",
+      "AuthStrategyExtensionPoint": "interface",
+      "AuthStrategySetup": "interface",
+      "AuthStrategySetupUrl": "interface",
+      "CLIENT_IP_HEADER": "const",
+      "LEGACY_AUTH_STRATEGY_OWNERS": "const",
+      "LinkCodeChannelExtensionPoint": "interface",
+      "LinkCodeChannelListing": "interface",
+      "LinkCodeChannelProvider": "interface",
+      "LinkCodeDeliveryResult": "type",
+      "LinkCodeFailureCode": "type",
+      "LinkCodeMessage": "interface",
+      "SignInRefusedError": "class",
+      "authStrategyExtensionPoint": "const",
+      "clearLinkFlowCookieHeader": "function",
+      "isSecureBaseUrl": "function",
+      "linkCodeChannelExtensionPoint": "const",
+      "linkFlowCookieHeader": "function",
+      "linkPendingLocation": "function",
+      "linkPendingResponse": "function",
+      "oauthCallbackUrl": "function",
+      "readLinkFlowToken": "function",
+      "redirectToAuthError": "function",
+      "resolveClientIp": "function",
+      "runStrategyTest": "function",
+      "signInErrorMessage": "function",
+      "trustedProxyHopsFromEnv": "function"
+    },
+    "./host": {
+      "builtInOAuthProvider": "function",
+      "isBuiltInOAuthProvider": "function"
+    }
+  },
+  "patterns": []
+}

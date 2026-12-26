@@ -61,6 +61,25 @@ function hasSecretType(propSchema: unknown): boolean {
   return rec["x-secret"] === true || rec["x-secret-env"] === true;
 }
 
+/** The top-level `config` entries that are rendered: neither code nor secrets. */
+export function renderedConfigEntries({
+  config,
+  jsonSchema,
+}: {
+  config: unknown;
+  jsonSchema: Record<string, unknown> | undefined;
+}): Array<{ key: string; value: unknown }> {
+  const properties = asRecord(jsonSchema?.["properties"]);
+  return Object.entries(asRecord(config))
+    .filter(([key]) => !isVerbatim(properties[key]))
+    .map(([key, value]) => ({ key, value }));
+}
+
+/** A code or secret field: its `{{ }}`, if any, is never expanded. */
+function isVerbatim(propSchema: unknown): boolean {
+  return hasCodeEditorType(propSchema) || hasSecretType(propSchema);
+}
+
 /**
  * Render an action's top-level `config`, skipping native-code and secret
  * fields.
@@ -88,11 +107,9 @@ export function renderConfig(args: {
   const properties = asRecord(jsonSchema?.["properties"]);
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(asRecord(config))) {
-    const propSchema = properties[key];
-    out[key] =
-      hasCodeEditorType(propSchema) || hasSecretType(propSchema)
-        ? value
-        : renderValue(value, context, filters);
+    out[key] = isVerbatim(properties[key])
+      ? value
+      : renderValue(value, context, filters);
   }
   return out;
 }
@@ -125,7 +142,7 @@ export function renderValue(
 /**
  * Render a single string template. If the string contains no `{{`
  * markers, this is effectively a passthrough (the template engine
- * tokenises trivial cases very cheaply).
+ * tokenizes trivial cases very cheaply).
  *
  * For pure expressions like `"{{ count + 1 }}"` the renderer returns a
  * stringified value — callers that need the typed primitive should use

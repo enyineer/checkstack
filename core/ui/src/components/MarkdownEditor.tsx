@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
-  Bold,
+  LetterB,
   Code,
   Italic,
-  Link2,
+  LinkHorizontal,
   List,
   ListOrdered,
   Quote,
 } from "lucide-react";
-import { cn } from "../utils";
+import { cn, focusRing, touchTarget, touchTargetSmall } from "../utils";
 import { Textarea } from "./Textarea";
 import { MarkdownBlock } from "./Markdown";
 import { Popover, PopoverAnchor, PopoverContent } from "./Popover";
@@ -18,6 +18,8 @@ import {
   applyMentionSelection,
   findMentionQuery,
   isSameMentionQuery,
+  resolveHighlightedIndex,
+  stepHighlightedKey,
   type MarkdownAction,
   type MentionQuery,
 } from "./MarkdownEditor.logic";
@@ -25,11 +27,11 @@ import {
 const TOOLBAR_ACTIONS: {
   action: MarkdownAction;
   label: string;
-  icon: typeof Bold;
+  icon: typeof LetterB;
 }[] = [
-  { action: "bold", label: "Bold", icon: Bold },
+  { action: "bold", label: "Bold", icon: LetterB },
   { action: "italic", label: "Italic", icon: Italic },
-  { action: "link", label: "Link", icon: Link2 },
+  { action: "link", label: "Link", icon: LinkHorizontal },
   { action: "code", label: "Code", icon: Code },
   { action: "bulletList", label: "Bulleted list", icon: List },
   { action: "numberedList", label: "Numbered list", icon: ListOrdered },
@@ -50,12 +52,16 @@ export interface MarkdownMentionOption {
 
 export interface MarkdownEditorProps {
   value: string;
-  onChange: (value: string) => void;
+  onValueChange: (value: string) => void;
   placeholder?: string;
   /** Visible rows in the write pane. The preview matches this height. */
   rows?: number;
   id?: string;
   disabled?: boolean;
+  /** Red border and `aria-invalid`; show the reason in a `FormError` below. */
+  invalid?: boolean;
+  /** Id of the element that explains the problem. */
+  ariaDescribedBy?: string;
   /** Formatting toolbar above the textarea. On by default. */
   showToolbar?: boolean;
   /**
@@ -111,14 +117,25 @@ export interface MarkdownEditorProps {
  * `onCloseAutoFocus` are prevented) because the author is still typing; the
  * anchor-origin guards from `comboboxInteraction` stop the keystroke that opens
  * the list from immediately dismissing it.
+ *
+ * ## What the picker highlights
+ *
+ * The highlighted option is held by its stable `key`, not by its position, so a
+ * list that refreshes while the picker is open cannot leave the highlight on a
+ * different record than the one the author arrowed to (see
+ * `resolveHighlightedIndex`). The pointer only moves the highlight on a real
+ * `mousemove` - never on a `mouseenter` the author did not cause - so a list
+ * that appears under a stationary cursor leaves the first suggestion selected.
  */
 export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   value,
-  onChange,
+  onValueChange,
   placeholder,
   rows = 4,
   id,
   disabled = false,
+  invalid = false,
+  ariaDescribedBy,
   showToolbar = true,
   onMentionSearch,
   className,
@@ -130,7 +147,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   const [mentionOptions, setMentionOptions] = useState<MarkdownMentionOption[]>(
     [],
   );
-  const [highlighted, setHighlighted] = useState(0);
+  const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const generatedId = useId();
   const textareaId = id ?? generatedId;
@@ -143,8 +160,8 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
    * Re-evaluate the `#` trigger after any caret or value change.
    *
    * Bails out when NOTHING changed, which is load-bearing rather than an
-   * optimisation. This runs on every `keyup`, including the arrow keys the open
-   * picker already handled in `keydown`; unconditionally resetting `highlighted`
+   * optimization. This runs on every `keyup`, including the arrow keys the open
+   * picker already handled in `keydown`; unconditionally resetting the highlight
    * there snapped the selection back to the first option on every arrow press,
    * so the picker could not be navigated by keyboard at all and Enter always
    * chose the first suggestion. Holding the trigger's identity stable also stops
@@ -168,9 +185,9 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 
       lastTriggerRef.current = next;
       setMentionTrigger(next);
-      // A DIFFERENT query means a different list, so the old highlight index no
-      // longer refers to the same thing.
-      setHighlighted(0);
+      // A DIFFERENT query means a different list, so the author's previous
+      // choice is dropped and the picker highlights the first suggestion again.
+      setHighlightedKey(null);
     },
     [onMentionSearch],
   );
@@ -213,7 +230,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       markdown: option.markdown,
     });
 
-    onChange(next.value);
+    onValueChange(next.value);
     setMentionTrigger(null);
     setMentionOptions([]);
 
@@ -224,6 +241,13 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   };
 
   const pickerOpen = mentionTrigger !== null && mentionOptions.length > 0;
+  // The record the author is on, resolved against the list ON SCREEN right now.
+  // Derived rather than stored so a list that refreshes under the author cannot
+  // leave the highlight pointing at a record they never chose.
+  const highlightedIndex = resolveHighlightedIndex({
+    options: mentionOptions,
+    highlightedKey,
+  });
 
   /**
    * Arrow/Enter/Escape are intercepted ONLY while the picker is open, so normal
@@ -235,21 +259,30 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     switch (event.key) {
       case "ArrowDown": {
         event.preventDefault();
-        setHighlighted((index) => (index + 1) % mentionOptions.length);
+        setHighlightedKey(
+          stepHighlightedKey({
+            options: mentionOptions,
+            highlightedKey,
+            delta: 1,
+          }),
+        );
         break;
       }
       case "ArrowUp": {
         event.preventDefault();
-        setHighlighted(
-          (index) =>
-            (index - 1 + mentionOptions.length) % mentionOptions.length,
+        setHighlightedKey(
+          stepHighlightedKey({
+            options: mentionOptions,
+            highlightedKey,
+            delta: -1,
+          }),
         );
         break;
       }
       case "Enter":
       case "Tab": {
         event.preventDefault();
-        const option = mentionOptions[highlighted];
+        const option = mentionOptions[highlightedIndex];
         if (option) acceptMention(option);
         break;
       }
@@ -278,7 +311,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       },
     });
 
-    onChange(next.value);
+    onValueChange(next.value);
 
     // Restore the selection AFTER React has written the new value, so the
     // author can keep typing over the placeholder the action just inserted.
@@ -292,10 +325,12 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     <div
       className={cn(
         "rounded-md border border-input bg-background overflow-hidden",
+        invalid && "border-destructive",
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-inset px-2 py-1.5">
+      {/* On a narrow phone the toolbar takes a line of its own below the tabs. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border bg-surface-inset px-2 py-1.5">
         <div
           role="tablist"
           aria-label="Editor mode"
@@ -310,9 +345,10 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
               onClick={() => setTab(mode)}
               className={cn(
                 "rounded px-2 py-1 text-xs font-medium capitalize transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                focusRing,
+                touchTargetSmall,
                 tab === mode
-                  ? "bg-card text-foreground shadow-sm"
+                  ? "bg-card text-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -324,7 +360,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         {/* Hidden in preview: the actions operate on the textarea's selection,
             which does not exist while the textarea is unmounted. */}
         {showToolbar && tab === "write" && (
-          <div className="flex items-center gap-0.5">
+          <div className="flex flex-wrap items-center gap-0.5">
             {TOOLBAR_ACTIONS.map(({ action, label, icon: Icon }) => (
               <button
                 key={action}
@@ -337,9 +373,10 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => runAction(action)}
                 className={cn(
-                  "rounded p-1 text-muted-foreground transition-colors",
+                  "inline-flex items-center justify-center rounded p-1 text-muted-foreground transition-colors",
+                  touchTarget,
                   "hover:bg-accent hover:text-accent-foreground",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  focusRing,
                   "disabled:pointer-events-none disabled:opacity-50",
                 )}
               >
@@ -356,7 +393,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           onOpenChange={(next) => {
             // Radix only ever REQUESTS a close here (a click elsewhere, Escape);
             // the picker's real open state is derived from the trigger, so
-            // honour the dismissal by clearing the trigger rather than tracking
+            // honor the dismissal by clearing the trigger rather than tracking
             // a second, drift-prone flag.
             if (!next) setMentionTrigger(null);
           }}
@@ -368,7 +405,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                 id={textareaId}
                 value={value}
                 onChange={(event) => {
-                  onChange(event.target.value);
+                  onValueChange(event.target.value);
                   syncMentionTrigger(event.target.value);
                 }}
                 onKeyUp={() => syncMentionTrigger(value)}
@@ -381,6 +418,8 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                 className="rounded-none border-0 focus:ring-0"
                 style={{ minHeight }}
                 {...comboboxAnchorProps}
+                aria-invalid={invalid ? true : undefined}
+                aria-describedby={invalid ? ariaDescribedBy : undefined}
               />
             </div>
           </PopoverAnchor>
@@ -413,14 +452,24 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                   <button
                     type="button"
                     role="option"
-                    aria-selected={index === highlighted}
+                    aria-selected={index === highlightedIndex}
                     // Blur would close the picker before the click landed.
                     onMouseDown={(event) => event.preventDefault()}
-                    onMouseEnter={() => setHighlighted(index)}
+                    // `mousemove`, NOT `mouseenter`: a browser also delivers
+                    // `mouseenter` for an option that merely comes to sit under
+                    // a pointer that has not moved (the popover opens, or the
+                    // list is replaced, under the cursor the author left on the
+                    // "Add update" button). Honoring that silently moved the
+                    // highlight onto a record the author never pointed at, so
+                    // the next Enter inserted that record instead of the first
+                    // suggestion - and keyboard navigation started from the
+                    // wrong option. `mousemove` only fires for real pointer
+                    // movement, so hover-to-highlight still works.
+                    onMouseMove={() => setHighlightedKey(option.key)}
                     onClick={() => acceptMention(option)}
                     className={cn(
                       "block w-full px-3 py-1.5 text-left text-xs transition-colors",
-                      index === highlighted
+                      index === highlightedIndex
                         ? "bg-accent text-accent-foreground"
                         : "text-foreground hover:bg-accent/50",
                     )}
@@ -429,7 +478,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                       {option.label}
                     </span>
                     {option.description && (
-                      <span className="block truncate text-[11px] text-muted-foreground">
+                      <span className="block truncate text-xs text-muted-foreground">
                         {option.description}
                       </span>
                     )}

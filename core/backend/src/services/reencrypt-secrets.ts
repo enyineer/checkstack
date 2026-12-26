@@ -1,4 +1,4 @@
-import { decrypt, encrypt, isEncrypted } from "@checkstack/backend-api";
+import { decrypt, encrypt, isEncrypted } from "@checkstack/backend-api/host";
 
 /**
  * Operator tooling to re-encrypt every stored at-rest secret onto the CURRENT

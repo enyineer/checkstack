@@ -1,21 +1,28 @@
 {
   "name": "@checkstack/ingest-utils",
   "version": "0.2.3",
+  "description": "Helpers for endpoints that receive a lot of data: bounded bodies, decompression, batching and backpressure.",
   "license": "Elastic-2.0",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   },
   "type": "module",
   "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./package.json": "./package.json"
+  },
   "dependencies": {
     "@checkstack/cache-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",
-    "@checkstack/otlp-wire": "workspace:*"
+    "@checkstack/common": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*",
-    "@types/bun": "^1.0.0",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.0.0"
   },
   "scripts": {

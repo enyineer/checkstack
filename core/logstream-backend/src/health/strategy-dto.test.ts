@@ -1,10 +1,12 @@
 import { describe, it, expect } from "bun:test";
+import { resolveText } from "@checkstack/common";
 import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import type { CollectorResultContractDto } from "@checkstack/common";
 import {
   HealthCheckStrategyDtoSchema,
   CollectorDtoSchema,
-  StrategyCategorySchema,
+  describeStrategyCategory,
 } from "@checkstack/healthcheck-common";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
@@ -29,8 +31,10 @@ describe("LogStreamHealthStrategy DTO conformance", () => {
     storage: {} as unknown as Storage,
   });
 
-  it("declares a category that is a valid StrategyCategory enum value", () => {
-    expect(() => StrategyCategorySchema.parse(strategy.category)).not.toThrow();
+  it("declares a well-known category, so it groups under the platform label", () => {
+    expect(
+      describeStrategyCategory({ category: strategy.category }).label,
+    ).toBe("Observability");
   });
 
   it("assembles into a valid HealthCheckStrategyDto (getStrategies shape)", () => {
@@ -40,10 +44,19 @@ describe("LogStreamHealthStrategy DTO conformance", () => {
     // chart-meta-aware serializer.
     const dto = {
       id: `logstream.${strategy.id}`,
-      displayName: strategy.displayName,
+      displayName: strategy.label,
       description: strategy.description,
       category: strategy.category,
-      setupInstructions: strategy.setupInstructions,
+      connectionIsTheCheck: strategy.connectionIsTheCheck,
+      example: resolveText(strategy.example),
+      categoryLabel: describeStrategyCategory({ category: strategy.category })
+        .label,
+      categoryOrder: describeStrategyCategory({ category: strategy.category })
+        .order,
+      setupInstructions:
+        strategy.setupInstructions === undefined
+          ? undefined
+          : String(strategy.setupInstructions),
       configSchema: z.toJSONSchema(strategy.config.schema) as Record<
         string,
         unknown
@@ -75,12 +88,13 @@ describe("logstream collector DTO conformance (getCollectors shape)", () => {
   // still exercising every collector's real schemas.
   interface CollectorDtoParts {
     id: string;
-    displayName: string;
+    label: string;
     description: string;
     allowMultiple?: boolean;
     config: { schema: z.ZodType };
     result: { schema: z.ZodType };
     aggregatedResult: { schema: z.ZodType };
+    resultContract: { toDto(): CollectorResultContractDto };
   }
 
   const collectors: CollectorDtoParts[] = [
@@ -93,7 +107,7 @@ describe("logstream collector DTO conformance (getCollectors shape)", () => {
     it(`${collector.id} assembles into a valid CollectorDto`, () => {
       const dto = {
         id: `logstream.${collector.id}`,
-        displayName: collector.displayName,
+        displayName: collector.label,
         description: collector.description,
         configSchema: z.toJSONSchema(collector.config.schema) as Record<
           string,
@@ -107,6 +121,7 @@ describe("logstream collector DTO conformance (getCollectors shape)", () => {
           collector.aggregatedResult.schema,
         ) as Record<string, unknown>,
         allowMultiple: Boolean(collector.allowMultiple),
+        result: collector.resultContract.toDto(),
       };
       expect(() => CollectorDtoSchema.parse(dto)).not.toThrow();
     });

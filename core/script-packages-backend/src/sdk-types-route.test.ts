@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { AuthService, AuthUser, Logger } from "@checkstack/backend-api";
+import type { AuthService, AuthUser } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   buildSdkTypesPath,
   scriptPackagesAccess,

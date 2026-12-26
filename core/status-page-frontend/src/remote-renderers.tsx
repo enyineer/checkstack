@@ -1,15 +1,24 @@
-import { createContext, useContext } from "react";
+import { createRegisteredContext } from "@checkstack/frontend-api";
+import { useContext } from "react";
 import type { RendererRemote } from "@checkstack/status-page-common";
 
 /**
- * Triggers loading of the renderer remotes a published page needs (third-party
- * widget renderers). The DEFAULT is a no-op: the in-app `/status/<slug>` page
- * already has every plugin's renderer (plugins are loaded by the admin app), so
- * only the minimal custom-domain public bundle provides a real implementation.
+ * Loads the renderer remotes a published page needs: the lean public remote of
+ * every plugin that owns one of the page's widget types (incidents,
+ * maintenance, system health, ... and any third-party widget). Resolves once
+ * every remote has registered (or failed: its blocks then say that they are not
+ * available). The DEFAULT is a no-op: a tree that already has the plugins (the
+ * admin app's builder preview, tests) needs nothing loaded. The lean public
+ * bundle, which loads no plugins, provides the real implementation.
  */
-export type LoadRendererRemotes = (remotes: RendererRemote[]) => void;
+export type LoadRendererRemotes = (
+  remotes: RendererRemote[],
+) => void | Promise<void>;
 
-const RendererRemotesContext = createContext<LoadRendererRemotes>(() => {});
+const RendererRemotesContext = createRegisteredContext<LoadRendererRemotes>(
+  "status-page-frontend.RendererRemotesContext",
+  () => {},
+);
 
 export const RendererRemotesProvider = RendererRemotesContext.Provider;
 

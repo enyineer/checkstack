@@ -16,20 +16,22 @@ name: checkstack-satellite
 #
 # IMPORTANT - script sandbox: a satellite EXECUTES user scripts (script health
 # checks, collectors), so it confines them with the same rootless-bubblewrap
-# sandbox as the core. The sandbox is FAIL-CLOSED by default: without the two
+# sandbox as the core. The sandbox is FAIL-CLOSED by default: without the three
 # `security_opt` relaxations below the satellite will REFUSE to run every script
-# check (you'll see runs error rather than execute). The two relaxations are:
+# check (you'll see runs error rather than execute). The relaxations are:
 #   1. a seccomp profile that permits the unprivileged user-namespace + bwrap
-#      syscalls (the bundled TUNED profile is tighter than `unconfined`), and
+#      syscalls (the bundled TUNED profile is tighter than `unconfined`),
 #   2. `systempaths=unconfined`, so bwrap can mount a fresh /proc inside the
-#      namespace.
+#      namespace, and
+#   3. `apparmor=unconfined`: on a host with AppArmor (Ubuntu, Debian) Docker's
+#      default profile denies the mounts bwrap makes. Other hosts ignore it.
 #
 # The seccomp profile is read by the Docker daemon from a HOST path at container
 # start, so it must exist on THIS host next to this file. The profile is bundled
 # INSIDE the satellite image (version-matched to the agent), so extract it once -
 # this works fully offline / air-gapped, no GitHub or core access needed:
 #
-#   docker run --rm ghcr.io/enyineer/checkstack-satellite:latest \
+#   docker run --rm ghcr.io/enyineer/checkstack-satellite:${CHECKSTACK_VERSION:-latest} \
 #     print-seccomp > checkstack-userns.json
 #
 # If you cannot ship the profile file, replace the first line under
@@ -41,7 +43,9 @@ name: checkstack-satellite
 
 services:
   satellite:
-    image: ghcr.io/enyineer/checkstack-satellite:latest
+    # Run the version your Checkstack server runs: set CHECKSTACK_VERSION in .env
+    # (for example 1.0.0). A release candidate is never `latest`.
+    image: ghcr.io/enyineer/checkstack-satellite:${CHECKSTACK_VERSION:-latest}
     restart: unless-stopped
     env_file: .env
     environment:
@@ -49,10 +53,11 @@ services:
       CHECKSTACK_SATELLITE_CLIENT_ID: ${CHECKSTACK_SATELLITE_CLIENT_ID}
       CHECKSTACK_SATELLITE_TOKEN: ${CHECKSTACK_SATELLITE_TOKEN}
     # Required for the fail-closed script sandbox to actually run (see the note
-    # above). Without BOTH lines, script-based health checks are refused.
+    # above). Without all three lines, script-based health checks are refused.
     security_opt:
       - seccomp=./checkstack-userns.json
       - systempaths=unconfined
+      - apparmor=unconfined
     # Optional hard ceilings (shell scripts have no per-run memory cap):
     # mem_limit: 1g
     # pids_limit: 512

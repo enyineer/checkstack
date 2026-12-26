@@ -7,62 +7,40 @@
  * the same key and asserts the combined count respects the single shared cap.
  *
  * Gated behind `CHECKSTACK_IT=1`; connection from `CHECKSTACK_IT_PG_URL`. Runs
- * in a freshly created, self-cleaning schema.
+ * in a freshly created, self-cleaning schema built from the real migrations.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
 import { sql } from "drizzle-orm";
-import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+  type TestDbPool,
+} from "@checkstack/test-utils-backend";
 import * as schema from "./schema";
 import { checkRateLimit } from "./rate-limit";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
-const SCHEMA = `it_dcr_ratelimit_${crypto.randomUUID().replace(/-/g, "")}`;
-
-interface Pod {
-  pool: Pool;
-  db: SafeDatabase<typeof schema>;
-  end(): Promise<void>;
-}
-
-function makePod(): Pod {
-  const pool = new Pool({
-    connectionString: PG_URL,
-    options: `-c search_path=${SCHEMA}`,
-  });
-  const db = drizzle(pool, { schema }) as unknown as SafeDatabase<typeof schema>;
-  return { pool, db, end: () => pool.end() };
-}
-
-describe.skipIf(!process.env.CHECKSTACK_IT)("DCR rate-limit (shared Postgres)", () => {
-  let admin: Pool;
-  let podA: Pod;
-  let podB: Pod;
+describe.skipIf(!isIntegrationEnabled())("DCR rate-limit (shared Postgres)", () => {
+  let testDb: TestDb<typeof schema>;
+  let podA: TestDbPool<typeof schema>;
+  let podB: TestDbPool<typeof schema>;
 
   beforeAll(async () => {
-    admin = new Pool({ connectionString: PG_URL });
-    await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-    await admin.query(
-      `CREATE TABLE "${SCHEMA}".ai_rate_limit (
-        key text NOT NULL,
-        window_start timestamp NOT NULL,
-        count integer NOT NULL DEFAULT 0,
-        PRIMARY KEY (key, window_start)
-      )`,
-    );
-    podA = makePod();
-    podB = makePod();
+    testDb = await withTestDb({ schema, migrationsFolder });
+    podA = testDb.openPool();
+    podB = testDb.openPool();
   });
 
   afterAll(async () => {
-    await podA?.end();
-    await podB?.end();
-    await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-    await admin.end();
+    await testDb?.dispose();
   });
 
   it("enforces ONE shared cap across two pods (no N x cap leak)", async () => {

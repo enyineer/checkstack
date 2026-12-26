@@ -60,7 +60,7 @@ const LINE_STYLE = {
 } as const;
 
 /**
- * A horizontal divider, optionally labelled with the panel title in the
+ * A horizontal divider, optionally labeled with the panel title in the
  * middle. Chromeless (no card).
  */
 export const DividerViz: React.FC<VisualizationProps> = ({
@@ -81,7 +81,7 @@ export const DividerViz: React.FC<VisualizationProps> = ({
     >
       <div className={line} />
       {title && (
-        <span className="max-w-[60%] shrink truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="max-w-[60%] shrink truncate text-xs font-medium text-muted-foreground">
           {title}
         </span>
       )}

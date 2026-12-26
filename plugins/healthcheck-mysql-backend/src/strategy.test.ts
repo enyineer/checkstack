@@ -1,4 +1,7 @@
-import { describe, expect, it, mock } from "bun:test";
+import { setOutboundTrustProvider } from "@checkstack/backend-api/host";
+import { afterEach, describe, expect, it, mock } from "bun:test";
+import tls from "node:tls";
+
 import {
   MysqlHealthCheckStrategy,
   DbClient,
@@ -63,13 +66,93 @@ describe("MysqlHealthCheckStrategy", () => {
       timeout: 1234,
     };
 
+    describe("Trust Checkstack's certificates", () => {
+      const EXTRA =
+        "-----BEGIN CERTIFICATE-----\nextra\n-----END CERTIFICATE-----";
+      afterEach(() => setOutboundTrustProvider(undefined));
+
+      const connectCa = async (
+        extra: Record<string, unknown>,
+      ): Promise<unknown> => {
+        const mockClient = createMockClient();
+        const strategy = new MysqlHealthCheckStrategy(mockClient);
+        const connected = await strategy.createClient({
+          config: {
+            ...base,
+            ssl: true,
+            sslRejectUnauthorized: true,
+            ...extra,
+          },
+        });
+        connected.close();
+        const arg = (mockClient.connect as ReturnType<typeof mock>).mock
+          .calls[0]?.[0] as { ssl?: { ca?: unknown } };
+        return arg.ssl?.ca;
+      };
+
+      it("on: includes the extra CA and the system roots", async () => {
+        setOutboundTrustProvider(async () => [EXTRA]);
+        expect(await connectCa({ trustCheckstackCertificates: true })).toEqual([
+          ...tls.rootCertificates,
+          EXTRA,
+        ]);
+      });
+
+      it("on by default when the field is absent", async () => {
+        setOutboundTrustProvider(async () => [EXTRA]);
+        expect(await connectCa({})).toContain(EXTRA);
+      });
+
+      it("off: does not include the extra CA", async () => {
+        setOutboundTrustProvider(async () => [EXTRA]);
+        expect(
+          await connectCa({ trustCheckstackCertificates: false }),
+        ).toBeUndefined();
+      });
+
+      it("merges with a custom CA", async () => {
+        setOutboundTrustProvider(async () => [EXTRA]);
+        expect(await connectCa({ sslCa: "CUSTOM" })).toEqual([
+          ...tls.rootCertificates,
+          EXTRA,
+          "CUSTOM",
+        ]);
+      });
+
+      it("falls back to system roots when the provider fails", async () => {
+        setOutboundTrustProvider(async () => {
+          throw new Error("boom");
+        });
+        expect(await connectCa({})).toBeUndefined();
+      });
+
+      it("migrates v2 configs to trust Checkstack's certificates", async () => {
+        const strategy = new MysqlHealthCheckStrategy(createMockClient());
+        const migrated = await strategy.config.migrateRecord({
+          version: 2,
+          data: { host: "h" },
+        });
+        expect(migrated.version).toBe(3);
+        expect(migrated.data).toMatchObject({
+          trustCheckstackCertificates: true,
+        });
+        const kept = await strategy.config.migrateRecord({
+          version: 2,
+          data: { trustCheckstackCertificates: false },
+        });
+        expect(kept.data).toMatchObject({ trustCheckstackCertificates: false });
+      });
+    });
+
     it("maps a stored config without the new fields to no SSL + timeouts", async () => {
       const mockClient = createMockClient();
       const strategy = new MysqlHealthCheckStrategy(mockClient);
-      const connected = await strategy.createClient(base);
+      const connected = await strategy.createClient({ config: base });
       const call = (mockClient.connect as ReturnType<typeof mock>).mock
         .calls[0]?.[0] as Record<string, unknown>;
       expect(call.ssl).toBeUndefined();
+      // Checks saved before the option existed still sign in to MySQL 8.
+      expect(call.allowPublicKeyRetrieval).toBe(true);
       expect(call.connectTimeout).toBe(1234);
       expect(call.queryTimeout).toBe(1234);
       connected.close();
@@ -79,9 +162,11 @@ describe("MysqlHealthCheckStrategy", () => {
       const mockClient = createMockClient();
       const strategy = new MysqlHealthCheckStrategy(mockClient);
       const connected = await strategy.createClient({
-        ...base,
-        ssl: true,
-        sslRejectUnauthorized: true,
+        config: {
+          ...base,
+          ssl: true,
+          sslRejectUnauthorized: true,
+        },
       });
       expect(mockClient.connect).toHaveBeenCalledWith(
         expect.objectContaining({ ssl: { rejectUnauthorized: true } }),
@@ -101,7 +186,8 @@ describe("MysqlHealthCheckStrategy", () => {
       };
       const strategy = new MysqlHealthCheckStrategy(dbClient);
       const controller = new AbortController();
-      const connected = await strategy.createClient(base, {
+      const connected = await strategy.createClient({
+        config: base,
         signal: controller.signal,
       });
       controller.abort();
@@ -116,12 +202,14 @@ describe("MysqlHealthCheckStrategy", () => {
       const strategy = new MysqlHealthCheckStrategy(createMockClient());
 
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 3306,
-        database: "test",
-        user: "root",
-        password: "secret",
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 3306,
+          database: "test",
+          user: "root",
+          password: "secret",
+          timeout: 5000,
+        },
       });
 
       expect(connectedClient.client).toBeDefined();
@@ -138,12 +226,14 @@ describe("MysqlHealthCheckStrategy", () => {
 
       await expect(
         strategy.createClient({
-          host: "localhost",
-          port: 3306,
-          database: "test",
-          user: "root",
-          password: "secret",
-          timeout: 5000,
+          config: {
+            host: "localhost",
+            port: 3306,
+            database: "test",
+            user: "root",
+            password: "secret",
+            timeout: 5000,
+          },
         }),
       ).rejects.toThrow("Connection refused");
     });
@@ -153,12 +243,14 @@ describe("MysqlHealthCheckStrategy", () => {
     it("should execute query successfully", async () => {
       const strategy = new MysqlHealthCheckStrategy(createMockClient());
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 3306,
-        database: "test",
-        user: "root",
-        password: "secret",
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 3306,
+          database: "test",
+          user: "root",
+          password: "secret",
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({
@@ -175,12 +267,14 @@ describe("MysqlHealthCheckStrategy", () => {
         createMockClient({ queryError: new Error("Syntax error") }),
       );
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 3306,
-        database: "test",
-        user: "root",
-        password: "secret",
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 3306,
+          database: "test",
+          user: "root",
+          password: "secret",
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({
@@ -197,12 +291,14 @@ describe("MysqlHealthCheckStrategy", () => {
         createMockClient({ rowCount: 5 }),
       );
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 3306,
-        database: "test",
-        user: "root",
-        password: "secret",
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 3306,
+          database: "test",
+          user: "root",
+          password: "secret",
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({
@@ -245,8 +341,11 @@ describe("MysqlHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgConnectionTime.avg).toBe(75);
       expect(aggregated.successRate.rate).toBe(100);
@@ -268,7 +367,7 @@ describe("MysqlHealthCheckStrategy", () => {
         },
       };
 
-      const aggregated = strategy.mergeResult(undefined, run);
+      const aggregated = strategy.mergeResult({ existing: undefined, run });
 
       expect(aggregated.errorCount.count).toBe(1);
       expect(aggregated.successRate.rate).toBe(0);

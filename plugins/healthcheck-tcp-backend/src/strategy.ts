@@ -1,7 +1,9 @@
+import { z } from "zod";
+import { MAX_HOSTNAME_CHARS } from "@checkstack/backend-api";
+import { Versioned, configString, migrationChain } from "@checkstack/common";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
@@ -9,13 +11,12 @@ import {
   mergeAverage,
   mergeRate,
   mergeCounter,
-  z,
-  configString,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-} from "@checkstack/backend-api";
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -23,10 +24,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  TcpTransportClient,
-  TcpConnectRequest,
-  TcpConnectResult,
+import {
+  tcpTransportPlugin,
+  type TcpTransportClient,
+  type TcpConnectRequest,
+  type TcpConnectResult,
 } from "./transport-client";
 
 // ============================================================================
@@ -41,9 +43,9 @@ export const tcpConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.host }}` etc. so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently connect to an empty host).
-  host: configString({ "x-templatable": true }).describe(
-    "Hostname or IP address. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true, "x-placeholder": "server.example.com" })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe("The name or IP address of the server."),
   port: z.number().int().min(1).max(65_535).describe("TCP port number"),
 });
 
@@ -59,27 +61,14 @@ const renderedHostSchema = z.string().trim().min(1);
 
 export type TcpConfig = z.infer<typeof tcpConfigSchema>;
 
-// The migrate input is `unknown` per the versioning chain, so narrowing is
-// done with `typeof`/`in` guards (no casts).
-
-/** Type guard: the migrate input is a plain object whose keys can be probed. */
-function isRecord(data: unknown): data is Record<string, unknown> {
-  return typeof data === "object" && data !== null;
-}
-
-/** Read a string field from a config blob. */
-function readString(data: unknown, key: string): string | undefined {
-  if (!isRecord(data)) return undefined;
-  const value = data[key];
-  return typeof value === "string" ? value : undefined;
-}
-
-/** Read a numeric field from a config blob. */
-function readNumber(data: unknown, key: string): number | undefined {
-  if (!isRecord(data)) return undefined;
-  const value = data[key];
-  return typeof value === "number" ? value : undefined;
-}
+/**
+ * The stored v1 config: the v1 schema enforced `host`/`port` at write time and
+ * carried the `readBanner` flag that moved to BannerCollector. A row already
+ * in the v2 shape simply has no `readBanner`.
+ */
+type TcpConfigStoredV1 = z.input<typeof tcpConfigSchema> & {
+  readBanner?: unknown;
+};
 
 /**
  * Per-run result metadata.
@@ -96,7 +85,7 @@ const tcpResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -124,7 +113,7 @@ type TcpResult = z.infer<typeof tcpResultSchema>;
 const tcpAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -138,7 +127,7 @@ const tcpAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -259,59 +248,72 @@ export const defaultSocketFactory: SocketFactory = () => {
 // STRATEGY
 // ============================================================================
 
-export class TcpHealthCheckStrategy implements HealthCheckStrategy<
+export class TcpHealthCheckStrategy extends HealthCheckStrategyBase<
   TcpConfig,
   TcpTransportClient,
   TcpResult,
   typeof tcpAggregatedFields
 > {
   id = "tcp";
-  displayName = "TCP Health Check";
-  description = "TCP port connectivity check with optional banner grab";
+  label = "TCP port";
+  description = "Check that a TCP port accepts connections, and optionally read its greeting";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = true;
+  example = "the greeting of the server";
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "port",
+      label: "Port",
+      description: "Check that a TCP port accepts connections.",
+      icon: "Network",
+      featuredOrder: 3,
+      collectors: [],
+    },
+  ];
 
   private socketFactory: SocketFactory;
 
+  transport = tcpTransportPlugin;
+
   constructor(socketFactory: SocketFactory = defaultSocketFactory) {
+    super();
     this.socketFactory = socketFactory;
   }
 
   config: Versioned<TcpConfig> = new Versioned({
     version: 2,
     schema: tcpConfigSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Remove readBanner (moved to BannerCollector)",
-        // IDEMPOTENT: only a genuine v1 blob still carries `readBanner`. A v1
-        // row that happened to omit `readBanner` already matches the v2 shape
-        // (`{ host, port, timeout }`), so passthrough is correct there too.
-        migrate: (data: unknown): unknown => {
-          if (isRecord(data) && "readBanner" in data) {
-            return {
-              host: readString(data, "host"),
-              port: readNumber(data, "port"),
-              timeout: readNumber(data, "timeout"),
-            };
-          }
-          return data;
-        },
+    migrations: migrationChain<TcpConfigStoredV1>({
+      examples: [
+        { host: "db.internal", port: 5432, timeout: 5000, readBanner: true },
+      ],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Remove readBanner (moved to BannerCollector)",
+      // IDEMPOTENT: only a genuine v1 blob still carries `readBanner`. A v1
+      // row that happened to omit `readBanner` already matches the v2 shape
+      // (`{ host, port, timeout }`), so passthrough is correct there too.
+      // The v2 schema re-validates `host`/`port` after the migration.
+      migrate: (data) => {
+        if ("readBanner" in data) {
+          return { host: data.host, port: data.port, timeout: data.timeout };
+        }
+        return data;
       },
-    ],
+    }),
   });
 
   result: Versioned<TcpResult> = new Versioned({
     version: 2,
     schema: tcpResultSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+    migrations: migrationChain<z.input<typeof tcpResultSchema>>().step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Migrate to createClient pattern (no result changes)",
+      migrate: (data) => data,
+    }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -320,30 +322,26 @@ export class TcpHealthCheckStrategy implements HealthCheckStrategy<
   });
 
   mergeResult(
-    existing: TcpAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<TcpResult>,
+    { existing, run }: { existing: TcpAggregatedResult | undefined; run: HealthCheckRunForAggregation<TcpResult> },
   ): TcpAggregatedResult {
     const metadata = run.metadata;
 
     const avgConnectionTime = mergeAverage(
-      existing?.avgConnectionTime,
-      metadata?.connectionTimeMs,
+      { existing: existing?.avgConnectionTime, value: metadata?.connectionTimeMs },
     );
 
     const isSuccess = metadata?.connected ?? false;
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
     return { avgConnectionTime, successRate, errorCount };
   }
 
-  async createClient(
-    config: TcpConfig,
+  protected async connect(
+    { config: validatedConfig }: { config: TcpConfig },
   ): Promise<ConnectedClient<TcpTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.host`; reject a render that collapsed to empty here so the
@@ -381,7 +379,7 @@ export class TcpHealthCheckStrategy implements HealthCheckStrategy<
     return {
       client,
       timings,
-      close: () => socket.close(),
+      close: async () => socket.close(),
     };
   }
 }

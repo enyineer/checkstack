@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
-import { eq, and } from "drizzle-orm";
+import { type PluginArtifactStore } from "@checkstack/backend-api/host";
+import { createHash, randomUUID } from "node:crypto";
+import { and, eq, like, lt, ne } from "drizzle-orm";
 import type {
-  PluginArtifactStore,
   SafeDatabase,
 } from "@checkstack/backend-api";
 import { pluginArtifacts } from "../schema";
@@ -18,6 +18,11 @@ import { pluginArtifacts } from "../schema";
  * of the platform already depends on — no new infra.
  */
 const MAX_ARTIFACT_SIZE = 50 * 1024 * 1024;
+
+/** Marks an uploaded file. No npm package name can start with it. */
+/** How long an uploaded file waits for its install. */
+const UPLOAD_KEPT_MS = 24 * 60 * 60 * 1000;
+const UPLOAD_PREFIX = "upload:";
 
 export class PostgresPluginArtifactStore implements PluginArtifactStore {
   readonly maxArtifactSize = MAX_ARTIFACT_SIZE;
@@ -111,16 +116,48 @@ export class PostgresPluginArtifactStore implements PluginArtifactStore {
     };
   }
 
-  async delete({ pluginName }: { pluginName: string }): Promise<void> {
+  async storeUpload({
+    version,
+    tarball,
+  }: {
+    version: string;
+    tarball: Uint8Array;
+  }): Promise<{ artifactId: string; contentHash: string }> {
     await this.db
       .delete(pluginArtifacts)
-      .where(eq(pluginArtifacts.pluginName, pluginName));
+      .where(
+        and(
+          like(pluginArtifacts.pluginName, `${UPLOAD_PREFIX}%`),
+          lt(
+            pluginArtifacts.createdAt,
+            new Date(Date.now() - UPLOAD_KEPT_MS),
+          ),
+        ),
+      );
+    return this.store({
+      pluginName: `${UPLOAD_PREFIX}${randomUUID()}`,
+      version,
+      tarball,
+    });
   }
 
-  async deleteByBundle({ bundleId }: { bundleId: string }): Promise<void> {
+  async delete({
+    pluginName,
+    exceptVersion,
+  }: {
+    pluginName: string;
+    exceptVersion?: string;
+  }): Promise<void> {
     await this.db
       .delete(pluginArtifacts)
-      .where(eq(pluginArtifacts.bundleId, bundleId));
+      .where(
+        and(
+          eq(pluginArtifacts.pluginName, pluginName),
+          exceptVersion === undefined
+            ? undefined
+            : ne(pluginArtifacts.version, exceptVersion),
+        ),
+      );
   }
 }
 

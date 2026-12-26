@@ -20,7 +20,6 @@ import type { ScopedQueryRunner } from "@checkstack/backend-api";
 import {
   withScopedTransaction,
   type SafeDatabase,
-  type Logger,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import {
@@ -30,6 +29,7 @@ import {
   type MetricType,
   type NormalizedDatapoint,
 } from "@checkstack/metricstream-common";
+import { countLabel, type Logger } from "@checkstack/common";
 import * as schema from "../schema";
 import type { StoredExemplar } from "../schema";
 import {
@@ -228,7 +228,7 @@ export async function writeFlushPlan({
   fold,
   config,
   flushAt,
-  rateEstimate,
+  received,
 }: {
   runner: Runner;
   storage: FlushStorage;
@@ -236,7 +236,7 @@ export async function writeFlushPlan({
   fold: SeriesFold;
   config: MetricStreamConfig;
   flushAt: Date;
-  rateEstimate: number;
+  received: number;
 }): Promise<FlushOutcome> {
   const allSeriesIds = [...fold.series.keys()];
   const existing = await storage.selectExistingSeriesIds({
@@ -334,7 +334,7 @@ export async function writeFlushPlan({
     runner,
     streamId,
     receivedAt: flushAt,
-    rateEstimate,
+    received,
     droppedSeries: dropped.length,
     droppedDatapoints,
   });
@@ -352,7 +352,6 @@ interface StreamFlushState {
   lastActivityBroadcastMs: number;
   pendingDatapointsDelta: number;
   lastSeriesCapEventMs: number;
-  lastFlushMs: number;
 }
 
 /** The stream flusher: drives one flush cycle across every stream in a drained batch. */
@@ -372,7 +371,6 @@ export function createMetricFlusher({
   signalService,
   configResolver,
   logger,
-  flushIntervalMs,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -381,8 +379,6 @@ export function createMetricFlusher({
   signalService: SignalService;
   configResolver: StreamConfigResolver;
   logger: Logger;
-  /** Timer period, used to seed the first flush's rate estimate. */
-  flushIntervalMs: number;
   now?: () => Date;
 }): MetricFlusher {
   const state = new Map<string, StreamFlushState>();
@@ -394,7 +390,6 @@ export function createMetricFlusher({
         lastActivityBroadcastMs: 0,
         pendingDatapointsDelta: 0,
         lastSeriesCapEventMs: 0,
-        lastFlushMs: 0,
       };
       state.set(streamId, s);
     }
@@ -409,33 +404,27 @@ export function createMetricFlusher({
     const flushAt = now();
     const s = stateFor(streamId);
 
-    // Instantaneous per-flush rate estimate for the denormalized activity row.
-    const elapsedMs =
-      s.lastFlushMs > 0
-        ? Math.max(1, flushAt.getTime() - s.lastFlushMs)
-        : flushIntervalMs;
-    s.lastFlushMs = flushAt.getTime();
-    const rateEstimate = (items.length / elapsedMs) * 60_000;
-
     const config = await configResolver.resolve(streamId);
     const fold = await foldDatapoints({ streamId, items });
 
     let outcome: FlushOutcome;
     try {
-      outcome = await withScopedTransaction(db, (tx) =>
-        writeFlushPlan({
-          runner: tx,
-          storage,
-          streamId,
-          fold,
-          config,
-          flushAt,
-          rateEstimate,
-        }),
-      );
+      outcome = await withScopedTransaction({
+        db,
+        run: (tx) =>
+          writeFlushPlan({
+            runner: tx,
+            storage,
+            streamId,
+            fold,
+            config,
+            flushAt,
+            received: items.length,
+          }),
+      });
     } catch (error) {
       logger.error(
-        `metricstream: flush write failed for ${streamId}, dropping ${items.length} datapoints: ${String(error)}`,
+        `metricstream: flush write failed for ${streamId}, dropping ${countLabel({ count: items.length, singular: "datapoint" })}: ${String(error)}`,
       );
       return;
     }
@@ -473,7 +462,7 @@ export function createMetricFlusher({
         streamId,
         ts: flushAt,
         type: "series_cap",
-        title: `Series cap reached (${config.seriesCap})`,
+        title: `Limit of ${config.seriesCap} series reached`,
         detail: {
           seriesCap: config.seriesCap,
           droppedSeries: outcome.droppedSeries,
@@ -505,7 +494,10 @@ export function createMetricFlusher({
     s.lastActivityBroadcastMs = nowMs;
     s.pendingDatapointsDelta = 0;
     void signalService
-      .broadcast(METRICSTREAM_ACTIVITY, { streamId, datapointsDelta })
+      .broadcast({
+        signal: METRICSTREAM_ACTIVITY,
+        payload: { streamId, datapointsDelta },
+      })
       .catch((error: unknown) =>
         logger.warn(
           `metricstream: activity broadcast failed for ${streamId}: ${String(error)}`,

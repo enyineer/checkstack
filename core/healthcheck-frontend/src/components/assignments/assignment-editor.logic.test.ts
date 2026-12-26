@@ -1,191 +1,108 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it, test } from "bun:test";
 import {
-  DEFAULT_NOTIFICATION_POLICY,
-  DEFAULT_RETENTION_CONFIG,
-} from "@checkstack/healthcheck-common";
-import {
-  buildAssociationBody,
-  resolveNotificationPolicyView,
-  seedRetentionData,
-  seedSpecificEnvironmentIds,
-  type AssignmentDetails,
+  clampRecoverySeconds,
+  describeAutomaticRecovery,
+  pickedIds,
+  runCountError,
+  satellitePickerName,
+  splitLocationOptions,
+  withSatelliteAvailability,
+  thresholdCountsValid,
 } from "./assignment-editor.logic";
 
-const CONFIG_ID = "cfg-1";
-
-const baseAssignment: AssignmentDetails = {
-  systemId: "sys-1",
-  enabled: true,
-  stateThresholds: undefined,
-  satelliteIds: ["sat-1"],
-  environmentIds: null,
-  includeLocal: true,
-  notificationPolicy: { suppressDeEscalations: true },
-};
-
-describe("buildAssociationBody", () => {
-  test("carries every unpatched field over verbatim", () => {
-    const body = buildAssociationBody({
-      configurationId: CONFIG_ID,
-      assignment: baseAssignment,
-    });
-    expect(body).toEqual({
-      configurationId: CONFIG_ID,
-      enabled: true,
-      stateThresholds: undefined,
-      satelliteIds: ["sat-1"],
-      environmentIds: null,
-      includeLocal: true,
-      notificationPolicy: { suppressDeEscalations: true },
-    });
+describe("run counts", () => {
+  test("reports a count outside the schema bounds", () => {
+    expect(runCountError({ value: 2, min: 3, max: 100 })).toBe("Must be at least 3.");
+    expect(runCountError({ value: 101, min: 3, max: 100 })).toBe("Must be at most 100.");
+    expect(runCountError({ value: 10, min: 3, max: 100 })).toBeUndefined();
   });
 
-  test("applies a patch without touching other fields", () => {
-    const body = buildAssociationBody({
-      configurationId: CONFIG_ID,
-      assignment: baseAssignment,
-      patch: { enabled: false },
-    });
-    expect(body.enabled).toBe(false);
-    expect(body.satelliteIds).toEqual(["sat-1"]);
-    expect(body.includeLocal).toBe(true);
-  });
-
-  test("preserves the environmentIds null vs [] vs list distinction", () => {
-    // null (all envs) survives untouched...
+  test("validates a whole threshold configuration", () => {
     expect(
-      buildAssociationBody({
-        configurationId: CONFIG_ID,
-        assignment: baseAssignment,
-      }).environmentIds,
-    ).toBeNull();
-    // ...[] (opt out) survives untouched...
+      thresholdCountsValid({
+        thresholds: { mode: "window", windowSize: 2, degraded: { minFailureCount: 1 }, unhealthy: { minFailureCount: 2 } },
+      }),
+    ).toBe(false);
     expect(
-      buildAssociationBody({
-        configurationId: CONFIG_ID,
-        assignment: { ...baseAssignment, environmentIds: [] },
-      }).environmentIds,
-    ).toEqual([]);
-    // ...and a patch can set either explicitly.
+      thresholdCountsValid({
+        thresholds: { mode: "consecutive", degraded: { minFailureCount: 0 }, unhealthy: { minFailureCount: 5 } },
+      }),
+    ).toBe(false);
+    // More failed runs than the window holds can never happen.
     expect(
-      buildAssociationBody({
-        configurationId: CONFIG_ID,
-        assignment: baseAssignment,
-        patch: { environmentIds: [] },
-      }).environmentIds,
-    ).toEqual([]);
+      thresholdCountsValid({
+        thresholds: { mode: "window", windowSize: 5, degraded: { minFailureCount: 2 }, unhealthy: { minFailureCount: 6 } },
+      }),
+    ).toBe(false);
     expect(
-      buildAssociationBody({
-        configurationId: CONFIG_ID,
-        assignment: { ...baseAssignment, environmentIds: ["env-1"] },
-        patch: { environmentIds: null },
-      }).environmentIds,
-    ).toBeNull();
-  });
-
-  test("a patch can explicitly clear notificationPolicy back to inherit", () => {
-    const body = buildAssociationBody({
-      configurationId: CONFIG_ID,
-      assignment: baseAssignment,
-      patch: { notificationPolicy: undefined },
-    });
-    expect(body.notificationPolicy).toBeUndefined();
+      thresholdCountsValid({
+        thresholds: { mode: "consecutive", degraded: { minFailureCount: 2 }, unhealthy: { minFailureCount: 5 } },
+      }),
+    ).toBe(true);
   });
 });
 
-describe("resolveNotificationPolicyView", () => {
-  const draft = { suppressDeEscalations: true };
-  const persisted = { suppressDeEscalations: false };
-  const defaults = { suppressDeEscalations: false };
-
-  test("a draft wins and reads as overridden", () => {
-    expect(
-      resolveNotificationPolicyView({
-        draft,
-        persisted: undefined,
-        platformDefaults: defaults,
-      }),
-    ).toEqual({ policy: draft, isOverridden: true });
+describe("recovery time helpers", () => {
+  test("a recovery time is clamped to whole seconds in 1 minute .. 24 hours", () => {
+    expect(clampRecoverySeconds({ seconds: 0 })).toBe(60);
+    expect(clampRecoverySeconds({ seconds: 900.4 })).toBe(900);
+    expect(clampRecoverySeconds({ seconds: 300_000 })).toBe(86_400);
   });
 
-  test("a persisted override (no draft) wins and reads as overridden", () => {
-    expect(
-      resolveNotificationPolicyView({
-        draft: undefined,
-        persisted,
-        platformDefaults: defaults,
-      }),
-    ).toEqual({ policy: persisted, isOverridden: true });
-  });
-
-  test("neither draft nor persisted inherits the platform defaults", () => {
-    expect(
-      resolveNotificationPolicyView({
-        draft: undefined,
-        persisted: undefined,
-        platformDefaults: defaults,
-      }),
-    ).toEqual({ policy: defaults, isOverridden: false });
-  });
-
-  test("falls back to the built-in default when platform defaults are unreadable", () => {
-    // A pure system manager cannot read the platform defaults (typeScoped) -
-    // the view then falls back to the built-in constant, like the old page.
-    expect(
-      resolveNotificationPolicyView({
-        draft: undefined,
-        persisted: undefined,
-        platformDefaults: undefined,
-      }),
-    ).toEqual({ policy: DEFAULT_NOTIFICATION_POLICY, isOverridden: false });
+  test("Automatic is about two runs, between 2 and 30 minutes", () => {
+    expect(describeAutomaticRecovery({ intervalSeconds: 30 }).seconds).toBe(120);
+    expect(describeAutomaticRecovery({ intervalSeconds: 300 }).seconds).toBe(600);
+    expect(describeAutomaticRecovery({ intervalSeconds: 3600 }).seconds).toBe(1800);
   });
 });
 
-describe("seedRetentionData", () => {
-  test("a stored custom config seeds isCustom: true", () => {
-    expect(
-      seedRetentionData({
-        rawRetentionDays: 3,
-        hourlyRetentionDays: 14,
-        dailyRetentionDays: 90,
-      }),
-    ).toEqual({
-      rawRetentionDays: 3,
-      hourlyRetentionDays: 14,
-      dailyRetentionDays: 90,
-      isCustom: true,
-    });
-  });
-
-  test("null/absent seeds the defaults with isCustom: false", () => {
-    for (const value of [null, undefined]) {
-      expect(seedRetentionData(value)).toEqual({
-        rawRetentionDays: DEFAULT_RETENTION_CONFIG.rawRetentionDays,
-        hourlyRetentionDays: DEFAULT_RETENTION_CONFIG.hourlyRetentionDays,
-        dailyRetentionDays: DEFAULT_RETENTION_CONFIG.dailyRetentionDays,
-        isCustom: false,
-      });
-    }
+describe("pickedIds", () => {
+  it("turns a picker value into an id list", () => {
+    expect(pickedIds(null)).toEqual([]);
+    expect(pickedIds("a")).toEqual(["a"]);
+    expect(pickedIds(["a", "b"])).toEqual(["a", "b"]);
   });
 });
 
-describe("seedSpecificEnvironmentIds", () => {
-  const systemEnvironmentIds = ["env-1", "env-2"];
+describe("satellitePickerName", () => {
+  it("shows the region and an offline marker", () => {
+    expect(satellitePickerName({ name: "eu-1" })).toBe("eu-1");
+    expect(satellitePickerName({ name: "eu-1", region: "Frankfurt", status: "online" })).toBe(
+      "eu-1 (Frankfurt)",
+    );
+    expect(satellitePickerName({ name: "eu-1", region: "Frankfurt", status: "offline" })).toBe(
+      "eu-1 (Frankfurt, offline)",
+    );
+  });
+});
 
-  test("keeps an existing explicit selection", () => {
-    expect(
-      seedSpecificEnvironmentIds({
-        environmentIds: ["env-2"],
-        systemEnvironmentIds,
-      }),
-    ).toEqual(["env-2"]);
+describe("location availability", () => {
+  const BROWSER = "healthcheck-browser.browser";
+  const satellites = [
+    { id: "a", name: "Has browser", strategyReadiness: { [BROWSER]: { ready: true as const } } },
+    { id: "b", name: "EU West", strategyReadiness: { [BROWSER]: { ready: false as const, reason: "No browser is installed here.", code: "missing" as const, needs: "browser" } } },
+    { id: "c", name: "Old agent" },
+  ];
+
+  test("only a satellite that reported not ready is unavailable", () => {
+    const result = withSatelliteAvailability({ satellites, strategyId: BROWSER });
+    expect(result.map((s) => s.unavailableReason)).toEqual([undefined, "EU West has no browser installed.", undefined]);
   });
 
-  test("null (all envs) and [] (opt out) both seed from the system's environments", () => {
-    for (const environmentIds of [null, [] as string[], undefined]) {
-      expect(
-        seedSpecificEnvironmentIds({ environmentIds, systemEnvironmentIds }),
-      ).toEqual(systemEnvironmentIds);
-    }
+  test("nothing is unavailable before a type is picked or for another type", () => {
+    expect(withSatelliteAvailability({ satellites, strategyId: undefined }).every((s) => !s.unavailableReason)).toBe(true);
+    expect(withSatelliteAvailability({ satellites, strategyId: "http.http" }).every((s) => !s.unavailableReason)).toBe(true);
+  });
+
+  test("an unavailable satellite is listed, not offered, unless already selected", () => {
+    const options = withSatelliteAvailability({ satellites, strategyId: BROWSER });
+    const fresh = splitLocationOptions({ satellites: options, selectedIds: [] });
+    expect(fresh.offered.map((o) => o.id)).toEqual(["a", "c"]);
+    expect(fresh.unavailable).toEqual([{ id: "b", name: "EU West", reason: "EU West has no browser installed.", selected: false }]);
+
+    const kept = splitLocationOptions({ satellites: options, selectedIds: ["b"] });
+    expect(kept.offered.map((o) => o.id)).toEqual(["a", "b", "c"]);
+    expect(kept.offered.find((o) => o.id === "b")?.name).toContain("cannot run this check");
+    expect(kept.unavailable[0]?.selected).toBe(true);
   });
 });

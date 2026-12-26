@@ -11,6 +11,12 @@
       "path": "../common"
     },
     {
+      "path": "../healthcheck-backend-api"
+    },
+    {
+      "path": "../healthcheck-common"
+    },
+    {
       "path": "../template-engine"
     }
   ]

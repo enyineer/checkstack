@@ -1,10 +1,8 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import type { AuthUser, AuthService } from "@checkstack/backend-api";
 import {
   healthCheckAccess,
-  healthCheckResourceTypes,
-  pluginMetadata,
-} from "@checkstack/healthcheck-common";
+  healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 
 /**
@@ -13,14 +11,11 @@ import { catalogResourceTypes } from "@checkstack/catalog-common";
  * deliberately empty (the OR below is not expressible declaratively), so THIS
  * module is the authorization for them.
  */
-const QUALIFIED_MANAGE_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  healthCheckAccess.configuration.manage,
-);
+const QUALIFIED_MANAGE_RULE = healthCheckAccess.configuration.manage.qualifiedId;
 
 /**
  * The parent (catalog.system) global manage rule. Follows the middleware's
- * parentScope convention: authorizing via a parent consults the parent's own
+ * parent convention: authorizing via a parent consults the parent's own
  * grants AND its global `{resourceType}.{action}` rule.
  */
 const QUALIFIED_SYSTEM_MANAGE_RULE = `${catalogResourceTypes.system}.manage`;
@@ -40,7 +35,7 @@ export function hasGlobalHistoryAccess(user: AuthUser | undefined): boolean {
   if (!user) return false;
   if (user.type === "service") return true;
   const rules = user.accessRules ?? [];
-  return rules.includes("*") || rules.includes(QUALIFIED_MANAGE_RULE);
+  return isRuleGranted({ granted: rules, rule: QUALIFIED_MANAGE_RULE });
 }
 
 /** The outcome of authorizing the run-history FEED for the current caller. */
@@ -119,7 +114,7 @@ export async function listTeamManageableConfigurationIds({
 
 /**
  * Resolve which of `allSystemIds` the caller may MANAGE - via a team grant on
- * the system, or via the global `catalog.system.manage` rule (the parentScope
+ * the system, or via the global `catalog.system.manage` rule (the parent
  * convention). A system's owning team sees every run of that system, even for
  * configurations owned elsewhere. FAILS CLOSED on S2S errors.
  */
@@ -135,7 +130,9 @@ export async function listManageableSystemIds({
   if (!isGrantHolder(user)) return [];
   if (allSystemIds.length === 0) return [];
   const rules = user.accessRules ?? [];
-  if (rules.includes(QUALIFIED_SYSTEM_MANAGE_RULE)) return allSystemIds;
+  if (isRuleGranted({ granted: rules, rule: QUALIFIED_SYSTEM_MANAGE_RULE })) {
+    return allSystemIds;
+  }
   try {
     return await auth.listAccessibleObjectIds({
       userId: user.id,
@@ -174,7 +171,9 @@ export async function canReadRunScope({
   if (!isGrantHolder(user)) return false;
 
   const rules = user.accessRules ?? [];
-  if (rules.includes(QUALIFIED_SYSTEM_MANAGE_RULE)) return true;
+  if (isRuleGranted({ granted: rules, rule: QUALIFIED_SYSTEM_MANAGE_RULE })) {
+    return true;
+  }
 
   try {
     const configCheck = await auth.check({

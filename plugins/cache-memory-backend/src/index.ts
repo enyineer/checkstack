@@ -1,22 +1,25 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  cacheBackendExtensionPoint,
+} from "@checkstack/backend-api";
 import { InMemoryCachePlugin } from "./plugin";
-import { cacheMemoryAccessRules } from "@checkstack/cache-memory-common";
 import { pluginMetadata } from "./plugin-metadata";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(cacheMemoryAccessRules);
-
     env.registerInit({
+      // The cache manager needs the backends registered: initialize first.
+      contributes: [cacheBackendExtensionPoint],
       deps: {
-        cachePluginRegistry: coreServices.cachePluginRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ cachePluginRegistry, logger }) => {
+      init: async ({ logger }) => {
         logger.debug("🔌 Registering In-Memory Cache Plugin...");
-        const plugin = new InMemoryCachePlugin();
-        cachePluginRegistry.register(plugin);
+        env.getExtensionPoint(cacheBackendExtensionPoint).register(
+          new InMemoryCachePlugin(),
+        );
       },
     });
   },

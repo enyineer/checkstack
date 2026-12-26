@@ -47,7 +47,7 @@ describe("t-digest serialization", () => {
 
     // Empty digest returns empty array
     expect(serialized.length).toBe(0);
-    expect(restored.size()).toBe(0);
+    expect(restored.toArray()).toEqual([]);
   });
 
   it("serializes and deserializes t-digest with values", () => {
@@ -389,7 +389,7 @@ describe("incrementHourlyAggregate", () => {
     const restoredDigest = deserializeTDigest(
       inserted.tdigestState as number[],
     );
-    const size = restoredDigest.size();
+    const size = restoredDigest.toArray().length;
     expect(size).toBeGreaterThanOrEqual(1); // At least some centroids
 
     // Median should be around 175 (average of 100, 150, 200, 300)

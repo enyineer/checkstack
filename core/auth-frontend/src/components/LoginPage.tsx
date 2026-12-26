@@ -1,7 +1,15 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { LogIn, LogOut, AlertCircle, ArrowLeft, Lock } from "lucide-react";
 import {
+  LogIn,
+  LogOut,
+  ArrowLeft,
+  Lock,
+  Mail,
+  Settings,
+} from "lucide-react";
+import {
+  readyData,
   useApi,
   ExtensionSlot,
   usePluginClient,
@@ -9,7 +17,8 @@ import {
   UserMenuItemsContext,
 } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
-import { resolveRoute } from "@checkstack/common";
+import { SETTINGS_ROOT_PATH, resolveRoute, userFacingErrorText } from "@checkstack/common";
+import { z } from "zod";
 import {
   hasSignedOAuthQuery,
   resolveOAuthRedirect,
@@ -17,31 +26,52 @@ import {
 import {
   Button,
   Input,
-  Label,
-  CardHeader,
-  CardTitle,
-  CardDescription,
+  FormRow,
   CardContent,
   CardFooter,
   UserMenu,
   DropdownMenuItem,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
+  QueryErrorState,
   usePerformance,
   cn,
+  Subheading,
+  linkClass, standaloneLinkClass,
+  useFormErrors,
 } from "@checkstack/ui";
-import { useToast, toastError } from "@checkstack/ui";
 import { authApiRef, EnabledAuthStrategy } from "../api";
 import { useEnabledStrategies } from "../hooks/useEnabledStrategies";
-import { useAccessRules } from "../hooks/useAccessRules";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { SocialProviderButton } from "./SocialProviderButton";
-import { AuthLandingCard } from "./AuthLandingCard";
-import { useEffect } from "react";
+import {
+  formFieldProps,
+  providerActionOf,
+  splitStrategies,
+} from "./sign-in-flow.logic";
+import { SignInMethodSlot } from "@checkstack/auth-common";
+import {
+  AuthCardLoading,
+  AuthFailure,
+  AuthLandingCard,
+  AuthMessageCard,
+} from "./AuthLandingCard";
+import { SIGN_IN_FAILED, signInFailureText } from "./auth-failure.logic";
 import { safeReturnPath } from "./return-to.logic";
+import { PasswordField } from "./PasswordField";
+import { AuthCardHeader } from "./AuthCardHeader";
+
+/** What a sign-in method with its own form answers. */
+const formAnswerSchema = z.object({
+  success: z.boolean().optional(),
+  error: z.object({ message: z.string().optional() }).optional(),
+});
+
+/**
+ * A full page load, so the whole app starts with the new session. The caller
+ * leaves its button busy until the browser is gone.
+ */
+const openPage = (target: string) => {
+  globalThis.location.href = target;
+};
 
 export const LoginPage = () => {
   const [activeStrategy, setActiveStrategy] = useState<
@@ -56,20 +86,29 @@ export const LoginPage = () => {
   const navigate = useNavigate();
   const authApi = useApi(authApiRef);
   const authClient = usePluginClient(AuthApi);
-  const { strategies, loading: strategiesLoading } = useEnabledStrategies();
-  const toast = useToast();
-  const { isLowPower } = usePerformance();
-
-  // Query: Registration status
-  const { data: registrationData } = authClient.getRegistrationStatus.useQuery(
-    {},
+  const {
+    strategies,
+    loading: strategiesLoading,
+    error: strategiesError,
+    retry: retryStrategies,
+  } = useEnabledStrategies();
+  // Query: Registration status. Only decides whether to offer the sign-up
+  // link; until it is read (or when it fails) the link stays (the register
+  // page itself checks again).
+  const registrationData = readyData(
+    authClient.getRegistrationStatus.useGatedQuery({}),
   );
   const registrationAllowed = registrationData?.allowRegistration ?? true;
 
+  const formErrors = useFormErrors();
   const handleCredentialLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(undefined);
+    const fail = (failure: unknown) => {
+      setError(signInFailureText({ error: failure }));
+      setLoading(false);
+    };
     try {
       // Login step of an MCP client's OAuth flow: the auth client's
       // `oauthProviderClient()` plugin attaches the signed query, and the
@@ -77,50 +116,44 @@ export const LoginPage = () => {
       // (consent screen or the client's redirect URI) instead of a session.
       if (hasSignedOAuthQuery(globalThis.location.search)) {
         const res = await getAuthClientLazy().signIn.email({ email, password });
-        if (res.error) {
-          setError(res.error.message || res.error.statusText);
-          return;
-        }
-        globalThis.location.href = resolveOAuthRedirect(res.data) ?? "/";
+        if (res.error) fail(res.error);
+        else openPage(resolveOAuthRedirect(res.data) ?? "/");
         return;
       }
       const { error } = await authApi.signIn(email, password);
-      if (error) {
-        setError(error.message);
-      } else {
-        globalThis.location.href = safeReturnPath({
-          search: globalThis.location.search,
-        });
-      }
-    } finally {
-      setLoading(false);
+      if (error) fail(error);
+      else openPage(safeReturnPath({ search: globalThis.location.search }));
+    } catch (error_) {
+      fail(error_);
     }
   };
 
   const handleProviderClick = async (strategy: EnabledAuthStrategy) => {
     setError(undefined);
-    const flow = strategy.clientFlow;
+    const action = providerActionOf({ flow: strategy.clientFlow });
 
-    // Use default OAuth flow if no clientFlow provided (backward compat)
-    if (!flow || flow.type === "oauth") {
-      try {
-        await authApi.signInWithSocial(strategy.id);
-      } catch (error) {
-        setError("Failed to initialize social login");
-        toastError(toast, "Failed to initialize social login", error);
+    switch (action.kind) {
+      case "oauth": {
+        try {
+          await authApi.signInWithSocial(strategy.id);
+        } catch (error_) {
+          setError(userFacingErrorText({ error: error_, fallback: SIGN_IN_FAILED }));
+        }
+        return;
       }
-      return;
-    }
-
-    if (flow.type === "redirect") {
-      navigate(flow.target);
-      return;
-    }
-
-    if (flow.type === "form") {
-      setActiveStrategy(strategy);
-      setFormValues({});
-      return;
+      case "redirect": {
+        navigate(action.target);
+        return;
+      }
+      case "form":
+      case "custom": {
+        setActiveStrategy(strategy);
+        setFormValues({});
+        return;
+      }
+      case "unavailable": {
+        return;
+      }
     }
   };
 
@@ -137,311 +170,216 @@ export const LoginPage = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formValues),
       });
-
       if (response.redirected) {
-        globalThis.location.href = response.url;
+        openPage(response.url);
         return;
       }
-
-      if (response.ok) {
-        const data = await response.json().catch(() => ({ success: true }));
-        if (data.success) {
-          globalThis.location.href = safeReturnPath({
-            search: globalThis.location.search,
-          });
-          return;
-        }
-        setError(data.error?.message || "Authentication failed");
-      } else {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error?.message || "Authentication failed");
+      const answer = formAnswerSchema.safeParse(
+        // An answer without a body says nothing but its status.
+        await response.json().catch(() => ({ success: response.ok })),
+      );
+      const { success, error: refusal } = answer.success ? answer.data : {};
+      if (response.ok && success === true) {
+        openPage(safeReturnPath({ search: globalThis.location.search }));
+        return;
       }
-    } catch (error) {
-      toastError(toast, "Social login failed", error);
+      setError(
+        userFacingErrorText({
+          error: { status: response.status, message: refusal?.message ?? "" },
+          fallback: SIGN_IN_FAILED,
+        }),
+      );
+    } catch (error_) {
+      setError(userFacingErrorText({ error: error_, fallback: SIGN_IN_FAILED }));
     }
+    setLoading(false);
   };
 
-  const credentialStrategy = strategies.find(
-    (s) => s.id === "credential" || s.clientFlow?.type === "credential",
-  );
-  const providerStrategies = strategies.filter(
-    (s) =>
-      s.id !== "credential" &&
-      (!s.clientFlow || s.clientFlow.type !== "credential"),
-  );
+  // The email and password method is the page's own form; every other method
+  // is a button. Decided by the declared kind, never by an id.
+  const { password: credentialStrategy, providers: providerStrategies } =
+    splitStrategies({ strategies });
   const hasCredential = !!credentialStrategy;
   const hasProviders = providerStrategies.length > 0;
 
-  // Loading state
-  if (strategiesLoading) {
+  if (strategiesLoading) return <AuthCardLoading />;
+
+  const lock = <Lock className="h-5 w-5 text-muted-foreground" />;
+
+  // The sign-in methods could not be read: never claim none are enabled.
+  if (strategiesError) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
-        <AuthLandingCard>
-          <CardContent className="pt-6">
-            <div className="space-y-4">
-              <div
-                className={cn(
-                  "h-4 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-              <div
-                className={cn(
-                  "h-10 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-              <div
-                className={cn(
-                  "h-10 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-              <div
-                className={cn(
-                  "h-10 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-            </div>
-          </CardContent>
-        </AuthLandingCard>
-      </div>
+      <AuthLandingCard>
+        <AuthCardHeader icon={lock} title="Sign in to your account" />
+        <CardContent>
+          <QueryErrorState
+            error={strategiesError}
+            onRetry={retryStrategies}
+            resource="the sign-in methods"
+          />
+        </CardContent>
+      </AuthLandingCard>
     );
   }
 
-  // No strategies enabled
   if (strategies.length === 0) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
-        <AuthLandingCard>
-          <CardHeader className="flex flex-col space-y-1 items-center">
-            <div className="grid size-12 place-items-center rounded-full bg-surface-inset">
-              <Lock className="h-5 w-5 text-muted-foreground" />
-            </div>
-            <CardTitle>Authentication Unavailable</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Alert variant="warning">
-              <AlertIcon>
-                <AlertCircle className="h-4 w-4" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>No authentication methods enabled</AlertTitle>
-                <AlertDescription>
-                  Please contact your system administrator to enable
-                  authentication methods.
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          </CardContent>
-        </AuthLandingCard>
-      </div>
+      <AuthMessageCard
+        icon={lock}
+        title="Nobody can sign in right now"
+        description="Every sign-in method is turned off. Ask an administrator to turn one on."
+        action={
+          <Button className="w-full" onClick={retryStrategies}>
+            Check again
+          </Button>
+        }
+      />
     );
   }
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center">
-      <AuthLandingCard>
-        <CardHeader className="flex flex-col space-y-1 items-center">
-          <div className="grid size-12 place-items-center rounded-full bg-surface-inset">
-            <Lock className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <CardTitle>Sign in to your account</CardTitle>
-          <CardDescription>
-            {hasCredential && hasProviders
-              ? "Choose your preferred sign-in method"
-              : hasCredential
-                ? "Enter your credentials to access the dashboard"
-                : "Continue with your account"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {/* Registration Disabled Banner */}
-            {!registrationAllowed && (
-              <Alert variant="warning">
-                <AlertIcon>
-                  <AlertCircle className="h-4 w-4" />
-                </AlertIcon>
-                <AlertContent>
-                  <AlertTitle>Registration Disabled</AlertTitle>
-                  <AlertDescription>
-                    New user registration is currently disabled. Please contact
-                    an administrator if you need access.
-                  </AlertDescription>
-                </AlertContent>
-              </Alert>
-            )}
+    <AuthLandingCard>
+      <AuthCardHeader
+        icon={lock}
+        title="Sign in to your account"
+        description={
+          hasCredential && hasProviders
+            ? "Choose how you want to sign in."
+            : hasCredential
+              ? "Enter your email and password."
+              : "Continue with your account."
+        }
+      />
+      <CardContent>
+        <div className="space-y-4">
+          {error && <AuthFailure>{error}</AuthFailure>}
 
-            {/* Generic Error Alert */}
-            {error && (
-              <Alert variant="warning">
-                <AlertIcon>
-                  <AlertCircle className="h-4 w-4" />
-                </AlertIcon>
-                <AlertContent>
-                  <AlertDescription>{error}</AlertDescription>
-                </AlertContent>
-              </Alert>
-            )}
-
-            {/* Main Login Options */}
-            {!activeStrategy && (
-              <>
-                {/* Internal Credential Form */}
-                {hasCredential && (
-                  <form className="space-y-4" onSubmit={handleCredentialLogin}>
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email</Label>
-                      <Input
-                        id="email"
-                        placeholder="name@example.com"
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="password">Password</Label>
-                      <Input
-                        id="password"
-                        required
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                      />
-                      <div className="text-right">
-                        <Link
-                          to={resolveRoute(authRoutes.routes.forgotPassword)}
-                          className="text-sm text-primary hover:underline"
-                        >
-                          Forgot password?
-                        </Link>
-                      </div>
-                    </div>
-                    <Button type="submit" className="w-full" disabled={loading}>
-                      {loading ? "Signing In..." : "Sign In"}
-                    </Button>
-                  </form>
-                )}
-
-                {/* Separator */}
-                {hasCredential && hasProviders && (
-                  <div className="relative">
-                    <div className="absolute inset-0 flex items-center">
-                      <span className="w-full border-t border-border/60" />
-                    </div>
-                    <div className="relative flex justify-center text-xs uppercase">
-                      <span className="bg-surface-2 px-2 text-muted-foreground">
-                        Or continue with
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Provider Buttons (OAuth, Redirect, or trigger Form view) */}
-                {hasProviders && (
-                  <div className="space-y-2">
-                    {providerStrategies.map((strategy) => (
-                      <SocialProviderButton
-                        key={strategy.id}
-                        displayName={strategy.displayName}
-                        icon={strategy.icon}
-                        onClick={() => handleProviderClick(strategy)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-
-            {/* Custom Form View (e.g. LDAP) */}
-            {activeStrategy && activeStrategy.clientFlow?.type === "form" && (
-              <form className="space-y-4" onSubmit={handleCustomFormSubmit}>
-                {(() => {
-                  const flow = activeStrategy.clientFlow;
-                  if (flow?.type !== "form") return;
-
-                  return (
-                    <>
-                      <div className="flex items-center mb-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="p-0 h-auto hover:bg-transparent -ml-1 text-muted-foreground hover:text-foreground"
-                          onClick={() => {
-                            setActiveStrategy(undefined);
-                            setError(undefined);
-                          }}
-                        >
-                          <ArrowLeft className="h-4 w-4 mr-1" />
-                          Back
-                        </Button>
-                      </div>
-
-                      <div className="space-y-2">
-                        <h4 className="font-medium text-sm">
-                          Log in with {activeStrategy.displayName}
-                        </h4>
-                        {activeStrategy.description && (
-                          <p className="text-xs text-muted-foreground">
-                            {activeStrategy.description}
-                          </p>
-                        )}
-                      </div>
-
-                      {flow.fields.map((field) => (
-                        <div key={field.name} className="space-y-2">
-                          <Label htmlFor={field.name}>{field.label}</Label>
-                          <Input
-                            id={field.name}
-                            name={field.name}
-                            type={field.type}
-                            placeholder={field.placeholder}
-                            required
-                            value={formValues[field.name] || ""}
-                            onChange={(e) =>
-                              setFormValues((prev) => ({
-                                ...prev,
-                                [field.name]: e.target.value,
-                              }))
-                            }
-                          />
-                        </div>
-                      ))}
-
-                      <Button
-                        type="submit"
-                        className="w-full"
-                        disabled={loading}
-                      >
-                        {loading ? "Processing..." : "Continue"}
-                      </Button>
-                    </>
-                  );
-                })()}
-              </form>
-            )}
-          </div>
-        </CardContent>
-        {registrationAllowed &&
-          strategies.some((s) => s.requiresManualRegistration) && (
-            <CardFooter className="flex justify-center border-t border-border/60 mt-4 pt-4">
-              <div className="text-sm">
-                Don't have an account?{" "}
-                <Link
-                  to={resolveRoute(authRoutes.routes.register)}
-                  className="underline text-primary hover:text-primary/90 font-medium"
+          {/* Main Login Options */}
+          {!activeStrategy && (
+            <>
+              {/* Internal Credential Form */}
+              {hasCredential && (
+                <form
+                  className="grid gap-4"
+                  {...formErrors.formProps({
+                    onSubmit: (e) => void handleCredentialLogin(e),
+                  })}
                 >
-                  Sign up
-                </Link>
-              </div>
-            </CardFooter>
+                  <FormRow label="Email" htmlFor="email" error={formErrors.errorOf("email")}>
+                    <Input
+                      leadingIcon={<Mail />}
+                      id="email"
+                      placeholder="name@example.com"
+                      type="email"
+                      autoComplete="username"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </FormRow>
+                  <FormRow
+                    label="Password"
+                    htmlFor="password"
+                    error={formErrors.errorOf("password")}
+                  >
+                    <PasswordField
+                      leadingIcon={<Lock />}
+                      id="password"
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </FormRow>
+                  <div className="text-right">
+                    <Link
+                      to={resolveRoute(authRoutes.routes.forgotPassword)}
+                      className={cn(standaloneLinkClass, "text-sm")}
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
+                  <Button type="submit" className="w-full" disabled={loading}>
+                    {loading ? "Signing in..." : "Sign in"}
+                  </Button>
+                </form>
+              )}
+
+              {/* Separator */}
+              {hasCredential && hasProviders && (
+                <div className="relative">
+                  <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t border-border" />
+                  </div>
+                  <div className="relative flex justify-center text-xs">
+                    <span className="bg-card px-2 text-muted-foreground">
+                      Or continue with
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Provider Buttons (OAuth, Redirect, or trigger Form view) */}
+              {hasProviders && (
+                <div className="space-y-2">
+                  {providerStrategies.map((strategy) => (
+                    <SocialProviderButton
+                      key={strategy.id}
+                      label={strategy.label}
+                      unavailable={
+                        providerActionOf({ flow: strategy.clientFlow })
+                          .kind === "unavailable"
+                      }
+                      icon={strategy.icon}
+                      onClick={() => handleProviderClick(strategy)}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
           )}
-      </AuthLandingCard>
-    </div>
+
+          {/* Custom method view: a collected-fields form, or a plugin-rendered flow */}
+          {activeStrategy?.clientFlow &&
+            (activeStrategy.clientFlow.type === "form" ||
+              activeStrategy.clientFlow.type === "custom") && (
+              <ActiveMethodView
+                strategy={activeStrategy}
+                formValues={formValues}
+                setFormValues={setFormValues}
+                loading={loading}
+                onSubmit={handleCustomFormSubmit}
+                onBack={() => {
+                  setActiveStrategy(undefined);
+                  setError(undefined);
+                }}
+                returnPath={safeReturnPath({
+                  search: globalThis.location.search,
+                })}
+              />
+            )}
+        </div>
+      </CardContent>
+      {registrationAllowed &&
+        strategies.some((s) => s.requiresManualRegistration) && (
+          <CardFooter className="flex justify-center border-t border-border mt-4 pt-4">
+            <div className="text-sm">
+              Don't have an account?{" "}
+              <Link
+                to={resolveRoute(authRoutes.routes.register)}
+                className={cn(linkClass, "font-medium")}
+              >
+                Sign up
+              </Link>
+            </div>
+          </CardFooter>
+        )}
+      {!registrationAllowed && (
+        <CardFooter className="mt-4 flex justify-center border-t border-border pt-4 text-sm text-muted-foreground">
+          No account yet? Ask an administrator to create one.
+        </CardFooter>
+      )}
+    </AuthLandingCard>
   );
 };
 
@@ -453,7 +391,24 @@ export const LogoutMenuItem = (_props: UserMenuItemsContext) => {
       onClick={() => authApi.signOut()}
       icon={<LogOut className="h-4 w-4" />}
     >
-      Logout
+      Sign out
+    </DropdownMenuItem>
+  );
+};
+
+/**
+ * Account menu link to Settings (SPA navigation). One entry for every
+ * personal page (profile, notifications, appearance, API tokens): the menu
+ * header already links the profile itself.
+ */
+export const SettingsMenuItem = (_props: UserMenuItemsContext) => {
+  const navigate = useNavigate();
+  return (
+    <DropdownMenuItem
+      onClick={() => void navigate(SETTINGS_ROOT_PATH)}
+      icon={<Settings className="h-4 w-4" />}
+    >
+      Settings
     </DropdownMenuItem>
   );
 };
@@ -461,33 +416,13 @@ export const LogoutMenuItem = (_props: UserMenuItemsContext) => {
 export const LoginNavbarAction = () => {
   const authApi = useApi(authApiRef);
   const { data: session, isPending } = authApi.useSession();
-  const { accessRules, loading: accessRulesLoading } = useAccessRules();
-  const [hasCredentialAccount, setHasCredentialAccount] =
-    useState<boolean>(false);
-  const [credentialLoading, setCredentialLoading] = useState(true);
   const { isLowPower } = usePerformance();
 
-  useEffect(() => {
-    if (!session?.user) {
-      setCredentialLoading(false);
-      return;
-    }
-    getAuthClientLazy().listAccounts().then((result) => {
-      if (result.data) {
-        const hasCredential = result.data.some(
-          (account) => account.providerId === "credential",
-        );
-        setHasCredentialAccount(hasCredential);
-      }
-      setCredentialLoading(false);
-    });
-  }, [session?.user]);
-
-  if (isPending || accessRulesLoading || credentialLoading) {
+  if (isPending) {
     return (
       <div
         className={cn(
-          "w-20 h-9 bg-muted rounded-full",
+          "w-20 h-8 bg-muted rounded-md",
           !isLowPower && "animate-pulse",
         )}
       />
@@ -495,14 +430,11 @@ export const LoginNavbarAction = () => {
   }
 
   if (session?.user) {
-    // The user menu is account-only: profile header (rendered by UserMenu) plus
-    // the item slot (help, theme, low-power, density, about, logout), ordered by
-    // each extension's `priority`. Feature navigation lives in the left sidebar
+    // The account menu: profile header (rendered by UserMenu) plus the item
+    // slot (profile, notification preferences, appearance, help, about, sign
+    // out), ordered by each extension's `order`. Feature navigation lives in the left sidebar
     // (routes that declare `nav` metadata).
-    const menuContext: UserMenuItemsContext = {
-      accessRules,
-      hasCredentialAccount,
-    };
+    const menuContext: UserMenuItemsContext = { userId: session.user.id };
 
     return (
       <UserMenu
@@ -515,11 +447,112 @@ export const LoginNavbarAction = () => {
   }
 
   return (
-    <Link to={resolveRoute(authRoutes.routes.login)}>
-      <Button variant="outline" className="flex items-center rounded-full px-5">
+    <Button variant="secondary" size="sm" className="flex items-center" asChild>
+      <Link to={resolveRoute(authRoutes.routes.login)}>
         <LogIn className="mr-2 h-4 w-4" />
-        Login
+        Sign in
+      </Link>
+    </Button>
+  );
+};
+
+/** The body of a sign-in method that is not a plain button: a form or a plugin-rendered flow. */
+export const ActiveMethodView: React.FC<{
+  strategy: EnabledAuthStrategy;
+  formValues: Record<string, string>;
+  setFormValues: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  loading: boolean;
+  onSubmit: (e: React.FormEvent) => void;
+  onBack: () => void;
+  returnPath: string;
+}> = ({
+  strategy,
+  formValues,
+  setFormValues,
+  loading,
+  onSubmit,
+  onBack,
+  returnPath,
+}) => {
+  const formErrors = useFormErrors();
+  const flow = strategy.clientFlow;
+  const header = (
+    <>
+      <div className="flex items-center mb-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="p-0 h-auto hover:bg-transparent -ml-1 text-muted-foreground hover:text-foreground"
+          onClick={onBack}
+        >
+          <ArrowLeft className="h-4 w-4 mr-1" />
+          Back
+        </Button>
+      </div>
+      <div className="space-y-2">
+        <Subheading headingLevel={4}>Sign in with {strategy.label}</Subheading>
+        {strategy.description && (
+          <p className="text-xs text-muted-foreground">
+            {strategy.description}
+          </p>
+        )}
+      </div>
+    </>
+  );
+
+  if (flow?.type === "custom") {
+    return (
+      <div className="space-y-4">
+        {header}
+        <ExtensionSlot
+          slot={SignInMethodSlot}
+          context={{
+            slotId: flow.slot,
+            strategyId: strategy.id,
+            label: strategy.label,
+            target: flow.target,
+            returnPath,
+          }}
+        />
+      </div>
+    );
+  }
+  if (flow?.type !== "form") return;
+
+  return (
+    <form className="space-y-4" {...formErrors.formProps({ onSubmit })}>
+      {header}
+      {flow.fields.map((field) => {
+        const props = formFieldProps({ field });
+        return (
+          <FormRow
+            key={field.name}
+            label={field.label}
+            htmlFor={field.name}
+            {...(field.description ? { hint: field.description } : {})}
+            error={formErrors.errorOf(field.name)}
+          >
+            <Input
+              id={field.name}
+              name={field.name}
+              type={props.type}
+              placeholder={props.placeholder}
+              autoComplete={props.autoComplete}
+              required={props.required}
+              value={formValues[field.name] || ""}
+              onChange={(e) =>
+                setFormValues((prev) => ({
+                  ...prev,
+                  [field.name]: e.target.value,
+                }))
+              }
+            />
+          </FormRow>
+        );
+      })}
+      <Button type="submit" className="w-full" disabled={loading}>
+        {loading ? "Signing in..." : (flow.submitLabel ?? "Sign in")}
       </Button>
-    </Link>
+    </form>
   );
 };

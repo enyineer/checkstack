@@ -6,7 +6,7 @@ import { createMockLogger } from "@checkstack/test-utils-backend";
 import type {
   BoundTelemetrySink,
   TelemetryListenerContext,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { NormalizedLogRecord } from "@checkstack/telemetry-common";
 import {
   SyslogSourceConfigSchema,
@@ -32,7 +32,7 @@ function makeSink(): { sink: BoundTelemetrySink; emitted: NormalizedLogRecord[] 
   const emitted: NormalizedLogRecord[] = [];
   const sink: BoundTelemetrySink = {
     boundSignals: ["logs"],
-    async emit(signal, records) {
+    async emit({ signal, records }) {
       if (signal === "logs") {
         // The generic `S` is erased at runtime; the `signal === "logs"` guard
         // guarantees these are log records, but TS cannot narrow the generic.

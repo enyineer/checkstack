@@ -66,7 +66,7 @@ describe("asQuestionCard", () => {
 });
 
 describe("asConfirmCard", () => {
-  test("recognises a well-formed confirm card", () => {
+  test("recognizes a well-formed confirm card", () => {
     const card = asConfirmCard({
       __confirm: true,
       toolName: "automation.propose",
@@ -88,7 +88,7 @@ describe("asConfirmCard", () => {
     expect(asConfirmCard("text")).toBeUndefined();
   });
 
-  test("parses an update card's before -> after diff", () => {
+  test("parses an update card's changes and ignores what is no row", () => {
     const card = asConfirmCard({
       __confirm: true,
       toolName: "healthcheck.update",
@@ -96,26 +96,26 @@ describe("asConfirmCard", () => {
       summary: "Update X",
       token: "propose:1.2",
       payload: {},
-      diff: [{ path: "intervalSeconds", before: 60, after: 30 }],
+      changes: [{ label: "Runs every", before: "1 minute", after: "30 seconds" }, { path: "x" }],
       expiresAt: "2026-06-01T00:10:00Z",
     });
-    expect(card?.diff).toEqual([
-      { path: "intervalSeconds", before: 60, after: 30 },
+    expect(card?.changes).toEqual([
+      { label: "Runs every", before: "1 minute", after: "30 seconds" },
     ]);
   });
 });
 
 describe("asAppliedCard", () => {
-  test("recognises an auto-applied result with its diff", () => {
+  test("recognizes an auto-applied result with its changes", () => {
     const card = asAppliedCard({
       __applied: true,
       toolName: "healthcheck.update",
       summary: "Updated X",
       result: { id: "hc1" },
-      diff: [{ path: "intervalSeconds", before: 60, after: 30 }],
+      changes: [{ label: "Runs every", before: "1 minute", after: "30 seconds" }],
     });
     expect(card?.toolName).toBe("healthcheck.update");
-    expect(card?.diff).toHaveLength(1);
+    expect(card?.changes).toHaveLength(1);
     expect(card?.result).toEqual({ id: "hc1" });
   });
 
@@ -136,6 +136,12 @@ describe("chunkToEvent", () => {
       type: "text-delta",
       delta: "Yo",
     });
+  });
+
+  test("maps the server-shutdown data part to a server-restarting event (not an error)", () => {
+    expect(
+      chunkToEvent({ type: "data-server-shutdown", data: { resume: true } }),
+    ).toEqual({ type: "server-restarting" });
   });
 
   test("maps a start-step chunk to a step-start event", () => {
@@ -298,5 +304,20 @@ describe("readChatStream (DOM-free)", () => {
     expect(text).toBe("Hello world");
     expect(events.some((e) => e.type === "confirm-card")).toBe(true);
     expect(events.at(-1)?.type).toBe("done");
+  });
+
+  test("a stream ended by a shutting-down server yields the partial text, server-restarting, then done", async () => {
+    const stream = streamOf([
+      'data: {"type":"text-delta","delta":"Par"}\n\n',
+      'data: {"type":"data-server-shutdown","data":{"resume":true}}\n\n',
+      "data: [DONE]\n\n",
+    ]);
+    const events: ChatStreamEvent[] = [];
+    for await (const e of readChatStream(stream)) events.push(e);
+    expect(events.map((e) => e.type)).toEqual([
+      "text-delta",
+      "server-restarting",
+      "done",
+    ]);
   });
 });

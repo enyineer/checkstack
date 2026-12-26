@@ -1,4 +1,5 @@
-import type { SandboxPolicy } from "./policy";
+import type { SandboxPolicy } from "@checkstack/common";
+import { isBrandedInstance } from "@checkstack/common";
 
 /**
  * The set of sandbox layers. Used as keys in the enforced/downgrade maps so
@@ -69,12 +70,26 @@ export interface EffectiveSandbox {
   platform: string;
 }
 
+const SANDBOX_UNAVAILABLE_ERROR_BRAND = Symbol.for("checkstack.backend-api.SandboxUnavailableError");
+
 /**
  * Thrown by the hardening builder when a requested layer cannot be enforced
  * and the policy's `onUnavailable` is `"fail"`. The runner catches this and
  * returns a clean failure result WITHOUT spawning an unsandboxed child.
  */
 export class SandboxUnavailableError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [SANDBOX_UNAVAILABLE_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: SandboxUnavailableError,
+      brand: SANDBOX_UNAVAILABLE_ERROR_BRAND,
+      value,
+    });
+  }
+
   readonly downgrades: SandboxDowngrade[];
 
   constructor(downgrades: SandboxDowngrade[]) {

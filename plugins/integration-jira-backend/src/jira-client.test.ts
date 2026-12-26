@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from "bun:test";
 
 import { buildSearchJql, createJiraClient } from "./jira-client";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 /** Minimal no-op logger for tests */
 const testLogger: Logger = {

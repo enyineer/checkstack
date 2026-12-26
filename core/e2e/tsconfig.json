@@ -2,10 +2,22 @@
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
     "tests",
+    "manual",
+    "upgrade",
     "playwright.config.ts",
+    "e2e-part.logic.ts",
     "satellite-telemetry.e2e.it.test.ts"
   ],
   "references": [
+    {
+      "path": "../../plugins/healthcheck-browser-backend"
+    },
+    {
+      "path": "../../plugins/storage-s3-backend"
+    },
+    {
+      "path": "../common"
+    },
     {
       "path": "../ingest-utils"
     },

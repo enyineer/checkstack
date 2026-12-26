@@ -1,5 +1,6 @@
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
 import { eq, sql } from "drizzle-orm";
+import { rateAfterFlushSql } from "@checkstack/telemetry-backend-api";
 import type { StreamActivity } from "@checkstack/metricstream-common";
 import * as schema from "../schema";
 import { metricStreamActivity } from "../schema";
@@ -8,21 +9,21 @@ type Runner = ScopedQueryRunner<typeof schema>;
 
 /**
  * Update a stream's single activity row once per flush (NEVER per datapoint):
- * advances `lastReceivedAt`, stores the latest rate estimate, and ADDS the
+ * advances `lastReceivedAt`, counts the received items into the per-minute rate, and ADDS the
  * flush's dropped-series / dropped-datapoint counts to the running totals.
  */
 export async function touchStreamActivity({
   runner,
   streamId,
   receivedAt,
-  rateEstimate,
+  received,
   droppedSeries = 0,
   droppedDatapoints = 0,
 }: {
   runner: Runner;
   streamId: string;
   receivedAt: Date;
-  rateEstimate: number;
+  received: number;
   droppedSeries?: number;
   droppedDatapoints?: number;
 }): Promise<void> {
@@ -31,7 +32,7 @@ export async function touchStreamActivity({
     .values({
       streamId,
       lastReceivedAt: receivedAt,
-      approxDatapointsPerMinute: Math.round(rateEstimate),
+      approxDatapointsPerMinute: received,
       droppedSeriesCount: droppedSeries,
       droppedDatapointsCount: droppedDatapoints,
     })
@@ -39,7 +40,12 @@ export async function touchStreamActivity({
       target: [metricStreamActivity.streamId],
       set: {
         lastReceivedAt: sql`greatest(${metricStreamActivity.lastReceivedAt}, excluded.last_received_at)`,
-        approxDatapointsPerMinute: sql`excluded.approx_datapoints_per_minute`,
+        approxDatapointsPerMinute: rateAfterFlushSql({
+          rate: metricStreamActivity.approxDatapointsPerMinute,
+          lastFlushAt: metricStreamActivity.lastReceivedAt,
+          flushAt: sql`excluded.last_received_at`,
+          received: sql`excluded.approx_datapoints_per_minute`,
+        }),
         droppedSeriesCount: sql`${metricStreamActivity.droppedSeriesCount} + excluded.dropped_series_count`,
         droppedDatapointsCount: sql`${metricStreamActivity.droppedDatapointsCount} + excluded.dropped_datapoints_count`,
       },
@@ -92,7 +98,7 @@ export async function readStreamActivity({
   return {
     streamId: row.streamId,
     lastReceivedAt: row.lastReceivedAt,
-    approxDatapointsPerMinute: Number(row.approxDatapointsPerMinute),
+    approxDatapointsPerMinute: Math.round(row.approxDatapointsPerMinute),
     droppedSeriesCount: Number(row.droppedSeriesCount),
     droppedDatapointsCount: Number(row.droppedDatapointsCount),
     droppedInTransitCount: Number(row.droppedInTransitCount),

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
+import { formatDate } from "@checkstack/ui";
 import type { AccountSession } from "@checkstack/auth-common";
 import {
   describeSessionExpiry,
-  formatRelativeTime,
   groupAccountSessions,
-  revokeConfirmationMessage,
+  endSessionQuestion,
+  visibleSessions,
 } from "./sessions.logic";
 
 const now = new Date("2026-12-05T12:00:00Z");
@@ -40,49 +41,67 @@ describe("groupAccountSessions", () => {
   });
 });
 
-describe("formatRelativeTime", () => {
-  it.each([
-    [new Date("2026-12-05T11:55:00Z"), "5 minutes ago"],
-    [new Date("2026-12-08T12:00:00Z"), "in 3 days"],
-    [new Date("2026-12-05T11:59:50Z"), "just now"],
-  ])("formats %s", (date, expected) => {
-    expect(formatRelativeTime({ date, now })).toBe(expected);
-  });
-});
-
 describe("describeSessionExpiry", () => {
   it("describes browser and client expiry", () => {
     expect(describeSessionExpiry({ session: base, now })).toBe(
       "Expires in 3 days",
     );
     expect(describeSessionExpiry({ session: client, now })).toBe(
-      "Offline access, renews until next month",
+      `Stays connected until ${formatDate("2027-01-04T12:00:00Z")}`,
     );
     expect(
       describeSessionExpiry({
         session: { ...client, offlineAccess: false },
         now,
       }),
-    ).toBe("Signed in until next month");
+    ).toBe(`Signed in until ${formatDate("2027-01-04T12:00:00Z")}`);
   });
 
   it("explains a client with consent but no live tokens", () => {
     expect(
       describeSessionExpiry({ session: { ...client, expiresAt: null }, now }),
-    ).toBe("Authorized, no active tokens");
+    ).toBe("Not signed in at the moment");
   });
 });
 
-describe("revokeConfirmationMessage", () => {
-  it("warns that revoking the current session signs you out", () => {
-    expect(
-      revokeConfirmationMessage({ session: { ...base, current: true } }),
-    ).toBe("This signs you out of this browser.");
+describe("endSessionQuestion", () => {
+  it("signs a browser out, this one or another", () => {
+    expect(endSessionQuestion({ session: { ...base, current: true } })).toMatchObject({
+      action: "signOut",
+      name: "of this browser",
+    });
+    expect(endSessionQuestion({ session: base })).toMatchObject({
+      action: "signOut",
+      name: base.label,
+    });
   });
 
-  it("says a revoked client must re-authorize", () => {
-    expect(revokeConfirmationMessage({ session: client })).toContain(
-      "must ask for permission again",
+  it("disconnects an app, which somebody has to approve again", () => {
+    const question = endSessionQuestion({ session: client });
+    expect(question).toMatchObject({ action: "disconnect", type: "app", name: client.label });
+    expect(question.effect).toContain("Somebody has to approve it again");
+  });
+});
+
+describe("visibleSessions", () => {
+  const make = (id: number, over: Partial<AccountSession> = {}): AccountSession =>
+    ({
+      kind: "browser",
+      id: String(id),
+      label: "Chrome on macOS",
+      current: false,
+      lastActiveAt: new Date(2026, 0, 1, 0, id),
+      ...over,
+    }) as AccountSession;
+
+  it("lists this browser first and cuts a long list until expanded", () => {
+    const sessions = Array.from({ length: 70 }, (_unused, i) =>
+      make(i, i === 3 ? { current: true } : {}),
     );
+    const { shown, hiddenCount } = visibleSessions({ sessions, expanded: false });
+    expect(shown).toHaveLength(5);
+    expect(shown[0]?.current).toBe(true);
+    expect(hiddenCount).toBe(65);
+    expect(visibleSessions({ sessions, expanded: true }).shown).toHaveLength(70);
   });
 });

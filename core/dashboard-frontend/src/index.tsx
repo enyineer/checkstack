@@ -1,82 +1,77 @@
+import { tipReads } from "@checkstack/tips-frontend";
 import { HeartPulse, Sparkles, Terminal } from "lucide-react";
 import {
-  FrontendPlugin,
-  DashboardSlot,
-  createSlotExtension,
+  createFrontendPlugin,
+  extensionScope,
+  HomeTopSlot,
 } from "@checkstack/frontend-api";
-import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
-import { pluginMetadata } from "./pluginMetadata";
-import { CatalogBrowseBadgeDataFiller } from "./components/CatalogBrowseBadgeDataFiller";
+import { CatalogApi } from "@checkstack/catalog-common";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { TriageApi } from "@checkstack/triage-common";
+import { pluginMetadata } from "./plugin-metadata";
 
-export const dashboardPlugin: FrontendPlugin = {
+const ext = extensionScope({ plugin: pluginMetadata });
+
+export const dashboardPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   extensions: [
-    {
-      id: "dashboard.welcome",
-      slot: DashboardSlot,
-      metadata: {
-        priority: 0,
-        title: "Welcome",
-        description: "Welcome tip, queue-lag alert and the getting-started checklist",
-        icon: Sparkles,
-        defaultSize: { w: 24, h: 6 },
-      },
+    // The guest sign-in card sits at the top of Home (it no longer has a
+    // built-in dashboard). The welcome tip stays placeable as the "Welcome"
+    // widget; each notice has one owner so none renders twice on Home. Queue
+    // lag is a chip in the verdict bar (queue-frontend fills it).
+    ext.slot(HomeTopSlot, {
+      id: "home.notices",
+      optionalReads: [...tipReads],
       load: () =>
         import("./components/DashboardWelcomeSection").then((m) => ({
-          default:
-            m.DashboardWelcomeSection as React.ComponentType<unknown>,
+          default: m.HomeTopNotices,
         })),
-    },
-    {
-      id: "dashboard.system-health",
-      slot: DashboardSlot,
-      metadata: {
-        priority: 10,
-        title: "System health",
-        description: "Fleet health overview and the systems that need attention",
-        icon: HeartPulse,
-        defaultSize: { w: 24, h: 14 },
-      },
+    }),
+    ext.dashboardWidget({
+      id: "welcome",
+      order: 0,
+      title: "Welcome",
+      description: "Welcome tip for new users",
+      icon: Sparkles,
+      defaultSize: { w: 24, h: 6 },
+      optionalReads: [...tipReads],
+      load: () =>
+        import("./components/DashboardWelcomeSection").then((m) => ({
+          default: m.DashboardWelcomeSection,
+        })),
+    }),
+    ext.dashboardWidget({
+      id: "system-health",
+      order: 10,
+      title: "System health",
+      description: "Health of all systems, and the ones that need attention",
+      icon: HeartPulse,
+      defaultSize: { w: 24, h: 14 },
+      reads: [TriageApi.contract.getIssues],
       load: () =>
         import("./components/DashboardSystemHealthSection").then((m) => ({
-          default:
-            m.DashboardSystemHealthSection as React.ComponentType<unknown>,
+          default: m.DashboardSystemHealthSection,
         })),
-    },
-    {
-      id: "dashboard.recent-activity",
-      slot: DashboardSlot,
-      metadata: {
-        priority: 30,
-        title: "Recent activity",
-        description: "Live feed of health-check runs as they complete",
-        icon: Terminal,
-        defaultSize: { w: 24, h: 11 },
-      },
+    }),
+    ext.dashboardWidget({
+      id: "recent-activity",
+      order: 30,
+      title: "Recent activity",
+      description: "Live feed of health-check runs as they complete",
+      icon: Terminal,
+      defaultSize: { w: 24, h: 11 },
+      // The feed shows health-check results; the systems read only decides
+      // whether there is anything to watch.
+      reads: [
+        HealthCheckApi.contract.getBulkSystemHealthStatus,
+        CatalogApi.contract.getEntities,
+      ],
       load: () =>
         import("./components/DashboardRecentActivitySection").then((m) => ({
-          default:
-            m.DashboardRecentActivitySection as React.ComponentType<unknown>,
+          default: m.DashboardRecentActivitySection,
         })),
-    },
-    // Eager filler for catalog's browse-view data boundary: wraps the whole
-    // browse tree in SystemBadgeDataProvider so the per-row health / incident /
-    // maintenance badges read bulk data from context instead of fetching per row
-    // (fixes the browse N+1). Eager (not lazy) so the provider is in place before
-    // the first row renders and no badge falls back to its singular RPC.
-    createSlotExtension(CatalogBrowseDataBoundarySlot, {
-      id: "dashboard.catalog.browse-badge-data",
-      component: CatalogBrowseBadgeDataFiller,
     }),
   ],
-};
+});
 
 export default dashboardPlugin;
-
-// Export provider for use in other plugins
-export {
-  SystemBadgeDataProvider,
-  useSystemBadgeData,
-  useSystemBadgeDataOptional,
-  type SystemBadgeData,
-} from "./components/SystemBadgeDataProvider";

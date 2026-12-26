@@ -1,3 +1,11 @@
+import { z } from "zod";
+import {
+  MAX_RESOURCE_ID_CHARS,
+  defineTransportPlugin,
+  Versioned,
+  configString,
+  type TransportClient,
+} from "@checkstack/common";
 /**
  * The `tracestream` health-check strategy. Unlike a network strategy it probes
  * NOTHING: a trace stream's health is derived by the collectors from
@@ -9,27 +17,25 @@
  */
 
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedCounter,
   mergeCounter,
-  z,
-  configString,
   baseStrategyConfigSchema,
   type ConnectedClient,
   type InferAggregatedResult,
-  type TransportClient,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultString,
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
 import {
+  pluginMetadata,
   TRACESTREAM_STRATEGY_ID as TRACESTREAM_STRATEGY_ID_SHARED,
-  TRACESTREAM_STREAM_OPTIONS_RESOLVER,
+  tracestreamResourceTypes,
+  tracestreamStreamStoryLink,
 } from "@checkstack/tracestream-common";
 import type { Storage } from "../storage";
 import {
@@ -41,24 +47,16 @@ import {
 /** Strategy id (unqualified). Registered as `tracestream.tracestream`. */
 export const TRACESTREAM_STRATEGY_ID = TRACESTREAM_STRATEGY_ID_SHARED;
 
-/**
- * Resolver name the config's `streamId` field references for dynamic dropdown
- * options (a stream picker). DynamicForm renders it as a plain input until the
- * host editor supplies a matching resolver, so the annotation is safe. The shared
- * name lives in `tracestream-common` so the frontend resolver cannot drift from
- * this annotation.
- */
-export const STREAM_OPTIONS_RESOLVER = TRACESTREAM_STREAM_OPTIONS_RESOLVER;
-
 // ============================================================================
 // CONFIG
 // ============================================================================
 
 export const traceStreamStrategyConfigSchema = baseStrategyConfigSchema.extend({
   streamId: configString({
-    "x-options-resolver": STREAM_OPTIONS_RESOLVER,
+    "x-resource": { type: tracestreamResourceTypes.stream, action: "read" },
   })
     .min(1)
+    .max(MAX_RESOURCE_ID_CHARS)
     .describe("The trace stream to evaluate"),
 });
 
@@ -80,6 +78,11 @@ export interface TraceStreamHealthClient extends TransportClient<never, never> {
   readonly reader: TraceStreamHealthReader;
 }
 
+/** The tracestream strategy plugin, typed by its client; collectors list it. */
+export const tracestreamTransportPlugin = defineTransportPlugin<TraceStreamHealthClient>({
+  pluginMetadata,
+});
+
 // ============================================================================
 // RESULT / AGGREGATION (strategy-level; metrics come from collectors)
 // ============================================================================
@@ -97,7 +100,7 @@ type TraceStreamResult = z.infer<typeof traceStreamResultSchema>;
 const traceStreamAggregatedFields = {
   errorCount: aggregatedCounter({
     "x-chart-type": "counter",
-    "x-chart-label": "Config Errors",
+    "x-chart-label": "Config errors",
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": false,
   }),
@@ -107,42 +110,49 @@ type TraceStreamAggregatedResult = InferAggregatedResult<
   typeof traceStreamAggregatedFields
 >;
 
-const SETUP_INSTRUCTIONS = `Select the **trace stream** to evaluate. This check does not probe anything -
-it reads the stream's pre-aggregated trace metrics each tick.
+const SETUP_INSTRUCTIONS = `Select the **trace stream** to evaluate. The check reads the traces that
+already arrived; it contacts no server.
 
-Set the check **interval** to the cadence you want the trace metrics evaluated
-at (60s is a good default). Add the **Window metrics** collector and assert on
-its fields, e.g. \`errorSpanCount >= 5\` over the window, or
-\`secondsSinceLastSpan < 600\` to alert when a stream goes silent. Add an
-**Operation latency** collector to assert on a service/operation's \`p95Ms\`. A
-debounced fast-path also re-evaluates within seconds of an error burst.`;
+Every minute is a good start for **How often**. Add the check item **Window
+metrics** and a rule on it, for example more than 5 failed spans in the window,
+or no trace for 10 minutes. Add **Operation latency** to watch how long one
+operation of a service takes. When many errors arrive at once, the check runs
+again within seconds.`;
 
 // ============================================================================
 // STRATEGY
 // ============================================================================
 
 export class TraceStreamHealthStrategy
-  implements
-    HealthCheckStrategy<
-      TraceStreamStrategyConfig,
-      TraceStreamHealthClient,
-      TraceStreamResult,
-      typeof traceStreamAggregatedFields
-    >
+  extends HealthCheckStrategyBase<
+    TraceStreamStrategyConfig,
+    TraceStreamHealthClient,
+    TraceStreamResult,
+    typeof traceStreamAggregatedFields
+  >
 {
   id = TRACESTREAM_STRATEGY_ID;
-  displayName = "Trace Stream";
-  description = "Assert on windowed metrics derived from a trace stream";
-  // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
-  // endpoint validates its output against StrategyCategorySchema, and a non-enum
-  // string 500s the whole strategy picker. The base interface types `category`
-  // as a bare string, so only the enum constant keeps this safe.
+  transport = tracestreamTransportPlugin;
+  label = "Trace stream";
+  description = "Check metrics computed from a trace stream over a time window";
+  // A well-known category id (see StrategyCategory); the category is an open
+  // string, a plugin may add a group of its own (`<pluginId>.<id>` with `categoryLabel`).
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
+  connectionIsTheCheck = false;
+  example = "the error rate of a service";
   setupInstructions = SETUP_INSTRUCTIONS;
+
+  /** The stream the check reads is where to look next: "Open stream" leads the problem page. */
+  storyLinks({ config }: { config: Record<string, unknown> }) {
+    return typeof config.streamId === "string" && config.streamId
+      ? [tracestreamStreamStoryLink({ streamId: config.streamId, role: "primary" })]
+      : [];
+  }
 
   private readonly storage: Storage;
 
   constructor({ storage }: { storage: Storage }) {
+    super();
     this.storage = storage;
   }
 
@@ -162,19 +172,16 @@ export class TraceStreamHealthStrategy
   });
 
   mergeResult(
-    existing: TraceStreamAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<TraceStreamResult>,
+    { existing, run: newRun }: { existing: TraceStreamAggregatedResult | undefined; run: HealthCheckRunForAggregation<TraceStreamResult> },
   ): TraceStreamAggregatedResult {
     return {
-      errorCount: mergeCounter(existing?.errorCount, !!newRun.metadata?.error),
+      errorCount: mergeCounter({ existing: existing?.errorCount, increment: !!newRun.metadata?.error }),
     };
   }
 
-  async createClient(
-    config: unknown,
+  protected async connect(
+    { config: { streamId } }: { config: TraceStreamStrategyConfig },
   ): Promise<ConnectedClient<TraceStreamHealthClient>> {
-    const { streamId } = this.config.validate(config);
-
     const handle = await loadStreamHandle({ storage: this.storage, streamId });
     if (!handle) {
       // Config error: the referenced stream was deleted. Treated by the executor
@@ -197,7 +204,7 @@ export class TraceStreamHealthStrategy
 
     return {
       client,
-      close: () => {
+      close: async () => {
         // Read handle over a shared pool; nothing to release.
       },
     };

@@ -2,13 +2,14 @@ import path from "node:path";
 import fs from "node:fs";
 import { eq, and, notInArray } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import { NON_LOADABLE_PACKAGE_TYPES } from "@checkstack/common/host";
 import { plugins } from "../schema";
 import { rootLogger } from "../logger";
 
 export interface PluginMetadata {
   packageName: string; // From package.json "name"
   pluginPath: string; // Absolute path to plugin directory
-  type: "backend" | "frontend" | "common";
+  type: "backend" | "frontend" | "common" | "plugin";
   enabled: boolean;
   version: string; // From package.json "version"
   /**
@@ -60,12 +61,17 @@ export function extractPluginMetadata({
     }
 
     const type = pkgJson.checkstack.type;
-    if (type === "tooling") {
-      rootLogger.debug(`⏭️  Skipping package '${pkgJson.name}': Identified as 'tooling'`);
+    if ((NON_LOADABLE_PACKAGE_TYPES as readonly string[]).includes(type)) {
+      rootLogger.debug(`⏭️  Skipping package '${pkgJson.name}': Identified as '${type}'`);
       return undefined;
     }
 
-    if (type !== "backend" && type !== "frontend" && type !== "common") {
+    if (
+      type !== "backend" &&
+      type !== "frontend" &&
+      type !== "common" &&
+      type !== "plugin"
+    ) {
       rootLogger.debug(`⏭️  Skipping package '${pkgJson.name}': Invalid checkstack type '${type}'`);
       return undefined;
     }
@@ -96,7 +102,7 @@ export function discoverLocalPlugins({
   type,
 }: {
   workspaceRoot: string;
-  type?: "backend" | "frontend" | "common";
+  type?: "backend" | "frontend" | "common" | "plugin";
 }): PluginMetadata[] {
   const discovered: PluginMetadata[] = [];
 
@@ -154,15 +160,19 @@ export async function syncPluginsToDatabase({
       .limit(1);
 
     if (existing.length === 0) {
-      // Insert new plugin
-      await db.insert(plugins).values({
-        name: plugin.packageName,
-        path: plugin.pluginPath,
-        type: plugin.type,
-        enabled: plugin.enabled,
-        isUninstallable: false, // Local plugins are part of monorepo
-        version: plugin.version,
-      });
+      // Pods of an upgrade start at the same moment and all find the plugin
+      // missing; the first one inserts it.
+      await db
+        .insert(plugins)
+        .values({
+          name: plugin.packageName,
+          path: plugin.pluginPath,
+          type: plugin.type,
+          enabled: plugin.enabled,
+          isUninstallable: false, // Local plugins are part of monorepo
+          version: plugin.version,
+        })
+        .onConflictDoNothing();
     } else {
       // Update existing plugin ONLY if it's a local plugin (not remotely installed)
       // This handles the case where a plugin directory was renamed AND keeps

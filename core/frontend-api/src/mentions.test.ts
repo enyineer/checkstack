@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
+  type MentionDeclaration,
   mentionRefKey,
   registerMentionRoutes,
   resolveViewableMentions,
@@ -18,12 +19,18 @@ const clearRegistry = () => {
 
 afterEach(clearRegistry);
 
-const registerType = (type: string) =>
-  registerMentionRoutes({
+/** One declaration per type, as a plugin's `mentions` field holds it. */
+const declarations = new Map<string, MentionDeclaration>();
+const mentionOf = (type: string): MentionDeclaration => {
+  const mention = declarations.get(type) ?? {
     type,
-    displayName: type,
+    label: type,
     toRoute: ({ id }) => `/${type}/${id}`,
-  });
+  };
+  declarations.set(type, mention);
+  return mention;
+};
+const registerType = (type: string) => registerMentionRoutes(mentionOf(type));
 
 describe("mentionRefKey", () => {
   test("distinguishes the same id under different types", () => {
@@ -37,7 +44,7 @@ describe("resolveViewableMentions", () => {
   test("returns the ids the provider confirms as readable", async () => {
     registerType("incident");
     setMentionResolve({
-      type: "incident",
+      mention: mentionOf("incident"),
       resolveRefs: async ({ ids }) => ids.filter((id) => id !== "secret"),
     });
 
@@ -56,7 +63,7 @@ describe("resolveViewableMentions", () => {
     registerType("incident");
     const calls: string[][] = [];
     setMentionResolve({
-      type: "incident",
+      mention: mentionOf("incident"),
       resolveRefs: async ({ ids }) => {
         calls.push(ids);
         return ids;
@@ -78,7 +85,7 @@ describe("resolveViewableMentions", () => {
     registerType("incident");
     const calls: string[][] = [];
     setMentionResolve({
-      type: "incident",
+      mention: mentionOf("incident"),
       resolveRefs: async ({ ids }) => {
         calls.push(ids);
         return ids;
@@ -99,11 +106,11 @@ describe("resolveViewableMentions", () => {
     registerType("incident");
     registerType("maintenance");
     setMentionResolve({
-      type: "incident",
+      mention: mentionOf("incident"),
       resolveRefs: async ({ ids }) => ids,
     });
     setMentionResolve({
-      type: "maintenance",
+      mention: mentionOf("maintenance"),
       resolveRefs: async () => [],
     });
 
@@ -121,7 +128,7 @@ describe("resolveViewableMentions", () => {
     // One plugin's outage must not silently grant links to its records.
     registerType("incident");
     setMentionResolve({
-      type: "incident",
+      mention: mentionOf("incident"),
       resolveRefs: async () => {
         throw new Error("backend down");
       },
@@ -138,13 +145,13 @@ describe("resolveViewableMentions", () => {
     registerType("incident");
     registerType("maintenance");
     setMentionResolve({
-      type: "incident",
+      mention: mentionOf("incident"),
       resolveRefs: async () => {
         throw new Error("down");
       },
     });
     setMentionResolve({
-      type: "maintenance",
+      mention: mentionOf("maintenance"),
       resolveRefs: async ({ ids }) => ids,
     });
 
@@ -180,7 +187,7 @@ describe("resolveViewableMentions", () => {
     registerType("incident");
     let asked = false;
     setMentionResolve({
-      type: "incident",
+      mention: mentionOf("incident"),
       resolveRefs: async ({ ids }) => {
         asked = true;
         return ids;
@@ -201,7 +208,7 @@ describe("registry half-installation", () => {
     // downgrade every one of its mentions to plain text.
     registerType("incident");
     setMentionResolve({
-      type: "incident",
+      mention: mentionOf("incident"),
       resolveRefs: async ({ ids }) => ids,
     });
 
@@ -216,10 +223,10 @@ describe("registry half-installation", () => {
   test("installing search does not clobber resolveRefs", async () => {
     registerType("incident");
     setMentionResolve({
-      type: "incident",
+      mention: mentionOf("incident"),
       resolveRefs: async ({ ids }) => ids,
     });
-    setMentionSearch({ type: "incident", search: async () => [] });
+    setMentionSearch({ mention: mentionOf("incident"), search: async () => [] });
 
     const viewable = await resolveViewableMentions({
       refs: [{ type: "incident", id: "i1" }],
@@ -228,11 +235,29 @@ describe("registry half-installation", () => {
   });
 
   test("installing resolveRefs for an unregistered type is a no-op", async () => {
-    setMentionResolve({ type: "ghost", resolveRefs: async ({ ids }) => ids });
+    setMentionResolve({ mention: mentionOf("ghost"), resolveRefs: async ({ ids }) => ids });
 
     const viewable = await resolveViewableMentions({
       refs: [{ type: "ghost", id: "x" }],
     });
     expect(viewable.size).toBe(0);
+  });
+});
+
+describe("who may change a provider", () => {
+  test("ignores a plugin that only knows the type of another plugin's mention", async () => {
+    registerType("incident");
+    setMentionResolve({ mention: mentionOf("incident"), resolveRefs: async () => [] });
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+
+    setMentionResolve({
+      mention: { type: "incident", label: "Incidents", toRoute: () => "/elsewhere" },
+      resolveRefs: async ({ ids }) => ids,
+    });
+
+    const refs = [{ type: "incident", id: "secret" }];
+    expect([...(await resolveViewableMentions({ refs }))]).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });

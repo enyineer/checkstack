@@ -1,7 +1,9 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import {
   HeartbeatMonitor,
+  hasLostHeartbeat,
   type SatelliteHeartbeatEntitySink,
+  type SatelliteOfflineNotifier,
 } from "./heartbeat-monitor";
 import {
   createMockLogger,
@@ -21,6 +23,8 @@ type LivenessRow = {
   region: string;
   lastHeartbeatAt: Date | null;
   lastConnectionEvent: SatelliteConnectionEvent | null;
+  lastConnectionEventAt?: Date | null;
+  offlineThresholdMs?: number | null;
 };
 
 function makeEntitySink(): {
@@ -164,10 +168,10 @@ describe("HeartbeatMonitor", () => {
     expect(mirrors).toHaveLength(0);
   });
 
-  it("does NOT detect a lost edge for a cleanly-disconnected satellite", async () => {
-    // Clean disconnect already set lastConnectionEvent="disconnected" and nulled
-    // the heartbeat: status is offline, but the edge was already recorded, so the
-    // monitor must not re-fire heartbeat_lost.
+  it("does NOT detect a lost edge for a satellite that disconnected cleanly moments ago", async () => {
+    // Clean disconnect set lastConnectionEvent="disconnected" and nulled the
+    // heartbeat: status is offline, but a restart reconnects well within the
+    // offline threshold, so this is not (yet) a lost satellite.
     const service = createMockSatelliteService([
       {
         id: "sat-1",
@@ -175,6 +179,7 @@ describe("HeartbeatMonitor", () => {
         region: "eu-west-1",
         lastHeartbeatAt: null,
         lastConnectionEvent: "disconnected",
+        lastConnectionEventAt: new Date(Date.now() - 5_000),
       },
     ]);
     const { sink, mirrors } = makeEntitySink();
@@ -244,5 +249,93 @@ describe("HeartbeatMonitor", () => {
     expect(
       signalService.wasSignalEmitted(SATELLITE_STATUS_CHANGED.id),
     ).toBe(true);
+  });
+
+  it("GUARD: a satellite that disconnected cleanly and stayed away past its threshold is lost", async () => {
+    const reports: string[] = [];
+    const notifier: SatelliteOfflineNotifier = {
+      notifyOffline: async ({ satelliteId }) => {
+        reports.push(satelliteId);
+      },
+    };
+    const service = createMockSatelliteService([
+      {
+        id: "sat-1",
+        name: "eu-west",
+        region: "eu-west-1",
+        lastHeartbeatAt: null,
+        lastConnectionEvent: "disconnected",
+        lastConnectionEventAt: new Date(Date.now() - OFFLINE_THRESHOLD_MS - 10_000),
+      },
+    ]);
+    const { sink, mirrors } = makeEntitySink();
+    const monitor = new HeartbeatMonitor(service, signalService, logger, sink, notifier);
+    await monitor.checkHeartbeats();
+    expect(reports).toEqual(["sat-1"]);
+    expect(mirrors).toEqual(["sat-1"]);
+  });
+
+  it("GUARD: a failed problem report skips the flip, so the next check retries both", async () => {
+    const rows: LivenessRow[] = [
+      {
+        id: "sat-1",
+        name: "eu-west",
+        region: "eu-west-1",
+        lastHeartbeatAt: agedHeartbeat(),
+        lastConnectionEvent: "connected",
+      },
+    ];
+    let failNext = true;
+    const reports: string[] = [];
+    const notifier: SatelliteOfflineNotifier = {
+      notifyOffline: async ({ satelliteId }) => {
+        if (failNext) {
+          failNext = false;
+          throw new Error("db down");
+        }
+        reports.push(satelliteId);
+      },
+    };
+    const { sink, mirrors } = makeEntitySink();
+    const monitor = new HeartbeatMonitor(
+      createMockSatelliteService(rows),
+      signalService,
+      logger,
+      sink,
+      notifier,
+    );
+    await monitor.checkHeartbeats();
+    expect(mirrors).toEqual([]);
+    expect(logger.error).toHaveBeenCalled();
+    await monitor.checkHeartbeats();
+    expect(reports).toEqual(["sat-1"]);
+    expect(mirrors).toEqual(["sat-1"]);
+  });
+
+  it("hasLostHeartbeat: connected and offline, or disconnected longer than the threshold", () => {
+    const now = Date.now();
+    const base = {
+      status: "offline" as const,
+      lastConnectionEventAt: null,
+      offlineThresholdMs: null,
+      now,
+    };
+    expect(hasLostHeartbeat({ ...base, lastConnectionEvent: "connected" })).toBe(true);
+    expect(hasLostHeartbeat({ ...base, status: "online", lastConnectionEvent: "connected" })).toBe(false);
+    expect(hasLostHeartbeat({ ...base, lastConnectionEvent: "heartbeat_lost" })).toBe(false);
+    expect(hasLostHeartbeat({ ...base, lastConnectionEvent: null })).toBe(false);
+    // Disconnected without an edge time (never written by this release): not lost.
+    expect(hasLostHeartbeat({ ...base, lastConnectionEvent: "disconnected" })).toBe(false);
+    const disconnectedAt = (ago: number) => ({
+      ...base,
+      lastConnectionEvent: "disconnected" as const,
+      lastConnectionEventAt: new Date(now - ago),
+    });
+    expect(hasLostHeartbeat(disconnectedAt(OFFLINE_THRESHOLD_MS - 1))).toBe(false);
+    expect(hasLostHeartbeat(disconnectedAt(OFFLINE_THRESHOLD_MS + 1))).toBe(true);
+    // The satellite's own threshold wins over the default.
+    expect(
+      hasLostHeartbeat({ ...disconnectedAt(OFFLINE_THRESHOLD_MS + 1), offlineThresholdMs: 10 * 60_000 }),
+    ).toBe(false);
   });
 });

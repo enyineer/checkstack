@@ -1,0 +1,20 @@
+{
+  "package": "@checkstack/drizzle-helper",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "getPluginSchemaName": "function",
+      "qualifyIdsSql": "function"
+    },
+    "./config": {
+      "BACKEND_MIGRATIONS_DIR": "const",
+      "BACKEND_SCHEMA_PATH": "const",
+      "GeneratePlan": "type",
+      "SINGLE_PACKAGE_SCHEMA_PATH": "const",
+      "drizzleKitArgs": "function",
+      "planGenerate": "function",
+      "resolveSchemaPath": "function"
+    }
+  },
+  "patterns": []
+}

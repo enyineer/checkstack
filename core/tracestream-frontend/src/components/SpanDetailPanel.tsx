@@ -1,31 +1,27 @@
+import type { ReactNode } from "react";
 import {
+  Alert,
+  FactList,
+  IdText,
+  Panel,
   StatusBadge,
-  formatDateTime,
+  Subheading,
+  DateTimeText,
   formatSpanDuration,
-  type StatusTone,
+  NoValue,
+  NO_VALUE,
 } from "@checkstack/ui";
-import { CircleAlert, CircleCheck, CircleDashed, type LucideIcon } from "lucide-react";
+import { spanStatusToKind } from "@checkstack/telemetry-common";
+import { spanKindLabel, spanStatusLabel } from "../lib/span-kind";
 import type { TraceSpan } from "@checkstack/tracestream-common";
 
 export interface SpanDetailPanelProps {
   span: TraceSpan;
 }
 
-const statusTone: Record<TraceSpan["statusCode"], StatusTone> = {
-  ok: "ok",
-  error: "error",
-  unset: "neutral",
-};
-
-const statusIcon: Record<TraceSpan["statusCode"], LucideIcon> = {
-  ok: CircleCheck,
-  error: CircleAlert,
-  unset: CircleDashed,
-};
-
 /**
  * Detail for one selected span: identity, timing and status, then its
- * attributes, resource attributes and events. Rendered inside the trace view's
+ * attributes, the attributes of its service and its events. Rendered inside the trace view's
  * detail pane (desktop) or a Sheet (mobile).
  */
 export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
@@ -33,13 +29,12 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
     <div className="space-y-4">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="min-w-0 truncate font-semibold text-foreground">
+          <Subheading headingLevel={3} className="min-w-0 truncate">
             {span.name}
-          </h3>
+          </Subheading>
           <StatusBadge
-            tone={statusTone[span.statusCode]}
-            icon={statusIcon[span.statusCode]}
-            label={span.statusCode}
+            status={spanStatusToKind({ status: span.statusCode })}
+            label={spanStatusLabel(span.statusCode)}
           />
         </div>
         {span.serviceName && (
@@ -47,50 +42,59 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
         )}
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        <Field label="Duration" value={formatSpanDuration(span.durationMs)} />
-        <Field label="Kind" value={span.kind} />
-        <Field label="Start" value={formatDateTime(span.startTs)} />
-        <Field label="End" value={formatDateTime(span.endTs)} />
-        <Field label="Span ID" value={span.spanId} mono />
-        <Field label="Parent" value={span.parentSpanId ?? "-"} mono />
-      </dl>
+      <FactList
+        layout="stacked"
+        columns={2}
+        className="grid-cols-1 min-[400px]:grid-cols-2"
+        facts={[
+          { label: "Duration", value: <FieldValue>{formatSpanDuration(span.durationMs)}</FieldValue> },
+          { label: "Kind", value: <FieldValue>{spanKindLabel(span.kind)}</FieldValue> },
+          { label: "Start", value: <FieldValue><DateTimeText value={span.startTs} mode="datetime-ms" /></FieldValue> },
+          { label: "End", value: <FieldValue><DateTimeText value={span.endTs} mode="datetime-ms" /></FieldValue> },
+          { label: "Step ID", value: <FieldValue><IdText value={span.spanId} /></FieldValue> },
+          { label: "Parent step", value: <FieldValue>{span.parentSpanId ? <IdText value={span.parentSpanId} /> : <NoValue />}</FieldValue> },
+        ]}
+      />
 
       {span.statusMessage && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+        <Alert tone="danger" className="text-sm">
           {span.statusMessage}
-        </div>
+        </Alert>
       )}
 
       <AttributeTable title="Attributes" attributes={span.attributes} />
       <AttributeTable
-        title="Resource attributes"
+        title="Attributes of the service"
         attributes={span.resourceAttributes}
       />
 
       {span.events && span.events.length > 0 && (
         <section className="space-y-2">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <Subheading headingLevel={4} variant="label">
             Events
-          </h4>
+          </Subheading>
           <ul className="space-y-2">
             {span.events.map((event, i) => (
-              <li
+              <Panel
+                as="li"
+                padding="sm"
                 key={`${event.name}-${i}`}
-                className="rounded-lg border bg-card p-2 text-sm"
+                className="text-sm"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-foreground">
                     {event.name}
                   </span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {formatDateTime(event.ts)}
-                  </span>
+                  <DateTimeText
+                    value={event.ts}
+                    mode="datetime-ms"
+                    className="text-xs text-muted-foreground"
+                  />
                 </div>
                 {event.attributes && (
                   <AttributeTable attributes={event.attributes} dense />
                 )}
-              </li>
+              </Panel>
             ))}
           </ul>
         </section>
@@ -99,29 +103,8 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
   );
 }
 
-function Field({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd
-        className={
-          mono
-            ? "truncate font-mono text-xs text-foreground"
-            : "truncate text-foreground"
-        }
-      >
-        {value}
-      </dd>
-    </div>
-  );
+function FieldValue({ children }: { children: ReactNode }) {
+  return <span className="block break-words text-foreground">{children}</span>;
 }
 
 function AttributeTable({
@@ -138,39 +121,37 @@ function AttributeTable({
     if (!title) return null;
     return (
       <section className="space-y-1">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <Subheading headingLevel={4} variant="label">
           {title}
-        </h4>
-        <p className="text-sm text-muted-foreground">None</p>
+        </Subheading>
+        <p className="text-sm"><NoValue /></p>
       </section>
     );
   }
   return (
     <section className="space-y-1">
       {title && (
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <Subheading headingLevel={4} variant="label">
           {title}
-        </h4>
+        </Subheading>
       )}
-      <dl className={dense ? "mt-1 space-y-0.5" : "space-y-0.5"}>
-        {entries.map(([key, value]) => (
-          <div
-            key={key}
-            className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 text-xs"
-          >
-            <dt className="truncate font-mono text-muted-foreground">{key}</dt>
-            <dd className="min-w-0 break-words font-mono text-foreground">
-              {renderValue(value)}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <FactList
+        size="sm"
+        mono
+        labelWidth="33%"
+        className={dense ? "mt-1" : undefined}
+        facts={entries.map(([key, value]) => ({
+          key,
+          label: <span className="block truncate">{key}</span>,
+          value: <span className="text-foreground">{renderValue(value)}</span>,
+        }))}
+      />
     </section>
   );
 }
 
 function renderValue(value: unknown): string {
-  if (value === null || value === undefined) return "-";
+  if (value === null || value === undefined) return NO_VALUE;
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value);

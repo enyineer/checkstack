@@ -1,51 +1,75 @@
 {
   "name": "{{scoped pluginName}}",
-  "version": "0.0.1",
+  "version": "{{version}}",
   "description": "{{pluginDescription}}",
-  "author": "Checkstack contributors",
-  "license": "Elastic-2.0",
+  "author": {{{json author}}},
+  "license": {{{json license}}},{{#if repository}}
+  "repository": {{{json repository}}},{{/if}}
   "type": "module",
   "main": "src/index.tsx",
   "exports": {
     ".": { "import": "./src/index.tsx" }
   },
-  "files": ["dist"],
+  "files": ["src", "dist", "!src/**/*.test.ts", "!src/**/*.test.tsx"],
   "checkstack": {
-    "type": "frontend",
-    "pluginId": "{{pluginBaseName}}"
+    "type": "frontend"{{#unless monorepo}},
+    "engines": "{{hostEngines}}",
+    "apiVersion": {{apiVersion}}{{/unless}}
   },
   "scripts": {
     "dev": "checkstack-dev",
-    "build": "vite build",
+    "build": "checkstack-scripts plugin-build",
     "pack": "checkstack-scripts plugin-pack",
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test",
     "test:e2e": "bunx playwright test"
   },
   "dependencies": {
+{{#if monorepo}}
+    "@checkstack/tips-common": "workspace:*",
+{{/if}}
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "{{scoped pluginBaseName}}-common": "workspace:*",
-    "@checkstack/ui": "workspace:*",
-    "@tanstack/react-query": "^5.100.14",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-router-dom": "^7.1.1",
-    "lucide-react": "^0.469.0"
+{{#unless monorepo}}
+    "@tanstack/react-query": "{{{range "@tanstack/react-query"}}}",
+{{/unless}}
+{{#unless monorepo}}
+    "react": "{{{range "react"}}}",
+{{/unless}}
+{{#unless monorepo}}
+    "react-dom": "{{{range "react-dom"}}}",
+{{/unless}}
+{{#unless monorepo}}
+    "react-router": "{{{range "react-router"}}}",
+{{/unless}}
+    "@checkstack/ui": "workspace:*"
   },
+{{#if monorepo}}
+  "peerDependencies": {
+    "@tanstack/react-query": "{{{range "@tanstack/react-query"}}}",
+    "react": "{{{range "react"}}}",
+    "react-dom": "{{{range "react-dom"}}}",
+    "react-router": "{{{range "react-router"}}}"
+  },
+{{/if}}
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/dev-server": "workspace:*",
+{{#unless monorepo}}
     "@checkstack/frontend": "workspace:*",
+{{/unless}}
     "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "{{{range "@types/bun"}}}",
     "@checkstack/test-utils-frontend": "workspace:*",
-    "@module-federation/vite": "1.16.15",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@playwright/test": "^1.49.0",
-    "@vitejs/plugin-react": "^6.0.2",
-    "typescript": "^5.7.2",
-    "vite": "^8.0.16"
+    "@module-federation/vite": "{{{range "@module-federation/vite"}}}",
+    "@types/react": "{{{range "@types/react"}}}",
+    "@types/react-dom": "{{{range "@types/react-dom"}}}",
+    "@playwright/test": "{{{range "@playwright/test"}}}",
+    "@vitejs/plugin-react": "{{{range "@vitejs/plugin-react"}}}",
+    "typescript": "{{{range "typescript"}}}",
+    "vite": "{{{range "vite"}}}"
   }
 }

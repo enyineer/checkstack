@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { PluginMetadata } from "@checkstack/common";
 import type { AutomationTemplateInput } from "@checkstack/automation-common";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createAutomationTemplateRegistry } from "./template-registry";
 
 const plugin: PluginMetadata = { pluginId: "demo" } as PluginMetadata;
@@ -8,7 +9,7 @@ const plugin: PluginMetadata = { pluginId: "demo" } as PluginMetadata;
 function template(over: Partial<AutomationTemplateInput> = {}): AutomationTemplateInput {
   return {
     id: "example",
-    name: "Example",
+    label: "Example",
     description: "An example template",
     category: "Testing",
     definition: {
@@ -45,14 +46,30 @@ describe("createAutomationTemplateRegistry", () => {
   it("throws on a duplicate qualified id", () => {
     const registry = createAutomationTemplateRegistry();
     registry.register(template(), plugin);
-    expect(() => registry.register(template(), plugin)).toThrow(/already registered/);
+    expect(() => registry.register(template(), plugin)).toThrow(
+      /Duplicate automation\.template "demo\.example"/,
+    );
   });
 
-  it("listValidated returns only what setValidated was given", () => {
+  it("drops an uninstalled plugin's templates (raw and validated), leaving others", async () => {
+    const registry = createAutomationTemplateRegistry();
+    registry.register(template(), { pluginId: "template-uninstalled" } as PluginMetadata);
+    registry.register(template(), plugin);
+    registry.setValidator(async ({ templates }) => templates);
+    unregisterAllRegistriesByOwner({ pluginId: "template-uninstalled" });
+    expect(registry.list().map((t) => t.id)).toEqual(["demo.example"]);
+    const validated = await registry.listValidated();
+    expect(validated.map((t) => t.id)).toEqual(["demo.example"]);
+  });
+
+  it("listValidated follows the live registries: an action registered later brings its template", async () => {
     const registry = createAutomationTemplateRegistry();
     registry.register(template(), plugin);
-    expect(registry.listValidated()).toEqual([]);
-    registry.setValidated(registry.list());
-    expect(registry.listValidated()).toHaveLength(1);
+    expect(await registry.listValidated()).toEqual([]);
+    let actionRegistered = false;
+    registry.setValidator(async ({ templates }) => (actionRegistered ? templates : []));
+    expect(await registry.listValidated()).toEqual([]);
+    actionRegistered = true;
+    expect(await registry.listValidated()).toHaveLength(1);
   });
 });

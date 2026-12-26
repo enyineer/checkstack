@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { RealUser } from "@checkstack/backend-api";
+import { writeToolsLevelFromScopes } from "@checkstack/auth-common";
 import { hashOAuthToken, narrowedPrincipalFromSession } from "./oauth-branch";
 
 const CATALOG = [
@@ -75,6 +76,28 @@ describe("narrowedPrincipalFromSession (§6.3)", () => {
     });
     expect(principal?.accessRules?.sort()).toEqual([...CATALOG].sort());
     expect(principal?.accessRules).not.toContain("*");
+  });
+
+  test("carries the connection's chosen write level for the MCP server", () => {
+    const credentialOf = (scopes: string) =>
+      narrowedPrincipalFromSession({
+        session: { userId: "u1", scopes },
+        principal: { base: liveUser(["*"]), catalog: CATALOG },
+      })?.credential;
+    const levelOf = (scopes: string) => {
+      const credential = credentialOf(scopes);
+      if (credential?.kind !== "oauth-token") throw new Error("expected an OAuth credential");
+      return writeToolsLevelFromScopes(credential.scopes);
+    };
+    expect(credentialOf("checkstack:read checkstack:write")).toEqual({
+      kind: "oauth-token",
+      scopes: ["checkstack:read", "checkstack:write"],
+    });
+    expect(levelOf("checkstack:read checkstack:write")).toBe("all");
+    expect(levelOf("checkstack:read checkstack:write:safe")).toBe("non-destructive");
+    expect(levelOf("checkstack:read checkstack:write:none")).toBe("none");
+    // A token issued before the choice existed reads as all (the ceiling).
+    expect(levelOf("checkstack:read")).toBe("all");
   });
 });
 

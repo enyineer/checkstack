@@ -1,0 +1,20 @@
+{
+  "package": "@checkstack/notification-telegram-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "TelegramBotLike": "interface",
+      "createTelegramStrategy": "function",
+      "default": "const",
+      "telegramConfigSchemaV1": "const",
+      "telegramFailure": "function",
+      "telegramRetryAfterMs": "function",
+      "telegramStrategy": "const",
+      "telegramUserConfigSchema": "const"
+    },
+    "./plugin-metadata": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

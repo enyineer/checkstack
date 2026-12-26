@@ -229,6 +229,33 @@ describe("createScopedDb", () => {
     expect(sqlStr).toContain("plugin_direct");
   });
 
+  it("sets search_path for a query that starts with WITH", async () => {
+    const withCtes = mock((..._ctes: unknown[]) => ({ select: mockSelect }));
+    mockTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) =>
+      cb({ execute: mockExecute, with: withCtes }),
+    );
+    const scopedDb = createScopedDb(
+      { ...mockDb, with: withCtes } as unknown as Parameters<typeof createScopedDb>[0],
+      "plugin_test",
+    );
+    const cte = {} as unknown as Parameters<typeof scopedDb.with>[0];
+
+    await scopedDb.with(cte).select().from({} as unknown as Parameters<typeof mockFrom>[0]);
+
+    expect(getSqlString(mockExecute.mock.calls[0][0])).toContain("plugin_test");
+    // Built once for the chain and once more on the transaction.
+    expect(withCtes.mock.calls).toEqual([[cte], [cte]]);
+  });
+
+  it("refuses a method it cannot scope instead of running it without the schema", () => {
+    const scopedDb = createScopedDb(
+      { ...mockDb, somethingNew: () => ({}) } as unknown as Parameters<typeof createScopedDb>[0],
+      "plugin_test",
+    ) as unknown as { somethingNew: () => unknown };
+
+    expect(() => scopedDb.somethingNew()).toThrow("db.somethingNew() is not supported");
+  });
+
   it("BLOCKS access to db.query (relational query API) to prevent schema bypass", () => {
     // Create a mock for db.query that returns a RelationalQueryBuilder
     const relationalQueryBuilder = createMockBuilder(

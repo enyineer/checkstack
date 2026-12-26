@@ -28,9 +28,9 @@ flowchart LR
     B --> C
 ```
 
-1. **Platform Executor** calls the strategy's `createClient()` to establish a connection
+1. **Platform Executor** calls the strategy's `createClient({ config, signal })` to establish a connection
 2. **Collectors** receive the connected `TransportClient` via their `execute()` method
-3. **Results** are stored in `metadata.collectors.[instanceUUID]` with `_collectorId` metadata
+3. **Results** are stored in `metadata.collectors[<instance id>]` with `_collectorId` metadata
 
 ### Collector Instance Identification
 
@@ -40,12 +40,12 @@ Each collector instance in a health check configuration has a unique UUID. When 
 // In metadata.collectors:
 {
   "550e8400-e29b-41d4-a716-446655440000": {
-    "_collectorId": "healthcheck-ssh.cpu",  // Type identifier for schema linking
+    "_collectorId": "collector-hardware.cpu",  // Type identifier for schema linking
     "usagePercent": 45.2,
     "loadAvg1m": 0.15
   },
   "6ba7b810-9dad-11d1-80b4-00c04fd430c8": {
-    "_collectorId": "healthcheck-ssh.cpu",  // Same type, different instance
+    "_collectorId": "collector-hardware.cpu",  // Same type, different instance
     "usagePercent": 32.8,
     "loadAvg1m": 0.08
   }
@@ -54,31 +54,115 @@ Each collector instance in a health check configuration has a unique UUID. When 
 
 This allows multiple collectors of the same type to coexist without data collision.
 
-## CollectorStrategy Interface
+### Naming each instance (`describeInstance`)
+
+A collector with `allowMultiple = true` MUST implement `describeInstance`, so two instances of it never read alike in the run detail tabs, the rule groups, the failure headline and the AI run tools. It is pure and cheap (no IO) and receives the instance's config and, when the run completed, its result; either can be absent (a stored run of an older shape, a transport failure). Return `undefined` when nothing identifies the instance: the platform then uses the collector label and numbers duplicates in config order (`Pattern occurrence #2`).
 
 ```typescript
-import type { TransportClient } from "@checkstack/backend-api";
+import { z } from "zod";
+import { quoteInstanceValue, urlForInstanceName } from "@checkstack/healthcheck-backend-api";
+
+describeInstance({ config }: { config: RequestConfig | undefined; result: RequestResult | undefined }) {
+  const url = urlForInstanceName({ url: config?.url }); // no credentials, no query string
+  return config && url ? `${config.method} ${url}` : undefined;
+}
+```
+
+Helpers in `@checkstack/healthcheck-backend-api`: `quoteInstanceValue` (one line, clipped, in typographic quotes), `firstScriptLine` (a script's or query's first comment, else its first line of code) and `urlForInstanceName`. Never put a secret into the name: names are computed on read from the CURRENT check config and shown to everyone who can read the run. The healthcheck backend clips a name to 80 characters.
+
+A collector whose name comes from a value that only NEWER runs store in the result (a log pattern's template) implements `resolveInstanceText` too: the platform asks it ONCE per explanation with every instance's current config, so the value is looked up in a single batch. An old run whose result lacks it then reads by its real pattern instead of `Pattern occurrence #2`. Return one text per config, in order; a collector whose config already names the instance (a URL, a service) does not need it. If the configured instance was since removed, there is no config to resolve and the numbered name stays.
+
+### Naming what only the settings know (`describeResult`)
+
+Some results have fields no contract can list: a multi-step request stores `steps.check_out.statusCode`, and only the config knows that step is called "Check out". Implement `describeResult` to put such fields, and the item's own error, in words. It runs when a run is read, with the current config, so runs of older releases read the same.
+
+```ts
+describeResult({ config, fields, error }) {
+  return {
+    fields: fields.flatMap(({ field }) => {
+      const step = config?.steps.find((candidate) => field === `steps.${candidate.id}.statusCode`);
+      return step ? [{ field, label: "Status code", part: step.name }] : [];
+    }),
+    ...(error ? { error: { text: error } } : {}),
+  };
+}
+```
+
+Answer the fields you can name and leave out the rest. A key of the config or the result must never appear in the answer.
+
+`scripts/run-explanation.test.ts` fails when an `allowMultiple` collector has no `describeInstance`, and when any labeled assertable field of any collector's result contract would be explained in its raw key instead of its label.
+
+### Naming the instances (`instanceNoun`)
+
+Every collector declares `instanceNoun: { singular, plural }`, the plain word for one thing it collects ("request", "metric", "query"). The problem story counts failing instances with it ("4 of 5 requests failed their checks"); when a check mixes collectors with different nouns the headline says "items". It is required, so a collector that omits it does not compile.
+
+```ts
+instanceNoun: {
+  singular: "request",
+  plural: "requests",
+},
+```
+
+### Contributing story links (`storyLinks`)
+
+A strategy or collector may implement the optional `storyLinks` hook to add "where to look next" links to the problem story (`HealthStoryLink`, from `@checkstack/healthcheck-backend-api`). The first `primary` link wins as the story's primary action; "Open check" is then shown as related. The metricstream, logstream and tracestream strategies contribute "Open stream" this way. The platform always adds the catalog system as a related link.
+
+## CollectorStrategy Interface
+
+The health-check contracts live in `@checkstack/healthcheck-backend-api` (nothing is re-exported from `@checkstack/backend-api`), so a collector plugin lists `"@checkstack/healthcheck-backend-api": "workspace:*"` in its `package.json`.
+
+```typescript
+import type {
+  CollectorResultContract,
+  Text,
+  TransportClient,
+  TransportPluginRef,
+} from "@checkstack/common";
+import type {
+  AggregatedResultShape,
+  CollectorAggregate,
+  CollectorResult,
+  HealthCheckMergeResultParams,
+  VersionedAggregated,
+} from "@checkstack/healthcheck-backend-api";
 
 interface CollectorStrategy<
   TClient extends TransportClient<unknown, unknown>,
   TConfig = unknown,
   TResult = Record<string, unknown>,
-  TAggregated = Record<string, unknown>
+  TAggregatedFields extends AggregatedResultShape = AggregatedResultShape
 > {
   /** Unique identifier for this collector */
   id: string;
 
-  /** Human-readable name */
-  displayName: string;
+  /** Human-readable name (the `label` of every registry definition) */
+  label: Text;
 
   /** Optional description */
-  description?: string;
+  description?: Text;
 
-  /** PluginMetadata of transport strategies this collector supports */
-  supportedPlugins: PluginMetadata[];
+  /** Transport refs of the strategies this collector supports (typed by TClient) */
+  supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>;
+
+  /** Capability flags the strategy must advertise for this collector to be offered */
+  requiresCapabilities?: ReadonlyArray<string>;
 
   /** Allow multiple instances per health check config (default: false) */
   allowMultiple?: boolean;
+
+  /** Grade a run with the contract's default rules when the entry has no rules */
+  defaultRulesWhenUnruled?: boolean;
+
+  /** The name of one instance in a run; required in practice with allowMultiple */
+  describeInstance?(params: { config: TConfig | undefined; result: TResult | undefined }): string | undefined;
+
+  /** Words for result fields that depend on this instance's config */
+  describeResult?(params: {
+    config: TConfig | undefined;
+    result: Record<string, unknown>;
+    fields: ReadonlyArray<{ field: string; jsonPath?: string }>;
+    error?: string;
+  }): CollectorResultWords;
 
   /** Collector configuration schema with versioning */
   config: Versioned<TConfig>;
@@ -86,15 +170,21 @@ interface CollectorStrategy<
   /** Per-execution result schema (with x-chart-* metadata) */
   result: Versioned<TResult>;
 
-  /** Aggregated result schema for bucket storage */
-  aggregatedResult: Versioned<TAggregated>;
+  /** What rules may check (see "Assertable fields") */
+  resultContract: CollectorResultContract<TResult>;
+
+  /** What one entry is called ("query" / "queries") */
+  instanceNoun: CollectorInstanceNoun;
+
+  /** Aggregated result fields for bucket storage */
+  aggregatedResult: VersionedAggregated<TAggregatedFields>;
 
   /** Execute the collector using the provided transport client */
   execute(params: {
     config: TConfig;
     client: TClient;
     pluginId: string;
-    /** Aborted when the run's hard timeout fires (optional to honour) */
+    /** Aborted when the run's hard timeout fires (optional to honor) */
     signal?: AbortSignal;
   }): Promise<CollectorResult<TResult>>;
 
@@ -111,11 +201,30 @@ interface CollectorStrategy<
 
   /** Incrementally merge a new run into the aggregated result */
   mergeResult(
-    existing: TAggregated | undefined,
-    run: HealthCheckRunForAggregation<TResult>
-  ): TAggregated;
+    params: HealthCheckMergeResultParams<
+      CollectorAggregate<TAggregatedFields>,
+      TResult
+    >,
+  ): CollectorAggregate<TAggregatedFields>;
 }
 ```
+
+Pass `typeof myAggregatedFields` as the fourth generic, so `mergeResult({ existing, run })` is checked against the fields `aggregatedResult` declares.
+
+A collector can also guard against creating a second check for the same target with the optional `checkDuplicate`:
+
+```ts
+checkDuplicate?(params: {
+  config: TConfig;
+  strategyConfig: Record<string, unknown>;
+  /** Set when validating an edit, so a check never collides with itself. */
+  existingConfigurationId?: string;
+}): Promise<{ path: Array<string | number>; message: string } | undefined>;
+```
+
+`validateConfiguration` (and so `healthcheck.propose` and the UI preview) reports the issue at `collectors.<n>.config.<path>`, and `createConfiguration` and `createAndAssign` reject the same draft with `CONFLICT` before writing anything. A throw is ignored (no verdict). `updateConfiguration` is guarded too when the edit changes the strategy config or the collectors; the check passes `existingConfigurationId`, so a check never collides with itself.
+
+The check and the write are atomic. A collector that guards a duplicate also implements `duplicateKey({ config, strategyConfig })` (the identity, e.g. `<streamId>:<patternId>`); create and update take a transaction-scoped Postgres advisory lock per key (`withDuplicateLock`) around "check, then write", so two concurrent requests, on any pod, cannot both pass the check: the second waits, sees the first and gets `CONFLICT`. Collectors without a key take no lock. No schema change is needed. The log-stream `pattern-occurrence` collector uses it to allow one alert per pattern.
 
 Use `validateConfig` only for rules a zod schema cannot express because they need data the schema cannot see. Keep structural rules (required-together fields, enums, ranges) in the config schema, where the editor and GitOps also enforce them. The metric-window collector's "`increase` on a gauge" rule is the reference example.
 
@@ -126,7 +235,58 @@ Use `validateConfig` only for rules a zod schema cannot express because they nee
 | `TClient` | Transport client type (e.g., `SshTransportClient`, `HttpTransportClient`) |
 | `TConfig` | Collector configuration schema type |
 | `TResult` | Per-execution result type |
-| `TAggregated` | Aggregated result type for bucket storage |
+| `TAggregatedFields` | Aggregated result type for bucket storage |
+
+### Requiring strategy capabilities
+
+A collector that only works on some strategies of a transport (a SQL-only feature, say) declares `requiresCapabilities`: the names of capability flags the strategy must advertise as truthy in its `capabilities`. The collector is offered only on strategies where every listed flag is set; without the field it is offered on every strategy of a supported plugin.
+
+```ts
+export class QueryCollector implements CollectorStrategy<SqlTransportClient, QueryConfig> {
+  supportedPlugins = [sqlTransportPlugin];
+  // Offered only on strategies that declare `capabilities = { satellite: true, ... }`.
+  requiresCapabilities = ["satellite"];
+  // ...
+}
+```
+
+Collectors inherit the shared `RegistryDefinition` metadata (`docsUrl`, `order`, `deprecated`, `stability`, `since`, `keywords`, `capabilities`); it travels on the collector DTOs.
+
+## Multi-step collectors
+
+A collector that carries its own checks (the multi-step HTTP request keeps assertions on each step) can derive rules from its config instead of asking the user to repeat them. Three optional members of `CollectorStrategy` support this; all are used by `healthcheck-http.flow`.
+
+```ts
+class MyFlowCollector implements CollectorStrategy<MyClient, MyConfig, MyResult, typeof fields> {
+  // Rules graded by the stock evaluator ahead of the entry's stored rules.
+  // `config` is the entry AS STORED (read it defensively); `result` is the raw
+  // run result, so a step that never ran contributes no rule.
+  compileAssertions({ config, result }: { config: unknown; result: Record<string, unknown> }) {
+    return compileRules({ config, skipped: skippedStepsOf(result) });
+  }
+
+  // "Run up to this step" in Test now: cut the draft config after `stepId`.
+  limitToStep({ config, stepId }: { config: MyConfig; stepId: string }): MyConfig {
+    return { ...config, steps: config.steps.slice(0, indexOf(config.steps, stepId) + 1) };
+  }
+
+  async execute({ registerSecretValue }: { registerSecretValue?: (value: string) => void }) {
+    // A value learned mid-run (an extracted token) joins the run's secrets, so
+    // it is masked from stored results, captures and messages. Mask your own
+    // output at the source too: a satellite run passes no masker.
+    registerSecretValue?.(token);
+    return { result };
+  }
+
+  // ... the required members of a collector
+}
+```
+
+A collector whose result means something without any rule of the user (a push ping reports success or failure itself) sets `defaultRulesWhenUnruled = true`: an entry without rules is then graded by the `defaults` of its result contract. `decidingRules` in `@checkstack/healthcheck-common` is the one place that combines derived, written and default rules, for a run, for **Test now** and for the editor's live grading, so the three cannot disagree.
+
+A result field that exists only for rules to read (raw per-step responses) is declared `x-ephemeral` (never stored) and `x-uncaptured` (not shown in the run capture). `x-uncaptured` without `x-ephemeral` is rejected by a guard test, because it would store the raw field.
+
+An editor field for a list of steps is declared with `field.custom(kind)` and a kind from `defineFieldKind`; the HTTP flow's kind is `httpStepsKind` in `@checkstack/healthcheck-http-common`. A frontend contributes a renderer through `FieldRendererSlot`; without one the form shows the JSON editor.
 
 ## Transport failure vs assertable metric (MUST follow)
 
@@ -143,10 +303,38 @@ The run executor turns a collector's outcome into a health status like this:
   assertions run.
 - The collector returned a `result` with no `error` => **transport success**.
   The run's health is then decided by the user's **assertions** against the
-  result fields (or, with no assertions, defaults to `healthy`).
+  result fields. With no assertions the run is `healthy`, unless the collector
+  sets `defaultRulesWhenUnruled`: then the default rules of its result contract
+  decide.
 
 So `error` is reserved for "the probe could not complete". Everything the
 server actually told you is a **metric the user asserts on**.
+
+### Structured failures (`CollectorFailure`)
+
+`CollectorResult.error` is `string | CollectorFailure`. Return a bare message
+for a simple failure, or a `CollectorFailure` when you know more about why the
+probe could not complete. The structure does not widen what counts as a
+failure: it is still reserved for transport failures only.
+
+```ts
+import {
+  collectorErrorMessage,
+  type CollectorFailure,
+} from "@checkstack/healthcheck-backend-api";
+
+const failure: CollectorFailure = {
+  message: "Connection refused by db.internal:5432",
+  kind: "refused", // "timeout" | "refused" | "unreachable" | "tls" | "protocol" | "config" | "spawn" | "aborted" | any string
+  stage: "connect", // the transport stage it stopped in
+  retryable: true,
+};
+
+return { result, error: failure };
+
+// Read the human message of either form:
+collectorErrorMessage({ error: failure }); // "Connection refused by db.internal:5432"
+```
 
 ### What counts as a transport failure
 
@@ -176,6 +364,20 @@ Record these in `result` and let assertions decide health:
 
 A metric merely looking "abnormal" must NEVER fail a collector either -
 abnormality is handled by assertions and, separately, by the anomaly engine.
+
+### The transport stage
+
+When the transport fails, the run records WHERE it stopped as
+`metadata.transport = { stage, message }`, with `stage` one of `dns`,
+`connect`, `tls`, `request`, `response` (`describeTransportFailure` in
+`@checkstack/backend-api` classifies the thrown error, and a `CollectorFailure.stage` names it directly). The result viewer turns
+it into a step list (`transportStageSteps` in `@checkstack/common`): the stages
+before the failure are `ok`, the failed one is `failed`, the rest
+`notReached`, with the raw error kept. Such a run's verdict is
+`transportFailure`, never `failed`, so a user can tell "the server answered
+badly" from "the probe never got an answer". Throw (or set `error`) with the
+original error so the stage can be classified; do not wrap it in a generic
+message.
 
 ### Example: the HTTP request collector
 
@@ -259,10 +461,10 @@ Re-validate the concrete rendered value where it is consumed, mirroring the HTTP
 `renderedUrlSchema` precedent:
 
 - **Strategy connection fields** (host, database, user, endpoint, base URL):
-  validate in `createClient` and **throw** on an empty / invalid render.
+  validate in `connect` and **throw** on an empty / invalid render.
   Throwing there is the strategy's transport-failure mechanism, and any
   SSRF / egress guard already runs on the RENDERED host because rendering
-  happens before `createClient`.
+  happens before `connect`.
 - **Collector target fields** (query, command, hostname, jobName, container):
   validate in `execute` and **return** a `CollectorResult` with a populated
   `error` on an empty render.
@@ -350,7 +552,7 @@ that survives the daily rollup (see
 
 Locally-executed runs evaluate assertions in the run executor on the core.
 Satellite-executed runs are evaluated **at ingest on the core**, inside
-`ingestSatelliteResult` - the satellite never evaluates assertions, so this
+the satellite check bridge - the satellite never evaluates assertions, so this
 works for every satellite version with no wire change. A satellite-reported
 `healthy` run is downgraded to `unhealthy` when an assertion fails, and ephemeral
 result fields (for example raw HTTP bodies) are stripped after evaluation.
@@ -360,27 +562,161 @@ result fields (for example raw HTTP bodies) are stripped after evaluation.
 > is current at ingest time, not at execution time - a config change during a
 > satellite's offline window applies to the buffered runs it later flushes.
 
+### Assertable fields (the result contract)
+
+A collector declares the fields a rule may read EXPLICITLY, in its result
+contract (`resultContract`, built with `defineCollectorResult` from
+`@checkstack/common`). A result field that is not declared is not a rule
+target. Each entry names a top-level result field, a sentence-case label, a
+`symptom` (see below), a kind (`number`, `duration`, `bytes`, `percent`, `string`, `enum`, `boolean`,
+`json`, `list`) and an optional unit:
+
+```ts
+const requestResultSchema = z.object({
+  statusCode: z.number(),
+  responseTimeMs: z.number(),
+  body: z.string().optional(),
+});
+
+export const requestResultContract = defineCollectorResult({
+  schema: requestResultSchema,
+  assertable: {
+    statusCode: { label: "Status code", symptom: "returned an unexpected status code", kind: "number" },
+    responseTimeMs: { label: "Response time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
+    body: { label: "Response body", symptom: "returned an unexpected body", kind: "json" },
+  },
+  defaults: [{ field: "statusCode", operator: "lessThan", value: 400, expectedType: "number" }],
+});
+```
+
+The declaration is typed from the result schema: a key that is not a result
+field, a kind that does not fit the field's type, or a default rule on a field
+that is not declared assertable does not compile. Where a rule's field is
+known statically (tests, seeded checks), author it with `contract.rule({ ... })`
+so an undeclared field is a compile error too; `AssertableFieldOf<typeof contract>`
+is the union of the declared fields.
+
+### The `symptom` phrase (required)
+
+Every assertable field declares a `symptom`: a short predicate, lower-case with
+no trailing period, that finishes the sentence "item ...". When an
+assertion on the field fails, the problem story reads it back: "4 of 5 items in
+Centrifugo stopped receiving samples". Omitting it does not compile, and
+`scripts/collector-result-contracts.test.ts` fails when a phrase is empty, ends
+with a period, starts upper-case or only repeats the label.
+
+```ts
+secondsSinceLastSample: {
+  label: "Time since last sample",
+  symptom: "stopped receiving samples",
+  kind: "duration",
+  unit: "s",
+},
+```
+
+## The health-check problem story
+
+When a check goes unhealthy, `core/healthcheck-backend` builds a `ProblemStory`
+from the run (`buildHealthProblemStory` in `problem-story.ts`, driven by
+`explainRun`) and hands it to the problems platform with the report:
+
+- **Headline**: names the check and what broke ("4 of 5 items in Centrifugo &
+  scrape targets stopped receiving samples", or "Website is down: connection
+  refused").
+- **Groups**: one per failing rule (collector plus rule key), whose title is the
+  rule's `symptom`. Items that break the same rule share a group; a different
+  rule on the same items makes a second group.
+- **Items**: one per collector entry. The label is the entry's own name
+  (`describeInstance`, for example `up{job="centrifugo"}`), the context is the
+  collector's display name. Entries that pass the same rule appear as `ok`.
+- **Facts**: the failing field's human label, its current value with unit, and
+  what was expected.
+- **Links**: the check (subject and "Open check") and the stored run. The
+  `healthcheck` link namespace is resolved by `core/healthcheck-frontend`.
+
+Ids are stable across runs (collector entry id, plus a hash of the rule key for
+groups), so the platform can show what changed since the problem opened.
+
+## Display names for collectors, check types and result fields
+
+`core/healthcheck-frontend` owns three display-name namespaces. Render ids with
+`<DefinitionName namespace="..." id="..." />` and never as text:
+
+| Namespace | Id | Shows |
+| --- | --- | --- |
+| `collector` | qualified collector id | the collector's display name ("Metric window") |
+| `healthCheckStrategy` | qualified strategy id | the check type's display name ("HTTP") |
+| `resultField` | `<collectorId>::<field>` (`resultFieldId`) | the field's label ("Time since last sample") |
+
+All three read the open `getDefinitionNames` procedure (names only, never
+configuration). `core/healthcheck-frontend/src/no-raw-ids.guard.test.ts` fails
+when the frontend derives a label from a collector id or falls back to a raw
+id as a name.
+
+At run time, one validator (`validateAssertionSet`, wrapped by
+`validateCollectorAssertions` in healthcheck-backend) checks every rule against
+the contract: the field must be declared, the operator must fit the field's kind
+(`operatorsForKind`), a JSONPath is only allowed on a `json` or `list` field,
+and patterns and values must be valid. `validateConfiguration`, and so the
+editor, the `healthcheck.propose` dry run, the GitOps `Healthcheck` kind and the
+create and update paths, all run it and report every issue with its path and
+the fix.
+
+```ts
+// Valid rules for the HTTP request collector
+[
+  { field: "statusCode", operator: "equals", value: 200 },
+  { field: "body", jsonPath: "$.status", operator: "equals", value: "ok" },
+]
+```
+
+Keep assertable fields top-level, because the run executor reads
+`result[field]`. `scripts/collector-assertable-paths.test.ts` (part of
+`bun run test:forms`) fails when a registered collector declares no assertable
+field, declares a field missing from its served result schema, declares a kind
+that does not fit the field's type, or ships default rules the validator
+rejects.
+
 ## Transport Clients
 
 Each transport strategy provides a specific client interface:
 
 | Protocol | Client Type | Command/Request | Result |
 |----------|-------------|-----------------|--------|
-| **SSH** | `SshTransportClient` | `string` (shell command) | `SshCommandResult` |
+| **SSH** | `SshTransportClient` | `string` (shell command) | `SshResult` |
 | **HTTP** | `HttpTransportClient` | `HttpRequest` | `HttpResponse` |
-| **PostgreSQL** | `SqlTransportClient` | `SqlQueryRequest` | `SqlQueryResult` |
+| **PostgreSQL** | `PostgresTransportClient` | `SqlQueryRequest` | `SqlQueryResult` |
 | **Redis** | `RedisTransportClient` | `RedisCommand` | `RedisCommandResult` |
 
-Collectors declare compatibility via `supportedPlugins`:
+Collectors declare compatibility via `supportedPlugins`, listing each strategy's transport ref (`defineTransportPlugin<TClient>`, see [strategies](/checkstack/developer-guide/backend/healthchecks/strategies/#declaring-the-transport)). The ref carries the client type, so listing a strategy whose client the collector does not accept is a compile error:
 
 ```typescript
-import { pluginMetadata as sshPluginMetadata } from "@checkstack/healthcheck-ssh-common";
+import {
+  sshTransportPlugin,
+  type SshTransportClient,
+} from "@checkstack/healthcheck-ssh-common";
 
-export class CpuCollector implements CollectorStrategy<SshTransportClient, ...> {
-  supportedPlugins = [sshPluginMetadata];
+export class CpuCollector implements CollectorStrategy<SshTransportClient, CpuConfig> {
+  supportedPlugins = [sshTransportPlugin];
   // ...
 }
 ```
+
+## Config bounds and descriptions
+
+Strategy and collector configs are the AI-facing and GitOps-facing surface, so every field is described and every string, number, array and record is bounded. Take the limits from `@checkstack/backend-api` (`MAX_HOSTNAME_CHARS`, `MAX_URL_CHARS`, `MAX_IDENTIFIER_CHARS`, `MAX_CREDENTIAL_CHARS`, `MAX_PEM_CHARS`, `MAX_PATH_CHARS`, `MAX_COMMAND_CHARS`, `MAX_SCRIPT_CHARS`, `MAX_TIMEOUT_MS`, ...) and cap a `z.record` with `maxEntries`. Templated fields only need `.max()`: the stored template is not a valid URL until it is rendered.
+
+```ts
+const configSchema = z.object({
+  host: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe("Hostname. Supports templating."),
+  timeout: z.number().int().min(100).max(MAX_TIMEOUT_MS).default(5000)
+    .describe("Timeout in milliseconds (100 to 600000)"),
+});
+```
+
+Add a test that runs `auditConfigBounds({ schema })` for each config schema; it returns one issue per missing description or bound and must return an empty list.
 
 ## Schema Definitions
 
@@ -406,25 +742,25 @@ const cpuConfigSchema = z.object({
 Use `healthResultNumber`, `healthResultString`, etc. from `@checkstack/healthcheck-common` to annotate fields for auto-chart generation:
 
 ```typescript
-import {
-  healthResultNumber,
-  healthResultString,
-  healthResultBoolean,
-} from "@checkstack/healthcheck-common";
+import { healthResultNumber } from "@checkstack/healthcheck-common";
 
 const cpuResultSchema = z.object({
   usagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "CPU Usage",
+    "x-chart-label": "CPU usage",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "lower-is-better",
   }),
   loadAvg1m: healthResultNumber({
     "x-chart-type": "line",
     "x-chart-label": "Load (1m)",
+    "x-anomaly-enabled": false,
   }).optional(),
   coreCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "CPU Cores",
+    "x-chart-label": "CPU cores",
+    "x-anomaly-enabled": false,
   }).optional(),
 });
 ```
@@ -436,7 +772,7 @@ These keys are valid on both per-run (`healthResult*`) and aggregated
 
 | Key | Required | Description |
 |-----|----------|-------------|
-| `x-chart-type` | ✅ | Chart type: `line`, `bar`, `counter`, `gauge`, `boolean`, `text`, `status` |
+| `x-chart-type` | ✅ | Chart type: `line`, `bar`, `pie`, `counter`, `gauge`, `boolean`, `text`, `status` |
 | `x-chart-label` | Optional | Human-readable label (defaults to field name) |
 | `x-chart-unit` | Optional | Unit suffix (e.g., `ms`, `%`, `bytes`) |
 | `x-chart-priority` | Optional | Tile sort weight in the auto-generated chart grid; lower renders earlier. Fields without one default to `100`, so a headline metric (e.g. `responseTime: 10`) leads without every field needing a weight. |
@@ -445,13 +781,12 @@ These keys are valid on both per-run (`healthResult*`) and aggregated
 | `x-chart-false-label` | Optional | Counterpart for `false`, e.g. `"failing"`. |
 
 > [!IMPORTANT]
-> These annotations also drive the **assertion builder**: `x-chart-label` is
-> the field name operators pick from, `x-chart-unit` renders as the value
-> suffix ("must be less than `500` ms"), the boolean labels phrase the
-> conditions ("must be successful"), and `x-chart-priority` orders the field
-> picker and seeds new conditions. A well-annotated result schema is what
-> makes your collector's assertions readable to non-technical operators - a
-> field without `x-chart-label` falls back to a humanized field name.
+> The health check editor's **rule editor** does not read these chart
+> annotations: its field picker, operators, units and default rules come from
+> the collector's result contract (`defineCollectorResult({ assertable,
+> defaults })`). Declare a sentence-case `label`, a `kind` and a `unit` there,
+> so a rule reads "Response time is less than 500 ms" in the editor, the
+> failure message and the AI dry-run summary alike.
 
 > [!TIP]
 > When `x-chart-good-direction` is unset, the frontend falls back to
@@ -461,15 +796,16 @@ These keys are valid on both per-run (`healthResult*`) and aggregated
 > has no anomaly detection, or to override the anomaly-derived default.
 
 ```typescript
-const cpuAggregatedSchema = z.object({
-  avgUsagePercent: healthResultNumber({
+const cpuAggregatedFields = {
+  avgUsagePercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg CPU Usage",
+    "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": false,
     "x-chart-priority": 10, // leads the collector's tile group
     "x-chart-good-direction": "down", // lower CPU is the improvement
   }),
-});
+};
 ```
 
 ### Aggregated Result Schema
@@ -477,42 +813,59 @@ const cpuAggregatedSchema = z.object({
 For bucket-level summaries:
 
 ```typescript
-const cpuAggregatedSchema = z.object({
-  avgUsagePercent: healthResultNumber({
+import {
+  VersionedAggregated,
+  aggregatedAverage,
+  aggregatedMinMax,
+} from "@checkstack/healthcheck-backend-api";
+
+const cpuAggregatedFields = {
+  avgUsagePercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg CPU Usage",
+    "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": false,
   }),
-  maxUsagePercent: healthResultNumber({
+  usageRange: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max CPU Usage",
+    "x-chart-label": "CPU usage range",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": false,
   }),
+};
+
+const aggregatedResult = new VersionedAggregated({
+  version: 1,
+  fields: cpuAggregatedFields,
 });
 ```
 
-## Complete Example
+## Complete example
 
 ```typescript
+import { z } from "zod";
+import { Versioned, defineCollectorResult } from "@checkstack/common";
 import {
-  Versioned,
-  z,
+  VersionedAggregated,
+  aggregatedAverage,
   mergeAverage,
-  averageStateSchema,
-  type AverageState,
-  type HealthCheckRunForAggregation,
+  type InferAggregatedResult,
+  type HealthCheckMergeResultParams,
   type CollectorResult,
   type CollectorStrategy,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata as sshPluginMetadata,
+  sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
 
 // Configuration
 const cpuConfigSchema = z.object({
-  includeLoadAverage: z.boolean().default(true),
+  includeLoadAverage: z
+    .boolean()
+    .default(true)
+    .describe("Include the 1 minute load average"),
 });
 
 type CpuConfig = z.infer<typeof cpuConfigSchema>;
@@ -521,47 +874,65 @@ type CpuConfig = z.infer<typeof cpuConfigSchema>;
 const cpuResultSchema = z.object({
   usagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "CPU Usage",
+    "x-chart-label": "CPU usage",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": true,
+    "x-anomaly-direction": "lower-is-better",
   }),
   loadAvg1m: healthResultNumber({
     "x-chart-type": "line",
     "x-chart-label": "Load (1m)",
+    "x-anomaly-enabled": false,
   }).optional(),
 });
 
 type CpuResult = z.infer<typeof cpuResultSchema>;
 
-// Aggregated display schema (what's shown in charts)
-const cpuAggregatedDisplaySchema = z.object({
-  avgUsagePercent: healthResultNumber({
+// What a rule can check, and the rules a new check starts with
+const cpuResultContract = defineCollectorResult({
+  schema: cpuResultSchema,
+  assertable: {
+    usagePercent: { label: "CPU usage", symptom: "used too much CPU", kind: "percent" },
+    loadAvg1m: { label: "Load (1m)", symptom: "had a high load average", kind: "number" },
+  },
+  defaults: [{ field: "usagePercent", operator: "lessThan", value: 90, expectedType: "number" }],
+});
+
+// Aggregated fields: chart metadata plus the incremental merge state
+const cpuAggregatedFields = {
+  avgUsagePercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg CPU Usage",
+    "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": false,
   }),
-});
-
-// Aggregated internal schema (includes state for incremental aggregation)
-const cpuAggregatedInternalSchema = z.object({
-  _usage: averageStateSchema, // Tracks sum, count, avg internally
-});
-
-const cpuAggregatedSchema = cpuAggregatedDisplaySchema.merge(cpuAggregatedInternalSchema);
-type CpuAggregatedResult = z.infer<typeof cpuAggregatedSchema>;
+};
+type CpuAggregatedResult = InferAggregatedResult<typeof cpuAggregatedFields>;
 
 // Collector implementation
 export class CpuCollector
-  implements CollectorStrategy<SshTransportClient, CpuConfig, CpuResult, CpuAggregatedResult>
+  implements
+    CollectorStrategy<
+      SshTransportClient,
+      CpuConfig,
+      CpuResult,
+      typeof cpuAggregatedFields
+    >
 {
   id = "cpu";
-  displayName = "CPU Metrics";
-  description = "Collects CPU usage via SSH";
+  label = "CPU metrics";
+  description = "Collect CPU usage over SSH.";
+  instanceNoun = { singular: "CPU reading", plural: "CPU readings" };
 
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
 
   config = new Versioned({ version: 1, schema: cpuConfigSchema });
   result = new Versioned({ version: 1, schema: cpuResultSchema });
-  aggregatedResult = new Versioned({ version: 1, schema: cpuAggregatedSchema });
+  resultContract = cpuResultContract;
+  aggregatedResult = new VersionedAggregated({
+    version: 1,
+    fields: cpuAggregatedFields,
+  });
 
   async execute({
     config,
@@ -588,16 +959,18 @@ export class CpuCollector
     return { result };
   }
 
-  mergeResult(
-    existing: CpuAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<CpuResult>,
-  ): CpuAggregatedResult {
-    const metadata = run.metadata;
-    const usage = mergeAverage(existing?._usage, metadata?.usagePercent);
-
+  mergeResult({
+    existing,
+    run,
+  }: HealthCheckMergeResultParams<
+    CpuAggregatedResult,
+    CpuResult
+  >): CpuAggregatedResult {
     return {
-      _usage: usage,
-      avgUsagePercent: usage.avg,
+      avgUsagePercent: mergeAverage({
+        existing: existing?.avgUsagePercent,
+        value: run.metadata?.usagePercent,
+      }),
     };
   }
 
@@ -627,6 +1000,7 @@ Register collectors in your plugin's `init` phase:
 
 ```typescript
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { healthCheckCollectorExtensionPoint } from "@checkstack/healthcheck-backend-api";
 import { CpuCollector, MemoryCollector } from "./collectors";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -635,24 +1009,26 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ collectorRegistry, logger }) => {
-        // Register collectors - owner plugin metadata is auto-injected
-        collectorRegistry.register(new CpuCollector());
-        collectorRegistry.register(new MemoryCollector());
+      init: async ({ logger }) => {
+        // The handle is bound to this plugin, so ids are qualified for you
+        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
+        collectors.register(new CpuCollector());
+        collectors.register(new MemoryCollector());
 
-        logger.info("✅ Hardware collectors registered");
+        logger.info("Hardware collectors registered");
       },
     });
   },
 });
 ```
 
+A contribution leaves with its plugin, so `register()` returns nothing. To look collectors up from another plugin, depend on `healthcheckServices.collectorRegistry` (from `@checkstack/healthcheck-backend-api`) and call `getCollectorsForPlugin({ pluginId })`; the registry resolves qualified ids only.
+
 > [!IMPORTANT]
 > The registry automatically qualifies collector IDs with the owning plugin ID.
-> A collector with `id = "cpu"` registered by `collector-hardware-backend` becomes `collector-hardware-backend.cpu`.
+> A collector with `id = "cpu"` registered by the `collector-hardware` plugin becomes `collector-hardware.cpu`.
 
 ## Testing
 
@@ -661,11 +1037,11 @@ Use protocol-isolated unit tests that mock the transport client:
 ```typescript
 import { describe, it, expect } from "bun:test";
 import { CpuCollector } from "./cpu";
-import type { SshTransportClient, SshCommandResult } from "@checkstack/healthcheck-ssh-common";
+import type { SshResult, SshTransportClient } from "@checkstack/healthcheck-ssh-common";
 
 describe("CpuCollector", () => {
   const mockClient: SshTransportClient = {
-    exec: async (command: string): Promise<SshCommandResult> => {
+    exec: async (command: string): Promise<SshResult> => {
       if (command.includes("/proc/stat")) {
         return {
           exitCode: 0,
@@ -684,7 +1060,7 @@ describe("CpuCollector", () => {
     },
   };
 
-  it("should collect CPU usage", async () => {
+  it("collects CPU usage", async () => {
     const collector = new CpuCollector();
     const result = await collector.execute({
       config: { includeLoadAverage: true },
@@ -698,8 +1074,8 @@ describe("CpuCollector", () => {
 });
 ```
 
-## Next Steps
+## Next steps
 
 - [Health Check Strategy Development](/checkstack/developer-guide/backend/healthchecks/strategies/) - Transport strategy implementation
-- [Auto-Generated Charts](/checkstack/developer-guide/backend/healthchecks/strategies/#auto-generated-charts) - Chart metadata reference
+- [Result schemas with chart metadata](/checkstack/developer-guide/backend/healthchecks/strategies/#result-schemas-with-chart-metadata) - Chart metadata reference
 - [Plugin Development Guide](/checkstack/developer-guide/backend/plugins/) - General plugin patterns

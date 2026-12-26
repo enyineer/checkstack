@@ -1,11 +1,17 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
+import {
+  SystemStateBadgesSlot,
+  systemBadgeOrderClass,
+} from "@checkstack/catalog-common";
 import { MaintenanceApi } from "../api";
 import { type MaintenanceWithSystems } from "@checkstack/maintenance-common";
 import { StatusBadge } from "@checkstack/ui";
-import { Wrench } from "lucide-react";
-import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
+import { useSystemMaintenanceBadgeDataOptional } from "./SystemMaintenanceBadgeData";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
 
@@ -20,26 +26,31 @@ function hasActiveMaintenance(maintenances: MaintenanceWithSystems[]): boolean {
  * Displays a maintenance badge for a system when it has an active maintenance.
  * Shows nothing if no active maintenance.
  *
- * When rendered within SystemBadgeDataProvider, uses bulk-fetched data.
+ * When rendered within SystemMaintenanceBadgeDataProvider, uses bulk-fetched data.
  * Otherwise, falls back to individual fetch.
  *
  * Realtime updates arrive via the SignalAutoInvalidator (auto-invalidates
  * `[["maintenance"]]` queries when MAINTENANCE_UPDATED fires).
  */
-export const SystemMaintenanceBadge: React.FC<Props> = ({ system }) => {
+export const SystemMaintenanceBadge: React.FC<Props> = ({
+  system,
+  resolvedStatus,
+  statusShown,
+}) => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
-  const badgeData = useSystemBadgeDataOptional();
+  const badgeData = useSystemMaintenanceBadgeDataOptional();
 
-  const providerData = badgeData?.getSystemBadgeData(system?.id ?? "");
-  const providerHasActive = providerData
-    ? hasActiveMaintenance(providerData.maintenances)
+  const providerMaintenances = badgeData?.getMaintenances(system?.id ?? "");
+  const providerHasActive = providerMaintenances
+    ? hasActiveMaintenance(providerMaintenances)
     : false;
 
-  const { data: maintenances } =
-    maintenanceClient.getMaintenancesForSystem.useQuery(
-      { systemId: system?.id ?? "" },
-      { enabled: !badgeData && !!system?.id }
-    );
+  const read = maintenanceClient.getMaintenancesForSystem.useGatedQuery(
+    { systemId: system?.id ?? "" },
+    { enabled: !badgeData && !!system?.id }
+  );
+  // A badge only signals a present window; no badge for a failed read.
+  const maintenances = readyData(read);
 
   const localHasActive = maintenances
     ? hasActiveMaintenance(maintenances)
@@ -48,5 +59,14 @@ export const SystemMaintenanceBadge: React.FC<Props> = ({ system }) => {
   const hasActive = badgeData ? providerHasActive : localHasActive;
 
   if (!hasActive) return;
-  return <StatusBadge tone="info" icon={Wrench} label="Under maintenance" />;
+  // The status beside it already says "Maintenance".
+  if (statusShown && resolvedStatus === "maintenance") return;
+  return (
+    <StatusBadge
+      status="maintenance"
+      size="sm"
+      label="Maintenance"
+      className={systemBadgeOrderClass({ status: "maintenance" })}
+    />
+  );
 };

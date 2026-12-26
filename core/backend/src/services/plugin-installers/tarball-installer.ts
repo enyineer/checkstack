@@ -1,10 +1,8 @@
-import type {
-  PluginInstaller,
-  PluginSource,
-  FetchedTarball,
-  InstalledArtifact,
-  PluginArtifactStore,
-} from "@checkstack/backend-api";
+import { type PluginSource } from "@checkstack/common";
+import { tarballPluginSourceSchema } from "@checkstack/common/host";
+import { parseInstallerSource } from "./parse-source";
+import { type PluginInstaller, type FetchedTarball, type InstalledArtifact } from "@checkstack/backend-api";
+import { type PluginArtifactStore } from "@checkstack/backend-api/host";
 import { extractPackageJson, tryExtractBundle } from "./tarball-utils";
 import { installFromArtifact } from "./install-from-tarball";
 import { extractErrorMessage } from "@checkstack/common";
@@ -18,17 +16,22 @@ import { PluginInstallError } from "./plugin-install-error";
  * source), then this installer just resolves them by id.
  */
 export class TarballPluginInstaller implements PluginInstaller {
+  readonly id = "tarball";
+  readonly label = "File upload";
+  readonly description = "Upload the plugin file you got from its author.";
+  readonly input = "upload" as const;
+
   constructor(
     private readonly runtimeDir: string,
     private readonly artifactStore: PluginArtifactStore,
   ) {}
 
-  async fetchTarball(source: PluginSource): Promise<FetchedTarball> {
-    if (source.type !== "tarball") {
-      throw new Error(
-        `TarballPluginInstaller cannot handle source type '${source.type}'`,
-      );
-    }
+  async fetchTarball(raw: PluginSource): Promise<FetchedTarball> {
+    const source = parseInstallerSource({
+      source: raw,
+      type: this.id,
+      schema: tarballPluginSourceSchema,
+    });
 
     const stored = await this.artifactStore.fetchById(source.artifactId);
     if (!stored) {

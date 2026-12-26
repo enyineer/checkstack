@@ -25,6 +25,13 @@ describe("deriveTestErrorMessage", () => {
     expect(deriveTestErrorMessage({ success: false, error })).toBe(error);
   });
 
+  // Regression: SMTP returned { success: false, error: "" } and the card
+  // rendered no failure at all (the empty string is falsy).
+  it("falls back to a message when a failure carries a blank error", () => {
+    expect(deriveTestErrorMessage({ success: false, error: "" })).toContain("no error detail");
+    expect(deriveTestErrorMessage({ success: false, error: "  " })).toContain("no error detail");
+  });
+
   it("falls back to a message when a failure omits error detail", () => {
     const message = deriveTestErrorMessage({ success: false });
     expect(message).not.toBeNull();
@@ -45,7 +52,7 @@ describe("deriveTestRejectionMessage", () => {
 
   it("falls back to a generic message for an opaque rejection", () => {
     expect(deriveTestRejectionMessage({ weird: true })).toBe(
-      "Failed to send the test notification.",
+      "Could not send the test notification.",
     );
   });
 });

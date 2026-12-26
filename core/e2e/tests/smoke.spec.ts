@@ -13,12 +13,12 @@ test.describe("app shell", () => {
 
     // The navbar logo renders only once the SPA has mounted - a white screen
     // (boot failure) would never show it.
-    await expect(page.getByRole("heading", { name: "Checkstack" })).toBeVisible();
+    await expect(page.getByRole("banner")).toBeVisible();
 
     // The global search box is always present in the shell.
     await expect(page.getByText(/Search/)).toBeVisible();
 
     // We must NOT be on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 });

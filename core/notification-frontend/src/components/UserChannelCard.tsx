@@ -1,36 +1,40 @@
 import { useState } from "react";
 import {
-  Link2,
-  Link2Off,
-  Check,
+  LinkHorizontal,
+  LinkHorizontalOff,
   X,
   ChevronDown,
   ChevronUp,
   Send,
-  AlertCircle,
 } from "lucide-react";
 import {
-  Card,
   Button,
-  Badge,
+  SettingsSaveBar,
   DynamicForm,
-  cn,
   DynamicIcon,
+  Label,
   MarkdownBlock,
   Spinner,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
+  Toggle,
   CopyableValue,
-  StatusPill,
-  type LucideIconName,
+  ResultVerdictLine,
+  StatusBadge,
+  formatDate,
+  useDisclosure,
+  Panel,
 } from "@checkstack/ui";
+import type { MyChannelIdentity } from "@checkstack/notification-common";
+import { simpleTestEnvelope, type PluginIcon } from "@checkstack/common";
 import {
   deriveTestErrorMessage,
   deriveTestRejectionMessage,
 } from "./userChannelCard.logic";
+import { ChannelIdentityPanel } from "./ChannelIdentityPanel";
+
+/** The settings as one string, keys in order, so two equal settings compare equal. */
+function sortedEntries({ value }: { value: Record<string, unknown> }): string {
+  return JSON.stringify(Object.entries(value).toSorted(([a], [b]) => a.localeCompare(b)));
+}
 
 /**
  * User channel data from getUserDeliveryChannels endpoint
@@ -39,15 +43,17 @@ export interface UserDeliveryChannel {
   strategyId: string;
   displayName: string;
   description?: string;
-  icon?: LucideIconName;
+  icon?: PluginIcon;
   contactResolution: {
-    type: "auth-email" | "auth-provider" | "user-config" | "oauth-link";
+    type: "auth-email" | "user-config" | "oauth-link" | "identity" | "custom";
   };
   enabled: boolean;
   isConfigured: boolean;
   linkedAt?: Date;
   userConfigSchema?: Record<string, unknown>;
   userConfig?: Record<string, unknown>;
+  /** Secrets of the settings that are stored (dotted paths). */
+  storedUserSecretFields: string[];
   /** Markdown instructions for users (connection guides, etc.) */
   userInstructions?: string;
 }
@@ -65,6 +71,10 @@ export interface UserChannelCardProps {
   saving?: boolean;
   connecting?: boolean;
   testing?: boolean;
+  /** The person's address on a personal channel (`identity` resolution). */
+  identity?: MyChannelIdentity;
+  /** "Email not verified" notice for channels that use the account email. */
+  emailNotice?: string;
 }
 
 /**
@@ -81,8 +91,11 @@ export function UserChannelCard({
   saving,
   connecting,
   testing,
+  identity,
+  emailNotice,
 }: UserChannelCardProps) {
-  const [expanded, setExpanded] = useState(false);
+  const disclosure = useDisclosure();
+  const expanded = disclosure.open;
   const [userConfig, setUserConfig] = useState<Record<string, unknown>>(
     channel.userConfig ?? {}
   );
@@ -94,16 +107,23 @@ export function UserChannelCard({
   const [testError, setTestError] = useState<string | null>(null);
 
   const requiresOAuth = channel.contactResolution.type === "oauth-link";
-  const requiresUserConfig = channel.contactResolution.type === "user-config";
-  const isLinked = !!channel.linkedAt;
   const hasUserConfigSchema =
     channel.userConfigSchema &&
     Object.keys(channel.userConfigSchema).length > 0;
+  // A `custom` channel resolves the person itself; it only asks for settings
+  // when it declares a user-config schema.
+  const requiresUserConfig =
+    channel.contactResolution.type === "user-config" ||
+    (channel.contactResolution.type === "custom" && !!hasUserConfigSchema);
+  const requiresIdentity = channel.contactResolution.type === "identity";
+  const usesAccountEmail = channel.contactResolution.type === "auth-email";
+  const isLinked = !!channel.linkedAt;
 
   // Determine if channel can be enabled
   const canEnable = () => {
     if (requiresOAuth && !isLinked) return false;
     if (requiresUserConfig && !channel.isConfigured) return false;
+    if (requiresIdentity && !channel.isConfigured) return false;
     return true;
   };
 
@@ -126,6 +146,9 @@ export function UserChannelCard({
     setLocalEnabled(false);
   };
 
+  const configDirty =
+    sortedEntries({ value: userConfig }) !==
+    sortedEntries({ value: channel.userConfig ?? {} });
   const handleSaveConfig = async () => {
     await onSaveConfig(channel.strategyId, userConfig);
   };
@@ -146,42 +169,34 @@ export function UserChannelCard({
     }
   };
 
-  // Get status badge. Connection state is a status signal, so it uses the
-  // colorblind-safe status triad and is multi-encoded with a dot + label.
+  // Connection state is a status signal: glyph + word (Porcelain
+  // StatusBadge). Needing a connection / setup step reads as degraded,
+  // active as up, merely disabled as a neutral word.
   const getStatusBadge = () => {
     if (requiresOAuth && !isLinked) {
-      return <StatusPill tone="warn">Not Connected</StatusPill>;
+      return <StatusBadge size="sm" status="degraded" label="Not connected" />;
     }
     if (requiresUserConfig && !channel.isConfigured) {
-      return <StatusPill tone="warn">Setup Required</StatusPill>;
+      return <StatusBadge size="sm" status="degraded" label="Setup required" />;
     }
-    if (localEnabled) {
-      return <StatusPill tone="ok">Active</StatusPill>;
+    if (requiresIdentity && !channel.isConfigured) {
+      const label =
+        identity?.status === "paused"
+          ? "Paused"
+          : identity?.status === "suggested"
+            ? "Waiting for you"
+            : "Not connected";
+      return <StatusBadge size="sm" status="degraded" label={label} />;
     }
-    return <Badge variant="outline">Disabled</Badge>;
+    // Ready to use: the switch beside it says whether it is on, so no badge.
+    return;
   };
 
-  // Left accent-stripe tone, agreeing with the status pill above: ok when
-  // active + configured, warn when a connection / setup step is required,
-  // and a neutral border otherwise (merely disabled).
-  const accentStripe =
-    (requiresOAuth && !isLinked) ||
-    (requiresUserConfig && !channel.isConfigured)
-      ? "bg-status-warn"
-      : localEnabled && channel.isConfigured
-        ? "bg-status-ok"
-        : "bg-border";
-
   return (
-    <Card className="group relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl">
-      {/* Status accent stripe: connection state by position + hue. */}
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", accentStripe)}
-        aria-hidden
-      />
+    <Panel padding="none" className="relative overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 pl-5">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="rounded-lg bg-surface-inset p-2">
             <DynamicIcon
               name={channel.icon}
@@ -198,27 +213,30 @@ export function UserChannelCard({
                 {channel.description}
               </p>
             )}
+            {usesAccountEmail && emailNotice && (
+              <p className="text-xs text-warning mt-1">{emailNotice}</p>
+            )}
             {isLinked && channel.linkedAt && (
               <p className="text-xs text-muted-foreground mt-1">
-                Connected {new Date(channel.linkedAt).toLocaleDateString()}
+                Connected {formatDate(channel.linkedAt)}
               </p>
             )}
             {/* Warning for OAuth strategies about shared targets */}
             {requiresOAuth && isLinked && (
               <p className="text-xs text-warning mt-1">
-                ⚠️ Avoid shared targets (group chats) - transactional messages
+                Avoid shared targets (group chats) - transactional messages
                 (e.g., password resets) may also be sent here.
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           {/* OAuth Connect/Disconnect */}
           {requiresOAuth &&
             (isLinked ? (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void handleDisconnect()}
                 disabled={saving || connecting}
@@ -227,7 +245,7 @@ export function UserChannelCard({
                 {connecting ? (
                   <Spinner size="sm" />
                 ) : (
-                  <Link2Off className="h-4 w-4 mr-1" />
+                  <LinkHorizontalOff className="h-4 w-4 mr-1" />
                 )}
                 Disconnect
               </Button>
@@ -241,33 +259,28 @@ export function UserChannelCard({
                 {connecting ? (
                   <Spinner size="sm" />
                 ) : (
-                  <Link2 className="h-4 w-4 mr-1" />
+                  <LinkHorizontal className="h-4 w-4 mr-1" />
                 )}
                 Connect
               </Button>
             ))}
 
-          {/* Enable/Disable toggle */}
+          {/* On/off switch */}
           {canEnable() && (
-            <Button
-              variant={localEnabled ? "primary" : "outline"}
-              size="sm"
-              onClick={() => void handleToggle()}
-              disabled={saving}
-              className="min-w-[90px]"
-            >
-              {localEnabled ? (
-                <>
-                  <Check className="h-4 w-4 mr-1" />
-                  Enabled
-                </>
-              ) : (
-                <>
-                  <X className="h-4 w-4 mr-1" />
-                  Disabled
-                </>
-              )}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Toggle
+                id={`channel-enabled-${channel.strategyId}`}
+                checked={localEnabled}
+                onCheckedChange={() => void handleToggle()}
+                disabled={saving}
+              />
+              <Label
+                htmlFor={`channel-enabled-${channel.strategyId}`}
+                className="text-sm font-medium"
+              >
+                {localEnabled ? "On" : "Off"}
+              </Label>
+            </div>
           )}
 
           {/* Test notification button - only show when channel is configured */}
@@ -278,12 +291,14 @@ export function UserChannelCard({
               onClick={() => void handleTest()}
               disabled={testing || saving}
               title="Send test notification"
+              aria-label="Send test notification"
             >
               {testing ? (
                 <Spinner size="sm" />
               ) : (
                 <Send className="h-4 w-4" />
               )}
+              Send test
             </Button>
           )}
 
@@ -292,7 +307,8 @@ export function UserChannelCard({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setExpanded(!expanded)}
+              {...disclosure.triggerProps}
+              aria-label="Channel settings"
             >
               {expanded ? (
                 <ChevronUp className="h-4 w-4" />
@@ -307,67 +323,63 @@ export function UserChannelCard({
       {/* Test-notification failure: full, copyable error so operators can
           diagnose a misconfigured channel without opening the network console. */}
       {testError && (
-        <div className="border-t p-4 pl-5">
-          <Alert variant="error">
-            <AlertIcon>
-              <AlertCircle className="h-4 w-4" />
-            </AlertIcon>
-            <AlertContent>
-              <div className="flex items-start justify-between gap-2">
-                <AlertTitle>Test notification failed</AlertTitle>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setTestError(null)}
-                  aria-label="Dismiss error"
-                  className="-mr-1 -mt-1 h-6 w-6 shrink-0 p-0"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <AlertDescription>
-                The channel could not deliver the test notification. Copy the
-                error below when reporting the problem.
-              </AlertDescription>
-              <CopyableValue
-                value={testError}
-                label="Error message"
-                className="pt-1"
-              />
-            </AlertContent>
-          </Alert>
+        <div className="space-y-2 border-t bg-card p-4">
+          <div className="flex items-start justify-between gap-2">
+            <ResultVerdictLine
+              subject="Test notification"
+              result={simpleTestEnvelope({
+                success: false,
+                message: "the channel could not deliver it",
+              })}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setTestError(null)}
+              aria-label="Dismiss error"
+              className="-mr-1 -mt-1 h-6 w-6 shrink-0 p-0"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <CopyableValue value={testError} noun="Error message" />
         </div>
       )}
 
       {/* User config form */}
       {expanded && hasUserConfigSchema && channel.userConfigSchema && (
-        <div className="border-t p-4 bg-surface-inset space-y-4">
+        <div id={disclosure.panelProps.id} className="border-t p-4 bg-surface-inset space-y-4">
           {/* User instructions block */}
           {channel.userInstructions && (
-            <div className="p-4 bg-surface-2 rounded-lg border border-border/50">
+            <Panel padding="lg">
               <MarkdownBlock size="sm">
                 {channel.userInstructions}
               </MarkdownBlock>
-            </div>
+            </Panel>
           )}
 
           <DynamicForm
             schema={channel.userConfigSchema}
             value={userConfig}
-            onChange={setUserConfig}
+            onValueChange={setUserConfig}
+            onDefaultsFilled={setUserConfig}
             onValidChange={setConfigValid}
+            keepExistingSecretFields={channel.storedUserSecretFields}
           />
-          <div className="mt-4 flex justify-end">
-            <Button
-              onClick={() => void handleSaveConfig()}
-              disabled={saving || !configValid}
-              size="sm"
-            >
-              {saving ? "Saving..." : "Save Settings"}
-            </Button>
-          </div>
+          <SettingsSaveBar
+            className="mt-4"
+            dirty={configDirty}
+            allowUnchanged={channel.userConfig === undefined}
+            pending={saving}
+            blockedReason={configValid ? undefined : "Fill in the required settings."}
+            onSave={() => void handleSaveConfig()}
+            onDiscard={() => setUserConfig(channel.userConfig ?? {})}
+          />
         </div>
       )}
+
+      {/* Personal channels: connect, confirm a suggestion, or see the address. */}
+      {requiresIdentity && identity && <ChannelIdentityPanel identity={identity} />}
 
       {/* User instructions when not connected (for oauth-link channels) */}
       {!isLinked && channel.userInstructions && requiresOAuth && (
@@ -375,6 +387,6 @@ export function UserChannelCard({
           <MarkdownBlock size="sm">{channel.userInstructions}</MarkdownBlock>
         </div>
       )}
-    </Card>
+    </Panel>
   );
 }

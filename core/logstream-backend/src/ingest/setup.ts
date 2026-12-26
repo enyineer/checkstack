@@ -1,20 +1,20 @@
+import { APP_DOC_SLUGS, docsUrl } from "@checkstack/common";
 import type {
   SafeDatabase,
-  Logger,
   RpcService,
   EventBus,
   HookUnsubscribe,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { CacheManager } from "@checkstack/cache-api";
 import type { CachedScope } from "@checkstack/cache-utils";
 import type { SignalService } from "@checkstack/signal-common";
-import { pluginMetadata } from "@checkstack/logstream-common";
 import {
   createPushTokenLookup,
-  telemetryPushTokenInvalidatedHook,
+  telemetryHooks,
   type PushTokenVerifier,
   type TelemetryPushTokenInvalidatedPayload,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import { createIngestTokenCache, ingestTokenCacheKey } from "../api/token-cache";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
@@ -46,11 +46,11 @@ import { createOtlpLogsHandler } from "./endpoints/otlp";
 import { createNativeIngestHandler } from "./endpoints/native";
 import { createLogstreamSatelliteCapabilityHandler } from "./satellite-handler";
 import type { LogDeriveTap } from "./derive-tap";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 
 /**
  * Converge this pod's ingest-auth caches to a platform push-token lifecycle
- * event ({@link telemetryPushTokenInvalidatedHook}). The PLATFORM now owns push
+ * event ({@link telemetryHooks.pushTokenInvalidated}). The PLATFORM now owns push
  * instance lifecycle (create/rotate/enable/disable/delete) and emits this hook,
  * so unlike the old logstream-owned API path there is NO other writer clearing
  * the SHARED cache - this consumer does both the shared-cache converge and the
@@ -76,13 +76,13 @@ export async function applyPushTokenInvalidation({
   cache: CachedScope;
 }): Promise<void> {
   if (payload.reason === "revoked") {
-    await cache.invalidate(ingestTokenCacheKey(payload.tokenHash));
-    await cache.invalidate(ingestTokenMissKey(payload.tokenHash));
+    await cache.invalidate({ key: ingestTokenCacheKey(payload.tokenHash) });
+    await cache.invalidate({ key: ingestTokenMissKey(payload.tokenHash) });
     return;
   }
   // minted
   await auth.clearNegative?.(payload.tokenHash);
-  await cache.invalidate(ingestTokenMissKey(payload.tokenHash));
+  await cache.invalidate({ key: ingestTokenMissKey(payload.tokenHash) });
 }
 
 /**
@@ -163,7 +163,7 @@ export function removedSyslogPortEnvWarning({
     "logstream: CHECKSTACK_LOGSTREAM_SYSLOG_PORT is set but no longer has any " +
     "effect. Syslog intake is now a Syslog telemetry source configured in the " +
     "UI - create one and bind it to a log stream. See " +
-    "https://enyineer.github.io/checkstack/user-guide/guides/ship-logs/"
+    docsUrl({ slug: APP_DOC_SLUGS.shipLogs })
   );
 }
 
@@ -319,13 +319,15 @@ export function registerIngestEndpoints({
   });
   pipeline.start();
 
-  rpc.registerHttpHandler(
-    createOtlpLogsHandler({ auth, configResolver, pipeline, logger }),
-    "/v1/logs",
+  rpc.registerHttpHandler({
+    handler: createOtlpLogsHandler({ auth, configResolver, pipeline, logger }),
+    path: "/v1/logs",
+  }
   );
-  rpc.registerHttpHandler(
-    createNativeIngestHandler({ auth, configResolver, pipeline, logger }),
-    "/ingest",
+  rpc.registerHttpHandler({
+    handler: createNativeIngestHandler({ auth, configResolver, pipeline, logger }),
+    path: "/ingest",
+  }
   );
 
   // Broadcast-mode subscriptions: EVERY pod converges its push-token caches and
@@ -336,17 +338,16 @@ export function registerIngestEndpoints({
   let unsubscribePatternsChanged: HookUnsubscribe | null = null;
   if (eventBus) {
     void eventBus
-      .subscribe(
-        pluginMetadata.pluginId,
-        telemetryPushTokenInvalidatedHook,
-        async (payload: TelemetryPushTokenInvalidatedPayload) => {
+      .subscribe({
+        hook: telemetryHooks.pushTokenInvalidated,
+        listener: async (payload: TelemetryPushTokenInvalidatedPayload) => {
           // Filter to OUR push source type: a foreign push type's token event
           // never touches this plugin's ingest caches.
           if (payload.sourceTypeId !== LOGSTREAM_PUSH_SOURCE_TYPE_ID) return;
           await applyPushTokenInvalidation({ payload, auth, cache });
         },
-        { mode: "broadcast" },
-      )
+        options: { mode: "broadcast" },
+      })
       .then((unsubscribe: HookUnsubscribe) => {
         unsubscribeTokenInvalidation = unsubscribe;
       })
@@ -357,14 +358,13 @@ export function registerIngestEndpoints({
       });
 
     void eventBus
-      .subscribe(
-        pluginMetadata.pluginId,
-        logstreamPatternsChangedHook,
-        async (payload: LogstreamPatternsChangedPayload) => {
+      .subscribe({
+        hook: logstreamPatternsChangedHook,
+        listener: async (payload: LogstreamPatternsChangedPayload) => {
           applyPatternsChanged({ payload, executor });
         },
-        { mode: "broadcast" },
-      )
+        options: { mode: "broadcast" },
+      })
       .then((unsubscribe: HookUnsubscribe) => {
         unsubscribePatternsChanged = unsubscribe;
       })

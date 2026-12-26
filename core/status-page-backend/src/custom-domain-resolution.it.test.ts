@@ -6,7 +6,7 @@
  * verified/published/public GATE, but their fake DB ignores the WHERE clause
  * and returns the seeded row for ANY host - so the actual
  * `custom_domain == host` SQL match (and the unique-index/normalization
- * behaviour) was never proven end-to-end. The DNS-verification path has its own
+ * behavior) was never proven end-to-end. The DNS-verification path has its own
  * real test (`custom-domain.e2e.it.test.ts`), and the platform host-routing
  * middleware has one too (`public-host/routing.e2e.it.test.ts`) - but both stub
  * the OTHER half, so nothing drove a real Host header through to the real
@@ -25,7 +25,8 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import * as schema from "./schema";
 import { statusPages } from "./schema";
 import { StatusPageService } from "./service";
@@ -46,6 +47,7 @@ const noopLogger: Logger = {
 
 const inertRegistry: WidgetTypeRegistry = {
   register: () => {},
+    listSubscriptionCategories: () => [],
   get: () => undefined,
   list: () => [],
 };

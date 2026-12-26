@@ -1,190 +1,165 @@
-import { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { CHANGES_SAVED } from "@checkstack/common";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
-  QueuePluginDto,
+  type QueuePluginDto,
   QueueApi,
 } from "@checkstack/queue-common";
 import {
-  Button,
   Alert,
-  AlertTitle,
+  AlertContent,
   AlertDescription,
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
+  AlertIcon,
+  AlertTitle,
+  ConnectionTestPanel,
+  SettingsSaveBar,
   PluginConfigForm,
-  useToast,
-  toastError,
-  useInitOnceForKey,
+  QueryErrorState,
+  Disclosure,
+  cn,
+  useEditorForm,
+  SettingsSection,
 } from "@checkstack/ui";
-import { AlertTriangle, Save, Info, Gauge, Activity } from "lucide-react";
-import { QueueLagAlert } from "./QueueLagAlert";
+import { AlertTriangle } from "lucide-react";
+import { queueSwitchNote } from "./queueWording.logic";
 
 /**
- * Queue configuration tab component.
- *
- * Renders inside the Infrastructure Config page as a registered tab.
- * Extracted from the former QueueConfigPage.
- *
- * Receives `canUpdate` from the infrastructure shell instead of
- * querying access internally (the shell handles per-tab access).
+ * The settings of the queue: which one, its connection, a test before saving
+ * and one sentence on what saving does to the waiting jobs.
  */
 export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   const queueClient = usePluginClient(QueueApi);
-  const toast = useToast();
 
   // Fetch plugins and configuration. `gcTime: 0` is load-bearing: the form
-  // is seeded from this query exactly once via `useInitOnceForKey` below,
+  // is seeded from this query exactly once via `useEditorForm` below,
   // so a stale-while-revalidate cache hit can never race the one-shot init.
-  const { data: pluginsList } = queueClient.getPlugins.useQuery();
-  const { data: configuration, refetch: refetchConfig } =
-    queueClient.getConfiguration.useQuery(undefined, { gcTime: 0 });
-  const updateConfigMutation = queueClient.updateConfiguration.useMutation();
-
-  const [selectedPluginId, setSelectedPluginId] = useState<string>("");
-  const [config, setConfig] = useState<Record<string, unknown>>({});
-
-  // Seed form state from the fetched configuration exactly once - a
-  // naive `[configuration]` effect would re-fire (and wipe in-progress
-  // edits) on any background refetch of this singleton config.
-  useInitOnceForKey(
-    configuration,
-    configuration ? "queue-config-loaded" : null,
-    (loadedConfig) => {
-      setSelectedPluginId(loadedConfig.pluginId);
-      setConfig(loadedConfig.config);
+  // `readyData`: the plugin picker's options only.
+  const pluginsList = readyData(queueClient.getPlugins.useGatedQuery());
+  const editor = useEditorForm({
+    useLoader: (options) =>
+      queueClient.getConfiguration.useGatedQuery(undefined, options),
+    toForm: (loaded) => ({
+      pluginId: loaded.pluginId,
+      config: loaded.config as Record<string, unknown>,
+    }),
+    initial: { pluginId: "", config: {} as Record<string, unknown> },
+  });
+  const updateConfigMutation = queueClient.updateConfiguration.useMutation({
+    toast: {
+      ok: CHANGES_SAVED,
+      fail: "Could not save the queue settings",
     },
-  );
+  });
+  const { pluginId: selectedPluginId, config } = editor.form;
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!selectedPluginId) return;
-    try {
-      await updateConfigMutation.mutateAsync({
-        pluginId: selectedPluginId,
-        config,
-      });
-      toast.success("Configuration saved successfully!");
-      refetchConfig();
-    } catch (error) {
-      toastError(toast, "Failed to save queue configuration", error);
-    }
+    void editor.submit((form) => updateConfigMutation.mutateAsync(form));
   };
 
-  const isMemoryQueue = selectedPluginId === "memory";
   const plugins: QueuePluginDto[] = pluginsList ?? [];
+  const selectedPlugin = plugins.find((plugin) => plugin.id === selectedPluginId);
+  const inUse =
+    editor.data?.status === "active"
+      ? plugins.find((plugin) => plugin.id === editor.data?.pluginId)
+      : undefined;
+  const switchNote =
+    editor.dirty && selectedPlugin
+      ? queueSwitchNote({ from: inUse, to: selectedPlugin })
+      : undefined;
+  const testMutation = queueClient.testConnection.useMutation();
+  const onTest = () =>
+    testMutation.mutateAsync({ pluginId: selectedPluginId, config });
   const isSaving = updateConfigMutation.isPending;
+  const saveBlockedReason = canUpdate
+    ? selectedPluginId
+      ? undefined
+      : "Choose a queue type"
+    : "You can see these settings but not change them";
+  const handoverWarnings = updateConfigMutation.data?.warnings ?? [];
+
+  // Never an empty form after a failed read: saving it would replace the real settings.
+  if (editor.isError) {
+    return (
+      <QueryErrorState error={editor.error} resource="queue settings" onRetry={editor.refetch} />
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <QueueLagAlert requireAccess={false} />
-      <Card>
-        <CardHeader>
-          <CardTitle>Queue Configuration</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Select and configure the queue plugin
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {isMemoryQueue && (
-            <Alert variant="warning">
+    <SettingsSection
+      id="queue-settings"
+      title="Queue settings"
+      description="Choose where jobs wait for their turn."
+    >
+      <div className="space-y-6">
+        {handoverWarnings.length > 0 && (
+          <Alert tone="warning">
+            <AlertIcon>
               <AlertTriangle className="h-5 w-5" />
-              <div>
-                <AlertTitle>In-Memory Queue Warning</AlertTitle>
-                <AlertDescription>
-                  The in-memory queue is suitable for development and
-                  single-instance deployments only. It will not scale across
-                  multiple instances and jobs will be lost on restart. For
-                  production environments with multiple instances, consider
-                  using a persistent queue implementation.
-                </AlertDescription>
-              </div>
-            </Alert>
-          )}
+            </AlertIcon>
+            <AlertContent>
+              <AlertTitle>The new queue is on, but not everything moved</AlertTitle>
+              <AlertDescription>
+                Jobs that did not move will not run. If the old queue keeps them in Redis, they are
+                still stored there: once it works again, switch back and save, then switch over
+                again.
+              </AlertDescription>
+              <Disclosure label="Show details" className="mt-2">
+                <ul className="mt-1 list-disc break-words pl-4 text-xs text-muted-foreground">
+                  {handoverWarnings.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              </Disclosure>
+            </AlertContent>
+          </Alert>
+        )}
 
-          <PluginConfigForm
-            label="Queue Plugin"
-            plugins={plugins}
-            selectedPluginId={selectedPluginId}
-            onPluginChange={(value) => {
-              setSelectedPluginId(value);
-              setConfig({});
-            }}
-            config={config}
-            onConfigChange={setConfig}
+        <PluginConfigForm
+          label="Queue type"
+          plugins={plugins}
+          selectedPluginId={selectedPluginId}
+          onPluginChange={(value) =>
+            editor.setForm({ pluginId: value, config: {} })
+          }
+          config={config}
+          onConfigChange={(next) => editor.patch({ config: next })}
+          onDefaultsFilled={(fill) =>
+            editor.fillDefaults((form) =>
+              form.pluginId === selectedPluginId ? { ...form, config: fill(form.config) } : form,
+            )
+          }
+          storedSecretFields={
+            selectedPluginId === editor.data?.pluginId
+              ? editor.data?.storedSecretFields
+              : undefined
+          }
+          disabled={!canUpdate}
+        />
+
+        {selectedPluginId && (
+          <ConnectionTestPanel
+            onTest={onTest}
+            resetKey={JSON.stringify({ selectedPluginId, config })}
             disabled={!canUpdate}
+            idleHint="Check that these settings work before you save. Nothing changes yet."
           />
-        </CardContent>
-        <CardFooter className="flex justify-end gap-2">
-          <Button onClick={handleSave} disabled={!canUpdate || isSaving}>
-            <Save className="mr-2 h-4 w-4" />
-            {isSaving ? "Saving..." : "Save Configuration"}
-          </Button>
-        </CardFooter>
-      </Card>
-
-      {/* Performance Guidance */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Info className="h-5 w-5" />
-            Performance Tuning
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <h4 className="flex items-center gap-2 font-medium">
-                <Gauge className="h-4 w-4" />
-                Concurrency Settings
-              </h4>
-              <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
-                <li>
-                  <strong>Default (10)</strong>: Conservative, safe for most
-                  workloads
-                </li>
-                <li>
-                  <strong>Moderate (25-50)</strong>: Good for I/O-bound health
-                  checks
-                </li>
-                <li>
-                  <strong>Aggressive (100)</strong>: Maximum, monitor resource
-                  usage
-                </li>
-              </ul>
-              <p className="text-xs text-muted-foreground mt-2">
-                Formula: throughput ≈ concurrency / avg_job_duration
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="flex items-center gap-2 font-medium">
-                <Activity className="h-4 w-4" />
-                Bottleneck Indicators
-              </h4>
-              <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
-                <li>
-                  <strong>Jobs queueing</strong>: Increase concurrency or
-                  scale horizontally
-                </li>
-                <li>
-                  <strong>High CPU (&gt;70%)</strong>: Scale horizontally,
-                  don&apos;t increase concurrency
-                </li>
-                <li>
-                  <strong>DB connection errors</strong>: Reduce concurrency or
-                  increase pool
-                </li>
-                <li>
-                  <strong>Rate limit errors</strong>: Reduce concurrency for
-                  external checks
-                </li>
-              </ul>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+        )}
+        {switchNote && (
+          <p
+            role="status"
+            className={cn("text-sm", switchNote.loses && "font-medium text-status-degraded-text")}
+          >
+            {switchNote.text}
+          </p>
+        )}
+        <SettingsSaveBar
+          dirty={editor.dirty}
+          pending={isSaving}
+          onSave={handleSave}
+          onDiscard={editor.reset}
+          blockedReason={saveBlockedReason}
+        />
+      </div>
+    </SettingsSection>
   );
 };

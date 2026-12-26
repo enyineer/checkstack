@@ -8,10 +8,10 @@
       "path": "../common"
     },
     {
-      "path": "../healthcheck-common"
+      "path": "../notification-common"
     },
     {
-      "path": "../notification-common"
+      "path": "../problems-common"
     },
     {
       "path": "../signal-common"

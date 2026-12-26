@@ -87,6 +87,7 @@ describe("Stage-1 routeEntityChange — fresh triggers via deriver", () => {
 
     const changeDerivers = createChangeDeriverRegistry();
     changeDerivers.register({
+      owner: { pluginId: "fake" },
       kind: "fake",
       derive: (c) => (c.next?.status === "open" ? ["fake.opened"] : []),
     });
@@ -127,6 +128,7 @@ describe("Stage-1 routeEntityChange — fresh triggers via deriver", () => {
     const { deps } = makeDispatchDeps();
     const changeDerivers = createChangeDeriverRegistry();
     changeDerivers.register({
+      owner: { pluginId: "fake" },
       kind: "fake",
       derive: () => ["fake.opened", "fake.touched"],
     });
@@ -194,6 +196,7 @@ describe("Stage-1 routeEntityChange — single enabled-automations read", () => 
     // Five derived event ids — the pre-fix code issued one full-table scan per
     // id (an N-scans-per-change N+1).
     changeDerivers.register({
+      owner: { pluginId: "fake" },
       kind: "fake",
       derive: () => [
         "fake.opened",
@@ -217,7 +220,7 @@ describe("Stage-1 routeEntityChange — single enabled-automations read", () => 
     // Batched: exactly one enabled-automations read, zero per-event scans.
     expect(counts.listEnabled).toBe(1);
     expect(counts.findByEvent).toBe(0);
-    // Behaviour unchanged: still fans out only to the matching automation.
+    // Behavior unchanged: still fans out only to the matching automation.
     const triggerJobs = jobs.filter((j) => j.reason === "trigger");
     expect(triggerJobs).toHaveLength(1);
     expect(triggerJobs[0]?.reason === "trigger" && triggerJobs[0].automationId).toBe(
@@ -248,6 +251,7 @@ describe("Stage-1 trigger jobId — dedup by changeId, not occurredAt", () => {
     const { deps, queue } = makeDispatchDeps({ actions });
     const changeDerivers = createChangeDeriverRegistry();
     changeDerivers.register({
+      owner: { pluginId: "fake" },
       kind: "fake",
       derive: (c) => (c.next?.status === "open" ? ["fake.opened"] : []),
     });

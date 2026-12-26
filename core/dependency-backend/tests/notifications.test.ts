@@ -2,7 +2,6 @@ import { describe, test, expect } from "bun:test";
 import {
   buildNotificationTitle,
   buildNotificationBody,
-  formatSystemImpactLine,
 } from "../src/notifications";
 import type { SystemNotificationEntry } from "../src/notifications";
 import type { DerivedState } from "@checkstack/dependency-common";
@@ -31,7 +30,7 @@ describe("Dependency Notification Sidecar", () => {
         derivedState: "info",
         isRecovery: false,
       });
-      expect(title).toContain("informational");
+      expect(title).toContain("for information");
     });
 
     test("returns info title with system name prefix", () => {
@@ -41,7 +40,7 @@ describe("Dependency Notification Sidecar", () => {
         systemName: "Web Frontend",
       });
       expect(title).toStartWith("Web Frontend: ");
-      expect(title).toContain("informational");
+      expect(title).toContain("for information");
     });
 
     test("returns degraded title for degraded derived state", () => {
@@ -49,7 +48,7 @@ describe("Dependency Notification Sidecar", () => {
         derivedState: "degraded",
         isRecovery: false,
       });
-      expect(title).toContain("impacted");
+      expect(title).toContain("Works worse");
     });
 
     test("returns degraded title with system name prefix", () => {
@@ -59,7 +58,7 @@ describe("Dependency Notification Sidecar", () => {
         systemName: "Payment Service",
       });
       expect(title).toStartWith("Payment Service: ");
-      expect(title).toContain("impacted");
+      expect(title).toContain("Works worse");
     });
 
     test("returns critical title for down derived state", () => {
@@ -67,7 +66,7 @@ describe("Dependency Notification Sidecar", () => {
         derivedState: "down",
         isRecovery: false,
       });
-      expect(title).toContain("critically impacted");
+      expect(title).toContain("Down because a dependency is down");
     });
 
     test("returns critical title with system name prefix", () => {
@@ -77,7 +76,7 @@ describe("Dependency Notification Sidecar", () => {
         systemName: "Database",
       });
       expect(title).toStartWith("Database: ");
-      expect(title).toContain("critically impacted");
+      expect(title).toContain("Down because a dependency is down");
     });
 
     test("returns fallback title for undefined state", () => {
@@ -127,7 +126,7 @@ describe("Dependency Notification Sidecar", () => {
         isRecovery: false,
       });
       expect(body).toContain("Redis");
-      expect(body).toContain("informational");
+      expect(body).toContain("does not change the status of this system");
     });
 
     test("includes system name in info body", () => {
@@ -148,7 +147,7 @@ describe("Dependency Notification Sidecar", () => {
         isRecovery: false,
       });
       expect(body).toContain("API Gateway");
-      expect(body).toContain("degraded");
+      expect(body).toContain("This system may work worse");
     });
 
     test("includes upstream name in down body", () => {
@@ -158,7 +157,7 @@ describe("Dependency Notification Sidecar", () => {
         isRecovery: false,
       });
       expect(body).toContain("Payment Service");
-      expect(body).toContain("unavailable");
+      expect(body).toContain("This system counts as down too");
     });
 
     test("joins multiple upstream names with comma", () => {
@@ -263,79 +262,5 @@ describe("Dependency Notification Sidecar", () => {
         expect(body).toContain("Upstream DB");
       });
     }
-  });
-
-  describe("formatSystemImpactLine", () => {
-    const baseEntry: SystemNotificationEntry = {
-      systemId: "sys-1",
-      systemName: "API Gateway",
-      isRecovery: false,
-      importance: "info",
-      upstreamNames: ["Database"],
-    };
-
-    test("formats critically impacted system with red indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: "down",
-        importance: "critical",
-      });
-      expect(line).toContain("🔴");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("critically impacted");
-    });
-
-    test("formats degraded system with yellow indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: "degraded",
-        importance: "warning",
-      });
-      expect(line).toContain("🟡");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("degraded");
-    });
-
-    test("formats informational system with info indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: "info",
-        importance: "info",
-      });
-      expect(line).toContain("ℹ️");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("informational");
-    });
-
-    test("formats recovered system with checkmark indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        isRecovery: true,
-        importance: "info",
-      });
-      expect(line).toContain("✅");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("recovered");
-    });
-
-    test("formats system with undefined state", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: undefined,
-        importance: "info",
-      });
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("impact changed");
-    });
-
-    test("all lines start with markdown list prefix", () => {
-      for (const state of ["info", "degraded", "down"] as DerivedState[]) {
-        const line = formatSystemImpactLine({
-          ...baseEntry,
-          derivedState: state,
-        });
-        expect(line).toStartWith("- ");
-      }
-    });
   });
 });

@@ -1,119 +1,84 @@
 ---
-title: "Custom Authentication Strategy Error Handling"
-description: "When implementing custom authentication strategies (like LDAP or custom OAuth providers), it's important to provide a consistent error experience for end users. The auth-backend plugin provides uti…"
+title: "Errors in a custom sign-in strategy"
+description: "Send every failed sign-in of your auth plugin to the shared error page, with a message a user can act on."
 ---
 
-When implementing custom authentication strategies (like LDAP or custom OAuth providers), it's important to provide a consistent error experience for end users. The `auth-backend` plugin provides utilities to redirect authentication errors to a centralized error page with user-friendly messages.
+A custom sign-in strategy (such as LDAP) sends every failure to one shared error page. `@checkstack/auth-backend-api` exports the helpers for it.
 
-## The Error Redirect Utility
+## The error redirect utility
 
-The `redirectToAuthError` utility ensures all authentication errors are handled consistently by redirecting users to `/auth/error` with properly encoded error messages.
+`redirectToAuthError` redirects the browser to the sign-in error page (`/auth/error`), which shows your message once.
 
 ### Usage
 
 ```typescript
-import { redirectToAuthError } from "@checkstack/auth-backend";
+import { redirectToAuthError } from "@checkstack/auth-backend-api";
+import { extractErrorMessage } from "@checkstack/common";
 
-// In your custom HTTP authentication handler
-rpc.registerHttpHandler("/api/auth-backend/custom/login", async (req: Request) => {
-  try {
-    const credentials = await req.json();
-    
-    // Validate credentials
-    if (!credentials.username || !credentials.password) {
-      return redirectToAuthError("Username and password are required");
-    }
-    
-    // Authenticate user
-    const result = await authenticateUser(credentials);
-    
-    if (!result.success) {
-      return redirectToAuthError(
-        result.error || "Authentication failed"
-      );
-    }
-    
-    // Success - return session cookie
-    return Response.json({ success: true }, {
-      headers: {
-        "Set-Cookie": `session=${result.sessionToken}; ...`
+// In init: served at /api/<your plugin id>/custom/login
+rpc.registerHttpHandler({
+  path: "/custom/login",
+  handler: async (req: Request) => {
+    try {
+      const { username, password } = LoginSchema.parse(await req.json());
+
+      const { allowed } = await authClient.checkLoginThrottle({ subject: username });
+      if (!allowed) return redirectToAuthError({ message: "Too many failed sign-ins. Try again later." });
+
+      if (!(await verifyPassword(username, password))) {
+        await authClient.recordLoginFailure({ subject: username });
+        return redirectToAuthError({ message: "Username or password is not right." });
       }
-    });
-    
-  } catch (error) {
-    logger.error("Auth error:", error);
-    const message = error instanceof Error 
-      ? error.message 
-      : "Authentication failed. Please try again.";
-    return redirectToAuthError(message);
-  }
+
+      return await signIn({ username, req });
+    } catch (error) {
+      logger.error("Sign-in failed", { error: extractErrorMessage(error) });
+      return redirectToAuthError({ message: "Sign-in failed. Try again later or contact an administrator." });
+    }
+  },
 });
 ```
 
-## Available Functions
+`signIn` stands for the success path: `upsertExternalUser`, then
+`createSession`, whose cookies you copy to the response. Never write a session
+cookie yourself. [Custom authentication plugins](/checkstack/developer-guide/security/custom-auth-plugins/#endpoints-available-to-auth-plugins)
+shows it in full.
 
-### `redirectToAuthError(errorMessage, frontendUrl?)`
+## `redirectToAuthError({ message, frontendUrl? })`
 
-Creates an HTTP redirect response to the auth error page.
-
-**Parameters:**
-- `errorMessage` (string): User-friendly error message  
-- `frontendUrl` (string, optional): Frontend base URL (defaults to `BASE_URL` env var)
-
-**Returns:** `Response` - HTTP 302 redirect to `/auth/error`
-
-**Example:**
-```typescript
-return redirectToAuthError("Invalid credentials");
-// Redirects to: http://localhost:5173/auth/error?error=Invalid_credentials
+```ts
+function redirectToAuthError(input: {
+  /** A sentence for the person who signs in. The browser can read it. */
+  message: string;
+  /** Defaults to the `BASE_URL` environment variable. */
+  frontendUrl?: string;
+}): Response;
 ```
 
-### `buildAuthErrorUrl(errorMessage, frontendUrl?)`
+It answers with a 302 to `/auth/error?error=sign_in_refused`. The message is not in the address: anybody could write a link that puts their own words on your sign-in page. It travels in a cookie that lives for one minute (`SameSite=Lax`, on https also `Secure` with the `__Host-` prefix). The page reads the cookie, removes it and shows the message. After a reload the page shows a general message.
 
-Builds the error page URL without creating a redirect response.
+Return this response as it is. If you build your own response from it, copy the `Set-Cookie` header too.
 
-**Parameters:**
-- `errorMessage` (string): User-friendly error message
-- `frontendUrl` (string, optional): Frontend base URL
+> [!WARNING]
+> The cookie is readable in the browser. Never put a secret, a token, an account name or an email address in the message.
 
-**Returns:** `string` - Full URL to error page
+## Best practices
 
-**Example:**
-```typescript
-const errorUrl = buildAuthErrorUrl("Session expired");
-// Returns: "http://localhost:5173/auth/error?error=Session_expired"
-```
+### 1. Use messages a user can act on
 
-### `encodeAuthError(message)`
+Write a sentence that tells the person what to do next. The error page shows it as it is, with a **Back to sign in** button.
 
-Encodes error messages for URL transmission (replaces spaces with underscores, following better-auth convention).
-
-**Parameters:**
-- `message` (string): Error message to encode
-
-**Returns:** `string` - Encoded message
-
-**Example:**
-```typescript
-const encoded = encodeAuthError("User not found");
-// Returns: "User_not_found"
-```
-
-## Best Practices
-
-### 1. Use User-Friendly Messages
-
-Always provide clear, actionable error messages:
+Never say whether an account exists: use one message for an unknown user and a wrong password.
 
 ```typescript
 // ✅ Good - clear and actionable
-redirectToAuthError("Invalid credentials. Please try again.");
+redirectToAuthError({ message: "Username or password is not right." });
 
 // ❌ Bad - technical jargon
-redirectToAuthError("LDAP bind failed: ERR_INVALID_DN");
+redirectToAuthError({ message: "LDAP bind failed: ERR_INVALID_DN" });
 ```
 
-### 2. Handle All Error Cases
+### 2. Handle all error cases
 
 Ensure every error path redirects to the error page:
 
@@ -121,14 +86,13 @@ Ensure every error path redirects to the error page:
 try {
   // ... auth logic ...
 } catch (error) {
-  // Always redirect, never return JSON errors
-  return redirectToAuthError(
-    error instanceof Error ? error.message : "Authentication failed"
-  );
+  // The log gets the reason, the user gets a fixed text. Never return JSON errors.
+  logger.error("Sign-in failed", { error: extractErrorMessage(error) });
+  return redirectToAuthError({ message: "Sign-in failed. Try again later or contact an administrator." });
 }
 ```
 
-### 3. Check Registration Status
+### 3. Check registration status
 
 For strategies that auto-create users, check if registration is allowed:
 
@@ -140,18 +104,19 @@ const authClient = rpcClient.forPlugin(AuthApi);
 const { allowRegistration } = await authClient.getRegistrationStatus();
 
 if (!allowRegistration) {
-  return redirectToAuthError(
-    "Registration is disabled. Please contact an administrator."
-  );
+  return redirectToAuthError({
+    message: "Registration is disabled. Please contact an administrator.",
+  });
 }
 ```
 
-## Error Page Behavior
+## Error page behavior
 
 The `/auth/error` page:
-- Decodes underscore-encoded messages (converts `_` back to spaces)
-- Maps technical errors to user-friendly equivalents
-- Provides "Try Again" and "Go Home" buttons for navigation
+- Shows the message of `redirectToAuthError` once
+- Shows "Something went wrong while signing you in. Try again." for any other text in the address
+- Explains the codes the platform itself sends, such as an account that waits for approval
+- Offers **Back to sign in** and **Go to Home**
 - Uses consistent styling with the rest of the application
 
 ## Testing
@@ -160,7 +125,7 @@ When testing your custom auth strategy:
 
 1. **Test with invalid credentials:**
    ```bash
-   curl -X POST http://localhost:3000/api/auth-backend/custom/login \
+   curl -X POST http://localhost:3000/api/auth-acme/custom/login \
      -H "Content-Type: application/json" \
      -d '{"username":"wrong","password":"wrong"}'
    ```
@@ -168,7 +133,7 @@ When testing your custom auth strategy:
 
 2. **Test with missing fields:**
    ```bash
-   curl -X POST http://localhost:3000/api/auth-backend/custom/login \
+   curl -X POST http://localhost:3000/api/auth-acme/custom/login \
      -H "Content-Type: application/json" \
      -d '{}'
    ```
@@ -176,9 +141,10 @@ When testing your custom auth strategy:
 
 3. **Verify error messages are user-friendly:**
    - Navigate to the error page in a browser
-   - Confirm underscores are converted to spaces
+   - Confirm the address contains only `error=sign_in_refused`
    - Check that messages are clear and actionable
 
-## Example: LDAP Plugin
+## A complete handler
 
-See `plugins/auth-ldap-backend/src/index.ts` for a complete reference implementation that uses `redirectToAuthError` for all error cases in a custom authentication handler.
+[`plugins/auth-ldap-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/auth-ldap-backend/src/index.ts)
+is a complete sign-in handler with throttle, account linking and session.

@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/script-packages-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "useScriptPackageTypeAcquisition": "function",
+      "useSdkTypeInjection": "function"
+    }
+  },
+  "patterns": []
+}

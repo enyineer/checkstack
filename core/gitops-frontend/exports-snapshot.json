@@ -1,0 +1,17 @@
+{
+  "package": "@checkstack/gitops-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "GIT_MANAGED_LABEL": "const",
+      "GIT_MANAGED_REASON": "const",
+      "GitOpsLockBanner": "const",
+      "GitOpsSourceBadge": "const",
+      "ProvenanceLock": "interface",
+      "gitopsPlugin": "const",
+      "useProvenanceLock": "const",
+      "useProvenanceLocks": "const"
+    }
+  },
+  "patterns": []
+}

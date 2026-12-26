@@ -15,14 +15,15 @@
  *   removed ids need NO readability: a manager who cannot read a system
  *   another user linked must still be able to save unrelated changes (or
  *   unlink it) without being dead-locked by that link. The check runs as a
- *   USER-scoped caller (one `getSystems` membership pass, not per-id
+ *   USER-scoped caller (one `listSystems` membership pass, not per-id
  *   probes) BEFORE anything persists.
  * - `listStreamsForSystem` / `listLinkedStreamStatuses`: the system page /
  *   dashboard direction; post-filtered to the caller's readable streams
- *   (`listKey`), so a caller only learns about streams they can read.
+ *   (`listFilter`), so a caller only learns about streams they can read.
  */
 
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /** Max systems one stream may link (defensive cap; UI is a picker). */
 export const MAX_SYSTEM_LINKS_PER_STREAM = 200;
@@ -31,7 +32,7 @@ export const MAX_SYSTEM_LINKS_PER_STREAM = 200;
 export const MAX_SYSTEMS_PER_STATUS_LOOKUP = 500;
 
 export const ListSystemLinksSchema = z.object({
-  streamId: z.string(),
+  streamId: ResourceIdSchema,
 });
 export type ListSystemLinks = z.infer<typeof ListSystemLinksSchema>;
 
@@ -43,19 +44,19 @@ export type ListSystemLinksResult = z.infer<
 >;
 
 export const SetSystemLinksSchema = z.object({
-  streamId: z.string(),
+  streamId: ResourceIdSchema,
   /** Full replacement set (the editor is a picker, not a patch API). */
-  systemIds: z.array(z.string()).max(MAX_SYSTEM_LINKS_PER_STREAM),
+  systemIds: z.array(ResourceIdSchema).max(MAX_SYSTEM_LINKS_PER_STREAM),
 });
 export type SetSystemLinks = z.infer<typeof SetSystemLinksSchema>;
 
 export const ListStreamsForSystemSchema = z.object({
-  systemId: z.string(),
+  systemId: ResourceIdSchema,
 });
 export type ListStreamsForSystem = z.infer<typeof ListStreamsForSystemSchema>;
 
 /** One linked stream on the system page. `id` is the STREAM id - the field
- * the listKey RLAC filter keys on. */
+ * the listFilter RLAC filter keys on. */
 export const LinkedStreamSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -70,7 +71,7 @@ export type ListStreamsForSystemResult = z.infer<
 >;
 
 export const ListLinkedStreamStatusesSchema = z.object({
-  systemIds: z.array(z.string()).max(MAX_SYSTEMS_PER_STATUS_LOOKUP),
+  systemIds: z.array(ResourceIdSchema).max(MAX_SYSTEMS_PER_STATUS_LOOKUP),
 });
 export type ListLinkedStreamStatuses = z.infer<
   typeof ListLinkedStreamStatusesSchema
@@ -83,7 +84,7 @@ export type ListLinkedStreamStatuses = z.infer<
  * dashboard deriver surfaces (e.g. logstream: spike) - the newest event of
  * ANY type would let a benign event (new_pattern, silence_recovered) mask
  * an active spike recorded minutes earlier. `id` is the STREAM id
- * (listKey); `systemIds` restates which of the requested systems the stream
+ * (listFilter); `systemIds` restates which of the requested systems the stream
  * is linked to so the filler can regroup per system.
  */
 export const LinkedStreamStatusSchema = z.object({
@@ -105,61 +106,3 @@ export const ListLinkedStreamStatusesResultSchema = z.object({
 export type ListLinkedStreamStatusesResult = z.infer<
   typeof ListLinkedStreamStatusesResultSchema
 >;
-
-/**
- * Chunk a dashboard's system-id list to the status lookup's input cap. The
- * dashboard passes EVERY visible system in one slot context; a deployment
- * with more systems than {@link MAX_SYSTEMS_PER_STATUS_LOOKUP} must not make
- * the fillers' queries fail input validation (signals would silently vanish).
- * Fillers fetch each chunk and concatenate the matches - a stream linked to
- * systems in two chunks appears in both results, so callers must merge by
- * stream id (union the `systemIds`) rather than blindly concatenating.
- */
-export function chunkSystemIdsForStatusLookup(
-  systemIds: readonly string[],
-): string[][] {
-  const chunks: string[][] = [];
-  for (
-    let index = 0;
-    index < systemIds.length;
-    index += MAX_SYSTEMS_PER_STATUS_LOOKUP
-  ) {
-    chunks.push(
-      systemIds.slice(index, index + MAX_SYSTEMS_PER_STATUS_LOOKUP),
-    );
-  }
-  return chunks;
-}
-
-/** Merge chunked status results: one entry per stream, `systemIds` unioned. */
-export function mergeLinkedStreamStatuses(
-  chunkResults: readonly ListLinkedStreamStatusesResult[],
-): LinkedStreamStatus[] {
-  const byStream = new Map<string, LinkedStreamStatus>();
-  for (const result of chunkResults) {
-    for (const match of result.matches) {
-      const existing = byStream.get(match.id);
-      if (!existing) {
-        byStream.set(match.id, {
-          ...match,
-          systemIds: [...match.systemIds],
-        });
-        continue;
-      }
-      for (const systemId of match.systemIds) {
-        if (!existing.systemIds.includes(systemId)) {
-          existing.systemIds.push(systemId);
-        }
-      }
-      // Chunks query the same 24h window; keep the newest event either way.
-      if (
-        match.lastImportantEvent &&
-        (!existing.lastImportantEvent ||
-          match.lastImportantEvent.ts > existing.lastImportantEvent.ts)
-      ) {
-        existing.lastImportantEvent = match.lastImportantEvent;
-      }
-    }
-  }
-  return [...byStream.values()];
-}

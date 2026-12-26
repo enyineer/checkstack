@@ -1,0 +1,596 @@
+import { ORPCError } from "@orpc/server";
+import {
+  compareRegistryEntries,
+  extractErrorMessage,
+  resolveText,
+  runConnectionTest,
+} from "@checkstack/common";
+import {
+  emitResourceLifecycle,
+  implementContract,
+  readScopeOf,
+  type ContractRouter,
+} from "@checkstack/backend-api";
+import { NotificationApi } from "@checkstack/notification-common";
+import type { RpcClient } from "@checkstack/backend-api";
+import {
+  flowNodeTypeInfoOf,
+  previewCallScript,
+  validateFlowGraph,
+  type CallConversationEngine,
+  type FlowNodeRegistry,
+} from "@checkstack/voice-backend-api";
+import {
+  evaluateSpeechReadiness,
+  evaluateSpeechUninstall,
+  voiceContract,
+  voiceResourceTypes,
+  type VoiceStatus,
+} from "@checkstack/voice-common";
+import { buildTestVariables, normalizeAddress } from "./call-variables";
+import {
+  canReadCall,
+  testCallCoolingDown,
+  toCallRecord,
+  type CallService,
+} from "./call-service";
+import type { FlowService } from "./flow-service";
+import type { ProviderConfigService } from "./provider-config";
+import type { ProviderRegistry } from "./provider-registry";
+import { previewComposedText } from "./compose";
+import type { AssistantSettingsService } from "./assistant-settings";
+import type { SpeechStatus } from "./speech-service";
+import type { TtsService, TtsStatus } from "./tts-service";
+import type { PronunciationService } from "./tts/pronunciation-service";
+import { wavFromPcm16 } from "./tts/wav";
+import { createGate } from "./speech-service";
+import { VOICE_STRATEGY_QUALIFIED_ID } from "./strategy";
+import type { SpeechLibraryService } from "./library/library-service";
+
+const os = implementContract(voiceContract);
+
+export interface VoiceRouterDeps {
+  flows: FlowService;
+  /** The installed flow node types: the editor's palette, and what validates and previews a draft. */
+  flowNodes: FlowNodeRegistry;
+  calls: CallService;
+  providers: ProviderRegistry;
+  providerConfig: ProviderConfigService;
+  ttsStatus: () => Promise<TtsStatus>;
+  speech: {
+    status: () => Promise<SpeechStatus>;
+    conversationEngine: () => CallConversationEngine | undefined;
+  };
+  /** The speech provider library (install, connect, defaults). */
+  library: SpeechLibraryService;
+  /** Text to speech, for the voice preview. */
+  tts: Pick<TtsService, "synthesizeWith" | "engineIdOfEntry">;
+  pronunciations: PronunciationService;
+  /** Background rendering of the fixed prompts of a flow. */
+  prerender: {
+    flow(args: { flowId: string }): Promise<void>;
+    forget(args: { flowId: string }): Promise<void>;
+  };
+  assistantSettings: AssistantSettingsService;
+  rpcClientAsUser: (args: { userId: string }) => Promise<RpcClient>;
+  instanceName: () => string;
+  now?: () => Date;
+}
+
+/** The number the caller saved for the voice channel, or undefined. */
+export async function savedNumber({
+  rpcClientAsUser,
+  userId,
+}: {
+  rpcClientAsUser: VoiceRouterDeps["rpcClientAsUser"];
+  userId: string;
+}): Promise<string | undefined> {
+  const client = await rpcClientAsUser({ userId: userId });
+  const channels = await client
+    .forPlugin(NotificationApi)
+    .getUserDeliveryChannels();
+  const channel = channels.find(
+    (c) => c.strategyId === VOICE_STRATEGY_QUALIFIED_ID,
+  );
+  const number = channel?.userConfig?.phoneNumber;
+  // Stored as typed ("+49 151 2345678"); dial the normalized form.
+  return typeof number === "string" && number.trim() !== ""
+    ? normalizeAddress({ address: number })
+    : undefined;
+}
+
+async function speechStatusOf({
+  speech,
+  assistantSettings,
+}: {
+  speech: VoiceRouterDeps["speech"];
+  assistantSettings: AssistantSettingsService;
+}): Promise<VoiceStatus["speech"]> {
+  const recognition = await speech.status();
+  const assistant = await assistantSettings.view();
+  return {
+    recognition: recognition.available
+      ? { available: true }
+      : { available: false, reason: recognition.reason },
+    assistant: { available: assistant.available },
+  };
+}
+
+function callerId({
+  context,
+}: {
+  context: { user?: { type: string; id?: string } };
+}): string {
+  const user = context.user;
+  if (!user || user.type !== "user" || !user.id) {
+    throw new ORPCError("FORBIDDEN", {
+      message: "Only a signed-in person can place a test call.",
+    });
+  }
+  return user.id;
+}
+
+/** The sentence a voice preview speaks: a date, a time and a key prompt, the things calls get wrong first. */
+export const PREVIEW_SAMPLE =
+  "Checkstack alert. The payments API is down in production since 14:32. Press 1 to acknowledge, or press 2 to escalate.";
+
+/** The same alert in the other languages a model voice may speak, so a preview is heard in the voice's own language. */
+export const PREVIEW_SAMPLES: Record<string, string> = {
+  es: "Alerta de Checkstack. La API de pagos está caída en producción desde las 14:32. Pulse 1 para confirmar o 2 para escalar.",
+  fr: "Alerte Checkstack. L'API de paiement est en panne en production depuis 14h32. Appuyez sur 1 pour acquitter ou sur 2 pour escalader.",
+  it: "Allarme Checkstack. L'API dei pagamenti non funziona in produzione dalle 14:32. Premi 1 per confermare o 2 per escalare.",
+  pt: "Alerta do Checkstack. A API de pagamentos está fora do ar em produção desde as 14:32. Pressione 1 para confirmar ou 2 para escalar.",
+  hi: "चेकस्टैक अलर्ट। पेमेंट एपीआई 14:32 से प्रोडक्शन में बंद है। स्वीकार करने के लिए 1 दबाएं, या आगे बढ़ाने के लिए 2 दबाएं।",
+};
+
+/** The language of a voice (`fr-FR` -> `fr`), or `en` when the voice states none. */
+export function previewLanguageOf({
+  language,
+}: {
+  language: string | null | undefined;
+}): string {
+  return (language ?? "en").split("-")[0]!.toLowerCase();
+}
+
+export function createVoiceRouter(
+  deps: VoiceRouterDeps,
+): ContractRouter<typeof voiceContract> {
+  const { flows, calls, providers, providerConfig } = deps;
+  const clock = deps.now ?? (() => new Date());
+  // A preview costs CPU seconds on this server: one at a time, a couple may wait.
+  const previewGate = createGate({ limit: 1, queue: 2 });
+
+  return os.router({
+    listCallFlows: os.listCallFlows.handler(async ({ context }) => ({
+      flows: await flows.list({ scope: readScopeOf({ context }) }),
+    })),
+
+    getCallFlow: os.getCallFlow.handler(async ({ input }) =>
+      flows.get({ id: input.id }),
+    ),
+
+    createCallFlow: os.createCallFlow.handler(async ({ input, context }) => {
+      // The flow row(s) and both outbox events are ONE transaction.
+      const { flow: created } = await flows.createDetailed({
+        input,
+        onWritten: async ({ tx, flow, demotedIds }) => {
+          await emitResourceLifecycle({
+            emitHook: context.emitHook,
+            event: "created",
+            resourceType: voiceResourceTypes.callFlow,
+            ids: [flow.id],
+            tx,
+          });
+          await emitResourceLifecycle({
+            emitHook: context.emitHook,
+            event: "updated",
+            resourceType: voiceResourceTypes.callFlow,
+            ids: demotedIds,
+            changedFields: ["isDefault"],
+            tx,
+          });
+        },
+      });
+      await deps.prerender.flow({ flowId: created.id }).catch(() => {});
+      return created;
+    }),
+
+    updateCallFlow: os.updateCallFlow.handler(async ({ input, context }) => {
+      const { flow: updated } = await flows.updateDetailed({
+        input,
+        onWritten: async ({ tx, flow, demotedIds }) => {
+          await emitResourceLifecycle({
+            emitHook: context.emitHook,
+            event: "updated",
+            resourceType: voiceResourceTypes.callFlow,
+            ids: [flow.id],
+            changedFields: (["name", "graph", "isDefault"] as const).filter(
+              (field) => input[field] !== undefined,
+            ),
+            tx,
+          });
+          await emitResourceLifecycle({
+            emitHook: context.emitHook,
+            event: "updated",
+            resourceType: voiceResourceTypes.callFlow,
+            ids: demotedIds,
+            changedFields: ["isDefault"],
+            tx,
+          });
+        },
+      });
+      await deps.prerender.flow({ flowId: updated.id }).catch(() => {});
+      return updated;
+    }),
+
+    deleteCallFlow: os.deleteCallFlow.handler(async ({ input, context }) => {
+      await flows.remove({
+        id: input.id,
+        onRemoved: async ({ tx }) => {
+          await emitResourceLifecycle({
+            emitHook: context.emitHook,
+            event: "deleted",
+            resourceType: voiceResourceTypes.callFlow,
+            ids: [input.id],
+            tx,
+          });
+        },
+      });
+      await deps.prerender.forget({ flowId: input.id }).catch(() => {});
+      return { success: true };
+    }),
+
+    listFlowNodeTypes: os.listFlowNodeTypes.handler(async () => ({
+      nodeTypes: deps.flowNodes
+        .entries()
+        .map((entry) => flowNodeTypeInfoOf({ entry })),
+    })),
+
+    validateFlow: os.validateFlow.handler(async ({ input }) =>
+      validateFlowGraph({ graph: input.graph, nodes: deps.flowNodes }),
+    ),
+
+    previewFlow: os.previewFlow.handler(async ({ input }) => ({
+      lines: await previewCallScript({
+        flow: { id: "draft", graph: input.graph },
+        locale: input.locale,
+        nodes: deps.flowNodes,
+      }),
+    })),
+
+    listProviders: os.listProviders.handler(async () => {
+      const activeId = await providerConfig.getActiveId();
+      return {
+        providers: await Promise.all(
+          providers.list().toSorted(compareRegistryEntries).map(async (provider) => ({
+            id: provider.id,
+            displayName: resolveText(provider.label),
+            active: provider.id === activeId,
+            configured: await providerConfig.isConfigured({
+              providerId: provider.id,
+            }),
+            supportsTest: provider.testConnection !== undefined,
+            usesPlatformSpeech:
+              provider.capabilities?.usesPlatformSpeech === true,
+          })),
+        ),
+      };
+    }),
+
+    getProviderConfig: os.getProviderConfig.handler(async ({ input }) =>
+      providerConfig.view({ providerId: input.providerId }),
+    ),
+
+    setProviderConfig: os.setProviderConfig.handler(async ({ input }) => {
+      await providerConfig.save({
+        providerId: input.providerId,
+        input: input.config,
+      });
+      return { success: true };
+    }),
+
+    setActiveProvider: os.setActiveProvider.handler(async ({ input }) => {
+      // A provider on which Checkstack speaks (SIP) is useless without a voice: no engine is
+      // vendored, so one must be installed or connected first. Own-speech providers (Twilio) need none.
+      if (
+        providers.get(input.providerId)?.capabilities?.usesPlatformSpeech ===
+        true
+      ) {
+        const { entries } = await deps.library.list();
+        const readiness = evaluateSpeechReadiness({ entries });
+        if (!readiness.canActivate) {
+          throw new ORPCError("BAD_REQUEST", { message: readiness.message });
+        }
+      }
+      await providerConfig.setActive({ providerId: input.providerId });
+      return { success: true };
+    }),
+
+    testProviderConnection: os.testProviderConnection.handler(
+      async ({ input }) => {
+        const provider = providers.get(input.providerId);
+        if (!provider)
+          throw new ORPCError("NOT_FOUND", {
+            message: "This phone provider is not installed.",
+          });
+        const { testConnection: test } = provider;
+        if (!test)
+          throw new ORPCError("BAD_REQUEST", {
+            message: `${resolveText(provider.label)} has no connection check.`,
+          });
+        return runConnectionTest({
+          test: async () =>
+            test.call(provider, {
+              config: await providerConfig.resolve({ providerId: provider.id }),
+              to: input.to ?? "",
+            }),
+        });
+      },
+    ),
+
+    getVoiceStatus: os.getVoiceStatus.handler(
+      async ({ context }): Promise<VoiceStatus> => {
+        const userId = callerId({ context });
+        const tts = await deps.ttsStatus();
+        return {
+          tts: tts.available
+            ? { available: true, engineId: tts.engineId }
+            : { available: false, engineId: tts.engineId, reason: tts.reason },
+          activeProviderId: (await providerConfig.getActiveId()) ?? null,
+          hasPhoneNumber:
+            (await savedNumber({
+              rpcClientAsUser: deps.rpcClientAsUser,
+              userId,
+            })) !== undefined,
+          speech: await speechStatusOf({
+            speech: deps.speech,
+            assistantSettings: deps.assistantSettings,
+          }),
+        };
+      },
+    ),
+
+    getSpeechLibrary: os.getSpeechLibrary.handler(async () =>
+      deps.library.list(),
+    ),
+
+    installSpeechEntry: os.installSpeechEntry.handler(
+      async ({ input, context }) => {
+        await deps.library.install({
+          entryId: input.entryId,
+          userId: callerId({ context }),
+          acknowledgeLicense: input.acknowledgeLicense,
+          variantId: input.variantId,
+        });
+        return { success: true };
+      },
+    ),
+
+    uninstallSpeechEntry: os.uninstallSpeechEntry.handler(async ({ input }) => {
+      // Blocked (not just warned) when this is the last working voice of an active call provider.
+      const activeId = await providerConfig.getActiveId();
+      const { entries } = await deps.library.list();
+      const decision = evaluateSpeechUninstall({
+        entries,
+        entryId: input.entryId,
+        activeProviderUsesPlatformSpeech:
+          activeId !== undefined &&
+          providers.get(activeId)?.capabilities?.usesPlatformSpeech === true,
+      });
+      if (!decision.allowed)
+        throw new ORPCError("BAD_REQUEST", {
+          message: decision.message ?? "This engine is still needed.",
+        });
+      await deps.library.uninstall({ entryId: input.entryId });
+      return { success: true };
+    }),
+
+    configureSpeechServer: os.configureSpeechServer.handler(
+      async ({ input, context }) => {
+        await deps.library.configureRemote({
+          entryId: input.entryId,
+          userId: callerId({ context }),
+          settings: {
+            baseUrl: input.baseUrl,
+            model: input.model,
+            voice: input.voice,
+            apiKeySecretName: input.apiKeySecretId,
+          },
+        });
+        return { success: true };
+      },
+    ),
+
+    testSpeechServer: os.testSpeechServer.handler(async ({ input }) =>
+      deps.library.testRemote({
+        entryId: input.entryId,
+        settings: {
+          ...(input.baseUrl === undefined ? {} : { baseUrl: input.baseUrl }),
+          ...(input.model === undefined ? {} : { model: input.model }),
+          ...(input.voice === undefined ? {} : { voice: input.voice }),
+          ...(input.apiKeySecretId === undefined
+            ? {}
+            : { apiKeySecretName: input.apiKeySecretId }),
+        },
+      }),
+    ),
+
+    setSpeechDefaults: os.setSpeechDefaults.handler(async ({ input }) => {
+      await deps.library.setPreferences({ tts: input.tts, stt: input.stt });
+      return { success: true };
+    }),
+
+    setSpeechVoice: os.setSpeechVoice.handler(async ({ input }) => {
+      await deps.library.setVoice({
+        entryId: input.entryId,
+        voiceId: input.voiceId,
+      });
+      return { success: true };
+    }),
+
+    previewSpeech: os.previewSpeech.handler(async ({ input }) => {
+      const { entries } = await deps.library.list();
+      const entryId =
+        input.entryId ??
+        entries.find(
+          (entry) =>
+            entry.meta.kind !== "stt" &&
+            entry.installed &&
+            entry.meta.setup === "install",
+        )?.meta.id;
+      const entry = entries.find((candidate) => candidate.meta.id === entryId);
+      if (!entry || entry.meta.kind === "stt" || !entry.installed) {
+        throw new ORPCError("PRECONDITION_FAILED", {
+          message: "Install a voice first, then preview it.",
+        });
+      }
+      const voiceId =
+        input.voiceId ?? entry.voices.find((voice) => voice.selected)?.id;
+      if (
+        input.voiceId !== undefined &&
+        !entry.voices.some((voice) => voice.id === input.voiceId)
+      ) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: `"${entry.meta.name}" has no voice "${input.voiceId}".`,
+        });
+      }
+      const voiceLanguage = previewLanguageOf({
+        language: entry.voices.find((voice) => voice.id === voiceId)?.language,
+      });
+      const text =
+        input.text ?? PREVIEW_SAMPLES[voiceLanguage] ?? PREVIEW_SAMPLE;
+      const started = performance.now();
+      const outcome = await previewGate.run(async () => {
+        try {
+          return await deps.tts.synthesizeWith({
+            entryId: entry.meta.id,
+            text,
+            locale: voiceLanguage,
+            ...(voiceId === undefined ? {} : { voice: voiceId }),
+          });
+        } catch (error) {
+          throw new ORPCError("PRECONDITION_FAILED", {
+            message: extractErrorMessage(error),
+          });
+        }
+      });
+      if (!outcome.ran) {
+        throw new ORPCError("TOO_MANY_REQUESTS", {
+          message: "Another preview is running. Try again in a few seconds.",
+        });
+      }
+      const spoken = outcome.value;
+      const pcm = spoken.format === "pcm_s16le_8k" ? spoken.audio : undefined;
+      if (!pcm)
+        throw new ORPCError("INTERNAL_SERVER_ERROR", {
+          message: "The voice returned audio the preview cannot play.",
+        });
+      return {
+        audioBase64: Buffer.from(
+          wavFromPcm16({ pcm, sampleRate: 8000 }),
+        ).toString("base64"),
+        mimeType: "audio/wav" as const,
+        durationMs: spoken.durationMs,
+        synthMs: Math.round(performance.now() - started),
+        engineId:
+          deps.tts.engineIdOfEntry({ entryId: entry.meta.id }) ?? entry.meta.id,
+        voiceId: voiceId ?? null,
+        text,
+      };
+    }),
+
+    listPronunciations: os.listPronunciations.handler(async () =>
+      deps.pronunciations.list(),
+    ),
+
+    addPronunciation: os.addPronunciation.handler(async ({ input }) =>
+      deps.pronunciations.add({ input }),
+    ),
+
+    updatePronunciation: os.updatePronunciation.handler(async ({ input }) => {
+      const { id, ...rest } = input;
+      return deps.pronunciations.update({ id, input: rest });
+    }),
+
+    deletePronunciation: os.deletePronunciation.handler(async ({ input }) => {
+      await deps.pronunciations.remove({ id: input.id });
+      return { success: true };
+    }),
+
+    getAssistantSettings: os.getAssistantSettings.handler(async () =>
+      deps.assistantSettings.view(),
+    ),
+
+    setAssistantSettings: os.setAssistantSettings.handler(async ({ input }) => {
+      try {
+        return await deps.assistantSettings.save({
+          connectionId: input.connectionId,
+        });
+      } catch (error) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: extractErrorMessage(error),
+        });
+      }
+    }),
+
+    previewAssistantText: os.previewAssistantText.handler(
+      async ({ input, context }) =>
+        previewComposedText({
+          engine: deps.speech.conversationEngine(),
+          connectionId: await deps.assistantSettings.connectionId(),
+          budgetMs:
+            input.budgetSeconds === undefined
+              ? undefined
+              : input.budgetSeconds * 1000,
+          instruction: input.instruction,
+          fallback: input.fallback,
+          maxWords: input.maxWords,
+          variables: input.variables,
+          locale: "en",
+          calleeUserId: callerId({ context }),
+        }),
+    ),
+
+    testCall: os.testCall.handler(async ({ input, context }) => {
+      const userId = callerId({ context });
+      const now = clock();
+      if (
+        testCallCoolingDown({
+          lastCallAt: await calls.lastTestCallAt({ userId }),
+          now,
+        })
+      ) {
+        throw new ORPCError("TOO_MANY_REQUESTS", {
+          message:
+            "A test call was just placed. Wait half a minute before the next one.",
+        });
+      }
+      // The destination is ALWAYS the caller's own saved number.
+      const to = await savedNumber({
+        rpcClientAsUser: deps.rpcClientAsUser,
+        userId,
+      });
+      if (!to) {
+        throw new ORPCError("PRECONDITION_FAILED", {
+          message:
+            "Save your phone number first: Settings > Personal > Notification settings.",
+        });
+      }
+      return calls.requestCall({
+        userId,
+        to,
+        graph: input.graph,
+        providerId: input.providerId,
+        variables: buildTestVariables({ instanceName: deps.instanceName() }),
+      });
+    }),
+
+    getCall: os.getCall.handler(async ({ input, context }) => {
+      const userId = callerId({ context });
+      const row = await calls.getRecord({ callId: input.callId });
+      if (!row || !canReadCall({ callUserId: row.userId, requesterId: userId }))
+        return null;
+      return toCallRecord({ row });
+    }),
+  });
+}

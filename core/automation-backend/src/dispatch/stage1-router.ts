@@ -1,3 +1,4 @@
+import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
 /**
  * Stage-1 routing (reactive automation engine §7, §13).
  *
@@ -18,7 +19,7 @@
  * Stage 1 never executes a run — it only enqueues Stage-2 jobs onto the
  * `automation-dispatch` queue, keeping the claim fast.
  */
-import type { HookEventMeta, Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   EntityChangedSchema,
   type DispatchJob,
@@ -28,21 +29,19 @@ import {
 import type { AutomationStore } from "../automation-store";
 import type { ChangeDeriverRegistry } from "../entity/change-derivers";
 import { ENTITY_CHANGED_HOOK } from "../entity/hook";
-import { DISPATCH_QUEUE_NAME } from "./stage2-dispatch";
+import {
+  changedToPayload,
+  DISPATCH_QUEUE_NAME,
+  payloadDriftMessage,
+} from "./stage2-dispatch";
+import { isTooLate } from "./staleness";
 import type { DispatchDeps } from "./types";
 
 /** Worker group for the Stage-1 claim (reactive automation engine §13.1). */
 export const ENTITY_ROUTE_WORKER_GROUP = "automation-entity-route";
 
 /** Type of `onHook` injected in afterPluginsReady (mirrors backend-api). */
-export type OnHookFn = <T>(
-  hook: { id: string; _type?: T },
-  listener: (payload: T, meta?: HookEventMeta) => Promise<void>,
-  options?:
-    | { mode?: "broadcast"; maxRetries?: number }
-    | { mode: "work-queue"; workerGroup: string; maxRetries?: number }
-    | { mode: "instance-local" },
-) => () => Promise<void>;
+export type OnHookFn = AfterPluginsReadyContext["onHook"];
 
 export interface Stage1RouterArgs {
   deps: DispatchDeps;
@@ -82,15 +81,57 @@ export async function routeEntityChange(args: {
       ref,
       changed,
     };
-    await queue.enqueue(job, {
+    await queue.enqueue({ data: job, options: {
       // One in-flight wake per (lock, ref) — a duplicate change for the same
       // ref collapses onto the same job id.
       jobId: `wake:${lock.id}:${ref}`,
-    });
+    } });
     enqueued.push(job);
   }
 
-  // (b) Fresh-run triggers — derive the qualified trigger event id(s).
+  const eventIds = changeDerivers.derive(changed);
+
+  // (b) Runs suspended on `wait_for_trigger` for an event this change
+  // fires. Entity-driven triggers have no hook, so `handleTriggerFiring`
+  // never sees them: without this a wait on e.g. `maintenance.updated`
+  // would only ever end by its timeout. Matched like the hook path: the
+  // event id plus the context key the trigger derives from its payload.
+  // Outcome events are excluded: their derived id only says "this kind
+  // changed", the edge is decided per automation in the outcome gate.
+  for (const eventId of eventIds) {
+    const registered = deps.registries.triggers.getTrigger(eventId);
+    if (!registered || registered.outcome) continue;
+    const built = await changedToPayload({
+      changeDerivers,
+      changed,
+      triggerId: eventId,
+    });
+    if (!built.ok) {
+      deps.logger.warn(
+        payloadDriftMessage({ triggerId: eventId, changed, reason: built.reason }),
+      );
+      continue;
+    }
+    const contextKey = (await registered.contextKey?.({ payload: built.payload })) ?? null;
+    const locks = await deps.runStore.findWaitLocksFor(eventId, contextKey);
+    for (const lock of locks) {
+      if (lock.kind !== "trigger") continue;
+      const job: DispatchJob = {
+        reason: "wake",
+        runId: lock.runId,
+        waitLockId: lock.id,
+        ref,
+        changed,
+      };
+      await queue.enqueue({ data: job, options: {
+        // One resume per (lock, change).
+        jobId: `wake:${lock.id}:${ref}:${changed.changeId ?? changed.occurredAt}`,
+      } });
+      enqueued.push(job);
+    }
+  }
+
+  // (c) Fresh-run triggers — derive the qualified trigger event id(s).
   //
   // Load the enabled automations ONCE (a single SELECT) and match every
   // derived event id against them in memory, instead of issuing one
@@ -100,8 +141,7 @@ export async function routeEntityChange(args: {
   // inner loop over automations in DB row order, identical to before). Skipped
   // entirely when nothing derived, so a change that routes no fresh runs still
   // issues zero automation queries (the Phase-5 production default).
-  const eventIds = changeDerivers.derive(changed);
-  if (eventIds.length > 0) {
+  if (eventIds.length > 0 && !isTooLate({ since: new Date(changed.occurredAt) })) {
     const enabled = await automationStore.listEnabled();
     for (const eventId of eventIds) {
       const automations = enabled.filter((a) =>
@@ -115,13 +155,13 @@ export async function routeEntityChange(args: {
           ref,
           changed,
         };
-        await queue.enqueue(job, {
+        await queue.enqueue({ data: job, options: {
           // Dedup REDELIVERIES of one change (stable `changeId`) but distinguish
           // two DISTINCT changes to the same entity — even within one
           // millisecond, where `occurredAt` collides (§13.2). Fall back to
           // `occurredAt` only for legacy payloads emitted before `changeId`.
           jobId: `trigger:${automation.id}:${eventId}:${ref}:${changed.changeId ?? changed.occurredAt}`,
-        });
+        } });
         enqueued.push(job);
       }
     }
@@ -129,7 +169,7 @@ export async function routeEntityChange(args: {
 
   if (enqueued.length > 0) {
     deps.logger.debug(
-      `stage1: routed ${ref} → ${enqueued.length} dispatch job(s) (${waits.length} wake, ${enqueued.length - waits.length} trigger)`,
+      `stage1: routed ${ref} → ${enqueued.length} dispatch job(s) (${enqueued.filter((job) => job.reason === "wake").length} wake, ${enqueued.filter((job) => job.reason === "trigger").length} trigger)`,
     );
   }
   return enqueued;
@@ -138,9 +178,9 @@ export async function routeEntityChange(args: {
 export async function startStage1Router(
   args: Stage1RouterArgs,
 ): Promise<Stage1Router> {
-  const unsub = args.onHook(
-    ENTITY_CHANGED_HOOK,
-    async (payload) => {
+  const unsub = args.onHook({
+    hook: ENTITY_CHANGED_HOOK,
+    listener: async (payload) => {
       const parsed = EntityChangedSchema.safeParse(payload);
       if (!parsed.success) {
         args.logger.warn(
@@ -154,9 +194,14 @@ export async function startStage1Router(
         changeDerivers: args.changeDerivers,
         changed: parsed.data,
       });
+      return isTooLate({ since: new Date(parsed.data.occurredAt) })
+        ? "stale"
+        : undefined;
     },
-    { mode: "work-queue", workerGroup: ENTITY_ROUTE_WORKER_GROUP },
-  );
+    options: { mode: "work-queue", workerGroup: ENTITY_ROUTE_WORKER_GROUP,
+      // A late change starts nothing, but ends the runs that waited for it.
+      staleAfterSeconds: "never" },
+  });
 
   return {
     dispose: async () => {

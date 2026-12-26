@@ -1,17 +1,8 @@
-import { access, accessPair, resourceType } from "@checkstack/common";
+import { defineAccessRule, defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Plugin-qualified resource type ids for the status page plugin's resources.
- * Reference these (never a raw `"statuspage.page"` string) at capability call
- * sites so a typo fails typecheck.
- */
-export const statusPageResourceTypes = {
-  page: resourceType(pluginMetadata, "page"),
-};
-
-/**
- * Access rules for the Status Pages plugin.
+ * Status pages: a team-scopable resource.
  *
  * Two distinct surfaces with DIFFERENT trust models:
  *
@@ -24,34 +15,47 @@ export const statusPageResourceTypes = {
  *   pages platform-wide without touching the builder. Per-page visibility
  *   (public vs authenticated-only) is enforced in the handler, on top of this.
  */
+export const statusPageResource = defineResource({
+  plugin: pluginMetadata,
+  id: "page",
+  label: "Status page",
+  labelPlural: "Status pages",
+  levels: {
+    read: { description: "View status page configurations" },
+    manage: { description: "Create, edit, unpublish, and delete status pages" },
+  },
+});
+
+/**
+ * Publishing is its own rule (a noun, not a verb in the page rule): putting a
+ * page on the internet, routing a custom domain to it and reading its
+ * subscribers' email addresses are admin decisions, not page editing.
+ * Global-only: not team-scoped, so a team owner edits a page but cannot
+ * publish it. `manage` here also covers the reversible half of publishing.
+ */
+export const statusPagePublicationRule = defineAccessRule({
+  plugin: pluginMetadata,
+  resource: "publication", label: "Status page publication", labelPlural: "Status page publications",
+  level: "manage",
+  description: "Publish status pages, manage custom domains and view subscribers",
+});
+
+export const statusPagePublishedRule = defineAccessRule({
+  plugin: pluginMetadata,
+  resource: "published", label: "Published status page", labelPlural: "Published status pages",
+  level: "read",
+  description: "View published status pages (public)",
+  isPublic: true,
+});
+
+/** Rules by name, for `proc({ access: [...] })`. */
 export const statusPageAccess = {
-  page: accessPair(
-    "page",
-    {
-      read: {
-        description: "View status page configurations",
-        isDefault: true,
-      },
-      manage: {
-        description: "Create, edit, publish, and delete status pages",
-      },
-    },
-    { pluginId: pluginMetadata.pluginId },
-  ),
-  published: access(
-    "published",
-    "read",
-    "View published status pages (public)",
-    {
-      pluginId: pluginMetadata.pluginId,
-      isDefault: true,
-      isPublic: true,
-    },
-  ),
+  page: statusPageResource.rules,
+  publication: statusPagePublicationRule,
+  published: statusPagePublishedRule,
 };
 
-export const statusPageAccessRules = [
-  statusPageAccess.page.read,
-  statusPageAccess.page.manage,
-  statusPageAccess.published,
-];
+/** Resource types by name, for capability call sites (`useCanAccessType`, ...). */
+export const statusPageResourceTypes = {
+  page: statusPageResource.type,
+};

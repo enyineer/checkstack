@@ -1,0 +1,77 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../auth-common"
+    },
+    {
+      "path": "../automation-backend-api"
+    },
+    {
+      "path": "../automation-common"
+    },
+    {
+      "path": "../backend-api"
+    },
+    {
+      "path": "../cache-utils"
+    },
+    {
+      "path": "../catalog-backend-api"
+    },
+    {
+      "path": "../catalog-common"
+    },
+    {
+      "path": "../command-backend-api"
+    },
+    {
+      "path": "../common"
+    },
+    {
+      "path": "../drizzle-helper"
+    },
+    {
+      "path": "../incident-common"
+    },
+    {
+      "path": "../integration-backend-api"
+    },
+    {
+      "path": "../notification-backend-api"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../oncall-backend-api"
+    },
+    {
+      "path": "../oncall-common"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../secrets-common"
+    },
+    {
+      "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend-api"
+    },
+    {
+      "path": "../triage-backend-api"
+    },
+    {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../voice-backend-api"
+    }
+  ]
+}

@@ -18,18 +18,20 @@
  * ready and all triggers/actions have been registered.
  */
 import { eq } from "drizzle-orm";
-import type {
-  Logger,
-  SafeDatabase,
-  RpcClient,
+import {
+  emitResourceLifecycle,
+  type EmitHookFn,
+  type SafeDatabase,
+  type RpcClient,
 } from "@checkstack/backend-api";
 import { IntegrationApi } from "@checkstack/integration-common";
 import {
   AutomationDefinitionSchema,
+  automationResourceTypes,
   type AutomationDefinition,
   type ConditionInput,
 } from "@checkstack/automation-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 
 import * as schema from "../schema";
 
@@ -271,6 +273,8 @@ export interface RunMigrationArgs {
   db: Db;
   rpcClient: RpcClient;
   logger: Logger;
+  /** Announces the created automations as `core.resource.created`. */
+  emitHook: EmitHookFn;
 }
 
 /**
@@ -281,7 +285,7 @@ export interface RunMigrationArgs {
 export async function runWebhookSubscriptionMigration(
   args: RunMigrationArgs,
 ): Promise<MigrationResult> {
-  const { db, rpcClient, logger } = args;
+  const { db, rpcClient, logger, emitHook } = args;
   const integrationClient = rpcClient.forPlugin(IntegrationApi);
 
   let subscriptions: LegacySubscription[];
@@ -330,12 +334,26 @@ export async function runWebhookSubscriptionMigration(
     }
 
     try {
-      await db.insert(schema.automations).values({
-        name: sub.name,
-        description: sub.description ?? null,
-        status: sub.enabled ? "enabled" : "disabled",
-        definition: built.definition as unknown as Record<string, unknown>,
-        managedBy,
+      // One transaction per subscription: the row and its `created` outbox
+      // event commit (or roll back) together.
+      await db.transaction(async (tx) => {
+        const [inserted] = await tx
+          .insert(schema.automations)
+          .values({
+            name: sub.name,
+            description: sub.description ?? null,
+            status: sub.enabled ? "enabled" : "disabled",
+            definition: built.definition,
+            managedBy,
+          })
+          .returning({ id: schema.automations.id });
+        await emitResourceLifecycle({
+          emitHook,
+          event: "created",
+          resourceType: automationResourceTypes.automation,
+          ids: inserted ? [inserted.id] : [],
+          tx,
+        });
       });
       migrated += 1;
       logger.info(

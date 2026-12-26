@@ -1,12 +1,19 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
+import { z } from "zod";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type Logger,
-  type RpcContext,
   type SafeDatabase,
+  implementContract,
+  notFound,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  countLabel,
+  extractErrorMessage,
+  runConnectionTest,
+  type ConnectionTestResult,
+  resolveOptionalText,
+  resolveText,
+  type Logger,
+} from "@checkstack/common";
 import { maskSecrets } from "@checkstack/secrets-common";
 import {
   integrationContract,
@@ -14,17 +21,61 @@ import {
   type ConnectionOptionOutput,
 } from "@checkstack/integration-common";
 
+import type { ErasedIntegrationProvider } from "./provider-types";
 import type { IntegrationProviderRegistry } from "./provider-registry";
-import type { ConnectionStore } from "./connection-store";
+import type {
+  ConnectionStore,
+  ConnectionUsageContributor,
+} from "@checkstack/integration-backend-api";
+import { createFilterAccessibleIds } from "@checkstack/command-backend-api";
+import { aggregateConnectionUsage } from "./connection-usage";
+import { ConnectionNotFoundError, mergeConnectionUpdate } from "./connection-store";
 import { buildConfigValidationErrorData } from "./connection-validation-error";
 import { withTimeout } from "./with-timeout";
 import * as schema from "./schema";
+
+/**
+ * Run a provider's `testConnection` and ALWAYS answer with a result. A thrown
+ * provider error (possibly echoing a credential of `config`) becomes a failed
+ * result whose message is masked against the config's string leaves.
+ */
+async function runProviderConnectionTest({
+  provider,
+  config,
+}: {
+  provider: ErasedIntegrationProvider;
+  config: unknown;
+}): Promise<ConnectionTestResult> {
+  const { testConnection } = provider;
+  if (!testConnection) {
+    return {
+      ok: true,
+      message: "Provider does not support connection testing",
+    };
+  }
+  return runConnectionTest({
+    test: async () => {
+      try {
+        return await testConnection.call(provider, { config });
+      } catch (error) {
+        const values: string[] = [];
+        collectStringLeaves(config, values);
+        return {
+          ok: false,
+          message: maskSecrets({ text: extractErrorMessage(error), values }),
+        };
+      }
+    },
+  });
+}
 
 interface RouterDeps {
   db: SafeDatabase<typeof schema>;
   providerRegistry: IntegrationProviderRegistry;
   connectionStore: ConnectionStore;
   logger: Logger;
+  /** The plugins that say what uses a connection. */
+  listUsageContributors: () => readonly ConnectionUsageContributor[];
 }
 
 /**
@@ -45,12 +96,9 @@ const RESOLVE_OPTIONS_TIMEOUT_MS = 12_000;
  * when the platform moved to the Automation Platform model.
  */
 export function createIntegrationRouter(deps: RouterDeps) {
-  const { db, providerRegistry, connectionStore, logger } = deps;
+  const { db, providerRegistry, connectionStore, logger, listUsageContributors } = deps;
 
-  const os = implement(integrationContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(integrationContract);
 
   return os.router({
     // ─── Providers ───────────────────────────────────────────────────────
@@ -59,23 +107,18 @@ export function createIntegrationRouter(deps: RouterDeps) {
       const providers = providerRegistry.getProviders();
       return providers.map((p) => ({
         qualifiedId: p.qualifiedId,
-        displayName: p.displayName,
-        description: p.description,
+        displayName: resolveText(p.label),
+        description: resolveOptionalText(p.description),
         icon: p.icon,
         ownerPluginId: p.ownerPluginId,
-        // Legacy `supportedEvents` is no longer modelled on providers
-        // (the trigger registry owns event metadata now). Return empty
-        // so the wire schema stays stable.
-        supportedEvents: [],
-        // Legacy `configSchema` was the per-subscription config; that
-        // lives on action definitions now. Returning an empty object
-        // preserves the wire shape until the schema is bumped.
-        configSchema: {},
-        hasConnectionSchema: !!p.connectionSchema,
-        connectionSchema: p.connectionSchema
-          ? providerRegistry.getProviderConnectionSchema(p.qualifiedId)
-          : undefined,
-        documentation: p.documentation,
+        usedBy: resolveOptionalText(p.usedBy) ?? "Automations",
+        connectionSchema: providerRegistry.getProviderConnectionSchema(
+          p.qualifiedId,
+        ),
+        documentation: p.documentation && {
+          ...p.documentation,
+          setupGuide: resolveOptionalText(p.documentation.setupGuide),
+        },
       }));
     }),
 
@@ -85,33 +128,12 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
         const provider = providerRegistry.getProvider(providerId);
         if (!provider) {
-          return { success: false, message: "Provider not found" };
+          return { ok: false, message: "Provider not found" };
         }
 
-        if (!provider.testConnection) {
-          return {
-            success: true,
-            message: "Provider does not support connection testing",
-          };
-        }
-
-        try {
-          const result = await provider.testConnection(config);
-          return result;
-        } catch (error) {
-          // Mask any credential the submitted config carries out of the
-          // provider error before returning (same guard as the saved-
-          // connection testConnection path below).
-          const values: string[] = [];
-          collectStringLeaves(config, values);
-          return {
-            success: false,
-            message: maskSecrets({
-              text: extractErrorMessage(error),
-              values,
-            }),
-          };
-        }
+        // Masks any credential the submitted config carries out of a thrown
+        // provider error (same guard as the saved-connection path below).
+        return runProviderConnectionTest({ provider, config });
       },
     ),
 
@@ -122,15 +144,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
       const provider = providerRegistry.getProvider(providerId);
       if (!provider) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Provider not found: ${providerId}`,
-        });
-      }
-
-      if (!provider.connectionSchema) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: `Provider ${providerId} does not support site-wide connections`,
-        });
+        throw notFound({ what: "Provider", id: providerId });
       }
 
       return connectionStore.listConnections(providerId);
@@ -140,10 +154,10 @@ export function createIntegrationRouter(deps: RouterDeps) {
       async ({ input }) => {
         const { providerId } = input;
         const provider = providerRegistry.getProvider(providerId);
-        // Unknown / non-connection providers simply have no summaries to list;
+        // Unknown providers simply have no summaries to list;
         // this endpoint is non-admin and discovery-oriented, so it returns an
         // empty list rather than throwing the way the admin listConnections does.
-        if (!provider?.connectionSchema) return [];
+        if (!provider) return [];
         const connections = await connectionStore.listConnections(providerId);
         return connections.map((connection) => ({
           id: connection.id,
@@ -154,16 +168,31 @@ export function createIntegrationRouter(deps: RouterDeps) {
     ),
 
     getConnection: os.getConnection.handler(async ({ input }) => {
-      const { connectionId } = input;
+      const { id: connectionId } = input;
       const connection = await connectionStore.getConnection(connectionId);
 
       if (!connection) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Connection not found: ${connectionId}`,
-        });
+        throw notFound({ what: "Connection", id: connectionId });
       }
 
       return connection;
+    }),
+
+    getConnectionUsage: os.getConnectionUsage.handler(async ({ input, context }) => {
+      const { id: connectionId } = input;
+      if (!(await connectionStore.getConnection(connectionId))) {
+        throw notFound({ what: "Connection", id: connectionId });
+      }
+      return aggregateConnectionUsage({
+        contributors: listUsageContributors(),
+        connectionId,
+        filterReadableIds: createFilterAccessibleIds({
+          user: context.user,
+          auth: context.auth,
+        }),
+        onError: ({ contributorId, message }) =>
+          logger.warn(`Connection usage source "${contributorId}" failed: ${message}`),
+      });
     }),
 
     createConnection: os.createConnection.handler(async ({ input }) => {
@@ -171,18 +200,10 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
       const provider = providerRegistry.getProvider(providerId);
       if (!provider) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Provider not found: ${providerId}`,
-        });
+        throw notFound({ what: "Provider", id: providerId });
       }
 
-      if (!provider.connectionSchema) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: `Provider ${providerId} does not support site-wide connections`,
-        });
-      }
-
-      const parseResult = provider.connectionSchema.safeValidate(config);
+      const parseResult = provider.config.safeValidate(config);
       if (!parseResult.success) {
         // Attach the structured zod issues (field path + message) on the
         // error `data` so the frontend can surface each failure INLINE on the
@@ -218,13 +239,46 @@ export function createIntegrationRouter(deps: RouterDeps) {
         providerId: connection.providerId,
         name: connection.name,
         configPreview: redacted?.configPreview ?? {},
+        storedSecretFields: redacted?.storedSecretFields ?? [],
         createdAt: connection.createdAt,
         updatedAt: connection.updatedAt,
       };
     }),
 
     updateConnection: os.updateConnection.handler(async ({ input }) => {
-      const { connectionId, updates } = input;
+      const { id: connectionId, updates } = input;
+
+      // Validate the config the connection will END UP with (existing values
+      // overlaid by the patch) against the provider's schema, exactly like
+      // create does, so an invalid patch is a BAD_REQUEST and never stored.
+      if (updates.config) {
+        const existing =
+          await connectionStore.getConnectionWithCredentials(connectionId);
+        if (!existing) {
+          throw notFound({ what: "Connection", id: connectionId });
+        }
+        const provider = providerRegistry.getProvider(existing.providerId);
+        if (provider) {
+          try {
+            // A field that still holds its stored value may exceed a limit
+            // tightened since it was saved; only the edit is judged.
+            provider.config.validateUpdate({
+              data: mergeConnectionUpdate({
+                schema: provider.config.schema,
+                existing: existing.config,
+                patch: updates.config,
+              }),
+              stored: existing.config,
+            });
+          } catch (error) {
+            if (!(error instanceof z.ZodError)) throw error;
+            throw new ORPCError("BAD_REQUEST", {
+              message: `Invalid connection config: ${error.message}`,
+              data: buildConfigValidationErrorData(error),
+            });
+          }
+        }
+      }
 
       try {
         const connection = await connectionStore.updateConnection({
@@ -233,77 +287,58 @@ export function createIntegrationRouter(deps: RouterDeps) {
         });
 
         // Return the REDACTED preview rather than echoing the submitted
-        // config — credentials must never cross back to the browser.
+        // config - credentials must never cross back to the browser.
         const redacted = await connectionStore.getConnection(connection.id);
         return {
           id: connection.id,
           providerId: connection.providerId,
           name: connection.name,
           configPreview: redacted?.configPreview ?? {},
+          storedSecretFields: redacted?.storedSecretFields ?? [],
           createdAt: connection.createdAt,
           updatedAt: connection.updatedAt,
         };
       } catch (error) {
-        throw new ORPCError("NOT_FOUND", {
-          message: extractErrorMessage(error, "Connection not found"),
-        });
+        if (error instanceof ConnectionNotFoundError) {
+          throw notFound({ what: "Connection", message: error.message });
+        }
+        throw error;
       }
     }),
 
     deleteConnection: os.deleteConnection.handler(async ({ input }) => {
-      const { connectionId } = input;
+      const { id: connectionId } = input;
       const deleted = await connectionStore.deleteConnection(connectionId);
 
       if (!deleted) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Connection not found: ${connectionId}`,
-        });
+        throw notFound({ what: "Connection", id: connectionId });
       }
 
       return { success: true };
     }),
 
     testConnection: os.testConnection.handler(async ({ input }) => {
-      const { connectionId } = input;
+      const { id: connectionId } = input;
 
       const connection = await connectionStore.getConnectionWithCredentials(
         connectionId,
       );
       if (!connection) {
-        return { success: false, message: "Connection not found" };
+        return { ok: false, message: "Connection not found" };
       }
 
       const provider = providerRegistry.getProvider(connection.providerId);
       if (!provider) {
-        return { success: false, message: "Provider not found" };
+        return { ok: false, message: "Provider not found" };
       }
 
-      if (!provider.testConnection) {
-        return {
-          success: true,
-          message: "Provider does not support connection testing",
-        };
-      }
-
-      try {
-        const result = await provider.testConnection(connection.config);
-        return result;
-      } catch (error) {
-        // The resolved connection config carries live credentials. A
-        // provider error may echo a token (e.g. "401 with Bearer <token>").
-        // There is no run-scoped secret registry on this path, so build a
-        // per-call mask set from the resolved config's string leaves and
-        // run the error through it before returning to the browser.
-        const values: string[] = [];
-        collectStringLeaves(connection.config, values);
-        return {
-          success: false,
-          message: maskSecrets({
-            text: extractErrorMessage(error),
-            values,
-          }),
-        };
-      }
+      // The resolved connection config carries live credentials. A provider
+      // error may echo a token (e.g. "401 with Bearer <token>"); the helper
+      // masks it with a per-call set built from the config's string leaves.
+      return runProviderConnectionTest({
+        provider,
+        config: connection.config,
+      });
     }),
 
     // ─── One-time migration support ──────────────────────────────────────
@@ -351,9 +386,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
     const provider = providerRegistry.getProvider(providerId);
     if (!provider) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provider not found: ${providerId}`,
-      });
+      throw notFound({ what: "Provider", id: providerId });
     }
     if (!provider.getConnectionOptions) {
       throw new ORPCError("BAD_REQUEST", {
@@ -368,6 +401,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
           resolverName,
           context,
           logger,
+          providerId,
           getConnectionWithCredentials:
             connectionStore.getConnectionWithCredentials.bind(connectionStore),
         }),
@@ -378,7 +412,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
           ),
       });
       logger.debug(
-        `resolveOptions returned ${options.length} options for ${resolverName}`,
+        `resolveOptions returned ${countLabel({ count: options.length, singular: "option" })} for ${resolverName}`,
       );
       return options;
     } catch (error) {
@@ -389,8 +423,6 @@ export function createIntegrationRouter(deps: RouterDeps) {
     }
   }
 }
-
-export type IntegrationRouter = ReturnType<typeof createIntegrationRouter>;
 
 /**
  * Collect every string leaf in a JSON-like value into `out`. Used to build

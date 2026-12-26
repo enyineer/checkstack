@@ -1,11 +1,15 @@
+import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { extractErrorMessage } from "@checkstack/common";
-import { Button, StatusBadge, cn } from "@checkstack/ui";
-import { PlugZap, Check, TriangleAlert, Info } from "lucide-react";
+import { countLabel, simpleTestEnvelope, userFacingErrorText } from "@checkstack/common";
+import { Button, ResultVerdictLine } from "@checkstack/ui";
+import { PlugZap, Info } from "lucide-react";
 import {
+  TELEMETRY_SIGNALS,
   TelemetryApi,
+  type TelemetrySignal,
   type TestSourceConfigResult,
 } from "@checkstack/telemetry-common";
+import { isVerdictCurrent, testInputKey } from "./test-connection.logic";
 
 export interface TestConnectionButtonProps {
   sourceTypeId: string;
@@ -18,21 +22,29 @@ export interface TestConnectionButtonProps {
   disabled?: boolean;
 }
 
+/** One record of each kind of data. */
+const RECORD_WORDS: Record<TelemetrySignal, string> = {
+  logs: "log line",
+  metrics: "metric value",
+  traces: "trace step",
+};
+
 function summarizeRecordCounts(
   recordCounts: TestSourceConfigResult["recordCounts"],
 ): string | null {
   if (!recordCounts) return null;
-  const parts = Object.entries(recordCounts).map(
-    ([signal, count]) => `${count} ${signal}`,
-  );
+  const parts = TELEMETRY_SIGNALS.flatMap((signal) => {
+    const count = recordCounts[signal];
+    return count === undefined ? [] : [countLabel({ count, singular: RECORD_WORDS[signal] })];
+  });
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
 /**
  * Dry-run a pull source's config without persisting anything (the editor's
  * "Test connection"). Only meaningful for pull-capable types; the result is
- * shown inline. `testSourceConfig` is `typeScoped` at manage level, so a source
- * manager can run it before an instance exists.
+ * shown inline. `testSourceConfig` is `type-scoped` at operate level, so a source
+ * operator or manager can run it before an instance exists.
  */
 export function TestConnectionButton({
   sourceTypeId,
@@ -42,35 +54,45 @@ export function TestConnectionButton({
 }: TestConnectionButtonProps) {
   const client = usePluginClient(TelemetryApi);
   // Two contract procedures back the one button: a fresh-editor dry run
-  // (no id → typeScoped) and a secret-reuse dry run of an existing source
-  // (idParam-gated MANAGE on `sourceId`). Pick by whether we have a sourceId.
+  // (no id → type-scoped) and a secret-reuse dry run of an existing source
+  // (idParam-gated operate on `sourceId`). Pick by whether we have a sourceId.
   const inlineMutation = client.testSourceConfig.useMutation();
   const existingMutation = client.testExistingSource.useMutation();
   const active = sourceId ? existingMutation : inlineMutation;
-  const result = active.data;
+  // Show a verdict only while the form still holds the tested config.
+  const currentKey = testInputKey({ sourceTypeId, config, sourceId });
+  const [testedKey, setTestedKey] = useState<string | undefined>();
+  const current = isVerdictCurrent({ testedKey, currentKey });
+  const result = current ? active.data : undefined;
 
   return (
     <div className="space-y-2">
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={disabled || active.isPending}
-        onClick={() =>
-          sourceId
-            ? existingMutation.mutate({ sourceTypeId, config, sourceId })
-            : inlineMutation.mutate({ sourceTypeId, config })
-        }
+        onClick={() => {
+          setTestedKey(currentKey);
+          if (sourceId) existingMutation.mutate({ sourceTypeId, config, sourceId });
+          else inlineMutation.mutate({ sourceTypeId, config });
+        }}
       >
         <PlugZap className="size-4" />
         {active.isPending ? "Testing..." : "Test connection"}
       </Button>
 
-      {active.isError && (
-        <p className="flex items-center gap-1.5 text-xs text-destructive">
-          <TriangleAlert className="size-3.5" aria-hidden />
-          {extractErrorMessage(active.error) || "Test failed"}
-        </p>
+      {current && active.isError && (
+        <ResultVerdictLine
+          subject="Connection test"
+          result={simpleTestEnvelope({
+            success: false,
+            message: userFacingErrorText({
+              error: active.error,
+              fallback: "Could not run the test.",
+            }),
+          })}
+        />
       )}
 
       {result && <TestResult result={result} />}
@@ -83,33 +105,28 @@ function TestResult({ result }: { result: TestSourceConfigResult }) {
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Info className="size-3.5" aria-hidden />
-        This source type does not support connection testing.
+        This type of source cannot be tested.
       </div>
     );
   }
-  const counts = summarizeRecordCounts(result.recordCounts);
+  const envelope = testSourceEnvelope(result);
   return (
     <div className="space-y-1">
-      <StatusBadge
-        tone={result.ok ? "ok" : "error"}
-        icon={result.ok ? Check : TriangleAlert}
-        label={result.ok ? "Connection ok" : "Connection failed"}
-      />
-      {result.message && (
-        <p
-          className={cn(
-            "text-xs",
-            result.ok ? "text-muted-foreground" : "text-destructive",
-          )}
-        >
-          {result.message}
-        </p>
-      )}
-      {result.ok && counts && (
-        <p className="text-xs text-muted-foreground">
-          Collected {counts} in the dry run.
-        </p>
-      )}
+      <ResultVerdictLine subject="Connection test" result={envelope} />
+      {result.ok && <p className="text-xs text-muted-foreground">{envelope.summary}.</p>}
     </div>
   );
+}
+
+/** The dry run as a verdict: failures carry the message, passes the counts. */
+export function testSourceEnvelope(result: TestSourceConfigResult) {
+  const counts = summarizeRecordCounts(result.recordCounts);
+  return simpleTestEnvelope({
+    success: result.ok,
+    message: result.ok
+      ? counts
+        ? `Found ${counts}`
+        : result.message
+      : result.message,
+  });
 }

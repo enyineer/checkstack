@@ -1,0 +1,62 @@
+import { z } from "zod";
+import { defineForm, field, qualifyId, Versioned } from "@checkstack/common";
+import { defineStorageAdapter } from "@checkstack/storage-backend-api";
+import { createMemoryBackend } from "./memory-backend";
+import { pluginMetadata } from "./plugin-metadata";
+
+export const {{localNameCamel}}ConfigForm = defineForm(
+  z.object({
+    maxObjectMegabytes: field
+      .number({
+        label: "Largest file",
+        description: "The largest single file this adapter accepts, in megabytes",
+        section: "limits",
+      })
+      .int()
+      .min(1)
+      .max(1024)
+      .default(64),
+  }),
+  {
+    sections: [
+      {
+        id: "limits",
+        title: "Limits",
+        description: "What this adapter accepts.",
+      },
+    ],
+  },
+);
+
+export const {{localNameCamel}}ConfigSchema = {{localNameCamel}}ConfigForm.schema;
+
+/**
+ * The id the platform records on every object it stores (`{{pluginBaseName}}.{{localName}}`):
+ * PERSISTED, never rename it. The host checks that it carries this plugin's id.
+ */
+export const ADAPTER_ID = qualifyId({
+  pluginId: pluginMetadata.pluginId,
+  localId: "{{localName}}",
+});
+
+/** The adapter, ready to register. */
+export const {{localNameCamel}}Adapter = defineStorageAdapter({
+  id: ADAPTER_ID,
+  label: "{{localTitle}}",
+  icon: "Database",
+  description: "Keeps files in the memory of this process (replace it with your store).",
+  sizeClasses: ["small"],
+  capabilities: {
+    maxObjectBytes: null,
+    supportsMultipart: false,
+    // Memory is private to one process, so other pods never see these files.
+    sharedAcrossPods: "no",
+    defaultFor: [],
+  },
+  requirements: ["Nothing: it only needs memory"],
+  pros: ["No extra service to run"],
+  cons: ["Files are lost when the process restarts and are not shared between servers"],
+  config: new Versioned({ version: 1, schema: {{localNameCamel}}ConfigSchema }),
+  connect: ({ config }) =>
+    createMemoryBackend({ maxObjectBytes: config.maxObjectMegabytes * 1024 * 1024 }),
+});

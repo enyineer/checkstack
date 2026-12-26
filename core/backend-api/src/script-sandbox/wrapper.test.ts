@@ -1,6 +1,7 @@
+import { sandboxPolicySchema } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import type { SandboxCapabilities } from "./capabilities";
-import { DEFAULT_SANDBOX_PROFILE, sandboxPolicySchema } from "./policy";
+import { DEFAULT_SANDBOX_PROFILE } from "./policy";
 import { SandboxUnavailableError } from "./report";
 import { buildSpawnHardening } from "./wrapper";
 
@@ -623,7 +624,11 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
     // The launcher script + nft ruleset are produced for the runner to stage.
     expect(h.rootlessLauncher).toBeDefined();
     expect(h.rootlessLauncher).toContain("slirp4netns --configure");
-    expect(h.rootlessLauncher).toContain("--unshare-net"); // bwrap takes a fresh netns
+    // The launcher creates the net namespace (and loads the filter as its
+    // root); bwrap joins it instead of taking a fresh, filter-less one.
+    expect(h.rootlessLauncher).toContain("unshare --user --map-root-user --net");
+    expect(h.rootlessLauncher).toContain("'--share-net'");
+    expect(h.rootlessLauncher).not.toContain("--unshare-net");
     expect(h.nftRuleset).toContain("10.0.0.0/8");
     expect(h.nftRuleset).toContain("169.254.0.0/16"); // metadata still blocked
     // enforced.network is TRUE only because the filter is loaded fail-closed

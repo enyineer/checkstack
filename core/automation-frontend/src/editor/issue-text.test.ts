@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { describeIssue } from "./issue-text";
+import { describeIssue, describeIssueWithPlace } from "./issue-text";
 import { findTemplatePlaceholders } from "./template-placeholders";
 
 describe("describeIssue", () => {
@@ -12,13 +12,13 @@ describe("describeIssue", () => {
   it("names the field for missing values", () => {
     expect(
       describeIssue({ tail: ["config", "title"], path: ["actions", 0, "config", "title"], message: "Too small: expected string to have >=1 characters" }),
-    ).toBe("Title is required.");
+    ).toBe("Title: enter a value.");
     expect(
       describeIssue({ tail: ["config", "systemIds"], path: [], message: "Too small: expected array to have >=1 items" }),
     ).toBe("System IDs: add at least one.");
     expect(
       describeIssue({ tail: ["config", "severity"], path: [], message: "Invalid input: expected string, received undefined" }),
-    ).toBe("Severity is required.");
+    ).toBe("Severity: enter a value.");
   });
 
   it("lists enum choices", () => {
@@ -53,5 +53,17 @@ describe("findTemplatePlaceholders", () => {
 
   it("finds nothing in a filled-in definition", () => {
     expect(findTemplatePlaceholders({ triggers: [{ event: "x", config: { connectionId: "c1" } }] })).toEqual([]);
+  });
+});
+
+describe("describeIssueWithPlace", () => {
+  it("names the step, trigger or condition the issue is about", () => {
+    expect(
+      describeIssueWithPlace({ path: ["actions", 1, "config", "title"], message: "reads as empty" }),
+    ).toBe("Step 2, Title: reads as empty");
+    expect(
+      describeIssueWithPlace({ path: ["triggers", 0, "filter"], message: "reads as empty" }),
+    ).toBe("Trigger 1, Filter: reads as empty");
+    expect(describeIssueWithPlace({ path: ["name"], message: "too long" })).toBe("Name: too long");
   });
 });

@@ -1,21 +1,34 @@
-import type { CachePlugin, CacheProvider } from "@checkstack/cache-api";
-import type { Logger } from "@checkstack/backend-api";
+import type {
+  CacheCapabilities,
+  CachePlugin,
+  CacheProvider,
+  CreateProviderArgs,
+} from "@checkstack/cache-api";
 import { z } from "zod";
+import { field, secret, Versioned } from "@checkstack/common";
 import { RedisCache } from "./redis-cache";
 
 const configSchema = z.object({
-  host: z.string().min(1).default("localhost").describe("Redis host"),
-  port: z.number().int().min(1).max(65_535).default(6379).describe("Redis port"),
-  password: z
-    .string()
+  host: field
+    .ui(z.string().min(1).max(253), {
+      label: "Host",
+      description: "The name or address of the Redis server.",
+    })
+    .default("localhost"),
+  port: field
+    .ui(z.number().int().min(1).max(65_535), { label: "Port", description: "Usually 6379." })
+    .default(6379),
+  password: secret()
+    .max(4096)
     .optional()
-    .describe("Redis password (omit for an unauthenticated instance)"),
-  db: z
-    .number()
-    .int()
-    .min(0)
-    .default(0)
-    .describe("Redis logical database index"),
+    .describe("Leave empty when Redis needs no password."),
+  db: field
+    .ui(z.number().int().min(0).max(255), {
+      label: "Database number",
+      description: "Usually 0.",
+      advanced: true,
+    })
+    .default(0),
 });
 
 export type RedisCacheConfigInput = z.infer<typeof configSchema>;
@@ -28,12 +41,21 @@ export type RedisCacheConfigInput = z.infer<typeof configSchema>;
  * and only suitable for a single instance (dev / single-pod).
  */
 export class RedisCachePlugin implements CachePlugin<RedisCacheConfigInput> {
+  // The persisted active-backend id: never rename.
   id = "redis";
-  displayName = "Redis Cache";
+  label = "Redis cache";
   description =
-    "Distributed Redis-backed cache for horizontally-scaled (multi-pod) deployments";
-  configVersion = 1;
-  configSchema = configSchema;
+    "Entries live in Redis, and all servers share them. Choose this when you run several servers.";
+  icon = "Database" as const;
+  capabilities: CacheCapabilities = {
+    distributed: true,
+    persistent: false,
+    // `getStats` answers cluster scope with null figures; listing keys would
+    // scan the whole keyspace, so `listEntries` is not implemented.
+    stats: true,
+    listEntries: false,
+  };
+  config = new Versioned({ version: 1, schema: configSchema });
 
   /**
    * @param namespace instance namespace folded into every key so a secondary
@@ -41,7 +63,10 @@ export class RedisCachePlugin implements CachePlugin<RedisCacheConfigInput> {
    */
   constructor(private readonly namespace: string | undefined) {}
 
-  createProvider(config: RedisCacheConfigInput, logger: Logger): CacheProvider {
+  createProvider({
+    config,
+    logger,
+  }: CreateProviderArgs<RedisCacheConfigInput>): CacheProvider {
     return new RedisCache(
       {
         host: config.host,

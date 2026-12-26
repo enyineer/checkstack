@@ -76,7 +76,7 @@ describe("buildTileModels: number tiles", () => {
       baselines: [],
       instanceKey: INSTANCE,
     });
-    expect(tile.latestText).toBe("150ms");
+    expect(tile.latestText).toBe("150 ms");
     expect(tile.kind).toBe("number");
     expect(tile.sparkValues).toEqual([100, 120, 150]);
     expect(tile.series?.length).toBe(3);
@@ -99,8 +99,8 @@ describe("buildTileModels: number tiles", () => {
     });
     expect(tile.delta).toEqual({
       direction: "up",
-      text: "+30ms",
-      sentiment: "bad",
+      text: "+30 ms",
+      tone: "danger",
     });
   });
 
@@ -145,7 +145,7 @@ describe("buildTileModels: number tiles", () => {
       baselines: [],
       instanceKey: INSTANCE,
     });
-    expect(tile.latestText).toBe("—");
+    expect(tile.latestText).toBe("-");
     expect(tile.expandable).toBe(false);
   });
 });
@@ -165,16 +165,16 @@ describe("buildTileModels: gauge tiles", () => {
     // tile leads with the latest bucket's rate.
     expect(tile.latestText).toBe("94%");
     expect(tile.gaugeFraction).toBeCloseTo(0.94, 5);
-    expect(tile.tone).toBe("ok");
+    expect(tile.tone).toBe("success");
   });
 
   test("tone thresholds honor goodDirection", () => {
-    expect(gaugeTone({ value: 95 })).toBe("ok");
-    expect(gaugeTone({ value: 75 })).toBe("warn");
-    expect(gaugeTone({ value: 50 })).toBe("down");
-    expect(gaugeTone({ value: 5, goodDirection: "down" })).toBe("ok");
-    expect(gaugeTone({ value: 20, goodDirection: "down" })).toBe("warn");
-    expect(gaugeTone({ value: 50, goodDirection: "down" })).toBe("down");
+    expect(gaugeTone({ value: 95 })).toBe("success");
+    expect(gaugeTone({ value: 75 })).toBe("warning");
+    expect(gaugeTone({ value: 50 })).toBe("danger");
+    expect(gaugeTone({ value: 5, goodDirection: "down" })).toBe("success");
+    expect(gaugeTone({ value: 20, goodDirection: "down" })).toBe("warning");
+    expect(gaugeTone({ value: 50, goodDirection: "down" })).toBe("danger");
   });
 });
 
@@ -216,6 +216,38 @@ describe("buildTileModels: distribution tiles", () => {
   });
 });
 
+describe("buildTileModels: share wording", () => {
+  test("a tiny non-zero share is never shown as 0%", () => {
+    const [tile] = buildTileModels({
+      fields: [field({ name: "statusCodeCounts", chartType: "bar" })],
+      buckets: [
+        bucket({
+          hour: 0,
+          fields: { statusCodeCounts: { "200": 262_000, "500": 132 } },
+        }),
+      ],
+      baselines: [],
+      instanceKey: INSTANCE,
+    });
+    expect(tile.latestText).toBe("200 · >99.9%");
+  });
+
+  test("a boolean tile reads in terms of the current answer", () => {
+    const [yes] = buildTileModels({
+      fields: [field({ name: "valid", chartType: "boolean" })],
+      buckets: [
+        bucket({ hour: 0, fields: { valid: true } }),
+        bucket({ hour: 1, fields: { valid: false } }),
+        bucket({ hour: 2, fields: { valid: false } }),
+        bucket({ hour: 3, fields: { valid: false } }),
+      ],
+      baselines: [],
+      instanceKey: INSTANCE,
+    });
+    expect(yes.latestText).toBe("No · 75% of the time");
+  });
+});
+
 describe("buildTileModels: boolean tiles", () => {
   test("maps buckets to ok/down cells and summarizes mixed windows", () => {
     const [tile] = buildTileModels({
@@ -229,8 +261,8 @@ describe("buildTileModels: boolean tiles", () => {
       instanceKey: INSTANCE,
     });
     expect(tile.boolCells?.map((c) => c.status)).toEqual(["ok", "down", "ok"]);
-    expect(tile.latestText).toBe("Yes · 67% yes");
-    expect(tile.tone).toBe("ok");
+    expect(tile.latestText).toBe("Yes · 67% of the time");
+    expect(tile.tone).toBe("success");
   });
 
   test("uniform windows show just the value", () => {
@@ -241,7 +273,7 @@ describe("buildTileModels: boolean tiles", () => {
       instanceKey: INSTANCE,
     });
     expect(tile.latestText).toBe("No");
-    expect(tile.tone).toBe("down");
+    expect(tile.tone).toBe("danger");
   });
 });
 
@@ -259,7 +291,7 @@ describe("buildTileModels: category and status tiles", () => {
     });
     expect(tile.kind).toBe("category");
     expect(tile.latestText).toBe("primary");
-    expect(tile.tone).toBe("warn");
+    expect(tile.tone).toBe("warning");
     expect(tile.categoryCells?.length).toBe(3);
   });
 
@@ -271,7 +303,7 @@ describe("buildTileModels: category and status tiles", () => {
       instanceKey: INSTANCE,
     })[0];
     expect(clean.latestText).toBe("No errors");
-    expect(clean.tone).toBe("default");
+    expect(clean.tone).toBe("neutral");
     expect(clean.expandable).toBe(false);
 
     const failing = buildTileModels({
@@ -281,7 +313,7 @@ describe("buildTileModels: category and status tiles", () => {
       instanceKey: INSTANCE,
     })[0];
     expect(failing.latestText).toBe("connect timeout");
-    expect(failing.tone).toBe("down");
+    expect(failing.tone).toBe("danger");
   });
 });
 
@@ -300,7 +332,7 @@ describe("buildTileModels: aggregated _type unwrapping", () => {
       baselines: [],
       instanceKey: INSTANCE,
     });
-    expect(tile.latestText).toBe("105ms");
+    expect(tile.latestText).toBe("105 ms");
   });
 });
 
@@ -314,7 +346,7 @@ describe("orderTiles", () => {
       kind: "number",
       priority,
       latestText: "1",
-      tone: "default",
+      tone: "neutral",
       expandable: false,
     });
     const ordered = orderTiles({
@@ -325,10 +357,17 @@ describe("orderTiles", () => {
 });
 
 describe("formatMetricValue", () => {
-  test("whole numbers plain, fractions one decimal", () => {
-    expect(formatMetricValue({ value: 150, unit: "ms" })).toBe("150ms");
-    expect(formatMetricValue({ value: 0.9666, unit: "%" })).toBe("1.0%");
+  test("whole numbers plain, fractions proportionate to magnitude", () => {
+    expect(formatMetricValue({ value: 150, unit: "ms" })).toBe("150 ms");
+    expect(formatMetricValue({ value: 0.9666, unit: "%" })).toBe("0.97%");
     expect(formatMetricValue({ value: 12.34 })).toBe("12.3");
+  });
+
+  test("scales time and byte units into a readable magnitude", () => {
+    expect(formatMetricValue({ value: 125_000, unit: "ms" })).toBe("2.1 min");
+    expect(formatMetricValue({ value: 1500, unit: "ms" })).toBe("1.5 s");
+    expect(formatMetricValue({ value: 3_221_225_472, unit: "bytes" })).toBe("3 GB");
+    expect(formatMetricValue({ value: 5, unit: "days" })).toBe("5 days");
   });
 });
 
@@ -377,13 +416,13 @@ describe("buildAssertionTileModels", () => {
       configuredKeys: [KEY],
       labelForKey,
     });
-    expect(tile.label).toBe("statusCode equals 200");
+    expect(tile.label).toBe("Status code is 200");
     // 118 of 120 => 98.3%.
     expect(tile.latestText).toBe("98.3% pass");
     expect(tile.sparkValues).toEqual([96.7, 100]);
-    expect(tile.stacked[0]).toMatchObject({ counts: { ok: 58, down: 2 } });
+    expect(tile.stacked[0]).toMatchObject({ counts: { success: 58, danger: 2 } });
     // Failures in the window but the latest bucket is clean => warn.
-    expect(tile.tone).toBe("warn");
+    expect(tile.tone).toBe("warning");
     expect(tile.configured).toBe(true);
   });
 
@@ -399,7 +438,7 @@ describe("buildAssertionTileModels", () => {
       configuredKeys: [KEY],
       labelForKey,
     })[0];
-    expect(failingNow.tone).toBe("down");
+    expect(failingNow.tone).toBe("danger");
 
     const clean = buildAssertionTileModels({
       buckets: [
@@ -412,7 +451,7 @@ describe("buildAssertionTileModels", () => {
       configuredKeys: [KEY],
       labelForKey,
     })[0];
-    expect(clean.tone).toBe("ok");
+    expect(clean.tone).toBe("success");
   });
 
   test("configured assertions appear before data exists; historical-only series flagged", () => {
@@ -431,8 +470,8 @@ describe("buildAssertionTileModels", () => {
     // Configured-but-no-data-yet tile leads with an em-dash.
     expect(tiles[0]).toMatchObject({
       assertionKey: KEY,
-      latestText: "—",
-      tone: "default",
+      latestText: "-",
+      tone: "neutral",
       configured: true,
     });
     expect(tiles[1]).toMatchObject({

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AnomalyApi } from "@checkstack/anomaly-common";
 
 interface AnomalyBadgeDataContextValue {
@@ -31,20 +31,24 @@ export const AnomalyBadgeDataProvider: React.FC<{
 }> = ({ children }) => {
   const anomalyClient = usePluginClient(AnomalyApi);
 
-  const { data: confirmed = [], isLoading: confirmedLoading } =
-    anomalyClient.getAnomalies.useQuery(
-      { state: "anomaly", limit: 500 },
-      { staleTime: 30_000 },
-    );
-  const { data: suspicious = [], isLoading: suspiciousLoading } =
-    anomalyClient.getAnomalies.useQuery(
-      { state: "suspicious", limit: 500 },
-      { staleTime: 30_000 },
-    );
+  const confirmedRead = anomalyClient.getAnomalies.useGatedQuery(
+    { state: "anomaly", limit: 500 },
+    { staleTime: 30_000 },
+  );
+  const suspiciousRead = anomalyClient.getAnomalies.useGatedQuery(
+    { state: "suspicious", limit: 500 },
+    { staleTime: 30_000 },
+  );
+  // A badge is an additive marker (no badge is not an all-clear claim), so a
+  // failed or denied read simply shows no badge.
+  const confirmed = readyData(confirmedRead);
+  const suspicious = readyData(suspiciousRead);
+  const confirmedLoading = confirmedRead.state === "loading";
+  const suspiciousLoading = suspiciousRead.state === "loading";
 
   const contextValue = useMemo<AnomalyBadgeDataContextValue>(() => {
-    const confirmedIds = new Set(confirmed.map((a) => a.systemId));
-    const suspiciousIds = new Set(suspicious.map((a) => a.systemId));
+    const confirmedIds = new Set((confirmed ?? []).map((a) => a.systemId));
+    const suspiciousIds = new Set((suspicious ?? []).map((a) => a.systemId));
     return {
       getSystemState: (systemId) => {
         if (confirmedIds.has(systemId)) return "anomaly";

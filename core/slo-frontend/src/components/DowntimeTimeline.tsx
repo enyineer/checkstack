@@ -1,8 +1,7 @@
 import React from "react";
-import { Badge, usePerformance } from "@checkstack/ui";
+import { Badge, DateTimeText, formatDateTime, usePerformance } from "@checkstack/ui";
 import { Clock } from "lucide-react";
-import { formatDistanceToNow, format } from "date-fns";
-import { formatDowntimeDuration } from "./sloDisplay.logic";
+import { formatDowntimeDuration, dependencyLabel } from "./sloDisplay.logic";
 
 interface DowntimeEvent {
   id: string;
@@ -11,11 +10,12 @@ interface DowntimeEvent {
   durationSeconds: number | null;
   attributionType: "self" | "upstream";
   upstreamSystemId: string | null;
-  upstreamSystemName: string | null;
 }
 
 interface DowntimeTimelineProps {
   events: DowntimeEvent[];
+  /** Names of the systems the person may see, by id. */
+  systemNames: ReadonlyMap<string, string>;
 }
 
 /**
@@ -24,13 +24,14 @@ interface DowntimeTimelineProps {
  */
 export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
   events,
+  systemNames,
 }) => {
   const { isLowPower } = usePerformance();
 
   if (events.length === 0) {
     return (
       <div className="text-sm text-muted-foreground text-center py-4">
-        No downtime events in the current window
+        No downtime in this period
       </div>
     );
   }
@@ -52,12 +53,12 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
             <div key={event.id} className="flex gap-3 relative">
               {/* Timeline dot */}
               <div
-                className={`mt-1.5 w-[9px] h-[9px] rounded-full border-2 z-10 shrink-0 ${
+                className={`mt-1.5 w-[9px] h-[9px] rounded-sm border-2 z-10 shrink-0 ${
                   isOngoing
                     ? `bg-destructive border-destructive${isLowPower ? "" : " animate-pulse"}`
                     : isSelf
                       ? "bg-destructive/60 border-destructive/60"
-                      : "bg-amber-500/60 border-amber-500/60"
+                      : "bg-status-degraded border-status-degraded"
                 }`}
               />
 
@@ -65,11 +66,11 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Badge
-                    variant={isSelf ? "destructive" : "warning"}
+                    variant={isSelf ? "destructive" : "outline"}
                   >
                     {isSelf
-                      ? "Self"
-                      : `Upstream: ${event.upstreamSystemName ?? event.upstreamSystemId}`}
+                      ? "This system"
+                      : `Dependency: ${dependencyLabel({ systemId: event.upstreamSystemId, systemNames })}`}
                   </Badge>
                   {isOngoing && (
                     <Badge variant="destructive">Ongoing</Badge>
@@ -83,16 +84,14 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
                 <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
                   <Clock className="w-3 h-3" />
                   <span>
-                    {format(new Date(event.startTime), "MMM d, HH:mm")}
+                    {formatDateTime(event.startTime)}
                     {event.endTime
-                      ? ` → ${format(new Date(event.endTime), "HH:mm")}`
+                      ? ` → ${formatDateTime(event.endTime)}`
                       : ""}
                   </span>
                   <span className="text-muted-foreground/50">·</span>
                   <span>
-                    {formatDistanceToNow(new Date(event.startTime), {
-                      addSuffix: true,
-                    })}
+                    <DateTimeText value={event.startTime} />
                   </span>
                 </div>
               </div>

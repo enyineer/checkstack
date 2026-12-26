@@ -1,0 +1,12 @@
+import type { FC } from "react";
+import { Panel, Subheading } from "@checkstack/ui";
+
+/** The widget a dashboard draws. `Panel` brings its own opaque background. */
+export const {{localNamePascal}}Widget: FC = () => (
+  <Panel as="section" aria-label="{{localTitle}}" className="h-full">
+    <Subheading>{{localTitle}}</Subheading>
+    <p className="mt-1 text-sm text-muted-foreground">
+      Hello from {{pluginTitle}}. Replace this with your widget.
+    </p>
+  </Panel>
+);

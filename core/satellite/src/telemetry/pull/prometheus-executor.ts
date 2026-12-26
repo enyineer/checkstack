@@ -39,21 +39,20 @@ import {
   createGuardedFetch,
   resolveAndValidateHost,
   DEFAULT_EGRESS_DENY_CIDRS,
-  type Logger,
 } from "@checkstack/backend-api";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import {
   SCRAPE_TARGET_URL_SCHEMES,
   capScrapeSeries,
   parsePrometheusText,
   readCappedText,
 } from "@checkstack/metricstream-common";
+import { type WireMetricPoint, type WirePullRecords } from "@checkstack/telemetry-common";
 import {
   normalizedMetricPointToWire,
   type SatellitePullExecutor,
   type SatellitePullExecutorContext,
-  type WireMetricPoint,
-  type WirePullRecords,
-} from "@checkstack/telemetry-common";
+} from "@checkstack/telemetry-common/host";
 
 /** Default response-size cap for one pull (streamed body cap). */
 export const DEFAULT_SCRAPE_MAX_BYTES = 5 * 1024 * 1024;
@@ -161,7 +160,7 @@ export async function executePrometheusPull({
       ...(lookupFn === undefined ? {} : { lookupFn }),
     });
   } catch (error) {
-    throw new ScrapeError(`scrape target rejected: ${String(error)}`);
+    throw new ScrapeError(`scrape target rejected: ${extractErrorMessage(error)}`);
   }
 
   // Bearer is a secret field: fetched JIT (never rides the pushed config).
@@ -208,7 +207,7 @@ export async function executePrometheusPull({
     if (controller.signal.aborted) {
       throw new ScrapeError("scrape aborted before completion");
     }
-    throw new ScrapeError(`scrape request failed: ${String(error)}`);
+    throw new ScrapeError(`scrape request failed: ${extractErrorMessage(error)}`);
   } finally {
     // The timer bounds the connect/fetch; the body read below is bounded by the
     // size cap, so clear the timer once the response resolves (matches core).

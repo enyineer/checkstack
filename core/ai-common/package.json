@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/ai-common",
   "version": "0.8.0",
+  "description": "Contract of the AI assistant: tool references, chat and memory schemas, access rules.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -14,7 +15,7 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
+    "@checkstack/tips-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {
@@ -29,6 +30,7 @@
     "test": "bun test"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

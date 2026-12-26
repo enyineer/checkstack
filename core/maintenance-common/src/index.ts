@@ -1,14 +1,14 @@
-export {
-  maintenanceAccess,
-  maintenanceAccessRules,
-  maintenanceResourceTypes,
-} from "./access";
+export * from "./access";
+export * from "./hooks";
+export { maintenanceCapabilities } from "./capabilities";
 export {
   maintenanceContract,
   MaintenanceApi,
-  type MaintenanceContract,
+  ListMaintenancesInputSchema,
+  type ListMaintenancesFilters,
 } from "./rpc-contract";
 export {
+  MAINTENANCE_STATUS_LABELS,
   MaintenanceStatusEnum,
   MaintenanceVisibilityEnum,
   type MaintenanceVisibility,
@@ -42,16 +42,11 @@ export {
   type UpdateMaintenanceInput,
   type AddMaintenanceUpdateInput,
   type EditMaintenanceUpdateInput,
-  type DeleteMaintenanceUpdateInput,
-  type BulkMaintenanceActionStatus,
   type BulkMaintenanceActionResult,
-  type BulkMaintenanceIdsInput,
-  type BulkCloseMaintenancesInput,
 } from "./schemas";
-export { MaintenanceDetailsSlot, MaintenanceStatusSlot } from "./slots";
+export { MaintenanceDetailsSlot } from "./slots";
 export {
   deriveMaintenanceSignals,
-  MAINTENANCE_SIGNAL_SOURCE,
 } from "./system-signals";
 export * from "./plugin-metadata";
 export * from "./notifications";
@@ -63,6 +58,7 @@ export { MAINTENANCE_MENTION_TYPE } from "./mentions";
 // =============================================================================
 
 import { createSignal } from "@checkstack/signal-common";
+import { maintenanceAccess as maintenanceSignalAccess } from "./access";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -71,12 +67,18 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend components listening to this signal can refetch state for affected systems.
  */
 export const MAINTENANCE_UPDATED = createSignal({
-  pluginMetadata,
-  event: "updated",
+  plugin: pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: maintenanceSignalAccess.maintenance.read,
+  id: "updated",
+  scope: "plugin",
   payloadSchema: z.object({
     maintenanceId: z.string(),
     systemIds: z.array(z.string()),
     action: z.enum(["created", "updated", "closed"]),
   }),
 });
-export * from "./automation-options-resolvers";
+export * from "./status-kind";
+export * from "./tour";
+export { maintenanceMessages } from "./messages";
+export { MaintenanceConfigSchema } from "./status-page-widget";

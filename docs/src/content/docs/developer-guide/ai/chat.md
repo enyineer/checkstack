@@ -1,6 +1,6 @@
 ---
 title: Internal chat
-description: The server-side, provider-agnostic agent loop that powers the in-app AI assistant, with conversation persistence, confirm cards, and per-integration model selection.
+description: "The server-side agent loop behind the in-app assistant: providers, stored conversations, confirm cards and the model of each integration."
 ---
 
 The in-app AI assistant is a server-side agent loop built on the Vercel AI SDK. It runs entirely on the backend, uses the same tool registry as the MCP server, persists conversations in shared Postgres, and never lets the model silently change state. Read tools auto-run; mutating and destructive tools surface a confirm card that a human must approve.
@@ -21,13 +21,25 @@ return result.toUIMessageStreamResponse();
 The loop offers the model exactly the tools the resolver allows for the logged-in principal, no more. The model is treated as an untrusted caller: it picks arguments, but it can never reach a tool the principal cannot use, and every tool call is gated server-side.
 
 - `read` tools auto-run. Their execution re-enters the live router as the logged-in user (the chat request's own auth is forwarded), so handler-side authorization runs exactly as for any other caller. Each successful read writes an `ai_tool_calls` row with `transport: "chat"` (and an args hash, never the raw args), so chat reads appear in the audit log AND count toward the per-principal rate-limit budget, exactly like MCP reads.
-- `mutate` and `destructive` tools never run inline. Their executor runs the `propose` dry-run and returns a confirm card carrying the single-use proposal token and the validated payload. Nothing is committed until the operator clicks Apply, which calls `applyTool` with the token.
+- `destructive` tools, and `mutate` tools in the `approve` permission mode, never run inline. Their executor runs the `propose` dry-run and returns a confirm card carrying the single-use proposal token and the validated payload. Nothing is committed until the operator clicks Apply, which calls `applyTool` with the token. In the `auto` mode a `mutate` tool is proposed and applied server-side in one step; a `destructive` tool always needs the click.
 
 ```ts
-// Disposition of a model-requested tool (the single server-side gate):
-disposeAgentTool({ toolName, principal, resolver, getTool });
-// -> { kind: "run" } | { kind: "confirm" } | { kind: "refused" }
+// Disposition of an offered tool, from its effect and the conversation's
+// permission mode (the single source of truth for the gating tiers):
+decideToolDisposition({ effect, mode });
+// -> "auto-run" | "auto-apply" | "propose"
 ```
+
+## Tool names in the chat
+
+Each tool call in a turn shows as a status line, and a proposal shows as a confirm or applied card. They carry the tool's own `title` ("List systems", "Search documentation"), which the plugin that defines the tool writes and which is required on every tool. The chat never guesses a name from the tool id. The frontend collects the tool names of the conversation it renders (a live turn or a stored one) and resolves them with the `getToolTitles` read:
+
+```ts
+const { titles } = await aiClient.getToolTitles({ names: ["catalog_listSystems"] });
+// { titles: { catalog_listSystems: "List systems" } }
+```
+
+A name the registry no longer knows (a tool that was removed since an old conversation was stored) is absent from `titles` and shows as "Unknown tool". The raw id is never the label; it stays in the line's tooltip for operators.
 
 The same per-principal rate-limit budget that protects MCP is enforced before every tool call in the loop. See [Propose and apply](/checkstack/developer-guide/ai/propose-apply/) for the budget and the confirm-card token lifecycle.
 
@@ -44,9 +56,11 @@ A confirm card ends the model's turn: the model has said what it will do and is 
 That follow-up is a second mode of the same `/api/ai/chat` handler. Instead of a `message`, the POST body carries a `decision` (the proposal token plus `apply` or `decline`); the handler routes it to `streamDecision`, which streams the model's acknowledgment over the same SSE path as a normal turn.
 
 ```ts
-// POST /api/ai/chat — a normal turn OR a confirm-card decision turn:
-{ conversationId, connectionId, model?, message: "..." }                 // user turn
-{ conversationId, connectionId, model?, decision: { token, kind } }       // apply | decline
+// POST /api/ai/chat: a user turn OR a confirm-card decision turn
+type ChatRequest = { conversationId: string; connectionId: string; model?: string } & (
+  | { message: string }
+  | { decision: { token: string; kind: "apply" | "decline" } }
+);
 ```
 
 The decision note handed to the model is derived SERVER-SIDE from the stored proposal (its tool name and the one-line summary captured at propose time), so no client-supplied text ever reaches the model. The note is EPHEMERAL: it is appended to that turn's history only and never persisted; the assistant's streamed reply is what gets saved, and it carries the outcome forward so later turns know the change is live. `streamDecision` re-checks ownership, that the proposal belongs to THIS conversation, and - for an `apply` - that the proposal is actually in the `applied` state (the apply ran first), refusing with a 409 otherwise so the model can never falsely claim a change took effect.
@@ -55,6 +69,39 @@ The decision note handed to the model is derived SERVER-SIDE from the stored pro
 proposeApply.describeProposal({ token }); // read-only: tool name, summary, status, conversation (no consume)
 buildDecisionNote({ decision, toolName, summary }); // the ephemeral, server-derived note
 ```
+
+## The Assistant panel sends the current page
+
+The assistant has two views of the same conversations. The **Assistant panel** is a right-hand panel the top bar's Assistant toggle (or `Ctrl+J` / `Cmd+J`) opens beside any page; it is the `ai-frontend` filler of the shell's `ShellRightPanelSlot`. The **full view** at `/assistant` adds the conversation list beside the chat; below 1024 px, and in the panel, the list opens from the header instead. "Open full view" in the panel continues the open conversation there (`/assistant?conversation=<id>`), and the panel remembers its conversation for the browser tab. The panel stays open while the user navigates, until they close it.
+
+Both views render the same `AssistantConversation` component. The panel adds one thing: every user turn carries a `pageContext`, built from the shell's `usePageContext()`, so "is anything wrong here?" works without naming the system. A chip above the composer names the page ("Asking about checkout-api"), and the user can turn the page off for the rest of the session.
+
+```ts
+// POST /api/ai/chat - a user turn from the panel:
+{
+  conversationId, connectionId, message: "Is anything wrong here?",
+  pageContext: {
+    path: "/systems/3f2c...",
+    routeId: "catalog.systemDetail",
+    trail: ["Systems", "checkout-api"],
+    params: { systemId: "3f2c..." },
+    subjects: [{
+      resourceType: "catalog.system", id: "3f2c...", label: "checkout-api",
+      summary: "down since 13:48 · INC-208 investigating · 1 SLO breaching: Availability",
+    }],
+  },
+}
+```
+
+The schema is `ChatPageContextSchema` in `@checkstack/ai-common`. `clampPageContext` trims a context to its limits (8 crumbs, 8 params, 10 subjects, bounded strings) before sending, so a long label never makes the turn fail validation. A subject may carry a `summary` (at most 400 characters), a one-line state the page already shows. It is a hint, not a fact: the page-context preamble tells the model to confirm with its tools before stating current status. The system page sends status, the open incident reference and the breaching SLOs. Pages add `subjects` with `useDeclarePageSubjects` from `@checkstack/frontend-api`; route params and breadcrumb labels come from the IA without any page code.
+
+The backend adds the page to the system prompt as a `## Current page` section after the stable prefix (it changes every turn, so it stays out of the cacheable part). The context comes from the browser and contains user-authored labels, so it is wrapped in an `<untrusted_data source="page_context">` block: the model uses its ids to resolve "this", never as instructions. It grants nothing: every tool call is still authorized as the logged-in user, so a forged `systemId` reads only what the user could read anyway. The page context is per turn and is not persisted; the full view sends none. No new procedure carries it, so MCP clients are unaffected (an MCP client already knows its own context).
+
+## A restarting server ends the stream cleanly
+
+A chat turn is a long-lived SSE response. When the backend shuts down (a rolling deploy), the chat plugin ends every active stream from a `quiesce` shutdown hook instead of letting the request drain cut it mid-event. Each stream receives one final custom data part, `{ "type": "data-server-shutdown", "data": { "resume": true } }`, followed by `data: [DONE]`, and the model call behind it is canceled.
+
+The frontend stream parser maps that part to a `server-restarting` event (not an error). The partial answer already streamed stays on screen and the assistant panel shows a "The server restarted" notice with a **Resume** button. Resume sends a normal follow-up turn ("Please continue where you left off.") that a surviving pod answers. Nothing is lost: the user message was persisted before streaming began, and the partial reply is not persisted because the turn never finished. Clients that do not know the part ignore it and see the stream end normally.
 
 ## Conversations are durable and pod-independent
 
@@ -70,19 +117,19 @@ ai.listConversations();    // the user's conversations, newest first
 ai.createConversation({ integrationId, model });
 ai.getConversation({ id }); // conversation + full transcript
 ai.updateConversation({ id, title, model });
-ai.archiveConversation({ id }); // soft delete: the user-facing "Delete" action
-ai.deleteConversation({ id }); // hard delete (cascades); not the user action
+ai.deleteConversation({ id }); // the chat and its messages are gone
+ai.restoreConversation({ id }); // only for chats a 0.x "Delete" archived
 ```
 
-## Deleting a chat is a soft archive
+## Deleting a chat
 
-The user-facing "Delete" action in the sidebar does NOT remove the row. It calls `archiveConversation`, which stamps an `archived_at` timestamp on the `ai_conversations` row. `listConversations` filters `archived_at IS NULL`, so an archived chat disappears from the sidebar, but the conversation and its messages are RETAINED in Postgres for later abuse introspection. The archive is owner-scoped, so a user can only archive their own chats, and a repeat archive of an already-archived row is a no-op.
+"Delete" removes the conversation row, and its messages go with it (a foreign key cascade). The question in the UI says so first, because it cannot be undone. The audit entries of the tools the chat ran stay in `ai_tool_calls`; their `conversation_id` becomes null. A delete is owner-scoped, so a user can only delete their own chats.
 
-The frontend confirms the action through a modal (labeled "Delete"), then archives, lets the owning plugin's query invalidation refresh the list, and clears the view back to the empty state if the archived chat was the open one. The hard `deleteConversation` method is retained for non-user callers (such as a retention sweep) but is never wired to the sidebar, so nothing the user clicks ever hard-deletes a transcript.
+Versions before 1.0 only archived a chat: "Delete" stamped `archived_at`, and the chat and its messages stayed in the database. The upgrade keeps these rows. As long as a user has any, the chat list offers them, and each one can be restored or deleted for good:
 
 ```ts
-archiveConversation({ id, userId }); // stamps archived_at = now, owner-scoped
-// listConversations filters archived_at IS NULL
+ai.listConversations({ archived: true }); // the chats a 0.x "Delete" archived
+ai.restoreConversation({ id }); // back in the normal list
 ```
 
 ## Starting a new chat
@@ -138,15 +185,12 @@ buildChatSystemPrompt({
 The generic sections (access scope, untrusted data, discovery, investigation, ids, dates) live in `prompt-sections.ts` and are shared by the chat prompt, the headless agent prompt and the MCP server's `initialize.instructions`, so the surfaces cannot drift. Domain prose is **not** in `ai-backend`: the plugin that owns a domain contributes it as a guidance section through `aiGuidanceExtensionPoint` (the health-check plugin contributes the monitoring onboarding playbook, the automation plugin the automation-building rules). The chat loop appends the sections relevant to the principal's tools after the base prompt. The per-turn volatile preambles (always-inject memory, active skill, running summary) follow, so a caching-capable gateway can reuse the byte-stable prefix across turns.
 
 ```ts
-aiGuidanceExtensionPoint.contribute(
-  {
-    id: "building",
-    title: "Building automations",
-    body: "Call {{tool:automation.listCapabilities}} before drafting ...",
-    tools: ["automation.propose", "automation.update"],
-  },
-  pluginMetadata,
-);
+env.getExtensionPoint(aiGuidanceExtensionPoint).register({
+  id: "building",
+  label: "Building automations",
+  body: "Call {{tool:automation.listCapabilities}} before drafting ...",
+  tools: ["automation.propose", "automation.update"],
+});
 ```
 
 ### Tool results are untrusted data
@@ -164,7 +208,7 @@ tool({
 ```
 
 > [!NOTE]
-> The earlier `modelFamily` calibration note was removed together with the all-caps emphasis it compensated for. The connection setting remains a declaration of intent and does not change the prompt.
+> The connection's `modelFamily` setting is a declaration of intent and does not change the prompt.
 
 ## Off-topic guard
 
@@ -208,6 +252,18 @@ spendCap: { tokenBudget: 200000, windowMinutes: 60 } // optional; omit for no ca
 
 When a cap is set, the loop refuses a new turn once the principal's token usage against that integration in the trailing `windowMinutes` reaches `tokenBudget`, returning a clear spend-exceeded error (HTTP 429). Spend is a rolling-window SUM over the shared `ai_spend` ledger: every completed turn appends one row with the AI SDK's reported input and output tokens, keyed by integration and principal. Because the sum is read from the same shared table every pod writes to, the cap holds across all pods, exactly like the per-principal tool rate-limit budget. An in-memory per-pod token counter would let N pods each allow the cap, which a single-process test could never catch, so the ledger is durable Postgres and the cross-pod count is verified in `core/ai-backend/src/rate-limit/spend-ledger.it.test.ts`.
 
+### Every model call is metered
+
+The cap is not only for chat. Every path in `ai-backend` that calls a model goes through the same limits, and `core/ai-backend/src/metering-guard.test.ts` fails when one does not:
+
+| Path | Spend cap before the request | Ledger after it | Tool budget |
+|---|---|---|---|
+| Chat turn (`chat-service.ts`), including the title, topic classifier and compaction summary calls | `enforceSpendCap` | `recordSpend` (the helper calls hand their usage to `recordUsage`) | `enforceToolBudget` |
+| Call assistant (`call-assistant.ts`) | `enforceSpendCap` | `recordSpend`, also for a cut-off run | before the run and before every tool call |
+| Automation AI action (`agent-runner.ts`) | `meter.enforceSpendCap` | `meter.recordSpend` (the tool loop and every structured-output attempt, also when the run fails) | `meter.enforceToolBudget` before the run and before every tool call; a breach aborts the run |
+
+The AI action is billed to its `runAs` principal (a user or application; a service principal has no ledger identity and is refused). `createAgentRunner` takes the three limits as a required `meter`, so leaving one out does not compile.
+
 ## Context window: result clamp and compaction
 
 A long conversation, or one verbose tool pull, would otherwise overflow the model's context window: the loop replays the full message history verbatim every turn, so accumulated tool results keep costing tokens turn after turn. Two layers keep the prompt within budget.
@@ -248,4 +304,4 @@ The free-form `ai_messages.content` and `model_messages` bags are an exception t
 
 ## Related
 
-Chat shares the [tool registry](/checkstack/developer-guide/ai/tool-registry/) and resolver with the [MCP server](/checkstack/developer-guide/ai/mcp-server/), and gates mutating tools through [propose and apply](/checkstack/developer-guide/ai/propose-apply/). A model that picks a tool the principal cannot use is refused server-side (guarded in `core/ai-backend/src/chat/agent-loop.test.ts` and `core/ai-backend/src/hardening/handler-authz.test.ts`), and cross-pod conversation readback is verified in `core/ai-backend/src/chat/conversation-store.it.test.ts`. See the [AI platform overview](/checkstack/developer-guide/ai/) for the full security model.
+Chat shares the [tool registry](/checkstack/developer-guide/ai/tool-registry/) and resolver with the [MCP server](/checkstack/developer-guide/ai/mcp-server/), and gates mutating tools through [propose and apply](/checkstack/developer-guide/ai/propose-apply/). A model that picks a tool the principal cannot use is refused server-side (guarded in `core/ai-backend/src/chat/sdk-tools.test.ts` and `core/ai-backend/src/hardening/handler-authz.test.ts`), and cross-pod conversation readback is verified in `core/ai-backend/src/chat/conversation-store.it.test.ts`. See the [AI platform overview](/checkstack/developer-guide/ai/) for the full security model.

@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { Calendar, ChevronDown, ChevronRight } from "lucide-react";
-import { format } from "date-fns";
-import { Badge } from "./Badge";
+import { formatDateTime } from "../formatting/date";
 import { EmptyState } from "./EmptyState";
 import { MarkdownBlock, type MentionResolver } from "./Markdown";
 import { resolveEffectiveStatuses } from "./StatusUpdateTimeline.logic";
+import { visibilityLabel } from "./VisibilityBadge";
+import { focusRing, touchTarget } from "../utils";
 
 export interface TimelineItem {
   /** Unique identifier for the item */
@@ -16,7 +17,7 @@ export interface TimelineItem {
 /**
  * The timeline's rail axis, as a Tailwind `left-*` class.
  *
- * Every dot and the rail itself centre on THIS axis. Exported so a plugin
+ * Every dot and the rail itself center on THIS axis. Exported so a plugin
  * writing a custom `renderDot` cannot re-derive the offset slightly differently
  * - which is exactly how the rail and its dots drifted apart before.
  */
@@ -24,8 +25,8 @@ export const TIMELINE_RAIL_LEFT = "left-4";
 
 export interface TimelineDotProps {
   /**
-   * Tone classes for the dot - typically `pillToneStyles[tone].dot`. Positioning
-   * and sizing are owned by this component; pass colour only.
+   * Tone classes for the dot - typically `statusKindStyles[kind].fill`. Positioning
+   * and sizing are owned by this component; pass color only.
    */
   className?: string;
   /** Rendered inside the dot (an icon). Enlarges it to fit. */
@@ -33,7 +34,7 @@ export interface TimelineDotProps {
 }
 
 /**
- * A dot on the timeline rail, centred on {@link TIMELINE_RAIL_LEFT}.
+ * A dot on the timeline rail, centered on {@link TIMELINE_RAIL_LEFT}.
  *
  * Use this rather than hand-positioning a `<span>` in a `renderDot`: the
  * centring maths is subtle (translate, not a hard-coded left edge) and four
@@ -46,7 +47,7 @@ export function TimelineDot({
   const size = children ? "size-6" : "size-3";
   return (
     <span
-      className={`absolute top-0.5 -translate-x-1/2 inline-flex items-center justify-center rounded-full border-2 border-background ${TIMELINE_RAIL_LEFT} ${size} ${className}`}
+      className={`absolute top-0.5 -translate-x-1/2 inline-flex items-center justify-center rounded-sm border-2 border-background ${TIMELINE_RAIL_LEFT} ${size} ${className}`}
     >
       {children}
     </span>
@@ -81,12 +82,12 @@ export interface TimelineProps<T extends TimelineItem> {
  * @example
  * ```tsx
  * <Timeline
- *   items={updates}
+ *   items={[{ id: "1", date: new Date(), message: "Investigating" }]}
  *   renderItem={(update) => (
  *     <div className="p-4 rounded-lg border">
  *       <p>{update.message}</p>
  *       <span className="text-xs text-muted-foreground">
- *         {format(new Date(update.date), "PPpp")}
+ *         {formatDateTime(update.date)}
  *       </span>
  *     </div>
  *   )}
@@ -123,7 +124,7 @@ export function Timeline<T extends TimelineItem>({
 
   const defaultDot = (index: number) => (
     <TimelineDot
-      className={index === 0 ? "bg-primary" : "bg-muted-foreground/30"}
+      className={index === 0 ? "bg-primary" : "bg-border-strong"}
     />
   );
 
@@ -131,9 +132,9 @@ export function Timeline<T extends TimelineItem>({
     <div className={`${containerClass} ${className}`.trim()}>
       {showTimeline ? (
         <div className="relative">
-          {/* The rail. `-translate-x-1/2` centres its 2px width ON the rail
+          {/* The rail. `-translate-x-1/2` centers its 2px width ON the rail
               axis; anchoring the left EDGE at `left-4` (as this once did) put
-              the rail's centre at 16.25px while every dot centres at 16px, so
+              the rail's center at 16.25px while every dot centers at 16px, so
               each dot sat a hair off the line it hangs from. */}
           <div
             className={`absolute top-2 bottom-2 w-0.5 -translate-x-1/2 bg-border ${TIMELINE_RAIL_LEFT}`}
@@ -204,8 +205,11 @@ export interface StatusUpdateTimelineProps<
 > {
   /** Array of status updates to display */
   updates: T[];
-  /** Render function for status badge. Receives the exact status type from T. */
-  renderStatusBadge?: (status: TStatus) => React.ReactNode;
+  /**
+   * Renders a status as a badge with a WORD. Required: the timeline only knows
+   * the stored value ("in_progress"), which must never reach the screen.
+   */
+  renderStatusBadge: (status: TStatus) => React.ReactNode;
   /**
    * Optional per-item metadata rendered in the header row (e.g. a visibility
    * lock/eye badge for internal or logged-in-only updates). Kept generic so
@@ -222,13 +226,13 @@ export interface StatusUpdateTimelineProps<
    * Optional per-item rail dot.
    *
    * The owning plugin decides WHICH dimension gets the hue - see the "at most
-   * one coloured dimension per row" rule in `status-tone.ts`. A domain with
-   * both an urgency and a lifecycle (incidents) colours the URGENCY here;
-   * a domain with only a lifecycle (maintenance) colours that. Build the dot
-   * with {@link TimelineDot} so it stays centred on the rail.
+   * one colored dimension per row" rule on `StatusBadge`. A domain with
+   * both an urgency and a lifecycle (incidents) colors the URGENCY here;
+   * a domain with only a lifecycle (maintenance) colors that. Build the dot
+   * with {@link TimelineDot} so it stays centered on the rail.
    *
    * `statusInEffect` is the status the record was IN when this update was
-   * posted, which is what a lifecycle-coloured dot wants: an update that
+   * posted, which is what a lifecycle-colored dot wants: an update that
    * changed nothing inherits the last status set before it rather than
    * dropping to a barely-visible neutral. The timeline computes it over its
    * own sort order (see {@link resolveEffectiveStatuses}) because a caller
@@ -279,12 +283,6 @@ export function StatusUpdateTimeline<
   showTimeline = true,
   className = "",
 }: StatusUpdateTimelineProps<TStatus, T>): React.ReactElement {
-  const defaultRenderStatusBadge = (status: TStatus) => (
-    <Badge variant="secondary">{status}</Badge>
-  );
-
-  const renderBadge = renderStatusBadge ?? defaultRenderStatusBadge;
-
   // Map updates to timeline items (StatusUpdate uses createdAt, TimelineItem uses date)
   const timelineItems = updates.map((update) => ({
     ...update,
@@ -324,7 +322,7 @@ export function StatusUpdateTimeline<
         <StatusUpdateTimelineItem
           update={update}
           showTimeline={showTimeline}
-          renderBadge={renderBadge}
+          renderBadge={renderStatusBadge}
           renderMeta={renderMeta}
           renderActions={renderActions}
           {...(resolveMention ? { resolveMention } : {})}
@@ -370,11 +368,13 @@ function StatusUpdateTimelineItem<
     <div
       className={
         showTimeline
-          ? "p-4 rounded-lg border border-border bg-muted/20"
-          : "p-3 bg-muted/20 rounded-lg border text-sm"
+          ? "p-4 rounded-lg border border-border bg-card"
+          : "p-3 bg-card rounded-lg border border-border text-sm"
       }
     >
-      <div className="flex items-start justify-between gap-2 mb-2">
+      {/* Below `sm` the badge and actions sit ABOVE a full-width message, so the
+          message is never squeezed to a word per line next to them. */}
+      <div className="mb-2 flex flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-start sm:justify-between">
         {/* BLOCK markdown, so headings, lists, and separate paragraphs in an
             operator's update render as authored. The inline <Markdown> was used
             here and maps every paragraph to a <span> with no heading/list
@@ -390,7 +390,7 @@ function StatusUpdateTimelineItem<
         >
           {update.message}
         </MarkdownBlock>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {renderMeta?.(update)}
           {update.statusChange && renderBadge(update.statusChange as TStatus)}
           {renderActions?.(update)}
@@ -399,10 +399,7 @@ function StatusUpdateTimelineItem<
       <div className="flex items-center gap-1 text-xs text-muted-foreground">
         <Calendar className="h-3 w-3" />
         <span>
-          {format(
-            new Date(update.date),
-            showTimeline ? "MMM d, yyyy 'at' HH:mm" : "MMM d, HH:mm",
-          )}
+          {formatDateTime(update.date)}
         </span>
         {update.createdByName && (
           <>
@@ -420,7 +417,7 @@ function StatusUpdateTimelineItem<
                 type="button"
                 onClick={() => setHistoryOpen((o) => !o)}
                 aria-expanded={historyOpen}
-                className="inline-flex items-center gap-0.5 italic underline decoration-dotted underline-offset-2 hover:text-foreground"
+                className={`inline-flex items-center gap-0.5 rounded-sm italic underline decoration-dotted underline-offset-2 hover:text-foreground ${focusRing} ${touchTarget}`}
               >
                 {historyOpen ? (
                   <ChevronDown className="h-3 w-3" />
@@ -439,7 +436,7 @@ function StatusUpdateTimelineItem<
       </div>
 
       {hasHistory && historyOpen && (
-        <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+        <div className="mt-3 space-y-2 border-t border-border pt-3">
           <p className="text-xs font-medium text-muted-foreground">
             Edit history
           </p>
@@ -448,14 +445,11 @@ function StatusUpdateTimelineItem<
           {history.toReversed().map((snapshot, index) => (
             <div
               key={index}
-              className="rounded-md border border-border/60 bg-background/40 p-2 text-xs"
+              className="rounded-md border border-border bg-surface-inset p-2 text-xs"
             >
               <div className="mb-1 flex flex-wrap items-center gap-1.5 text-muted-foreground">
                 <span>
-                  {format(
-                    new Date(snapshot.editedAt),
-                    "MMM d, yyyy 'at' HH:mm",
-                  )}
+                  {formatDateTime(snapshot.editedAt)}
                 </span>
                 {snapshot.statusChange && (
                   <>
@@ -466,9 +460,7 @@ function StatusUpdateTimelineItem<
                 {snapshot.visibility && (
                   <>
                     <span>•</span>
-                    <span className="capitalize">
-                      {snapshot.visibility.replace("_", " ")}
-                    </span>
+                    <span>{visibilityLabel({ visibility: snapshot.visibility })}</span>
                   </>
                 )}
               </div>

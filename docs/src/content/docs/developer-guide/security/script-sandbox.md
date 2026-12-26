@@ -1,15 +1,16 @@
 ---
 title: "Script sandbox"
-description: "The layered OS-level sandbox around the shared script runners: per-layer configuration, capability detection, graceful degradation, and the cross-platform enforcement matrix."
+description: "The operating system sandbox around script runners: configuration of each layer, detection, degradation, and what is enforced on which platform."
 ---
 
 Script and shell health checks, and the `run_shell` / `run_script`
-automation actions, all execute through two shared runners in
-`@checkstack/backend-api`. Those runners wrap every user-authored script in a
+automation actions, all execute through two shared runners from
+`@checkstack/backend-api/sandbox`. Those runners wrap every user-authored script in a
 layered, secure-by-default OS-level sandbox: resource caps, filesystem
 confinement, network egress control, and privilege dropping. Each layer is
-capability-detected per host and degrades to a portable subset (never
-hard-breaks) when a host lacks the primitive. This page is the reference for the
+detected per host. By default a script is refused when a layer cannot be
+enforced; an administrator can switch the policy to `degrade`, which runs it
+with the layers the host has. This page is the reference for the
 model, the policy schema, and what each layer maps to on a given host.
 
 ## Global-only policy
@@ -33,22 +34,26 @@ plugin (its `ConfigService` row in the shared `plugin_configs` table). That
 plugin registers the single process-wide policy provider that every script
 runner on a core pod resolves through, so the two script plugins
 (`integration-script-backend`, `healthcheck-script-backend`) read the identical
-value. Earlier each script plugin registered its own provider reading a
-different plugin-scoped row, making the process-global provider last-writer-wins;
-that is fixed - there is now exactly one writer and one provider.
+value. There is exactly one writer and one provider.
 
 ### Admin settings UI
 
-An administrator edits the global policy at **Settings -> Script Sandbox**
-(`/script-packages/sandbox`). The page exposes every layer: `enabled`,
-`onUnavailable` (degrade / fail), network mode (deny / allowlist / unrestricted)
-with the allow list and the link-local/metadata block, filesystem mode,
-privilege mode, and the resource caps.
+An administrator edits the global policy at **Settings > Platform > Script packages > Script safety**
+(`/settings/script-packages/sandbox`). The page exposes every layer, in plain words:
+
+| Field on the page | Policy key | Choices |
+| --- | --- | --- |
+| Protect the server from scripts | `enabled` | On, Off |
+| If a protection is not available | `onUnavailable` | Do not run the script (`fail`), Run the script anyway (`degrade`) |
+| Network access | `network.mode` | Only the addresses you list (`allowlist`), No addresses (`deny`), All addresses (`unrestricted`) |
+| Files a script can see | `filesystem.mode` | Its own temporary folder and the installed packages (`scratch-plus-ro`), Its own temporary folder (`scratch-only`), All files on the server (`off`) |
+| Run as | `privilege.mode` | A user with fewer rights (`drop-to-uid`), The same user as Checkstack (`inherit`) |
+| Limits | `resources` | Empty means no limit |
 
 Both the read and the write are gated by a DEDICATED admin permission,
-`script-sandbox.manage` (a distinct `script-sandbox` resource, registered with
+`script-packages.script-sandbox.manage` (a distinct `script-sandbox` resource, registered with
 the `script-packages` plugin's access rules) - separate from
-`script-packages.manage` and from `automationAccess.manage`. The policy reveals
+`script-packages.script-packages.manage` and from `automation.automation.manage`. The policy reveals
 the cluster's exact egress / filesystem / privilege posture, so viewing it is
 admin-only too. The endpoints are oRPC procedures on the script-packages
 contract:
@@ -56,10 +61,10 @@ contract:
 ```ts
 import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 
-// READ (requires script-sandbox.manage)
+// READ (requires script-packages.script-sandbox.manage)
 const policy = await client.forPlugin(ScriptPackagesApi).getSandboxPolicy();
 
-// WRITE (requires script-sandbox.manage); input is a partial merged over the
+// WRITE (requires script-packages.script-sandbox.manage); input is a partial merged over the
 // safe default, returns the fully-resolved stored policy.
 await client.forPlugin(ScriptPackagesApi).setSandboxPolicy({
   network: { mode: "allowlist", allow: ["203.0.113.0/24"], denyLinkLocalAndMetadata: true },
@@ -67,10 +72,9 @@ await client.forPlugin(ScriptPackagesApi).setSandboxPolicy({
 ```
 
 > [!IMPORTANT]
-> Removing the per-action override is a security fix. Previously an action
-> author with `automationAccess.manage` could ship `sandbox: { enabled: false }`
-> on their own action and run effectively unsandboxed. Policy is now
-> global-only and cannot be weakened per item.
+> The policy is global-only and cannot be weakened per item: an action or
+> script cannot carry its own sandbox override, so an automation author cannot
+> run code unsandboxed.
 
 ## Fail closed
 
@@ -88,11 +92,11 @@ The policy is a single zod schema. Every layer is optional and defaulted, so a
 partial global override only touches the fields it sets:
 
 ```ts
-import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/backend-api";
+import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/common";
 
 const policy: SandboxPolicyInput = {
   enabled: true,
-  onUnavailable: "degrade", // or "fail" to refuse when a layer is unenforceable
+  onUnavailable: "fail", // the default: refuse when a layer is unenforceable ("degrade" runs the portable subset)
   resources: {
     cpuSeconds: 60,
     memoryBytes: 512 * 1024 * 1024,
@@ -159,8 +163,11 @@ What this profile does:
   netns-capable host. Ordinary outbound `fetch` does NOT work until an operator
   allowlists the destinations a script may reach (globally, in the durable
   default); a non-empty allow list then needs the plumbed+filtered path (macvlan
-  or rootless slirp4netns). The always-on metadata/link-local block additionally
-  closes SSRF-to-metadata exfil (a routeless namespace blocks it inherently).
+  or rootless slirp4netns). The metadata/link-local block
+  (`denyLinkLocalAndMetadata`, a toggle that is on by default) additionally
+  closes SSRF-to-metadata exfil wherever egress is plumbed (macvlan or
+  slirp4netns); a routeless namespace blocks it inherently, and on a host with
+  no network layer it cannot be enforced.
 - `filesystem: scratch-plus-ro` makes temp-file writes land in the per-run
   scratch dir and keeps managed-package imports resolving via a read-only
   `node_modules` bind. Reads of arbitrary host paths break (on a wrapper host).
@@ -218,13 +225,13 @@ the fail-closed default still runs) and the container cgroup `pids` controller
 > runtimes (Bun, Node, the JVM) reserve tens of GiB of virtual space at startup,
 > so an `--as` equal to the intended RSS makes the interpreter abort immediately.
 > Memory is instead enforced by (1) the ESM JS-heap cap
-> `NODE_OPTIONS=--max-old-space-size` (a real heap limit the runtime honours) and
+> `NODE_OPTIONS=--max-old-space-size` (a real heap limit the runtime honors) and
 > (2) the container CGROUP limit (Docker `--memory` / a Kubernetes
 > `resources.limits.memory`), which the deployment supplies.
 
 > [!WARNING]
 > Shell scripts have NO per-run memory enforcement. The
-> `NODE_OPTIONS=--max-old-space-size` heap cap is honoured only by the ESM/Node
+> `NODE_OPTIONS=--max-old-space-size` heap cap is honored only by the ESM/Node
 > interpreter; `sh -c` ignores it. So the `memoryBytes` policy value is NOT a
 > per-run guarantee for shell scripts - their only memory ceiling is the
 > container cgroup limit. The runner does NOT pretend otherwise: it surfaces a
@@ -266,7 +273,7 @@ raw sockets, and DNS uniformly.
   `fe80::/10`, and `fc00::/7`, so a script cannot reach `169.254.169.254`.
 
 On the **macvlan** path the interface comes up unaddressed and has no route, so
-`allowlist` and the always-on metadata block only engage when egress can be
+`allowlist` and the metadata block (on by default) only engage when egress can be
 plumbed AND addressed: `nsjail` running as root, a usable host interface, plus
 the static address triple from `CHECKSTACK_SANDBOX_MACVLAN_IP`,
 `CHECKSTACK_SANDBOX_MACVLAN_NM`, and `CHECKSTACK_SANDBOX_MACVLAN_GW`. Deriving a
@@ -280,6 +287,17 @@ the default-drop egress ruleset is installed inside the namespace BEFORE the
 `tap0` device comes up, and the real command only runs once both are ready. So
 there is no window in which traffic flows past an un-loaded filter; if
 `slirp4netns` or `nft` fails, the run fails closed (no unfiltered egress).
+
+The launcher, not `bwrap`, creates the user + network namespace
+(`unshare --user --map-root-user --net`). Loading nftables needs
+CAP_NET_ADMIN in the user namespace that owns the network namespace, and the
+process `bwrap` runs sits in a nested user namespace without it, so `nft` would
+fail there. As that namespace's mapped root the launcher loads the filter, then
+execs `bwrap --share-net`, which drops every capability and maps the script back
+to the supervisor's uid. The script therefore cannot flush or rewrite the
+filter. The host needs `unshare` (util-linux), `nft`, `slirp4netns` and
+`/dev/net/tun` (in a container: `--device /dev/net/tun`); without any of them the
+rootless path is not offered.
 
 When NEITHER path is available (no root + no `slirp4netns`/userns, or no
 wrapper, or non-Linux), engaging a routeless namespace would blackhole all
@@ -304,7 +322,7 @@ host-root.
 > versions it is a silent no-op (the privilege drop is delivered by inheritance
 > from the non-root supervisor, or by the wrapper's `--uid` on a root
 > supervisor), AND passing it is a forward-compat hazard: a future Bun that
-> honoured it would spawn the namespace WRAPPER itself as the dropped id and
+> honored it would spawn the namespace WRAPPER itself as the dropped id and
 > break unprivileged-userns creation. The `EffectiveSandbox` report's `uid`
 > field is observability-only.
 
@@ -324,9 +342,9 @@ host-root.
 
 Capabilities are detected once per process (no per-run probe) and may
 legitimately differ between a Linux pod and a macOS satellite. Each unavailable
-layer follows the policy's `onUnavailable`: `degrade` (the default) falls back
-to the portable subset and records a downgrade; `fail` refuses to run the script
-before any child is spawned.
+layer follows the policy's `onUnavailable`: `fail` (the default) refuses to
+run the script before any child is spawned; `degrade` (an explicit opt-out)
+falls back to the portable subset and records a downgrade.
 
 ### Live user-namespace probe
 
@@ -370,8 +388,8 @@ legitimate ceiling does not refuse the run or masquerade as a degradation.
 | Network | full: `deny`; `allowlist` + metadata block via macvlan uplink (addressed) | full: `deny`; `allowlist` + metadata block via slirp4netns (fail-closed nft) | `deny` if a netns wrapper is present, else host net; `allowlist`/metadata block degrade to host net (or `fail`) | degrade to host net (or `fail`) |
 | Privilege | non-root supervisor: inherited (or wrapper `--uid` on a root supervisor) | non-root supervisor: inherited (the shipped model) | inherited from a non-root supervisor; root supervisor + no wrapper = NOT enforced (surfaced) | inherited from a non-root supervisor (the dev/macOS case) |
 
-The `allowlist` egress filter and the always-on metadata/link-local block are
-genuinely enforced on BOTH the privileged-macvlan and the rootless-slirp4netns
+The `allowlist` egress filter and the metadata/link-local block (on by default)
+are genuinely enforced on BOTH the privileged-macvlan and the rootless-slirp4netns
 columns. They degrade-and-surface (host net, reported per run) only where
 neither path exists: user namespaces disabled, no wrapper, or a non-Linux host.
 
@@ -380,13 +398,19 @@ neither path exists: user namespaces disabled, no wrapper, or a non-Linux host.
 The filesystem and network namespace layers need a wrapper. Install
 [`bubblewrap`](https://github.com/containers/bubblewrap) (`bwrap`) for
 filesystem confinement and `deny`. For `allowlist` egress filtering and the
-always-on metadata block there are two routes:
+metadata block there are two routes:
 
-- **Rootless (recommended for unprivileged hosts):** install `bwrap` plus
-  [`slirp4netns`](https://github.com/rootless-containers/slirp4netns) and the
-  `nft` (nftables) CLI, and ensure unprivileged user namespaces are enabled
-  (`sysctl kernel.unprivileged_userns_clone=1` / `user.max_user_namespaces > 0`).
-  No root and no host network configuration is required.
+- **Rootless (recommended for unprivileged hosts):** the host (or image) needs
+  `bwrap`, `unshare` (util-linux),
+  [`slirp4netns`](https://github.com/rootless-containers/slirp4netns), the
+  `nft` (nftables) CLI and `/dev/net/tun`, and unprivileged user namespaces
+  must be creatable (`sysctl kernel.unprivileged_userns_clone=1` /
+  `user.max_user_namespaces > 0`; in a container, the bundled seccomp profile
+  and `systempaths=unconfined` or `procMount: Unmasked`, see
+  [Container images](#container-images)). No root and no host network
+  configuration is required. The path is offered only when all of these are
+  present: the live `unshare --user --net` probe must succeed and `bwrap`,
+  `slirp4netns` and `nft` must be on `PATH`.
 - **Privileged:** install [`nsjail`](https://github.com/google/nsjail), run the
   platform as root (CAP_NET_ADMIN), and set the macvlan address triple
   (`CHECKSTACK_SANDBOX_MACVLAN_IP` / `_NM` / `_GW`).
@@ -415,8 +439,8 @@ supported ways to develop:
 Run the runtime inside the Linux sandbox container. On macOS / Windows this uses
 Docker Desktop's Linux VM, so the sandbox enforces exactly as it does in
 production. The shipped [`docker-compose.yml`](https://github.com/enyineer/checkstack/blob/main/docker-compose.yml)
-already sets the two required runtime relaxations (the bundled seccomp profile +
-`systempaths=unconfined` for the `/proc` unmask):
+already sets the required runtime relaxations (the bundled seccomp profile,
+`systempaths=unconfined` for the `/proc` unmask and `apparmor=unconfined`):
 
 ```bash
 docker compose up
@@ -425,12 +449,13 @@ docker compose up
 To iterate on locally-built code with parity, build the image and run it with
 the same `security_opt` block from the compose file. For Kubernetes, use the
 example in [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/checkstack/blob/main/deploy/k8s/checkstack-sandbox.yaml)
-(Localhost seccomp profile + `procMount: Unmasked` + non-root).
+(Localhost seccomp profile + `procMount: Unmasked` + `appArmorProfile:
+Unconfined` + non-root).
 
 ### Option 2: Native dev with the degrade policy (fast iteration)
 
 For a fast native `bun dev` loop on macOS / Windows, set the global Script
-Sandbox policy to `degrade` in **Admin -> Settings -> Script Sandbox** (or via
+Sandbox policy to `degrade` in **Settings > Platform > Script packages > Script safety** (or via
 the `setSandboxPolicy` RPC). Scripts then run with the portable subset
 (wall-clock timeout + output truncation, NO OS isolation). This is fine for your
 own development scripts but is NOT a security boundary, so leave the production
@@ -465,7 +490,7 @@ secure FAIL-CLOSED default works out of the box. Each runtime image:
   `CHECKSTACK_SANDBOX_GID` are NOT set: a root-mapped `--uid` drop to a different
   id is neither possible rootless nor needed.
 
-#### Required runtime relaxations (both)
+#### Required runtime relaxations
 
 The container RUNTIME must permit unprivileged user namespaces AND let the
 sandbox remount `/proc` inside the nested namespace. The default Docker/k8s
@@ -473,20 +498,23 @@ seccomp profile gates the `clone(CLONE_NEWUSER)`/`unshare`/`mount`/`pivot_root`
 syscalls behind CAP_SYS_ADMIN (which a non-root supervisor does not hold), and
 masks paths under `/proc`. Under the unmodified runtime rootless `bwrap` fails
 at spawn (`bwrap: Can't mount proc on /newroot/proc`) and the fail-closed
-default would refuse. You need BOTH a seccomp relaxation AND a `/proc` unmask.
-Two supported routes, in order of preference:
+default would refuse. You need a seccomp relaxation AND a `/proc` unmask, and on a
+host with AppArmor also `apparmor=unconfined`. Two supported routes, in order of
+preference:
 
 ```bash
 # Recommended: the bundled TUNED profile (tighter than unconfined) + proc unmask.
 docker run \
   --security-opt seccomp=deploy/seccomp/checkstack-userns.json \
   --security-opt systempaths=unconfined \
+  --security-opt apparmor=unconfined \
   ghcr.io/enyineer/checkstack:latest
 
 # Fallback if you cannot mount the profile file:
 docker run \
   --security-opt seccomp=unconfined \
   --security-opt systempaths=unconfined \
+  --security-opt apparmor=unconfined \
   ghcr.io/enyineer/checkstack:latest
 ```
 
@@ -516,14 +544,24 @@ own `/proc`; the sandboxed script runs in a fresh PID + mount namespace as
 non-root and never sees the host `/proc` (verified: a script cannot read the
 supervisor's environment via `/proc/<pid>/environ`).
 
-The shipped `docker-compose.yml` sets both relaxations
-(`seccomp=deploy/seccomp/checkstack-userns.json` and `systempaths=unconfined`),
+`apparmor=unconfined` is required on a host with AppArmor (Ubuntu, Debian) and
+changes nothing elsewhere. Docker's and containerd's default AppArmor profile
+denies every mount, also the ones inside the sandbox's own namespace (`bwrap:
+Failed to make / slave: Permission denied`). The container stays non-root and
+keeps the seccomp profile. If you load an AppArmor profile of your own that
+permits these mounts, name it instead. On Ubuntu 23.10 and later the host also blocks unprivileged user namespaces: allow them with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (put it in `/etc/sysctl.d/` to keep it after a restart).
+
+When Checkstack starts, it builds the sandbox once to see whether it works. If it
+does not, the log says why, in `bwrap`'s own words.
+
+The shipped `docker-compose.yml` sets all three relaxations
+(`seccomp=deploy/seccomp/checkstack-userns.json`, `systempaths=unconfined` and
+`apparmor=unconfined`),
 and [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/checkstack/blob/main/deploy/k8s/checkstack-sandbox.yaml)
-is a ready Deployment with the `Localhost` seccomp profile and `procMount:
-Unmasked` securityContext, plus a memory limit (shell scripts have no per-run
+is a ready Deployment with the `Localhost` seccomp profile, `procMount:
+Unmasked` and `appArmorProfile: Unconfined`, plus a memory limit (shell scripts have no per-run
 memory cap) and `runAsNonRoot`/`runAsUser: 65532`. An operator using the shipped
-images plus these manifests gets the secure sandbox working without setting
-anything to `unconfined` or hand-tuning.
+images plus these manifests gets the secure sandbox working without hand-tuning.
 
 > [!IMPORTANT]
 > If your platform can relax NEITHER seccomp nor `/proc`, switch the global
@@ -543,8 +581,9 @@ profile + `systempaths=unconfined`:
 - An aggressive fork bomb through both runners (shell `:(){ :|:& };:` and an ESM
   spawn loop) is CAPPED by the per-run RLIMIT_NPROC inside the bwrap user
   namespace and the supervisor stays alive and able to fork. This is pinned by
-  the `forkbomb.it.test.ts` integration test (gated behind `CHECKSTACK_IT=1`,
-  auto-skipped where the host lacks the primitives).
+  the `forkbomb.it.test.ts` integration test (gated behind `CHECKSTACK_IT=1`
+  and `CHECKSTACK_IT_SANDBOX=1`; the CI integration job installs the
+  primitives and runs it, and a host without them fails the suite).
 - The seccomp profile is validated against a real syscall trace: no needed
   syscall is denied, and a dangerous syscall (`delete_module`) is blocked.
 - The live user-namespace probe reports `false` under the default Docker seccomp
@@ -581,7 +620,7 @@ satellite WebSocket channel:
   durable backstop: a satellite that missed a change push picks up the current
   policy on its next (re)connect.
 - **On change.** When an admin saves a new policy, the core emits a cluster-wide
-  `script-sandbox.policy-changed` hook; every core pod's broadcast subscriber
+  `script-packages.sandbox-policy.changed` hook; every core pod's broadcast subscriber
   pushes a `sandbox_policy` message to its own connected satellites, which
   replace their cached policy immediately.
 
@@ -604,10 +643,10 @@ satellite's sandbox.
 ### Deploying a satellite (sandbox flags)
 
 A satellite executes the same script checks as the core, so its container needs
-the SAME two runtime relaxations described under
-[Required runtime relaxations](#required-runtime-relaxations-both): a seccomp
+the SAME runtime relaxations described under
+[Required runtime relaxations](#required-runtime-relaxations): a seccomp
 profile that permits the unprivileged user-namespace + `bwrap` syscalls, and
-`systempaths=unconfined`. Without them the fail-closed sandbox refuses every
+`systempaths=unconfined`, plus `apparmor=unconfined`. Without them the fail-closed sandbox refuses every
 script run - the satellite still starts and connects, but script-based health
 checks error instead of executing.
 
@@ -622,19 +661,20 @@ no core round-trip required:
 
 ```bash
 # Extract the profile once on the satellite host:
-docker run --rm ghcr.io/enyineer/checkstack-satellite:latest \
+docker run --rm ghcr.io/enyineer/checkstack-satellite:<version> \
   print-seccomp > checkstack-userns.json
 
-# Then start the satellite with both relaxations:
+# Then start the satellite with the same relaxations:
 docker run -d \
   --name checkstack-satellite \
   --restart unless-stopped \
   --security-opt seccomp=checkstack-userns.json \
   --security-opt systempaths=unconfined \
+  --security-opt apparmor=unconfined \
   -e CHECKSTACK_CORE_URL=https://checkstack.example.com \
   -e CHECKSTACK_SATELLITE_CLIENT_ID=<client-id> \
   -e CHECKSTACK_SATELLITE_TOKEN=<token> \
-  ghcr.io/enyineer/checkstack-satellite:latest
+  ghcr.io/enyineer/checkstack-satellite:<version>
 ```
 
 A ready-to-edit [`docker-compose-satellite.yml`](https://github.com/enyineer/checkstack/blob/main/docker-compose-satellite.yml)
@@ -644,3 +684,27 @@ walks an operator through it. If the host can mount no profile file at all, the
 fallback is `--security-opt seccomp=unconfined` (still non-root and
 namespace-confined); if it can relax neither seccomp nor `/proc`, set the global
 sandbox policy to `degrade` in the core admin settings.
+
+## Browser checks and other long-lived sandboxed programs
+
+`runSandboxedProcess` (`@checkstack/backend-api/sandbox`) runs one long-lived program inside the same sandbox with its OWN policy instead of the global script policy. The browser check uses it to run Playwright and Chromium: the network is open except the check's blocked ranges, the run is always fail-closed, and the program streams a line protocol on stdout.
+
+```ts
+const result = await runSandboxedProcess({
+  policy: {
+    onUnavailable: "fail",
+    filesystem: { mode: "scratch-only" },
+    network: {
+      mode: "unrestricted",
+      denyLinkLocalAndMetadata: true,
+      denyCidrs: ["10.9.0.0/16"], // always dropped, redirects and WebSockets included
+    },
+  },
+  readOnlyPaths: ["/opt/tool"],
+  stage: async ({ scratchDir }) => ({ cmd: [process.execPath, `${scratchDir}/job.js`] }),
+  timeoutMs: 30_000,
+  onStdoutLine: (line) => console.log(line),
+});
+```
+
+`network.denyCidrs` is an extra deny list, dropped before any accept, under `unrestricted` and `allowlist`. Every entry is validated as an address or CIDR before it reaches the nftables ruleset text. The child leads its own process group, and a timeout or abort kills the whole group. See [Run browser checks](/checkstack/user-guide/guides/run-browser-checks/).

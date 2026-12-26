@@ -231,8 +231,12 @@ export function applyStreamEvent({
       break;
     }
     case "error": {
-      const prefix = parts.length > 0 ? "\n\n" : "";
-      parts = appendText(parts, `${prefix}Error: ${event.message}`);
+      // The hook holds the message; the chat shows it once, under the question.
+      streaming = false;
+      break;
+    }
+    case "server-restarting": {
+      // Keep what was streamed; the hook surfaces a "resume" prompt.
       streaming = false;
       break;
     }
@@ -249,6 +253,26 @@ export function applyStreamEvent({
     return messages;
   }
   return [...messages.slice(0, -1), { ...last, parts, streaming, stepCount }];
+}
+
+/** Whether a message has anything to show (a turn that failed at once has not). */
+export function hasContent({ message }: { message: ChatMessage }): boolean {
+  if (message.role === "user" || message.streaming) return true;
+  return message.parts.some((part) => part.kind !== "text" || part.text.trim() !== "");
+}
+
+/**
+ * Whether the failed turn may be sent again. Not once it changed something: the
+ * same question would make the same change a second time.
+ */
+export function canRetryTurn({ messages }: { messages: ReadonlyArray<ChatMessage> }): boolean {
+  const last = messages.at(-1);
+  return last?.role !== "assistant" || last.parts.every((part) => part.kind !== "applied");
+}
+
+/** Take away the failed answer, so "Try again" answers the same question. */
+export function dropFailedAnswer({ messages }: { messages: ChatMessage[] }): ChatMessage[] {
+  return messages.at(-1)?.role === "assistant" ? messages.slice(0, -1) : messages;
 }
 
 /** Mark the last assistant message as finished (stream ended). */

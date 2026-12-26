@@ -1,6 +1,6 @@
 ---
 title: Capability catalog tools
-description: Per-plugin read-only AI tools that let the chat assistant discover the available health-check and automation kinds and pull one kind's full config schema on demand.
+description: Read-only AI tools that list the health-check and automation kinds of an instance and load the full config schema of one kind on demand.
 ---
 
 The chat assistant needs to know which strategies, collectors, triggers, actions, and artifact types exist before it can help you configure one. Per-plugin read-only tools surface that information from the platform's own registry-introspection RPCs, the same source the editor UI pickers read. The design is two-level: a broad, compact catalog plus a precise, full schema pulled on demand, so the model keeps a small context while still getting accurate field shapes when it matters.
@@ -33,10 +33,10 @@ Each `listCapabilities` tool returns a compact `configSummary` per entry only wh
 
 Each tool is gated directly by its context's read rule at the resolver, so it is only surfaced to a principal who can read that context:
 
-- `healthcheck.listCapabilities` and `healthcheck.getCapabilitySchema` require `healthcheck.healthcheck.configuration.read`.
+- `healthcheck.listCapabilities` and `healthcheck.getCapabilitySchema` require `healthcheck.healthcheck.read`.
 - `automation.listCapabilities` and `automation.getCapabilitySchema` require `automation.automation.read`.
 
-Because the tools are split per plugin, each one lives entirely inside a single context. There is no cross-context read to guard against and no in-`execute` `assertContextAllowed` step: the per-tool resolver gate decides what is offered. The catalog read in `execute` runs through the per-call user-scoped `rpcClient`, so it re-enters the router as the originating user and the same rule is re-enforced handler-side - the tool can never read a catalog as anyone but the human who asked.
+Because the tools are split per plugin, each one lives entirely inside a single context. There is no cross-context read to guard against: the per-tool resolver gate decides what is offered. The catalog read in `execute` runs through the per-call user-scoped `rpcClient`, so it re-enters the router as the originating user and the same rule is re-enforced handler-side - the tool can never read a catalog as anyone but the human who asked.
 
 ## Output shapes
 
@@ -76,6 +76,6 @@ The output shapes are unchanged from the previous single-tool design. Each outpu
 
 ## Assertion vocabulary for collectors
 
-A health-check collector's assertions (`field`/`operator`) are typed as free-form strings in the config schema, and `validateConfiguration` does not check them, so a model that guesses (`field: "status", operator: "eq"`) would produce a config that saves but renders as empty dropdowns in the editor. To prevent that, `healthcheck.getCapabilitySchema` returns, for collectors only, the collector's `resultSchema` (whose top-level fields are the assertable fields, e.g. `statusCode`) and `assertionOperators` (the valid operators per JSON type, e.g. `equals`, `greaterThanOrEqual`). These come from the SAME canonical operator enums the runtime evaluator and the editor's AssertionBuilder use (`@checkstack/backend-api`).
+A health-check collector's assertions (`field`/`operator`) are typed as free-form strings in the config schema, and `validateConfiguration` does not check them, so a model that guesses (`field: "status", operator: "eq"`) would produce a config that saves but renders as empty dropdowns in the editor. To prevent that, `healthcheck.getCapabilitySchema` returns, for collectors only, the collector's `resultSchema` (whose top-level fields are the assertable fields, e.g. `statusCode`) and `assertionOperators` (the valid operators per JSON type, e.g. `equals`, `greaterThanOrEqual`). These come from the SAME canonical operator enums the runtime evaluator and the editor's rule editor use (`@checkstack/backend-api`).
 
 The `healthcheck.propose` and `healthcheck.update` tools ALSO validate every assertion at propose time against the collector's result schema and that operator vocabulary (`validateCollectorAssertions`), rejecting a bad `field`/`operator` with a precise, self-correcting error that lists the valid options - so the model fixes it before a human ever sees the card.

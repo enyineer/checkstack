@@ -1,0 +1,27 @@
+{
+  "package": "@checkstack/storage-s3-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "DEFAULT_PART_BYTES": "const",
+      "S3Config": "type",
+      "S3Error": "class",
+      "S3_ADAPTER_ID": "const",
+      "createS3Backend": "function",
+      "createS3Client": "function",
+      "default": "const",
+      "normalizePrefix": "function",
+      "objectKey": "function",
+      "pluginMetadata": "const",
+      "s3ConfigSchema": "const",
+      "s3StorageAdapter": "const",
+      "signRequest": "function",
+      "uriEncode": "function"
+    },
+    "./testing": {
+      "FakeS3": "interface",
+      "startFakeS3": "function"
+    }
+  },
+  "patterns": []
+}

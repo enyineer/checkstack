@@ -11,8 +11,8 @@
  * must still be able to save unrelated changes (or unlink it) without being
  * dead-locked by that link (see the contract in telemetry-common/system-links.ts).
  *
- * ONE user-scoped `getSystems` MEMBERSHIP pass, never per-id probes: `getSystems`
- * is RLAC'd `listKey: "systems"` on `system.read`, so it returns EXACTLY the
+ * ONE user-scoped `listSystems` MEMBERSHIP pass, never per-id probes: `listSystems`
+ * is RLAC'd `listFilter: "systems"` on `system.read`, so it returns EXACTLY the
  * caller's readable systems; every added id must be a member. Same injected-
  * authorizer convention as the satellite-binding gate; the user-scoped client
  * plumbing is the canonical `@checkstack/backend-api` helper.
@@ -38,7 +38,7 @@ export type SystemLinksReadableAuthorizer = (args: {
 
 /**
  * Production {@link SystemLinksReadableAuthorizer}: skips the catalog round-trip
- * when nothing new is being linked; otherwise runs ONE user-scoped `getSystems`
+ * when nothing new is being linked; otherwise runs ONE user-scoped `listSystems`
  * membership pass and throws FORBIDDEN if any added id is not in the caller's
  * readable set, so `setSystemLinks` never exposes a system the caller cannot see.
  */
@@ -54,8 +54,8 @@ export function createSystemLinksReadableAuthorizer({
       internalUrl,
       forwardHeaders: forwardableAuthHeadersFrom(requestHeaders),
     });
-    // ONE membership pass: getSystems returns exactly the caller's readable set.
-    const { systems } = await client.forPlugin(CatalogApi).getSystems();
+    // ONE membership pass: listSystems returns exactly the caller's readable set.
+    const { systems } = await client.forPlugin(CatalogApi).listSystems();
     const readable = new Set(systems.map((s) => s.id));
     if (addedSystemIds.some((id) => !readable.has(id))) {
       throw new ORPCError("FORBIDDEN", {

@@ -1,25 +1,23 @@
+import { testPluginMetadata, Versioned } from "@checkstack/common";
+import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, createServiceRef } from "@checkstack/backend-api";
+import { coreServices, createServiceRef } from "@checkstack/backend-api";
 // Deep import: the ServiceRegistry is a tiny, side-effect-free class. We use
 // the REAL one (not a stub) so this test proves the production resolution
 // path — `registry.get(ref, { pluginId })` — actually hands a registered
 // service to a provider action at execute time. Importing `@checkstack/backend`'s
 // index would connect to a DB at import; the deep path avoids that.
 import { ServiceRegistry } from "@checkstack/backend/src/services/service-registry";
-import { connectionStoreRef } from "@checkstack/integration-backend";
+import { connectionStoreRef } from "@checkstack/integration-backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
-import type { ActionDefinition, ArtifactTypeDefinition } from "../action-types";
+import type { ArtifactTypeDefinition } from "@checkstack/automation-backend-api";
 import { dispatchTrigger } from "./engine";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import { createRunSecretRegistry } from "./run-secret-registry";
 import { assembleDispatchGetService } from "./assemble-get-service";
-import {
-  CONNECTION_STORE_REF_ID,
-  SECRET_RESOLVER_REF_ID,
-} from "./secret-ref-ids";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 
 /**
@@ -45,7 +43,7 @@ const CONSUMER_PLUGIN_ID = "automation";
 /** Build the dispatch `getService` exactly as the plugin loader's `env`. */
 function makeRegistryBackedGetService(registry: ServiceRegistry) {
   return <T>(ref: { id: string; T: T; toString(): string }): Promise<T> =>
-    registry.get(ref, { pluginId: CONSUMER_PLUGIN_ID });
+    registry.get(ref, testPluginMetadata({ pluginId: CONSUMER_PLUGIN_ID }));
 }
 
 /** A provider-style fake connection store keyed by the real ref id. */
@@ -74,28 +72,32 @@ function automation(actions: unknown[]): LoadedAutomation {
  * (a) resolution succeeded and (b) the credential is masked in step output.
  */
 function makeProviderAction(opts?: { storeRefId?: string }): {
-  definition: ActionDefinition<{ connectionId: string }, { token: string }>;
+  definition: DefinedActionOf<{ connectionId: string }, { token: string }>;
   artifactType: ArtifactTypeDefinition<{ token: string }>;
   resolved: string[];
 } {
   const resolved: string[] = [];
-  const storeRefId = opts?.storeRefId ?? CONNECTION_STORE_REF_ID;
+  const storeRefId = opts?.storeRefId ?? connectionStoreRef.id;
   // Ref typed to the minimal shape the action uses; same id as the real
   // `connectionStoreRef` so the run-secret masking interceptor matches.
-  const storeRef = createServiceRef<FakeConnectionStore>(storeRefId);
+  const storeRef = createServiceRef<FakeConnectionStore>({
+    plugin: { pluginId: storeRefId.split(".")[0] },
+    id: storeRefId.split(".").slice(1).join("."),
+  });
+  const artifactType = defineArtifactType({
+    id: "issue",
+    label: "Issue (fake provider)",
+    schema: z.object({ token: z.string() }),
+  });
   return {
-    artifactType: {
-      id: "issue",
-      displayName: "Issue (fake provider)",
-      schema: z.object({ token: z.string() }),
-    },
-    definition: {
+    artifactType,
+    definition: defineAction({ category: "Test",
       id: "create_issue",
-      displayName: "Create Issue (fake provider)",
-      produces: "issue",
+      label: "Create Issue (fake provider)",
+      produces: artifactType,
       config: new Versioned({
         version: 1,
-        schema: z.object({ connectionId: z.string() }),
+        schema: z.object({ connectionId: z.string().max(200).describe("Connection") }),
       }),
       execute: async ({ config, getService }) => {
         const store = await getService(storeRef);
@@ -104,9 +106,9 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
         );
         const token = String(conn?.config.token ?? "");
         resolved.push(token);
-        return { success: true, artifact: { token } };
+        return { ok: true, artifact: { token } };
       },
-    },
+    }),
     resolved,
   };
 }
@@ -130,7 +132,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     const artifactTypes = createArtifactTypeRegistry();
     const provider = makeProviderAction();
     actions.register(
-      provider.definition as ActionDefinition<unknown, unknown>,
+      provider.definition,
       testPlugin,
     );
     artifactTypes.register(
@@ -180,7 +182,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     const artifactTypes = createArtifactTypeRegistry();
     const provider = makeProviderAction();
     actions.register(
-      provider.definition as ActionDefinition<unknown, unknown>,
+      provider.definition,
       testPlugin,
     );
     artifactTypes.register(
@@ -200,8 +202,8 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
       ...deps,
       getService: makeRegistryBackedGetService(registry),
       secretRegistry,
-      secretResolverRefId: SECRET_RESOLVER_REF_ID,
-      connectionStoreRefId: CONNECTION_STORE_REF_ID,
+      secretResolverRef: coreServices.secrets,
+      connectionStoreRef,
     };
 
     const result = await dispatchTrigger(wired, {
@@ -236,7 +238,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     const artifactTypes = createArtifactTypeRegistry();
     const provider = makeProviderAction();
     actions.register(
-      provider.definition as ActionDefinition<unknown, unknown>,
+      provider.definition,
       testPlugin,
     );
     artifactTypes.register(
@@ -269,7 +271,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     expect(result.status).toBe("failed");
     const step = runs.steps.find((s) => s.actionId === "create");
     expect(step?.status).toBe("failed");
-    expect(step?.errorMessage).toContain(CONNECTION_STORE_REF_ID);
+    expect(step?.errorMessage).toContain(connectionStoreRef.id);
   });
 });
 
@@ -284,12 +286,12 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
 describe("assembleDispatchGetService (production dispatchDeps.getService)", () => {
   function envGetServiceFor(registry: ServiceRegistry) {
     return <T>(ref: { id: string; T: T; toString(): string }): Promise<T> =>
-      registry.get(ref, { pluginId: CONSUMER_PLUGIN_ID });
+      registry.get(ref, testPluginMetadata({ pluginId: CONSUMER_PLUGIN_ID }));
   }
 
   it("is NOT a throwing stub — resolves a registered ref", async () => {
     const registry = new ServiceRegistry();
-    const ref = createServiceRef<{ ok: boolean }>("some.service");
+    const ref = createServiceRef<{ ok: boolean }>({ plugin: { pluginId: "some" }, id: "service" });
     registry.register(ref, { ok: true });
 
     const getService = assembleDispatchGetService({
@@ -304,7 +306,7 @@ describe("assembleDispatchGetService (production dispatchDeps.getService)", () =
     const getService = assembleDispatchGetService({
       envGetService: envGetServiceFor(registry),
     });
-    const ref = createServiceRef<{ ok: boolean }>("absent.service");
+    const ref = createServiceRef<{ ok: boolean }>({ plugin: { pluginId: "absent" }, id: "service" });
 
     let error: unknown;
     try {

@@ -8,12 +8,19 @@ import {
   collectTagOptions,
 } from "./filterEntities.logic";
 import {
-  DEFAULT_BROWSE_STATE,
-  NO_CATALOG_FILTERS,
+  DEFAULT_VIEW_STATE,
   UNGROUPED_ID,
   type BrowseState,
   type CatalogFilters,
 } from "./browseState.logic";
+
+/** The unconstrained filters. */
+const NO_CATALOG_FILTERS: CatalogFilters = {
+  query: "",
+  group: null,
+  health: null,
+  tag: null,
+};
 
 const NOW = new Date("2026-01-01T00:00:00Z");
 
@@ -39,7 +46,7 @@ function makeGroup(props: Partial<Group> & { id: string; name: string }): Group 
 }
 
 function state(overrides: Partial<BrowseState> = {}): BrowseState {
-  return { ...DEFAULT_BROWSE_STATE, ...overrides };
+  return { ...NO_CATALOG_FILTERS, ...DEFAULT_VIEW_STATE, ...overrides };
 }
 
 function filters(overrides: Partial<CatalogFilters> = {}): CatalogFilters {
@@ -53,6 +60,7 @@ function makeEnvironment(
     description: null,
     systemIds: [],
     metadata: null,
+    isDefault: false,
     createdAt: NOW,
     updatedAt: NOW,
     ...props,

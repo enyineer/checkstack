@@ -8,8 +8,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend components listening to this signal can update status badges in real-time.
  */
 export const SATELLITE_STATUS_CHANGED = createSignal({
-  pluginMetadata,
-  event: "status.changed",
+  plugin: pluginMetadata,
+  id: "status.changed",
+  scope: "plugin",
   payloadSchema: z.object({
     satelliteId: z.string(),
     status: SatelliteStatusSchema,
@@ -23,8 +24,9 @@ export const SATELLITE_STATUS_CHANGED = createSignal({
  * Frontend components listening to this signal can refetch satellite data.
  */
 export const SATELLITE_CONFIG_CHANGED = createSignal({
-  pluginMetadata,
-  event: "config.changed",
+  plugin: pluginMetadata,
+  id: "config.changed",
+  scope: "plugin",
   payloadSchema: z.object({
     satelliteId: z.string(),
   }),

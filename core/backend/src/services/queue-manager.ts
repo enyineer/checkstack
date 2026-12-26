@@ -1,26 +1,55 @@
+import { type Logger } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
+import { createSettingsService } from "@checkstack/backend-api/host";
 import type {
   Queue,
+  QueueActiveState,
   QueueManager,
+  QueuePlugin,
+  JobLabel,
+  LabeledSkippedJobs,
+  ListLabeledJobsResult,
   SwitchResult,
   RecurringJobInfo,
   QueueStats,
   JobSummary,
   ListJobsOptions,
-  ListJobsResult,
 } from "@checkstack/queue-api";
+import { JobLabels } from "@checkstack/queue-api/host";
 import type { QueuePluginRegistryImpl } from "./queue-plugin-registry";
-import type { Logger, ConfigService } from "@checkstack/backend-api";
+import {
+  readConfigView,
+  type ConfigView,
+  type ConfigService,
+  type SettingsService,
+} from "@checkstack/backend-api";
 import { z } from "zod";
-import { QueueProxy } from "./queue-proxy";
-import { extractErrorMessage } from "@checkstack/common";
+import { QueueProxy, type ReplacedDelegate } from "./queue-proxy";
+import { validateSubmittedConfig } from "./kept-secrets";
+import type { SkippedJobsRecorder } from "./skipped-jobs";
+import {
+  countLabel,
+  defineSettings,
+  extractErrorMessage,
+  runConnectionTest,
+  type ConnectionTestResult,
+} from "@checkstack/common";
 
-// Schema for active plugin pointer with version for multi-instance coordination
-const activePluginPointerSchema = z.object({
-  activePluginId: z.string(),
-  version: z.number(),
+// The active backend pointer, with a version for multi-instance coordination.
+// An INTERNAL settings store: a row that was never saved means "no backend
+// chosen yet" (the registry's declared default backend), so it is read with
+// `find`. The id is the PERSISTED config id.
+const activePluginPointerSettings = defineSettings({
+  id: "queue:active",
+  version: 1,
+  schema: z.object({
+    activePluginId: z.string(),
+    version: z.number(),
+  }),
+  default: { activePluginId: "", version: 0 },
 });
+type ActivePluginPointer = z.infer<typeof activePluginPointerSettings.schema>;
 
-type ActivePluginPointer = z.infer<typeof activePluginPointerSchema>;
 
 /**
  * QueueManagerImpl handles queue creation, backend switching, and multi-instance coordination.
@@ -29,289 +58,471 @@ type ActivePluginPointer = z.infer<typeof activePluginPointerSchema>;
  * - Returns stable QueueProxy instances that survive backend switches
  * - Polls config for changes to support multi-instance coordination
  * - Handles graceful migration of recurring jobs when switching backends
+ *
+ * Nothing here knows a backend by its id: the backend a fresh install starts on
+ * is the one that declares `isDefault`, and what the UI warns about comes from
+ * the declared `capabilities`. A stored active id (`"memory"`, `"bullmq"`) is
+ * data and keeps resolving through the registry.
+ *
+ * Lifecycle: when the plugin that contributed the ACTIVE backend is
+ * uninstalled, the manager stops the queues it built from it, drops them (every
+ * proxy loses its delegate, so an enqueue fails loudly with the reason instead
+ * of reaching a dead backend), logs an error and reports `"unavailable"`.
+ * When the plugin comes back (reinstall) the queues are rebuilt from the stored
+ * config and every stored subscription is re-applied.
  */
 export class QueueManagerImpl implements QueueManager {
-  private activePluginId: string = "memory"; // Default
-  private activeConfig: unknown = { concurrency: 10, maxQueueSize: 10_000 };
+  /** The stored active backend id; `undefined` until a backend was chosen. */
+  private pointerId: string | undefined;
+  /** The config of the active backend; `undefined` until resolved. */
+  private activeConfig: unknown;
   private configVersion: number = 0;
+  /** The pointer was read: which backend is active is known. */
+  private pointerLoaded = false;
+  /** The active backend's config is loaded; new queues start at once. */
+  private backendReady = false;
+  /** Set while the active backend's config is being loaded. */
+  private loadingBackend: Promise<void> | undefined;
+  /** Why the active backend is not serving (`undefined` while it is). */
+  private unavailableReason: string | undefined;
 
   // Stable queue proxies - survive backend switches
   private queueProxies = new Map<string, QueueProxy<unknown>>();
+
+  /** The readable names of this process's jobs. */
+  private readonly jobLabels = new JobLabels();
 
   // Polling
   private pollingInterval: ReturnType<typeof setInterval> | undefined =
     undefined;
 
+  /** Typed reads of the pointer over the same config store. */
+  private readonly settings: SettingsService;
+  private readonly unsubscribeRegistry: () => void;
+
   constructor(
     private registry: QueuePluginRegistryImpl,
     private configService: ConfigService,
     private logger: Logger,
-  ) {}
-
-  async loadConfiguration(): Promise<void> {
-    try {
-      // Load active plugin pointer
-      const pointer = await this.configService.get<ActivePluginPointer>(
-        "queue:active",
-        activePluginPointerSchema,
-        1,
-      );
-
-      if (pointer) {
-        this.activePluginId = pointer.activePluginId;
-        this.configVersion = pointer.version;
-
-        // Load the actual config for this plugin
-        const plugin = this.registry.getPlugin(this.activePluginId);
-        if (plugin) {
-          const config = await this.configService.get(
-            this.activePluginId,
-            plugin.configSchema,
-            plugin.configVersion,
-          );
-
-          if (config) {
-            this.activeConfig = config;
-          }
-        }
-
-        this.logger.info(
-          `📋 Loaded queue configuration: plugin=${this.activePluginId}, version=${this.configVersion}`,
-        );
-      } else {
-        this.logger.info(
-          `📋 No queue configuration found, using default: plugin=${this.activePluginId}`,
-        );
-      }
-    } catch (error) {
-      this.logger.error("Failed to load queue configuration", error);
-      // Continue with defaults
-    }
-  }
-
-  getQueue<T>(name: string): Queue<T> {
-    let proxy = this.queueProxies.get(name) as QueueProxy<T> | undefined;
-
-    if (!proxy) {
-      proxy = new QueueProxy<T>(name);
-      this.queueProxies.set(name, proxy as QueueProxy<unknown>);
-
-      // If we already have config loaded, create delegate immediately
-      if (this.configVersion > 0 || this.activePluginId === "memory") {
-        this.initializeQueueProxy(proxy, name);
-      }
-    }
-
-    return proxy;
-  }
-
-  private initializeQueueProxy<T>(proxy: QueueProxy<T>, name: string): void {
-    const plugin = this.registry.getPlugin(this.activePluginId);
-    if (!plugin) {
-      this.logger.warn(
-        `Queue plugin '${this.activePluginId}' not found, deferring queue creation`,
-      );
-      return;
-    }
-
-    const queue = plugin.createQueue<T>(name, this.activeConfig, this.logger);
-    proxy.switchDelegate(queue).catch((error) => {
-      this.logger.error(`Failed to initialize queue '${name}'`, error);
+    private readonly skippedJobs: SkippedJobsRecorder,
+  ) {
+    this.settings = createSettingsService({ config: configService });
+    this.unsubscribeRegistry = registry.subscribe({
+      listener: {
+        onRegistered: ({ plugin }) => this.handleBackendRegistered({ plugin }),
+        onRemoved: ({ plugin, ownerPluginId }) =>
+          this.handleBackendRemoved({ plugin, ownerPluginId }),
+      },
     });
   }
 
+  /** The id of the backend that is (or should be) active. */
+  private resolveActiveId(): string {
+    return this.pointerId ?? this.registry.getDefaultPlugin()?.id ?? "";
+  }
+
+  /** The stored config of `plugin`, or its schema defaults. */
+  private async loadConfigOf({
+    plugin,
+  }: {
+    plugin: QueuePlugin<unknown>;
+  }): Promise<unknown> {
+    const stored = await this.configService.get({
+      id: plugin.id,
+      config: plugin.config,
+    });
+    return stored ?? this.defaultConfigOf({ plugin });
+  }
+
+  private defaultConfigOf({ plugin }: { plugin: QueuePlugin<unknown> }): unknown {
+    return plugin.config.safeValidate({}).data ?? {};
+  }
+
+  /**
+   * Read which backend is active. Call BEFORE any plugin is loaded: plugins
+   * create their queues while the platform boots, and a queue that is created
+   * before the stored choice is known would run on the wrong backend. The
+   * backend itself starts as soon as its plugin registers it.
+   *
+   * Throws when the choice cannot be read. Going on with the default would run
+   * this pod on its own in-process queue next to pods that share one.
+   */
+  async loadConfiguration(): Promise<void> {
+    const pointer = await this.settings.find(activePluginPointerSettings);
+    if (pointer) {
+      this.pointerId = pointer.activePluginId;
+      this.configVersion = pointer.version;
+      this.logger.info(
+        `📋 Active queue backend: ${pointer.activePluginId} (configuration version ${pointer.version})`,
+      );
+    } else {
+      this.logger.info("📋 No queue backend chosen, using the default one");
+    }
+    this.pointerLoaded = true;
+    await this.startActiveBackend();
+  }
+
+  /** Load the active backend's config and give every queue its delegate. */
+  private startActiveBackend(): Promise<void> {
+    const plugin = this.registry.getPlugin(this.resolveActiveId());
+    if (!plugin || !this.pointerLoaded) return Promise.resolve();
+    this.loadingBackend ??= (async () => {
+      try {
+        this.activeConfig = await this.loadConfigOf({ plugin });
+        this.unavailableReason = undefined;
+        this.backendReady = true;
+        for (const [name, proxy] of this.queueProxies) {
+          if (!proxy.getDelegate()) await this.attachQueue({ plugin, name, proxy });
+        }
+        this.logger.info(`📋 Queue backend '${plugin.id}' is running`);
+      } catch (error) {
+        this.unavailableReason = `The settings of ${plugin.label} could not be loaded: ${extractErrorMessage(error)}`;
+        this.logger.error(this.unavailableReason);
+      } finally {
+        this.loadingBackend = undefined;
+      }
+    })();
+    return this.loadingBackend;
+  }
+
+  private async attachQueue<T>({
+    plugin,
+    name,
+    proxy,
+  }: {
+    plugin: QueuePlugin<unknown>;
+    name: string;
+    proxy: QueueProxy<T>;
+  }): Promise<void> {
+    await proxy.attach({
+      queue: plugin.createQueue<T>({
+        name,
+        config: this.activeConfig,
+        logger: this.logger,
+      }),
+    });
+  }
+
+  getQueue<T>(name: string): Queue<T> {
+    const existing = this.queueProxies.get(name) as QueueProxy<T> | undefined;
+    if (existing) return existing;
+
+    const proxy = new QueueProxy<T>({
+      name,
+      whenBackendReady: () => this.loadingBackend,
+      labelOf: ({ scheduleId }) => this.jobLabels.labelOf({ queue: name, scheduleId }),
+    });
+    this.queueProxies.set(name, proxy as QueueProxy<unknown>);
+    const plugin = this.registry.getPlugin(this.resolveActiveId());
+    if (this.backendReady && plugin) {
+      this.attachQueue({ plugin, name, proxy }).catch((error: unknown) => {
+        this.logger.error(`Failed to initialize queue '${name}'`, error);
+      });
+    }
+    return proxy;
+  }
+
+  /** A backend was registered: at boot, or again after it was uninstalled. */
+  private handleBackendRegistered({
+    plugin,
+  }: {
+    plugin: QueuePlugin<unknown>;
+  }): void {
+    if (this.backendReady || plugin.id !== this.resolveActiveId()) return;
+    void this.startActiveBackend();
+  }
+
+  /**
+   * The plugin that contributed a backend was uninstalled: stop and drop the
+   * queues built from it (they would otherwise keep serving a backend whose
+   * code is gone), and say so.
+   */
+  private handleBackendRemoved({
+    plugin,
+    ownerPluginId,
+  }: {
+    plugin: QueuePlugin<unknown>;
+    ownerPluginId: string;
+  }): void {
+    if (plugin.id !== this.resolveActiveId() || this.unavailableReason !== undefined) {
+      return;
+    }
+    this.backendReady = false;
+    const reason = `${plugin.label} was removed with its plugin. Choose another queue.`;
+    this.unavailableReason = reason;
+    this.logger.error(
+      `Queue unavailable, jobs cannot be enqueued: plugin '${ownerPluginId}' with queue '${plugin.id}' was uninstalled.`,
+    );
+    for (const [name, proxy] of this.queueProxies.entries()) {
+      void proxy.detach({ reason }).catch((error: unknown) => {
+        this.logger.error(`Failed to stop queue ${name}`, error);
+      });
+    }
+  }
+
+  recordSkippedJob(args: {
+    queue: string;
+    consumerGroup: string;
+    dueAt: Date;
+  }): void {
+    this.skippedJobs.record(args);
+  }
+
+  async listSkippedJobs(): Promise<LabeledSkippedJobs[]> {
+    const skipped = await this.skippedJobs.list();
+    return skipped.map((entry) => ({
+      ...entry,
+      label: this.jobLabels.labelOf(entry),
+    }));
+  }
+
+  labelJobs(labels: readonly JobLabel[]): void {
+    this.jobLabels.add(labels);
+  }
+
+  getActiveState(): QueueActiveState {
+    const pluginId = this.resolveActiveId();
+    if (this.unavailableReason !== undefined) {
+      return { status: "unavailable", pluginId, reason: this.unavailableReason };
+    }
+    if (!this.registry.getPlugin(pluginId)) {
+      return {
+        status: "unavailable",
+        pluginId,
+        reason:
+          pluginId === ""
+            ? "No queue is installed."
+            : "The plugin of the chosen queue is not installed. Install it, or choose another queue.",
+      };
+    }
+    return { status: "active", pluginId };
+  }
+
   getActivePlugin(): string {
-    return this.activePluginId;
+    return this.resolveActiveId();
+  }
+
+  getPlugins(): QueuePlugin<unknown>[] {
+    return this.registry.getPlugins();
+  }
+
+  getPlugin(id: string): QueuePlugin<unknown> | undefined {
+    return this.registry.getPlugin(id);
   }
 
   getActiveConfig(): unknown {
     return this.activeConfig;
   }
 
-  async setActiveBackend(
-    pluginId: string,
-    config: unknown,
-  ): Promise<SwitchResult> {
-    const warnings: string[] = [];
+  async getConfigView({ pluginId }: { pluginId: string }): Promise<ConfigView> {
+    const plugin = this.registry.getPlugin(pluginId);
+    if (!plugin) return { config: {}, storedSecretFields: [] };
+    return await readConfigView({
+      configService: this.configService,
+      id: plugin.id,
+      config: plugin.config,
+    });
+  }
 
+  async testBackend({
+    pluginId,
+    config,
+  }: {
+    pluginId: string;
+    config: unknown;
+  }): Promise<ConnectionTestResult> {
+    const plugin = this.registry.getPlugin(pluginId);
+    if (!plugin) {
+      throw pluginError({
+        code: "CSP716",
+        message: "This queue is not installed. Install the plugin that provides it, or choose another queue.",
+      });
+    }
+    const validated = await validateSubmittedConfig({
+      configService: this.configService,
+      id: pluginId,
+      config: plugin.config,
+      submitted: config,
+    });
+    return this.probeBackend({ plugin, config: validated });
+  }
+
+  /** Test a backend with a complete config (its secrets filled in). */
+  private async probeBackend({
+    plugin,
+    config: validated,
+  }: {
+    plugin: QueuePlugin<unknown>;
+    config: unknown;
+  }): Promise<ConnectionTestResult> {
+    return runConnectionTest({
+      test: async () => {
+        // A throwing createQueue is a failed outcome via runConnectionTest.
+        const testQueue = plugin.createQueue({
+          name: "__connection_test__",
+          config: validated,
+          logger: this.logger,
+        });
+        try {
+          return await testQueue.testConnection();
+        } finally {
+          await testQueue.stop().catch((error: unknown) => {
+            this.logger.warn(
+              `Failed to stop the connection-test queue: ${extractErrorMessage(error)}`,
+            );
+          });
+        }
+      },
+    });
+  }
+
+  async setActiveBackend({
+    pluginId,
+    config: submitted,
+  }: {
+    pluginId: string;
+    config: unknown;
+  }): Promise<SwitchResult> {
     // 1. Validate plugin exists
     const newPlugin = this.registry.getPlugin(pluginId);
     if (!newPlugin) {
-      throw new Error(`Plugin '${pluginId}' not found`);
-    }
-
-    // 2. Validate config against schema
-    newPlugin.configSchema.parse(config);
-
-    // 3. Test connection
-    this.logger.info("🔍 Testing queue connection...");
-    try {
-      const testQueue = newPlugin.createQueue(
-        "__connection_test__",
-        config,
-        this.logger,
-      );
-      await testQueue.testConnection();
-      await testQueue.stop();
-      this.logger.info("✅ Connection test successful");
-    } catch (error) {
-      const message = extractErrorMessage(error);
-      this.logger.error(`❌ Connection test failed: ${message}`);
-      throw new Error(`Failed to connect to queue: ${message}`);
-    }
-
-    // 4. Check for in-flight jobs and warn
-    const inFlightCount = await this.getInFlightJobCount();
-    if (inFlightCount > 0) {
-      warnings.push(
-        `${inFlightCount} jobs are currently in-flight and may be disrupted`,
-      );
-      this.logger.warn(
-        `⚠️ ${inFlightCount} in-flight jobs detected during backend switch`,
-      );
-    }
-
-    // 5. Collect recurring jobs for migration
-    const oldPlugin = this.registry.getPlugin(this.activePluginId);
-    const recurringJobs = await this.listAllRecurringJobs();
-    let migratedRecurringJobs = 0;
-
-    // 6. Stop all current queues gracefully
-    this.logger.info("🛑 Stopping current queues...");
-    for (const [name, proxy] of this.queueProxies.entries()) {
-      this.logger.debug(`Stopping queue: ${name}`);
-      await proxy.stop().catch((error) => {
-        this.logger.error(`Failed to stop queue ${name}`, error);
+      throw pluginError({
+        code: "CSP716",
+        message: "This queue is not installed. Install the plugin that provides it, or choose another queue.",
       });
     }
 
-    // 7. Update internal state
-    const oldPluginId = this.activePluginId;
-    this.activePluginId = pluginId;
-    this.activeConfig = config;
-    this.configVersion++;
-
-    // 8. Create new queues and switch delegates
-    this.logger.info("🔄 Switching to new backend...");
-    for (const [name, proxy] of this.queueProxies.entries()) {
-      const newQueue = newPlugin.createQueue(name, config, this.logger);
-      await proxy.switchDelegate(newQueue);
-    }
-
-    // 9. Migrate recurring jobs
-    if (recurringJobs.length > 0 && oldPlugin && pluginId !== oldPluginId) {
-      this.logger.info(
-        `📦 Migrating ${recurringJobs.length} recurring jobs...`,
-      );
-
-      for (const job of recurringJobs) {
-        try {
-          // Get the proxy for this queue
-          const proxy = this.queueProxies.get(job.queueName);
-          if (proxy) {
-            // Get details from old implementation (via proxy's old delegate before switch)
-            // Since we already switched, we need to get this from the collected info
-            const details = await proxy.getRecurringJobDetails(job.jobId);
-            if (details) {
-              // Use if/else to properly satisfy XOR type constraint
-              // eslint-disable-next-line unicorn/prefer-ternary
-              if ("cronPattern" in details && details.cronPattern) {
-                await proxy.scheduleRecurring(details.data as unknown, {
-                  jobId: details.jobId,
-                  priority: details.priority,
-                  cronPattern: details.cronPattern,
-                });
-              } else {
-                await proxy.scheduleRecurring(details.data as unknown, {
-                  jobId: details.jobId,
-                  priority: details.priority,
-                  intervalSeconds: details.intervalSeconds!,
-                });
-              }
-              migratedRecurringJobs++;
-            }
-          }
-        } catch (error) {
-          this.logger.error(
-            `Failed to migrate recurring job ${job.jobId}`,
-            error,
-          );
-          warnings.push(`Failed to migrate recurring job: ${job.jobId}`);
-        }
-      }
-    }
-
-    // 10. Save configuration
-    await this.configService.set(
-      pluginId,
-      newPlugin.configSchema,
-      newPlugin.configVersion,
-      config,
-    );
-
-    await this.configService.set("queue:active", activePluginPointerSchema, 1, {
-      activePluginId: pluginId,
-      version: this.configVersion,
+    // 2. Keep the stored secrets the form left blank, then validate the edit
+    const config = await validateSubmittedConfig({
+      configService: this.configService,
+      id: pluginId,
+      config: newPlugin.config,
+      submitted,
     });
 
-    this.logger.info(`✅ Queue backend switched: ${oldPluginId} → ${pluginId}`);
+    // 3. Test connection
+    this.logger.info("🔍 Testing queue connection...");
+    const outcome = await this.probeBackend({
+      plugin: newPlugin,
+      config,
+    });
+    if (!outcome.ok) {
+      this.logger.error(`❌ Connection test failed: ${outcome.message}`);
+      throw new Error(
+        `Failed to connect to queue: ${outcome.details ?? outcome.message}`,
+      );
+    }
+    this.logger.info("✅ Connection test successful");
 
+    // 4. Save the choice first: if that fails, nothing has changed. The other
+    // pods see the new version and switch like this one.
+    const oldPluginId = this.resolveActiveId();
+    const stored = await this.settings.find(activePluginPointerSettings);
+    const version = Math.max(this.configVersion, stored?.version ?? 0) + 1;
+    await this.configService.set({
+      id: pluginId,
+      config: newPlugin.config,
+      data: config,
+      complete: true,
+    });
+    await this.settings.set({
+      def: activePluginPointerSettings,
+      value: { activePluginId: pluginId, version },
+    });
+
+    // 5. Hand every queue over to the new backend
+    const result = await this.switchQueues({
+      plugin: newPlugin,
+      config,
+      version,
+    });
+    this.logger.info(
+      `✅ Queue backend switched: ${oldPluginId} → ${pluginId} (${countLabel({ count: result.migratedRecurringJobs, singular: "schedule" })} and ${countLabel({ count: result.movedJobs, singular: "waiting job" })} moved)`,
+    );
     return {
       success: true,
-      migratedRecurringJobs,
-      warnings,
+      migratedRecurringJobs: result.migratedRecurringJobs,
+      movedJobs: result.movedJobs,
+      warnings: result.warnings,
     };
   }
 
-  async getInFlightJobCount(): Promise<number> {
-    let total = 0;
-    for (const proxy of this.queueProxies.values()) {
+  /**
+   * Move every queue of this pod to `plugin` with `config`. Schedules and
+   * waiting jobs go along, unless the new configuration points at the storage
+   * the old one used.
+   */
+  private async switchQueues({
+    plugin,
+    config,
+    version,
+  }: {
+    plugin: QueuePlugin<unknown>;
+    config: unknown;
+    version: number;
+  }): Promise<ReplacedDelegate> {
+    const oldPlugin = this.registry.getPlugin(this.resolveActiveId());
+    const oldStorage =
+      this.backendReady && oldPlugin === plugin
+        ? plugin.storageKey?.({ config: this.activeConfig })
+        : undefined;
+    const sameStorage =
+      oldStorage !== undefined && oldStorage === plugin.storageKey?.({ config });
+
+    this.pointerId = plugin.id;
+    this.activeConfig = config;
+    this.configVersion = version;
+    this.unavailableReason = undefined;
+    this.backendReady = true;
+
+    const total: ReplacedDelegate = {
+      migratedRecurringJobs: 0,
+      movedJobs: 0,
+      warnings: [],
+    };
+    for (const [name, proxy] of this.queueProxies) {
       try {
-        const delegate = proxy.getDelegate();
-        if (delegate) {
-          total += await delegate.getInFlightCount();
-        }
-      } catch {
-        // Queue may not be initialized yet
+        const result = await proxy.replaceDelegate({
+          create: () =>
+            plugin.createQueue({ name, config, logger: this.logger }),
+          sameStorage,
+        });
+        total.migratedRecurringJobs += result.migratedRecurringJobs;
+        total.movedJobs += result.movedJobs;
+        total.warnings.push(...result.warnings);
+      } catch (error) {
+        this.logger.error(`Failed to switch queue '${name}'`, error);
+        total.warnings.push(
+          `"${this.jobLabels.labelOf({ queue: name })}" could not be moved to the new queue: ${extractErrorMessage(error)}`,
+        );
       }
     }
-    return total;
+    // Many schedules can share one name (one per health check): say it once.
+    return { ...total, warnings: [...new Set(total.warnings)] };
   }
 
   async getAggregatedStats(): Promise<QueueStats> {
-    // The narrowest scope wins: if any queue reports `instance`, the
-    // aggregate cannot claim cluster-wide accuracy.
-    let scope: "instance" | "cluster" = "cluster";
-    let sawAny = false;
-    const aggregated: Omit<QueueStats, "scope"> = {
-      pending: 0,
-      processing: 0,
-      completed: 0,
-      failed: 0,
-      consumerGroups: 0,
+    const perQueue = await Promise.all(
+      [...this.queueProxies.values()].flatMap(
+        (proxy) => proxy.getDelegate()?.getStats() ?? [],
+      ),
+    );
+    const sum = (field: Exclude<keyof QueueStats, "scope">) =>
+      perQueue.reduce((total, stats) => total + stats[field], 0);
+    return {
+      pending: sum("pending"),
+      delayed: sum("delayed"),
+      processing: sum("processing"),
+      completed: sum("completed"),
+      failed: sum("failed"),
+      consumerGroups: sum("consumerGroups"),
+      // The narrowest scope wins: if any queue reports `instance`, the
+      // aggregate cannot claim cluster-wide accuracy.
+      scope:
+        perQueue.length > 0 && perQueue.every((stats) => stats.scope === "cluster")
+          ? "cluster"
+          : "instance",
     };
-
-    for (const proxy of this.queueProxies.values()) {
-      try {
-        const delegate = proxy.getDelegate();
-        if (delegate) {
-          const stats = await delegate.getStats();
-          aggregated.pending += stats.pending;
-          aggregated.processing += stats.processing;
-          aggregated.completed += stats.completed;
-          aggregated.failed += stats.failed;
-          aggregated.consumerGroups += stats.consumerGroups;
-          if (stats.scope === "instance") {
-            scope = "instance";
-          }
-          sawAny = true;
-        }
-      } catch {
-        // Queue may not be initialized yet
-      }
-    }
-
-    return { ...aggregated, scope: sawAny ? scope : "instance" };
   }
 
   /**
@@ -322,9 +533,10 @@ export class QueueManagerImpl implements QueueManager {
    * window. Sort key:
    *  - completed/failed → finishedAt desc (most-recent first)
    *  - active           → startedAt asc (oldest still-running first)
+   *  - scheduled        → nextRunAt asc (what runs next first)
    *  - waiting/delayed  → enqueuedAt asc (FIFO)
    */
-  async listJobs(opts: ListJobsOptions): Promise<ListJobsResult> {
+  async listJobs(opts: ListJobsOptions): Promise<ListLabeledJobsResult> {
     const limit = Math.max(0, opts.limit);
     const offset = Math.max(0, opts.offset);
     if (limit === 0) {
@@ -336,25 +548,20 @@ export class QueueManagerImpl implements QueueManager {
     let totalSum = 0;
     let totalIsNull = false;
 
-    for (const proxy of this.queueProxies.values()) {
-      try {
-        const delegate = proxy.getDelegate();
-        if (delegate) {
-          const part = await delegate.listJobs({
+    const parts = await Promise.all(
+      [...this.queueProxies.values()].flatMap(
+        (proxy) =>
+          proxy.getDelegate()?.listJobs({
             state: opts.state,
             offset: 0,
             limit: fetchUpTo,
-          });
-          merged.push(...part.items);
-          if (part.total === null) {
-            totalIsNull = true;
-          } else {
-            totalSum += part.total;
-          }
-        }
-      } catch {
-        // Queue may not be initialized yet
-      }
+          }) ?? [],
+      ),
+    );
+    for (const part of parts) {
+      merged.push(...part.items);
+      if (part.total === null) totalIsNull = true;
+      else totalSum += part.total;
     }
 
     const sortKey = (j: JobSummary): number => {
@@ -364,11 +571,22 @@ export class QueueManagerImpl implements QueueManager {
       if (opts.state === "active") {
         return j.startedAt?.getTime() ?? 0;
       }
+      if (opts.state === "scheduled") {
+        return j.nextRunAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      }
       return j.enqueuedAt.getTime();
     };
     merged.sort((a, b) => sortKey(a) - sortKey(b));
 
-    const items = merged.slice(offset, offset + limit);
+    const page = merged.slice(offset, offset + limit);
+    const labels = await this.jobLabels.describe({
+      jobs: page.map((job) => ({ ...job, queue: job.name })),
+      onError: ({ label, error }) =>
+        this.logger.warn(
+          `The schedules of "${label}" could not be named: ${extractErrorMessage(error)}`,
+        ),
+    });
+    const items = page.map((job, index) => ({ ...job, label: labels[index]! }));
     const total = totalIsNull ? null : totalSum;
     const hasMore =
       total === null
@@ -380,35 +598,25 @@ export class QueueManagerImpl implements QueueManager {
 
   async listAllRecurringJobs(): Promise<RecurringJobInfo[]> {
     const jobs: RecurringJobInfo[] = [];
-
-    for (const [queueName, proxy] of this.queueProxies.entries()) {
-      try {
-        const delegate = proxy.getDelegate();
-        if (delegate) {
-          const jobIds = await delegate.listRecurringJobs();
-          for (const jobId of jobIds) {
-            const details = await delegate.getRecurringJobDetails(jobId);
-            if (details) {
-              // Extract schedule from details (XOR pattern - one must be defined)
-              const schedule =
-                "cronPattern" in details
-                  ? { cronPattern: details.cronPattern }
-                  : { intervalSeconds: details.intervalSeconds };
-
-              jobs.push({
+    for (const [queueName, proxy] of this.queueProxies) {
+      const delegate = proxy.getDelegate();
+      if (!delegate) continue;
+      for (const jobId of await delegate.listRecurringJobs()) {
+        const details = await delegate.getRecurringJobDetails({ jobId });
+        if (!details) continue;
+        const { nextRunAt } = details;
+        jobs.push(
+          details.cronPattern === undefined
+            ? {
                 queueName,
                 jobId,
-                nextRunAt: details.nextRunAt,
-                ...schedule,
-              } as RecurringJobInfo);
-            }
-          }
-        }
-      } catch {
-        // Queue may not be initialized yet
+                nextRunAt,
+                intervalSeconds: details.intervalSeconds,
+              }
+            : { queueName, jobId, nextRunAt, cronPattern: details.cronPattern },
+        );
       }
     }
-
     return jobs;
   }
 
@@ -419,13 +627,13 @@ export class QueueManagerImpl implements QueueManager {
 
     this.logger.debug(`Starting queue config polling every ${intervalMs}ms`);
 
+    let reloading = false;
     this.pollingInterval = setInterval(async () => {
+      // Moving the jobs of a queue can take longer than the interval.
+      if (reloading) return;
+      reloading = true;
       try {
-        const pointer = await this.configService.get<ActivePluginPointer>(
-          "queue:active",
-          activePluginPointerSchema,
-          1,
-        );
+        const pointer = await this.settings.find(activePluginPointerSettings);
 
         if (pointer && pointer.version !== this.configVersion) {
           this.logger.info(
@@ -435,6 +643,8 @@ export class QueueManagerImpl implements QueueManager {
         }
       } catch (error) {
         this.logger.error("Error polling queue config", error);
+      } finally {
+        reloading = false;
       }
     }, intervalMs);
   }
@@ -451,11 +661,7 @@ export class QueueManagerImpl implements QueueManager {
       return;
     }
 
-    const config = await this.configService.get(
-      pointer.activePluginId,
-      plugin.configSchema,
-      plugin.configVersion,
-    );
+    const config = await this.configService.get({ id: pointer.activePluginId, config: plugin.config });
 
     if (!config) {
       this.logger.error(
@@ -464,27 +670,18 @@ export class QueueManagerImpl implements QueueManager {
       return;
     }
 
-    // Stop and switch all queues
-    for (const [name, proxy] of this.queueProxies.entries()) {
-      try {
-        const newQueue = plugin.createQueue(name, config, this.logger);
-        await proxy.switchDelegate(newQueue);
-      } catch (error) {
-        this.logger.error(`Failed to switch queue '${name}'`, error);
-      }
-    }
-
-    // Update state
-    this.activePluginId = pointer.activePluginId;
-    this.activeConfig = config;
-    this.configVersion = pointer.version;
-
+    const { warnings } = await this.switchQueues({
+      plugin,
+      config,
+      version: pointer.version,
+    });
     this.logger.info(
-      `✅ Queue configuration reloaded: plugin=${this.activePluginId}`,
+      `✅ Queue configuration reloaded: plugin=${plugin.id}${warnings.length > 0 ? `, with ${countLabel({ count: warnings.length, singular: "problem" })}` : ""}`,
     );
   }
 
   async shutdown(): Promise<void> {
+    this.unsubscribeRegistry();
     // Stop polling
     if (this.pollingInterval) {
       clearInterval(this.pollingInterval);
@@ -501,6 +698,8 @@ export class QueueManagerImpl implements QueueManager {
         this.logger.error(`Failed to stop queue ${name}`, error);
       }
     }
+
+    await this.skippedJobs.flush();
 
     this.logger.info("✅ All queues shut down");
   }

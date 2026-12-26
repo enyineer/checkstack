@@ -1,6 +1,6 @@
 import type { CacheManager } from "@checkstack/cache-api";
 import { createCachedScope, type CachedScope } from "@checkstack/cache-utils";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { SESSION_COOKIE_CACHE_MAX_AGE_SECONDS } from "./account-sessions";
 import {
   AUTH_CACHE_PLUGIN_ID,
@@ -21,6 +21,16 @@ const AUTH_CACHE_TTL_MS = 60_000;
 const USER_ROLES_PREFIX = "user-roles:";
 /** `role-rules:<roleId>` — the access-rule ids a (non-admin) role grants. */
 const ROLE_RULES_PREFIX = "role-rules:";
+
+/** `team-readable:<objectType>:<teamId>` - what one team may read of one type. */
+const TEAM_READABLE_PREFIX = "team-readable:";
+const teamReadableKey = ({
+  objectType,
+  teamId,
+}: {
+  objectType: string;
+  teamId: string;
+}): string => `${TEAM_READABLE_PREFIX}${objectType}:${teamId}`;
 
 const userRolesKey = (userId: string): string =>
   `${USER_ROLES_PREFIX}${userId}`;
@@ -89,6 +99,25 @@ export interface AuthCache {
   invalidatePrivateObjectIds(objectType: string): Promise<void>;
 
   /**
+   * Every object id of `objectType` a TEAM may read through its own grants
+   * (direct or inherited through a system), served from cache and loaded via
+   * `loadIds` on a miss. Backs `filterTeamReadable` (team notification
+   * channels), so a stale entry would deliver to a team that lost access: every
+   * team grant write and every inheritance link change invalidates it.
+   */
+  resolveTeamReadableIds(args: {
+    objectType: string;
+    teamId: string;
+    loadIds: () => Promise<string[]>;
+  }): Promise<string[]>;
+
+  /**
+   * Drop cached team read sets: of one object type (its inheritance links
+   * changed), or (no argument) of every type and team (a grant changed).
+   */
+  invalidateTeamReadable(objectType?: string): Promise<void>;
+
+  /**
    * Mark browser sessions as revoked so a copy served from Better Auth's
    * signed cookie cache (which skips the database) is rejected on EVERY pod
    * until it would have expired anyway. The session rows themselves are
@@ -134,6 +163,8 @@ export function createNoopAuthCache(): AuthCache {
     invalidateAnonymousAccessRules: async () => {},
     resolvePrivateObjectIds: ({ loadIds }) => loadIds(),
     invalidatePrivateObjectIds: async () => {},
+    resolveTeamReadableIds: ({ loadIds }) => loadIds(),
+    invalidateTeamReadable: async () => {},
     markSessionsRevoked: async () => {},
     isSessionRevoked: async () => false,
   };
@@ -150,7 +181,7 @@ export function createAuthCache({
     cacheManager,
     pluginId: AUTH_CACHE_PLUGIN_ID,
     defaultTtlMs: AUTH_CACHE_TTL_MS,
-    onError: (op, error) => {
+    onError: ({ op, error }) => {
       logger.warn(`auth cache ${op} failed: ${String(error)}`);
     },
   });
@@ -158,7 +189,7 @@ export function createAuthCache({
   const resolveUserRoles: AuthCache["resolveUserRoles"] = ({
     userId,
     loadRoles,
-  }) => scope.wrap(userRolesKey(userId), loadRoles);
+  }) => scope.wrap({ key: userRolesKey(userId), loader: loadRoles });
 
   const resolveRoleAccessRules: AuthCache["resolveRoleAccessRules"] = async ({
     nonAdminRoleIds,
@@ -171,7 +202,8 @@ export function createAuthCache({
     // race and cannot be clobbered by an in-flight loader's stale write. Fail
     // open (a cache-backend outage degrades to a DB load) is handled inside
     // `wrapManyBatched`.
-    const rules = await scope.wrapManyBatched(nonAdminRoleIds, {
+    const rules = await scope.wrapManyBatched({
+      ids: nonAdminRoleIds,
       keyFor: roleRulesKey,
       load: async (missRoleIds) => {
         const fresh = await loadMisses(missRoleIds);
@@ -192,31 +224,47 @@ export function createAuthCache({
     resolveRoleAccessRules,
     invalidateUserRoles: async (userId) => {
       await (userId === undefined
-        ? scope.invalidatePrefix(USER_ROLES_PREFIX)
-        : scope.invalidate(userRolesKey(userId)));
+        ? scope.invalidatePrefix({ prefix: USER_ROLES_PREFIX })
+        : scope.invalidate({ key: userRolesKey(userId) }));
     },
     invalidateRoleAccessRules: async (roleId) => {
       await (roleId === undefined
-        ? scope.invalidatePrefix(ROLE_RULES_PREFIX)
-        : scope.invalidate(roleRulesKey(roleId)));
+        ? scope.invalidatePrefix({ prefix: ROLE_RULES_PREFIX })
+        : scope.invalidate({ key: roleRulesKey(roleId) }));
     },
     invalidateAnonymousAccessRules: () =>
-      scope.invalidate(ANONYMOUS_ACCESS_RULES_CACHE_KEY),
+      scope.invalidate({ key: ANONYMOUS_ACCESS_RULES_CACHE_KEY }),
     resolvePrivateObjectIds: ({ objectType, loadIds }) =>
-      scope.wrap(privateObjectIdsCacheKey(objectType), loadIds),
+      scope.wrap({
+        key: privateObjectIdsCacheKey(objectType),
+        loader: loadIds,
+      }),
     invalidatePrivateObjectIds: (objectType) =>
-      scope.invalidate(privateObjectIdsCacheKey(objectType)),
+      scope.invalidate({ key: privateObjectIdsCacheKey(objectType) }),
+    resolveTeamReadableIds: ({ objectType, teamId, loadIds }) =>
+      scope.wrap({
+        key: teamReadableKey({ objectType, teamId }),
+        loader: loadIds,
+      }),
+    invalidateTeamReadable: async (objectType) => {
+      await scope.invalidatePrefix({
+        prefix:
+          objectType === undefined
+            ? TEAM_READABLE_PREFIX
+            : `${TEAM_READABLE_PREFIX}${objectType}:`,
+      });
+    },
     markSessionsRevoked: async (sessionIds) => {
       // Written straight to the shared provider (not `wrap`): it is a
       // write-once flag, never loaded from the database.
       await Promise.all(
         sessionIds.map(async (sessionId) => {
           try {
-            await scope.provider.set(
-              revokedSessionKey(sessionId),
-              true,
-              REVOKED_SESSION_MARKER_TTL_MS,
-            );
+            await scope.provider.set({
+              key: revokedSessionKey(sessionId),
+              value: true,
+              ttlMs: REVOKED_SESSION_MARKER_TTL_MS,
+            });
           } catch (error) {
             logger.warn(
               `auth cache set failed for revoked session marker: ${String(error)}`,
@@ -228,8 +276,9 @@ export function createAuthCache({
     isSessionRevoked: async (sessionId) => {
       try {
         return (
-          (await scope.provider.get<boolean>(revokedSessionKey(sessionId))) ===
-          true
+          (await scope.provider.get<boolean>({
+            key: revokedSessionKey(sessionId),
+          })) === true
         );
       } catch (error) {
         // Fail open like every other auth cache read: a cache outage must not

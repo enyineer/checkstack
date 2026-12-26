@@ -1,11 +1,13 @@
 import {
-  type ConfigService,
-  readGlobalSandboxDefault,
-  writeGlobalSandboxDefault,
-  registerSandboxPolicyProvider,
   type SandboxPolicy,
   type SandboxPolicyInput,
-} from "@checkstack/backend-api";
+} from "@checkstack/common";
+import {
+  readGlobalSandboxDefault,
+  registerSandboxPolicyProvider,
+  writeGlobalSandboxDefault,
+} from "@checkstack/backend-api/host";
+import { type SettingsService } from "@checkstack/backend-api";
 
 /**
  * The GLOBAL script-sandbox policy, owned by the `script-packages` plugin.
@@ -13,7 +15,7 @@ import {
  * SINGLE SOURCE OF TRUTH (state-and-scale rule):
  *  1. WHERE IT LIVES: one durable row in the shared Postgres `plugin_configs`
  *     table, scoped to the `script-packages` plugin id (this plugin's own
- *     {@link ConfigService}). It is NOT pod-local and NOT duplicated.
+ *     {@link SettingsService}). It is NOT pod-local and NOT duplicated.
  *  2. SAME ANSWER ON EVERY POD: every core pod reads the same row, so the
  *     resolved policy is identical everywhere.
  *  3. NOT DUPLICATED: previously BOTH script plugins
@@ -30,7 +32,7 @@ export interface SandboxPolicyService {
   /** Resolve the durable global policy (safe default when nothing stored). */
   read(): Promise<SandboxPolicy>;
   /**
-   * Persist a PARTIAL policy override (merged over the safe default so
+   * Persist a PARTIAL policy change (merged over the policy in force so
    * unspecified layers are preserved) and return the fully-resolved policy.
    */
   write(policy: SandboxPolicyInput): Promise<SandboxPolicy>;
@@ -38,17 +40,17 @@ export interface SandboxPolicyService {
 
 /**
  * Build the global sandbox-policy service over the `script-packages` plugin's
- * {@link ConfigService}. Thin wrapper around the platform read/write helpers so
+ * {@link SettingsService}. Thin wrapper around the platform read/write helpers so
  * the single owning row is the only place the policy is read or written.
  */
 export function createSandboxPolicyService({
-  configService,
+  settings,
 }: {
-  configService: ConfigService;
+  settings: SettingsService;
 }): SandboxPolicyService {
   return {
-    read: () => readGlobalSandboxDefault({ configService }),
-    write: (policy) => writeGlobalSandboxDefault({ configService, policy }),
+    read: () => readGlobalSandboxDefault({ settings }),
+    write: (policy) => writeGlobalSandboxDefault({ settings, policy }),
   };
 }
 

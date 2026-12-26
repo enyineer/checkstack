@@ -6,9 +6,25 @@ import type {
   AttributionType,
   DowntimeSource,
 } from "@checkstack/slo-common";
-import type { AdvisoryLockService, Logger } from "@checkstack/backend-api";
+import type { AdvisoryLockService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import { SLO_STATUS_CHANGED } from "@checkstack/slo-common";
+
+/**
+ * Runs a write that changes one objective's error budget. `write` performs
+ * the durable downtime write; the writer wraps it (e.g. in the `slo` entity's
+ * `handle.mutate`) and must call it exactly once.
+ */
+export type SloBudgetWriter = (args: {
+  objectiveId: string;
+  write: () => Promise<void>;
+}) => Promise<void>;
+
+/** The names of the health checks assigned to a system, by check id. */
+export type SloCheckNames = (args: {
+  systemId: string;
+}) => Promise<Record<string, string>>;
 
 /**
  * Core SLO computation engine.
@@ -42,6 +58,8 @@ export class SloEngine {
   private _isIncidentOverrideActive:
     | ((args: { systemId: string }) => Promise<{ active: boolean }>)
     | undefined;
+  private _getCheckNames: SloCheckNames | undefined;
+  private _budgetWriter: SloBudgetWriter | undefined;
 
   constructor({ service, signalService, logger, advisoryLock }: {
     service: SloService;
@@ -91,6 +109,28 @@ export class SloEngine {
   }
 
   /**
+   * Set the resolver for the names of a system's health checks, so an SLO that
+   * measures one check says which. Wired in afterPluginsReady. Without it, or
+   * for a check that is gone, the name stays null and every surface says "one
+   * check" (`sloCheckLabel`), never the whole system.
+   */
+  setCheckNamesResolver(resolver: SloCheckNames) {
+    this._getCheckNames = resolver;
+  }
+
+  /** The name of the check an SLO measures; null when it measures the system. */
+  async getCheckName({
+    objective,
+  }: {
+    objective: Pick<SloObjective, "systemId" | "healthCheckConfigurationId">;
+  }): Promise<string | null> {
+    const checkId = objective.healthCheckConfigurationId;
+    if (!checkId || !this._getCheckNames) return null;
+    const names = await this._getCheckNames({ systemId: objective.systemId });
+    return names[checkId] ?? null;
+  }
+
+  /**
    * Set the maintenance-windows resolver: given a system id and the budget
    * window `[from, to]`, return the maintenance windows OVERLAPPING that range
    * (with status). Used to subtract maintenance overlap from the error budget
@@ -124,6 +164,42 @@ export class SloEngine {
     resolver: (args: { systemId: string }) => Promise<{ active: boolean }>,
   ) {
     this._isIncidentOverrideActive = resolver;
+  }
+
+  /**
+   * Set the budget writer: every downtime write (open, close, split, orphan
+   * close / void) runs inside it, keyed by the objective whose error budget it
+   * changes. Wired in afterPluginsReady to the `slo` entity's `handle.mutate`
+   * so a budget crossing ("Error budget drops below X%") is detected on the
+   * write that causes it. Without a writer the write runs directly.
+   */
+  setBudgetWriter(writer: SloBudgetWriter) {
+    this._budgetWriter = writer;
+  }
+
+  /** Run a downtime write for one objective through the budget writer. */
+  private async withBudgetWrite<T>({
+    objectiveId,
+    write,
+  }: {
+    objectiveId: string;
+    write: () => Promise<T>;
+  }): Promise<T> {
+    const writer = this._budgetWriter;
+    if (!writer) return write();
+    let result: { value: T } | undefined;
+    await writer({
+      objectiveId,
+      write: async () => {
+        result = { value: await write() };
+      },
+    });
+    if (!result) {
+      throw new Error(
+        `SLO ${objectiveId}: the budget writer did not run the downtime write`,
+      );
+    }
+    return result.value;
   }
 
   /**
@@ -230,15 +306,22 @@ export class SloEngine {
         : null;
 
       if (recoveryTime) {
-        await this.service.closeDowntimeEvent({
-          id: event.id,
-          endTime: recoveryTime,
+        await this.withBudgetWrite({
+          objectiveId: objective.id,
+          write: () =>
+            this.service.closeDowntimeEvent({
+              id: event.id,
+              endTime: recoveryTime,
+            }),
         });
         this.logger.info(
           `SLO ${objective.id}: closed orphaned downtime event ${event.id} at its actual recovery time ${recoveryTime.toISOString()} — recovery transition was missed`,
         );
       } else {
-        await this.service.deleteDowntimeEvent({ id: event.id });
+        await this.withBudgetWrite({
+          objectiveId: objective.id,
+          write: () => this.service.deleteDowntimeEvent({ id: event.id }),
+        });
         this.logger.info(
           `SLO ${objective.id}: voided orphaned downtime event ${event.id} — system is healthy but the recovery time could not be determined`,
         );
@@ -389,11 +472,14 @@ export class SloEngine {
       );
 
       const status = await this.computeStatus({ objective });
-      await this.signalService.broadcast(SLO_STATUS_CHANGED, {
-        systemId,
-        objectiveId: objective.id,
-        budgetRemainingPercent: status.errorBudgetRemainingPercent,
-        isBreaching: status.isBreaching,
+      await this.signalService.broadcast({
+        signal: SLO_STATUS_CHANGED,
+        payload: {
+          systemId,
+          objectiveId: objective.id,
+          budgetRemainingPercent: status.errorBudgetRemainingPercent,
+          isBreaching: status.isBreaching,
+        },
       });
     }
   }
@@ -437,7 +523,10 @@ export class SloEngine {
     const openEvents = await this.service.getOpenDowntimeEvents({ systemId });
 
     for (const event of openEvents) {
-      await this.service.closeDowntimeEvent({ id: event.id });
+      await this.withBudgetWrite({
+        objectiveId: event.objectiveId,
+        write: () => this.service.closeDowntimeEvent({ id: event.id }),
+      });
       this.logger.info(
         `SLO event ${event.id}: Closed (${event.attributionType}, source=${event.source ?? "healthcheck"})`,
       );
@@ -450,11 +539,14 @@ export class SloEngine {
       if (!objective) continue;
 
       const status = await this.computeStatus({ objective });
-      await this.signalService.broadcast(SLO_STATUS_CHANGED, {
-        systemId,
-        objectiveId,
-        budgetRemainingPercent: status.errorBudgetRemainingPercent,
-        isBreaching: status.isBreaching,
+      await this.signalService.broadcast({
+        signal: SLO_STATUS_CHANGED,
+        payload: {
+          systemId,
+          objectiveId,
+          budgetRemainingPercent: status.errorBudgetRemainingPercent,
+          isBreaching: status.isBreaching,
+        },
       });
     }
   }
@@ -512,10 +604,19 @@ export class SloEngine {
       });
     };
 
-    if (!this.advisoryLock) return checkThenInsert();
-    return this.advisoryLock.withXactLock({
-      key: `slo.downtime-open:${objectiveId}`,
-      fn: checkThenInsert,
+    const advisoryLock = this.advisoryLock;
+    // The budget writer wraps the LOCK, never the other way round: it reads
+    // the budget (which may RPC), and no non-DB await may run inside the lock
+    // transaction.
+    return this.withBudgetWrite({
+      objectiveId,
+      write: () =>
+        advisoryLock
+          ? advisoryLock.withXactLock({
+              key: `slo.downtime-open:${objectiveId}`,
+              fn: checkThenInsert,
+            })
+          : checkThenInsert(),
     });
   }
 
@@ -569,13 +670,18 @@ export class SloEngine {
           continue;
 
         // SPLIT: Close "self" event, open "upstream" event
-        await this.service.closeDowntimeEvent({ id: event.id });
-        await this.service.openDowntimeEvent({
+        await this.withBudgetWrite({
           objectiveId: event.objectiveId,
-          systemId: downstreamId,
-          attributionType: "upstream",
-          upstreamSystemId,
-          upstreamSystemName,
+          write: async () => {
+            await this.service.closeDowntimeEvent({ id: event.id });
+            await this.service.openDowntimeEvent({
+              objectiveId: event.objectiveId,
+              systemId: downstreamId,
+              attributionType: "upstream",
+              upstreamSystemId,
+              upstreamSystemName,
+            });
+          },
         });
 
         this.logger.info(
@@ -616,7 +722,10 @@ export class SloEngine {
         if (!objective) continue;
 
         // Close the upstream event
-        await this.service.closeDowntimeEvent({ id: event.id });
+        await this.withBudgetWrite({
+          objectiveId: event.objectiveId,
+          write: () => this.service.closeDowntimeEvent({ id: event.id }),
+        });
 
         // Check if the downstream system is still down
         // (if it recovered, handleSystemUp already closed everything)
@@ -633,12 +742,16 @@ export class SloEngine {
           _excludeUpstreamId: upstreamSystemId,
         });
 
-        await this.service.openDowntimeEvent({
+        await this.withBudgetWrite({
           objectiveId: event.objectiveId,
-          systemId: downstreamId,
-          attributionType: newAttribution.type,
-          upstreamSystemId: newAttribution.upstreamSystemId,
-          upstreamSystemName: newAttribution.upstreamSystemName,
+          write: () =>
+            this.service.openDowntimeEvent({
+              objectiveId: event.objectiveId,
+              systemId: downstreamId,
+              attributionType: newAttribution.type,
+              upstreamSystemId: newAttribution.upstreamSystemId,
+              upstreamSystemName: newAttribution.upstreamSystemName,
+            }),
         });
 
         this.logger.info(
@@ -779,8 +892,7 @@ export class SloEngine {
       target: objective.target,
       windowDays: objective.windowDays,
       healthCheckConfigurationId: objective.healthCheckConfigurationId,
-       
-      healthCheckConfigurationName: null,
+      healthCheckConfigurationName: await this.getCheckName({ objective }),
       currentAvailability: effectiveAvailability,
       strictAvailability,
       errorBudgetTotalMinutes: allowedDowntimeMinutes,

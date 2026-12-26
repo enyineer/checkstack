@@ -165,10 +165,13 @@ function makeQueueManager(existing: Map<string, number> = new Map()) {
   };
   const queue = {
     scheduleRecurring: mock(
-      async (
-        payload: HealthCheckJobPayload,
-        opts: { jobId: string; intervalSeconds: number },
-      ) => {
+      async ({
+        data: payload,
+        options: opts,
+      }: {
+        data: HealthCheckJobPayload;
+        options: { jobId: string; intervalSeconds: number };
+      }) => {
         state.scheduled.push({
           payload,
           intervalSeconds: opts.intervalSeconds,
@@ -177,12 +180,12 @@ function makeQueueManager(existing: Map<string, number> = new Map()) {
         return opts.jobId;
       },
     ),
-    cancelRecurring: mock(async (jobId: string) => {
+    cancelRecurring: mock(async ({ jobId }: { jobId: string }) => {
       state.cancelled.push(jobId);
       state.recurring.delete(jobId);
     }),
     listRecurringJobs: mock(async () => [...state.recurring.keys()]),
-    getRecurringJobDetails: mock(async (jobId: string) => {
+    getRecurringJobDetails: mock(async ({ jobId }: { jobId: string }) => {
       const intervalSeconds = state.recurring.get(jobId);
       return intervalSeconds === undefined
         ? undefined
@@ -204,6 +207,8 @@ function makeDb(props: {
   checks: Array<{
     systemId: string;
     configId: string;
+    /** Defaults to a pull strategy. */
+    strategyId?: string;
     interval: number;
     environmentIds: string[] | null;
   }>;
@@ -222,7 +227,10 @@ function makeDb(props: {
         return {
           from: () => ({
             innerJoin: () => ({
-              where: () => Promise.resolve(props.checks),
+              where: () =>
+                Promise.resolve(
+                  props.checks.map((check) => ({ strategyId: "http", ...check })),
+                ),
             }),
           }),
         };
@@ -259,6 +267,14 @@ function makeCatalogClient(
   >[0]["catalogClient"];
 }
 
+/** Strategy "push" is push-driven; everything else is a pull strategy. */
+const registry = {
+  getStrategy: (id: string) =>
+    id === "push" ? { capabilities: { execution: "push" } } : { capabilities: {} },
+  getStrategies: () => [],
+  getStrategiesWithMeta: () => [],
+} as unknown as Parameters<typeof reconcileHealthCheckJobs>[0]["registry"];
+
 const silentLogger = {
   debug: () => {},
   info: () => {},
@@ -291,6 +307,7 @@ describe("reconcileHealthCheckJobs (integration)", () => {
       queueManager,
       catalogClient,
       logger: silentLogger,
+      registry,
       now: 1_000_000,
     });
 
@@ -314,6 +331,7 @@ describe("reconcileHealthCheckJobs (integration)", () => {
       queueManager,
       catalogClient,
       logger: silentLogger,
+      registry,
       now: 1_000_000,
     });
 
@@ -342,6 +360,7 @@ describe("reconcileHealthCheckJobs (integration)", () => {
       queueManager,
       catalogClient,
       logger: silentLogger,
+      registry,
       now: 1_000_000,
     });
 
@@ -370,6 +389,7 @@ describe("reconcileHealthCheckJobs (integration)", () => {
       queueManager,
       catalogClient,
       logger: silentLogger,
+      registry,
       advisoryLock,
       now: 1_000_000,
     });
@@ -406,6 +426,7 @@ describe("reconcileHealthCheckJobs (integration)", () => {
       queueManager,
       catalogClient,
       logger: silentLogger,
+      registry,
       systemId: "s1",
       now: 1_000_000,
     });
@@ -414,5 +435,34 @@ describe("reconcileHealthCheckJobs (integration)", () => {
     expect(state.scheduled).toHaveLength(1);
     expect(state.scheduled[0]?.payload.environmentId).toBe("prod");
     expect(state.cancelled).toEqual([]);
+  });
+
+  it("never schedules a push check, and cancels its stale recurring job", async () => {
+    const stale = encodeHealthCheckJobId({
+      configId: "p1",
+      systemId: "s1",
+      environmentId: null,
+    });
+    const { queueManager, state } = makeQueueManager(new Map([[stale, 30]]));
+    const db = makeDb({
+      checks: [
+        { systemId: "s1", configId: "p1", strategyId: "push", interval: 30, environmentIds: null },
+        { systemId: "s1", configId: "c1", strategyId: "http", interval: 30, environmentIds: null },
+      ],
+    });
+    const catalogClient = makeCatalogClient({ s1: [] });
+
+    await reconcileHealthCheckJobs({
+      db,
+      queueManager,
+      catalogClient,
+      logger: silentLogger,
+      registry,
+      now: 1_000_000,
+    });
+
+    // Only the pull check is scheduled; the push check's old job is an orphan.
+    expect(state.scheduled.map((s) => s.payload.configId)).toEqual(["c1"]);
+    expect(state.cancelled).toEqual([stale]);
   });
 });

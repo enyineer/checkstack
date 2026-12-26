@@ -1,0 +1,238 @@
+name: Release candidate
+
+# Builds, TESTS and publishes a release candidate from any commit, so a change
+# can be deployed and tried before it is merged and released. Start it by hand:
+#
+#   gh workflow run release-candidate.yml --ref <branch>
+#   gh workflow run release-candidate.yml --ref <branch> -f version=1.1.0 -f rc=1
+#
+# Nothing irreversible happens before the preflight (release-preflight.yml:
+# build every image on both platforms, boot and test them) is green. Only then
+# the tested images are tagged, the git tag `v<version>-rc.<n>` is created on the
+# tested commit, the npm packages are published (behind the `npm-publish`
+# approval) and the GitHub pre-release is created. A broken image therefore
+# burns neither a tag, an rc number nor an npm publish.
+#
+# Packages are versioned with `bun run version-release-candidate` (changesets in
+# snapshot mode, so a bumped package gets `<next version>-rc.<n>`); nothing is
+# committed. The Checkstack version the pending changesets produce must equal
+# the version of the candidate.
+#
+# Unlike release.yml this never moves anything "latest": the images are tagged
+# with the candidate version only, npm packages go to the `rc` dist-tag (a plain
+# `npm install` still gets the release), no per-package git tags are pushed,
+# and the GitHub release is marked as a pre-release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: >-
+          Checkstack version of the candidate (for example 1.0.0). Default: the
+          version of the newest existing rc tag.
+        type: string
+        default: ""
+      rc:
+        description: Candidate number. Default - the next free one.
+        type: string
+        default: ""
+
+# One candidate at a time: a second dispatch waits instead of racing for the
+# same rc number (the number is chosen inside the run, after the lock is held).
+concurrency:
+  group: release-candidate
+  cancel-in-progress: false
+
+# Nothing by default: every job names exactly the scopes it needs.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The commit that is built, tested, tagged and published. Fixed when the run
+  # starts, so a push to the branch cannot change what is released midway.
+  RELEASE_SHA: ${{ github.sha }}
+
+jobs:
+  plan:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            .github/actions
+
+      - name: Setup Bun
+        uses: ./.github/actions/bun-install
+        with:
+          install: "false"
+
+      - name: Pick the next candidate
+        id: next
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_RC: ${{ inputs.rc }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${REPO}/git/matching-refs/tags/v" --jq '.[].ref' > /tmp/tags.txt
+          bun run scripts/next-release-candidate.ts \
+            --version "${INPUT_VERSION}" --rc "${INPUT_RC}" < /tmp/tags.txt | tee -a "$GITHUB_OUTPUT"
+
+  # Build both platforms of all four images and test them. Everything below
+  # needs this job, so nothing is tagged, published or released unless it passed.
+  preflight:
+    name: Preflight
+    needs: plan
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/release-preflight.yml
+    with:
+      ref: ${{ github.sha }}
+      rc-version: ${{ needs.plan.outputs.version }}
+
+  # Tag the tested digests with the candidate version ONLY (never `latest`).
+  publish-images:
+    name: Tag ${{ matrix.image }}
+    needs: [plan, preflight]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [checkstack, checkstack-satellite, checkstack-browser, checkstack-satellite-browser]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
+      - name: Tag the tested image
+        uses: ./.github/actions/publish-image-tags
+        with:
+          image: ${{ matrix.image }}
+          tags: ${{ needs.plan.outputs.version }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  # The git tag is created only now: the images it names exist and passed. The
+  # API creates the ref on the tested commit and fails if the tag already
+  # exists elsewhere, so it can never move an existing tag.
+  tag:
+    name: Create the git tag
+    needs: [plan, preflight, publish-images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the tag on the tested commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # `gh api` prints the error body on a 404, so trust only its exit
+          # status: a missing tag is an empty value, never the error text.
+          if ! existing="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null)"; then
+            existing=""
+          fi
+          if [ "${existing}" = "${RELEASE_SHA}" ]; then
+            echo "${TAG} already points at ${RELEASE_SHA}"
+          elif [ -n "${existing}" ]; then
+            echo "::error::${TAG} already exists at ${existing}, not at ${RELEASE_SHA}"
+            exit 1
+          else
+            gh api "repos/${REPO}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${RELEASE_SHA}"
+          fi
+
+  # Publish the npm packages under the `rc` dist-tag.
+  npm:
+    name: Publish npm packages (rc)
+    needs: [plan, preflight, tag]
+    runs-on: ubuntu-latest
+    # NPM_TOKEN is an environment secret of `npm-publish`. Its deployment
+    # policy must allow the branch the candidate is cut from (it allows `main`
+    # and `v*` tags); add a required reviewer there to approve each candidate.
+    environment: npm-publish
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # No dependency cache in a publishing job: a cache entry written by a PR
+      # run must never be restored where the npm token lives.
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      - name: Version the packages as the candidate
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: bun run version-release-candidate "${VERSION}"
+
+      - name: Publish under the rc dist-tag
+        env:
+          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: bun run scripts/publish-packages.ts --tag rc
+
+  github-prerelease:
+    name: Create GitHub pre-release
+    needs: [plan, preflight, npm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Write release notes
+        env:
+          OWNER: ${{ github.repository_owner }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          cat > /tmp/notes.md <<EOF
+          Release candidate built from ${SHA}. Not a release: the \`latest\`
+          image tag and npm's \`latest\` dist-tag are unchanged.
+
+          ## Docker images
+
+          \`\`\`bash
+          docker pull ghcr.io/${OWNER}/checkstack:${VERSION}
+          docker pull ghcr.io/${OWNER}/checkstack-satellite:${VERSION}
+          docker pull ghcr.io/${OWNER}/checkstack-browser:${VERSION}
+          docker pull ghcr.io/${OWNER}/checkstack-satellite-browser:${VERSION}
+          \`\`\`
+
+          ## npm packages
+
+          Published under the \`rc\` dist-tag, e.g.
+          \`bun add @checkstack/common@rc\`.
+          EOF
+
+      - name: Create the pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          gh release create "${TAG}" --verify-tag --prerelease --latest=false \
+            --title "Checkstack v${VERSION}" --notes-file /tmp/notes.md

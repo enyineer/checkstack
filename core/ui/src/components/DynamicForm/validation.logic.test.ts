@@ -35,7 +35,7 @@ describe("deriveClientFieldErrors", () => {
     });
     expect(errors.apiKey).toBeDefined();
     expect(errors.baseUrl).toBeDefined();
-    expect(errors.apiKey).toContain("required");
+    expect(errors.apiKey).toBe("Enter an API key.");
   });
 
   it("returns no error for filled required fields", () => {
@@ -64,7 +64,7 @@ describe("deriveClientFieldErrors", () => {
       schema: { type: "object", properties: { systemId: { type: "string" } }, required: ["systemId"] },
       value: {},
     });
-    expect(errors.systemId).toBe("System ID is required.");
+    expect(errors.systemId).toBe("Enter a system ID.");
   });
 
   it("never flags optional empty fields", () => {
@@ -106,7 +106,8 @@ describe("deriveClientFieldErrors", () => {
       schema: { ...connectionSchema, required: ["spendCap"] },
       value: { spendCap: {} },
     });
-    expect(errors.spendCap).toBeDefined();
+    // On the empty child itself, so the message stands under its input.
+    expect(errors).toEqual({ "spendCap.tokenBudget": "Enter a token budget." });
   });
 
   it("returns an empty map for a schema with no properties", () => {

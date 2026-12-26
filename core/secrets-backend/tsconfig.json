@@ -5,22 +5,22 @@
   ],
   "references": [
     {
-      "path": "../backend"
+      "path": "../auth-common"
     },
     {
       "path": "../backend-api"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
     },
     {
-      "path": "../dev-server"
+      "path": "../drizzle-helper"
     },
     {
-      "path": "../drizzle-helper"
+      "path": "../secrets-backend-api"
     },
     {
       "path": "../secrets-common"

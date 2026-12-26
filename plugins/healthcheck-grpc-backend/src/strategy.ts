@@ -1,8 +1,14 @@
+import { z } from "zod";
 import * as grpc from "@grpc/grpc-js";
 import {
-  HealthCheckStrategy,
+  MAX_HOSTNAME_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  resolveOutboundCaIf,
+  withTrustCheckstackCertificates,
+} from "@checkstack/backend-api";
+import {
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
@@ -10,13 +16,12 @@ import {
   mergeAverage,
   mergeRate,
   mergeCounter,
-  z,
-  configString,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-} from "@checkstack/backend-api";
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -24,12 +29,19 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  GrpcTransportClient,
-  GrpcHealthRequest,
-  GrpcHealthResponse,
+import { decodeHealthResponse, encodeHealthRequest } from "./health-wire";
+import {
+  grpcTransportPlugin,
+  type GrpcTransportClient,
+  type GrpcHealthRequest,
+  type GrpcHealthResponse,
 } from "./transport-client";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  Versioned,
+  configString,
+  migrationChain,
+} from "@checkstack/common";
 
 // ============================================================================
 // SCHEMAS
@@ -54,19 +66,29 @@ export const grpcConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.host }}` etc. so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently dial an empty host).
-  host: configString({ "x-templatable": true }).describe(
-    "gRPC server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
-  port: z.number().int().min(1).max(65_535).describe("gRPC port"),
+  host: configString({ "x-templatable": true, "x-placeholder": "grpc.example.com" })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe("The name or IP address of the server."),
+  port: z.number().int().min(1).max(65_535).describe("Often 50051, or 443 with TLS."),
   service: z
     .string()
+    .max(MAX_IDENTIFIER_CHARS)
     .default("")
     .describe("Service name to check (empty for server health)"),
-  useTls: z.boolean().default(false).describe("Use TLS connection"),
+  useTls: z.boolean().default(false).describe(
+      "Connect with TLS (encrypted)",
+    )
+    .meta({ title: "Use TLS" }),
+  trustCheckstackCertificates: z
+    .boolean()
+    .default(true)
+    .describe(
+      "Also trust the certificates added under Settings > Outbound network > Trusted certificates (only applies when TLS is on). The system root certificates stay trusted.",
+    )
+    .meta({ title: "Trust Checkstack's certificates" }),
 });
 
 export type GrpcConfig = z.infer<typeof grpcConfigSchema>;
-export type GrpcConfigInput = z.input<typeof grpcConfigSchema>;
 
 /**
  * Post-render validator for the connection `host`. The stored value is a plain
@@ -97,7 +119,7 @@ const grpcResultSchema = healthResultSchema({
   }),
   responseTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Response Time",
+    "x-chart-label": "Response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -130,7 +152,7 @@ type GrpcResult = z.infer<typeof grpcResultSchema>;
 const grpcAggregatedFields = {
   avgResponseTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Response Time",
+    "x-chart-label": "Avg response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -142,7 +164,7 @@ const grpcAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     // A success rate is only a problem when it drops, so alert lower-is-better
@@ -183,8 +205,24 @@ export interface GrpcHealthClient {
     port: number;
     service: string;
     useTls: boolean;
+    /** Trusted CA list (system roots + Trusted certificates) for TLS. */
+    ca?: string[];
     timeout: number;
   }): Promise<{ status: GrpcHealthStatusType }>;
+}
+
+/** gRPC channel credentials: insecure, TLS with default roots, or with `ca`. */
+export function buildGrpcCredentials({
+  useTls,
+  ca,
+}: {
+  useTls: boolean;
+  ca?: string[] | undefined;
+}): grpc.ChannelCredentials {
+  if (!useTls) return grpc.credentials.createInsecure();
+  return ca === undefined
+    ? grpc.credentials.createSsl()
+    : grpc.credentials.createSsl(Buffer.from(ca.join("\n")));
 }
 
 // Default client using @grpc/grpc-js
@@ -192,15 +230,18 @@ const defaultGrpcClient: GrpcHealthClient = {
   check(options) {
     return new Promise((resolve, reject) => {
       const address = `${options.host}:${options.port}`;
-      const credentials = options.useTls
-        ? grpc.credentials.createSsl()
-        : grpc.credentials.createInsecure();
+      const credentials = buildGrpcCredentials({
+        useTls: options.useTls,
+        ca: options.ca,
+      });
 
       const client = new grpc.Client(address, credentials);
 
       // Use the standard gRPC Health Checking Protocol
       const healthCheckPath = "/grpc.health.v1.Health/Check";
 
+      // Real protobuf wire format (see health-wire.ts): a standard health
+      // server cannot parse anything else.
       const methodDefinition: grpc.MethodDefinition<
         { service: string },
         { status: number }
@@ -209,11 +250,14 @@ const defaultGrpcClient: GrpcHealthClient = {
         requestStream: false,
         responseStream: false,
         requestSerialize: (message: { service: string }) =>
-          Buffer.from(JSON.stringify(message)),
-        requestDeserialize: (data: Buffer) => JSON.parse(data.toString()),
-        responseSerialize: (message: { status: number }) =>
-          Buffer.from(JSON.stringify(message)),
-        responseDeserialize: (data: Buffer) => JSON.parse(data.toString()),
+          encodeHealthRequest(message),
+        requestDeserialize: () => {
+          throw new Error("The health client never receives requests");
+        },
+        responseSerialize: () => {
+          throw new Error("The health client never sends responses");
+        },
+        responseDeserialize: (data: Buffer) => decodeHealthResponse({ data }),
       };
 
       const deadline = new Date(Date.now() + options.timeout);
@@ -227,6 +271,13 @@ const defaultGrpcClient: GrpcHealthClient = {
         (error, response) => {
           client.close();
 
+          // The health protocol answers an unknown service with gRPC status
+          // NOT_FOUND: a completed RPC, reported as SERVICE_UNKNOWN (an
+          // assertable status), not a transport failure.
+          if (error?.code === grpc.status.NOT_FOUND) {
+            resolve({ status: "SERVICE_UNKNOWN" });
+            return;
+          }
           if (error) {
             reject(error);
             return;
@@ -253,48 +304,68 @@ const defaultGrpcClient: GrpcHealthClient = {
 // STRATEGY
 // ============================================================================
 
-export class GrpcHealthCheckStrategy implements HealthCheckStrategy<
+export class GrpcHealthCheckStrategy extends HealthCheckStrategyBase<
   GrpcConfig,
   GrpcTransportClient,
   GrpcResult,
   typeof grpcAggregatedFields
 > {
   id = "grpc";
-  displayName = "gRPC Health Check";
+  transport = grpcTransportPlugin;
+  label = "gRPC";
   description =
-    "gRPC server health check using the standard Health Checking Protocol";
+    "Ask a gRPC server for its health using the standard gRPC health protocol";
   category = StrategyCategory.APPLICATION;
+  connectionIsTheCheck = false;
+  example = "the health of a service";
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "grpc",
+      label: "gRPC service",
+      description: "Call the standard gRPC health service.",
+      icon: "Radio",
+      collectors: [{ collectorId: "healthcheck-grpc.health" }],
+    },
+  ];
 
   private grpcClient: GrpcHealthClient;
 
   constructor(grpcClient: GrpcHealthClient = defaultGrpcClient) {
+    super();
     this.grpcClient = grpcClient;
   }
 
   config: Versioned<GrpcConfig> = new Versioned({
-    version: 2, // Bumped for createClient pattern
+    version: 3, // v3 adds trustCheckstackCertificates
     schema: grpcConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof grpcConfigSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      })
+      .step({
+        fromVersion: 2,
+        toVersion: 3,
+        description:
+          "Add trustCheckstackCertificates (enabled for existing checks)",
+        // IDEMPOTENT: an explicit choice is kept; only a missing field is set.
+        migrate: (data) => withTrustCheckstackCertificates(data),
+      }),
   });
 
   result: Versioned<GrpcResult> = new Versioned({
     version: 2,
     schema: grpcResultSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof grpcResultSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -303,32 +374,28 @@ export class GrpcHealthCheckStrategy implements HealthCheckStrategy<
   });
 
   mergeResult(
-    existing: GrpcAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<GrpcResult>,
+    { existing, run }: { existing: GrpcAggregatedResult | undefined; run: HealthCheckRunForAggregation<GrpcResult> },
   ): GrpcAggregatedResult {
     const metadata = run.metadata;
 
     const avgResponseTime = mergeAverage(
-      existing?.avgResponseTime,
-      metadata?.responseTimeMs,
+      { existing: existing?.avgResponseTime, value: metadata?.responseTimeMs },
     );
 
     const isSuccess = metadata?.status === "SERVING";
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
-    const servingCount = mergeCounter(existing?.servingCount, isSuccess);
+    const servingCount = mergeCounter({ existing: existing?.servingCount, increment: isSuccess });
 
     return { avgResponseTime, successRate, errorCount, servingCount };
   }
 
-  async createClient(
-    config: GrpcConfigInput,
+  protected async connect(
+    { config: validatedConfig }: { config: GrpcConfig },
   ): Promise<ConnectedClient<GrpcTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.host`; reject a render that collapsed to empty here so the
@@ -357,6 +424,16 @@ export class GrpcHealthCheckStrategy implements HealthCheckStrategy<
             port: validatedConfig.port,
             service: request.service,
             useTls: validatedConfig.useTls,
+            // Read per RPC (never cached) so a certificate added in the UI
+            // applies without a restart.
+            ...(validatedConfig.useTls
+              ? await (async () => {
+                  const ca = await resolveOutboundCaIf({
+                    trust: validatedConfig.trustCheckstackCertificates,
+                  });
+                  return ca === undefined ? {} : { ca };
+                })()
+              : {}),
             timeout: validatedConfig.timeout,
           });
           timings.processingMs = Math.max(
@@ -380,7 +457,7 @@ export class GrpcHealthCheckStrategy implements HealthCheckStrategy<
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         // gRPC client is per-request, nothing to close
       },
     };

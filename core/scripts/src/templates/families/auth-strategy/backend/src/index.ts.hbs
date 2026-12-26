@@ -1,0 +1,27 @@
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { authStrategyExtensionPoint } from "@checkstack/auth-backend-api";
+import { pluginMetadata } from "./plugin-metadata";
+import { {{localNameCamel}}Strategy } from "./strategy";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env
+          .getExtensionPoint(authStrategyExtensionPoint)
+          .register({{localNameCamel}}Strategy);
+      },
+    });
+  },
+});
+
+export { pluginMetadata } from "./plugin-metadata";
+export {
+  {{localNameCamel}}Strategy,
+  {{localNameCamel}}ConfigSchema,
+  testDiscovery,
+  STRATEGY_ID,
+  type {{localNamePascal}}Config,
+} from "./strategy";

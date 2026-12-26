@@ -7,16 +7,16 @@ This guide takes you from nothing to logs flowing into a Checkstack log stream. 
 
 ## 1. Create a stream
 
-Sign in as a user who can manage log streams (the `logstream.stream.manage` access rule, held by team owners of the stream and by global stream managers). Open **Telemetry > Log Streams** in the sidebar and create a stream. Give it a name; you can leave the sampling and retention settings on their defaults and change them later.
+Sign in as a user who can manage log streams (the `logstream.stream.manage` access rule, held by team owners of the stream and by global stream managers). Open **Settings > Organization > Telemetry > Log streams** (`/settings/telemetry/log-streams`) and click **New stream**. Give it a name; you can leave the sampling and retention settings on their defaults and change them later.
 
 ## 2. Add a push source
 
-Open the stream, go to its **Sources** tab, click **Add source**, and pick **Push (OTLP / native)**. Give the source a name and create it. On success the source token is shown **once** and starts with `ckls_`. Copy it now and store it wherever your shipper reads secrets; Checkstack keeps only a hash and cannot show it again. The same panel shows ready-to-paste shipper snippets with the token already filled in.
+Open the stream, go to its **Sources** tab, click **New source**, and pick **Send logs (OpenTelemetry or JSON)** in the source editor. Give the source a name and click **Create source**. A dialog then shows the token **once**; it starts with `ckls_`. Copy it now and store it wherever your shipper reads secrets; Checkstack keeps only a hash and cannot show it again. The same panel shows ready-to-paste shipper snippets with the token already filled in.
 
-If you lose the token, rotate it from the source's **rotate** action (the key icon on the source row) and update your shipper with the new value. To revoke access entirely, disable or delete the source.
+If you lose the token, choose **Replace token** in the source's "..." menu and update your shipper with the new value. The old token stops working at once. To stop the source entirely, turn it off or delete it.
 
 > [!CAUTION]
-> A source token grants ingest access to this one stream. Treat it like a password: never commit it, and rotate it if it leaks. Rotation and revocation take effect within about a minute.
+> A source token grants ingest access to this one stream. Treat it like a password: never commit it, and replace it if it leaks. A replaced token stops working within about a minute.
 
 The endpoints and headers below use `ckls_...` as a placeholder. Substitute your real token.
 
@@ -149,7 +149,7 @@ firewall hole to Checkstack.
 
 The satellite is a relay, not a new trust boundary: it forwards the same `ckls_`
 source token your shipper would otherwise send to the core, and the core verifies
-it identically (rotation included). Add the push source exactly as in step 2 above.
+it identically (a replaced token included). Add the push source exactly as in step 2 above.
 
 ### 1. Enable the receiver on the satellite
 
@@ -209,4 +209,4 @@ token belongs to. Confirm ingestion the same way as step 5, on the stream's
 
 ## Next steps
 
-With logs flowing, attach a **Log Stream** health check to a system and assert on the stream's metrics. See [Log health checks](/checkstack/user-guide/concepts/log-streams/#log-health-checks) for the collectors and example assertions, including how to alert when a stream goes silent.
+With logs flowing, attach a **Log stream** health check to a system and assert on the stream's metrics. See [Log health checks](/checkstack/user-guide/concepts/log-streams/#log-health-checks) for the collectors and example assertions, including how to alert when a stream goes silent.

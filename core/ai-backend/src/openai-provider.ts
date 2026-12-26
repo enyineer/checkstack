@@ -1,23 +1,23 @@
 import { z } from "zod";
 import {
+  defineForm,
+  extractErrorMessage,
+  field,
+  type ConnectionTestOutcome,
   Versioned,
   configString,
-  configSecret,
+  secret,
   configNumber,
   configBoolean,
-} from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
-import type {
-  IntegrationProvider,
-  TestConnectionResult,
-} from "@checkstack/integration-backend";
+} from "@checkstack/common";
+import type { IntegrationProvider } from "@checkstack/integration-backend-api";
 import {
   AI_MODEL_FAMILIES,
   OPENAI_COMPATIBLE_DEFAULT_BASE_URL,
   OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
   type OpenAiCompatibleConnection,
 } from "@checkstack/ai-common";
-import type { AiSkillResolver } from "./skill-resolver";
+import type { AiSkillResolver } from "@checkstack/ai-backend-api";
 
 /**
  * Connection schema for an OpenAI-compatible LLM provider (OpenAI, Azure,
@@ -54,61 +54,113 @@ function normalizeSpendCap(value: unknown): unknown {
   return value;
 }
 
-export const OpenAiCompatibleConnectionSchema = z.object({
-  baseUrl: configString({})
-    .url()
-    .default(OPENAI_COMPATIBLE_DEFAULT_BASE_URL)
-    .describe("OpenAI-compatible base URL (e.g. https://api.openai.com/v1)"),
-  apiKey: configSecret({ id: "apiKey" }).describe("API key"),
-  defaultModel: configString({})
-    .min(1)
-    .describe("Default model id (e.g. gpt-4o-mini)"),
-  availableModels: z
-    .array(z.string().min(1))
-    .optional()
-    .describe("Optional allowlist of selectable model ids"),
-  contextWindowTokens: configNumber({})
-    .int()
-    .positive()
-    .optional()
-    .describe(
-      "Model context window in tokens (e.g. 128000). When set, the chat compacts old turns before they overflow it. Blank uses a conservative default.",
+export const OpenAiCompatibleConnectionSchema = defineForm(
+  z.object({
+    baseUrl: field.ui(
+      configString({})
+        .url()
+        .max(2048)
+        .default(OPENAI_COMPATIBLE_DEFAULT_BASE_URL),
+      {
+        label: "Server address",
+        description:
+          "The address of the AI service, for example https://api.openai.com/v1. Any service that works like OpenAI works here, such as Azure, OpenRouter, Ollama or LM Studio.",
+        section: "service",
+      },
     ),
-  modelFamily: z
-    .enum(AI_MODEL_FAMILIES)
-    .optional()
-    .describe(
-      "Declared model family behind this gateway (anthropic / openai / generic). A seam for future family-specific steering; the transport is the same chat-completions API for every value. Native Anthropic features (thinking, prompt caching) need a gateway that forwards them. Blank = generic.",
-    ),
-  disableTopicalClassifier: configBoolean({})
-    .optional()
-    .describe(
-      "Skip the cheap topical pre-classifier round-trip on the first message. The chat already declines off-topic requests in-prompt, so a capable model does not need the extra call. Leave off to keep it (safer for smaller models).",
-    ),
-  spendCap: z
-    .preprocess(
-      normalizeSpendCap,
+    apiKey: field.ui(secret({ id: "apiKey" }).max(4096), {
+      label: "API key",
+      description: "The key your AI service gave you. It is stored encrypted and never shown again.",
+      section: "service",
+    }),
+    defaultModel: field.ui(configString({}).min(1).max(200), {
+      label: "Model",
+      description: "The model to use unless someone picks another, for example gpt-4o-mini.",
+      section: "service",
+    }),
+    availableModels: field.ui(
       z
-        .object({
-          tokenBudget: configNumber({})
-            .int()
-            .positive()
-            .describe(
-              "Max total tokens (input + output) per user per window before chat is refused",
-            ),
-          windowMinutes: configNumber({})
-            .int()
-            .positive()
-            .describe(
-              "Rolling window length in minutes the token budget resets over",
-            ),
-        })
+        .array(z.string().min(1).max(200).describe("Model name"))
+        .max(500)
         .optional(),
-    )
-    .describe(
-      "Optional LLM spend cap (token-count). Leave both fields blank for no cap. Enforced server-side and counted across all pods.",
+      {
+        label: "Models people can pick",
+        description: "Leave empty to let people use any model the service offers.",
+        section: "service",
+        advanced: true,
+      },
     ),
-}) satisfies z.ZodType<OpenAiCompatibleConnection>;
+    contextWindowTokens: field.ui(
+      configNumber({}).int().min(1).max(100_000_000).optional(),
+      {
+        label: "Conversation length limit",
+        description:
+          "How much text the model can read at once, in tokens (for example 128000). When a conversation gets close, older messages are condensed. Leave blank to use a safe default.",
+        section: "service",
+        advanced: true,
+      },
+    ),
+    modelFamily: field
+      .enum(AI_MODEL_FAMILIES, {
+        label: "Kind of model",
+        description:
+          "Which kind of model sits behind this address. Leave blank if you are not sure. Anthropic features such as thinking and prompt caching need an address that passes them through.",
+        section: "service",
+        advanced: true,
+        labels: {
+          anthropic: { label: "Anthropic", description: "Claude models behind the gateway" },
+          openai: { label: "OpenAI", description: "GPT and o-series models" },
+          generic: { label: "Other", description: "Any other OpenAI-compatible model" },
+        },
+      })
+      .optional(),
+    disableTopicalClassifier: field.ui(configBoolean({}).optional(), {
+      label: "Skip the on-topic check",
+      description:
+        "Skips a quick extra request that checks a first message is about Checkstack. A capable model already declines off-topic requests, so you can skip it to save a call. Leave off for smaller models.",
+      section: "service",
+      advanced: true,
+    }),
+    spendCap: field.ui(
+      z.preprocess(
+        normalizeSpendCap,
+        z
+          .object({
+            tokenBudget: field.ui(
+              configNumber({}).int().min(1).max(1_000_000_000_000),
+              {
+                label: "Tokens per person",
+                description:
+                  "The most tokens (input and output together) one person can use in the window before chat is refused.",
+              },
+            ),
+            windowMinutes: field.duration({
+              label: "Window",
+              description: "How long the token limit lasts before it starts over.",
+              storedAs: "min",
+              integer: true,
+              presets: ["1h", "1d", "7d", "30d"],
+              min: "1min",
+              max: "365d",
+            }),
+          })
+          .optional(),
+      ),
+      {
+        label: "Spending limit",
+        description:
+          "Leave both fields blank for no limit. The limit is shared across all servers.",
+        section: "limits",
+      },
+    ),
+  }),
+  {
+    sections: [
+      { id: "service", title: "AI service" },
+      { id: "limits", title: "Limits" },
+    ],
+  },
+).schema satisfies z.ZodType<OpenAiCompatibleConnection>;
 
 /**
  * The OpenAI-compatible integration provider. Registering it through
@@ -129,11 +181,12 @@ export function createOpenAiCompatibleProvider({
 } = {}): IntegrationProvider<OpenAiCompatibleConnection> {
   return {
     id: OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
-    displayName: "OpenAI-compatible",
+    label: "OpenAI-compatible",
     description:
-      "LLM provider for the AI platform (OpenAI, Azure, OpenRouter, Ollama, vLLM, LM Studio).",
+      "Use OpenAI, Azure, OpenRouter or a model on your own server for the assistant and AI steps",
     icon: "Sparkles",
-    connectionSchema: new Versioned({
+    usedBy: "The assistant, automations and voice calls",
+    config: new Versioned({
       version: 1,
       schema: OpenAiCompatibleConnectionSchema,
     }),
@@ -152,9 +205,11 @@ Configure credentials for any OpenAI-compatible chat-completions endpoint.
    allowlist of selectable models.
       `.trim(),
     },
-    async testConnection(
-      config: OpenAiCompatibleConnection,
-    ): Promise<TestConnectionResult> {
+    async testConnection({
+      config,
+    }: {
+      config: OpenAiCompatibleConnection;
+    }): Promise<ConnectionTestOutcome> {
       try {
         // Strip trailing slashes without a backtracking-prone regex
         // (`/\/+$/` is O(n^2) on inputs like "////...x" - CodeQL js/polynomial-redos).
@@ -165,14 +220,14 @@ Configure credentials for any OpenAI-compatible chat-completions endpoint.
         });
         if (!response.ok) {
           return {
-            success: false,
+            ok: false,
             message: `Provider returned ${response.status} ${response.statusText}`,
           };
         }
-        return { success: true, message: "Connection successful" };
+        return { ok: true, message: "Connection successful" };
       } catch (error) {
         return {
-          success: false,
+          ok: false,
           message: `Failed to reach provider: ${extractErrorMessage(error)}`,
         };
       }

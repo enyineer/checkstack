@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpButton } from "./HelpLabel";
 import {
   Accordion,
   AccordionContent,
@@ -6,15 +7,20 @@ import {
   AccordionTrigger,
   ActionCard,
   type ActionCardMenuItem,
+  type ActionCardProps,
   Checkbox,
   cn,
   Input,
+  StepPanelPortal,
+  STEP_SELECTED_CLASS,
+  useStepPanelItem,
   Label,
 } from "@checkstack/ui";
 import type {
   ActionInput,
   ActionPath,
   AutomationDefinition,
+  AutomationFieldHelpId,
   ChooseInput,
   ConditionGuardInput,
   DelayInput,
@@ -22,6 +28,9 @@ import type {
   ProviderAction,
   RepeatInput,
   SequenceInput,
+  SetSubjectInput,
+  FindArtifactInput,
+  CloseArtifactInput,
   StopInput,
   VariablesInput,
   WaitForTriggerInput,
@@ -34,14 +43,21 @@ import {
   collectActionIds,
   defaultActionId,
 } from "./action-helpers";
-import { summarizeAction, withArtifactReference } from "./item-summary";
-import { ItemSheet } from "./ItemSheet";
+import { isResultUsed, summarizeAction, withResultNote } from "./item-summary";
+import { useTargetNames } from "./target/TargetNamesContext";
+import { viaLabelFor } from "./via-label";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
-import { useActionIssues } from "./editor-validation";
+import { actionPathToDefPath, useActionIssues, useNestedIssueCount } from "./editor-validation";
+import { countLabel } from "@checkstack/common";
+import { actionKey } from "./validation-visibility";
+import { useCardErrorVisibility } from "./validation-visibility-context";
 import {
   ConditionGuardActionBody,
   DelayActionBody,
   ProviderActionBody,
+  SetSubjectActionBody,
+  FindArtifactActionBody,
+  CloseArtifactActionBody,
   StopActionBody,
   VariablesActionBody,
   WaitForTriggerActionBody,
@@ -62,29 +78,35 @@ export interface ActionEditorProps {
   onDuplicate?: () => void;
   path: ActionPath;
   definition: AutomationDefinition;
-  dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>;
+  dragHandleProps?: ActionCardProps["dragHandleProps"];
+  /** Move up / Move down handlers of the step's list (omit outside a list). */
+  reorder?: ActionCardProps["reorder"];
   stableId: string;
   disabled?: boolean;
 }
 
 /**
- * Compact, uppercase "eyebrow" label for the action's secondary metadata
- * fields (type / id / description / failure behaviour). Deliberately
+ * Compact "eyebrow" label for the action's secondary metadata
+ * fields (type / id / description / failure behavior). Deliberately
  * smaller and quieter than the `DynamicForm` config field labels so the
  * action's own configuration stays the focal point of the card.
  */
 const MetaField: React.FC<{
   label: string;
   htmlFor?: string;
+  helpId?: AutomationFieldHelpId;
   children: React.ReactNode;
-}> = ({ label, htmlFor, children }) => (
+}> = ({ label, htmlFor, helpId, children }) => (
   <div className="space-y-1.5">
-    <label
-      htmlFor={htmlFor}
-      className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
-    >
-      {label}
-    </label>
+    <span className="flex items-center gap-1">
+      <Label
+        htmlFor={htmlFor}
+        className="leading-normal block text-xs font-medium text-muted-foreground"
+      >
+        {label}
+      </Label>
+      {helpId && <HelpButton helpId={helpId} subject={label} />}
+    </span>
     {children}
   </div>
 );
@@ -106,13 +128,18 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   path,
   definition,
   dragHandleProps,
+  reorder,
   stableId,
   disabled,
 }) => {
-  const { actions } = useAutomationRegistry();
+  const { actions, triggers, outcomes, artifactTypes } = useAutomationRegistry();
+  const targetNames = useTargetNames();
   const kind = actionKindOf(value);
   const meta = ACTION_KIND_META[kind];
-  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const panel = useStepPanelItem({
+    itemId: `action:${stableId}`,
+    rowId: stableId,
+  });
   const {
     templateProperties,
     variableNodes,
@@ -129,26 +156,53 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
     actions.find((a) => a.qualifiedId === qualified)?.displayName,
   );
 
-  // Collapsed-row summary derived from the config; falls back to the
-  // operator's description/id note when there's no derivable summary.
+  // The author's own note wins; else the card says what the step does.
   const producedBy =
     "action" in value && typeof value.action === "string"
       ? actions.find((a) => a.qualifiedId === value.action)?.produces
       : undefined;
-  const summary = withArtifactReference({
+  const summary = withResultNote({
     summary:
-      summarizeAction(value) ??
       value.description ??
-      (value.id && !producedBy ? `id: ${value.id}` : undefined),
-    id: value.id,
-    produces: producedBy,
+      summarizeAction(value, {
+        targets: targetNames,
+        action: (id) => actions.find((a) => a.qualifiedId === id)?.description,
+        trigger: (id) => triggers.find((t) => t.qualifiedId === id)?.displayName,
+        result: (id) => artifactTypes.find((t) => t.qualifiedId === id)?.displayName,
+        outcome: (id) => outcomes.find((o) => o.qualifiedId === id)?.conditionLabel,
+      }),
+    used:
+      producedBy !== undefined &&
+      value.id !== undefined &&
+      isResultUsed({ definition, id: value.id }),
   });
 
   const enabledValue = value.enabled !== false;
-  const issues = useActionIssues(path);
+  const ownIssues = useActionIssues(path);
+  const nested = useNestedIssueCount(path);
+  // While its editor is open the steps inside show their own problems.
+  const issues =
+    nested > 0 && !panel.selected
+      ? [...ownIssues, `${countLabel({ count: nested, singular: "problem" })} in the steps inside`]
+      : ownIssues;
+  const { visible: showErrors, touch } = useCardErrorVisibility({
+    key: actionKey({ id: stableId }),
+    path: actionPathToDefPath(path),
+    open: panel.open,
+  });
+  // Leaving the editor counts as touching the card.
+  const wasSelected = React.useRef(false);
+  React.useEffect(() => {
+    if (wasSelected.current && !panel.selected) touch();
+    wasSelected.current = panel.selected;
+  }, [panel.selected, touch]);
+  const lastStep = path.at(-1);
+  const via = lastStep
+    ? viaLabelFor({ slot: lastStep.slot, whenIndex: lastStep.whenIndex })
+    : undefined;
   // `id` auto-fills on blur, so it isn't a meaningful "advanced was
-  // customised" signal; open the metadata disclosure only when the operator
-  // set a description or flipped the failure behaviour.
+  // customized" signal; open the metadata disclosure only when the operator
+  // set a description or flipped the failure behavior.
   const hasAdvancedMeta =
     value.description !== undefined || value.continue_on_error === true;
 
@@ -162,7 +216,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
     ? []
     : [
         {
-          label: enabledValue ? "Disable" : "Enable",
+          label: enabledValue ? "Turn off" : "Turn on",
           icon: enabledValue ? "PowerOff" : "Power",
           onClick: () => onChange({ ...value, enabled: !enabledValue }),
         },
@@ -177,8 +231,11 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           : []),
         {
           label: "Delete",
-          icon: "Trash2",
-          onClick: onDelete,
+          icon: "Trash",
+          onClick: () => {
+            panel.close();
+            onDelete();
+          },
           variant: "destructive",
         },
       ];
@@ -192,16 +249,19 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         category={meta.label}
         icon={meta.icon}
         enabled={enabledValue}
-        onOpenSheet={() => setSheetOpen(true)}
+        onOpenSheet={panel.open}
         actions={menuItems}
         dragHandleProps={disabled ? undefined : dragHandleProps}
-        errors={issues}
+        reorder={disabled ? undefined : reorder}
+        selected={panel.selected}
+        errors={showErrors ? issues : undefined}
+        className={panel.selected ? STEP_SELECTED_CLASS : undefined}
       />
-      <ItemSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
+      <StepPanelPortal
+        item={panel}
         title={title}
         description={meta.label}
+        via={via}
       >
       <div className="space-y-4">
         <ActionBody
@@ -218,27 +278,26 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           disabled={disabled}
         />
 
-        {/* Per-action metadata — id, description, failure behaviour — tucked
+        {/* Per-action metadata — id, description, failure behavior — tucked
             behind a collapsed disclosure so the action's own configuration
             above reads as the primary content of the card. The action's kind
             is fixed at creation; to change it, add a new step and delete this
             one. Enable/disable lives on the card header, not here. */}
         <Accordion
-          type="single"
-          collapsible
+          mode="optional"
           defaultValue={hasAdvancedMeta ? "advanced" : undefined}
           className="w-full"
         >
           <AccordionItem value="advanced" className="border-b-0">
             <AccordionTrigger className="py-2 text-xs hover:no-underline">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 Advanced
               </span>
             </AccordionTrigger>
             <AccordionContent className="pb-0">
               <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-3">
                 <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                  <MetaField label="Id" htmlFor={`${stableId}-id`}>
+                  <MetaField label="Name in templates" htmlFor={`${stableId}-id`} helpId="action.id">
                     <Input
                       id={`${stableId}-id`}
                       value={value.id ?? ""}
@@ -260,9 +319,9 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                           id: defaultActionId(value, taken),
                         });
                       }}
-                      placeholder="Generated on blur"
+                      placeholder="Filled in for you"
                       disabled={disabled}
-                      className="h-8 text-xs"
+                      className="text-xs"
                     />
                   </MetaField>
 
@@ -276,42 +335,39 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                           description: event.target.value || undefined,
                         })
                       }
-                      placeholder="Optional note"
+                      placeholder="A note for your team"
                       disabled={disabled}
-                      className="h-8 text-xs"
+                      className="text-xs"
                     />
                   </MetaField>
                 </div>
 
-                <MetaField label="On failure">
-                  <div
+                <MetaField label="If this step fails" helpId="action.continueOnError">
+                  <Label
                     className={cn(
+"font-normal leading-normal",
                       "flex h-8 items-center gap-2 select-none",
                       disabled ? "cursor-not-allowed" : "cursor-pointer",
                     )}
-                    onClick={() =>
-                      !disabled &&
-                      onChange({
-                        ...value,
-                        continue_on_error: value.continue_on_error !== true,
-                      })
-                    }
                   >
                     <Checkbox
                       checked={value.continue_on_error === true}
                       disabled={disabled}
+                      onCheckedChange={(checked) =>
+                        onChange({ ...value, continue_on_error: checked })
+                      }
                     />
-                    <Label className="text-xs font-normal text-muted-foreground cursor-pointer">
-                      Continue on error
-                    </Label>
-                  </div>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      Go on with the next step
+                    </span>
+                  </Label>
                 </MetaField>
               </div>
             </AccordionContent>
           </AccordionItem>
         </Accordion>
       </div>
-      </ItemSheet>
+      </StepPanelPortal>
     </>
   );
 };
@@ -454,6 +510,36 @@ const ActionBody: React.FC<{
       return (
         <DelayActionBody
           value={value as DelayInput}
+          onChange={(next) => onChange(next)}
+          completionProvider={templateCompletion}
+          disabled={disabled}
+        />
+      );
+    }
+    case "set_subject": {
+      return (
+        <SetSubjectActionBody
+          value={value as SetSubjectInput}
+          onChange={(next) => onChange(next)}
+          completionProvider={templateCompletion}
+          disabled={disabled}
+        />
+      );
+    }
+    case "find_artifact": {
+      return (
+        <FindArtifactActionBody
+          value={value as FindArtifactInput}
+          onChange={(next) => onChange(next)}
+          completionProvider={templateCompletion}
+          disabled={disabled}
+        />
+      );
+    }
+    case "close_artifact": {
+      return (
+        <CloseArtifactActionBody
+          value={value as CloseArtifactInput}
           onChange={(next) => onChange(next)}
           completionProvider={templateCompletion}
           disabled={disabled}

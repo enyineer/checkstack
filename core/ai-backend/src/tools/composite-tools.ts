@@ -1,4 +1,4 @@
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createDocsTools } from "./docs-tools";
 import { createProbeUrlTool } from "./probe-url";
 import { createAskOperatorTool } from "./ask-operator";

@@ -3,13 +3,14 @@ import type { RpcClient } from "@checkstack/backend-api";
 import type {
   WidgetResolveContext,
   WidgetTypeDefinition,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 import { registerMaintenanceStatusWidgets } from "./status-page-widget";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 function capture(): WidgetTypeDefinition {
   let captured: WidgetTypeDefinition | undefined;
   registerMaintenanceStatusWidgets({
-    registerWidgetType: (def) => {
+    register: (def) => {
       captured = def;
     },
   });
@@ -18,14 +19,16 @@ function capture(): WidgetTypeDefinition {
 }
 
 const noReadCtx: WidgetResolveContext = {
-  rpcClient: {
+  rpcClient: stubRpcClient({
     forPlugin: () => {
       throw new Error("must not read");
     },
-  } as unknown as RpcClient,
+  }),
   cache: () => {
     throw new Error("must not read");
   },
+  locale: "en",
+  now: new Date(),
 };
 
 describe("maintenance widget — fail closed (S1)", () => {
@@ -70,6 +73,8 @@ function makeCtx(args: {
   updatesById?: Record<string, UpdateFixture[]>;
   envSystems?: Record<string, string[]>;
   systems?: Array<{ id: string; name: string }>;
+  /** Team-private maintenance ids (auth `listPrivateObjectIds`). */
+  privateIds?: string[];
 }): WidgetResolveContext {
   const {
     publishedEnvironmentIds,
@@ -77,6 +82,7 @@ function makeCtx(args: {
     updatesById = {},
     envSystems = {},
     systems = [],
+    privateIds = [],
   } = args;
   const memo = new Map<string, Promise<unknown>>();
   const api = {
@@ -94,9 +100,15 @@ function makeCtx(args: {
         createdAt: new Date(),
         updatedAt: new Date(),
       })),
-    getGroups: async () => [],
-    getSystems: async () => ({ systems }),
-    listMaintenances: async () => ({ maintenances }),
+    listGroups: async () => [],
+    listPrivateObjectIds: async () => privateIds,
+    listSystems: async () => ({ systems }),
+    listMaintenances: async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number } = {}) => ({
+      items: maintenances.slice(offset, offset + limit),
+      total: maintenances.length,
+      limit,
+      offset,
+    }),
     getBulkMaintenanceUpdates: async ({
       maintenanceIds,
     }: {
@@ -108,16 +120,24 @@ function makeCtx(args: {
     },
   };
   return {
-    rpcClient: {
+    rpcClient: stubRpcClient({
       forPlugin: () => api,
-    } as unknown as RpcClient,
-    cache: <T,>(key: string, loader: () => Promise<T>): Promise<T> => {
+    }),
+    cache: <T,>({
+      key,
+      loader,
+    }: {
+      key: string;
+      loader: () => Promise<T>;
+    }): Promise<T> => {
       const existing = memo.get(key);
       if (existing) return existing as Promise<T>;
       const created = loader();
       memo.set(key, created);
       return created;
     },
+    locale: "en",
+    now: new Date(),
     publishedEnvironmentIds,
   };
 }
@@ -217,6 +237,29 @@ describe("maintenance widget — resolveDetail (full detail page)", () => {
     expect(detail.description).toBe("We are upgrading Postgres. See **details**.");
   });
 
+  test("a team-private maintenance never reaches the public page (list or detail)", async () => {
+    const widget = capture();
+    const ctx = () =>
+      makeCtx({
+        maintenances: [window, { ...window, id: "mw-2", title: "Public one" }],
+        updatesById,
+        systems,
+        privateIds: ["mw-1"],
+      });
+    const list = (await widget.resolvePublic({
+      config: { systemIds: ["s1"] },
+      ctx: ctx(),
+    })) as { maintenances: Array<{ id: string }> };
+    expect(list.maintenances.map((m) => m.id)).toEqual(["mw-2"]);
+    expect(
+      await widget.resolveDetail!({
+        id: "mw-1",
+        config: { systemIds: ["s1"] },
+        ctx: ctx(),
+      }),
+    ).toBeNull();
+  });
+
   test("returns null for an id the page does not surface (anti-enumeration gate)", async () => {
     const widget = capture();
     expect(
@@ -233,5 +276,57 @@ describe("maintenance widget — resolveDetail (full detail page)", () => {
     expect(
       await widget.resolveDetail!({ id: "mw-1", config: {}, ctx: noReadCtx }),
     ).toBeNull();
+  });
+});
+
+// See the incidents widget: the renderer and detail page ship in the plugin's
+// lean public remote, which the custom-domain bundle loads on demand.
+describe("maintenance widget - public renderer remote", () => {
+  test("declares its frontend renderer remote for the custom-domain bundle", () => {
+    expect(capture().rendererRemote).toBe("@checkstack/maintenance-frontend");
+  });
+});
+
+describe("maintenance widget - public system name fallback", () => {
+  const systems = [{ id: "s1", name: "Checkout" }];
+
+  const names = async ({
+    systemLabels,
+    publicSystemLabels,
+    systemId = "s1",
+  }: {
+    systemLabels?: Record<string, string>;
+    publicSystemLabels?: Record<string, string>;
+    systemId?: string;
+  }) => {
+    const ctx = { ...makeCtx({ systems }), ...(publicSystemLabels ? { publicSystemLabels } : {}) };
+    const detailed = await capture().resolveScopedSystemsDetailed!({
+      config: { systemIds: [systemId], ...(systemLabels ? { systemLabels } : {}) },
+      ctx,
+    });
+    return detailed.map((d) => d.name);
+  };
+
+  test("the block's own label wins over the page-wide label and the catalog name", async () => {
+    expect(
+      await names({
+        systemLabels: { s1: "Block label" },
+        publicSystemLabels: { s1: "Page label" },
+      }),
+    ).toEqual(["Block label"]);
+  });
+
+  test("the page-wide public label wins over the catalog name", async () => {
+    expect(await names({ publicSystemLabels: { s1: "Page label" } })).toEqual([
+      "Page label",
+    ]);
+  });
+
+  test("with no label the catalog display name is shown", async () => {
+    expect(await names({})).toEqual(["Checkout"]);
+  });
+
+  test("a system without a name is left out, its id is never shown", async () => {
+    expect(await names({ systemId: "gone-id" })).toEqual([]);
   });
 });

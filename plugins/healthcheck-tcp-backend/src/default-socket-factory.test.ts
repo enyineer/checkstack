@@ -56,7 +56,9 @@ describe("defaultSocketFactory (real Bun.connect)", () => {
     const strategy = new TcpHealthCheckStrategy();
 
     await expect(
-      strategy.createClient({ host: "127.0.0.1", port, timeout: 1000 }),
+      strategy.createClient({
+        config: { host: "127.0.0.1", port, timeout: 1000 },
+      }),
     ).rejects.toBeInstanceOf(Error);
 
     await flush();
@@ -78,9 +80,11 @@ describe("defaultSocketFactory (real Bun.connect)", () => {
     try {
       const strategy = new TcpHealthCheckStrategy();
       const connected = await strategy.createClient({
-        host: "127.0.0.1",
-        port: listener.port,
-        timeout: 1000,
+        config: {
+          host: "127.0.0.1",
+          port: listener.port,
+          timeout: 1000,
+        },
       });
       const result = await connected.client.exec({
         type: "read",

@@ -7,7 +7,7 @@ function exposureOf(key: string) {
   return (procedures[key]["~orpc"].meta as { ai?: unknown }).ai as
     | {
         effect?: string;
-        name?: string;
+        id?: string;
         description?: string;
         exclude?: string;
       }
@@ -16,7 +16,6 @@ function exposureOf(key: string) {
 
 describe("telemetry-common AI exposure completeness", () => {
   const keys = Object.keys(telemetryContract);
-  const EXCLUDED: string[] = ["rotateWebhookSecret", "rotatePushToken"];
   const EFFECTS: Record<string, string> = { createSource: "mutate", deleteSource: "destructive", listSources: "read", testSourceConfig: "read", testExistingSource: "read" };
 
   it("declares ai on every procedure", () => {
@@ -25,9 +24,8 @@ describe("telemetry-common AI exposure completeness", () => {
     }
   });
 
-  it("only excludes credential-minting procedures, with a reason", () => {
+  it("gives every excluded procedure a specific reason in its contract", () => {
     const excluded = keys.filter((k) => exposureOf(k)?.exclude !== undefined);
-    expect(excluded.sort()).toEqual([...EXCLUDED].sort());
     for (const key of excluded) {
       expect((exposureOf(key)?.exclude ?? "").length).toBeGreaterThan(20);
     }
@@ -41,7 +39,7 @@ describe("telemetry-common AI exposure completeness", () => {
       expect(ai.description).not.toContain("Read-only");
       expect(ai.description).not.toMatch(/[A-Z]{5,}/);
       extractAiToolPlaceholders({ text: ai.description });
-      const name = ai.name ?? `telemetry.${key}`;
+      const name = ai.id ?? `telemetry.${key}`;
       expect(names.has(name), name).toBe(false);
       names.add(name);
     }

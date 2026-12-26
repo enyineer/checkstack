@@ -1,16 +1,17 @@
 import React, { useMemo, useState } from "react";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   CopyableValue,
-  Tabs,
+  SegmentedControl,
+  SettingsLink,
+  QueryErrorState,
+  SettingsSection,
 } from "@checkstack/ui";
-import { Bot } from "lucide-react";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
-import { AuthApi } from "@checkstack/auth-common";
+import {
+  AuthApi,
+  aiToolsSettingsPage,
+  profileSettingsPage,
+} from "@checkstack/auth-common";
 import {
   buildMcpClientSetups,
   buildMcpEndpointUrl,
@@ -20,7 +21,7 @@ import {
 /**
  * Per-client setup instructions for the MCP endpoint: one tab per client, each
  * with its copyable command or config file and how its sign-in starts. Shared
- * by the profile card (every user) and the admin MCP Server tab.
+ * by the profile card (every user) and the AI tools settings page.
  */
 export const McpClientSetupGuide: React.FC<{ url: string }> = ({ url }) => {
   const setups = useMemo(() => buildMcpClientSetups({ url }), [url]);
@@ -29,10 +30,13 @@ export const McpClientSetupGuide: React.FC<{ url: string }> = ({ url }) => {
 
   return (
     <div className="space-y-4">
-      <Tabs
-        items={setups.map(({ id, label }) => ({ id, label }))}
-        activeTab={active?.id ?? ""}
-        onTabChange={setActiveId}
+      {/* A segmented control, not tabs: this guide sits inside a settings
+          section whose page already has the one tab row. */}
+      <SegmentedControl
+        ariaLabel="AI tool"
+        options={setups.map(({ id, label }) => ({ value: id, label }))}
+        value={active?.id ?? ""}
+        onValueChange={setActiveId}
       />
       {active && (
         <div className="space-y-3">
@@ -44,7 +48,7 @@ export const McpClientSetupGuide: React.FC<{ url: string }> = ({ url }) => {
               </p>
               <CopyableValue
                 value={snippet.value}
-                label={snippet.label}
+                noun={snippet.label}
                 multiline={snippet.value.includes("\n")}
               />
             </div>
@@ -60,34 +64,55 @@ export const McpClientSetupGuide: React.FC<{ url: string }> = ({ url }) => {
 };
 
 /**
- * "Connect an AI agent" on the profile page: lets any signed-in user connect
- * their own agent (Claude Code, opencode, Codex, ...) to the MCP server. Hidden
+ * "Connect an AI tool" on the profile page: lets any signed-in user connect
+ * their own AI tool (Claude Code, opencode, Codex, ...) to the MCP server. Hidden
  * while the server is off, since there is nothing to connect to.
  */
 export const ConnectAiAgentCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
   const { baseUrl } = useRuntimeConfig();
-  const { data } = authClient.getMcpConnectionInfo.useQuery({});
+  const info = authClient.getMcpConnectionInfo.useGatedQuery({});
 
-  if (!data?.enabled) return;
+  if (info.state === "loading" || info.state === "idle") return;
+  // Never a silent gap: the Profile page promises this section, so say why
+  // there is nothing to set up when the server is off or the read failed.
+  if (info.state !== "ready" || !info.data.enabled) {
+    return (
+      <SettingsSection id="ai-agents" title="Connect an AI tool">
+        {info.state === "ready" ? (
+          <p className="text-sm text-muted-foreground">
+            AI tools cannot connect here yet. An administrator can turn this on
+            in <SettingsLink page={aiToolsSettingsPage} />.
+          </p>
+        ) : info.state === "error" ? (
+          <QueryErrorState
+            compact
+            error={info.error}
+            resource="whether AI tools can connect"
+            onRetry={() => void info.refetch()}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Your role does not let you connect AI tools.
+          </p>
+        )}
+      </SettingsSection>
+    );
+  }
 
   return (
-    <Card className="w-full max-w-2xl bg-card">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Bot className="h-5 w-5" />
-          Connect an AI agent
-        </CardTitle>
-        <CardDescription>
-          Let your AI agent read and, with your approval, change Checkstack as
-          you. It signs in with your account and can never do more than you
-          can. Connected agents appear under Sessions & connected apps, where
-          you can revoke them.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <McpClientSetupGuide url={buildMcpEndpointUrl({ baseUrl })} />
-      </CardContent>
-    </Card>
+    <SettingsSection
+      id="ai-agents"
+      title="Connect an AI tool"
+      description={
+        <>
+          It signs in as you and can never do more than you can. Disconnect it
+          any time in{" "}
+          <SettingsLink page={profileSettingsPage} section="sessions" />.
+        </>
+      }
+    >
+      <McpClientSetupGuide url={buildMcpEndpointUrl({ baseUrl })} />
+    </SettingsSection>
   );
 };

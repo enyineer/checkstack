@@ -77,7 +77,7 @@ describe("QueueInfoCollector", () => {
   });
 
   it("should aggregate correctly", () => {
-    const runs: Parameters<typeof collector.mergeResult>[1][] = [
+    const runs: Parameters<typeof collector.mergeResult>[0]["run"][] = [
       {
         status: "healthy" as const,
         latencyMs: 100,
@@ -104,8 +104,11 @@ describe("QueueInfoCollector", () => {
       },
     ];
 
-    let aggregated = collector.mergeResult(undefined, runs[0]);
-    aggregated = collector.mergeResult(aggregated, runs[1]);
+    let aggregated = collector.mergeResult({
+      existing: undefined,
+      run: runs[0],
+    });
+    aggregated = collector.mergeResult({ existing: aggregated, run: runs[1] });
 
     expect(aggregated.avgQueueLength.avg).toBe(4);
     expect(aggregated.maxQueueLength.max).toBe(5);

@@ -12,7 +12,7 @@ import {
 const HOUR = 3_600_000;
 
 describe("resolveGrain", () => {
-  it("honours an explicit grain", () => {
+  it("honors an explicit grain", () => {
     const from = new Date(0);
     const to = new Date(10 * HOUR);
     expect(resolveGrain({ from, to, explicit: "minute" })).toBe("minute");

@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { AuthService, AuthUser } from "@checkstack/backend-api";
 import {
+  canManageConfigurationByTeam,
+  canReadConfiguration,
   canReadConfigurationScope,
-  hasConfigurationReadGrant,
   hasGlobalConfigurationRead,
   listReadableSystemIds,
   resolveAssignmentRowScope,
@@ -11,10 +12,11 @@ import {
 
 /**
  * Regression guard for the configuration-centric assignment authorization:
- * global `configuration.read`/`.manage` (or wildcard/service) or a team grant
- * on the CONFIGURATION yields every assignment row, a system-scoped caller is
- * restricted to the systems their teams may read, anyone else is forbidden,
- * and any auth (S2S) failure fails CLOSED.
+ * a global `configuration.read`/`.manage` (or wildcard/service) reader of a
+ * configuration that is not private yields every assignment row, so does a
+ * team role that manages the configuration (direct, or Editor on every
+ * assigned system); other readers are restricted to the systems they may read,
+ * anyone else is forbidden, and any auth (S2S) failure fails CLOSED.
  */
 
 const QUALIFIED_READ = "healthcheck.healthcheck.read";
@@ -50,22 +52,54 @@ describe("hasGlobalConfigurationRead", () => {
 });
 
 describe("resolveAssignmentRowScope", () => {
-  test("global read rule yields every row", () => {
+  const base = { canRead: false, canManage: false, readableSystemIds: [] };
+
+  test("a global reader whose read verdict holds sees every row", () => {
     expect(
       resolveAssignmentRowScope({
+        ...base,
         user: realUser([QUALIFIED_READ]),
-        hasConfigurationGrant: false,
-        readableSystemIds: [],
+        canRead: true,
       }),
     ).toEqual({ kind: "all" });
   });
 
-  test("a configuration team grant yields every row", () => {
+  test("a global reader of a configuration PRIVATE to other teams is forbidden", () => {
+    // The platform verdict denies (private), and no system is readable.
+    expect(
+      resolveAssignmentRowScope({ ...base, user: realUser([QUALIFIED_READ]) }),
+    ).toEqual({ kind: "forbidden" });
+  });
+
+  test("a team manager of the configuration sees every row", () => {
     expect(
       resolveAssignmentRowScope({
+        ...base,
         user: realUser([]),
-        hasConfigurationGrant: true,
-        readableSystemIds: [],
+        canRead: true,
+        canManage: true,
+        readableSystemIds: ["sys-1"],
+      }),
+    ).toEqual({ kind: "all" });
+  });
+
+  test("a team reader (e.g. Viewer on one assigned system) is scoped to readable systems", () => {
+    expect(
+      resolveAssignmentRowScope({
+        ...base,
+        user: realUser([]),
+        canRead: true,
+        readableSystemIds: ["sys-1"],
+      }),
+    ).toEqual({ kind: "scoped", systemIds: ["sys-1"] });
+  });
+
+  test("a direct read grant with no readable system sees every row", () => {
+    expect(
+      resolveAssignmentRowScope({
+        ...base,
+        user: realUser([]),
+        canRead: true,
       }),
     ).toEqual({ kind: "all" });
   });
@@ -73,28 +107,30 @@ describe("resolveAssignmentRowScope", () => {
   test("system grants alone scope the rows to those systems", () => {
     expect(
       resolveAssignmentRowScope({
+        ...base,
         user: realUser([]),
-        hasConfigurationGrant: false,
         readableSystemIds: ["sys-1"],
       }),
     ).toEqual({ kind: "scoped", systemIds: ["sys-1"] });
   });
 
-  test("no global rule and no grant of either kind is forbidden", () => {
+  test("no verdict and no readable system is forbidden", () => {
     expect(
-      resolveAssignmentRowScope({
-        user: realUser([]),
-        hasConfigurationGrant: false,
-        readableSystemIds: [],
-      }),
+      resolveAssignmentRowScope({ ...base, user: realUser([]) }),
     ).toEqual({ kind: "forbidden" });
   });
 
-  test("missing user is forbidden", () => {
+  test("services see every row; a missing user is forbidden", () => {
     expect(
       resolveAssignmentRowScope({
+        ...base,
+        user: { type: "service", pluginId: "slo" },
+      }),
+    ).toEqual({ kind: "all" });
+    expect(
+      resolveAssignmentRowScope({
+        ...base,
         user: undefined,
-        hasConfigurationGrant: false,
         readableSystemIds: ["sys-1"],
       }),
     ).toEqual({ kind: "forbidden" });
@@ -103,38 +139,68 @@ describe("resolveAssignmentRowScope", () => {
   test("a read rule from ANOTHER plugin does not unlock the rows", () => {
     expect(
       resolveAssignmentRowScope({
+        ...base,
         user: realUser(["incident.incident.read"]),
-        hasConfigurationGrant: false,
-        readableSystemIds: [],
       }),
     ).toEqual({ kind: "forbidden" });
   });
 });
 
-describe("hasConfigurationReadGrant", () => {
-  test("resolves a READ grant on the configuration via the auth S2S", async () => {
+describe("canReadConfiguration / canManageConfigurationByTeam", () => {
+  test("asks the platform for a READ verdict, passing the caller's global flag", async () => {
+    const seen: { objectId: string; action: string; hasGlobalAccess: boolean }[] =
+      [];
     const auth = authWith({
-      check: async ({ objectType, objectId, action }) => {
+      check: async ({ objectType, objectId, action, hasGlobalAccess }) => {
         expect(objectType).toBe("healthcheck.healthcheck");
-        expect(action).toBe("read");
+        seen.push({ objectId, action, hasGlobalAccess });
         return { hasAccess: objectId === "cfg-1" };
       },
     });
 
     await expect(
-      hasConfigurationReadGrant({
+      canReadConfiguration({
         auth,
         user: realUser([]),
         configurationId: "cfg-1",
       }),
     ).resolves.toBe(true);
     await expect(
-      hasConfigurationReadGrant({
+      canReadConfiguration({
         auth,
-        user: realUser([]),
+        user: realUser([QUALIFIED_READ]),
         configurationId: "cfg-2",
       }),
     ).resolves.toBe(false);
+    expect(seen).toEqual([
+      { objectId: "cfg-1", action: "read", hasGlobalAccess: false },
+      { objectId: "cfg-2", action: "read", hasGlobalAccess: true },
+    ]);
+  });
+
+  test("the manage verdict is team-only (global manage is not consulted)", async () => {
+    const auth = authWith({
+      check: async ({ action, hasGlobalAccess }) => ({
+        hasAccess: action === "manage" && !hasGlobalAccess,
+      }),
+    });
+    await expect(
+      canManageConfigurationByTeam({
+        auth,
+        user: realUser([QUALIFIED_MANAGE]),
+        configurationId: "cfg-1",
+      }),
+    ).resolves.toBe(true);
+  });
+
+  test("services are trusted for read", async () => {
+    await expect(
+      canReadConfiguration({
+        auth: authWith({}),
+        user: { type: "service", pluginId: "gitops" },
+        configurationId: "cfg-1",
+      }),
+    ).resolves.toBe(true);
   });
 
   test("fails CLOSED when the auth S2S errors", async () => {
@@ -145,7 +211,14 @@ describe("hasConfigurationReadGrant", () => {
     });
 
     await expect(
-      hasConfigurationReadGrant({
+      canReadConfiguration({
+        auth,
+        user: realUser([]),
+        configurationId: "cfg-1",
+      }),
+    ).resolves.toBe(false);
+    await expect(
+      canManageConfigurationByTeam({
         auth,
         user: realUser([]),
         configurationId: "cfg-1",
@@ -173,27 +246,27 @@ describe("listReadableSystemIds", () => {
     ).resolves.toEqual(["sys-1"]);
   });
 
-  test("the global catalog.system read and manage rules grant every system (parentScope convention)", async () => {
+  test("the global catalog.system read rule is passed to the platform decision (private systems stay hidden)", async () => {
     const auth = authWith({
-      listAccessibleObjectIds: async () => {
-        throw new Error("must not be called");
-      },
+      listAccessibleObjectIds: async ({ objectIds, hasGlobalAccess }) =>
+        // The platform hides the private system even from a global reader.
+        hasGlobalAccess ? objectIds.filter((id) => id !== "sys-private") : [],
     });
 
     await expect(
       listReadableSystemIds({
         auth,
         user: realUser([QUALIFIED_SYSTEM_READ]),
-        allSystemIds: ["sys-1", "sys-2"],
+        allSystemIds: ["sys-1", "sys-private"],
       }),
-    ).resolves.toEqual(["sys-1", "sys-2"]);
+    ).resolves.toEqual(["sys-1"]);
     await expect(
       listReadableSystemIds({
         auth,
-        user: realUser([QUALIFIED_SYSTEM_MANAGE]),
-        allSystemIds: ["sys-1", "sys-2"],
+        user: realUser([]),
+        allSystemIds: ["sys-1"],
       }),
-    ).resolves.toEqual(["sys-1", "sys-2"]);
+    ).resolves.toEqual([]);
   });
 
   test("fails CLOSED when the auth S2S errors", async () => {
@@ -216,11 +289,9 @@ describe("listReadableSystemIds", () => {
 describe("canReadConfigurationScope", () => {
   const configurationId = "cfg-1";
 
-  test("global configuration read allows without any S2S call or assignment lookup", async () => {
+  test("global configuration read allows (platform verdict) without the assignment lookup", async () => {
     const auth = authWith({
-      check: async () => {
-        throw new Error("must not be called");
-      },
+      check: async ({ hasGlobalAccess }) => ({ hasAccess: hasGlobalAccess }),
     });
 
     await expect(
@@ -235,7 +306,23 @@ describe("canReadConfigurationScope", () => {
     ).resolves.toBe(true);
   });
 
-  test("a team grant on the CONFIGURATION allows without the assignment lookup", async () => {
+  test("a configuration private to other teams denies a global reader", async () => {
+    const auth = authWith({
+      check: async () => ({ hasAccess: false }),
+      listAccessibleObjectIds: async () => [],
+    });
+
+    await expect(
+      canReadConfigurationScope({
+        auth,
+        user: realUser([QUALIFIED_READ, QUALIFIED_SYSTEM_READ]),
+        configurationId,
+        getAssignedSystemIds: async () => ["sys-private"],
+      }),
+    ).resolves.toBe(false);
+  });
+
+  test("a team role on the CONFIGURATION (direct or inherited) allows without the assignment lookup", async () => {
     const auth = authWith({
       check: async () => ({ hasAccess: true }),
     });
@@ -333,39 +420,39 @@ describe("canReadConfigurationScope", () => {
 });
 
 describe("resolveAssociateConfigurationAccess", () => {
-  test("global configuration read/manage, wildcard and services may attach any configuration", () => {
+  test("a caller that can read the configuration may attach it", () => {
+    expect(
+      resolveAssociateConfigurationAccess({
+        user: realUser([QUALIFIED_READ]),
+        alreadyAssociated: false,
+        canRead: true,
+      }),
+    ).toBe(true);
+  });
+
+  test("a trusted service may attach any configuration", () => {
+    expect(
+      resolveAssociateConfigurationAccess({
+        user: { type: "service", pluginId: "gitops" } as AuthUser,
+        alreadyAssociated: false,
+        canRead: false,
+      }),
+    ).toBe(true);
+  });
+
+  test("a system manager that cannot read the configuration is denied, even with a global read rule (a private configuration)", () => {
     for (const user of [
+      realUser([QUALIFIED_SYSTEM_MANAGE]),
       realUser([QUALIFIED_READ]),
-      realUser([QUALIFIED_MANAGE]),
-      realUser(["*"]),
-      { type: "service", pluginId: "gitops" } as AuthUser,
     ]) {
       expect(
         resolveAssociateConfigurationAccess({
           user,
           alreadyAssociated: false,
-          hasConfigurationGrant: false,
+          canRead: false,
         }),
-      ).toBe(true);
+      ).toBe(false);
     }
-  });
-
-  test("a team-scoped system manager needs a team grant on the configuration", () => {
-    const systemManager = realUser([QUALIFIED_SYSTEM_MANAGE]);
-    expect(
-      resolveAssociateConfigurationAccess({
-        user: systemManager,
-        alreadyAssociated: false,
-        hasConfigurationGrant: true,
-      }),
-    ).toBe(true);
-    expect(
-      resolveAssociateConfigurationAccess({
-        user: systemManager,
-        alreadyAssociated: false,
-        hasConfigurationGrant: false,
-      }),
-    ).toBe(false);
   });
 
   test("updating an existing assignment attaches nothing new and stays allowed", () => {
@@ -373,7 +460,7 @@ describe("resolveAssociateConfigurationAccess", () => {
       resolveAssociateConfigurationAccess({
         user: realUser([QUALIFIED_SYSTEM_MANAGE]),
         alreadyAssociated: true,
-        hasConfigurationGrant: false,
+        canRead: false,
       }),
     ).toBe(true);
   });
@@ -383,7 +470,7 @@ describe("resolveAssociateConfigurationAccess", () => {
       resolveAssociateConfigurationAccess({
         user: undefined,
         alreadyAssociated: true,
-        hasConfigurationGrant: true,
+        canRead: true,
       }),
     ).toBe(false);
   });

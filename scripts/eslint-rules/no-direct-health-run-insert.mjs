@@ -22,6 +22,7 @@
  * Severity is `error`: an exact structural match (an insert on a named table)
  * with no false positives, and a bypass is a real cross-pod status-staleness bug.
  */
+/** @type {import("eslint").Rule.RuleModule} */
 export const noDirectHealthRunInsert = {
   meta: {
     type: "problem",

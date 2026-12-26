@@ -6,7 +6,7 @@
  * configs but wrote NO `telemetry.source` team relations. A team-scoped user
  * (a grant on the bound stream, but no global rule) is therefore locked out of
  * those migrated instances - every rotate/update/delete 403s, and the source is
- * hidden by the list `listKey` post-filter. This backfill copies each migrated
+ * hidden by the list `listFilter` post-filter. This backfill copies each migrated
  * source's access from the streams it is bound to, ONCE per installation.
  *
  * It is deliberately a ONE-SHOT, not continuous policy: it runs only for the
@@ -22,13 +22,14 @@
  * e.g. auth unreachable) leaves the marker UNSET so the next boot retries.
  */
 
+import { type ResourceInheritanceRegistry } from "@checkstack/backend-api/host";
 import { inArray } from "drizzle-orm";
 import type {
   AdvisoryLockService,
-  Logger,
   RpcClient,
   SafeDatabase,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import {
@@ -38,6 +39,11 @@ import {
 import * as schema from "./schema";
 import { telemetrySources } from "./schema";
 import type { TelemetrySinkRegistry } from "./extension-points";
+import {
+  inheritedRoles,
+  mergeStreamRoles,
+  type RoleGrant,
+} from "./inherited-grants";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -72,7 +78,7 @@ export interface GrantBackfillAuthClient {
     teams: {
       teamId: string;
       teamName: string;
-      relation: "viewer" | "editor" | "owner";
+      relation: "viewer" | "responder" | "editor" | "owner";
     }[];
     isPublic: boolean;
   }>;
@@ -86,7 +92,7 @@ export interface GrantBackfillAuthClient {
     objectType: string;
     objectId: string;
     teamId: string;
-    relation: "viewer" | "editor";
+    relation: "viewer" | "responder" | "editor";
   }): Promise<void>;
   setObjectPublic(input: {
     objectType: string;
@@ -102,6 +108,7 @@ export async function backfillPromotedSourceGrants({
   internalSecrets,
   advisoryLock,
   logger,
+  inheritance,
 }: {
   db: Db;
   sinkRegistry: TelemetrySinkRegistry;
@@ -109,9 +116,16 @@ export async function backfillPromotedSourceGrants({
   internalSecrets: InternalSecretsService;
   advisoryLock: AdvisoryLockService;
   logger: Logger;
+  /**
+   * Team-access inheritance registry. When given, the roles a bound stream
+   * INHERITS from its linked systems are copied too (a team whose access to the
+   * stream is purely inherited must not be locked out of the migrated source).
+   */
+  inheritance?: ResourceInheritanceRegistry;
 }): Promise<void> {
   // Fast path (before taking any lock): later boots skip instantly.
-  if (await isDone(internalSecrets)) return;
+  const before = await readProgress(internalSecrets);
+  if (before.done) return;
 
   const lock = await advisoryLock.tryAcquire(PROMOTED_GRANTS_BACKFILL_LOCK_KEY);
   if (!lock) {
@@ -124,7 +138,8 @@ export async function backfillPromotedSourceGrants({
   try {
     // Re-check inside the lock: another pod may have just finished and marked
     // done between the fast-path read and acquiring the lock.
-    if (await isDone(internalSecrets)) return;
+    const progress = await readProgress(internalSecrets);
+    if (progress.done) return;
 
     const auth: GrantBackfillAuthClient = rpcClient.forPlugin(AuthApi);
     const rows = await db
@@ -136,8 +151,11 @@ export async function backfillPromotedSourceGrants({
       .where(inArray(telemetrySources.sourceTypeId, [...PROMOTED_SOURCE_TYPE_IDS]));
 
     let backfilled = 0;
-    let failures = 0;
+    const failed: string[] = [];
     for (const source of rows) {
+      // Only what an earlier attempt left: a source created since then may be
+      // without grants on purpose.
+      if (progress.left && !progress.left.has(source.id)) continue;
       try {
         const existing = await auth.listObjectRelations({
           objectType: telemetryResourceTypes.source,
@@ -151,25 +169,25 @@ export async function backfillPromotedSourceGrants({
           sourceId: source.id,
           bindings: source.bindings,
           sinkRegistry,
+          inheritance,
           logger,
         });
         if (wrote) backfilled += 1;
       } catch (error) {
-        failures += 1;
+        failed.push(source.id);
         logger.warn(
           `telemetry: promoted-grants backfill failed for source ${source.id}: ${String(error)}`,
         );
       }
     }
 
-    // Systemic failure (every source errored - e.g. auth unreachable): do NOT
-    // mark done, so the next boot retries. Otherwise the scan completed; record
-    // the marker so it never runs again.
-    if (rows.length > 0 && failures === rows.length) {
-      logger.warn(
-        "telemetry: promoted-grants backfill: every source failed; leaving it unmarked to retry on next boot",
-      );
-      return;
+    // Remember what is left, so only that is tried again.
+    if (failed.length > 0) {
+      await internalSecrets.set({
+        parts: PROMOTED_GRANTS_BACKFILL_MARKER,
+        value: `${LEFT_PREFIX}${failed.join(",")}`,
+      });
+      throw new Error(`${failed.length} telemetry source(s) are left`);
     }
     await internalSecrets.set({
       parts: PROMOTED_GRANTS_BACKFILL_MARKER,
@@ -185,13 +203,19 @@ export async function backfillPromotedSourceGrants({
   }
 }
 
-async function isDone(
+const LEFT_PREFIX = "left:";
+
+/** `left`: the ids an earlier attempt could not do; undefined before the first. */
+async function readProgress(
   internalSecrets: InternalSecretsService,
-): Promise<boolean> {
-  return (
-    (await internalSecrets.get({ parts: PROMOTED_GRANTS_BACKFILL_MARKER })) ===
-    "done"
-  );
+): Promise<{ done: boolean; left?: ReadonlySet<string> }> {
+  const value = await internalSecrets.get({ parts: PROMOTED_GRANTS_BACKFILL_MARKER });
+  return {
+    done: value === "done",
+    left: value?.startsWith(LEFT_PREFIX)
+      ? new Set(value.slice(LEFT_PREFIX.length).split(","))
+      : undefined,
+  };
 }
 
 /**
@@ -200,7 +224,7 @@ async function isDone(
  * owner grant), viewer/editor via `writeRelation`; if ANY bound stream is
  * public, the source is marked public too so a global-rule reader keeps the
  * read access the pre-grant (global-only) source gave them. A binding whose
- * sink does not declare `streamResourceType` is skipped with a warning.
+ * signal has no registered sink is skipped with a warning.
  *
  * Returns true if it wrote at least one relation (so the caller can count it).
  */
@@ -209,12 +233,14 @@ async function copyBindingGrants({
   sourceId,
   bindings,
   sinkRegistry,
+  inheritance,
   logger,
 }: {
   auth: GrantBackfillAuthClient;
   sourceId: string;
   bindings: SourceBinding[];
   sinkRegistry: TelemetrySinkRegistry;
+  inheritance?: ResourceInheritanceRegistry;
   logger: Logger;
 }): Promise<boolean> {
   let wrote = false;
@@ -223,7 +249,7 @@ async function copyBindingGrants({
     const streamResourceType = sinkRegistry.get(binding.signal)?.streamResourceType;
     if (!streamResourceType) {
       logger.warn(
-        `telemetry: no streamResourceType for signal "${binding.signal}"; skipping grant backfill for that binding of source ${sourceId}`,
+        `telemetry: no sink registered for signal "${binding.signal}"; skipping grant backfill for that binding of source ${sourceId}`,
       );
       continue;
     }
@@ -232,7 +258,16 @@ async function copyBindingGrants({
       objectId: binding.streamId,
     });
     if (isPublic) anyPublic = true;
-    for (const team of teams) {
+    const effectiveTeams = mergeStreamRoles({
+      direct: teams,
+      inherited: await inheritedStreamRoles({
+        auth,
+        inheritance,
+        streamResourceType,
+        streamId: binding.streamId,
+      }),
+    });
+    for (const team of effectiveTeams) {
       // Owner is only writable S2S via setOwner; viewer/editor via writeRelation.
       // `isPrivate: true` keeps the relation write independent of visibility - the
       // public marker is applied once below to mirror the bound stream(s).
@@ -260,4 +295,35 @@ async function copyBindingGrants({
     });
   }
   return wrote;
+}
+
+/**
+ * The roles a stream inherits from the systems it is linked to (empty when its
+ * type does not inherit or no registry is wired). Reads each system's team
+ * grants through the same auth client as the direct grants.
+ */
+async function inheritedStreamRoles({
+  auth,
+  inheritance,
+  streamResourceType,
+  streamId,
+}: {
+  auth: GrantBackfillAuthClient;
+  inheritance: ResourceInheritanceRegistry | undefined;
+  streamResourceType: string;
+  streamId: string;
+}) {
+  const edge = inheritance?.get(streamResourceType);
+  if (!edge) return new Map<string, "viewer" | "responder" | "editor">();
+  const parentsByChild = await edge.parentsOf({ childIds: [streamId] });
+  const parents = parentsByChild.get(streamId) ?? [];
+  const perSystem: RoleGrant[][] = [];
+  for (const parentId of parents) {
+    const { teams } = await auth.listObjectRelations({
+      objectType: edge.parentType,
+      objectId: parentId,
+    });
+    perSystem.push(teams);
+  }
+  return inheritedRoles({ perSystem });
 }

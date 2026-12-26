@@ -1,20 +1,8 @@
-import { createRoutes } from "@checkstack/common";
+import { settingsRouteMap } from "@checkstack/common";
+import { satelliteSettingsPage } from "./settings";
 
 /**
- * Route definitions for the satellite plugin.
- * Import and use these routes in both frontend plugins and for link generation.
- *
- * @example Frontend plugin usage
- * ```tsx
- * import { satelliteRoutes } from "@checkstack/satellite-common";
- *
- * createFrontendPlugin({
- *   routes: [
- *     { route: satelliteRoutes.routes.list, element: <SatelliteListPage /> },
- *   ],
- * });
- * ```
+ * Route definitions for the satellite plugin (Settings > Platform), derived
+ * from its settings page descriptor: `list` is `/settings/satellites`.
  */
-export const satelliteRoutes = createRoutes("satellite", {
-  list: "/",
-});
+export const satelliteRoutes = settingsRouteMap(satelliteSettingsPage);

@@ -2,7 +2,7 @@ import { describe, expect, test, mock } from "bun:test";
 import { z } from "zod";
 import type { AuthUser } from "@checkstack/backend-api";
 import { createAiToolRegistry } from "../tool-registry";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAiToolResolver } from "../resolver";
 import {
   createProposeApplyService,
@@ -128,7 +128,8 @@ function mutatingTool(): {
     created: input.value,
   }));
   const tool: RegisteredAiTool<{ value: string }, { created: string }> = {
-    name: "demo_mutate",
+    id: "demo_mutate",
+    label: "Test tool",
     description: "demo mutating tool",
     effect: "mutate",
     input: ManageInput,

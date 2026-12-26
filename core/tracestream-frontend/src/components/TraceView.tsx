@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { ExtensionSlot, usePluginClient } from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import {
   BackLink,
   EmptyState,
   Skeleton,
-  QueryErrorState,
   StatusBadge,
   TraceWaterfall,
   SplitPane,
@@ -14,11 +14,13 @@ import {
   SheetTitle,
   SheetDescription,
   SheetBody,
+  Panel,
   formatSpanDuration,
   formatDateTime,
   useIsMobile,
+  QueryBoundary,
 } from "@checkstack/ui";
-import { CircleAlert, MousePointerClick } from "lucide-react";
+import { MousePointerClick } from "lucide-react";
 import {
   TracestreamApi,
   TraceCorrelationsSlot,
@@ -43,10 +45,11 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
   const isMobile = useIsMobile();
   const [selectedSpanId, setSelectedSpanId] = useState<string | null>(null);
 
-  const { data, isLoading, isError, error, refetch } = client.getTrace.useQuery(
+  const traceQuery = client.getTrace.useGatedQuery(
     { streamId, traceId },
     { enabled: !!traceId },
   );
+  const data = traceQuery.state === "ready" ? traceQuery.data : undefined;
 
   const waterfallSpans = useMemo(
     () => (data ? toWaterfallSpans(data.spans) : []),
@@ -94,10 +97,10 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
               {formatSpanDuration(data.summary.durationMs)}
             </span>
             <span className="tabular-nums">
-              {data.summary.spanCount} spans
+              {countLabel({ count: data.summary.spanCount, singular: "step" })}
             </span>
             {data.summary.hasError && (
-              <StatusBadge tone="error" icon={CircleAlert} label="Error" />
+              <StatusBadge status="down" label="Error" />
             )}
             <span className="hidden tabular-nums sm:inline">
               {formatDateTime(data.summary.startTs)}
@@ -106,23 +109,24 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
         )}
       </div>
 
-      {isLoading ? (
-        <div className="space-y-3" aria-busy="true">
-          <Skeleton variant="chart" />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="trace"
-          onRetry={() => void refetch()}
-        />
-      ) : !data || data.spans.length === 0 ? (
+      <QueryBoundary
+        query={traceQuery}
+        resource="trace"
+        loading={
+          <div className="space-y-3" aria-busy="true">
+            <Skeleton variant="chart" />
+          </div>
+        }
+        isEmpty={(trace) => trace.spans.length === 0}
+        empty={
         <EmptyState
           icon={<MousePointerClick className="h-8 w-8" />}
-          title="No spans"
-          description="This trace kept only a summary - its raw spans were not retained by the sampling policy, or have aged out of retention."
+          title="No steps"
+          description="This trace kept only a summary. Its steps were not kept, or are older than this stream keeps them."
         />
-      ) : (
+        }
+      >
+        {() => (
         <>
           <SplitPane
             masterWidth="1/2"
@@ -131,20 +135,20 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
                 spans={waterfallSpans}
                 selectedSpanId={effectiveSelected}
                 onSpanClick={setSelectedSpanId}
-                heightClassName="h-full max-md:h-[55vh]"
-                className="h-full"
+                maxHeightClassName="max-h-full max-md:max-h-[55dvh]"
+                className="max-h-full"
               />
             }
             detail={
               selectedSpan ? (
-                <div className="rounded-[var(--radius)] border bg-card p-4">
+                <Panel padding="lg">
                   <SpanDetailPanel span={selectedSpan} />
-                </div>
+                </Panel>
               ) : (
                 <EmptyState
                   icon={<MousePointerClick className="h-8 w-8" />}
-                  title="Select a span"
-                  description="Pick a span in the waterfall to see its attributes, events and status."
+                  title="Select a step"
+                  description="Choose a step to see its times, its result and its attributes."
                 />
               )
             }
@@ -160,9 +164,9 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
             >
               <SheetContent size="xl">
                 <SheetHeader>
-                  <SheetTitle>Span detail</SheetTitle>
+                  <SheetTitle>Step details</SheetTitle>
                   <SheetDescription className="sr-only">
-                    Details for the selected span
+                    Details for the selected step.
                   </SheetDescription>
                 </SheetHeader>
                 <SheetBody>
@@ -179,7 +183,8 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
             />
           )}
         </>
-      )}
+        )}
+      </QueryBoundary>
     </div>
   );
 }

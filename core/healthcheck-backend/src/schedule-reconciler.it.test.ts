@@ -10,7 +10,7 @@
  * reschedule, and prefix-scoped orphan cancellation actually removing the right
  * schedulers from Redis.
  *
- * To honour the dependency direction (healthcheck-backend must not depend on a
+ * To honor the dependency direction (healthcheck-backend must not depend on a
  * queue *implementation* plugin), this drives raw `bullmq` primitives through a
  * thin shim that mirrors the `BullMQQueue` adapter's recurring methods
  * EXACTLY - `upsertJobScheduler` / `getJobSchedulers` / `removeJobScheduler`.
@@ -46,6 +46,13 @@ function redisParts(): { host: string; port: number; password?: string } {
 
 const PREFIX = `it:${crypto.randomUUID().replace(/-/g, "")}`;
 
+/** Every strategy here is a pull strategy. */
+const registry = {
+  getStrategy: () => ({ capabilities: {} }),
+  getStrategies: () => [],
+  getStrategiesWithMeta: () => [],
+} as unknown as ReconcileProps["registry"];
+
 const silentLogger = {
   debug: () => {},
   info: () => {},
@@ -58,6 +65,7 @@ function makeDb(props: {
   checks: Array<{
     systemId: string;
     configId: string;
+    strategyId?: string;
     interval: number;
     environmentIds: string[] | null;
   }>;
@@ -69,7 +77,10 @@ function makeDb(props: {
   }>;
 }): ReconcileProps["db"] {
   const from = () => ({
-    innerJoin: () => ({ where: () => Promise.resolve(props.checks) }),
+    innerJoin: () => ({
+      where: () =>
+        Promise.resolve(props.checks.map((check) => ({ strategyId: "http", ...check }))),
+    }),
     groupBy: () => Promise.resolve(props.lastRuns ?? []),
   });
   return { select: () => ({ from }) } as unknown as ReconcileProps["db"];
@@ -101,16 +112,19 @@ function makeQueueEnv(queueName: string) {
   const calls = { scheduleRecurring: 0, cancelRecurring: 0 };
 
   const shim = {
-    async scheduleRecurring(
-      data: HealthCheckJobPayload,
-      opts: {
+    async scheduleRecurring({
+      data,
+      options: opts,
+    }: {
+      data: HealthCheckJobPayload;
+      options: {
         jobId: string;
         priority?: number;
         startDelay?: number;
         intervalSeconds?: number;
         cronPattern?: string;
-      },
-    ): Promise<string> {
+      };
+    }): Promise<string> {
       calls.scheduleRecurring += 1;
       const isCron = Boolean(opts.cronPattern);
       await raw.upsertJobScheduler(
@@ -127,7 +141,7 @@ function makeQueueEnv(queueName: string) {
       );
       return opts.jobId;
     },
-    async cancelRecurring(jobId: string): Promise<void> {
+    async cancelRecurring({ jobId }: { jobId: string }): Promise<void> {
       calls.cancelRecurring += 1;
       await raw.removeJobScheduler(jobId);
     },
@@ -135,9 +149,11 @@ function makeQueueEnv(queueName: string) {
       const schedulers = await raw.getJobSchedulers();
       return schedulers.map((s) => s.key);
     },
-    async getRecurringJobDetails(
-      jobId: string,
-    ): Promise<RecurringJobDetails<HealthCheckJobPayload> | undefined> {
+    async getRecurringJobDetails({
+      jobId,
+    }: {
+      jobId: string;
+    }): Promise<RecurringJobDetails<HealthCheckJobPayload> | undefined> {
       const schedulers = await raw.getJobSchedulers();
       const s = schedulers.find((x) => x.key === jobId);
       if (!s) return undefined;
@@ -194,6 +210,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
 
@@ -201,7 +218,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         "healthcheck:c1:s1:prod",
         "healthcheck:c1:s1:staging",
       ]);
-      const prod = await shim.getRecurringJobDetails("healthcheck:c1:s1:prod");
+      const prod = await shim.getRecurringJobDetails({ jobId: "healthcheck:c1:s1:prod" });
       expect(prod?.intervalSeconds).toBe(30);
       expect(prod?.data).toEqual({
         configId: "c1",
@@ -221,11 +238,12 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient: makeCatalogClient({ s1: [] }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
 
       expect(await shim.listRecurringJobs()).toEqual(["healthcheck:c1:s1"]);
-      const details = await shim.getRecurringJobDetails("healthcheck:c1:s1");
+      const details = await shim.getRecurringJobDetails({ jobId: "healthcheck:c1:s1" });
       expect(details?.data.environmentId).toBeNull();
     });
 
@@ -242,6 +260,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       };
 
@@ -279,6 +298,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
       const scheduledAfterFirst = calls.scheduleRecurring;
@@ -292,12 +312,13 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
 
       // Exactly one slice, interval updated in place, no orphan cancels.
       expect(await shim.listRecurringJobs()).toEqual(["healthcheck:c1:s1:prod"]);
-      const details = await shim.getRecurringJobDetails("healthcheck:c1:s1:prod");
+      const details = await shim.getRecurringJobDetails({ jobId: "healthcheck:c1:s1:prod" });
       expect(details?.intervalSeconds).toBe(60);
       expect(calls.scheduleRecurring).toBe(scheduledAfterFirst + 1);
       expect(calls.cancelRecurring).toBe(0);
@@ -318,6 +339,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
       expect(await shim.listRecurringJobs()).toEqual(["healthcheck:c1:s1:prod"]);
@@ -328,6 +350,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
       expect(await shim.listRecurringJobs()).toEqual([]);
@@ -351,6 +374,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
       const cancelsAfterFull = calls.cancelRecurring;
@@ -366,6 +390,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         systemId: "s1",
         now: 1_000_000,
       });
@@ -397,6 +422,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
 
@@ -421,6 +447,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient: makeCatalogClient({ s1: [] }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
       expect(await shim.listRecurringJobs()).toEqual(["healthcheck:c1:s1"]);
@@ -441,6 +468,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
 

@@ -1,15 +1,24 @@
+import { describeIssueWithPlace } from "../editor/issue-text";
 import React from "react";
+import { useAutomationCrumbLabel } from "./automation-crumb";
 import { findTemplatePlaceholders } from "../editor/template-placeholders";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
-  ChevronLeft,
-  History as HistoryIcon,
+  ListChecks,
+  MoreVertical,
   Play,
-  Save,
-  Workflow,
+  Redo2,
+  Sparkles,
+  Undo2,
 } from "lucide-react";
+import { useOpenAssistant } from "@checkstack/ai-frontend";
+import { buildAskAssistantRequest } from "../editor/ask-assistant";
+import { EventCheckDialog } from "../components/EventCheckDialog";
 import {
+  isRefusal,
   usePluginClient,
+  readyData,
+  mapRead,
   accessApiRef,
   useApi,
   wrapInSuspense,
@@ -18,10 +27,14 @@ import {
   AutomationApi,
   automationAccess,
   automationRoutes,
+  findAutomationTemplate,
+  type Automation,
   type AutomationDefinition,
+  type AutomationTemplate,
   type Trigger,
 } from "@checkstack/automation-common";
 import {
+  NotFound,
   PageLayout,
   Card,
   CardContent,
@@ -36,43 +49,80 @@ import {
   SelectTrigger,
   SelectValue,
   CodeEditor,
-  LoadingSpinner,
+  LoadingSkeleton,
   QueryErrorState,
   Alert,
   AlertTitle,
   AlertDescription,
   Toggle,
   useToast,
-  useInitOnceForKey,
-  useUnsavedChanges,
-  ConfirmationModal,
+  useEditorForm,
+  useUnsavedChangesGuard,
   Tabs,
   TabPanel,
+  Tooltip,
+  cn,
+  isDeepEqual,
   toastError,
+  StepPanelLayout,
+  StepPanelProvider,
+  SectionCard,
+  EditorSaveBar,
+  FormRow,
+  useSaveShortcut,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  MenuList,
+  DropdownMenuItem,
 } from "@checkstack/ui";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
 import {
   GitOpsLockBanner,
   useProvenanceLock,
 } from "@checkstack/gitops-frontend";
-import { TeamOwnershipPicker, teamCreateErrorMessage } from "@checkstack/auth-frontend";
+import {
+  TeamOwnershipPicker,
+  teamCreateErrorMessage,
+} from "@checkstack/auth-frontend";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { AutomationDefinitionEditor } from "../editor/AutomationDefinitionEditor";
+import type { FillDefinitionDefaults } from "../editor/AutomationDefinitionContext";
+import {
+  EXAMPLE_RUN_PARAM,
+  withExampleRunParam,
+} from "../editor/example-data.logic";
 import { assignDefaultIds } from "../editor/action-helpers";
 import { assignDefaultTriggerIds } from "../editor/trigger-helpers";
 import { computeYamlMarkers } from "../editor/yaml-markers";
-import { partitionIssues } from "../editor/editor-validation";
+import { parseYamlDefinition } from "../editor/yaml-definition";
 import { AutomationGroupCombobox } from "../components/AutomationGroupCombobox";
+import { AutomationNameField } from "../components/AutomationNameField";
 import { RunAsServiceAccountPicker } from "../components/RunAsServiceAccountPicker";
-import { SaveBlockersSummary } from "../components/SaveBlockersSummary";
+import { AutomationTabs } from "../components/AutomationTabs";
 import { RunNowDialog } from "../components/RunNowDialog";
 import {
+  blockerAnchor,
   summarizeBlockingIssues,
   type BlockingIssue,
 } from "../editor/blocking-issues";
+import { FIELD_KEYS } from "../editor/validation-visibility";
+import {
+  ValidationVisibilityProvider,
+  useValidationVisibilityState,
+} from "../editor/validation-visibility-context";
+import { focusBlocker } from "../editor/focus-blocker";
+import { withFieldLabels } from "../editor/config-field-label";
+import { useDraftHistory, type DraftHistory } from "../editor/useDraftHistory";
+import {
+  CONCURRENCY_MODE_LABELS,
+  CONCURRENCY_SCOPE_LABELS,
+  optionsOf,
+  usesMaxRuns,
+} from "../editor/select-options";
 
 const STARTER_DEFINITION: AutomationDefinition = {
-  name: "New Automation",
+  name: "New automation",
   // Start empty: the operator picks a trigger and adds actions via the Add
   // dialogs (the empty-state hints guide them), rather than starting from a
   // pre-filled trigger + action they then have to replace.
@@ -85,6 +135,80 @@ const STARTER_DEFINITION: AutomationDefinition = {
 };
 
 type EditTab = "visual" | "yaml";
+
+/**
+ * What undo / redo restores: the whole form, plus the YAML text and the mode
+ * while the YAML mode is active (in the visual mode the YAML is derived from
+ * the definition, so it is not part of the step).
+ */
+interface DraftSnapshot {
+  form: AutomationFormState;
+  yamlText: string | null;
+  tab: EditTab;
+}
+
+const IS_MAC =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+/** What seeds the editor: a stored automation or a curated template. */
+type AutomationSeed =
+  | { kind: "automation"; automation: Automation }
+  | { kind: "template"; template: AutomationTemplate };
+
+interface AutomationFormState {
+  name: string;
+  description: string;
+  group: string;
+  runAsApplicationId: string;
+  statusEnabled: boolean;
+  definition: AutomationDefinition;
+}
+
+const DEFAULT_FORM: AutomationFormState = {
+  name: "",
+  description: "",
+  group: "",
+  runAsApplicationId: "",
+  statusEnabled: true,
+  definition: STARTER_DEFINITION,
+};
+
+/**
+ * Stored definitions (seeded defaults, GitOps, hand-written YAML) may carry
+ * triggers/actions without an `id`. The runtime derives those ids on the fly,
+ * but the editor must materialize them eagerly so they show immediately rather
+ * than appearing blank until the field is focused. Both helpers preserve
+ * existing ids and only fill blanks, so this is idempotent and matches how
+ * STARTER_DEFINITION is seeded.
+ */
+function normalizeDefinition(definition: AutomationDefinition): AutomationDefinition {
+  return {
+    ...definition,
+    triggers: assignDefaultTriggerIds(definition.triggers),
+    actions: assignDefaultIds(definition.actions, new Set()),
+  };
+}
+
+function seedToForm(seed: AutomationSeed): AutomationFormState {
+  if (seed.kind === "automation") {
+    const a = seed.automation;
+    return {
+      name: a.name,
+      description: a.description ?? "",
+      group: a.group ?? "",
+      runAsApplicationId: a.runAs ?? "",
+      statusEnabled: a.status === "enabled",
+      definition: normalizeDefinition(a.definition),
+    };
+  }
+  const { definition } = seed.template;
+  return {
+    ...DEFAULT_FORM,
+    name: definition.name,
+    description: definition.description ?? "",
+    definition: normalizeDefinition(definition),
+  };
+}
 
 /**
  * Full editor for an automation. Visual ↔ YAML tab switcher; both tabs
@@ -111,11 +235,13 @@ type EditTab = "visual" | "yaml";
  */
 const AutomationEditContent: React.FC = () => {
   const { automationId } = useParams<{ automationId: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isNew = !automationId || automationId === "new";
   const client = usePluginClient(AutomationApi);
   const accessApi = useApi(accessApiRef);
   const toast = useToast();
+  const openAssistant = useOpenAssistant();
+  const [eventCheckOpen, setEventCheckOpen] = React.useState(false);
   const navigate = useNavigate();
 
   // Surface gate: the caller may reach this create/edit page when they hold the
@@ -150,105 +276,165 @@ const AutomationEditContent: React.FC = () => {
   // `canManage` is derived from the fused mutation gates below (create for new,
   // update-idParam for existing) AND the GitOps lock - see after the mutations.
 
-  const loadQuery = client.getAutomation.useQuery(
-    { id: automationId ?? "" },
-    { enabled: !isNew, gcTime: 0 },
-  );
-
-  // Top-level form state.
-  const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  // Empty string means "Ungrouped" — sent as `null` on save to clear it.
-  const [group, setGroup] = React.useState("");
-  // Service account (Application id) the automation runs as. Empty means
-  // "not chosen yet" — save is blocked until one is selected.
-  const [runAsApplicationId, setRunAsApplicationId] = React.useState("");
-  const [statusEnabled, setStatusEnabled] = React.useState(true);
-  // Owning team — create mode only. null means global (no team owner).
-  const [ownerTeamId, setOwnerTeamId] = React.useState<string | null>(null);
-  // Inline error for team-create failures (e.g. OWNER_TEAM_REQUIRED).
-  const [ownerTeamError, setOwnerTeamError] = React.useState<string | null>(null);
-
-  // Existing group values for the picker's "pick existing" suggestions.
-  const groupsQuery = client.listAutomationGroups.useQuery();
-  const groupSuggestions = groupsQuery.data?.groups ?? [];
-  const [definition, setDefinition] =
-    React.useState<AutomationDefinition>(STARTER_DEFINITION);
-  const [yamlText, setYamlText] = React.useState<string>(() =>
-    stringifyYaml(STARTER_DEFINITION),
-  );
-  const [tab, setTab] = React.useState<EditTab>("visual");
-  const [validationErrors, setValidationErrors] = React.useState<
-    Array<{ path: Array<string | number>; message: string }>
-  >([]);
-
-  // Unsaved-changes tracking. Flipped true by any user edit (see `markDirty`),
-  // reset when the form is (re)seeded from a record/template and after a save.
-  // Drives the shared `useUnsavedChanges` guard below.
-  const [isDirty, setIsDirty] = React.useState(false);
-  const markDirty = React.useCallback(() => setIsDirty(true), []);
-
-  // Seed local form state from the loaded automation, once per record.
-  // `useInitOnceForKey` seeds during render (not in an effect), so it survives
-  // StrictMode's double-mount even when the query resolves from a warm cache on
-  // reopen, and ignores background refetches of the same record so in-progress
-  // edits are not clobbered. `isFetchedAfterMount` keeps it to genuinely fresh
-  // data rather than a stale cache entry served instantly on mount.
-  useInitOnceForKey(
-    loadQuery.isFetchedAfterMount ? loadQuery.data : undefined,
-    loadQuery.data?.id,
-    (a) => {
-      // Stored definitions (seeded defaults, GitOps, hand-written YAML) may
-      // carry triggers/actions without an `id`. The runtime derives those ids
-      // on the fly, but the editor must materialize them eagerly so they show
-      // immediately rather than appearing blank until the field is focused.
-      // Both helpers preserve existing ids and only fill blanks, so this is
-      // idempotent and matches how STARTER_DEFINITION is seeded.
-      const normalized: AutomationDefinition = {
-        ...a.definition,
-        triggers: assignDefaultTriggerIds(a.definition.triggers),
-        actions: assignDefaultIds(a.definition.actions, new Set()),
-      };
-      setName(a.name);
-      setDescription(a.description ?? "");
-      setGroup(a.group ?? "");
-      setRunAsApplicationId(a.runAs ?? "");
-      setStatusEnabled(a.status === "enabled");
-      setDefinition(normalized);
-      setYamlText(stringifyYaml(normalized));
-      // Seeding from the stored record is not a user edit.
-      setIsDirty(false);
-    },
-  );
-
-  // Template seeding (new automations only): `/automation/new/blank?template=<id>`
+  // Template seeding (new automations only): `/automations/new/blank?template=<id>`
   // pre-fills the editor from a curated example template. The template's
   // `definition` seeds the canonical state once; the operator still picks a
   // `runAs` service account and saves. `enabled: false` on the query keeps it
   // off the wire for blank (no-template) and existing-automation editors.
   const templateId = isNew ? searchParams.get("template") : null;
-  const templatesQuery = client.listAutomationTemplates.useQuery(undefined, {
+  const templatesQuery = client.listAutomationTemplates.useGatedQuery(undefined, {
     enabled: Boolean(templateId),
     gcTime: 0,
   });
+  // Prefill only: an unreadable template list opens the blank editor.
+  const templates = readyData(templatesQuery);
   const selectedTemplate = templateId
-    ? templatesQuery.data?.items.find((t) => t.id === templateId)
+    ? findAutomationTemplate({
+        templates: templates?.items ?? [],
+        id: templateId,
+      })
     : undefined;
-  useInitOnceForKey(
-    templatesQuery.isFetchedAfterMount ? selectedTemplate : undefined,
-    selectedTemplate?.id,
-    (template) => {
-      const normalized: AutomationDefinition = {
-        ...template.definition,
-        triggers: assignDefaultTriggerIds(template.definition.triggers),
-        actions: assignDefaultIds(template.definition.actions, new Set()),
-      };
-      setName(template.definition.name);
-      setDescription(template.definition.description ?? "");
-      setDefinition(normalized);
-      setYamlText(stringifyYaml(normalized));
+
+  // The editor form: seeded ONCE per record (or per template), so a background
+  // refetch never clobbers in-progress edits. `isFetchedAfterMount` keeps it to
+  // genuinely fresh data rather than a stale cache entry served on mount.
+  const editor = useEditorForm<AutomationSeed, AutomationFormState>({
+    useLoader: (options) => {
+      const query = client.getAutomation.useGatedQuery(
+        { id: automationId ?? "" },
+        { ...options, enabled: !isNew },
+      );
+      // `gcTime: 0` (the loader options) means no stale cache entry can seed
+      // the form; `useEditorForm` never seeds from placeholder data and treats
+      // a denied read as an error (an existing automation never opens blank).
+      return mapRead(query, (automation): AutomationSeed => ({
+        kind: "automation",
+        automation,
+      }));
     },
+    data:
+      selectedTemplate
+        ? { kind: "template", template: selectedTemplate }
+        : undefined,
+    key: (seed) =>
+      seed.kind === "automation"
+        ? seed.automation.id
+        : `template:${seed.template.id}`,
+    toForm: seedToForm,
+    initial: DEFAULT_FORM,
+  });
+  const loadQuery = {
+    data: editor.data?.kind === "automation" ? editor.data.automation : undefined,
+    isLoading: editor.isLoading,
+    isError: editor.isError,
+    error: editor.error,
+    refetch: editor.refetch,
+  };
+
+  // Top-level form state.
+  const { name, description, group, runAsApplicationId, statusEnabled, definition } =
+    editor.form;
+  useAutomationCrumbLabel({ name: isNew ? undefined : name });
+  // Owning team — create mode only. null means global (no team owner).
+  const [ownerTeamId, setOwnerTeamId] = React.useState<string | null>(null);
+  // Inline error for team-create failures (e.g. OWNER_TEAM_REQUIRED).
+  const [ownerTeamError, setOwnerTeamError] = React.useState<string | null>(
+    null,
   );
+
+  // Existing group values for the picker's "pick existing" suggestions.
+  const groupsQuery = client.listAutomationGroups.useGatedQuery();
+  // Suggestions only: without readable groups the field is free text.
+  const groupSuggestions = readyData(groupsQuery)?.groups ?? [];
+  const [yamlText, setYamlText] = React.useState<string>(() =>
+    stringifyYaml(STARTER_DEFINITION),
+  );
+  const [tab, setTab] = React.useState<EditTab>("visual");
+
+  // Undo / redo over the whole draft. Every change below calls
+  // `history.record()` first; typing in one field coalesces into one step.
+  const draftSnapshot = React.useMemo<DraftSnapshot>(
+    () => ({
+      form: editor.form,
+      yamlText: tab === "yaml" ? yamlText : null,
+      tab,
+    }),
+    [editor.form, yamlText, tab],
+  );
+  const { setForm } = editor;
+  const history = useDraftHistory<DraftSnapshot>({
+    snapshot: draftSnapshot,
+    restore: (snapshot) => {
+      setForm(snapshot.form);
+      setTab(snapshot.tab);
+      if (snapshot.yamlText !== null) setYamlText(snapshot.yamlText);
+    },
+    shortcutsEnabled: true,
+  });
+  // A fresh load or a save starts a new history.
+  const { reset: resetHistory } = history;
+  const fillingDefaults = React.useRef(false);
+  React.useEffect(() => {
+    // Defaults filled into the saved copy are neither: keep the undo steps.
+    if (fillingDefaults.current) {
+      fillingDefaults.current = false;
+      return;
+    }
+    resetHistory();
+  }, [editor.baseline, resetHistory]);
+  const { fillDefaults } = editor;
+  const baselineDefinition = editor.baseline.definition;
+  const fillDefinitionDefaults = React.useCallback<FillDefinitionDefaults>(
+    (fill) => {
+      fillingDefaults.current = fill(baselineDefinition) !== baselineDefinition;
+      fillDefaults((form) => {
+        const filled = fill(form.definition);
+        return filled === form.definition ? form : { ...form, definition: filled };
+      });
+    },
+    [fillDefaults, baselineDefinition],
+  );
+
+  const patchForm = (change: Partial<AutomationFormState>) => {
+    // A field re-emitting the value it already has (a controlled editor
+    // syncing after undo) is not a change and must not drop the redo steps.
+    const unchanged = Object.entries(change).every(([key, next]) =>
+      isDeepEqual(editor.form[key as keyof AutomationFormState], next),
+    );
+    if (unchanged) return;
+    history.record();
+    editor.patch(change);
+  };
+  const setName = (value: string) => patchForm({ name: value });
+  const setDescription = (value: string) => patchForm({ description: value });
+  // Empty string means "Ungrouped" — sent as `null` on save to clear it.
+  const setGroup = (value: string) => patchForm({ group: value });
+  // Service account (Application id) the automation runs as. Empty means
+  // "not chosen yet" — save is blocked until one is selected.
+  const setRunAsApplicationId = (value: string) =>
+    patchForm({ runAsApplicationId: value });
+  const setStatusEnabled = (value: boolean) =>
+    patchForm({ statusEnabled: value });
+  const setDefinition = (value: AutomationDefinition) =>
+    patchForm({ definition: value });
+  const [validationErrors, setValidationErrors] = React.useState<
+    Array<{ path: Array<string | number>; message: string }>
+  >([]);
+  // What does not block the save but probably does not work: a payload field no
+  // trigger declares, or a problem the saved automation already has.
+  const [validationWarnings, setValidationWarnings] = React.useState<
+    Array<{ path: Array<string | number>; message: string }>
+  >([]);
+  // Problems of the SAVED definition never block editing it (a check may be
+  // newer than the automation), so the validator is told what was saved.
+  const savedDefinition =
+    editor.data?.kind === "automation"
+      ? editor.data.automation.definition
+      : undefined;
+
+  // Edits outside the form value (the owning team on create, raw YAML text)
+  // count as unsaved too; they are tracked as a touched flag.
+  const [sideDirty, setSideDirty] = React.useState(false);
 
   // Keep the YAML mirror in sync with definition while the visual editor
   // is active — the YAML tab needs a non-stale starting point when the
@@ -264,30 +450,32 @@ const AutomationEditContent: React.FC = () => {
     if (next === tab) return;
     if (tab === "yaml") {
       // Commit YAML into definition before switching to Visual.
-      try {
-        const parsed = parseYaml(yamlText) as AutomationDefinition;
-        if (parsed && typeof parsed === "object") {
-          setDefinition(parsed);
-        }
-      } catch (error) {
-        // Don't switch tabs while YAML is unparseable — the operator
-        // would silently lose their edits. The Monaco markers already
-        // squiggle the syntax error in place.
-        toastError(toast, "Cannot switch - YAML is invalid", error);
+      // Don't switch tabs while the YAML is unparseable or not shaped like a
+      // definition (a half-typed `:` parses to `{ "": null }`, which the
+      // visual editor cannot render) - the operator would lose their edits.
+      const parsed = parseYamlDefinition({ yamlText });
+      if (!parsed.ok) {
+        toastError(toast, "Fix the YAML before you switch", parsed.error);
         return;
       }
+      // Switching modes is one undo step (the parsed YAML included).
+      history.record({ coalesceKey: null });
+      editor.patch({ definition: parsed.definition });
+    } else {
+      history.record({ coalesceKey: null });
     }
     setTab(next);
   };
 
-  // Not gated: a sandboxed validation dry-run (typeScoped), not a resource
+  // Not gated: a sandboxed validation dry-run (type-scoped), not a resource
   // write - nothing to fuse a per-instance verdict onto.
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- validation dry-run, not a gated write
   const validateMutation = client.validateDefinition.useMutation({
+    toast: { fail: "Could not check the automation" },
     onSuccess: (result) => {
       setValidationErrors(result.valid ? [] : result.errors);
+      setValidationWarnings(result.warnings ?? []);
     },
-    onError: (error) => toastError(toast, "Failed to validate automation", error),
   });
 
   // Live validation — separate mutation instance from the save-path one
@@ -315,16 +503,18 @@ const AutomationEditContent: React.FC = () => {
           // the (now-unmappable) semantic issues.
           if (generation === liveValidateGenerationRef.current) {
             setValidationErrors([]);
+            setValidationWarnings([]);
           }
           return;
         }
       } else {
         candidate = definition;
       }
-      void runLiveValidation({ definition: candidate })
+      void runLiveValidation({ definition: candidate, baseline: savedDefinition })
         .then((result) => {
           if (generation !== liveValidateGenerationRef.current) return;
           setValidationErrors(result.valid ? [] : result.errors);
+          setValidationWarnings(result.warnings ?? []);
         })
         .catch(() => {
           // Transient RPC/permission error — the save path surfaces a
@@ -332,22 +522,21 @@ const AutomationEditContent: React.FC = () => {
         });
     }, 400);
     return () => clearTimeout(handle);
-  }, [tab, yamlText, definition, runLiveValidation]);
+  }, [tab, yamlText, definition, savedDefinition, runLiveValidation]);
 
   // Gate-fused create: `createMutation.allowed` is the create capability derived
   // from `createAutomation`'s own contract - you cannot get `mutate` without it.
   const createMutation = client.createAutomation.useGatedMutation({
+    toast: { ok: (data) => doneText({ thing: data.name, done: "created" }), fail: "Could not create the automation" },
     onSuccess: (data) => {
-      // Saved: clear the dirty flag, then redirect on the next tick so the
-      // unsaved-changes guard has committed `isDirty = false` and doesn't
-      // block the post-create navigation.
-      setIsDirty(false);
-      toast.success(`Created ${data.name}`);
-      setTimeout(() => {
-        navigate(
-          resolveRoute(automationRoutes.routes.edit, { automationId: data.id }),
-        );
-      }, 0);
+      // Saved: clear the dirty flag and tell the guard, so the post-create
+      // navigation is not held behind "Discard changes?".
+      editor.markSaved();
+      setSideDirty(false);
+      guard.markSaved();
+      void navigate(
+        resolveRoute(automationRoutes.routes.edit, { automationId: data.id }),
+      );
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
@@ -355,7 +544,6 @@ const AutomationEditContent: React.FC = () => {
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create automation", error);
     },
   });
 
@@ -363,12 +551,13 @@ const AutomationEditContent: React.FC = () => {
   // on THIS automation, derived from `updateAutomation`'s `idParam` contract and
   // the id passed as `gateInput` - the same id `mutate` will send.
   const updateMutation = client.updateAutomation.useGatedMutation({
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the automation" },
     gateInput: !isNew && automationId ? { id: automationId } : undefined,
-    onSuccess: (data) => {
-      setIsDirty(false);
-      toast.success(`Saved ${data.name}`);
+    onSuccess: () => {
+      editor.markSaved();
+      setSideDirty(false);
+      guard.markSaved();
     },
-    onError: (error) => toastError(toast, "Failed to save automation", error),
   });
 
   // Effective edit permission, derived from the FUSED mutation gates (create for
@@ -381,13 +570,14 @@ const AutomationEditContent: React.FC = () => {
     ReadonlyArray<Trigger> | undefined
   >();
 
-  // Compound-gated: the "Run now" control is rendered only under `canManage`
-  // (itself the fused update gate), so its enablement is already contract-derived.
-  // eslint-disable-next-line checkstack/prefer-gated-mutation -- compound-gated by canManage (fused from updateAutomation)
-  const manualRunMutation = client.manualRun.useMutation({
+  // Gate-fused run: "Run now" is the operate level, so a responder who may not
+  // edit the automation can still run it. The verdict comes from `manualRun`'s
+  // own contract (per-instance on this automation id).
+  const manualRunMutation = client.manualRun.useGatedMutation({
+    toast: { ok: "Run started.", fail: "Could not start the run" },
+    gateInput: !isNew && automationId ? { automationId } : undefined,
     onSuccess: (data) => {
       setRunNowTriggers(undefined);
-      toast.success(`Manual run queued`);
       if (automationId) {
         navigate(
           resolveRoute(automationRoutes.routes.runDetail, {
@@ -397,7 +587,6 @@ const AutomationEditContent: React.FC = () => {
         );
       }
     },
-    onError: (error) => toastError(toast, "Failed to queue manual run", error),
   });
 
   /**
@@ -410,16 +599,33 @@ const AutomationEditContent: React.FC = () => {
    */
   const commitActiveTab = (): AutomationDefinition | null => {
     if (tab === "visual") return definition;
-    try {
-      return parseYaml(yamlText) as AutomationDefinition;
-    } catch (error) {
-      toastError(toast, "Fix the YAML syntax error before saving", error);
+    const parsed = parseYamlDefinition({ yamlText });
+    if (!parsed.ok) {
+      toastError(toast, "Fix the YAML before saving", parsed.error);
       return null;
     }
+    return parsed.definition;
   };
 
   const handleSave = async () => {
     setOwnerTeamError(null);
+    // A save attempt reveals every error; if something blocks, take the user
+    // to the first problem instead of silently doing nothing.
+    visibility.markSubmitted();
+    // Block here only on what is known fresh: the field errors and the
+    // client-side placeholder check. The server's definition issues are
+    // debounced and can be stale for a moment after an edit (a trigger was just
+    // added but "Add at least one trigger" is still listed), so they are NOT
+    // trusted to refuse a save; the authoritative validation below decides.
+    const freshBlockers = summarizeBlockingIssues({
+      nameError,
+      runAsError,
+      definitionIssues: findTemplatePlaceholders(definition),
+    });
+    if (freshBlockers.length > 0) {
+      handleResolveBlocker(freshBlockers[0]!);
+      return;
+    }
     const committed = commitActiveTab();
     if (!committed) return;
 
@@ -437,8 +643,17 @@ const AutomationEditContent: React.FC = () => {
 
     const validation = await validateMutation.mutateAsync({
       definition: merged,
+      baseline: savedDefinition,
     });
-    if (!validation.valid) return;
+    if (!validation.valid) {
+      // The errors are now in `validationErrors` (the onSuccess above), so the
+      // summary lists them; take the user to the first one.
+      const [first] = summarizeBlockingIssues({
+        definitionIssues: validation.errors,
+      });
+      if (first) handleResolveBlocker(first);
+      return;
+    }
 
     // Empty input = Ungrouped. On create we omit it; on update we send `null`
     // so an explicit clear round-trips (undefined would leave it unchanged).
@@ -472,7 +687,7 @@ const AutomationEditContent: React.FC = () => {
     const committed = commitActiveTab();
     if (!committed) return;
     if (committed.triggers.length === 0) {
-      toast.error("Automation has no triggers - add one before running.");
+      toast.error("Add a trigger before you run it.");
       return;
     }
     // Choose the trigger + edit the event payload in a dialog (pre-filled
@@ -492,37 +707,43 @@ const AutomationEditContent: React.FC = () => {
     [yamlText, validationErrors],
   );
 
-  // Visual tab: most issues attach to a specific card; anything that
-  // can't (top-level fields) is shown as a slim fallback note.
+  // Each problem shows on its card, and in the save bar after a save attempt.
   // Server validation + client-only checks (unfilled template placeholders,
   // which are schema-valid strings the server cannot know are placeholders).
+  const actionInfos = readyData(client.listActions.useGatedQuery({}))?.items;
+  const triggerInfos = readyData(client.listTriggers.useGatedQuery({}))?.items;
   const allIssues = React.useMemo(
-    () => [...validationErrors, ...findTemplatePlaceholders(definition)],
-    [validationErrors, definition],
+    () =>
+      withFieldLabels({
+        issues: [...validationErrors, ...findTemplatePlaceholders(definition)],
+        definition,
+        schemaOf: (id) =>
+          (actionInfos ?? []).find((info) => info.qualifiedId === id)?.configSchema ??
+          (triggerInfos ?? []).find((info) => info.qualifiedId === id)?.configSchema,
+      }),
+    [validationErrors, definition, actionInfos, triggerInfos],
   );
-  const unattributedIssues = React.useMemo(
-    () => partitionIssues(allIssues).other,
-    [allIssues],
-  );
-
   // The top-level `name` lives outside `definition`, so the definition
   // validator never checks it — an empty name slipped through to the create
   // RPC, which rejected it at its input boundary with a generic
   // "Input validation failed" toast. Validate it here so the Name field can
   // surface the error and Save can be disabled instead.
-  const nameError = name.trim().length === 0 ? "Name is required" : undefined;
+  const nameError = name.trim().length === 0 ? requiredMessage({ field: "name" }) : undefined;
   // A service account is required: the automation runs with its permissions,
   // so the backend rejects a save without one. Block save + hint inline.
   const runAsError =
     runAsApplicationId.trim().length === 0
-      ? "A service account is required"
+      ? requiredMessage({ field: "service account", verb: "choose" })
       : undefined;
   const isSaving = createMutation.isPending || updateMutation.isPending;
-  const canSave =
-    !nameError && !runAsError && allIssues.length === 0 && !isSaving;
+  // Field-level errors stay quiet until the field was touched or a save was
+  // attempted (see `validation-visibility.ts`).
+  const visibility = useValidationVisibilityState();
+  const showRunAsError = !!runAsError && visibility.isVisible(FIELD_KEYS.runAs);
+  const { openCard } = visibility;
+  const [advancedOpen, setAdvancedOpen] = React.useState(false);
 
-  // Explain WHY Save is disabled: a flat, ordered list of blockers shown in a
-  // popover next to the button, each linking to the offending field/section.
+  // What blocks the save, in page order: the save bar links to each.
   const blockers = React.useMemo(
     () =>
       summarizeBlockingIssues({
@@ -536,299 +757,393 @@ const AutomationEditContent: React.FC = () => {
   // Resolve a blocker: bring its surface into view and focus the field.
   // Definition issues attach to the visual editor (their inline markers live
   // there), so we ensure that tab is active.
+  // Focus happens in an effect so the revealed errors have rendered first.
+  const [focusRequest, setFocusRequest] = React.useState<
+    BlockingIssue | undefined
+  >();
   const handleResolveBlocker = React.useCallback((blocker: BlockingIssue) => {
-    if (blocker.target.kind === "definition") {
-      setTab("visual");
-      return;
-    }
-    const elementId = blocker.target.field === "name" ? "name" : "runAs";
-    const element = document.querySelector(`#${elementId}`);
-    if (element instanceof HTMLElement) {
-      element.scrollIntoView({ block: "center" });
-      element.focus();
-    }
+    if (blocker.target.kind === "definition") setTab("visual");
+    setFocusRequest(blocker);
   }, []);
+  React.useEffect(() => {
+    if (!focusRequest) return;
+    if (focusRequest.target.kind === "field") focusBlocker({ field: focusRequest.target.field });
+    else openCard(focusRequest.target.path);
+    setFocusRequest(undefined);
+  }, [focusRequest, openCard]);
 
   // Unsaved-changes guard: native prompt on tab close / refresh and an in-app
   // confirm on navigation while there are pending edits.
-  const { isBlocked, confirmDiscard, cancelDiscard } = useUnsavedChanges({
-    isDirty,
+  const dirty = editor.dirty || sideDirty;
+  const guard = useUnsavedChangesGuard({ dirty });
+  useSaveShortcut({
+    onSave: () => {
+      if (dirty || isNew) void handleSave();
+    },
+    enabled: canManage && !isSaving && !validateMutation.isPending,
   });
 
+  // One undo step, so a discard by mistake can be taken back.
+  const discard = () => {
+    history.record({ coalesceKey: null });
+    editor.setForm(editor.baseline);
+    setYamlText(stringifyYaml(editor.baseline.definition));
+    setSideDirty(false);
+  };
+
+  const askAssistant = () => {
+    const committed = commitActiveTab() ?? definition;
+    openAssistant(
+      buildAskAssistantRequest({
+        definition: { ...committed, name },
+        automationId: isNew ? undefined : automationId,
+      }),
+    );
+  };
+
+  if (!isNew && loadQuery.isError && isRefusal(loadQuery.error)) {
+    return (
+      <NotFound
+        subject="automation"
+        backTo={{ label: "automations", to: resolveRoute(automationRoutes.routes.list) }}
+      />
+    );
+  }
+
   return (
+    <ValidationVisibilityProvider controller={visibility} stored={!isNew}>
     <PageLayout
       title={isNew ? "New automation" : name || "Edit automation"}
-      subtitle={isNew ? "Wire a trigger to one or more actions" : undefined}
-      icon={Workflow}
+      subtitle={isNew ? "Say what starts it and what it does then." : undefined}
       loading={accessLoading || (!isNew && loadQuery.isLoading)}
+      loadingKind="form"
       allowed={canAccessSurface && (isNew ? canManage : true)}
       actions={
-        <div className="flex items-center gap-2">
-          <Link to={resolveRoute(automationRoutes.routes.list)}>
-            <Button variant="outline" size="sm">
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              All automations
+        <>
+          <OnOffSwitch
+            on={statusEnabled}
+            onChange={setStatusEnabled}
+            disabled={!canManage}
+          />
+          {!isNew && manualRunMutation.allowed && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleManualRun}
+              disabled={manualRunMutation.isPending}
+            >
+              <Play className="mr-1 h-4 w-4" aria-hidden />
+              Run now
             </Button>
-          </Link>
-          {!isNew && automationId && (
-            <>
-              <Link
-                to={resolveRoute(automationRoutes.routes.runs, {
-                  automationId,
-                })}
-              >
-                <Button variant="outline" size="sm">
-                  <HistoryIcon className="mr-1 h-4 w-4" />
-                  Runs
-                </Button>
-              </Link>
-              {canManage && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleManualRun}
-                  disabled={manualRunMutation.isPending}
-                >
-                  <Play className="mr-1 h-4 w-4" />
-                  Run now
-                </Button>
-              )}
-            </>
           )}
-          {canManage && (
-            <>
-              <SaveBlockersSummary
-                blockers={blockers}
-                onResolve={handleResolveBlocker}
-              />
-              <Button
-                size="sm"
-                onClick={handleSave}
-                disabled={!canSave || validateMutation.isPending}
-              >
-                <Save className="mr-1 h-4 w-4" />
-                Save
-              </Button>
-            </>
-          )}
-        </div>
+        </>
+      }
+      moreActions={
+        <MoreActions
+          onCheckEvent={isNew ? undefined : () => setEventCheckOpen(true)}
+          onAskAssistant={canManage ? askAssistant : undefined}
+          isNew={isNew}
+        />
       }
     >
+      {!isNew && automationId && (
+        <AutomationTabs automationId={automationId} value="edit" />
+      )}
       {!isNew && loadQuery.isError ? (
         <QueryErrorState
           error={loadQuery.error}
           onRetry={() => loadQuery.refetch()}
         />
       ) : !isNew && loadQuery.isLoading ? (
-        <LoadingSpinner />
+        <LoadingSkeleton kind="form" />
       ) : (
+        <StepPanelProvider>
+        <StepPanelLayout>
         <div className="space-y-4">
           {isLocked && provenance && (
             <GitOpsLockBanner provenance={provenance} />
           )}
-          <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
-          <Card>
-            <CardHeader className="border-b">
-              <CardTitle className="text-base">Metadata</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 p-4">
-              <div className="space-y-1">
-                <Label htmlFor="name">Name</Label>
-                <Input
-                  id="name"
-                  // Land focus in the first field when opening a fresh editor so
-                  // keyboard-first users can type immediately.
-                  autoFocus={isNew}
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    markDirty();
-                  }}
-                  disabled={!canManage}
-                  placeholder="Open Jira issue when incident fires"
-                  aria-invalid={nameError ? true : undefined}
-                  className={nameError ? "border-destructive" : undefined}
-                />
-                {nameError && (
-                  <p className="text-xs text-destructive">{nameError}</p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="description">Description</Label>
-                <Input
-                  id="description"
-                  value={description}
-                  onChange={(e) => {
-                    setDescription(e.target.value);
-                    markDirty();
-                  }}
-                  disabled={!canManage}
-                  placeholder="Optional"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="group">Group</Label>
-                <AutomationGroupCombobox
-                  id="group"
-                  value={group}
-                  onValueChange={(next) => {
-                    setGroup(next);
-                    markDirty();
-                  }}
-                  suggestions={groupSuggestions}
-                  disabled={!canManage}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Optional. Organises the automations list into sections.
-                </p>
-              </div>
-              <RunAsServiceAccountPicker
-                value={runAsApplicationId}
-                onValueChange={(next) => {
-                  setRunAsApplicationId(next);
-                  markDirty();
-                }}
-                disabled={!canManage}
-                showError={!!runAsError}
-              />
-              {/* Owning team — shown only when creating a new automation */}
-              {isNew && (
-                <TeamOwnershipPicker
-                  value={ownerTeamId}
-                  onChange={(id) => {
-                    setOwnerTeamId(id);
-                    setOwnerTeamError(null);
-                    markDirty();
-                  }}
-                  allowGlobal={allowGlobal}
-                  disabled={!canManage}
-                  error={ownerTeamError}
-                />
-              )}
-              <div className="flex items-center justify-between">
-                <Label htmlFor="enabled">Enabled</Label>
-                <Toggle
-                  checked={statusEnabled}
-                  onCheckedChange={(next) => {
-                    setStatusEnabled(next);
-                    markDirty();
-                  }}
-                  disabled={!canManage}
-                  aria-label="Enable automation"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="mode">Concurrency mode</Label>
-                <Select
-                  value={definition.mode}
-                  onValueChange={(value) => {
-                    setDefinition({
-                      ...definition,
-                      mode: value as AutomationDefinition["mode"],
-                    });
-                    markDirty();
-                  }}
-                  disabled={!canManage}
-                >
-                  <SelectTrigger id="mode">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="single">single</SelectItem>
-                    <SelectItem value="parallel">parallel</SelectItem>
-                    <SelectItem value="queued">queued</SelectItem>
-                    <SelectItem value="restart">restart</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="max_runs">Max concurrent runs</Label>
-                <Input
-                  id="max_runs"
-                  type="number"
-                  min={1}
-                  max={1000}
-                  value={definition.max_runs}
-                  onChange={(e) => {
-                    setDefinition({
-                      ...definition,
-                      max_runs: Math.max(1, Number(e.target.value)),
-                    });
-                    markDirty();
-                  }}
-                  disabled={!canManage}
-                />
-              </div>
-            </CardContent>
-          </Card>
+          {/* Metadata on top, the automation below, so the item panel can
+              dock beside both without the layout jumping when it opens. */}
+          <div className="space-y-4">
+            <Card>
+              <CardHeader className="border-b">
+                <CardTitle className="text-base">General</CardTitle>
+              </CardHeader>
+              <CardContent className="divide-y divide-border p-0">
+                <MetadataRow>
+                    <AutomationNameField
+                      value={name}
+                      onChange={(next) => {
+                        setName(next);
+                      }}
+                      error={nameError}
+                      showError={visibility.isVisible(FIELD_KEYS.name)}
+                      onTouched={() => visibility.markTouched(FIELD_KEYS.name)}
+                      disabled={!canManage}
+                      autoFocus={isNew}
+                    />
+                    <FormRow label="Description" htmlFor="description" optional>
+                      <Input
+                        id="description"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        disabled={!canManage}
+                      />
+                    </FormRow>
+                    <FormRow
+                      label="Group"
+                      htmlFor="group"
+                      optional
+                      hint="Sorts the list of automations into sections."
+                    >
+                      <AutomationGroupCombobox
+                        id="group"
+                        value={group}
+                        onValueChange={setGroup}
+                        suggestions={groupSuggestions}
+                        disabled={!canManage}
+                      />
+                    </FormRow>
+                    <RunAsServiceAccountPicker
+                      value={runAsApplicationId || null}
+                      onValueChange={setRunAsApplicationId}
+                      disabled={!canManage}
+                      showError={showRunAsError}
+                      onTouched={() => visibility.markTouched(FIELD_KEYS.runAs)}
+                    />
+                    {isNew && (
+                      <TeamOwnershipPicker
+                        value={ownerTeamId}
+                        onChange={(id) => {
+                          setOwnerTeamId(id);
+                          setOwnerTeamError(null);
+                          setSideDirty(true);
+                        }}
+                        allowGlobal={allowGlobal}
+                        disabled={!canManage}
+                        error={ownerTeamError}
+                      />
+                    )}
+                </MetadataRow>
+              </CardContent>
+            </Card>
 
-          <div>
-            <div className="mb-2">
-              <Tabs
-                items={tabItems}
-                activeTab={tab}
-                onTabChange={(id) => switchTab(id as EditTab)}
-              />
-            </div>
-            <TabPanel id="visual" activeTab={tab}>
-              {unattributedIssues.length > 0 && (
-                <Alert variant="error" className="mb-2">
-                  <AlertTitle>Definition issues</AlertTitle>
+            <div>
+              <div className="mb-2 flex items-end justify-between gap-2">
+                <Tabs
+                  items={tabItems}
+                  value={tab}
+                  onValueChange={(id) => switchTab(id as EditTab)}
+                />
+                {canManage && <UndoRedoButtons history={history} />}
+              </div>
+              {loadQuery.data?.needsAttention && (
+                <Alert tone="warning" className="mb-2">
+                  <AlertTitle>
+                    This automation cannot run as it is written
+                  </AlertTitle>
                   <AlertDescription>
-                    <ul className="space-y-1 text-xs font-mono">
-                      {unattributedIssues.map((issue, index) => (
-                        <li key={index}>{issue}</li>
+                    <ul className="space-y-1">
+                      {loadQuery.data.needsAttention.reasons.map((reason, index) => (
+                        <li key={index}>{reason}</li>
                       ))}
                     </ul>
                   </AlertDescription>
                 </Alert>
               )}
-              {/* `AutomationDefinitionEditor` owns the `ValidationProvider`
+              {validationWarnings.length > 0 && (
+                <Alert tone="warning" className="mb-2">
+                  <AlertTitle>
+                    You can save this, but it may not do what you expect
+                  </AlertTitle>
+                  <AlertDescription>
+                    <ul className="space-y-1">
+                      {validationWarnings.map((issue, index) => (
+                        <li key={index}>{describeIssueWithPlace(issue)}</li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
+              <TabPanel id="visual" activeTab={tab}>
+                {/* `AutomationDefinitionEditor` owns the `ValidationProvider`
                   (inside its registry provider) so it can merge these
                   structural issues with the live inline-script type issues it
                   computes. */}
-              <AutomationDefinitionEditor
-                value={definition}
-                onChange={(next) => {
-                  setDefinition(next);
-                  markDirty();
-                }}
-                disabled={!canManage}
-                automationId={isNew ? undefined : automationId}
-                structuralIssues={allIssues}
-              />
-            </TabPanel>
-            <TabPanel id="yaml" activeTab={tab}>
-              <Card>
-                <CardContent className="p-0">
-                  <CodeEditor
-                    value={yamlText}
-                    onChange={(next) => {
-                      setYamlText(next);
-                      markDirty();
+                <AutomationDefinitionEditor
+                  value={definition}
+                  onChange={(next) => {
+                    setDefinition(next);
+                  }}
+                  onDefaultsFilled={fillDefinitionDefaults}
+                  disabled={!canManage}
+                  automationId={isNew ? undefined : automationId}
+                  initialExampleRunId={
+                    isNew
+                      ? undefined
+                      : (searchParams.get(EXAMPLE_RUN_PARAM) ?? undefined)
+                  }
+                  onExampleChoiceChange={(choice) =>
+                    setSearchParams(
+                      (previous) =>
+                        withExampleRunParam({ params: previous, choice }),
+                      { replace: true },
+                    )
+                  }
+                  structuralIssues={allIssues}
+                />
+              </TabPanel>
+              <TabPanel id="yaml" activeTab={tab}>
+                <Card>
+                  <CardContent className="p-0">
+                    <CodeEditor
+                      value={yamlText}
+                      onValueChange={(next) => {
+                        // Monaco echoes a value set from outside (undo).
+                        if (next === yamlText) return;
+                        history.record();
+                        setYamlText(next);
+                        setSideDirty(true);
+                      }}
+                      language="yaml"
+                      minHeight="520px"
+                      readOnly={!canManage}
+                      markers={yamlMarkers}
+                    />
+                  </CardContent>
+                </Card>
+              </TabPanel>
+            </div>
+
+            {/* Nothing in here is required: a closed section never hides what
+                blocks the save. */}
+            <SectionCard
+              title="Advanced"
+              meta="What happens when it is already running"
+              collapsible
+              collapsed={!advancedOpen}
+              onCollapsedChange={(collapsed) => setAdvancedOpen(!collapsed)}
+            >
+              <MetadataRow>
+                <FormRow
+                  label="If it is already running"
+                  htmlFor="mode"
+                  hint={CONCURRENCY_MODE_LABELS[definition.mode].description}
+                >
+                  <Select
+                    value={definition.mode}
+                    onValueChange={(value) => {
+                      const option = optionsOf(CONCURRENCY_MODE_LABELS).find(
+                        (candidate) => candidate.value === value,
+                      );
+                      if (!option) return;
+                      setDefinition({ ...definition, mode: option.value });
                     }}
-                    language="yaml"
-                    minHeight="520px"
-                    readOnly={!canManage}
-                    markers={yamlMarkers}
-                  />
-                </CardContent>
-              </Card>
-            </TabPanel>
-          </div>
+                    disabled={!canManage}
+                  >
+                    <SelectTrigger id="mode">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {optionsOf(CONCURRENCY_MODE_LABELS).map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormRow>
+                <FormRow
+                  label="What counts as already running"
+                  htmlFor="concurrency_scope"
+                  hint={CONCURRENCY_SCOPE_LABELS[definition.concurrency_scope].description}
+                >
+                  <Select
+                    value={definition.concurrency_scope}
+                    onValueChange={(value) => {
+                      setDefinition({
+                        ...definition,
+                        concurrency_scope:
+                          value === "context_key" ? "context_key" : "automation",
+                      });
+                    }}
+                    disabled={!canManage}
+                  >
+                    <SelectTrigger id="concurrency_scope">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {optionsOf(CONCURRENCY_SCOPE_LABELS).map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormRow>
+                {/* Only these two choices let several runs exist at once. */}
+                {usesMaxRuns({ mode: definition.mode }) && (
+                  <FormRow
+                    label="Most runs at the same time"
+                    htmlFor="max_runs"
+                    hint="Between 1 and 1000."
+                  >
+                    <Input
+                      id="max_runs"
+                      type="number"
+                      min={1}
+                      max={1000}
+                      value={definition.max_runs}
+                      onChange={(e) => {
+                        setDefinition({
+                          ...definition,
+                          max_runs: Math.min(1000, Math.max(1, Number(e.target.value))),
+                        });
+                      }}
+                      disabled={!canManage}
+                    />
+                  </FormRow>
+                )}
+              </MetadataRow>
+            </SectionCard>
           </div>
         </div>
+        </StepPanelLayout>
+        {canManage && (
+          <EditorSaveBar
+            mode={isNew ? "create" : "edit"}
+            createLabel="Create automation"
+            summary={[
+              statusEnabled
+                ? "It is on: it runs each time a trigger fits."
+                : "It is off: it does not run until you turn it on.",
+            ]}
+            issues={blockers.map((blocker) => ({
+              section: blocker.target.kind,
+              anchor: blockerAnchor(blocker),
+              message: blocker.message,
+            }))}
+            dirty={dirty}
+            pending={isSaving || validateMutation.isPending}
+            onSave={() => void handleSave()}
+            onDiscard={isNew ? undefined : discard}
+            onJump={(anchor) => {
+              const blocker = blockers.find((item) => blockerAnchor(item) === anchor);
+              if (blocker) handleResolveBlocker(blocker);
+            }}
+          />
+        )}
+        </StepPanelProvider>
       )}
-      <ConfirmationModal
-        isOpen={isBlocked}
-        onClose={cancelDiscard}
-        onConfirm={confirmDiscard}
-        title="Discard unsaved changes?"
-        message="You have unsaved changes to this automation. Leaving now will discard them."
-        confirmText="Discard changes"
-        cancelText="Keep editing"
-        variant="warning"
-      />
+      {automationId && !isNew && (
+        <EventCheckDialog
+          open={eventCheckOpen}
+          onOpenChange={setEventCheckOpen}
+          automationId={automationId}
+          triggers={definition.triggers}
+        />
+      )}
       {automationId && runNowTriggers && (
         <RunNowDialog
           open
@@ -844,7 +1159,115 @@ const AutomationEditContent: React.FC = () => {
         />
       )}
     </PageLayout>
+    </ValidationVisibilityProvider>
+  );
+};
+
+/** Undo / redo toolbar for the editor draft. */
+const UndoRedoButtons: React.FC<{ history: DraftHistory }> = ({ history }) => {
+  const undoHint = IS_MAC ? "Undo (Cmd+Z)" : "Undo (Ctrl+Z)";
+  const redoHint = IS_MAC ? "Redo (Cmd+Shift+Z)" : "Redo (Ctrl+Y)";
+  return (
+    <div className="flex items-center gap-1 pb-1">
+      <Tooltip content={undoHint}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={cn("h-8 w-8", !history.canUndo && "opacity-50")}
+          aria-label={undoHint}
+          aria-disabled={!history.canUndo}
+          onClick={history.undo}
+        >
+          <Undo2 className="h-4 w-4" />
+        </Button>
+      </Tooltip>
+      <Tooltip content={redoHint}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={cn("h-8 w-8", !history.canRedo && "opacity-50")}
+          aria-label={redoHint}
+          aria-disabled={!history.canRedo}
+          onClick={history.redo}
+        >
+          <Redo2 className="h-4 w-4" />
+        </Button>
+      </Tooltip>
+    </div>
   );
 };
 
 export const AutomationEditPage = wrapInSuspense(AutomationEditContent);
+
+/** On or off, in the header, so nobody saves an automation without seeing it. */
+const OnOffSwitch: React.FC<{
+  on: boolean;
+  onChange: (on: boolean) => void;
+  disabled: boolean;
+}> = ({ on, onChange, disabled }) => (
+  <Label
+    htmlFor="enabled"
+    className="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-medium"
+  >
+    <Toggle
+      id="enabled"
+      checked={on}
+      onCheckedChange={onChange}
+      disabled={disabled}
+      ariaLabel="On or off"
+    />
+    {on ? "On" : "Off"}
+  </Label>
+);
+
+/** What is rarely needed, behind "...". */
+const MoreActions: React.FC<{
+  onCheckEvent: (() => void) | undefined;
+  onAskAssistant: (() => void) | undefined;
+  isNew: boolean;
+}> = ({ onCheckEvent, onAskAssistant, isNew }) => {
+  const [open, setOpen] = React.useState(false);
+  if (!onCheckEvent && !onAskAssistant) return null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label="More actions" title="More actions">
+          <MoreVertical className="h-4 w-4" aria-hidden />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 p-1">
+        <MenuList ariaLabel="More actions" onClose={() => setOpen(false)}>
+          {onCheckEvent && (
+            <DropdownMenuItem
+              onClick={onCheckEvent}
+              icon={<ListChecks className="h-4 w-4" />}
+              description="Would it have run for something that happened?"
+            >
+              Check an event
+            </DropdownMenuItem>
+          )}
+          {onAskAssistant && (
+            <DropdownMenuItem
+              onClick={onAskAssistant}
+              icon={<Sparkles className="h-4 w-4" />}
+              description={isNew ? "It builds the automation with you." : "It changes the automation with you."}
+            >
+              Ask the assistant
+            </DropdownMenuItem>
+          )}
+        </MenuList>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
+/** One row of settings, up to three side by side. */
+const MetadataRow: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <section className="p-4">
+    <div className="grid grid-cols-1 items-start gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+      {children}
+    </div>
+  </section>
+);

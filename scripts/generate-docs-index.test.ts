@@ -269,14 +269,11 @@ describe("generate-docs-index --check drift guard", () => {
   // the assertions themselves are unchanged.
   const SUBPROCESS_TIMEOUT_MS = 60_000;
 
-  test(
-    "--check passes on a clean tree (committed index matches a fresh run)",
-    () => {
-      expect(runCheck().status).toBe(0);
-    },
-    SUBPROCESS_TIMEOUT_MS,
-  );
-
+  // There is deliberately no "--check passes on a clean tree" test here: the
+  // committed index includes the Backstage plugin pages, which only exist after
+  // `bun run docs:sync-backstage` downloads them (network). CI's "Bundled docs
+  // index is up to date" step runs `generate:docs-index:check`, which syncs
+  // first and is the clean-tree comparison.
   test(
     "--check exits nonzero when the committed index is mutated",
     () => {
@@ -297,8 +294,6 @@ describe("generate-docs-index --check drift guard", () => {
       } finally {
         writeFileSync(target, before, "utf8");
       }
-      // Tree restored → clean again.
-      expect(runCheck().status).toBe(0);
     },
     SUBPROCESS_TIMEOUT_MS,
   );

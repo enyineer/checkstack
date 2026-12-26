@@ -1,5 +1,6 @@
-export { sloAccess, sloAccessRules, sloResourceTypes } from "./access";
-export { sloContract, SloApi, type SloContract } from "./rpc-contract";
+export { sloCapabilities } from "./capabilities";
+export * from "./access";
+export { sloContract, SloApi } from "./rpc-contract";
 export {
   DependencyExclusionModeSchema,
   AttributionTypeSchema,
@@ -13,31 +14,35 @@ export {
   SloAchievementSchema,
   SloAttributionEntrySchema,
   SloStatusSchema,
-  CreateSloObjectiveInputSchema,
-  UpdateSloObjectiveInputSchema,
-  SloWindowDaysSchema,
-  SLO_MAX_WINDOW_DAYS,
   type DependencyExclusionMode,
   type AttributionType,
   type DowntimeSource,
   type AchievementType,
-  type BurnRateThresholds,
   type SloObjective,
   type SloDowntimeEvent,
   type SloDailySnapshot,
   type SloStreak,
   type SloAchievement,
-  type SloAttributionEntry,
   type SloStatus,
+} from "./schemas";
+export {
+  sloObjectiveForm,
+  sloObjectiveEditForm,
+  sloObjectiveFormSchema,
+  sloObjectiveSummary,
+  SLO_SUMMARY_TEMPLATE,
+  CreateSloObjectiveInputSchema,
+  UpdateSloObjectiveInputSchema,
+  SloWindowDaysSchema,
+  SLO_MAX_WINDOW_DAYS,
+  type SloObjectiveFormValue,
   type CreateSloObjectiveInput,
   type UpdateSloObjectiveInput,
-} from "./schemas";
+} from "./form";
 export * from "./plugin-metadata";
 export { sloRoutes } from "./routes";
 export {
-  deriveSloSignals,
-  SLO_SIGNAL_SOURCE_ID,
-  SLO_AT_RISK_BUDGET_PERCENT,
+  deriveSloSignal,
   type SloSignalRow,
 } from "./signals";
 
@@ -46,6 +51,7 @@ export {
 // =============================================================================
 
 import { createSignal } from "@checkstack/signal-common";
+import { sloAccess as sloSignalAccess } from "./access";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -54,8 +60,11 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend components can refetch SLO data for the affected system.
  */
 export const SLO_STATUS_CHANGED = createSignal({
-  pluginMetadata,
-  event: "status.changed",
+  plugin: pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: sloSignalAccess.slo.read,
+  id: "status.changed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     objectiveId: z.string(),
@@ -64,31 +73,31 @@ export const SLO_STATUS_CHANGED = createSignal({
   }),
 });
 
-/**
- * Broadcast when a streak is updated (incremented or broken).
- * Used to update streak counter UI in real-time.
- */
-export const SLO_STREAK_UPDATED = createSignal({
-  pluginMetadata,
-  event: "streak.updated",
-  payloadSchema: z.object({
-    systemId: z.string(),
-    objectiveId: z.string(),
-    currentStreak: z.number(),
-    broken: z.boolean(),
-  }),
-});
-
-/**
- * Broadcast when a system unlocks a new achievement.
- * Used to trigger celebration UI and milestone feed updates.
- */
-export const SLO_ACHIEVEMENT_UNLOCKED = createSignal({
-  pluginMetadata,
-  event: "achievement.unlocked",
-  payloadSchema: z.object({
-    systemId: z.string(),
-    achievement: z.string(),
-  }),
-});
 export * from "./dashboard-data-source";
+export {
+  type ObjectiveSnapshots,
+  type SloItem,
+  type SnapshotPoint,
+  buildSloSeriesFrame,
+  buildSloStatusFrame,
+  describeSloQuery,
+  filterObjectives,
+  objectiveLabel,
+  snapshotRangeStart,
+} from "./slo-objectives-frame";
+export * from "./status-kind";
+export * from "./describe";
+export * from "./tour";
+export {
+  SLO_DIGEST_RESOURCE,
+  sloDigestTarget,
+  sloDigestAlertType,
+  sloDigestCollapseKey,
+  sloBreachAlertType,
+  sloBreachCollapseKey,
+  createSloDigestSubject,
+  type SloDigestResource,
+} from "./notifications";
+export * from "./problems";
+export * from "./hooks";
+export * from "./problem-story-links";

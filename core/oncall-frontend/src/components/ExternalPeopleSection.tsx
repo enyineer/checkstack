@@ -1,0 +1,156 @@
+import React from "react";
+import { X } from "lucide-react";
+import { userFacingErrorText, CHANGES_SAVED } from "@checkstack/common";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import { oncallAccess, type ExternalPerson } from "@checkstack/oncall-common";
+import {
+  Badge,
+  Button,
+  FormError,
+  QueryBoundary,
+} from "@checkstack/ui";
+import { OncallApi } from "../api";
+import { useScheduleProviders } from "../hooks";
+import { describeMatch, providerLabel } from "../external-source.logic";
+import { UserPicker } from "./UserPicker";
+
+/**
+ * The people an external schedule puts on call in the next 30 days and who each
+ * one resolves to. A person matches a Checkstack user by verified email; the
+ * ones that do not match are listed first so an admin can choose their user by
+ * hand. People without a user show on the timeline but cannot be alerted.
+ */
+export const ExternalPeopleSection: React.FC<{
+  scheduleId: string;
+  providerId: string;
+}> = ({ scheduleId, providerId }) => {
+  const client = usePluginClient(OncallApi);
+  const accessApi = useApi(accessApiRef);
+  // A mapping is shared by every schedule on the connection, so only the
+  // global manage rule edits it (the backend enforces the same).
+  const { allowed: canMap } = accessApi.useAccess(oncallAccess.schedule.manage);
+  const providers = useScheduleProviders();
+  const label = providerLabel({ providerId, providers });
+
+  const read = client.listExternalPeople.useGatedQuery({ scheduleId });
+  const people = readyData(read) ?? [];
+  const unmapped = people.filter((p) => p.userId === null).length;
+
+  const mapMutation = client.setExternalUserMapping.useGatedMutation({
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the Checkstack user" },
+  });
+  const map = ({
+    person,
+    userId,
+  }: {
+    person: ExternalPerson;
+    userId: string | null;
+  }) =>
+    mapMutation.mutate({
+      scheduleId,
+      externalId: person.externalId,
+      userId,
+      externalName: person.name,
+    });
+
+  return (
+    <div className="space-y-3">
+      <QueryBoundary
+        query={read}
+        resource={`the people on the ${label} schedule`}
+        kind="table"
+      >
+        {() =>
+          people.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nobody is on call on this schedule in the next 30 days.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {unmapped === 0
+                  ? `Everyone on the ${label} schedule matches a Checkstack user.`
+                  : `${unmapped} of ${people.length} ${people.length === 1 ? "person has" : "people have"} no Checkstack user yet and cannot be alerted.`}
+              </p>
+              <ul className="divide-y divide-border rounded-md border border-border bg-card">
+                {people.map((person) => (
+                  <li
+                    key={person.externalId}
+                    className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">
+                        {person.name ?? "Unnamed person"}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {person.email ?? "No email in " + label}
+                      </div>
+                    </div>
+                    <Badge variant={person.userId ? "outline" : "destructive"}>
+                      {describeMatch({
+                        source: person.source,
+                        userName: person.userName,
+                      })}
+                    </Badge>
+                    {canMap && (
+                      <div className="flex w-full items-center gap-1 sm:w-auto">
+                        <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
+                          <UserPicker
+                            aria-label={`Checkstack user of ${person.name ?? "Unnamed person"}`}
+                            value={
+                              person.source === "manual"
+                                ? person.userId
+                                : null
+                            }
+                            knownNames={
+                              person.userId
+                                ? new Map([[person.userId, person.userName]])
+                                : undefined
+                            }
+                            onChange={(userId) => {
+                              if (userId) map({ person, userId });
+                            }}
+                          />
+                        </div>
+                        {person.source === "manual" && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Remove the Checkstack user of ${person.name ?? "Unnamed person"}`}
+                            onClick={() => map({ person, userId: null })}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {!canMap && unmapped > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Ask an administrator to choose their Checkstack users. The
+                  choice counts for every schedule on the same connection.
+                </p>
+              )}
+            </>
+          )
+        }
+      </QueryBoundary>
+      <FormError>
+        {mapMutation.error
+          ? userFacingErrorText({
+              error: mapMutation.error,
+              fallback: "Could not save the Checkstack user.",
+            })
+          : undefined}
+      </FormError>
+    </div>
+  );
+};

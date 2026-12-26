@@ -1,170 +1,81 @@
-import React, { useState } from "react";
+import { resolveRoute, doneText, userFacingErrorText } from "@checkstack/common";
+import { useState } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
+import { teamCreateErrorMessage } from "@checkstack/auth-frontend";
+import { CreateStreamDialog as SharedCreateStreamDialog } from "@checkstack/telemetry-frontend";
 import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  Input,
-  Label,
-  Textarea,
-  FormError,
-  useToast,
-  toastError,
-} from "@checkstack/ui";
-import {
-  TeamOwnershipPicker,
-  teamCreateErrorMessage,
-} from "@checkstack/auth-frontend";
-import { MetricstreamApi, metricstreamAccess } from "@checkstack/metricstream-common";
+  MetricstreamApi,
+  metricstreamAccess,
+  metricstreamRoutes,
+  metricStreamCreateForm,
+} from "@checkstack/metricstream-common";
 import { useNavigate } from "react-router";
 
 export interface CreateStreamDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Stay on this page and hand over the new stream. Default: open the stream. */
+  onCreated?: (stream: { id: string; name: string }) => void;
 }
 
 /**
- * Create-stream dialog. The submit is gated on the contract-derived create
- * verdict via `useGatedMutation(createStream)` so the button can never drift
- * from the call it guards, and a team-scoped creator picks the owning team.
+ * Create-metric-stream dialog: the shared telemetry create dialog rendered from
+ * `metricStreamCreateForm`. The submit is gated on the contract-derived create verdict
+ * via `useGatedMutation(createStream)`, and a team-scoped creator picks the
+ * owning team. A failed create stays open with the reason inline.
  */
 export function CreateStreamDialog({
   open,
   onOpenChange,
+  onCreated,
 }: CreateStreamDialogProps) {
   const client = usePluginClient(MetricstreamApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const navigate = useNavigate();
-
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [ownerTeamId, setOwnerTeamId] = useState<string | null>(null);
   const [ownerTeamError, setOwnerTeamError] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Global manage verdict drives whether the creator may make a global stream.
   const { allowed: allowGlobal } = accessApi.useAccess(metricstreamAccess.manage);
 
   const createMutation = client.createStream.useGatedMutation({
+    toast: { ok: (stream) => doneText({ thing: stream.name, done: "created" }) },
     onSuccess: (stream) => {
-      toast.success(`Created ${stream.name}`);
-      reset();
       onOpenChange(false);
-      navigate(`/metricstream/${stream.id}`);
+      if (onCreated) onCreated({ id: stream.id, name: stream.name });
+      else navigate(resolveRoute(metricstreamRoutes.routes.detail, { streamId: stream.id }));
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
-      if (inline) {
-        setOwnerTeamError(inline);
-        return;
-      }
-      toastError(toast, "Failed to create stream", error);
+      if (inline) setOwnerTeamError(inline);
+      else setFormError(userFacingErrorText({ error, fallback: "Could not create the stream." }));
     },
   });
 
-  const reset = () => {
-    setName("");
-    setDescription("");
-    setOwnerTeamId(null);
+  const clearErrors = () => {
     setOwnerTeamError(null);
-    setNameError(null);
+    setFormError(null);
   };
-
-  const handleClose = (next: boolean) => {
-    if (!next) reset();
-    onOpenChange(next);
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setOwnerTeamError(null);
-    const trimmed = name.trim();
-    if (trimmed.length === 0) {
-      setNameError("Name is required");
-      return;
-    }
-    setNameError(null);
-    createMutation.mutate({
-      name: trimmed,
-      description: description.trim() || undefined,
-      teamId: ownerTeamId ?? undefined,
-    });
-  };
-
-  const saving = createMutation.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent size="default">
-        <DialogHeader>
-          <DialogTitle>New metric stream</DialogTitle>
-          <DialogDescription>
-            A stream receives your metrics over OTLP, native JSON or Prometheus
-            scraping. Mint a source token or add a scrape target after creating
-            it to start ingesting.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="metricstream-name">Name</Label>
-            <Input
-              id="metricstream-name"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (nameError) setNameError(null);
-              }}
-              placeholder="checkout-service"
-              autoFocus
-              maxLength={255}
-              required
-            />
-            {nameError && <FormError>{nameError}</FormError>}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="metricstream-description">Description</Label>
-            <Textarea
-              id="metricstream-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Application metrics from the checkout service"
-              rows={2}
-              maxLength={2000}
-            />
-          </div>
-
-          <TeamOwnershipPicker
-            value={ownerTeamId}
-            onChange={(id) => {
-              setOwnerTeamId(id);
-              setOwnerTeamError(null);
-            }}
-            allowGlobal={allowGlobal}
-            error={ownerTeamError}
-          />
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleClose(false)}
-              disabled={saving}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Creating..." : "Create stream"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <SharedCreateStreamDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) clearErrors();
+        onOpenChange(next);
+      }}
+      signal="metrics"
+      form={metricStreamCreateForm}
+      idPrefix="metricstream-create"
+      allowGlobal={allowGlobal}
+      creating={createMutation.isPending}
+      teamError={ownerTeamError}
+      formError={formError}
+      onTeamChange={clearErrors}
+      onCreate={(input) => {
+        setFormError(null);
+        return createMutation.mutateAsync(input);
+      }}
+    />
   );
 }

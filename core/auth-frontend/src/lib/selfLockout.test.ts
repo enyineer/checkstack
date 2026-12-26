@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test";
 import { isSelfRevokingChange, type TeamGrant } from "./selfLockout";
 
 /**
- * Guards the self-lockout warning on the "Who can change this" editor: a
+ * Guards the self-lockout warning on the "Who can manage this" editor: a
  * team-scoped user could silently revoke their OWN team's only edit grant and
  * afterwards be unable to change the resource OR restore the permission.
  */
@@ -105,6 +105,45 @@ describe("isSelfRevokingChange", () => {
         grants: [],
         myTeamIds: mine,
         isGlobalTeamsAdmin: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("warns when my team is the only one of mine holding Owner and loses it", () => {
+    expect(
+      isSelfRevokingChange({
+        teamId: "team-mine",
+        grants: grants({ teamId: "team-mine", canManage: true, canShare: true }),
+        myTeamIds: mine,
+        isGlobalTeamsAdmin: false,
+        level: "share",
+      }),
+    ).toBe(true);
+  });
+
+  it("does not warn about sharing when my team was never an Owner", () => {
+    expect(
+      isSelfRevokingChange({
+        teamId: "team-mine",
+        grants: grants({ teamId: "team-mine", canManage: true }),
+        myTeamIds: mine,
+        isGlobalTeamsAdmin: false,
+        level: "share",
+      }),
+    ).toBe(false);
+  });
+
+  it("does not warn when another team of mine is also an Owner", () => {
+    expect(
+      isSelfRevokingChange({
+        teamId: "team-mine",
+        grants: grants(
+          { teamId: "team-mine", canManage: true, canShare: true },
+          { teamId: "team-mine-2", canManage: true, canShare: true },
+        ),
+        myTeamIds: new Set(["team-mine", "team-mine-2"]),
+        isGlobalTeamsAdmin: false,
+        level: "share",
       }),
     ).toBe(false);
   });

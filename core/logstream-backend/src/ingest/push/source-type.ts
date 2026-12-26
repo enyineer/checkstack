@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 /**
  * The PUSH telemetry source type for log streams.
  *
@@ -18,7 +19,7 @@
 
 import { z } from "zod";
 import { TOKEN_PREFIX, pluginMetadata } from "@checkstack/logstream-common";
-import { defineTelemetrySourceType } from "@checkstack/telemetry-backend";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 
 /**
  * The push source type's LOCAL id. Qualified with the plugin id it becomes
@@ -45,15 +46,13 @@ export type PushSourceConfig = z.infer<typeof PushSourceConfigSchema>;
  */
 export const pushSourceType = defineTelemetrySourceType<PushSourceConfig>({
   id: PUSH_SOURCE_TYPE_LOCAL_ID,
-  displayName: "Push (OTLP / native)",
+  label: "Send logs (OpenTelemetry or JSON)",
   description:
-    "Ship logs to Checkstack over HTTP. Each source mints a bearer token; " +
-    "shippers send it as `Authorization: Bearer <token>` to the OTLP/HTTP or " +
-    "native ingest endpoint, and every line authenticated by that token is " +
-    "routed to the bound log stream.",
+    "Your logging tool sends log lines to Checkstack. You get an address and " +
+    "a token to put into its settings.",
   icon: "Upload",
   signals: ["logs"],
-  configSchema: PushSourceConfigSchema,
+  config: new Versioned({ version: 1, schema: PushSourceConfigSchema }),
   push: {
     tokenPrefix: TOKEN_PREFIX,
     endpoints: [

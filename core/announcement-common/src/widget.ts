@@ -21,9 +21,6 @@ export const AnnouncementsWidgetConfigSchema = z.object({
   /** Cap the number of announcements shown. */
   limit: z.number().int().min(1).max(20).default(5),
 });
-export type AnnouncementsWidgetConfig = z.infer<
-  typeof AnnouncementsWidgetConfigSchema
->;
 
 /** A single public-safe announcement row (the allow-list). */
 export const AnnouncementsWidgetItemDtoSchema = z.object({
@@ -35,9 +32,6 @@ export const AnnouncementsWidgetItemDtoSchema = z.object({
   /** ISO creation timestamp (fallback ordering / display date). */
   createdAt: z.string(),
 });
-export type AnnouncementsWidgetItemDto = z.infer<
-  typeof AnnouncementsWidgetItemDtoSchema
->;
 
 export const AnnouncementsWidgetDtoSchema = z.object({
   announcements: z.array(AnnouncementsWidgetItemDtoSchema),

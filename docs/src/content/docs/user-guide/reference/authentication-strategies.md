@@ -1,5 +1,5 @@
 ---
-title: "Authentication strategies"
+title: "Sign-in methods"
 description: "Configure built-in credentials, GitHub OAuth, SAML 2.0 SSO, LDAP/Active Directory, and group-to-role mapping for Checkstack."
 ---
 
@@ -9,7 +9,7 @@ For machine-to-machine access (CI pipelines, scripts), see [API keys](/checkstac
 
 ## Built-in authentication
 
-### Credential login
+### Email and password
 
 Standard email/password authentication with:
 
@@ -74,18 +74,61 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
 
 - A successful password reset signs the user out of every existing session.
 - Changing your email address in your profile marks the new address as
-  unverified.
+  unverified. It becomes verified again when you sign in through a company
+  identity provider (LDAP, SAML, GitHub) that asserts exactly that address, or
+  when an administrator marks it verified. See
+  [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/#email-verification).
 - Until the onboarding has created the first administrator, public sign-up is
   refused, so nobody can claim a fresh instance before you finish the setup.
+- Public sign-up is on by default. While it is on, somebody who tries to sign up
+  with an address can tell whether it already has an account: a new account is
+  signed in at once, an existing one is refused. Turn off registration
+  (**Settings > Organization > Sign-in > Registration**,
+  `/settings/sign-in/registration`) to give every address the same answer.
 
-### Enabling and disabling strategies
+### Who may create an account
 
-The **Enabled** toggle in **Settings -> Authentication -> Strategies** is enforced
+In a new installation only administrators create accounts, under **Settings > Organization > Teams and access > Users**. To let people create one themselves, turn on **Allow registration** under **Settings > Organization > Sign-in > Registration** (`/settings/sign-in/registration`). Everybody who can open Checkstack can then sign up and gets the Viewer role.
+
+The setting also decides about the first sign-in through a method such as GitHub, LDAP or SAML. While it is off, somebody without an account is refused there too. Turn it on when your directory should create the accounts.
+
+An installation from before 1.0 keeps the choice it had. If you never changed it, registration stays on.
+
+### Turning sign-in methods on and off
+
+The **Status** switch on a sign-in method's setup page (open it from **Settings > Organization > Sign-in > Sign-in methods**, `/settings/sign-in/strategy/<id>`) is enforced
 by every strategy: a disabled LDAP or SAML strategy refuses to log anyone in,
 including IdP-initiated SAML responses. Changes to strategies, the registration
-toggle, and the MCP / OAuth settings apply to every replica of a multi-pod
+toggle, and the MCP / OAuth settings take effect as soon as you save them
+(there is no separate reload step) and apply to every replica of a multi-pod
 deployment: the replica that saved the change notifies the others, and each
 replica also re-checks the settings every minute as a safety net.
+
+Disabling a strategy is refused when no administrator could sign in
+afterwards: at least one platform administrator must have another enabled
+sign-in method connected. If you lock yourself out anyway, re-enable password
+login with the [break-glass CLI](/checkstack/user-guide/guides/connect-sign-in-methods/#break-glass-cli).
+
+### Setting up a sign-in method
+
+**Settings > Organization > Sign-in > Sign-in methods** lists every method as a row: its status (**On**, **Off** or **Not set up**), how many accounts signed in with it, and a **Set up** or **Edit** link. Each method has its own setup page with these sections, top to bottom:
+
+| Section | What it holds |
+|---------|---------------|
+| **Before you start** | The method's setup steps and the URLs to register at the identity provider (the OAuth callback URL, the SAML ACS and metadata URLs), each with a copy button. |
+| The method's settings | The fields, in sections (for example Connection, Service account and User lookup for LDAP). |
+| **Test** | Checks the settings on the page without saving them (see below). Absent for email and password. |
+| **Status** | The switch that turns the method on. While it is off, people who use it cannot sign in. |
+
+The sign-in test checks what it can without a real sign-in:
+
+| Method | What the test does |
+|--------|--------------------|
+| LDAP | Connects, binds with the service account, runs the user search once and reports how many entries matched. It never shows entry data. |
+| SAML | Fetches the IdP metadata URL (or parses the pasted metadata, or checks the manual URL and certificate) and reports the IdP entity ID and when its signing certificate expires. An expired certificate fails. |
+| GitHub | Checks the client ID and secret format only. GitHub cannot confirm the values without a real sign-in, and the result says so. |
+
+A secret you leave blank in the test uses the stored one, exactly as a save does.
 
 ### GitHub OAuth
 
@@ -105,7 +148,7 @@ Checkstack supports SAML 2.0 Service Provider (SP) initiated SSO, enabling integ
 
 #### Configuration
 
-Navigate to **Settings -> Authentication -> Strategies** and configure the SAML strategy:
+Navigate to **Settings > Organization > Sign-in > Sign-in methods** (`/settings/sign-in/strategies`), open the SAML SSO row and configure it on its setup page:
 
 | Field | Description |
 |-------|-------------|
@@ -114,7 +157,6 @@ Navigate to **Settings -> Authentication -> Strategies** and configure the SAML 
 | `IdP Certificate` | X.509 certificate for signature validation |
 | `SP Entity ID` | Unique identifier for Checkstack (default: `checkstack`) |
 | `Attribute Mapping` | Map SAML claims to user fields (email, name) |
-| `Link Existing Accounts By Email` | Link a SAML login to an existing user with the same email. See [Linking existing accounts by email](#linking-existing-accounts-by-email). |
 
 #### Replay protection and metadata caching
 
@@ -139,9 +181,8 @@ Checkstack supports LDAP and Active Directory authentication:
 | `Bind Password` | Service account password |
 | `Base DN` | Search base (e.g., `ou=users,dc=example,dc=com`) |
 | `Search Filter` | User search filter (e.g., `(uid={0})` or `(sAMAccountName={0})`) |
-| `Link Existing Accounts By Email` | Link an LDAP login to an existing user with the same email. See [Linking existing accounts by email](#linking-existing-accounts-by-email). |
 
-#### LDAP login protection
+#### Protection of LDAP sign-in
 
 - The username is escaped (RFC 4515) before it is placed into the search
   filter, so characters like `*`, `(` and `)` can never change the filter.
@@ -153,27 +194,28 @@ Checkstack supports LDAP and Active Directory authentication:
   refused until the window ends. Successful logins are never counted, so normal
   use never hits the limit.
 
-## Linking existing accounts by email
+## How a sign-in finds its account
 
-When an LDAP or SAML login arrives, Checkstack resolves the user in this order:
+Checkstack never links a sign-in to an existing user because the email
+matches. Whoever controls an identity provider or directory entry with
+someone's email address would otherwise become that person, including an
+administrator. When an LDAP, SAML or GitHub sign-in arrives, Checkstack
+resolves the user in this order:
 
-1. A user that already signed in with this exact directory identity logs in.
-2. A user with the same email that already signed in through this strategy
-   before logs in.
-3. Another existing user with the same email is linked to the login **only if**
-   `Link Existing Accounts By Email` is enabled. Otherwise the login is refused
-   with a clear message.
-4. With no match, a new user is created (subject to the registration settings).
+1. The exact external identity (strategy plus account id, such as the LDAP
+   username, the SAML NameID or the GitHub user id) is already connected to a
+   user: that user signs in.
+2. The user started a **Connect** from Settings > Profile > Sign-in methods:
+   the identity is connected to them.
+3. An administrator created the user and they never signed in: the identity is
+   connected on that first sign-in.
+4. Another user has the same email address: the sign-in becomes a **link
+   request** that an administrator approves or denies. Nothing is linked and no
+   session is created until then.
+5. No user has the email: a new user is created (subject to the registration
+   settings).
 
-> [!WARNING]
-> Linking by email lets whoever controls a directory or IdP entry with an
-> existing user's email address sign in as that user, including an
-> administrator. Only enable it when every email address in the directory is
-> verified and cannot be changed by its owner.
-
-Strategies configured before this setting existed keep linking by email (the
-setting is migrated to enabled), so existing logins keep working. New strategy
-configurations start with linking disabled.
+See [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/) for the user and administrator flows.
 
 ## Group-to-role mapping
 
@@ -251,9 +293,9 @@ sessions. Leave it unset to keep the previous behavior. Set it too high and
 clients can again pick their IP; set it too low and all clients share the IP of
 one of your proxies.
 
-## API tokens (External Applications)
+## API tokens (External applications)
 
-For machine-to-machine access, create **External Applications** in **Settings -> Authentication -> Applications**:
+For machine-to-machine access, create **External applications** in **Settings > Organization > Teams and access > Applications** (`/settings/access/applications`):
 
 - Each application receives an API key (`ck_<appId>_<secret>`)
 - Assign roles to control what the application can access

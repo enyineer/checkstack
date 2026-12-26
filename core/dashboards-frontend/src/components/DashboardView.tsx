@@ -3,15 +3,16 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useIsFetching } from "@tanstack/react-query";
 import {
   LayoutDashboard,
-  Pencil,
   Plus,
-  Save,
   Settings2,
-  X,
 } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
-import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
+import {
+  readyData,
+  useBreadcrumbLabel,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import { resolveRoute, resolveText } from "@checkstack/common";
+import { CatalogApi } from "@checkstack/catalog-common";
 import {
   DASHBOARD_MAX_PANELS,
   DASHBOARD_WIDGET_PANEL_TYPE,
@@ -20,16 +21,16 @@ import {
   type Panel,
 } from "@checkstack/dashboards-common";
 import {
+  ActionIcon,
   Badge,
   Button,
-  ConfirmationModal,
-  Dialog,
-  DialogContent,
-  DialogTitle,
+  useConfirm,
   EmptyState,
   PageLayout,
   Tooltip,
-  useUnsavedChanges,
+  EditorSaveBar,
+  useSaveShortcut,
+  useUnsavedChangesGuard,
 } from "@checkstack/ui";
 import { useDataSources, useVisualizations } from "../hooks/registries";
 import { useDashboardWidgets } from "../hooks/widgets";
@@ -40,14 +41,14 @@ import {
   newPanelId,
   replacePanel,
 } from "../lib/layout";
-import { widgetPanel } from "../lib/home";
+import { widgetPanel } from "../lib/widget-panels";
 import { readUrlState } from "../lib/url-state";
 import {
   BUILTIN_VISUALIZATION_IDS,
   suggestVisualization,
 } from "../visualizations/builtins";
 import { DashboardGrid } from "./DashboardGrid";
-import { DashboardPanel } from "./DashboardPanel";
+import { PanelViewDialog } from "./PanelViewDialog";
 import { PanelEditor } from "./PanelEditor";
 import { RefreshPicker, TimeRangePicker } from "./TimeControls";
 import {
@@ -62,21 +63,24 @@ export interface DashboardViewProps {
   systemName?: string;
   /**
    * `page`: the dashboard's own page (breadcrumbs, full chrome).
-   * `home`: the start page (compact header, no breadcrumbs).
+   * `pinned`: pinned to Home: read-only, the grid only (the Home section
+   *   renders the title and actions), its own time range from the
+   *   dashboard's settings; opening a panel goes to the dashboard's page.
    * `public`: read-only, for visitors of a public dashboard.
+   * `kiosk`: wall mode (`?kiosk`): read-only, title only, no toolbar - the
+   *   time range and refresh come from the URL / global scope.
    */
-  variant: "page" | "home" | "public";
+  variant: "page" | "pinned" | "public" | "kiosk";
   canEdit: boolean;
   saving: boolean;
   /** Persist the draft; resolving leaves edit mode. */
   onSave: (draft: Dashboard) => Promise<void>;
   /** Present when the caller may delete it; called after confirmation. */
   onDelete?: () => void;
+  /** The deletion runs: there is nothing left to save when the page changes. */
   deleting?: boolean;
-  /** Extra toolbar actions (e.g. the home menu). */
+  /** Extra toolbar actions (e.g. the Home pin menu). */
   extraActions?: React.ReactNode;
-  /** Shown next to the title on the home variant. */
-  titleBadge?: React.ReactNode;
 }
 
 /** The full dashboard: toolbar, grid, panel/widget editors and viewer. */
@@ -88,18 +92,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   saving,
   onSave,
   onDelete,
-  deleting,
+  deleting = false,
   extraActions,
-  titleBadge,
 }) => {
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const dataSources = useDataSources();
   const visualizations = useVisualizations();
   const widgets = useDashboardWidgets();
-  const time = useDashboardTime({ defaults: dashboard.settings });
+  const pinned = variant === "pinned";
+  // Several dashboards can be pinned on Home: each keeps its own range.
+  const time = useDashboardTime({ defaults: dashboard.settings, standalone: pinned });
+  const navigate = useNavigate();
   const fetching = useIsFetching() > 0;
-  const canEdit = canEditProp && variant !== "public";
+  const readOnly = variant === "public" || variant === "kiosk" || pinned;
+  const canEdit = canEditProp && !readOnly;
 
   // Edit mode works on a draft copy; view mode renders the saved dashboard.
   const [draft, setDraft] = useState<Dashboard | null>(() =>
@@ -107,14 +113,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   const editing = draft !== null && canEdit;
   const current = editing ? draft : dashboard;
+  // The shell's breadcrumb row (IA trail) shows the dashboard's title.
+  useBreadcrumbLabel({
+    routeId: dashboardsRoutes.routes.view.id,
+    label: variant === "page" ? current.title : undefined,
+  });
   const dirty = editing && draft !== dashboard;
-  useUnsavedChanges({ isDirty: dirty });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && !deleting });
 
   // A global dashboard's queries each pick a system: offer the readable ones.
   const catalogClient = usePluginClient(CatalogApi);
-  const { data: systemsData } = catalogClient.getSystems.useQuery(
-    {},
-    { enabled: editing && dashboard.systemId === null },
+  // Picker options: without ready data a query offers no system to pick.
+  const systemsData = readyData(
+    catalogClient.listSystems.useGatedQuery(
+      {},
+      { enabled: editing && dashboard.systemId === null },
+    ),
   );
   const systems = useMemo(
     () =>
@@ -131,10 +145,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [widgetPickerOpen, setWidgetPickerOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const confirm = useConfirm();
+  const requestDelete = async () => {
+    const confirmed = await confirm.confirmDelete({
+      type: "dashboard",
+      name: dashboard.title,
+      loses: "All its panels are deleted.",
+    });
+    if (confirmed) onDelete?.();
+  };
+  const stopEditing = async () => {
+    if (await guard.confirmDiscard()) exitEditing();
+  };
 
-  const viewPanelId = readUrlState({ params }).viewPanel;
+  const viewPanelId = pinned ? undefined : readUrlState({ params }).viewPanel;
   const viewPanel =
     current.panels.find(
       (p) => p.id === viewPanelId && p.type !== DASHBOARD_WIDGET_PANEL_TYPE,
@@ -165,17 +189,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   };
   const save = () => {
-    if (!draft) return;
-    void onSave(draft).then(() => exitEditing());
+    if (!draft || !dirty || saving) return;
+    void onSave(draft).then(
+      () => {
+        guard.markSaved();
+        exitEditing();
+      },
+      // The save says itself what went wrong; the draft stays open.
+      () => {},
+    );
   };
 
-  const openViewer = (panelId: string | null) =>
+  useSaveShortcut({ onSave: save, enabled: editing && editingPanelId === null });
+
+  const openViewer = (panelId: string | null) => {
+    // Home holds several dashboards (panel ids repeat across them): open the
+    // panel on its own dashboard's page instead.
+    if (pinned) {
+      if (panelId) {
+        void navigate(
+          `${resolveRoute(dashboardsRoutes.routes.view, { dashboardId: dashboard.id })}?viewPanel=${encodeURIComponent(panelId)}`,
+        );
+      }
+      return;
+    }
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       if (panelId) next.set("viewPanel", panelId);
       else next.delete("viewPanel");
       return next;
     });
+  };
 
   const handleAddPanel = () => {
     // Works from view mode too ("Add your first panel" enters edit mode).
@@ -198,7 +242,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ? [
                 {
                   refId: "A",
-                  dataSourceId: firstDataSource.metadata.dataSourceId,
+                  dataSourceId: firstDataSource.metadata.id,
                   query: firstDataSource.metadata.defaultQuery({
                     systemId: dashboard.systemId ?? "",
                   }),
@@ -228,23 +272,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setWidgetPickerOpen(false);
   };
 
-  // Section headers open the editor to name them; dividers just drop in.
+  // Panels named by their title (section headers) open the editor to name
+  // them; other layout panels (dividers) just drop in.
   const handleAddLayout = (type: string) => {
     const visualization = visualizations.get(type);
     if (!visualization) return;
     const base = draft ?? dashboard;
     const id = newPanelId({ existing: base.panels.map((p) => p.id) });
-    const section = type === BUILTIN_VISUALIZATION_IDS.section;
+    const { newPanelTitle } = visualization.metadata;
     const panel: Panel = {
       id,
       type,
-      title: section ? "New section" : "",
+      title: newPanelTitle === undefined ? "" : resolveText(newPanelTitle),
       gridPos: { x: 0, y: 0, ...visualization.metadata.defaultSize },
       queries: [],
       options: { ...visualization.metadata.defaultOptions },
     };
     setDraft({ ...base, panels: addPanel({ panels: base.panels, panel }) });
-    if (section) {
+    if (newPanelTitle !== undefined) {
       setPendingNewPanelId(id);
       setEditingPanelId(id);
     }
@@ -264,7 +309,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Two groups that wrap as whole units, so a narrow screen gets one clean
   // row of time controls and one of edit actions instead of a ragged mix.
-  const timeControls = (hasQueryPanels || editing) && (
+  // On the dashboard's own page the shell's top bar carries the time range
+  // (route `scope.time`); public views keep their own controls. A pinned
+  // dashboard shows its saved range and has no toolbar.
+  const timeControls = variant === "public" &&
+    (hasQueryPanels || editing) && (
     <div className="flex items-center gap-2">
       <TimeRangePicker
         range={time.range}
@@ -280,7 +329,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     </div>
   );
   const editActions = editing ? (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <AddMenu
         disabled={full}
         onAddPanel={handleAddPanel}
@@ -292,7 +341,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       />
       <Tooltip content="Dashboard settings">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="gap-1.5"
           aria-label="Settings"
@@ -302,37 +351,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <span className="hidden sm:inline">Settings</span>
         </Button>
       </Tooltip>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="gap-1.5"
-        onClick={() => (dirty ? setConfirmDiscard(true) : exitEditing())}
-      >
-        <X className="h-4 w-4" />
-        {dirty ? "Discard" : "Done"}
-      </Button>
-      <Button
-        size="sm"
-        className="gap-1.5"
-        onClick={save}
-        disabled={!dirty || saving}
-      >
-        <Save className="h-4 w-4" />
-        {saving ? "Saving…" : "Save"}
-      </Button>
     </div>
   ) : (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {extraActions}
       {canEdit && (
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="gap-1.5"
           onClick={startEditing}
         >
-          <Pencil className="h-4 w-4" />
-          {variant === "home" ? "Customize" : "Edit"}
+          <ActionIcon kind="edit" />
+          Edit
         </Button>
       )}
     </div>
@@ -346,7 +377,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const body = (
     <>
-      {variant !== "home" && current.tags.length > 0 && (
+      {!pinned && variant !== "kiosk" && current.tags.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5">
           {current.tags.map((tag) => (
             <Badge key={tag} variant="secondary">
@@ -362,7 +393,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           title="This dashboard is empty"
           description={
             canEdit
-              ? "Add a panel to chart health checks, metrics, logs, traces and more, or a widget from the start page."
+              ? "Add a panel to chart health checks, metrics, logs, traces and more."
               : "Nobody has added panels yet."
           }
           actions={
@@ -410,33 +441,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* Full-screen panel viewer (?viewPanel=<id>, shareable). */}
-      <Dialog
-        open={viewPanel !== null}
-        onOpenChange={(open) => !open && openViewer(null)}
-      >
-        <DialogContent
-          size="full"
-          className="flex h-[85dvh] max-h-[85dvh] w-[94vw] max-w-[94vw] flex-col overflow-hidden p-3"
-        >
-          <DialogTitle className="sr-only">
-            {viewPanel?.title ?? "Panel"}
-          </DialogTitle>
-          {viewPanel && (
-            // The panel measures its own box: give it the dialog's full height.
-            <div className="min-h-0 flex-1">
-              <DashboardPanel
-                panel={viewPanel}
-                systemId={dashboard.systemId}
-                timeRange={time.resolved}
-                onTimeRangeChange={time.setRange}
-                dataSources={dataSources}
-                visualizations={visualizations}
-                eager
-              />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <PanelViewDialog
+        panel={viewPanel}
+        onClose={() => openViewer(null)}
+        systemId={dashboard.systemId}
+        timeRange={time.resolved}
+        onTimeRangeChange={time.setRange}
+        dataSources={dataSources}
+        visualizations={visualizations}
+      />
 
       {canEdit && (
         <>
@@ -481,54 +494,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onDelete
               ? () => {
                   setSettingsOpen(false);
-                  setConfirmDelete(true);
+                  void requestDelete();
                 }
               : undefined
           }
         />
       )}
 
-      <ConfirmationModal
-        isOpen={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        onConfirm={() => onDelete?.()}
-        title="Delete dashboard?"
-        message={`"${dashboard.title}" and all its panels will be deleted. This cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleting}
-      />
-      <ConfirmationModal
-        isOpen={confirmDiscard}
-        onClose={() => setConfirmDiscard(false)}
-        onConfirm={() => {
-          setConfirmDiscard(false);
-          exitEditing();
-        }}
-        title="Discard changes?"
-        message="Your unsaved changes to this dashboard will be lost."
-        confirmText="Discard"
-        variant="warning"
-      />
+      {editing && (
+        <EditorSaveBar
+          mode="edit"
+          summary={["Changes the dashboard for everyone who can open it."]}
+          issues={[]}
+          dirty={dirty}
+          pending={saving}
+          onSave={save}
+          onDiscard={() => setDraft(dashboard)}
+          onCancel={() => void stopEditing()}
+          onJump={() => {}}
+        />
+      )}
     </>
   );
 
-  if (variant === "home") {
+  if (variant === "kiosk") {
     return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-lg font-semibold text-foreground">
-              {current.title}
-            </h1>
-            {titleBadge}
-          </div>
-          {actions}
-        </div>
+      <div className="space-y-3">
+        <h1 className="truncate text-xl font-bold text-foreground">
+          {current.title}
+        </h1>
         {body}
       </div>
     );
   }
+
+  if (pinned) return body;
 
   return (
     <PageLayout
@@ -541,30 +541,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ? "Global dashboard"
             : undefined)
       }
-      icon={LayoutDashboard}
       maxWidth="full"
-      breadcrumbs={
-        variant === "public"
-          ? undefined
-          : [
-              {
-                label: "Dashboards",
-                to: resolveRoute(dashboardsRoutes.routes.list, {}),
-              },
-              ...(systemName && dashboard.systemId
-                ? [
-                    {
-                      label: systemName,
-                      to: resolveRoute(catalogRoutes.routes.systemDetail, {
-                        systemId: dashboard.systemId,
-                      }),
-                    },
-                  ]
-                : []),
-              { label: current.title },
-            ]
-      }
-      onBreadcrumbNavigate={(to) => navigate(to)}
       actions={actions}
     >
       {body}

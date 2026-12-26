@@ -7,7 +7,7 @@
  * (unrepresentable, over the per-request cap, rate-limited, or buffer-shed).
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { readCappedBody, BodyTooLargeError, RateLimiter } from "@checkstack/ingest-utils";
 import type { IngestAuthenticator } from "@checkstack/ingest-utils";
 import type { MetricIngestSink } from "../ingest-sink";
@@ -21,7 +21,7 @@ import {
   payloadTooLarge,
   protobufResponse,
   rateLimited,
-} from "../http/respond";
+} from "@checkstack/ingest-utils";
 import {
   decodeExportMetricsServiceRequest,
   normalizeOtlpMetrics,

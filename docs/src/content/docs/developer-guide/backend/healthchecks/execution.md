@@ -1,7 +1,9 @@
 ---
-title: "Health Check Execution & Scheduling"
-description: "Per-environment recurring jobs, the convergence reconciler, the event-driven rollup, and the slow-check bulkhead that keep health-check execution scale-correct."
+title: "Health check execution and scheduling"
+description: "How the platform runs health checks: one job per environment, a reconciler, the system rollup and a separate lane for slow checks."
 ---
+
+You do not need this page to write a plugin. It explains how the platform runs checks.
 
 Health checks run as recurring queue jobs. This page describes how those jobs
 are scheduled, how the per-system rollup is kept up to date, and how the
@@ -37,6 +39,18 @@ gates the whole system.
 > IDs are per-environment. This is an internal queue contract with no external
 > package API surface.
 
+## Unknown and missing strategies
+
+Strategy ids are fully qualified: `<pluginId>.<strategyId>` (for example `healthcheck-tcp.tcp`), as listed by `healthcheck/getStrategies`. Every write of a configuration goes through `config-mutations.ts`, which refuses an id nothing is registered under with a `BAD_REQUEST` naming the id and the available ones. The same holds for collector ids and, on `createConfiguration` and `createAndAssign`, for a strategy or collector config that violates its schema. An update only checks what it changes, so a stored check whose plugin was uninstalled can still be renamed, paused or deleted.
+
+A stored configuration whose strategy is no longer registered is not skipped. Each tick records an `unhealthy` run with an error (`Strategy <id> is not installed, so this check cannot run.`), because a probe that cannot run is a transport failure. The stored configuration is untouched, so installing the plugin again makes the next tick run normally.
+
+```ts
+// core/healthcheck-backend/src/missing-strategy.ts
+buildMissingStrategyRun({ environmentId: null, strategyId: "healthcheck-tcp.tcp" });
+// { status: "unhealthy", result: { metadata: { strategyMissing: true, ... } }, ... }
+```
+
 ## The convergence reconciler
 
 Rather than imperatively scheduling and unscheduling jobs from every mutation
@@ -53,8 +67,7 @@ planReconcile({ desired, current }); // -> { toSchedule, toCancel, toReschedule 
 
 - **Full reconcile** (boot): takes the `health:reconcile` advisory lock so only
   one pod converges at a time, then schedules missing slices, reschedules
-  interval changes, and **cancels orphans** (jobs whose slice no longer exists,
-  including old-format env-less jobs from before this change).
+  interval changes, and **cancels orphans** (jobs whose slice no longer exists).
 - **System-scoped reconcile**: after an assignment edit or a GitOps sync, only
   the affected system's slices are added or updated (no global orphan sweep).
 
@@ -81,7 +94,7 @@ tick. Instead a debounced consumer owns it (`rollup-consumer.ts`):
 
 Notifications stay owned by the per-environment runs. The consumer never
 notifies, so the system-level notification is **structurally deduplicated** - a
-system going unhealthy across three environments no longer emits three rollup
+system going unhealthy across three environments does not emit three rollup
 notifications.
 
 ## The slow-check bulkhead
@@ -118,24 +131,6 @@ runs are slow can never have its timeout shrunk below what it needs:
 Deferral records *nothing* (no synthetic unhealthy run) so the bulkhead never
 manufactures a health signal; it only decides *whether* a suspect probe runs
 this tick.
-
-### Measured effect
-
-Scale harness (`scripts/healthcheck-scale-harness.ts`, `BULKHEAD=1`), 240
-checks, 20% unreachable, concurrency 10, 5s timeout, over 35s:
-
-| Metric                         | Bulkhead off       | Bulkhead on (lane cap 3) |
-| ------------------------------ | ------------------ | ------------------------ |
-| Final queue backlog            | 774 (climbing)     | 0 (bounded, draining)    |
-| Completions                    | 288                | 862 (~3x)                |
-| Slot-pinning timeouts          | 60                 | 12                       |
-| Suspect runs deferred          | -                  | 207                      |
-| p50 / p99 latency              | 4ms / 5014ms       | 4ms / 5005ms             |
-
-With the bulkhead off the 60 slow checks pin slots and the backlog grows without
-bound; with it on the backlog stays bounded, throughput roughly triples, and the
-slow checks are deferred instead of starving the healthy ones. Healthy-check
-latency is unchanged.
 
 ## Scale correctness
 

@@ -8,9 +8,6 @@
       "path": "../announcement-common"
     },
     {
-      "path": "../auth-backend"
-    },
-    {
       "path": "../backend-api"
     },
     {
@@ -20,13 +17,16 @@
       "path": "../cache-utils"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
     },
     {
-      "path": "../dashboards-backend"
+      "path": "../dashboards-backend-api"
+    },
+    {
+      "path": "../dashboards-common"
     },
     {
       "path": "../drizzle-helper"
@@ -35,7 +35,7 @@
       "path": "../signal-common"
     },
     {
-      "path": "../status-page-backend"
+      "path": "../status-page-backend-api"
     },
     {
       "path": "../test-utils-backend"

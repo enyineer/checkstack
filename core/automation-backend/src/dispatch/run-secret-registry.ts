@@ -109,20 +109,20 @@ export function wrapGetServiceForRun(input: {
   getService: <T>(ref: ServiceRef<T>) => Promise<T>;
   runId: string;
   registry: RunSecretRegistry;
-  /** Service-ref id of the secret resolver (`secretResolverRef`). */
-  resolverRefId: string;
+  /** Service-ref id of the secrets facade (`coreServices.secrets`). */
+  resolverRef: ServiceRef<unknown>;
   /** Service-ref id of the connection store (`connectionStoreRef`). */
-  connectionStoreRefId: string;
+  connectionStoreRef: ServiceRef<unknown>;
 }): <T>(ref: ServiceRef<T>) => Promise<T> {
-  const { getService, runId, registry, resolverRefId, connectionStoreRefId } =
+  const { getService, runId, registry, resolverRef, connectionStoreRef } =
     input;
 
   return async <T>(ref: ServiceRef<T>): Promise<T> => {
     const service = await getService(ref);
-    if (ref.id === resolverRefId) {
+    if (ref.id === resolverRef.id) {
       return wrapResolver(service, runId, registry);
     }
-    if (ref.id === connectionStoreRefId) {
+    if (ref.id === connectionStoreRef.id) {
       return wrapConnectionStore(service, runId, registry);
     }
     return service;
@@ -182,7 +182,29 @@ function collectStrings(value: unknown, out: string[]): void {
   }
 }
 
+/**
+ * The secrets facade (`coreServices.secrets`) carries the resolver as its
+ * `resolver` member; wrap that member and forward everything else untouched.
+ */
 function wrapResolver<T>(service: T, runId: string, registry: RunSecretRegistry): T {
+  if (
+    typeof service === "object" &&
+    service !== null &&
+    hasResolverShape((service as { resolver?: unknown }).resolver)
+  ) {
+    const facade = service as { resolver: ResolverLike } & Record<string, unknown>;
+    const wrapped = wrapResolverMethods(facade.resolver, runId, registry);
+    return new Proxy(facade, {
+      get(target, prop, receiver) {
+        if (prop === "resolver") return wrapped;
+        return Reflect.get(target, prop, receiver);
+      },
+    }) as unknown as T;
+  }
+  return service;
+}
+
+function wrapResolverMethods<T>(service: T, runId: string, registry: RunSecretRegistry): T {
   if (!hasResolverShape(service)) return service;
   const inner = service as ResolverLike & Record<string, unknown>;
   // Proxy that intercepts ONLY the three value-returning methods (to

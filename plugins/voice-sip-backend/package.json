@@ -1,0 +1,36 @@
+{
+  "name": "@checkstack/voice-sip-backend",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "backend",
+    "pluginId": "voice-sip"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "pack": "bunx @checkstack/scripts plugin-pack"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/voice-backend-api": "workspace:*",
+    "@checkstack/voice-common": "workspace:*",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@checkstack/voice-backend": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "typescript": "^5.0.0"
+  },
+  "description": "Direct SIP voice provider: dials over a SIP trunk, plays TTS audio over RTP and decodes RFC 4733 DTMF",
+  "author": {
+    "name": "Checkstack contributors"
+  },
+  "license": "Elastic-2.0"
+}

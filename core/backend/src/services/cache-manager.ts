@@ -1,33 +1,53 @@
+import { type Logger } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
+import { createSettingsService } from "@checkstack/backend-api/host";
 import type {
+  CacheActiveState,
   CacheManager,
+  CachePlugin,
   CacheProvider,
   CacheStats,
   ListEntriesOptions,
   ListEntriesResult,
 } from "@checkstack/cache-api";
 import type { CachePluginRegistryImpl } from "./cache-plugin-registry";
-import type { Logger, ConfigService } from "@checkstack/backend-api";
+import {
+  type ConfigService,
+  readConfigView,
+  type ConfigView,
+  type SettingsService,
+} from "@checkstack/backend-api";
 import { z } from "zod";
-import { extractErrorMessage } from "@checkstack/common";
+import { validateSubmittedConfig } from "./kept-secrets";
+import {
+  defineSettings,
+  extractErrorMessage,
+  runConnectionTest,
+  type ConnectionTestResult,
+} from "@checkstack/common";
 
 /**
- * Schema for the active cache plugin pointer.
- * Stored in the ConfigService for persistence and multi-instance coordination.
+ * The active cache plugin pointer, with a version for multi-instance
+ * coordination. An INTERNAL settings store: a row that was never saved means
+ * "no backend chosen yet" (the registry's declared default backend), so it is
+ * read with `find`. The id is the PERSISTED config id.
  */
-const activeCachePointerSchema = z.object({
-  activePluginId: z.string(),
-  version: z.number(),
+const activeCachePointerSettings = defineSettings({
+  id: "cache:active",
+  version: 1,
+  schema: z.object({
+    activePluginId: z.string(),
+    version: z.number(),
+  }),
+  default: { activePluginId: "", version: 0 },
 });
 
-type ActiveCachePointer = z.infer<typeof activeCachePointerSchema>;
-
 /**
- * A no-op CacheProvider used before any backend is configured.
- * All operations are safe to call but behave as if the cache is empty.
- *
- * Held only as the initial value of `activeProvider` until
- * `loadConfiguration()` runs; consumers always interact with the stable
- * proxy below, so they pick up the real provider as soon as it's ready.
+ * A no-op CacheProvider used while no backend serves (before configuration is
+ * loaded, or when the active backend's plugin is not installed). All
+ * operations are safe to call but behave as if the cache is empty; a cache may
+ * always be empty, so callers stay correct. The manager reports the reason
+ * through `getActiveState()` and logs it as an error.
  */
 const nullProvider: CacheProvider = {
   // eslint-disable-next-line unicorn/no-useless-undefined
@@ -39,6 +59,39 @@ const nullProvider: CacheProvider = {
 };
 
 /**
+ * The provider of the boot phase, until the plugin of the selected backend has
+ * registered (cache plugins initialize before the others). It behaves like {@link nullProvider}, except that a
+ * DELETE is remembered and carried out on the backend once it serves. Dropping
+ * it would be wrong, not just slow: a shared cache keeps its values across a
+ * restart, so an invalidation made while starting (a new version changed what a
+ * cached value means) has to reach it.
+ *
+ * Values are not remembered: another pod may have changed the data by the time
+ * they would be written.
+ */
+class BootCacheProvider implements CacheProvider {
+  private readonly keys = new Set<string>();
+  private readonly prefixes = new Set<string>();
+  get = nullProvider.get;
+  set = nullProvider.set;
+  has = nullProvider.has;
+  delete = async ({ key }: { key: string }): Promise<void> => {
+    this.keys.add(key);
+  };
+  deleteByPrefix = async ({ prefix }: { prefix: string }): Promise<number> => {
+    this.prefixes.add(prefix);
+    return 0;
+  };
+  /** Carry the remembered deletes out on the backend that serves now. */
+  async replay({ provider }: { provider: CacheProvider }): Promise<void> {
+    for (const prefix of this.prefixes) await provider.deleteByPrefix({ prefix });
+    for (const key of this.keys) await provider.delete({ key });
+    this.prefixes.clear();
+    this.keys.clear();
+  }
+}
+
+/**
  * CacheManagerImpl handles cache provider lifecycle and backend switching.
  *
  * `getProvider()` returns a single stable proxy whose methods delegate to
@@ -48,39 +101,64 @@ const nullProvider: CacheProvider = {
  *    `createCachedScope`) keep functioning across backend switches and
  *    don't write into orphaned providers.
  *  - The Infrastructure runtime panel reads stats from the same instance
- *    plugins write to — no split-brain.
+ *    plugins write to - no split-brain.
  *
- * The earlier "no proxy pattern needed since cache is stateless key/value"
- * comment was wrong: in-memory backends are stateful and replacing the
- * active reference would orphan their state.
+ * Nothing here knows a backend by its id: the backend the platform starts with
+ * is the one that declares `isDefault`, and what the UI warns about comes from
+ * the declared `capabilities`. A stored active id (`"memory"`, `"redis"`) is
+ * data and keeps resolving through the registry.
+ *
+ * Lifecycle: the provider is built from the registered plugin and CLOSED
+ * (`provider.close`) when the backend is switched, on shutdown and when the
+ * plugin that contributed it is uninstalled. After an uninstall the manager
+ * serves the empty `nullProvider`, logs an error and reports `"unavailable"`;
+ * it never keeps calling a backend whose code is gone. When the plugin comes
+ * back (reinstall), the provider is rebuilt from the stored config.
  */
 export class CacheManagerImpl implements CacheManager {
-  private activePluginId: string = "memory";
-  private activeConfig: unknown = {
-    maxEntries: 10_000,
-    sweepIntervalMs: 60_000,
-  };
+  /** The stored active backend id; `undefined` until a backend was chosen. */
+  private pointerId: string | undefined;
+  /** The config of the active backend; `undefined` until resolved. */
+  private activeConfig: unknown;
   private configVersion: number = 0;
-  private activeProvider: CacheProvider = nullProvider;
+  /** The stored choice was read, so a registering backend can be recognized. */
+  private selectionLoaded = false;
+  /** The selected backend starting because its plugin registered during boot. */
+  private starting: Promise<void> | undefined;
+  private readonly bootProvider = new BootCacheProvider();
+  private activeProvider: CacheProvider = this.bootProvider;
+  /** Why the active backend is not serving (`undefined` while it is). */
+  private unavailableReason: string | undefined;
   private readonly providerProxy: CacheProvider;
+  /** Typed reads of the pointer over the same config store. */
+  private readonly settings: SettingsService;
+  private readonly unsubscribeRegistry: () => void;
+  private pollingInterval: ReturnType<typeof setInterval> | undefined;
 
   constructor(
     private registry: CachePluginRegistryImpl,
     private configService: ConfigService,
     private logger: Logger,
   ) {
+    this.settings = createSettingsService({ config: configService });
     this.providerProxy = this.createProviderProxy();
+    this.unsubscribeRegistry = registry.subscribe({
+      listener: {
+        onRegistered: ({ plugin }) => this.handleBackendRegistered({ plugin }),
+        onRemoved: ({ plugin, ownerPluginId }) =>
+          this.handleBackendRemoved({ plugin, ownerPluginId }),
+      },
+    });
   }
 
   private createProviderProxy(): CacheProvider {
     return {
-      get: <T>(key: string) => this.activeProvider.get<T>(key),
-      set: <T>(key: string, value: T, ttlMs?: number) =>
-        this.activeProvider.set<T>(key, value, ttlMs),
-      delete: (key: string) => this.activeProvider.delete(key),
-      deleteByPrefix: (prefix: string) =>
-        this.activeProvider.deleteByPrefix(prefix),
-      has: (key: string) => this.activeProvider.has(key),
+      get: <T>(args: { key: string }) => this.activeProvider.get<T>(args),
+      set: <T>(args: { key: string; value: T; ttlMs?: number }) =>
+        this.activeProvider.set<T>(args),
+      delete: (args) => this.activeProvider.delete(args),
+      deleteByPrefix: (args) => this.activeProvider.deleteByPrefix(args),
+      has: (args) => this.activeProvider.has(args),
       getStats: async (): Promise<CacheStats> => {
         const provider = this.activeProvider;
         if (provider.getStats) {
@@ -94,79 +172,181 @@ export class CacheManagerImpl implements CacheManager {
           scope: "instance",
         };
       },
-      listEntries: async (
-        opts: ListEntriesOptions,
-      ): Promise<ListEntriesResult> => {
+      listEntries: async (args: ListEntriesOptions): Promise<ListEntriesResult> => {
         const provider = this.activeProvider;
         if (!provider.listEntries) {
           return { items: [], total: 0, hasMore: false };
         }
-        return provider.listEntries(opts);
+        return provider.listEntries(args);
       },
     };
   }
 
+  /** The id of the backend that is (or should be) active. */
+  private resolveActiveId(): string {
+    return this.pointerId ?? this.registry.getDefaultPlugin()?.id ?? "";
+  }
+
+  /**
+   * Read which backend is selected. The host calls this BEFORE it loads plugins:
+   * the backend then serves as soon as its plugin registered, so what the
+   * plugins after it cache in `init` lands in the selected one.
+   */
+  async loadSelection(): Promise<void> {
+    const pointer = await this.settings.find(activeCachePointerSettings);
+    if (pointer) {
+      this.pointerId = pointer.activePluginId;
+      this.configVersion = pointer.version;
+    }
+    this.selectionLoaded = true;
+  }
+
+  /** Every plugin registered: serve the selected backend, or say why not. */
   async loadConfiguration(): Promise<void> {
+    if (!this.selectionLoaded) {
+      try {
+        await this.loadSelection();
+      } catch (error) {
+        this.logger.error("Failed to load cache configuration", error);
+        this.activeProvider = nullProvider;
+        return;
+      }
+    }
+    await this.starting;
+    if (this.activeProvider === this.bootProvider) await this.start();
+  }
+
+  private async start(): Promise<void> {
     try {
-      const pointer = await this.configService.get<ActiveCachePointer>(
-        "cache:active",
-        activeCachePointerSchema,
-        1,
+      const activeId = this.resolveActiveId();
+      const plugin = this.registry.getPlugin(activeId);
+      if (plugin) {
+        this.activeConfig = await this.loadConfigOf({ plugin });
+      }
+      this.logger.info(
+        `📦 Cache backend: ${activeId}${this.pointerId === undefined ? " (the default)" : ""}`,
       );
 
-      if (pointer) {
-        this.activePluginId = pointer.activePluginId;
-        this.configVersion = pointer.version;
-
-        const plugin = this.registry.getPlugin(this.activePluginId);
-        if (plugin) {
-          const config = await this.configService.get(
-            this.activePluginId,
-            plugin.configSchema,
-            plugin.configVersion,
-          );
-
-          if (config) {
-            this.activeConfig = config;
-          }
-        }
-
-        this.logger.info(
-          `📦 Loaded cache configuration: plugin=${this.activePluginId}, version=${this.configVersion}`,
-        );
-      } else {
-        this.logger.info(
-          `📦 No cache configuration found, using default: plugin=${this.activePluginId}`,
-        );
-      }
-
       this.initializeProvider();
+      await this.bootProvider.replay({ provider: this.activeProvider });
     } catch (error) {
       this.logger.error("Failed to load cache configuration", error);
-      // Continue with defaults — nullProvider is already set behind the proxy.
+      // Continue without a backend, or with one that could not be cleaned.
+      if (this.activeProvider === this.bootProvider) {
+        this.activeProvider = nullProvider;
+      }
     }
   }
 
+  /** The stored config of `plugin`, or its schema defaults. */
+  private async loadConfigOf({
+    plugin,
+  }: {
+    plugin: CachePlugin<unknown>;
+  }): Promise<unknown> {
+    const stored = await this.configService.get({
+      id: plugin.id,
+      config: plugin.config,
+    });
+    return stored ?? plugin.config.safeValidate({}).data ?? {};
+  }
+
+  /** Build the provider of the active backend, or report why there is none. */
   private initializeProvider(): void {
-    const plugin = this.registry.getPlugin(this.activePluginId);
+    const activeId = this.resolveActiveId();
+    const plugin = this.registry.getPlugin(activeId);
     if (!plugin) {
-      this.logger.warn(
-        `Cache plugin '${this.activePluginId}' not found, using null provider`,
-      );
+      this.markUnavailable({
+        reason:
+          activeId === ""
+            ? "No cache is installed."
+            : "The plugin of the chosen cache is not installed. Install it, or choose another cache.",
+      });
       return;
     }
 
     try {
-      this.activeProvider = plugin.createProvider(
-        this.activeConfig,
-        this.logger,
-      );
+      this.activeProvider = plugin.createProvider({
+        config: this.activeConfig ?? plugin.config.safeValidate({}).data,
+        logger: this.logger,
+      });
+      this.unavailableReason = undefined;
     } catch (error) {
-      this.logger.error(
-        `Failed to create cache provider for '${this.activePluginId}'`,
-        error,
-      );
+      this.activeProvider = nullProvider;
+      this.markUnavailable({
+        reason: `${plugin.label} could not start: ${extractErrorMessage(error)}`,
+      });
     }
+  }
+
+  private markUnavailable({ reason }: { reason: string }): void {
+    if (this.activeProvider === this.bootProvider) {
+      this.activeProvider = nullProvider;
+    }
+    this.unavailableReason = reason;
+    this.logger.error(`Cache unavailable, serving an empty cache: ${reason}`);
+  }
+
+  /** Close a provider; a failing close is logged, never thrown. */
+  private async closeProvider({
+    provider,
+  }: {
+    provider: CacheProvider;
+  }): Promise<void> {
+    try {
+      await provider.close?.();
+    } catch (error) {
+      this.logger.error("Failed to close the cache provider", error);
+    }
+  }
+
+  /** A backend was registered; rebuild when it is the active one and was missing. */
+  private handleBackendRegistered({
+    plugin,
+  }: {
+    plugin: CachePlugin<unknown>;
+  }): void {
+    if (plugin.id !== this.resolveActiveId()) return;
+    if (this.selectionLoaded && this.activeProvider === this.bootProvider) {
+      this.starting ??= this.start();
+      return;
+    }
+    if (this.unavailableReason === undefined) return;
+    void (async () => {
+      try {
+        this.activeConfig = await this.loadConfigOf({ plugin });
+        this.initializeProvider();
+        if (this.unavailableReason === undefined) {
+          this.logger.info(`📦 Cache backend '${plugin.id}' is available again`);
+        }
+      } catch (error) {
+        this.logger.error(`Failed to restore cache backend '${plugin.id}'`, error);
+      }
+    })();
+  }
+
+  /**
+   * The plugin that contributed a backend was uninstalled: drop the provider
+   * built from it (it would otherwise keep serving a backend whose code is
+   * gone), close it, and say so.
+   */
+  private handleBackendRemoved({
+    plugin,
+    ownerPluginId,
+  }: {
+    plugin: CachePlugin<unknown>;
+    ownerPluginId: string;
+  }): void {
+    if (plugin.id !== this.resolveActiveId() || this.unavailableReason !== undefined) {
+      return;
+    }
+    const provider = this.activeProvider;
+    this.activeProvider = nullProvider;
+    this.markUnavailable({
+      reason: `${plugin.label} was removed with its plugin. Choose another cache.`,
+    });
+    this.logger.warn(`Plugin '${ownerPluginId}' with cache '${plugin.id}' was uninstalled.`);
+    void this.closeProvider({ provider });
   }
 
   /**
@@ -178,67 +358,213 @@ export class CacheManagerImpl implements CacheManager {
   }
 
   getActivePlugin(): string {
-    return this.activePluginId;
+    return this.resolveActiveId();
+  }
+
+  getActiveState(): CacheActiveState {
+    const pluginId = this.resolveActiveId();
+    return this.unavailableReason === undefined
+      ? { status: "active", pluginId }
+      : { status: "unavailable", pluginId, reason: this.unavailableReason };
+  }
+
+  getPlugins(): CachePlugin<unknown>[] {
+    return this.registry.getPlugins();
+  }
+
+  getPlugin(id: string): CachePlugin<unknown> | undefined {
+    return this.registry.getPlugin(id);
+  }
+
+  async getConfigView({ pluginId }: { pluginId: string }): Promise<ConfigView> {
+    const plugin = this.registry.getPlugin(pluginId);
+    if (!plugin) return { config: {}, storedSecretFields: [] };
+    return await readConfigView({
+      configService: this.configService,
+      id: plugin.id,
+      config: plugin.config,
+    });
   }
 
   getActiveConfig(): unknown {
     return this.activeConfig;
   }
 
-  async setActiveBackend(pluginId: string, config: unknown): Promise<void> {
+  async testBackend({
+    pluginId,
+    config,
+  }: {
+    pluginId: string;
+    config: unknown;
+  }): Promise<ConnectionTestResult> {
+    const plugin = this.registry.getPlugin(pluginId);
+    if (!plugin) {
+      throw pluginError({
+        code: "CSP716",
+        message: "This cache is not installed. Install the plugin that provides it, or choose another cache.",
+      });
+    }
+    const validated = await validateSubmittedConfig({
+      configService: this.configService,
+      id: pluginId,
+      config: plugin.config,
+      submitted: config,
+    });
+    return this.probeBackend({ plugin, config: validated });
+  }
+
+  /** Test a backend with a complete config (its secrets filled in). */
+  private async probeBackend({
+    plugin,
+    config: validated,
+  }: {
+    plugin: CachePlugin<unknown>;
+    config: unknown;
+  }): Promise<ConnectionTestResult> {
+    return runConnectionTest({
+      test: async () => {
+        // A throwing createProvider is a failed outcome via runConnectionTest.
+        const provider = plugin.createProvider({
+          config: validated,
+          logger: this.logger,
+        });
+        try {
+          if (provider.testConnection) {
+            return await provider.testConnection();
+          }
+          // A backend with nothing to connect to is probed with a round trip.
+          await provider.set({ key: "__test__", value: true, ttlMs: 1000 });
+          await provider.delete({ key: "__test__" });
+          return { ok: true, message: "The cache backend is ready." };
+        } finally {
+          await this.closeProvider({ provider });
+        }
+      },
+    });
+  }
+
+  async setActiveBackend({
+    pluginId,
+    config,
+  }: {
+    pluginId: string;
+    config: unknown;
+  }): Promise<void> {
     const newPlugin = this.registry.getPlugin(pluginId);
     if (!newPlugin) {
-      throw new Error(`Cache plugin '${pluginId}' not found`);
+      throw pluginError({
+        code: "CSP716",
+        message: "This cache is not installed. Install the plugin that provides it, or choose another cache.",
+      });
     }
 
-    newPlugin.configSchema.parse(config);
+    const validated = await validateSubmittedConfig({
+      configService: this.configService,
+      id: pluginId,
+      config: newPlugin.config,
+      submitted: config,
+    });
 
     this.logger.info("🔍 Testing new cache provider...");
-    let newProvider: CacheProvider;
+    const result = await this.probeBackend({
+      plugin: newPlugin,
+      config: validated,
+    });
+    if (!result.ok) {
+      this.logger.error(`❌ Cache provider test failed: ${result.message}`);
+      throw new Error(
+        `Failed to create cache provider: ${result.details ?? result.message}`,
+      );
+    }
+    this.logger.info("✅ Cache provider test successful");
+
+    const newProvider = newPlugin.createProvider({
+      config: validated,
+      logger: this.logger,
+    });
+
+    // Persist first: a failed save then leaves EVERY pod on the old backend,
+    // instead of this one alone on the new (and the caches out of step).
+    const version = this.configVersion + 1;
     try {
-      newProvider = newPlugin.createProvider(config, this.logger);
-      await newProvider.set("__test__", true, 1000);
-      await newProvider.delete("__test__");
-      this.logger.info("✅ Cache provider test successful");
+      await this.configService.set({
+        id: pluginId,
+        config: newPlugin.config,
+        data: validated,
+        complete: true,
+      });
+      await this.settings.set({
+        def: activeCachePointerSettings,
+        value: { activePluginId: pluginId, version },
+      });
     } catch (error) {
-      const message = extractErrorMessage(error);
-      this.logger.error(`❌ Cache provider test failed: ${message}`);
-      throw new Error(`Failed to create cache provider: ${message}`);
+      await this.closeProvider({ provider: newProvider });
+      throw error;
     }
 
     const oldProvider = this.activeProvider;
-    if ("stop" in oldProvider && typeof oldProvider.stop === "function") {
-      await (oldProvider as { stop: () => Promise<void> }).stop();
-    }
-
-    const oldPluginId = this.activePluginId;
-    this.activePluginId = pluginId;
-    this.activeConfig = config;
-    this.configVersion++;
+    const oldPluginId = this.resolveActiveId();
+    this.pointerId = pluginId;
+    this.activeConfig = validated;
+    this.configVersion = version;
     this.activeProvider = newProvider;
-
-    await this.configService.set(
-      pluginId,
-      newPlugin.configSchema,
-      newPlugin.configVersion,
-      config,
-    );
-
-    await this.configService.set("cache:active", activeCachePointerSchema, 1, {
-      activePluginId: pluginId,
-      version: this.configVersion,
-    });
+    this.unavailableReason = undefined;
+    await this.closeProvider({ provider: oldProvider });
 
     this.logger.info(`✅ Cache backend switched: ${oldPluginId} → ${pluginId}`);
   }
 
+  /**
+   * Follow backend switches made on OTHER pods. The active-backend pointer is
+   * shared (one database row with a version); a pod that did not perform the
+   * switch notices the new version here and swaps its own provider, so no pod
+   * keeps writing to the previous backend until it restarts.
+   */
+  startPolling(intervalMs: number = 5000): void {
+    if (this.pollingInterval) return;
+    this.logger.debug(`Starting cache config polling every ${intervalMs}ms`);
+    this.pollingInterval = setInterval(() => {
+      void this.pollOnce();
+    }, intervalMs);
+  }
+
+  /** One poll step (the interval body; exposed for tests). */
+  async pollOnce(): Promise<void> {
+    try {
+      const pointer = await this.settings.find(activeCachePointerSettings);
+      if (!pointer || pointer.version === this.configVersion) return;
+      this.logger.info(
+        `🔄 Cache configuration changed (v${this.configVersion} → v${pointer.version}), reloading...`,
+      );
+      const plugin = this.registry.getPlugin(pointer.activePluginId);
+      const previous = this.activeProvider;
+      this.pointerId = pointer.activePluginId;
+      this.configVersion = pointer.version;
+      this.activeProvider = nullProvider;
+      if (plugin) {
+        this.activeConfig = await this.loadConfigOf({ plugin });
+        this.initializeProvider();
+      } else {
+        this.markUnavailable({
+          reason: "The plugin of the chosen cache is not installed. Install it, or choose another cache.",
+        });
+      }
+      await this.closeProvider({ provider: previous });
+    } catch (error) {
+      this.logger.error("Error polling cache config", error);
+    }
+  }
+
   async shutdown(): Promise<void> {
     this.logger.info("🛑 Shutting down cache provider...");
-    const provider = this.activeProvider;
-    if ("stop" in provider && typeof provider.stop === "function") {
-      await (provider as { stop: () => Promise<void> }).stop();
+    if (this.pollingInterval) {
+      clearInterval(this.pollingInterval);
+      this.pollingInterval = undefined;
     }
+    this.unsubscribeRegistry();
+    const provider = this.activeProvider;
     this.activeProvider = nullProvider;
+    await this.closeProvider({ provider });
     this.logger.info("✅ Cache provider shut down");
   }
 }

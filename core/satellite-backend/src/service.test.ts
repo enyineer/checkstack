@@ -448,7 +448,7 @@ describe("SatelliteService", () => {
     it("connect: sets lastHeartbeatAt=now + connected and returns an online view", async () => {
       const now = new Date(Date.now() - 1_000);
       let setArg:
-        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null }
+        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null; lastConnectionEventAt?: Date }
         | undefined;
       const db = {
         update: mock(() => ({
@@ -487,6 +487,7 @@ describe("SatelliteService", () => {
       expect(setArg).toEqual({
         lastConnectionEvent: "connected",
         lastHeartbeatAt: now,
+        lastConnectionEventAt: expect.any(Date),
       });
       expect(next).toEqual({
         status: "online",
@@ -499,7 +500,7 @@ describe("SatelliteService", () => {
 
     it("clean disconnect: clears lastHeartbeatAt (null) so the view is offline immediately", async () => {
       let setArg:
-        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null }
+        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null; lastConnectionEventAt?: Date }
         | undefined;
       const db = {
         update: mock(() => ({
@@ -538,6 +539,7 @@ describe("SatelliteService", () => {
       expect(setArg).toEqual({
         lastConnectionEvent: "disconnected",
         lastHeartbeatAt: null,
+        lastConnectionEventAt: expect.any(Date),
       });
       expect(next).toEqual({
         status: "offline",
@@ -551,7 +553,7 @@ describe("SatelliteService", () => {
     it("heartbeat_lost: flips ONLY lastConnectionEvent, leaving the aged heartbeat untouched", async () => {
       const aged = new Date(Date.now() - OFFLINE_THRESHOLD_MS - 10_000);
       let setArg:
-        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null }
+        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null; lastConnectionEventAt?: Date }
         | undefined;
       const db = {
         update: mock(() => ({
@@ -588,7 +590,10 @@ describe("SatelliteService", () => {
       });
 
       // Only the event column was written — no lastHeartbeatAt key.
-      expect(setArg).toEqual({ lastConnectionEvent: "heartbeat_lost" });
+      expect(setArg).toEqual({
+        lastConnectionEvent: "heartbeat_lost",
+        lastConnectionEventAt: expect.any(Date),
+      });
       expect(next.status).toBe("offline");
       expect(next.lastEvent).toBe("heartbeat_lost");
       expect(next.lastSeenAt).toBe(aged.toISOString());
@@ -618,7 +623,7 @@ describe("SatelliteService", () => {
 });
 
 /**
- * DRIFT GUARD: every read path must honour the satellite's OWN threshold.
+ * DRIFT GUARD: every read path must honor the satellite's OWN threshold.
  *
  * `computeStatus` is called from five places - the heartbeat monitor, the
  * reactive entity read, and three service reads. Making the threshold
@@ -634,7 +639,7 @@ describe("SatelliteService", () => {
  * own longer threshold - so any site that dropped the argument reports offline
  * and fails here.
  */
-describe("per-satellite offline threshold is honoured by every read path", () => {
+describe("per-satellite offline threshold is honored by every read path", () => {
   // Comfortably past the 45s global default, comfortably inside 10 minutes.
   const STALE_BY_DEFAULT_FRESH_BY_CUSTOM_MS = 5 * 60_000;
   const CUSTOM_THRESHOLD_MS = 30 * 60_000;

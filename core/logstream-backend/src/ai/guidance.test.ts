@@ -4,12 +4,16 @@ import {
   buildLogstreamGuidance,
   LOG_PATTERN_ALERT_INSTRUCTION,
   LOG_PATTERN_ALERT_TOOLS,
+  INVESTIGATING_SIGNALS_INSTRUCTION,
 } from "./guidance";
 
 describe("buildLogstreamGuidance", () => {
-  it("contributes one log-pattern alert section gated on the create / propose tools", () => {
+  it("contributes the log-pattern alert section gated on the create / propose tools", () => {
     const sections = buildLogstreamGuidance();
-    expect(sections).toHaveLength(1);
+    expect(sections.map((s) => s.id)).toEqual([
+      "log-pattern-alerts",
+      "signals",
+    ]);
     const [section] = sections;
     expect(section?.id).toBe("log-pattern-alerts");
     expect(section?.tools).toEqual(LOG_PATTERN_ALERT_TOOLS);
@@ -40,5 +44,18 @@ describe("buildLogstreamGuidance", () => {
     expect(LOG_PATTERN_ALERT_INSTRUCTION).toContain(
       "assert occurrenceCount equals 0",
     );
+  });
+
+  it("investigates broad to narrow: counts and patterns before raw lines", () => {
+    const references = extractAiToolPlaceholders({
+      text: INVESTIGATING_SIGNALS_INSTRUCTION,
+    });
+    const order = [
+      "logstream.severityStatsAcrossStreams",
+      "logstream.listPatternsAcrossStreams",
+      "logstream.searchLogsAcrossStreams",
+    ].map((tool) => references.indexOf(tool));
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
   });
 });

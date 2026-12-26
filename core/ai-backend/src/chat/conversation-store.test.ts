@@ -216,60 +216,48 @@ describe("AiConversationStore", () => {
   });
 
   test("listConversations is owner-scoped and ordered newest-first", async () => {
-    const orderBy = mock(() => Promise.resolve([convRow()]));
+    const limit = mock((_n: number) => Promise.resolve([convRow()]));
+    const orderBy = mock(() => ({ limit }));
     const where = mock(() => ({ orderBy }));
     const from = mock(() => ({ where }));
     const db = { select: mock(() => ({ from })) };
     const store = createAiConversationStore({ db: db as never });
 
-    await store.listConversations({ userId: "u1" });
+    await store.listConversations({ userId: "u1", limit: 25 });
     expect(where).toHaveBeenCalledTimes(1);
     expect(orderBy).toHaveBeenCalledTimes(1);
+    expect(limit).toHaveBeenCalledWith(25);
   });
 
-  test("archiveConversation soft-deletes via UPDATE (never DELETE), owner-scoped", async () => {
-    const returning = mock(() => Promise.resolve([{ id: "c1" }]));
-    const where = mock(() => ({ returning }));
-    const set = mock((_patch: { archivedAt: Date }) => ({ where }));
-    const db = {
-      update: mock(() => ({ set })),
-      // A DELETE on the store during archive would be a bug — assert it never runs.
-      delete: mock(() => {
-        throw new Error("archive must not hard-delete");
-      }),
-    };
-    const store = createAiConversationStore({ db: db as never });
-
-    expect(await store.archiveConversation({ id: "c1", userId: "u1" })).toBe(
-      true,
-    );
-    // Soft delete = UPDATE stamping archivedAt, never a row removal.
-    expect(db.update).toHaveBeenCalledTimes(1);
-    expect(db.delete).not.toHaveBeenCalled();
-    const patch = set.mock.calls[0]?.[0] as { archivedAt: Date };
-    expect(patch.archivedAt).toBeInstanceOf(Date);
-    expect(where).toHaveBeenCalledTimes(1);
-  });
-
-  test("archiveConversation returns false when no owned active row matched", async () => {
-    const returning = mock(() => Promise.resolve([]));
-    const where = mock(() => ({ returning }));
-    const set = mock(() => ({ where }));
-    const db = { update: mock(() => ({ set })) };
-    const store = createAiConversationStore({ db: db as never });
-
-    expect(await store.archiveConversation({ id: "c1", userId: "u1" })).toBe(
-      false,
-    );
-  });
-
-  test("deleteConversation is owner-scoped and reports whether a row was removed", async () => {
+  test("deleteConversation removes the owned row, not a stamp on it", async () => {
     const returning = mock(() => Promise.resolve([{ id: "c1" }]));
     const where = mock(() => ({ returning }));
     const db = { delete: mock(() => ({ where })) };
     const store = createAiConversationStore({ db: db as never });
 
     expect(await store.deleteConversation({ id: "c1", userId: "u1" })).toBe(true);
+    expect(db.delete).toHaveBeenCalledTimes(1);
     expect(where).toHaveBeenCalledTimes(1);
+  });
+
+  test("deleteConversation returns false when no owned row matched", async () => {
+    const where = mock(() => ({ returning: mock(() => Promise.resolve([])) }));
+    const db = { delete: mock(() => ({ where })) };
+    const store = createAiConversationStore({ db: db as never });
+
+    expect(await store.deleteConversation({ id: "c1", userId: "u1" })).toBe(false);
+  });
+
+  test("restoreConversation clears the archive mark of a 0.x delete", async () => {
+    const returning = mock(() => Promise.resolve([{ id: "c1" }]));
+    const set = mock((_patch: { archivedAt: Date | null }) => ({
+      where: mock(() => ({ returning })),
+    }));
+    const store = createAiConversationStore({
+      db: { update: mock(() => ({ set })) } as never,
+    });
+
+    expect(await store.restoreConversation({ id: "c1", userId: "u1" })).toBe(true);
+    expect(set.mock.calls[0]?.[0]).toEqual({ archivedAt: null });
   });
 });

@@ -64,6 +64,20 @@
       "when": 1783607754067,
       "tag": "0008_next_malice",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797516109976,
+      "tag": "0009_drop_dangling_system_references",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797597897964,
+      "tag": "0010_qualify_subscription_categories",
+      "breakpoints": true
     }
   ]
 }

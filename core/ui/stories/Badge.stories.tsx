@@ -8,7 +8,7 @@ const meta: Meta<typeof Badge> = {
   argTypes: {
     variant: {
       control: "select",
-      options: ["default", "secondary", "destructive", "outline", "success", "warning", "info"],
+      options: ["default", "secondary", "destructive", "outline"],
     },
   },
   args: {
@@ -29,9 +29,25 @@ export const Variants: Story = {
       <Badge variant="secondary">Secondary</Badge>
       <Badge variant="destructive">Destructive</Badge>
       <Badge variant="outline">Outline</Badge>
-      <Badge variant="success">Success</Badge>
-      <Badge variant="warning">Warning</Badge>
-      <Badge variant="info">Info</Badge>
+    </div>
+  ),
+};
+
+/** `size="sm"`, `mono` and `truncate`; it fits into a sentence. */
+export const SmallMonoTruncate: Story = {
+  render: () => (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge size="sm" variant="outline">small</Badge>
+        <Badge size="sm" mono variant="outline">v1.36.0</Badge>
+        <Badge mono>GET</Badge>
+      </div>
+      <div className="w-32">
+        <Badge truncate variant="outline">a-very-long-environment-name</Badge>
+      </div>
+      <p className="text-sm">
+        Deployed to <Badge size="sm" variant="outline">production</Badge> today.
+      </p>
     </div>
   ),
 };

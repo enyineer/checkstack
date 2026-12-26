@@ -1,3 +1,5 @@
+import type { AssertionSetInput } from "@checkstack/common";
+import { demoRequestRules } from "./seed/run-result.ts";
 /**
  * The demo world. A small but believable SaaS stack - a payments company -
  * whose shape lights up every surface: grouped systems across prod/staging, a
@@ -33,12 +35,8 @@ export interface CheckSpec {
   collectors?: {
     collectorId: string;
     config: Record<string, unknown>;
-    assertions?: {
-      field: string;
-      operator: string;
-      jsonPath?: string;
-      value?: unknown;
-    }[];
+    /** Rules in the v2 assertion model (a flat list of rules is fine). */
+    assertions?: AssertionSetInput;
   }[];
   intervalSeconds: number;
   healthProfile: HealthProfile;
@@ -65,10 +63,21 @@ export const ENVIRONMENTS = [
   { name: "staging", description: "Pre-production", region: "eu-west-1" },
 ] as const;
 
-const httpCollector = (url: string, status = 200) => ({
+/** Slower than this degrades a demo HTTP check; failures and slow runs reach it. */
+export const demoLatencyLimitMs = (baseLatencyMs: number): number => Math.round(baseLatencyMs * 1.5);
+
+const httpCollector = ({
+  url,
+  baseLatencyMs,
+}: {
+  url: string;
+  baseLatencyMs: number;
+}) => ({
   collectorId: "healthcheck-http.request",
   config: { url, method: "GET", timeout: 30_000 },
-  assertions: [{ field: "statusCode", operator: "eq", value: status }],
+  assertions: [
+    ...demoRequestRules({ status: 200, latencyLimitMs: demoLatencyLimitMs(baseLatencyMs) }),
+  ] satisfies AssertionSetInput,
 });
 
 export const SYSTEMS: SystemSpec[] = [
@@ -86,7 +95,7 @@ export const SYSTEMS: SystemSpec[] = [
         name: "Checkout API health",
         strategyId: "healthcheck-http.http",
         config: { timeout: 30_000 },
-        collectors: [httpCollector("https://checkout.acme.dev/healthz")],
+        collectors: [httpCollector({ url: "https://checkout.acme.dev/healthz", baseLatencyMs: 140 })],
         intervalSeconds: 60,
         healthProfile: "recent-outage",
         baseLatencyMs: 140,
@@ -140,6 +149,8 @@ export const SYSTEMS: SystemSpec[] = [
           port: 5432,
           database: "payments",
           user: "monitor",
+          // A made-up value: the strategy requires one; no probe ever connects.
+          password: "demo-monitor-password",
         },
         intervalSeconds: 30,
         healthProfile: "solid",
@@ -180,7 +191,7 @@ export const SYSTEMS: SystemSpec[] = [
         name: "Storefront homepage",
         strategyId: "healthcheck-http.http",
         config: { timeout: 30_000 },
-        collectors: [httpCollector("https://acme.dev/")],
+        collectors: [httpCollector({ url: "https://acme.dev/", baseLatencyMs: 220 })],
         intervalSeconds: 120,
         healthProfile: "flapping",
         baseLatencyMs: 220,
@@ -200,7 +211,7 @@ export const SYSTEMS: SystemSpec[] = [
         name: "Search API",
         strategyId: "healthcheck-http.http",
         config: { timeout: 30_000 },
-        collectors: [httpCollector("https://search.acme.dev/health")],
+        collectors: [httpCollector({ url: "https://search.acme.dev/health", baseLatencyMs: 180 })],
         intervalSeconds: 120,
         healthProfile: "degraded",
         baseLatencyMs: 180,

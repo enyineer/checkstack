@@ -36,7 +36,7 @@ export function computeStatus({
  *
  * A null/undefined override means "use the platform default". A non-positive
  * stored value would make a satellite permanently offline, so it is treated as
- * unset rather than honoured - the column is not meant to be a kill switch.
+ * unset rather than honored - the column is not meant to be a kill switch.
  */
 export function resolveOfflineThresholdMs({
   offlineThresholdMs,

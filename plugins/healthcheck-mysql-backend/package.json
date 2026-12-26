@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "backend",
-    "pluginId": "healthcheck-mysql"
+    "pluginId": "healthcheck-mysql",
+    "satellite": true
   },
   "scripts": {
     "typecheck": "tsgo -b",
@@ -16,14 +17,17 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
-    "mysql2": "^3.9.0"
+    "mysql2": "^3.26.5",
+    "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.0.0",
-    "typescript": "^5.0.0",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@types/bun": "^1.5.0",
+    "typescript": "^5.0.0"
   },
   "description": "Checkstack healthcheck-mysql-backend plugin",
   "author": {

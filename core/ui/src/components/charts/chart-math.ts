@@ -1,3 +1,5 @@
+import type { Tone } from "../tone";
+
 /**
  * Pure geometry/scale helpers shared by the chart primitives.
  *
@@ -160,8 +162,8 @@ export function toPolylineSegments({
 }
 
 /**
- * Build a closed area path (`d` attribute) under a projected line down to the
- * baseline `y`. Only contiguous (non-null) runs are filled. Returns one `d`
+ * Build a closed area path (`d` attribute) between a projected line and the
+ * baseline `y`: the zero line when zero is on the axis, else the plot's edge. Only contiguous (non-null) runs are filled. Returns one `d`
  * string per run.
  */
 export function toAreaPaths({
@@ -194,76 +196,6 @@ export function toAreaPaths({
   return paths;
 }
 
-/** One phase of a request timing waterfall (e.g. DNS, TCP, TLS). */
-export interface WaterfallPhase {
-  /** Stable id (also used for keys). */
-  id: string;
-  /** Human label, e.g. "DNS". */
-  label: string;
-  /** Duration in milliseconds (>= 0). */
-  durationMs: number;
-}
-
-/** A phase positioned on the shared cumulative timeline. */
-export interface LaidOutPhase extends WaterfallPhase {
-  /** Cumulative start offset in ms (sum of prior phase durations). */
-  startMs: number;
-  /** Left as a fraction [0,1] of the total. */
-  leftFraction: number;
-  /** Width as a fraction [0,1] of the total. */
-  widthFraction: number;
-  /** True when this is the single slowest phase (the bottleneck). */
-  isSlowest: boolean;
-}
-
-/** Result of laying out a request waterfall. */
-export interface WaterfallLayout {
-  phases: LaidOutPhase[];
-  totalMs: number;
-  /** Id of the slowest phase, or null when there are no positive phases. */
-  slowestId: string | null;
-}
-
-/**
- * Lay phases end-to-end on one SHARED length scale (fraction of the total), so
- * the longest bar is literally the bottleneck. The slowest positive phase is
- * flagged. Non-positive phases keep a zero width but still occupy their slot.
- */
-export function layoutWaterfall({
-  phases,
-}: {
-  phases: ReadonlyArray<WaterfallPhase>;
-}): WaterfallLayout {
-  const totalMs = phases.reduce(
-    (sum, p) => sum + Math.max(0, p.durationMs),
-    0,
-  );
-  let slowestId: string | null = null;
-  let slowestDur = 0;
-  for (const p of phases) {
-    const d = Math.max(0, p.durationMs);
-    if (d > slowestDur) {
-      slowestDur = d;
-      slowestId = p.id;
-    }
-  }
-  let cursor = 0;
-  const laidOut: LaidOutPhase[] = phases.map((p) => {
-    const dur = Math.max(0, p.durationMs);
-    const startMs = cursor;
-    cursor += dur;
-    return {
-      ...p,
-      durationMs: dur,
-      startMs,
-      leftFraction: totalMs === 0 ? 0 : startMs / totalMs,
-      widthFraction: totalMs === 0 ? 0 : dur / totalMs,
-      isSlowest: slowestDur > 0 && p.id === slowestId,
-    };
-  });
-  return { phases: laidOut, totalMs, slowestId: slowestDur > 0 ? slowestId : null };
-}
-
 /** Discrete status used by the uptime ribbon, sparkline status mode, etc. */
 export type RibbonStatus = "ok" | "warn" | "down" | "unknown";
 
@@ -276,110 +208,8 @@ export interface RibbonCell {
   label?: string;
 }
 
-/** Tally of ribbon cells by status, for the aria summary. */
-export interface RibbonSummary {
-  total: number;
-  ok: number;
-  warn: number;
-  down: number;
-  unknown: number;
-  /** Uptime as a fraction [0,1]: ok / (total - unknown), or 1 when empty. */
-  uptimeFraction: number;
-}
-
-/** Summarize ribbon cells for an accessible text alternative. */
-export function summarizeRibbon({
-  cells,
-}: {
-  cells: ReadonlyArray<RibbonCell>;
-}): RibbonSummary {
-  let ok = 0;
-  let warn = 0;
-  let down = 0;
-  let unknown = 0;
-  for (const c of cells) {
-    switch (c.status) {
-      case "ok": {
-        ok += 1;
-        break;
-      }
-      case "warn": {
-        warn += 1;
-        break;
-      }
-      case "down": {
-        down += 1;
-        break;
-      }
-      default: {
-        unknown += 1;
-      }
-    }
-  }
-  const measured = cells.length - unknown;
-  const uptimeFraction = measured <= 0 ? 1 : ok / measured;
-  return { total: cells.length, ok, warn, down, unknown, uptimeFraction };
-}
-
-/**
- * Clamp a 0..1 fraction. Used by the gauge so a 99.99% or a buggy 120% value
- * never overdraws the arc.
- */
-export function clampFraction(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  if (value < 0) return 0;
-  if (value > 1) return 1;
-  return value;
-}
-
-/**
- * Geometry for a semicircular gauge arc spanning 180deg (left to right).
- * Returns the SVG path `d` for the full track and the `strokeDasharray` /
- * `strokeDashoffset` pair that reveals `fraction` of the arc.
- */
-export interface GaugeArc {
-  /** Path `d` for the 180deg track (and the value arc shares the same path). */
-  trackPath: string;
-  /** Total arc length, used as the dash array. */
-  arcLength: number;
-  /** Dash offset that reveals exactly `fraction` of the arc. */
-  dashOffset: number;
-  /** Center x of the arc, for placing the number. */
-  centerX: number;
-  /** Baseline y of the arc endpoints. */
-  baselineY: number;
-}
-
-export function semicircleGauge({
-  width,
-  height,
-  strokeWidth,
-  fraction,
-}: {
-  width: number;
-  height: number;
-  strokeWidth: number;
-  fraction: number;
-}): GaugeArc {
-  const r = Math.min(width / 2, height) - strokeWidth / 2;
-  const cx = width / 2;
-  const cy = height;
-  const startX = cx - r;
-  const endX = cx + r;
-  const trackPath = `M${round(startX)} ${round(cy)} A${round(r)} ${round(r)} 0 0 1 ${round(endX)} ${round(cy)}`;
-  const arcLength = Math.PI * r;
-  const f = clampFraction(fraction);
-  return {
-    trackPath,
-    arcLength,
-    dashOffset: arcLength * (1 - f),
-    centerX: cx,
-    baselineY: cy,
-  };
-}
-
-/** Tone of one layer in a stacked status chart. Mirrors `RibbonStatus`. */
-export type StackTone = "ok" | "warn" | "down" | "unknown";
+/** Tone of one layer in a stacked status chart; `muted` counts the unknown. */
+export type StackTone = Extract<Tone, "success" | "warning" | "danger" | "muted">;
 
 /** One time bucket of per-tone counts (e.g. healthy/degraded/unhealthy runs). */
 export interface StackedBucket {
@@ -398,10 +228,10 @@ export interface StackedBar extends StackedBucket {
 
 /** Default bottom-up stacking order: good news sits on the floor. */
 const DEFAULT_STACK_ORDER: ReadonlyArray<StackTone> = [
-  "ok",
-  "warn",
-  "down",
-  "unknown",
+  "success",
+  "warning",
+  "danger",
+  "muted",
 ];
 
 function sanitizeCount(value: number | undefined): number {
@@ -466,20 +296,6 @@ export function stackFractions({
     segments.push({ tone, y0, y1: cursor / total });
   }
   return segments;
-}
-
-/**
- * Pick a date-fns format string for time-axis ticks appropriate to the bucket
- * interval: dates for daily buckets, date+time for hourly, time for finer.
- */
-export function pickTickFormat({
-  intervalSeconds,
-}: {
-  intervalSeconds: number;
-}): string {
-  if (intervalSeconds >= 86_400) return "MMM d";
-  if (intervalSeconds >= 3600) return "MMM d HH:mm";
-  return "HH:mm";
 }
 
 /**
@@ -590,7 +406,7 @@ export function layoutDistribution({
       .reduce((sum, s) => sum + s.value, 0);
     kept = [
       ...head,
-      { id: DISTRIBUTION_OTHER_ID, label: "Other", value: tailValue },
+      { id: DISTRIBUTION_OTHER_ID, label: `Other (${sorted.length - head.length})`, value: tailValue },
     ];
   }
   const total = kept.reduce((sum, s) => sum + s.value, 0);
@@ -670,19 +486,19 @@ export function computeDelta({
 }
 
 /**
- * Judge whether a delta is good or bad news given which direction is an
- * improvement for this metric. Flat changes and metrics with no declared
+ * The tone of a delta, given which direction is an improvement for this
+ * metric: `success` for an improvement, `danger` for a decline. Flat changes and metrics with no declared
  * good direction are neutral.
  */
-export function deltaSentiment({
+export function deltaTone({
   direction,
   goodDirection,
 }: {
   direction: DeltaDirection;
   goodDirection?: "up" | "down";
-}): "good" | "bad" | "neutral" {
+}): Extract<Tone, "success" | "danger" | "neutral"> {
   if (direction === "flat" || goodDirection === undefined) return "neutral";
-  return direction === goodDirection ? "good" : "bad";
+  return direction === goodDirection ? "success" : "danger";
 }
 
 /** Round to 2 decimals to keep SVG path strings compact and stable. */

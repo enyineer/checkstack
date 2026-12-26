@@ -21,9 +21,11 @@
  */
 import { SQL } from "bun";
 import path from "node:path";
+import { unbuiltPublicRemotes } from "../../../scripts/public-remotes.logic";
 
 const E2E_DB_NAME = process.env.CHECKSTACK_E2E_DB_NAME ?? "checkstack_e2e";
-const PORT = process.env.PORT ?? "3100";
+// `CHECKSTACK_E2E_PORT` is the one knob playwright.config.ts reads too.
+const PORT = process.env.CHECKSTACK_E2E_PORT ?? process.env.PORT ?? "3100";
 const BASE = `http://localhost:${PORT}`;
 
 const repoRoot = path.resolve(import.meta.dir, "..", "..", "..");
@@ -65,11 +67,25 @@ async function resetE2eDatabase(dbUrl: URL): Promise<string> {
   return e2eUrl.toString();
 }
 
+// The blocks of a public status page are drawn by remotes that only a build
+// makes. Without them every public page would open without its content, and a
+// test (or a photo) of one would fail far away from the reason.
+const unbuilt = unbuiltPublicRemotes({ root: repoRoot });
+if (unbuilt.length > 0) {
+  throw new Error(
+    `These public remotes are not built: ${unbuilt.join(", ")}. Run \`bun run scripts/build-public-remotes.ts\` first.`,
+  );
+}
+
 const dbUrl = requireDatabaseUrl();
-const e2eDatabaseUrl = await resetE2eDatabase(dbUrl);
+/** Set by a test that restarts the instance: keep what the last run stored. */
+const keepDatabase = process.env.CHECKSTACK_E2E_KEEP_DB === "1";
+const e2eDatabaseUrl = keepDatabase
+  ? new URL(`/${E2E_DB_NAME}`, dbUrl).toString()
+  : await resetE2eDatabase(dbUrl);
 
 console.log(
-  `[e2e] reset database "${E2E_DB_NAME}", booting backend on ${BASE}`,
+  `[e2e] ${keepDatabase ? "kept" : "reset"} database "${E2E_DB_NAME}", booting backend on ${BASE}`,
 );
 
 // Start the backend as its own entrypoint so Bun's default-export server opens
@@ -85,9 +101,16 @@ const backend = Bun.spawn({
     PORT,
     BASE_URL: BASE,
     INTERNAL_URL: BASE,
-    CHECKSTACK_FRONTEND_DIST: path.join(repoRoot, "core", "frontend", "dist"),
+    // An already-set CHECKSTACK_FRONTEND_DIST wins, so a run can serve its own
+    // build without touching (or racing) the shared `core/frontend/dist`.
+    CHECKSTACK_FRONTEND_DIST:
+      process.env.CHECKSTACK_FRONTEND_DIST ??
+      path.join(repoRoot, "core", "frontend", "dist"),
     // CHECKSTACK_DOCS_DIST left unset: backend defaults to the repo docs/dist.
     // No CHECKSTACK_DEV_AUTH: the real auth/session path is exercised.
+    // A test instance never reports usage, and pre-answering the choice keeps
+    // the first-admin consent dialog from covering the page under test.
+    CHECKSTACK_USAGE_REPORTING: "off",
   },
 });
 

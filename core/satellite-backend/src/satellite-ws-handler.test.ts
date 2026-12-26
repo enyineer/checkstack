@@ -1,18 +1,35 @@
+import { z } from "zod";
+import { migrationChain, Versioned } from "@checkstack/common";
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import {
   SatelliteWsHandler,
   type SatelliteResultHandler,
   type SatelliteScriptPackageSink,
 } from "./satellite-ws-handler";
-import {
-  SatelliteCapabilityRegistryImpl,
-  type SatelliteCapabilityHandler,
-} from "./capability-registry";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
+import { SatelliteCapabilityRegistryImpl } from "./capability-registry";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { SatelliteService } from "./service";
 import type { ConfigRelay } from "./config-relay";
 import type { SatelliteConnectionEvent } from "./entity";
-import type { SatelliteWithStatus } from "@checkstack/satellite-common";
+import {
+  SATELLITE_PROTOCOL_VERSION,
+  type SatelliteWithStatus,
+} from "@checkstack/satellite-common";
+
+/** An opaque payload type at `version`; the steps leave the data alone. */
+function payloadAt(version: number): Versioned<unknown> {
+  let migrations = migrationChain<unknown>();
+  for (let from = 1; from < version; from++) {
+    migrations = migrations.step({
+      fromVersion: from,
+      toVersion: from + 1,
+      description: "no change",
+      migrate: (data) => data,
+    });
+  }
+  return new Versioned({ version, schema: z.unknown(), migrations });
+}
 
 const MOCK_SATELLITE: SatelliteWithStatus = {
   id: "sat-1",
@@ -20,6 +37,7 @@ const MOCK_SATELLITE: SatelliteWithStatus = {
   region: "eu-west-1",
   tags: {},
   capabilities: [],
+  strategyReadiness: {},
   status: "online",
   createdAt: new Date(),
 };
@@ -50,6 +68,7 @@ function createMockService(
     }),
     updateHeartbeat: mock(async () => {}),
     updateCapabilities: mock(async () => {}),
+    updateStrategyReadiness: mock(async () => {}),
   } as unknown as SatelliteService;
 }
 
@@ -606,6 +625,7 @@ describe("SatelliteWsHandler", () => {
         satelliteId: string;
         lastEvent: SatelliteConnectionEvent;
         lastHeartbeatAt: Date | null;
+        connectionId: string;
       }> = [];
       return {
         sink: {
@@ -614,6 +634,7 @@ describe("SatelliteWsHandler", () => {
               satelliteId: string;
               lastEvent: SatelliteConnectionEvent;
               lastHeartbeatAt: Date | null;
+              connectionId: string;
             }) => {
               mirrors.push(input);
             },
@@ -714,6 +735,53 @@ describe("SatelliteWsHandler", () => {
       // Clearing lastHeartbeatAt makes the computed status flip offline at once.
       expect(disconnected!.lastHeartbeatAt).toBeNull();
       expect(disconnected!.satelliteId).toBe("sat-1");
+    });
+
+    const authenticate = async (onMessage: (raw: string) => void | Promise<void>) =>
+      onMessage(
+        JSON.stringify({ type: "authenticate", clientId: "sat-1", token: "csat_valid-token" }),
+      );
+
+    it("GUARD: the disconnected edge carries the socket's own connection id (stale closes are no-ops)", async () => {
+      const { sink, mirrors } = makeEntitySink();
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger, sink);
+      const first = h.onConnection(createMockWs());
+      await authenticate(first.onMessage);
+      // The satellite reconnects on a new socket before the old one closes.
+      const second = h.onConnection(createMockWs());
+      await authenticate(second.onMessage);
+      first.onClose?.();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const [connectedA, connectedB, disconnected] = mirrors;
+      expect(connectedA!.connectionId).not.toBe(connectedB!.connectionId);
+      // The close names the OLD socket, so the service skips it (the record
+      // already belongs to the new socket).
+      expect(disconnected!.lastEvent).toBe("disconnected");
+      expect(disconnected!.connectionId).toBe(connectedA!.connectionId);
+      // ...and this pod still routes to the new socket.
+      expect(h.getConnectedSatelliteIds()).toContain("sat-1");
+    });
+
+    it("GUARD: a heartbeat on a socket the record calls lost re-applies connected", async () => {
+      const { sink, mirrors } = makeEntitySink();
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger, sink);
+      const { onMessage } = h.onConnection(createMockWs());
+      await authenticate(onMessage);
+      (service.updateHeartbeat as ReturnType<typeof mock>).mockImplementationOnce(async () => ({
+        lastConnectionEvent: "heartbeat_lost",
+      }));
+      await onMessage(JSON.stringify({ type: "heartbeat", version: "1", uptimeSeconds: 1 }));
+      expect(mirrors.map((m) => m.lastEvent)).toEqual(["connected", "connected"]);
+      expect(mirrors[1]!.connectionId).toBe(mirrors[0]!.connectionId);
+
+      // A heartbeat on a record that says connected writes nothing more.
+      (service.updateHeartbeat as ReturnType<typeof mock>).mockImplementationOnce(async () => ({
+        lastConnectionEvent: "connected",
+      }));
+      await onMessage(JSON.stringify({ type: "heartbeat", version: "1", uptimeSeconds: 1 }));
+      expect(mirrors).toHaveLength(2);
     });
 
     it("does not mirror on a failed authentication", async () => {
@@ -823,14 +891,79 @@ describe("SatelliteWsHandler", () => {
     });
   });
 
+  describe("strategy readiness reporting", () => {
+    const report = {
+      "healthcheck-browser.browser": {
+        ready: false,
+        reason: "Browser unavailable: no browser",
+      },
+    };
+
+    it("persists the readiness an agent reports on authenticate, without any capability", async () => {
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger);
+      const ws = createMockWs();
+      const { onMessage } = h.onConnection(ws);
+      await onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+          strategyReadiness: report,
+        }),
+      );
+      expect(service.updateStrategyReadiness).toHaveBeenCalledWith("sat-1", report);
+      // Reporting readiness is not advertising a capability.
+      expect(service.updateCapabilities).not.toHaveBeenCalled();
+    });
+
+    it("re-persists the readiness a heartbeat carries, so a change converges without a reconnect", async () => {
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger);
+      const ws = createMockWs();
+      const { onMessage } = h.onConnection(ws);
+      await onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+        }),
+      );
+      expect(service.updateStrategyReadiness).not.toHaveBeenCalled();
+      await onMessage(
+        JSON.stringify({
+          type: "heartbeat",
+          version: "1.0.0",
+          uptimeSeconds: 5,
+          strategyReadiness: { "healthcheck-browser.browser": { ready: true } },
+        }),
+      );
+      expect(service.updateStrategyReadiness).toHaveBeenCalledWith("sat-1", {
+        "healthcheck-browser.browser": { ready: true },
+      });
+    });
+
+    it("an older agent that reports nothing leaves the stored readiness untouched", async () => {
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger);
+      const ws = createMockWs();
+      const { onMessage } = h.onConnection(ws);
+      await onMessage(
+        JSON.stringify({ type: "authenticate", clientId: "sat-1", token: "csat_valid-token" }),
+      );
+      await onMessage(
+        JSON.stringify({ type: "heartbeat", version: "1.0.0", uptimeSeconds: 5 }),
+      );
+      expect(service.updateStrategyReadiness).not.toHaveBeenCalled();
+    });
+  });
+
   describe("telemetry + capability routing", () => {
     async function authedWithRouter(
-      handlerDef: Partial<SatelliteCapabilityHandler> & { kind: string },
+      handlerDef: Partial<SatelliteCapabilityHandler> & { id: string },
     ) {
       const registry = new SatelliteCapabilityRegistryImpl();
-      registry.registerCapability(handlerDef, {
-        pluginId: "test",
-      } as unknown as Parameters<typeof registry.registerCapability>[1]);
+      registry.register({
+        handler: { payload: payloadAt(1), ...handlerDef },
+        plugin: { pluginId: handlerDef.id.split(".")[0] } as never,
+      });
       const h = new SatelliteWsHandler(
         service,
         configRelay,
@@ -864,10 +997,101 @@ describe("SatelliteWsHandler", () => {
     }
 
     it("persists advertised capabilities on authenticate", async () => {
-      await authedWithRouter({ kind: "telemetry" });
+      await authedWithRouter({ id: "telemetry.pull" });
       expect(service.updateCapabilities).toHaveBeenCalledWith("sat-1", [
         "telemetry",
       ]);
+    });
+
+    it("stamps the protocol version on authenticated and the payload version on capability_config", async () => {
+      const { ws } = await authedWithRouter({
+        id: "logstream.forward",
+        payload: payloadAt(3),
+        buildCapabilityConfig: async () => ({ targets: [] }),
+      });
+      expect(lastMessageOfType(ws, "authenticated")).toMatchObject({
+        protocolVersion: SATELLITE_PROTOCOL_VERSION,
+      });
+      expect(lastMessageOfType(ws, "capability_config")).toMatchObject({
+        kind: "logstream.forward",
+        version: 3,
+      });
+    });
+
+    it("keeps an agent released before 1.0 working: its kinds in, its kinds out", async () => {
+      const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
+      const { ws, onMessage } = await authedWithRouter({
+        id: "logstream.forward",
+        preVersioningKind: "logstream",
+        handleTelemetryBatch,
+        buildCapabilityConfig: async () => ({ targets: [] }),
+      });
+      // `authenticate` above carries no protocolVersion, like every 0.x agent.
+      expect(lastMessageOfType(ws, "capability_config")).toMatchObject({ kind: "logstream" });
+      await onMessage(
+        JSON.stringify({
+          type: "telemetry_batch",
+          batchId: "old-1",
+          kind: "logstream",
+          payload: [{ line: "a" }],
+        }),
+      );
+      expect(handleTelemetryBatch).toHaveBeenCalledTimes(1);
+      expect(lastMessageOfType(ws, "telemetry_ack")).toMatchObject({ batchId: "old-1", accepted: 1 });
+    });
+
+    it("refuses a telemetry batch stamped newer than the handler understands (terminal, handler never runs)", async () => {
+      const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
+      const { ws, onMessage } = await authedWithRouter({
+        id: "logstream.forward",
+        payload: payloadAt(1),
+        handleTelemetryBatch,
+      });
+      ws.messages.length = 0;
+      await onMessage(
+        JSON.stringify({
+          type: "telemetry_batch",
+          batchId: "9",
+          kind: "logstream.forward",
+          version: 2,
+          payload: [{ line: "a" }],
+        }),
+      );
+      expect(handleTelemetryBatch).not.toHaveBeenCalled();
+      expect(lastMessageOfType(ws, "telemetry_ack")).toMatchObject({
+        batchId: "9",
+        accepted: 0,
+        retryable: false,
+      });
+    });
+
+    it("brings a payload an older agent sent to the current shape before the handler sees it", async () => {
+      const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
+      const { onMessage } = await authedWithRouter({
+        id: "logstream.forward",
+        payload: new Versioned({
+          version: 2,
+          schema: z.array(z.object({ message: z.string() })),
+          migrations: migrationChain<{ line: string }[]>().step({
+            fromVersion: 1,
+            toVersion: 2,
+            description: "line -> message",
+            migrate: (lines) => lines.map(({ line }) => ({ message: line })),
+          }),
+        }) as Versioned<unknown>,
+        handleTelemetryBatch,
+      });
+      await onMessage(
+        JSON.stringify({
+          type: "telemetry_batch",
+          batchId: "10",
+          kind: "logstream.forward",
+          payload: [{ line: "a" }],
+        }),
+      );
+      expect(handleTelemetryBatch).toHaveBeenCalledWith(
+        expect.objectContaining({ payload: [{ message: "a" }] }),
+      );
     });
 
     it("routes a telemetry_batch to its handler and acks the handler's counts", async () => {
@@ -876,7 +1100,7 @@ describe("SatelliteWsHandler", () => {
         rejected: 1,
       }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream",
+        id: "logstream.forward",
         handleTelemetryBatch,
       });
       ws.messages.length = 0;
@@ -884,7 +1108,7 @@ describe("SatelliteWsHandler", () => {
         JSON.stringify({
           type: "telemetry_batch",
           batchId: "0",
-          kind: "logstream",
+          kind: "logstream.forward",
           payload: [{ line: "a" }],
         }),
       );
@@ -904,7 +1128,7 @@ describe("SatelliteWsHandler", () => {
         rejected: 0,
       }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream",
+        id: "logstream.forward",
         handleTelemetryBatch,
       });
       const send = () =>
@@ -912,7 +1136,7 @@ describe("SatelliteWsHandler", () => {
           JSON.stringify({
             type: "telemetry_batch",
             batchId: "7",
-            kind: "logstream",
+            kind: "logstream.forward",
             payload: [{ line: "a" }],
           }),
         );
@@ -937,14 +1161,14 @@ describe("SatelliteWsHandler", () => {
         return { accepted: 3, rejected: 0 };
       });
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream",
+        id: "logstream.forward",
         handleTelemetryBatch,
       });
       ws.messages.length = 0;
       const batch = {
         type: "telemetry_batch",
         batchId: "9",
-        kind: "logstream",
+        kind: "logstream.forward",
         payload: [{ line: "a" }],
       };
       // Start the first batch (suspends inside the handler on `gate`), then send
@@ -970,14 +1194,14 @@ describe("SatelliteWsHandler", () => {
           : { accepted: 2, rejected: 0 };
       });
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream",
+        id: "logstream.forward",
         handleTelemetryBatch,
       });
       ws.messages.length = 0;
       const batch = {
         type: "telemetry_batch",
         batchId: "11",
-        kind: "logstream",
+        kind: "logstream.forward",
         payload: [{ line: "a" }],
       };
       await onMessage(JSON.stringify(batch));
@@ -991,7 +1215,7 @@ describe("SatelliteWsHandler", () => {
     });
 
     it("acks a non-retryable drop when no handler is registered for the kind", async () => {
-      const { ws, onMessage } = await authedWithRouter({ kind: "logstream" });
+      const { ws, onMessage } = await authedWithRouter({ id: "logstream.forward" });
       ws.messages.length = 0;
       await onMessage(
         JSON.stringify({
@@ -1007,7 +1231,7 @@ describe("SatelliteWsHandler", () => {
 
     it("acks retryable when the handler throws (transient failure)", async () => {
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream",
+        id: "logstream.forward",
         handleTelemetryBatch: mock(async () => {
           throw new Error("sink down");
         }),
@@ -1017,7 +1241,7 @@ describe("SatelliteWsHandler", () => {
         JSON.stringify({
           type: "telemetry_batch",
           batchId: "2",
-          kind: "logstream",
+          kind: "logstream.forward",
           payload: [],
         }),
       );
@@ -1028,14 +1252,14 @@ describe("SatelliteWsHandler", () => {
     it("routes a capability_status to its handler (no ack)", async () => {
       const handleCapabilityStatus = mock(async () => {});
       const { ws, onMessage } = await authedWithRouter({
-        kind: "metric-scrape",
+        id: "telemetry.pull",
         handleCapabilityStatus,
       });
       ws.messages.length = 0;
       await onMessage(
         JSON.stringify({
           type: "capability_status",
-          kind: "metric-scrape",
+          kind: "telemetry.pull",
           payload: { targetId: "t1" },
         }),
       );
@@ -1048,12 +1272,12 @@ describe("SatelliteWsHandler", () => {
 
     it("pushes capability_config right after authenticated", async () => {
       const { ws } = await authedWithRouter({
-        kind: "metric-scrape",
+        id: "telemetry.pull",
         buildCapabilityConfig: mock(async () => ({ targets: ["t1"] })),
       });
       const cfg = lastMessageOfType(ws, "capability_config");
       expect(cfg).toMatchObject({
-        kind: "metric-scrape",
+        kind: "telemetry.pull",
         payload: { targets: ["t1"] },
       });
     });
@@ -1061,13 +1285,13 @@ describe("SatelliteWsHandler", () => {
     it("re-pushes capability_config via pushCapabilityConfig", async () => {
       const build = mock(async () => ({ targets: ["t2"] }));
       const { h, ws } = await authedWithRouter({
-        kind: "metric-scrape",
+        id: "telemetry.pull",
         buildCapabilityConfig: build,
       });
       ws.messages.length = 0;
-      await h.pushCapabilityConfig({ kind: "metric-scrape", satelliteId: "sat-1" });
+      await h.pushCapabilityConfig({ kind: "telemetry.pull", satelliteId: "sat-1" });
       const cfg = lastMessageOfType(ws, "capability_config");
-      expect(cfg).toMatchObject({ kind: "metric-scrape", payload: { targets: ["t2"] } });
+      expect(cfg).toMatchObject({ kind: "telemetry.pull", payload: { targets: ["t2"] } });
     });
 
     it("routes a capability_secret_request to resolveSecret and replies with its payload", async () => {
@@ -1075,7 +1299,7 @@ describe("SatelliteWsHandler", () => {
         payload: { bearerToken: "tok-123" },
       }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "metric-scrape",
+        id: "telemetry.pull",
         resolveSecret,
       });
       ws.messages.length = 0;
@@ -1083,7 +1307,7 @@ describe("SatelliteWsHandler", () => {
         JSON.stringify({
           type: "capability_secret_request",
           requestId: "r1",
-          kind: "metric-scrape",
+          kind: "telemetry.pull",
           payload: { targetId: "t1" },
         }),
       );
@@ -1101,7 +1325,7 @@ describe("SatelliteWsHandler", () => {
 
     it("replies with the resolver's error (e.g. binding mismatch) and no payload", async () => {
       const { ws, onMessage } = await authedWithRouter({
-        kind: "metric-scrape",
+        id: "telemetry.pull",
         resolveSecret: mock(async () => ({ error: "not bound to this satellite" })),
       });
       ws.messages.length = 0;
@@ -1109,7 +1333,7 @@ describe("SatelliteWsHandler", () => {
         JSON.stringify({
           type: "capability_secret_request",
           requestId: "r2",
-          kind: "metric-scrape",
+          kind: "telemetry.pull",
           payload: { targetId: "other" },
         }),
       );
@@ -1119,13 +1343,13 @@ describe("SatelliteWsHandler", () => {
     });
 
     it("errors a capability_secret_request when the kind has no resolveSecret", async () => {
-      const { ws, onMessage } = await authedWithRouter({ kind: "metric-scrape" });
+      const { ws, onMessage } = await authedWithRouter({ id: "telemetry.pull" });
       ws.messages.length = 0;
       await onMessage(
         JSON.stringify({
           type: "capability_secret_request",
           requestId: "r3",
-          kind: "metric-scrape",
+          kind: "telemetry.pull",
           payload: { targetId: "t1" },
         }),
       );
@@ -1137,7 +1361,7 @@ describe("SatelliteWsHandler", () => {
 
     it("replies with an error when resolveSecret throws (never leaks the throw)", async () => {
       const { ws, onMessage } = await authedWithRouter({
-        kind: "metric-scrape",
+        id: "telemetry.pull",
         resolveSecret: mock(async () => {
           throw new Error("resolver exploded");
         }),
@@ -1147,13 +1371,128 @@ describe("SatelliteWsHandler", () => {
         JSON.stringify({
           type: "capability_secret_request",
           requestId: "r4",
-          kind: "metric-scrape",
+          kind: "telemetry.pull",
           payload: { targetId: "t1" },
         }),
       );
       const reply = lastMessageOfType(ws, "capability_secret_response");
       expect(reply).toMatchObject({ requestId: "r4" });
       expect(reply.error).toContain("resolver exploded");
+    });
+  });
+
+  describe("shutdown", () => {
+    async function connect({
+      h,
+      ws,
+    }: {
+      h: SatelliteWsHandler;
+      ws: ReturnType<typeof createMockWs>;
+    }) {
+      const handlers = h.onConnection(ws);
+      await handlers.onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+        }),
+      );
+      return handlers;
+    }
+
+    it("closes connected satellites with 1001 and writes the disconnected mirror before resolving", async () => {
+      const mirrors: Array<{ lastEvent: string }> = [];
+      let releaseMirror: () => void = () => {};
+      const mirrorGate = new Promise<void>((resolve) => {
+        releaseMirror = resolve;
+      });
+      const h = new SatelliteWsHandler(
+        service,
+        configRelay,
+        resultHandler,
+        logger,
+        {
+          mirror: async (input) => {
+            if (input.lastEvent === "disconnected") await mirrorGate;
+            mirrors.push({ lastEvent: input.lastEvent });
+          },
+        },
+      );
+      const ws = createMockWs();
+      const { onClose } = await connect({ h, ws });
+
+      let finished = false;
+      const done = h.shutdown({ graceMs: 200 }).then(() => {
+        finished = true;
+      });
+      // The socket was asked to close with 1001 and the peer answers.
+      expect(ws.close).toHaveBeenCalledWith(1001, "Server shutting down");
+      onClose();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      // The disconnected mirror is still pending: shutdown must wait for it.
+      expect(finished).toBe(false);
+      releaseMirror();
+      await done;
+      expect(mirrors.map((m) => m.lastEvent)).toEqual([
+        "connected",
+        "disconnected",
+      ]);
+    });
+
+    it("records a peer that never answers the close frame as disconnected, once, and is idempotent", async () => {
+      const mirror = mock(async () => {});
+      const h = new SatelliteWsHandler(
+        service,
+        configRelay,
+        resultHandler,
+        logger,
+        { mirror },
+      );
+      await connect({ h, ws: createMockWs() });
+      mirror.mockClear();
+
+      await h.shutdown({ graceMs: 30 });
+      await h.shutdown({ graceMs: 30 });
+      expect(mirror).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits for a message handler that is still running", async () => {
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const slowResults: SatelliteResultHandler = {
+        handleResult: async () => {
+          await gate;
+        },
+      };
+      const h = new SatelliteWsHandler(service, configRelay, slowResults, logger);
+      const { onMessage } = await connect({ h, ws: createMockWs() });
+      void onMessage(
+        JSON.stringify({
+          type: "result",
+          configId: "config-1",
+          systemId: "system-1",
+          status: "healthy",
+          latencyMs: 1,
+          result: {
+            status: "healthy",
+            latencyMs: 1,
+            metadata: { connected: true, connectionTimeMs: 1 },
+          },
+          executedAt: new Date().toISOString(),
+        }),
+      );
+
+      let finished = false;
+      const done = h.shutdown({ graceMs: 10 }).then(() => {
+        finished = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(finished).toBe(false);
+      release();
+      await done;
+      expect(finished).toBe(true);
     });
   });
 });

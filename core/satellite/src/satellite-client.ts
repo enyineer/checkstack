@@ -1,8 +1,10 @@
+import { fromPreVersioningKind, toPreVersioningKind } from "./pre-versioning-core";
+import { type SandboxPolicy } from "@checkstack/common";
 import {
   HEARTBEAT_INTERVAL_MS,
-  RECONNECT_BASE_MS,
-  RECONNECT_MAX_MS,
+  SATELLITE_PROTOCOL_VERSION,
 } from "@checkstack/satellite-common";
+import { RECONNECT_BASE_MS, RECONNECT_MAX_MS } from "@checkstack/satellite-common/host";
 import type {
   SatelliteAssignment,
   CoreToSatelliteMessage,
@@ -11,9 +13,14 @@ import type {
   ScriptPackageSyncStateMessage,
   TelemetryBatchMessage,
   TelemetryAckMessage,
+  TestRunMessage,
+  TestResultMessage,
+  SatelliteStrategyReadinessMap,
 } from "@checkstack/satellite-common";
-import type { SandboxPolicy } from "@checkstack/backend-api";
+
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import { ResultBuffer } from "./result-buffer";
+import { capabilityPayloadVersion } from "./capability-payload-version";
 
 interface ManifestEntryWire {
   name: string;
@@ -48,6 +55,14 @@ interface SatelliteClientConfig {
    */
   capabilities?: string[];
   /**
+   * What this host can run, per strategy (see `collectStrategyReadiness`). Sent
+   * in every `authenticate` and `heartbeat`. Independent of `capabilities`: it
+   * never switches the telemetry client on. Evaluated at send time, so a host
+   * that gains or loses a browser converges on the next heartbeat. A throwing
+   * resolver omits the field (the core keeps what it has).
+   */
+  strategyReadiness?: () => Promise<SatelliteStrategyReadinessMap>;
+  /**
    * Called when the socket has authenticated (connection is usable). Used to
    * resume the telemetry sender's credit window. Distinct from `onAssignments`,
    * which carries health-check config only.
@@ -56,7 +71,17 @@ interface SatelliteClientConfig {
   /** Called when the core acks a forwarded telemetry batch. */
   onTelemetryAck?: (ack: TelemetryAckMessage) => void;
   /** Called when the core pushes a capability's configuration. */
-  onCapabilityConfig?: (input: { kind: string; payload: unknown }) => void;
+  onCapabilityConfig?: (input: {
+    kind: string;
+    /** The payload version the core stamped (1 when it sent none). */
+    version: number;
+    payload: unknown;
+  }) => void;
+  /**
+   * Called when the core asks for an ad-hoc test run ("Test now"). Answer with
+   * {@link SatelliteClient.sendTestResult} and the same `correlationId`.
+   */
+  onTestRun?: (message: TestRunMessage) => void;
   logger?: {
     info: (msg: string) => void;
     warn: (msg: string) => void;
@@ -75,6 +100,8 @@ export class SatelliteClient {
   private reconnectAttempt = 0;
   private startTime = Date.now();
   private connected = false;
+  /** The core announced no protocol version: it was released before 1.0. */
+  private preVersioningCore = false;
   private readonly resultBuffer = new ResultBuffer();
   private readonly config: SatelliteClientConfig;
   // Pending script-package request promises, resolved when the matching
@@ -282,6 +309,7 @@ export class SatelliteClient {
         type: "capability_secret_request",
         requestId,
         kind: input.kind,
+        version: capabilityPayloadVersion({ kind: input.kind }),
         payload: input.payload,
       });
     });
@@ -306,14 +334,7 @@ export class SatelliteClient {
 
       this.ws.addEventListener("open", () => {
         this.config.logger?.info("WebSocket connection established");
-        this.sendMessage({
-          type: "authenticate",
-          clientId: this.config.clientId,
-          token: this.config.token,
-          ...(this.config.capabilities && this.config.capabilities.length > 0
-            ? { capabilities: this.config.capabilities }
-            : {}),
-        });
+        void this.sendAuthenticate();
       });
 
       this.ws.addEventListener("message", (event) => {
@@ -362,11 +383,20 @@ export class SatelliteClient {
     this.sendMessage(msg);
   }
 
+  /**
+   * Answer a `test_run`. Never buffered: a test result is only useful to the
+   * request still waiting for it, so a disconnected send is dropped.
+   */
+  sendTestResult(message: TestResultMessage): void {
+    this.sendMessage(message);
+  }
+
   /** Forward a fire-and-forget capability status update to the core. */
   sendCapabilityStatus(input: { kind: string; payload: unknown }): void {
     this.sendMessage({
       type: "capability_status",
       kind: input.kind,
+      version: capabilityPayloadVersion({ kind: input.kind }),
       payload: input.payload,
     });
   }
@@ -390,8 +420,9 @@ export class SatelliteClient {
     switch (msg.type) {
       case "authenticated": {
         this.config.logger?.info(
-          `Authenticated as ${msg.satelliteId}, received ${msg.assignments.length} assignments`,
+          `Authenticated as ${msg.satelliteId}, received ${countLabel({ count: msg.assignments.length, singular: "assignment" })}`,
         );
+        this.preVersioningCore = msg.protocolVersion === undefined;
         this.connected = true;
         this.reconnectAttempt = 0;
         this.startHeartbeat();
@@ -423,7 +454,7 @@ export class SatelliteClient {
 
       case "config_updated": {
         this.config.logger?.info(
-          `Config updated: ${msg.assignments.length} assignments`,
+          `Config updated: ${countLabel({ count: msg.assignments.length, singular: "assignment" })}`,
         );
         this.config.onAssignments(msg.assignments);
         if (msg.scriptPackagesLockfileHash !== undefined) {
@@ -483,6 +514,11 @@ export class SatelliteClient {
         break;
       }
 
+      case "test_run": {
+        this.config.onTestRun?.(msg);
+        break;
+      }
+
       case "config_secrets": {
         const pending = this.pendingConfigSecrets.get(msg.requestId);
         this.pendingConfigSecrets.delete(msg.requestId);
@@ -514,7 +550,8 @@ export class SatelliteClient {
 
       case "capability_config": {
         this.config.onCapabilityConfig?.({
-          kind: msg.kind,
+          kind: fromPreVersioningKind({ kind: msg.kind }),
+          version: msg.version ?? 1,
           payload: msg.payload,
         });
         break;
@@ -556,18 +593,54 @@ export class SatelliteClient {
     return Math.round(capped + jitter);
   }
 
+  /** The readiness report for a message, or nothing when it cannot be built. */
+  private async readinessFields(): Promise<{
+    strategyReadiness?: SatelliteStrategyReadinessMap;
+  }> {
+    if (!this.config.strategyReadiness) return {};
+    try {
+      return { strategyReadiness: await this.config.strategyReadiness() };
+    } catch (error) {
+      this.config.logger?.warn(
+        `Could not read strategy readiness: ${extractErrorMessage(error)}`,
+      );
+      return {};
+    }
+  }
+
+  private async sendAuthenticate(): Promise<void> {
+    const readiness = await this.readinessFields();
+    this.sendMessage({
+      type: "authenticate",
+      clientId: this.config.clientId,
+      token: this.config.token,
+      protocolVersion: SATELLITE_PROTOCOL_VERSION,
+      ...(this.config.capabilities && this.config.capabilities.length > 0
+        ? { capabilities: this.config.capabilities }
+        : {}),
+      ...readiness,
+    });
+  }
+
+  private async sendHeartbeat(): Promise<void> {
+    const readiness = await this.readinessFields();
+    if (!this.connected || this.ws?.readyState !== WebSocket.OPEN) return;
+    this.sendMessage({
+      type: "heartbeat",
+      version: this.config.version,
+      uptimeSeconds: Math.round((Date.now() - this.startTime) / 1000),
+      ...(this.config.capabilities && this.config.capabilities.length > 0
+        ? { capabilities: this.config.capabilities }
+        : {}),
+      ...readiness,
+    });
+  }
+
   private startHeartbeat(): void {
     this.stopHeartbeat();
     this.heartbeatTimer = setInterval(() => {
       if (this.connected && this.ws?.readyState === WebSocket.OPEN) {
-        this.sendMessage({
-          type: "heartbeat",
-          version: this.config.version,
-          uptimeSeconds: Math.round((Date.now() - this.startTime) / 1000),
-          ...(this.config.capabilities && this.config.capabilities.length > 0
-            ? { capabilities: this.config.capabilities }
-            : {}),
-        });
+        void this.sendHeartbeat();
       }
     }, HEARTBEAT_INTERVAL_MS);
   }
@@ -593,7 +666,11 @@ export class SatelliteClient {
 
   private sendMessage(msg: SatelliteToCoreMessage): void {
     if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(msg));
+      const wire =
+        this.preVersioningCore && "kind" in msg
+          ? { ...msg, kind: toPreVersioningKind({ kind: msg.kind }) }
+          : msg;
+      this.ws.send(JSON.stringify(wire));
     }
   }
 

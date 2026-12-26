@@ -1,25 +1,28 @@
-import { cn, StatusPill } from "@checkstack/ui";
+import { cn, StatusBadge } from "@checkstack/ui";
 import { CheckCircle2 } from "lucide-react";
 import type { AppliedCard } from "../lib/stream-parser";
-import { DiffView } from "./DiffView";
-import {
-  toolCardToneStyles,
-  toolCardShell,
-  toolCardInset,
-} from "./tool-card-styles";
+import { ProposalPreview } from "./ProposalPreview";
+import { toolCardToneStyles, toolCardShell } from "./tool-card-styles";
 
 /**
  * Read-only card for a change the assistant AUTO-APPLIED (auto mode). The change
  * already took effect, so there are no Apply/Decline buttons - this exists so the
  * operator ALWAYS sees what was changed or created, even when no confirmation was
- * required. For an update it shows the before -> after diff; for a create it shows
- * the created object.
+ * required. For an update it shows what changed; for a create it shows
+ * readable rows of what was applied (raw JSON only behind "Raw").
  *
  * Mirrors ConfirmCardView's shell so the two read as a matched pair, but carries
  * the "ok" tone (a completed, successful change) instead of a pending one.
  */
-export function AppliedCardView({ card }: { card: AppliedCard }) {
-  const hasDiff = card.diff && card.diff.length > 0;
+export function AppliedCardView({
+  card,
+  toolTitle,
+}: {
+  card: AppliedCard;
+  /** The plugin-supplied title of the tool (never its id). */
+  toolTitle: string;
+}) {
+  const hasChanges = card.changes !== undefined && card.changes.length > 0;
   const styles = toolCardToneStyles.ok;
   return (
     <div className={toolCardShell}>
@@ -29,40 +32,25 @@ export function AppliedCardView({ card }: { card: AppliedCard }) {
         aria-hidden
       />
       <div className="space-y-3 pl-2">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 items-start gap-2">
             <CheckCircle2 className={cn("mt-0.5 h-4 w-4 shrink-0", styles.text)} />
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">
                 {card.summary}
               </p>
-              <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
-                {card.toolName}
-              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{toolTitle}</p>
             </div>
           </div>
-          <StatusPill tone="ok">Applied</StatusPill>
+          <StatusBadge status="up" size="sm" label="Applied" />
         </div>
 
-        {hasDiff ? (
-          <div className={cn(toolCardInset, "overflow-hidden")}>
-            <p className="px-2 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-              Changes
-            </p>
-            <div className="p-2 pt-1">
-              <DiffView diff={card.diff ?? []} />
-            </div>
-          </div>
-        ) : card.result !== undefined && card.result !== null ? (
-          <div className={cn(toolCardInset, "overflow-hidden")}>
-            <p className="px-2 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-              Result
-            </p>
-            <pre className="max-h-48 overflow-auto p-2 pt-1 text-xs">
-              {JSON.stringify(card.result, null, 2)}
-            </pre>
-          </div>
-        ) : null}
+        <ProposalPreview
+          heading={hasChanges ? "Changes" : "Result"}
+          details={card.details}
+          changes={card.changes}
+          raw={card.result}
+        />
       </div>
     </div>
   );

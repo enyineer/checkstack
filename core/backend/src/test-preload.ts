@@ -5,14 +5,16 @@
  * It ensures mock.module() is called before mocked modules are imported.
  */
 
+import { hostServices } from "@checkstack/backend-api/host";
 import { mock } from "bun:test";
 import {
   createMockDbModule,
   createMockLoggerModule,
   createMockLogger,
 } from "@checkstack/test-utils-backend";
-import { coreServices } from "@checkstack/backend-api";
+import { coreServices, implementContract } from "@checkstack/backend-api";
 import path from "node:path";
+import { registerVersionedRouter } from "./plugin-manager/versioned-router";
 
 // Get absolute paths to the modules we need to mock
 const backendSrcDir = path.join(__dirname);
@@ -73,7 +75,6 @@ mock.module(coreServicesPath, () => ({
     // Register mock auth factory
     registry.registerFactory(coreServices.auth, () => ({
       authenticate: async () => {},
-      getCredentials: async () => ({ headers: {} }),
       getAnonymousAccessRules: async () => [],
       check: async () => ({ hasAccess: true }),
       listAccessibleObjectIds: async ({
@@ -81,6 +82,7 @@ mock.module(coreServicesPath, () => ({
       }: {
         objectIds: string[];
       }) => objectIds,
+      resolveReadScope: async () => ({ kind: "all" as const, except: [] }),
       filterPublicObjectIds: async ({
         objectIds,
       }: {
@@ -90,7 +92,6 @@ mock.module(coreServicesPath, () => ({
 
     // Register mock fetch factory
     registry.registerFactory(coreServices.fetch, () => ({
-      fetch: async () => new Response(),
       forPlugin: () => ({
         fetch: async () => new Response(),
         get: async () => new Response(),
@@ -106,16 +107,6 @@ mock.module(coreServicesPath, () => ({
       forPlugin: () => ({}),
     }));
 
-    // Register mock health check registry (singleton) - with actual storage
-    const strategies = new Map<string, unknown>();
-    registry.registerFactory(coreServices.healthCheckRegistry, () => ({
-      register: (strategy: { id: string }) => {
-        strategies.set(strategy.id, strategy);
-      },
-      getStrategy: (id: string) => strategies.get(id),
-      getAllStrategies: () => [...strategies.values()],
-    }));
-
     // Register mock RPC service factory.
     //
     // This MUST mirror the production factory's router wiring: it keys the
@@ -126,16 +117,33 @@ mock.module(coreServicesPath, () => ({
     // router reachability impossible to verify (a 404 looked identical to a
     // wired route to any test that didn't assert hard).
     registry.registerFactory(coreServices.rpc, (metadata) => ({
-      registerRouter: (router: unknown, contract: unknown): void => {
-        pluginRpcRouters?.set(metadata.pluginId, router);
-        pluginContractRegistry?.set(metadata.pluginId, contract);
+      registerRouter: ({
+        router,
+        contract,
+        version,
+      }: {
+        router: unknown;
+        contract: unknown;
+        version?: number;
+      }): void => {
+        if (pluginRpcRouters && pluginContractRegistry) {
+          registerVersionedRouter({
+            routers: pluginRpcRouters,
+            contracts: pluginContractRegistry,
+            metadata,
+            router,
+            contract,
+            version,
+          });
+        }
       },
+      implement: implementContract,
       registerHttpHandler: () => {},
       registerWellKnownHandler: () => {},
     }));
 
     // Mirror the production contract registry over the shared contract map.
-    registry.registerFactory(coreServices.contractRegistry, () => ({
+    registry.registerFactory(hostServices.contractRegistry, () => ({
       getContracts: () => pluginContractRegistry ?? new Map(),
       onChange: () => noopUnsubscribe,
     }));
@@ -152,22 +160,17 @@ mock.module(coreServicesPath, () => ({
       emit: async () => {},
       emitLocal: async () => {},
       // eslint-disable-next-line unicorn/consistent-function-scoping
-      subscribe: async () => () => {},
+      subscribe: async () => async () => {},
+    }));
+    registry.registerFactory(hostServices.eventBus, () => ({
+      emit: async () => {},
+      emitLocal: async () => {},
+      // eslint-disable-next-line unicorn/consistent-function-scoping
+      subscribe: async () => async () => {},
+      shutdown: async () => {},
     }));
 
     // Return the registries object to match actual function signature
-    // Create a mock collector registry
-    const collectors = new Map<string, unknown>();
-    return {
-      collectorRegistry: {
-        register: (collector: { id: string }) => {
-          collectors.set(collector.id, collector);
-        },
-        getCollector: (id: string) => collectors.get(id),
-        getAllCollectors: () => [...collectors.values()],
-        unregisterByOwner: () => {},
-        unregisterByMissingStrategies: () => {},
-      },
-    };
+    return {};
   },
 }));

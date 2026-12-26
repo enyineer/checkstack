@@ -1,17 +1,17 @@
 ---
 title: "Automation platform"
-description: "How the plugin-extensible automation engine is structured - triggers, actions, artifacts, the dispatch lifecycle, and the extension points plugins register into."
+description: "How the automation engine is structured: triggers, actions, artifacts, the life of a run and the extension points a plugin registers into."
 ---
 
 The automation platform lets operators wire triggers to ordered actions with full control flow (choose / parallel / repeat / delay / wait), and lets any plugin contribute triggers, actions, and artifact types. The engine is fully reactive: each plugin makes its own domain state reactive through the `defineEntity` wrapper (the framework records change history but never owns the state), and state changes drive triggers and waiting runs through a two-stage work-queue pipeline rather than polling. This page is the subsystem overview; see the sensing-layer and plugin-author pages for the building blocks and the extension API.
 
 ## Building blocks
 
-- **Trigger** - an entry point. Either hook-backed (subscribes to a plugin hook) or setup-backed (manages its own schedule, e.g. cron). Declares a `contextKey` extractor that scopes artifact lookups and waits to a domain entity (a system, an incident).
+- **Trigger** - an entry point. Either hook-backed (subscribes to a plugin hook) or setup-backed (manages its own schedule, for example cron), or declared on a reactive entity. Declares a `contextKey` extractor that scopes artifact lookups and waits to a domain entity (a system, an incident).
 - **Action** - a unit of work. Renders its templated `config`, runs, and optionally `produces` a typed artifact and/or `consumes` upstream ones.
 - **Artifact** - a typed payload an action produced (e.g. a Jira issue, an incident), persisted so later actions in the run - or the run that resumes after a wait, or a later run for the same context key - can act on it. See [artifacts from earlier runs](/checkstack/developer-guide/backend/automations/primitives/#artifacts-from-earlier-runs-same-context).
-- **Condition** - a pre-run gate or mid-run guard. A template string, an `and` / `or` / `not` combinator, or a structured `numeric_state` / `time` / `state` variant.
-- **Control flow** - `choose`, `parallel`, `repeat`, `sequence`, `delay`, `wait_for_trigger`, `wait_until`, `variables`, `stop`.
+- **Condition** - a pre-run gate or mid-run guard. A template string, an `and` / `or` / `not` combinator, or a structured `numeric_state` / `time` / `state` / `outcome` variant.
+- **Control flow** - `choose`, `parallel`, `repeat`, `sequence`, `delay`, `wait_for_trigger`, `wait_until`, `variables`, `set_subject`, `find_artifact`, `close_artifact`, `stop`.
 
 An automation's definition (triggers + conditions + actions + mode) is stored as JSON, validated by `AutomationDefinitionSchema`, and round-trips losslessly to YAML.
 
@@ -21,7 +21,7 @@ A handful of operator-facing fields live as their own columns on the `automation
 
 `runAs` is the id of the application (service account) the automation runs as - see [Running as a service account](#running-as-a-service-account).
 
-`group` is a single optional free-text label (HA-style "category") used purely to organise the list view into collapsible sections. An empty / absent `group` means the automation lives in the implicit "Ungrouped" bucket. `listAutomations` accepts optional `group`, `status` and `query` filters (`query` is a case-insensitive name or description substring match done in SQL), and `listAutomationGroups` returns the distinct non-null group values (sorted) that power the editor's group picker. Because `group` is a row column, the list query can group and filter without parsing every definition blob.
+`group` is a single optional free-text label (HA-style "category") used purely to organize the list view into collapsible sections. An empty / absent `group` means the automation lives in the implicit "Ungrouped" bucket. `listAutomations` accepts optional `group`, `status` and `query` filters (`query` is a case-insensitive name or description substring match done in SQL), and `listAutomationGroups` returns the distinct non-null group values (sorted) that power the editor's group picker. Because `group` is a row column, the list query can group and filter without parsing every definition blob.
 
 For declaratively managed automations, the group is expressed in GitOps metadata - see the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
 
@@ -33,10 +33,28 @@ How it works:
 
 - At run time the dispatch engine builds a per-run RPC client bound to `runAs` (a backend-minted, short-lived, signed app-principal token) and threads it into every action's `execute` as `context.rpcClient`. The token resolves to an `application` principal, so it flows through the full access-rule and team-scope enforcement - it is never treated as a trusted `service` (which would bypass all checks). The model/actions therefore cannot escalate beyond the service account, even when fed untrusted input.
 - **Bind authority.** A user may only set `runAs` to an application whose access rules are a subset of their own (`isApplicationBindable`); a user can never grant an automation more authority than they hold. The editor's picker lists only bindable applications (`getBindableApplications`); the create / update handlers re-enforce it.
-- **Required.** `runAs` is required - an automation with no service account fails to run with a clear error rather than falling back to a trusted client. (Legacy rows created before this field must be assigned a service account before they run again.)
+- **Required.** `runAs` is required - an automation with no service account fails to run with a clear error rather than falling back to a trusted client.
 - **GitOps.** Declarative automations set the service account via the `run-as` metadata label (admin/declarative, so no interactive bind check).
 - **Service-account permissions.** Grant the service account the access rules its actions need via roles - e.g. `notification.send` for the built-in `notify_user` action. Trusted backend services still bypass access checks; only principal-typed callers (users and service accounts) are gated.
 - **Per-action access rules.** An action declares the rules its runAs must hold via `requiredAccessRules`, and the dispatch engine enforces them against the resolved runAs principal BEFORE the action runs (failing the step if missing). This is the ONLY authorization point for actions that resolve credentials through a trusted service rather than the bounded `rpcClient` - notably the integration actions (`integration-jira.create_issue` / `search_issues` / `transition_issue` / `add_comment`, `integration-teams.post_message`, `integration-webex.post_message`). Without it, merely being able to author automations would grant the ability to act on any configured connection. So creating Jira tickets, etc., requires the matching rule (e.g. `integration-jira.create_issue.manage`) granted to the service account's role. `automation.propose` checks the same up front, so an author sees a missing-permission error on the review card instead of a first-run failure.
+
+- **Dry run.** An action may declare `dryRun(context)`, a simulation that receives the same rendered context as `execute`. Declaring it sets `supportsDryRun` on the action's registry info and enables the editor's **Dry run** button and `automation.testStep` mode `dryRun`. An action without it can only be previewed (rendered inputs) or executed after an explicit `confirm`. The `testStep` procedure re-checks `requiredAccessRules` against the service account, so a test cannot do more than a real run. Every leaf action that makes sense to simulate declares one; see [How to add a dry run](/checkstack/developer-guide/backend/automations/extending/#adding-a-dry-run-to-an-action).
+
+```ts
+export const logAction = defineAction({
+  id: "log",
+  // ...
+  dryRun: async ({ config }) =>
+    dryRunPlan({
+      summary: `Would write a ${config.level} line to the run log.`,
+      payload: { level: config.level, message: config.message },
+    }),
+  execute: async ({ config, logger }) => {
+    // ... writes the log line
+    return { ok: true };
+  },
+});
+```
 
 > [!NOTE]
 > Trigger and condition evaluation (event delivery, e.g. reading live health
@@ -52,6 +70,8 @@ can investigate and act through the SAME tools the chat assistant uses - but as
 the automation's `runAs` service account, so it can never exceed that identity's
 permissions. Destructive tools are never offered (no human to confirm); mutating
 tools auto-apply through the service account's own client.
+
+The action spends tokens for nobody at a keyboard, so it is metered like chat: the connection's per-principal spend cap is checked before the run, the tokens of the tool loop and of the structured-output pass are written to the shared `ai_spend` ledger (also when the run fails), and every tool call counts against the per-principal tool budget, a breach of which ends the run. See [Every model call is metered](/checkstack/developer-guide/ai/chat/).
 
 - **Config**: `connectionId` (an OpenAI-compatible AI integration, chosen via a
   connection picker in the editor), optional `model` / `systemPrompt` /
@@ -86,14 +106,16 @@ tools auto-apply through the service account's own client.
   the `aiAgentRunnerRef` service; `automation-backend` (which already depends on
   ai-backend) drives it. The runner resolves the allowed tools for the run's
   principal and executes them through the run's `rpcClient`.
-- **Notifying subscribers**: the health-check plugin contributes
-  `healthcheck.notifySystemSubscribers` / `notifySystemGroupSubscribers` tools
-  (and the chat assistant can use them too). They call
-  `notification.notifyForSubscription`, gated by the `notification.send` access
+- **Notifying followers**: the health-check plugin contributes
+  `healthcheck.notifySystemFollowers` / `notifySystemGroupFollowers` tools
+  (and the chat assistant can use them too). The system variant reaches people
+  who follow the system, one of its groups or everything; the group variant
+  reaches people who follow the group itself or everything. They call
+  `notification.notifyFollowers`, gated by the `notification.send` access
   rule, so the service account must hold it.
 
 Example: a "system degraded" trigger -> an `ai_analyze` action that reads the
-incident/system state, opens an incident, notifies the system's subscribers, and
+incident/system state, opens an incident, notifies the system's followers, and
 emits a `severity` field a following action branches on.
 
 The agent is offered the service account's read + mutate tools - both
@@ -120,10 +142,10 @@ actions:
     continue_on_error: true # AI is best-effort; a failure here doesn't halt
     config:
       connectionId: my-openai
-      prompt: "Summarise the failure."
+      prompt: "Summarize the failure."
 ```
 
-**To let the AI's *judgement* stop the run**, have it emit a structured field
+**To let the AI's *judgment* stop the run**, have it emit a structured field
 and gate the flow on it with the normal `choose` / `stop` primitives - the
 decision stays operator-authored and visible:
 
@@ -133,7 +155,7 @@ actions:
     action: automation.ai_analyze
     config:
       connectionId: my-openai
-      prompt: "Analyse the failure. Set actionable=false for a known false positive."
+      prompt: "Analyze the failure. Set actionable=false for a known false positive."
       outputFields:
         - { key: actionable, type: boolean, description: "Should a human be paged" }
         - { key: severity, type: enum, description: "Severity", options: [low, high] }
@@ -142,19 +164,34 @@ actions:
       - when: "artifacts.analyze.analysis.data.actionable == false"
         sequence:
           - stop: { reason: "AI judged this a non-actionable false positive" }
-  - action: incident.create
+  - id: open_incident
+    action: incident.create
     config:
       title: "{{ artifacts.analyze.analysis.summary }}"
+      severity: major
+      systemIds: ["{{ trigger.payload.systemId }}"]
 ```
 
 The AI's output lives at `artifacts.<id>.analysis.data.<field>` (here
 `artifacts.analyze.analysis.data.actionable`); any condition, `choose`, or
 `stop` can read it.
 
+## Lifecycle announcements and hooks
+
+Every automation write (the RPC, the AI propose and update tools, the GitOps `Automation` kind, template instantiation, the boot migrations) goes through one write path that announces `core.resource.created`, `updated` or `deleted` for `automationResourceTypes.automation`. An enable or disable is an `updated` with `changedFields: ["status"]`, announced only when the status changed.
+
+Hooks of the plugin:
+
+| Hook | Visibility | Meaning |
+| --- | --- | --- |
+| `automation.run.changed` | public (`@checkstack/automation-backend-api`) | A run with a context key was created or changed status. |
+| `automation.entity.changed` | internal | A reactive entity changed; the engine routes it. Plugins use `onEntityChanged`, never this hook. |
+| `automation.target.membership-changed` | internal | The systems a target dimension selects changed (old id `automation.target.membershipChanged` is still drained). |
+
 ## Dispatch lifecycle
 
 1. A trigger fires - a setup-backed schedule tick, or a reactive entity change. A change to a domain's [entity state](/checkstack/developer-guide/backend/automations/entity-state-machine/) is routed through the [two-stage dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/): Stage 1 (one instance claims) derives the qualified trigger event id(s) and the waiting runs to wake, and Stage 2 fans a per-run job out across instances.
-2. The trigger fan-in resolves the `contextKey`, pre-resolves live state into scope (the `state.<kind>.<id>` namespace, with `health.*` kept as a back-compat alias), and evaluates the trigger `filter` and pre-run `conditions`.
+2. The trigger fan-in resolves the `contextKey`, pre-resolves live state into scope (`health.*`, the full health snapshot, and `state.<kind>.<id>`, the small view each reactive entity declares), and evaluates the trigger `filter` and pre-run `conditions`.
 3. Concurrency is applied per `mode` (single / parallel / queued / restart), scoped per `concurrency_scope` (whole automation, or per context key). The check-then-create is serialized under a transaction-scoped advisory lock keyed on `(automationId, scope)`, so two concurrent fires (or a dwell-fire racing a fresh fire, or two pods) can't both pass a `single`-mode "no active run" check and both start a run.
 4. The engine walks the action tree, persisting a step row per action and a durable scope snapshot after each step.
 5. Suspending actions persist a durable lock; the run resumes under a per-run advisory lock when woken. `delay` / `wait_for_trigger` / a `for:` dwell enqueue a wake job (or wait for a matching event); a reactive `wait_until` records wake-index rows and a single timeout timer instead, and is woken by a relevant entity change. A stalled-run sweeper is the restart-safety backstop.
@@ -165,21 +202,23 @@ Every suspend survives a process restart: the durable row is the source of truth
 
 These guarantees keep suspended runs from being re-run or resurrected:
 
-- **A suspended (`waiting`) run is owned by the wait-lock / queue resume paths, never the sweeper.** `findStalledRunIds` only returns `status = 'running'` runs (it joins `automation_runs`), and the suspend-finalisation does NOT clobber the run's `lastActionPath` checkpoint to `null`. Together this stops the sweeper from re-walking an intentional wait from the top (which would re-fire pre-wait side effects and leak a second wait lock).
+- **A suspended (`waiting`) run is owned by the wait-lock / queue resume paths, never the sweeper.** `findStalledRunIds` only returns `status = 'running'` runs (it joins `automation_runs`), and the suspend-finalization does NOT clobber the run's `lastActionPath` checkpoint to `null`. Together this stops the sweeper from re-walking an intentional wait from the top (which would re-fire pre-wait side effects and leak a second wait lock).
 - **Stalled recovery refuses a run that still holds a live wait lock.** `recoverStalledRun` only recovers a genuinely-`running` run with no wait lock; if a lock exists it leaves the run to the wait/resume paths and deletes nothing - so a crash-mid-wait recovery can't create a duplicate lock or duplicate delay job.
-- **A cancelled / terminal run can never resume.** `resumeRun` guards on `status === 'waiting'` (mirroring `checkWaitUntil`): any other status drops the stale wait lock and returns without resuming. Cancellation (operator `cancelRun` or `restart`-mode `cancelActiveRuns`) deletes the affected runs' wait locks and run-state in the same operation, so a later trigger / delay-expiry / racing queue job can't wake a cancelled run.
+- **A canceled / terminal run can never resume.** `resumeRun` guards on `status === 'waiting'` (mirroring `checkWaitUntil`): any other status drops the stale wait lock and returns without resuming. Cancellation (operator `cancelRun` or `restart`-mode `cancelActiveRuns`) deletes the affected runs' wait locks and run-state in the same operation, so a later trigger / delay-expiry / racing queue job can't wake a canceled run.
 - **A run resuming on a different pod re-seeds its output-mask set.** The run-wide secret-masking registry is in-memory and per-process, so a pod that did not originally run a suspended automation starts with an empty mask set. Before walking or persisting, both `resumeRun` and `recoverStalledRun` re-resolve the automation's declared secret refs (the `secretEnv` mappings and `connectionId` references in its action configs) through the run's wrapped `getService` (which auto-registers each resolved value), so the resuming pod re-populates the same least-privilege, by-value mask set. Without this, a carried-over scope value / artifact / error persisted on the new pod could leak a credential resolved on the original pod.
 
 ## Extension points
 
-Plugins register into these in their `register()` phase:
+Plugins register into these from `init`. A call is buffered until automation-backend is ready, so load order does not matter:
 
-- `automationTriggerExtensionPoint.registerTrigger(...)`
-- `automationActionExtensionPoint.registerAction(...)`
-- `automationArtifactTypeExtensionPoint.registerArtifactType(...)`
-- `automationFilterExtensionPoint.registerFilter(...)` - pure template filters.
-- `entityExtensionPoint.defineEntity(...)` / `declareNonReactiveState(...)` / `onEntityChanged(...)` / `registerChangeDeriver(...)` - declare reactive entity state and react to cross-plugin changes. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
+- `automationTriggerExtensionPoint.register(...)`
+- `automationActionExtensionPoint.register(...)`
+- `automationArtifactTypeExtensionPoint.register(...)`
+- `automationFilterExtensionPoint.register(...)` - pure template filters.
+- `automationTemplateExtensionPoint.register(...)` - [templates](/checkstack/developer-guide/backend/automations/templates/) for the gallery.
+- `automationOutcomeExtensionPoint.register(...)` - [outcomes](/checkstack/developer-guide/backend/automations/extending/#contributing-outcomes-and-target-providers), triggers over a target of systems.
+- `entityExtensionPoint.defineEntity(...)` / `declareNonReactiveState(...)` / `onEntityChanged(...)` / `defineEntityTrigger(...)` - declare reactive entity state, the triggers its changes fire, and react to cross-plugin changes. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
 
-The automation backend also exposes read-only service refs (`automationRegistriesRef`, `automationArtifactStoreRef`) for cross-plugin introspection and artifact lookups, and a GitOps `Automation` entity kind so automations can be declared in Git.
+The automation backend also registers a GitOps `Automation` entity kind so automations can be declared in Git.
 
-See the [primitives reference](/checkstack/developer-guide/backend/automations/primitives/) for the shape and a runnable YAML example of every action, trigger, and condition, [extending the automation platform](/checkstack/developer-guide/backend/automations/extending/) for the registration API, [the sensing layer](/checkstack/developer-guide/backend/automations/sensing-layer/) for live state, duration filters, dwells, and structured conditions, [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/) for exposing reactive state, and [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/) for how a state change becomes a run.
+See the [primitives reference](/checkstack/developer-guide/backend/automations/primitives/) for the shape and a YAML example of every action, trigger, and condition, [extending the automation platform](/checkstack/developer-guide/backend/automations/extending/) for the registration API, [the sensing layer](/checkstack/developer-guide/backend/automations/sensing-layer/) for live state, duration filters, dwells, and structured conditions, [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/) for exposing reactive state, and [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/) for how a state change becomes a run.

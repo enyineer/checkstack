@@ -3,17 +3,15 @@ import {
   type CatalogAccessAuth,
   type CatalogAccessCaller,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import {
-  pluginMetadata,
   sloAccess,
-  sloResourceTypes,
-} from "@checkstack/slo-common";
+  sloResourceTypes } from "@checkstack/slo-common";
 
 /**
  * Handler-enforced read visibility for the cross-system SLO lists
  * (`listObjectives`, `getStreaks`, `getRecentMilestones`). Their outputs carry
- * no top-level id the `listKey` post-filter could use, so the contracts are
+ * no top-level id the `listFilter` post-filter could use, so the contracts are
  * `global: true` and the handler narrows the rows here. Pinned by
  * `read-access.test.ts`.
  *
@@ -37,11 +35,11 @@ export async function readableObjectiveIds({
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Set();
   if (user?.type === "service") return new Set(unique);
-  const ruleId = qualifyAccessRuleId(pluginMetadata, sloAccess.slo.read);
+  const ruleId = sloAccess.slo.read.qualifiedId;
   try {
     if (!user) {
       const anon = await auth.getAnonymousAccessRules();
-      if (!anon.includes("*") && !anon.includes(ruleId)) return new Set();
+      if (!isRuleGranted({ granted: anon, rule: ruleId })) return new Set();
       // Anonymous holds no team grants: team-private objectives stay hidden.
       return new Set(
         await auth.filterPublicObjectIds({
@@ -58,7 +56,7 @@ export async function readableObjectiveIds({
         objectType: sloResourceTypes.slo,
         objectIds: unique,
         action: "read",
-        hasGlobalAccess: rules.includes("*") || rules.includes(ruleId),
+        hasGlobalAccess: isRuleGranted({ granted: rules, rule: ruleId }),
       }),
     );
   } catch {

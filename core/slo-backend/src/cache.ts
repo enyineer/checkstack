@@ -3,7 +3,7 @@ import {
   createCachedScope,
   type CachedScope,
 } from "@checkstack/cache-utils";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 /**
  * 15s. Each `engine.computeStatus` call runs a SLO calculation over a
@@ -14,6 +14,7 @@ import type { Logger } from "@checkstack/backend-api";
 const SLO_TTL_MS = 15_000;
 
 const LIST_KEY = "list:objectives";
+const CHECK_NAMES_PREFIX = "check-names:";
 const OBJECTIVE_PREFIX = "objective:";
 const SYSTEM_PREFIX = "system:";
 
@@ -24,6 +25,16 @@ export interface SloCache {
   wrapList: <T>(loader: () => Promise<T>) => Promise<T>;
   wrapObjective: <T>(id: string, loader: () => Promise<T>) => Promise<T>;
   wrapSystem: <T>(
+    systemId: string,
+    loader: () => Promise<T>,
+  ) => Promise<T>;
+
+  /**
+   * The names of a system's health checks. Every check-scoped SLO of the
+   * system asks for the same map, so one read serves them all; a renamed check
+   * shows its new name after the TTL.
+   */
+  wrapCheckNames: <T>(
     systemId: string,
     loader: () => Promise<T>,
   ) => Promise<T>;
@@ -51,21 +62,23 @@ export function createSloCache({
     cacheManager,
     pluginId: "slo",
     defaultTtlMs: SLO_TTL_MS,
-    onError: (op: string, error: unknown) => {
+    onError: ({ op, error }) => {
       logger.warn(`slo cache ${op} failed: ${String(error)}`);
     },
   });
 
   return {
-    wrapList: (loader) => scope.wrap(LIST_KEY, loader),
-    wrapObjective: (id, loader) => scope.wrap(objectiveKey(id), loader),
-    wrapSystem: (systemId, loader) => scope.wrap(systemKey(systemId), loader),
+    wrapList: (loader) => scope.wrap({ key: LIST_KEY, loader }),
+    wrapObjective: (id, loader) => scope.wrap({ key: objectiveKey(id), loader }),
+    wrapSystem: (systemId, loader) => scope.wrap({ key: systemKey(systemId), loader }),
+    wrapCheckNames: (systemId, loader) =>
+      scope.wrap({ key: `${CHECK_NAMES_PREFIX}${systemId}`, loader }),
 
     invalidateForMutation: async ({ objectiveId, systemId }) => {
       await Promise.all([
-        scope.invalidate(LIST_KEY),
-        scope.invalidate(objectiveKey(objectiveId)),
-        scope.invalidate(systemKey(systemId)),
+        scope.invalidate({ key: LIST_KEY }),
+        scope.invalidate({ key: objectiveKey(objectiveId) }),
+        scope.invalidate({ key: systemKey(systemId) }),
       ]);
     },
 

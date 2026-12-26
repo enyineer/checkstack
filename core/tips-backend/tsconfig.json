@@ -5,10 +5,19 @@
   ],
   "references": [
     {
-      "path": "../auth-backend"
+      "path": "../ai-backend-api"
+    },
+    {
+      "path": "../ai-common"
+    },
+    {
+      "path": "../auth-common"
     },
     {
       "path": "../backend-api"
+    },
+    {
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
@@ -18,6 +27,9 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend-api"
     },
     {
       "path": "../tips-common"

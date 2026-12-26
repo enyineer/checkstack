@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/api-docs-common",
   "version": "0.1.31",
+  "description": "Contract of the API documentation: the searchable reference of every endpoint of an instance.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -12,7 +13,8 @@
     }
   },
   "dependencies": {
-    "@checkstack/common": "workspace:*"
+    "@checkstack/common": "workspace:*",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "typescript": "^5.7.2",
@@ -22,9 +24,11 @@
   "scripts": {
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
-    "lint:code": "eslint . --max-warnings 0"
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

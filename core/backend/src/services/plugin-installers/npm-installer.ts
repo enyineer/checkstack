@@ -1,9 +1,9 @@
-import type {
-  PluginInstaller,
-  PluginSource,
-  FetchedTarball,
-  InstalledArtifact,
-} from "@checkstack/backend-api";
+
+import { type PluginSource } from "@checkstack/common";
+import { npmPluginSourceSchema } from "@checkstack/common/host";
+import { parseInstallerSource } from "./parse-source";
+import { type PluginInstaller, type FetchedTarball, type InstalledArtifact } from "@checkstack/backend-api";
+import { createExternalFetch } from "@checkstack/backend-api/host";
 import {
   extractPackageJson,
   tryExtractBundle,
@@ -18,6 +18,13 @@ import {
   verifyNpmTarballIntegrity,
 } from "./integrity";
 
+/**
+ * Plugin tarballs and registry metadata come from the public internet, so they
+ * go through the outbound network settings (proxy, trusted certificates) like
+ * every other download. Large tarballs get a generous timeout.
+ */
+const downloadFetch = createExternalFetch({ timeoutMs: 600_000 });
+
 const DEFAULT_REGISTRY = "https://registry.npmjs.org";
 
 /**
@@ -29,14 +36,19 @@ const DEFAULT_REGISTRY = "https://registry.npmjs.org";
  * from there.
  */
 export class NpmPluginInstaller implements PluginInstaller {
+  readonly id = "npm";
+  readonly label = "npm registry";
+  readonly description = "Install a package from an npm registry.";
+  readonly input = "form" as const;
+  readonly fields = npmPluginSourceSchema.omit({ type: true });
   constructor(private readonly runtimeDir: string) {}
 
-  async fetchTarball(source: PluginSource): Promise<FetchedTarball> {
-    if (source.type !== "npm") {
-      throw new Error(
-        `NpmPluginInstaller cannot handle source type '${source.type}'`,
-      );
-    }
+  async fetchTarball(raw: PluginSource): Promise<FetchedTarball> {
+    const source = parseInstallerSource({
+      source: raw,
+      type: this.id,
+      schema: npmPluginSourceSchema,
+    });
 
     const registry = (source.registry || DEFAULT_REGISTRY).replace(/\/$/, "");
     const versionPath = source.version ? `/${source.version}` : "/latest";
@@ -46,7 +58,7 @@ export class NpmPluginInstaller implements PluginInstaller {
     rootLogger.info(`📦 Resolving npm metadata: ${metaUrl}`);
     let metaResp: Response;
     try {
-      metaResp = await fetch(metaUrl);
+      metaResp = await downloadFetch(metaUrl);
     } catch (error) {
       throw new PluginInstallError(
         "BAD_GATEWAY",
@@ -97,7 +109,7 @@ export class NpmPluginInstaller implements PluginInstaller {
     rootLogger.info(`📦 Downloading tarball: ${tarballUrl}`);
     let tarResp: Response;
     try {
-      tarResp = await fetch(tarballUrl);
+      tarResp = await downloadFetch(tarballUrl);
     } catch (error) {
       throw new PluginInstallError(
         "BAD_GATEWAY",

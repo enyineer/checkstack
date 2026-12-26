@@ -5,7 +5,7 @@ import * as schema from "./schema";
 /**
  * Exercises the global (per-row) suppression surface on AnomalyService:
  * suppress snapshots the observed value + baseline, unsuppress clears them,
- * getAnomalies honours the suppression filter, and — critically — both
+ * getAnomalies honors the suppression filter, and — critically — both
  * mutations are scoped by `(anomalyId, systemId)` so a caller authorized on
  * one system cannot mutate another system's row (IDOR). The detector-side
  * auto-unsuppress lives in detector.test.ts.
@@ -123,6 +123,24 @@ describe("AnomalyService.suppressAnomaly", () => {
       suppressedBaseline: 100,
     });
     expect(db._updateCalls[0].suppressedAt).toBeInstanceOf(Date);
+  });
+
+  test("routes the suppression through the entity writer", async () => {
+    const db = createMockDb({ storedRow: confirmedRow });
+    const writes: string[] = [];
+    const service = new AnomalyService(db as never, {
+      write: async ({ id, apply }) => {
+        writes.push(id);
+        await apply({ tx: db as never });
+      },
+      remove: async ({ apply }) => apply({ tx: db as never }),
+    });
+
+    await service.suppressAnomaly({ anomalyId: "a1", systemId: "sys-A" });
+    await service.unsuppressAnomaly({ anomalyId: "a1", systemId: "sys-A" });
+
+    expect(writes).toEqual(["a1", "a1"]);
+    expect(db._updateCalls.length).toBe(2);
   });
 
   test("stores null suppressedValue for a non-numeric observed value", async () => {

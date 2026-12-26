@@ -1,28 +1,39 @@
 import React from "react";
 import { Link } from "react-router";
-import { formatDistanceToNow } from "date-fns";
-import { LayoutDashboard } from "lucide-react";
+import { LayoutDashboard, Pin, PinOff } from "lucide-react";
 import { resolveRoute } from "@checkstack/common";
 import { dashboardsRoutes, type DashboardSummary } from "@checkstack/dashboards-common";
-import { Badge, cn, usePerformance } from "@checkstack/ui";
+import { Badge, DateTimeText, IconButton, cn, usePerformance } from "@checkstack/ui";
 
-/** A dashboard tile for list pages. */
-export const DashboardCard: React.FC<{ dashboard: DashboardSummary }> = ({ dashboard }) => {
+/** Pin / unpin a dashboard to the viewer's Home, from its tile. */
+export interface DashboardCardPin {
+  pinned: boolean;
+  onToggle: () => void;
+}
+
+/** A dashboard tile for list pages, with an optional Home pin toggle. */
+export const DashboardCard: React.FC<{
+  dashboard: DashboardSummary;
+  pin?: DashboardCardPin;
+}> = ({ dashboard, pin }) => {
   const { isLowPower } = usePerformance();
+  const label = pin?.pinned ? "Unpin from home" : "Pin to home";
   return (
+    <div className="relative">
     <Link
       to={resolveRoute(dashboardsRoutes.routes.view, { dashboardId: dashboard.id })}
       className={cn(
-        "group flex flex-col gap-2 rounded-lg border border-border bg-card p-4 no-underline shadow-sm hover:border-primary/50",
-        !isLowPower && "transition-[border-color,box-shadow] hover:shadow-md",
+        "group flex h-full flex-col gap-2 rounded-lg border border-border bg-card p-4 no-underline hover:border-border-strong hover:bg-hover",
+        pin && "pr-12",
+        !isLowPower && "transition-colors",
       )}
     >
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 rounded-md bg-primary/10 p-1.5 text-primary">
+        <span className="mt-0.5 rounded-md bg-surface-inset p-1.5 text-muted-foreground">
           <LayoutDashboard className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-foreground group-hover:text-primary">
+          <p className="truncate font-medium text-foreground group-hover:underline">
             {dashboard.title}
           </p>
           {dashboard.description && (
@@ -35,13 +46,25 @@ export const DashboardCard: React.FC<{ dashboard: DashboardSummary }> = ({ dashb
           {dashboard.panelCount} {dashboard.panelCount === 1 ? "panel" : "panels"}
         </span>
         <span aria-hidden>·</span>
-        <span>updated {formatDistanceToNow(new Date(dashboard.updatedAt), { addSuffix: true })}</span>
+        <span>
+          updated <DateTimeText value={dashboard.updatedAt} mode="relative" />
+        </span>
         {dashboard.tags.map((tag) => (
-          <Badge key={tag} variant="secondary" className="px-1.5 py-0 text-[10px]">
+          <Badge key={tag} variant="secondary" className="px-1.5 py-0 text-xs">
             {tag}
           </Badge>
         ))}
       </div>
     </Link>
+    {pin && (
+      <IconButton
+        className={cn("absolute right-2 top-2", pin.pinned && "text-primary")}
+        label={`${label}: ${dashboard.title}`}
+        aria-pressed={pin.pinned}
+        onClick={pin.onToggle}
+        icon={pin.pinned ? <PinOff /> : <Pin />}
+      />
+    )}
+    </div>
   );
 };

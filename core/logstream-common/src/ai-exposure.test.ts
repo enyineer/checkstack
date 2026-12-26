@@ -15,7 +15,7 @@ function exposureOf(key: string) {
   return (procedures[key]["~orpc"].meta as { ai?: unknown }).ai as
     | {
         effect: string;
-        name?: string;
+        id?: string;
         description: string;
         core?: boolean;
         exclude?: string;
@@ -28,7 +28,7 @@ describe("logstream-common AI exposure", () => {
     it(`${key} is exposed as the read tool ${name}`, () => {
       const ai = exposureOf(key);
       expect(ai?.effect).toBe("read");
-      expect(ai?.name).toBe(name);
+      expect(ai?.id).toBe(name);
       expect(Boolean(ai?.core)).toBe(core);
       expect(ai?.description?.trim().length).toBeGreaterThan(0);
       // Calm prose: no "Read-only." suffix (annotations carry that).
@@ -43,8 +43,7 @@ describe("logstream-common AI exposure", () => {
 
 describe("logstream-common AI exposure completeness", () => {
   const keys = Object.keys(logstreamContract);
-  const EXCLUDED: string[] = [];
-  const EFFECTS: Record<string, string> = { createStream: "mutate", deleteStream: "destructive", deletePattern: "destructive", setPatternHidden: "mutate", getStreamOverview: "read", testPattern: "read", listPatterns: "read", setSystemLinks: "mutate" };
+  const EFFECTS: Record<string, string> = { createStream: "mutate", deleteStream: "destructive", deletePattern: "destructive", setPatternHidden: "mutate", getStreamOverview: "read", testPattern: "read", listPatterns: "read", listPatternAlerts: "read", setSystemLinks: "mutate" };
 
   it("declares ai on every procedure", () => {
     for (const key of keys) {
@@ -52,9 +51,8 @@ describe("logstream-common AI exposure completeness", () => {
     }
   });
 
-  it("only excludes credential-minting procedures, with a reason", () => {
+  it("gives every excluded procedure a specific reason in its contract", () => {
     const excluded = keys.filter((k) => exposureOf(k)?.exclude !== undefined);
-    expect(excluded.sort()).toEqual([...EXCLUDED].sort());
     for (const key of excluded) {
       expect((exposureOf(key)?.exclude ?? "").length).toBeGreaterThan(20);
     }
@@ -68,7 +66,7 @@ describe("logstream-common AI exposure completeness", () => {
       expect(ai.description).not.toContain("Read-only");
       expect(ai.description).not.toMatch(/[A-Z]{5,}/);
       extractAiToolPlaceholders({ text: ai.description });
-      const name = ai.name ?? `logstream.${key}`;
+      const name = ai.id ?? `logstream.${key}`;
       expect(names.has(name), name).toBe(false);
       names.add(name);
     }

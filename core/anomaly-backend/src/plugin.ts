@@ -1,147 +1,304 @@
-import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstack/backend-api";
+import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
+import { authRoutes } from "@checkstack/auth-common";
+import { resolveRoute } from "@checkstack/common";
+import { legacyApi } from "./legacy-api";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
+import { OUTWARD_STALE_AFTER_SECONDS,
+  createBackendPlugin,
+  coreServices,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
 import {
-  systemSignalsExtensionPoint,
-  createSystemAccessResolver,
-} from "@checkstack/ai-backend";
-import { createAnomalySignalsContributor } from "./system-signals";
-import { healthCheckHooks } from "@checkstack/healthcheck-backend";
-import { setupBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
+  createTriageChangeNotifier,
+  triageIssueSourceExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend-api";
+import { createAnomalyTriageSource } from "./triage-source";
+import {
+  CATALOG_SYSTEM_ENTITY_KIND,
+  defineSituationRelay,
+  systemHubExtensionPoint,
+  withSystemSituationRelay,
+} from "@checkstack/catalog-backend-api";
+import { removeSystemAnomalyData } from "./system-deleted-cleanup";
+import { ANOMALY_HUB_SOURCE_ID, createAnomalyHubContributor } from "./system-hub";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
+import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
+import { registerAnomalyEmbedWidgets } from "./embed-widget";
+import { buildAnomalyGuidance } from "./ai/guidance";
+import {
+  healthCheckHooks,
+  healthcheckServices,
+} from "@checkstack/healthcheck-backend-api";
+import { createBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
+import { automationOutcomeExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
+import {
+  anomalyEntity as anomalyEntityType,
+  createAnomalyEntityRead,
+  createAnomalyEntityWriter,
+  type AnomalyEntityState,
+} from "./anomaly-entity";
+import { registerAnomalyOutcomes } from "./automation-outcomes";
+import { anomalyTriggers } from "./anomaly-triggers";
 import * as schema from "./schema";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import { AnomalyService } from "./service";
+import { buildAnomalyProblemDispatch, reportAnomalySuppressionChange } from "./problems";
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import { createRouter } from "./router";
-import { createAnomalyRouterCache, type AnomalyRouterCache } from "./router-cache";
+import { createAnomalyRouterCache} from "./router-cache";
+import { createAnomalyConfigWriter } from "./config-writes";
 import {
   anomalyContract,
-  anomalyAccessRules,
-  anomalySystemSubscription,
-  anomalyGroupSubscription,
+  anomalyCapabilities,
+  anomalyAlertType,
+  ANOMALY_STATE_CHANGED,
+  metricAnomalyProblem,
+  pluginMetadata,
 } from "@checkstack/anomaly-common";
-import { specToRegistration } from "@checkstack/notification-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
-import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
+import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import {
   registerAnomalyGitOpsKinds,
   registerAnomalyGitOpsDocumentation,
 } from "./anomaly-gitops-kinds";
 
-import { definePluginMetadata } from "@checkstack/common";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
+import { anomalyTourContribution } from "@checkstack/anomaly-common";
 
 export const plugin = createBackendPlugin({
-  metadata: definePluginMetadata({
-    pluginId: "anomaly",
-  }),
+  metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(anomalyAccessRules);
-    // Declared subscription specs feed the plugin loader's
-    // dependency sorter — each spec's target.ownerPlugin becomes an
-    // implicit init-order dep, so anomaly waits for catalog (the
-    // owner of catalogSystemTarget / catalogGroupTarget) before its
-    // own init + afterPluginsReady runs.
-    env.registerSubscriptionSpecs([
-      anomalySystemSubscription,
-      anomalyGroupSubscription,
-    ]);
+    env.registerCapabilities(Object.values(anomalyCapabilities));
 
-    let routerCache: AnomalyRouterCache | undefined;
+    // ─── Problems: "Metric anomaly" ──────────────────────────────────────
+    // The detectors report confirmed / recovered edges; the problems platform
+    // owns the lifecycle (recovery time, flapping) and calls `notify` from its
+    // outbox for the messages that are due. Per-user anomaly mutes still apply.
+    // The kind is registered in init below.
 
-    // ─── GitOps Entity Kind Registration ─────────────────────────────
-    // Mutable ref populated during init(); the reconciler closure pulls
-    // the service via the lazy accessor at sync time.
-    let gitopsService: AnomalyService | undefined;
-
-    const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-    registerAnomalyGitOpsKinds({
-      kindRegistry,
-      getService: () => {
-        if (!gitopsService)
-          throw new Error("AnomalyService not initialized");
-        return gitopsService;
-      },
-    });
-
+    // Every ANOMALY_STATE_CHANGED broadcast (the inline spike detector and the
+    // drift evaluator) also tells triage its anomaly issues may have changed.
+    const triageNotifier = createTriageChangeNotifier();
+    // The same broadcast also re-announces the system hub situation of the
+    // anomaly's system, so an open system page refreshes its failing list.
+    const notifyingSignals = (
+      signalService: Parameters<typeof withTriageNotify>[0]["signalService"],
+    ) =>
+      withSystemSituationRelay({
+        signalService: withTriageNotify({
+          signalService,
+          signals: [ANOMALY_STATE_CHANGED],
+          notifier: triageNotifier,
+        }),
+        relays: [
+          defineSituationRelay({
+            signal: ANOMALY_STATE_CHANGED,
+            sourceId: ANOMALY_HUB_SOURCE_ID,
+            systemIds: (payload) => [payload.systemId],
+          }),
+        ],
+      });
     env.registerInit({
+      clients: { catalog: CatalogApi, healthCheck: HealthCheckApi, notification: NotificationApi },
       schema,
       deps: {
         db: coreServices.database,
         logger: coreServices.logger,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
-        rpcClient: coreServices.rpcClient,
         rpc: coreServices.rpc,
         signalService: coreServices.signalService,
-        collectorRegistry: coreServices.collectorRegistry,
+        collectorRegistry: healthcheckServices.collectorRegistry,
       },
-      init: async ({ db, logger, queueManager, cacheManager, rpc, rpcClient, signalService, collectorRegistry }) => {
+      init: async ({ clients: { healthCheck: healthCheckClient, catalog: catalogClient, notification: notificationClient }, db, logger, cacheManager, rpc, signalService: rawSignalService, collectorRegistry }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).register(anomalyTourContribution);
+        // Embed widgets (active anomalies for hosts), buffered behind the point.
+        registerAnomalyEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
+        // How to investigate and tune anomaly detection (discover -> read -> update).
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildAnomalyGuidance()) {
+          aiGuidance.register(section);
+        }
+
+        // Declare the anomaly alert type people can follow (the platform
+        // persists it once every plugin is ready).
+        env
+          .getExtensionPoint(notificationFollowExtensionPoint)
+          .registerAlertType(anomalyAlertType);
+
         logger.debug("Initializing Anomaly Detection Backend...");
+        const signalService = notifyingSignals(rawSignalService);
 
         const cache = cacheManager.getProvider();
         const typedDb = db as SafeDatabase<typeof schema>;
-        const healthCheckClient = rpcClient.forPlugin(HealthCheckApi);
-        const catalogClient = rpcClient.forPlugin(CatalogApi);
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
+        // Problems are contributed from init (register() only declares).
+        const anomalyProblems = env
+          .getExtensionPoint(problemKindExtensionPoint)
+          .register({ kind: metricAnomalyProblem,
+            notify: async (context) => {
+              const mutedUserIds = await new AnomalyService(typedDb).getMutedUserIds({
+                systemId: context.problem.key.systemId,
+                fieldPath: context.problem.key.fieldPath,
+              });
+              await notificationClient.notifyFollowers(
+                buildAnomalyProblemDispatch({ context, mutedUserIds: [...mutedUserIds] }),
+              );
+            },
+          });
 
         // Created before the analyzer job so the drift evaluator can drop the
         // cached anomaly lists on every row write, the same way the inline
         // spike detector does.
         const cacheForRouter = createAnomalyRouterCache({ cacheManager, logger });
-        routerCache = cacheForRouter;
 
-        await setupBaselineAnalyzerJob({
+        // ─── Reactive `anomaly` entity ─────────────────────────────────────
+        // PLUGIN-BACKED (Model B): the `anomalies` table IS the current state;
+        // `read` resolves rows by id from shared Postgres. The detector, the
+        // drift evaluator and suppression route every write that changes the
+        // reactive subset through `entityWriter` (handle.mutate / remove).
+        for (const trigger of anomalyTriggers) {
+          env.getExtensionPoint(automationTriggerExtensionPoint).register(trigger);
+        }
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        const anomalyEntity: EntityHandle<AnomalyEntityState> =
+          entityPoint.defineEntity({
+            ...anomalyEntityType,
+            read: createAnomalyEntityRead({ db: typedDb }),
+          });
+        entityPoint.declareNonReactiveState({
+          table: "anomaly_baselines",
+          reason: "bookkeeping",
+          note: "Rolling per-field statistics the detectors compare runs against. The anomaly rows themselves are reactive.",
+        });
+        const entityWriter = createAnomalyEntityWriter({
+          getHandle: () => anomalyEntity,
           db: typedDb,
-          cache,
           logger,
-          queueManager,
-          healthCheckClient,
-          signalService,
-          catalogClient,
-          notificationClient,
-          collectorRegistry,
-          routerCache: cacheForRouter,
         });
 
-        const service = new AnomalyService(typedDb);
-        gitopsService = service;
+        env.registerJob(
+          createBaselineAnalyzerJob({
+            db: typedDb,
+            cache,
+            logger,
+            healthCheckClient,
+            signalService,
+            catalogClient,
+            problems: anomalyProblems,
+            collectorRegistry,
+            routerCache: cacheForRouter,
+            entityWriter,
+          }),
+        );
 
-        // Contribute anomaly problem state to the dashboard `system.issues`
-        // aggregator. The contributor gates the originating principal on
-        // anomaly's own read rule and reads globally from shared Postgres - see
-        // createAnomalySignalsContributor.
-        env
-          .getExtensionPoint(systemSignalsExtensionPoint)
-          .contribute(
-            createAnomalySignalsContributor({
-              service,
-              resolver: createSystemAccessResolver(rpcClient),
-            }),
-          );
+        const service = new AnomalyService(typedDb, entityWriter);
+        // The ONE write path for detection settings, shared by the RPC router
+        // and the GitOps anomaly extensions so their side effects (cache
+        // invalidation, declared effects) cannot diverge.
+        const configWriter = createAnomalyConfigWriter({
+          service,
+          cache: cacheForRouter,
+          logger,
+          signalService,
+        });
 
-        const router = createRouter(service, logger, cacheForRouter);
-        rpc.registerRouter(router, anomalyContract);
+        // Outcome trigger / condition over the `anomaly` entity ("Anomaly
+        // detected", "System has an active anomaly").
+        registerAnomalyOutcomes({
+          outcomes: env.getExtensionPoint(automationOutcomeExtensionPoint),
+          deps: {
+            listActiveAnomalyIdsForSystems: (input) =>
+              service.listActiveAnomalyIdsForSystems(input),
+            latestAnomalyIdForSystem: (input) =>
+              service.latestAnomalyIdForSystem(input),
+          },
+        });
+
+        // ─── GitOps Entity Kind Registration ─────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        registerAnomalyGitOpsKinds({
+          kindRegistry,
+          getConfigWriter: () => configWriter,
+        });
+
+        // Contribute active anomalies to triage (Home + the AI
+        // `system.issues` tool), read globally from shared Postgres. Triage
+        // gates them on `anomaly_feed.read`.
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
+          createAnomalyTriageSource({
+            service,
+            problems: anomalyProblems,
+            notifier: triageNotifier,
+          }),
+        );
+
+        // System hub: active (confirmed, unsuppressed) anomalies of one
+        // system; environment-scoped when the hub asks for one environment.
+        env.getExtensionPoint(systemHubExtensionPoint).register(
+          createAnomalyHubContributor({
+            listActiveAnomalies: ({ systemId, environmentId }) =>
+              service.getAnomalies({
+                systemId,
+                state: "anomaly",
+                ...(environmentId === null ? {} : { environmentId }),
+                limit: 50,
+              }),
+          }),
+        );
+
+        const router = createRouter(service, logger, cacheForRouter, {
+          configWriter,
+          // Suppressing / un-suppressing changes which anomalies are active
+          // without a state transition, so announce it explicitly.
+          onSuppressionChanged: async ({ systemId, anomalyId, suppressed }) => {
+            const row = await service.getAnomalyRow({ anomalyId });
+            if (row) {
+              await reportAnomalySuppressionChange({
+                row,
+                suppressed,
+                problems: anomalyProblems,
+                catalogClient,
+                logger,
+              });
+            }
+            triageNotifier.notify({ systemIds: [systemId] });
+            await signalService.broadcast({
+              signal: SYSTEM_SITUATION_CHANGED,
+              payload: {
+                systemId,
+                sourceId: ANOMALY_HUB_SOURCE_ID,
+              },
+            });
+          },
+        });
+        env.getExtensionPoint(upgradeNoticeExtensionPoint).register({
+          id: "alerts-need-view-anomalies",
+          since: "1.0.0",
+          kind: "changed",
+          label: "Anomaly alerts reach only people who may view anomalies",
+          body:
+            "Following a system is not enough anymore. The Viewer role includes View anomalies; add it to a custom role whose members should keep getting anomaly alerts.",
+          link: {
+            label: "Roles",
+            href: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),
+          },
+        });
+        rpc.registerRouter({ router, contract: anomalyContract, legacyApi });
 
         logger.debug("Anomaly Detection Backend initialized.");
+        return { routerCache: cacheForRouter, entityWriter, anomalyProblems };
       },
-      afterPluginsReady: async ({ onHook, db, logger, cacheManager, rpcClient, collectorRegistry, signalService }) => {
+      afterPluginsReady: async ({ clients: { catalog: catalogClient }, onHook, emitHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
+        const { routerCache, entityWriter, anomalyProblems } = initResult;
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+
+        const signalService = notifyingSignals(rawSignalService);
         const cache = cacheManager.getProvider();
         const typedDb = db as SafeDatabase<typeof schema>;
-        const catalogClient = rpcClient.forPlugin(CatalogApi);
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
-
-        // Register subscription specs against the platform. notification-
-        // backend takes care of provisioning per-resource groups by joining
-        // the spec's target type onto the resource registry catalog already
-        // pushes — anomaly never needs to know about per-system or
-        // per-group lifecycle.
-        await Promise.all([
-          notificationClient.registerSubscriptionSpec(
-            specToRegistration(anomalySystemSubscription),
-          ),
-          notificationClient.registerSubscriptionSpec(
-            specToRegistration(anomalyGroupSubscription),
-          ),
-        ]);
 
         // GitOps spec-schema docs need the collector registry to be
         // populated so we can enumerate per-collector result fields and
@@ -151,18 +308,56 @@ export const plugin = createBackendPlugin({
           collectorRegistry,
         });
 
-        onHook(healthCheckHooks.checkCompleted, async (payload) => {
-          await processCheckCompleted({
-            ...payload,
-            db: typedDb,
-            cache,
-            routerCache,
-            logger,
-            catalogClient,
-            notificationClient,
-            signalService,
-            collectorRegistry,
-          });
+        // A deleted catalog system takes its anomalies, baselines, overrides
+        // and mutes with it (no FK into the catalog schema, so nothing
+        // cascades). The `catalog-system` tombstone, once per cluster.
+        entityPoint.onEntityChanged({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          handler: async (change) => {
+            if (change.next !== null) return; // tombstone only
+            logger.debug(`Removing anomaly data of deleted system: ${change.id}`);
+            await removeSystemAnomalyData({
+              db: typedDb,
+              entityWriter,
+              cache: routerCache,
+              systemId: change.id,
+            });
+          },
+          delivery: { mode: "work-queue", workerGroup: "anomaly-system-cleanup", staleAfterSeconds: "never" },
+        });
+
+        // `anomaly.anomaly.detected|cleared` are recorded by the entity writer
+        // INSIDE the transaction of the table write that causes them (one
+        // emission per transition, atomic with the write), so there is no
+        // entity-change listener for them. Bind the emitter now that it exists.
+        entityWriter.bindEmitHook(emitHook);
+
+        onHook({
+          hook: healthCheckHooks.checkCompleted,
+          listener: async (payload) => {
+            await processCheckCompleted({
+              ...payload,
+              db: typedDb,
+              cache,
+              routerCache,
+              logger,
+              catalogClient,
+              problems: anomalyProblems,
+              signalService,
+              collectorRegistry,
+              entityWriter,
+            });
+          },
+          // Once per cluster: every result moves the confirmation counters. Not
+          // retried, because a second pass over the fields before the failure
+          // would count them twice; the next run is the retry.
+          options: {
+            mode: "work-queue",
+            workerGroup: "anomaly-check-completed",
+            // An old result says nothing about now, and an anomaly notifies.
+            staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+            maxRetries: 0,
+          },
         });
       },
     });

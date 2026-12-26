@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createAiToolRegistry } from "../tool-registry";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAiToolResolver } from "../resolver";
 import {
   createProposeApplyService,
@@ -10,6 +10,7 @@ import {
 } from "../propose-apply/service";
 import type { AiToolCallStore } from "../propose-apply/store";
 import type { AiToolCallRow } from "../schema";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * HARDENING: handler-side authorization holds when the MODEL MISBEHAVES
@@ -29,11 +30,11 @@ import type { AiToolCallRow } from "../schema";
 // These hardening tests reject at the authz / schema gate BEFORE the dry-run, so
 // the RPC client is never used; a throwing stub satisfies the required arg and
 // proves it is never reached.
-const rpcClient = {
+const rpcClient = stubRpcClient({
   forPlugin: () => {
     throw new Error("authz gate must reject before any RPC call");
   },
-} as unknown as RpcClient;
+});
 
 /** A read tool whose execute must NEVER run for an unauthorized principal. */
 function readTool(
@@ -42,7 +43,8 @@ function readTool(
   onExecute: () => void,
 ): RegisteredAiTool {
   return {
-    name,
+    id: name,
+    label: "Test tool",
     description: name,
     effect: "read",
     input: z.object({ q: z.string() }),
@@ -61,7 +63,8 @@ function mutateTool(
   hooks: { onDryRun: () => void; onExecute: () => void },
 ): RegisteredAiTool {
   return {
-    name,
+    id: name,
+    label: "Test tool",
     description: name,
     effect: "mutate",
     input: z.object({ amount: z.number().int().positive() }),
@@ -269,8 +272,8 @@ describe("HARDENING: scope-narrowing can never WIDEN the surfaced toolset", () =
       accessRules: ["incident.incident.read"], // a token granted only this
     };
 
-    const wideNames = new Set(resolver.resolveTools(wide).map((t) => t.name));
-    const narrowNames = new Set(resolver.resolveTools(narrowed).map((t) => t.name));
+    const wideNames = new Set(resolver.resolveTools(wide).map((t) => t.id));
+    const narrowNames = new Set(resolver.resolveTools(narrowed).map((t) => t.id));
 
     // Narrowed is a strict subset — never a superset.
     for (const name of narrowNames) expect(wideNames.has(name)).toBe(true);

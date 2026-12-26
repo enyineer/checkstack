@@ -27,15 +27,18 @@
     "@checkstack/cache-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
-    "@checkstack/infrastructure-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "lucide-react": "^1.17.0",
-    "react": "19.2.7"
+    "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
     "typescript": "^5.7.2",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-frontend": "workspace:*",
+    "@storybook/react": "^10.5.9"
   }
 }

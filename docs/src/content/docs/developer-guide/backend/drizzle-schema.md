@@ -1,13 +1,11 @@
 ---
-title: "Drizzle Schema Isolation"
+title: "Drizzle schema isolation"
 description: "Per-plugin Postgres schema isolation, how the loader sets search_path, and how to define tables in your plugin."
 ---
 
-## Overview
+Each plugin has its own database schema, for example `plugin_catalog`. You define tables without a prefix, generate migrations, and the platform applies them to your schema when your plugin starts.
 
-Each plugin in Checkstack has its own isolated database schema (e.g., `plugin_catalog`, `plugin_auth`). This ensures plugins don't conflict with each other and allows for clean separation of concerns.
-
-## How It Works
+## Define tables
 
 Plugins define tables using Drizzle's `pgTable()` function. At runtime, the plugin loader sets `search_path` on each plugin's database connection to route queries to the correct schema.
 
@@ -25,9 +23,9 @@ export const items = pgTable("items", {
 });
 ```
 
-## Generated Migrations
+## Generate migrations
 
-When you run `bun run generate`, Drizzle produces **schema-agnostic** migrations:
+When you run `bun run generate` (which runs `checkstack-migrate-generate`, one shared drizzle config for every backend, so a package has no `drizzle.config.ts` of its own), Drizzle produces **schema-agnostic** migrations:
 
 ```sql
 CREATE TABLE "items" (
@@ -39,7 +37,7 @@ CREATE TABLE "items" (
 );
 ```
 
-At runtime, the plugin's `search_path` ensures tables are created in the correct schema (e.g., `plugin_my_feature`).
+At runtime, the plugin's `search_path` ensures tables are created in the correct schema (e.g., `plugin_my-feature`).
 
 The loader runs each plugin's migrations on a **single pinned connection**
 checked out from the shared admin pool, with a **strict** `search_path =
@@ -53,30 +51,24 @@ on the shared pool) for the same connection-affinity reason that applies to
 inside a transaction that the pool may service on a different physical
 connection than a session-level `SET` ran on.
 
-### Relocating legacy `public` objects
+## Change a schema after its first migration
 
-Some databases predate per-plugin schema isolation and have a plugin's tables
-and enums sitting in `public` (runtime kept working because the scoped-db
-search_path falls back to `public`). A strict migration search_path would not
-find them, so before migrating, the loader **moves** any of the plugin's
-objects still in `public` into `plugin_{id}` with fully-qualified
-`ALTER ... SET SCHEMA` statements. The move is by-OID (columns, foreign keys,
-enum references, and owned sequences keep working) and idempotent (an object is
-moved only if it is in `public` and not already in the plugin schema), so fresh
-and already-migrated installs are no-ops.
+> [!CAUTION]
+> Never edit, rename, reorder or delete an existing migration, not even one you added a minute ago. A database that already ran it skips your change or fails with `relation ... already exists`. Typecheck and tests do not catch this.
 
-The set of objects to relocate is the **union of every Drizzle snapshot** under
-the plugin's `drizzle/meta/`, not just the latest - so a table an early
-migration created and a later one drops is moved into the plugin schema first,
-letting its unqualified `DROP TABLE` resolve under the strict search_path.
+1. Change `schema.ts` to the state you want.
+2. Run `bun run generate`. It writes the next `.sql` file, the snapshot and the journal entry. Never write those by hand.
+3. If rows must change first (remove duplicates before a unique index, fill a column before `NOT NULL`), add the SQL to the NEW file, before the constraint, separated by `--> statement-breakpoint`:
 
-> [!WARNING]
-> Do not reintroduce a `public` fallback in the migration `search_path` to
-> "fix" an object that lives in `public`. That lets a future `CREATE TABLE`
-> silently land in `public` whenever the plugin schema is missing or empty.
-> Relocate the stray object into the plugin schema instead.
+   ```sql
+   UPDATE "items" SET "priority" = 'normal' WHERE "priority" IS NULL;
+   --> statement-breakpoint
+   ALTER TABLE "items" ALTER COLUMN "priority" SET NOT NULL;
+   ```
 
-## Migration Tracking
+4. Try it against a database at the previous version, not only an empty one. `bun run dev` keeps its database between runs, so it is one.
+
+## Migration tracking
 
 > [!IMPORTANT]
 > Each plugin's migrations are tracked in its own `plugin_{id}.__drizzle_migrations` table. This is configured automatically by the plugin loader using the `migrationsSchema` option.
@@ -86,18 +78,34 @@ This per-plugin tracking ensures:
 - Each plugin's migration history is isolated
 - Baseline regeneration for one plugin doesn't impact others
 
-## Plugin Renames
+## Changed migrations
 
-Plugins can specify `previousPluginIds` in their metadata to safely rename:
+Drizzle decides what to run by the time stamp of each migration, so it never notices that a file it already ran was edited. The platform keeps a digest of every shipped file next to the migrations table and warns when one changed ([CSP115](/checkstack/developer-guide/reference/boot-rules/#csp115)). `bun run doctor` finds the more common mistake before you pack: a `schema.ts` that is ahead of the migrations.
 
-```typescript
+## Rename a plugin
+
+The plugin id is part of the schema name, of stored settings, of access rule and capability ids in roles, and of the resource types in team grants. Avoid renaming a released plugin. If you must, list the ids it had before, oldest first:
+
+```ts
 export const pluginMetadata = definePluginMetadata({
-  pluginId: "new-feature-name",
-  previousPluginIds: ["old-feature-name"], // Old schema renamed automatically
+  pluginId: "new-name",
+  title: "Widgets",
+  previousPluginIds: ["first-name", "old-name"],
 });
 ```
 
-When the plugin loads, the database factory automatically renames the old schema (`plugin_old_feature_name`) to the new one (`plugin_new_feature_name`) before migrations run.
+The people who run your plugin do nothing. On the next start the host carries over, before your migrations run:
+
+- the schema `plugin_old-name` with all tables, rows and the migration history (Postgres renames it in place),
+- your rows in `ConfigService` and `coreServices.settings`,
+- what roles and teams were granted on your access rules, capabilities and resource types.
+
+If an earlier version of your plugin already ran under the new id and created a schema there, the host uses the old data when that schema is empty, and renames the empty one to `replaced_...`. When both hold data, it changes nothing: your plugin runs with the data it has now, and an administrator sees a banner with two buttons that decide which data to use. Nothing is ever dropped.
+
+You have to migrate the ids that OTHER plugins store about yours, because only they know where those are: strategy, action, source type or widget ids (`old-name.my-strategy`) in health checks, automations, notification settings, telemetry sources and dashboards. Keep such an id stable instead of renaming it. While instances of the old and the new version run side by side, the old ones cannot reach your plugin's tables anymore. When an upgrade that renames the plugin fails on the instance where it was installed, everything moves back and the old version runs again.
+
+> [!CAUTION]
+> Never list the id of another plugin. An id that belongs to an installed plugin is refused ([CSP106](/checkstack/developer-guide/reference/boot-rules/#csp106)), and the data of a built-in plugin is never adopted.
 
 ## Dependencies
 
@@ -106,26 +114,33 @@ Backend plugins with database schemas need:
 ```json
 {
   "dependencies": {
-    "@checkstack/common": "workspace:*",
-    "drizzle-orm": "^0.45.1"
+    "@checkstack/backend-api": "^0.38.0",
+    "@checkstack/common": "^0.25.0",
+    "drizzle-orm": "^0.45.0"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.31.8"
+    "@checkstack/drizzle-helper": "^0.0.6",
+    "drizzle-kit": "^0.31.10"
+  },
+  "scripts": {
+    "generate": "checkstack-migrate-generate"
   }
 }
 ```
 
-## Schema Naming Convention
+A scaffolded plugin has them. `checkstack-migrate-generate` comes from `@checkstack/drizzle-helper` and brings the drizzle configuration.
+
+## Schema names
 
 Schema names follow the pattern `plugin_{pluginId}`:
 
 - `pluginId: "catalog"` → schema `plugin_catalog`
 - `pluginId: "auth"` → schema `plugin_auth`
-- `pluginId: "my-feature"` → schema `plugin_my_feature`
+- `pluginId: "my-feature"` → schema `plugin_my-feature`
 
-> **Note**: Hyphens in plugin IDs are converted to underscores for valid PostgreSQL schema names.
+> **Note**: A dash stays a dash, so quote the name in SQL you type yourself: `SELECT * FROM "plugin_my-feature"."items"`.
 
-## SafeDatabase Type
+## The SafeDatabase type
 
 Plugin database interactions should use `SafeDatabase<S>` instead of `NodePgDatabase<S>`:
 
@@ -136,35 +151,13 @@ import type * as schema from "./schema";
 type Db = SafeDatabase<typeof schema>;
 ```
 
-**Why SafeDatabase?**
-
-Drizzle's `NodePgDatabase` includes a `query` property for the [Relational Query API](https://orm.drizzle.team/docs/rqb). However, this API bypasses PostgreSQL's `search_path` mechanism and can access tables in other schemas, which breaks plugin isolation.
-
-The platform's scoped database proxy **blocks relational queries at runtime** and throws an error. `SafeDatabase` prevents this at **compile-time** by omitting the `query` property:
+The [relational query API](https://orm.drizzle.team/docs/rqb) (`db.query.*`) names tables of the wrong schema, so the scoped database throws when you use it. `SafeDatabase` leaves it out, which makes the mistake a type error:
 
 ```typescript
-// SafeDatabase is just NodePgDatabase without 'query'
+// NodePgDatabase without `query`
 type SafeDatabase<S> = Omit<NodePgDatabase<S>, "query">;
-```
 
-**Blocked API:**
-
-```typescript
-// ❌ This will fail at runtime (blocked by scoped database proxy)
-const config = await db.query.items.findFirst({
-  where: eq(items.id, id),
-});
-```
-
-**Recommended Pattern:**
-
-```typescript
-// ✅ Use standard select queries
-const [config] = await db
-  .select()
-  .from(items)
-  .where(eq(items.id, id))
-  .limit(1);
+const [item] = await db.select().from(items).where(eq(items.id, id)).limit(1);
 ```
 
 ## Batching queries with `withScopedTransaction`
@@ -183,13 +176,16 @@ pays those round-trips once for the whole batch:
 ```typescript
 import { withScopedTransaction } from "@checkstack/backend-api";
 
-const status = await withScopedTransaction(db, async (tx) => {
-  const [parent] = await tx.select().from(parents).where(eq(parents.id, id));
-  const children = await tx
-    .select()
-    .from(kids)
-    .where(eq(kids.parentId, id));
-  return derive(parent, children); // one SET LOCAL, not two
+const status = await withScopedTransaction({
+  db,
+  run: async (tx) => {
+    const [parent] = await tx.select().from(parents).where(eq(parents.id, id));
+    const children = await tx
+      .select()
+      .from(kids)
+      .where(eq(kids.parentId, id));
+    return derive(parent, children); // one SET LOCAL, not two
+  },
 });
 ```
 
@@ -220,7 +216,8 @@ dedicated client from a **separate lock pool** (NOT the shared admin pool),
 acquires the session lock on it, and returns a handle whose `release()` runs
 the unlock on the SAME client before returning it to the pool. Use it for
 locks held for a long time (e.g. an election held across a slow background
-job), where a long-open transaction would be unacceptable:
+job), where a long-open transaction would be unacceptable. Take it in a job,
+never in `init`, which every other plugin waits for:
 
 ```typescript
 import { coreServices } from "@checkstack/backend-api";
@@ -228,13 +225,21 @@ import { coreServices } from "@checkstack/backend-api";
 env.registerInit({
   deps: { advisoryLock: coreServices.advisoryLock },
   init: async ({ advisoryLock }) => {
-    const lock = await advisoryLock.tryAcquire("my-plugin.some-election");
-    if (!lock) return; // another instance holds it
-    try {
-      await doTheLongRunningWork();
-    } finally {
-      await lock.release();
-    }
+    env.registerJob({
+      id: "rebuild-index",
+      label: "Rebuild the search index",
+      cron: "17 3 * * *",
+      run: async () => {
+        // A manual rebuild takes the same lock.
+        const lock = await advisoryLock.tryAcquire("my-plugin.rebuild-index");
+        if (!lock) return; // it is running already
+        try {
+          await doTheLongRunningWork();
+        } finally {
+          await lock.release();
+        }
+      },
+    });
   },
 });
 ```
@@ -305,7 +310,11 @@ forever. Tunable env vars: `DATABASE_POOL_MAX` (default 20),
 `DATABASE_LOCK_POOL_MAX` (default 10), `DATABASE_POOL_IDLE_TIMEOUT_MS`
 (default 30s).
 
-## See Also
+## Next steps
 
-- [Backend Plugins](/checkstack/developer-guide/backend/plugins/)
-- [Plugin Templates](/checkstack/developer-guide/examples/plugin-templates/)
+- [Backend plugins](/checkstack/developer-guide/backend/plugins/)
+- [Plugin templates](/checkstack/developer-guide/examples/plugin-templates/)
+
+## Inside the platform
+
+To change the platform itself, read [Migration runner internals](/checkstack/developer-guide/internals/drizzle-schema/).

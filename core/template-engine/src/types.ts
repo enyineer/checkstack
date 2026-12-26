@@ -23,13 +23,13 @@
 export type TemplateContext = Record<string, unknown>;
 
 /**
- * A parsed template program — opaque to consumers. Pass it to `render()`.
+ * A parsed template program. Pass it to `render()`.
  */
 export interface ParsedTemplate {
   /** Discriminator so future versions can detect mismatch. */
   readonly version: 1;
-  /** Internal AST nodes (kept as `unknown` to avoid exposing internals). */
-  readonly nodes: ReadonlyArray<unknown>;
+  /** Text and expression nodes, in source order. */
+  readonly nodes: ReadonlyArray<import("./ast").TemplateNode>;
   /** Original source text — kept for error message context. */
   readonly source: string;
 }

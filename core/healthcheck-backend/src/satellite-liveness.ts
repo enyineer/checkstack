@@ -38,7 +38,7 @@ export function resolveSatelliteOnlyOutcome({
   // Unknown liveness must NEVER manufacture a degraded run: a transient failure
   // to reach the satellite service would otherwise mark every satellite-only
   // check degraded across the fleet at once. Staying silent is the pre-existing
-  // behaviour and the safe direction for an unknown.
+  // behavior and the safe direction for an unknown.
   if (onlineSatelliteIds === undefined) return "satellites-executing";
 
   // An empty assignment set has nothing to be offline. `[].some()` is false, so

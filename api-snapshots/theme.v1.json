@@ -1,0 +1,131 @@
+{
+  "pluginId": "theme",
+  "procedures": {
+    "getTheme": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "theme": {
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme"
+        ],
+        "type": "object"
+      }
+    },
+    "getUiPreferences": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "density": {
+            "enum": [
+              "comfortable",
+              "compact"
+            ],
+            "type": "string"
+          },
+          "reduceMotion": {
+            "type": "boolean"
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "timeZone": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "density",
+          "reduceMotion",
+          "timeZone",
+          "saved"
+        ],
+        "type": "object"
+      }
+    },
+    "setTheme": {
+      "input": {
+        "properties": {
+          "theme": {
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "setUiPreferences": {
+      "input": {
+        "properties": {
+          "density": {
+            "enum": [
+              "comfortable",
+              "compact"
+            ],
+            "type": "string"
+          },
+          "reduceMotion": {
+            "type": "boolean"
+          },
+          "timeZone": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "density": {
+            "enum": [
+              "comfortable",
+              "compact"
+            ],
+            "type": "string"
+          },
+          "reduceMotion": {
+            "type": "boolean"
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "timeZone": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "density",
+          "reduceMotion",
+          "timeZone",
+          "saved"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

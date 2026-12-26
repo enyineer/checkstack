@@ -3,6 +3,7 @@ import type { Automation, AutomationDefinition } from "@checkstack/automation-co
 import {
   filterAutomationsByQuery,
   groupAutomations,
+  nextFoldedGroups,
   UNGROUPED_LABEL,
 } from "./automation-grouping";
 
@@ -120,5 +121,26 @@ describe("filterAutomationsByQuery", () => {
 
   test("a query matching nothing yields an empty list, not every row", () => {
     expect(names("nonexistent")).toEqual([]);
+  });
+});
+
+describe("nextFoldedGroups", () => {
+  it("folds what the accordion closed and unfolds what it opened", () => {
+    const folded = nextFoldedGroups({
+      folded: new Set(),
+      groupKeys: ["a", "b", "c"],
+      open: ["a", "c"],
+    });
+    expect([...folded]).toEqual(["b"]);
+    expect([...nextFoldedGroups({ folded, groupKeys: ["a", "b", "c"], open: ["a", "b", "c"] })]).toEqual([]);
+  });
+
+  it("keeps the fold of a group that a filter or refetch hides right now", () => {
+    const folded = nextFoldedGroups({
+      folded: new Set(["gone"]),
+      groupKeys: ["a"],
+      open: ["a"],
+    });
+    expect(folded.has("gone")).toBe(true);
   });
 });

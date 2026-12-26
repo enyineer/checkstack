@@ -1,12 +1,21 @@
 {
   "name": "@checkstack/cache-api",
   "version": "0.3.23",
+  "description": "Interfaces of a Checkstack cache backend: CachePlugin and CacheProvider.",
   "license": "Elastic-2.0",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   },
   "type": "module",
   "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "types": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "zod": "^4.0.0"

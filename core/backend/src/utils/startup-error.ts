@@ -225,7 +225,7 @@ function hintFor({
 
 /**
  * Describe a fatal startup error: summary, the full cause chain and, when
- * recognised, an actionable hint. Pure; never throws.
+ * recognized, an actionable hint. Pure; never throws.
  */
 export function describeStartupError({
   error,
@@ -259,7 +259,7 @@ export function describeStartupError({
 
 /**
  * Render a description as a multi-line, human-readable log message. The stack
- * is only included for unrecognised failures - a known misconfiguration does
+ * is only included for unrecognized failures - a known misconfiguration does
  * not need 20 lines of driver internals.
  */
 export function formatStartupError({

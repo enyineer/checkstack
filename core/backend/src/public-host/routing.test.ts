@@ -23,7 +23,7 @@ describe("classifyPublicHostRequest", () => {
 
   it("blocks every other /api path (admin data is unreachable)", () => {
     expect(classify("/api/statuspage/listStatusPages")).toBe("api-blocked");
-    expect(classify("/api/catalog/getSystems")).toBe("api-blocked");
+    expect(classify("/api/catalog/listSystems")).toBe("api-blocked");
     expect(classify("/api/plugins")).toBe("api-blocked");
     expect(classify("/api/about")).toBe("api-blocked");
   });

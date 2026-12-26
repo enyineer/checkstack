@@ -1,6 +1,14 @@
+import { GIT_MANAGED_LABEL } from "@checkstack/gitops-frontend";
 import { useMemo, useState } from "react";
-import { Input, Popover, PopoverTrigger, PopoverContent } from "@checkstack/ui";
-import { ChevronDown, X, Plus, Search } from "lucide-react";
+import {
+  Chip,
+  ListboxOption,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  SearchInput,
+} from "@checkstack/ui";
+import { ChevronDown, Plus } from "lucide-react";
 
 export interface MembershipItem {
   id: string;
@@ -12,22 +20,25 @@ export interface MembershipChipsProps {
   noun: { one: string; many: string };
   /** Currently-assigned members. */
   assigned: MembershipItem[];
+  /** The text of the pill when it is not the count ("+11 more"). */
+  triggerText?: string;
   /** Items still addable (caller pre-filters, e.g. excludes current members). */
-  available: MembershipItem[];
+  available?: MembershipItem[];
   /** Show the "add" control at all (coarse: can this row's parent be managed). */
-  canAdd: boolean;
+  canAdd?: boolean;
   /** Per-item removal gate (removal is authorized per member by the backend). */
-  canRemove: (item: MembershipItem) => boolean;
+  canRemove?: (item: MembershipItem) => boolean;
   /** Freeze membership (e.g. a GitOps-managed parent). Hides add + remove. */
   isLocked?: boolean;
   /** Tooltip/title shown while locked. */
   lockReason?: string;
-  onAdd: (id: string) => void;
-  onRemove: (id: string) => void;
+  /** Leave out `onAdd` and `onRemove` for a list that is only read. */
+  onAdd?: (id: string) => void;
+  onRemove?: (id: string) => void;
   /** a11y label for a chip's remove button. */
-  removeLabel: (item: MembershipItem) => string;
+  removeLabel?: (item: MembershipItem) => string;
   /** a11y label for the add trigger. */
-  addLabel: string;
+  addLabel?: string;
   /** Empty-state text for the add section (when nothing is left to add). */
   emptyAddLabel?: string;
 }
@@ -37,6 +48,8 @@ const capitalize = (s: string): string =>
 
 const byLabel = (a: MembershipItem, b: MembershipItem): number =>
   a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
+
+const NOTHING_TO_ADD: MembershipItem[] = [];
 
 /** Above this many addable items, the add list gets a search box. */
 const SEARCH_THRESHOLD = 6;
@@ -52,8 +65,9 @@ const SEARCH_THRESHOLD = 6;
 export function MembershipChips({
   noun,
   assigned,
-  available,
-  canAdd,
+  triggerText,
+  available = NOTHING_TO_ADD,
+  canAdd = false,
   canRemove,
   isLocked = false,
   lockReason,
@@ -70,7 +84,7 @@ export function MembershipChips({
   const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState("");
   const count = assigned.length;
-  const canReallyAdd = canAdd && !isLocked;
+  const canReallyAdd = canAdd && onAdd !== undefined && !isLocked;
   const countLabel = `${count} ${count === 1 ? noun.one : noun.many}`;
 
   // Both lists are shown name-sorted, but only inside the (lazily-mounted)
@@ -97,40 +111,27 @@ export function MembershipChips({
     return <span className="text-xs text-muted-foreground">No {noun.many}</span>;
   }
 
-  // Empty-but-addable renders a dashed "+ Noun"; a non-empty membership renders
-  // the "N noun" count pill. Both share one styled button so the lazy-mount and
+  // Empty-but-addable renders a dashed "+ Noun" chip; a non-empty membership
+  // renders the "N noun" count chip. Both share one Chip so the lazy-mount and
   // Popover-mounted variants look identical.
-  const triggerClassName =
-    count === 0
-      ? "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-dashed border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      : "inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground transition-colors hover:bg-secondary/80";
-  const triggerInner =
-    count === 0 ? (
-      <>
-        <Plus className="h-3 w-3 shrink-0" aria-hidden />
-        {capitalize(noun.one)}
-      </>
-    ) : (
-      <>
-        {countLabel}
-        <ChevronDown className="h-3 w-3 shrink-0 opacity-70" aria-hidden />
-      </>
-    );
+  const triggerLabel =
+    count === 0 ? capitalize(noun.one) : (triggerText ?? countLabel);
+  const triggerChevron = count === 0 || triggerText ? undefined : <ChevronDown aria-hidden />;
   const triggerAriaLabel = count === 0 ? addLabel : `${countLabel}, show list`;
 
   if (!mounted) {
     return (
-      <button
-        type="button"
+      <Chip
+        variant={count === 0 ? "dashed" : "solid"}
         aria-label={triggerAriaLabel}
-        className={triggerClassName}
+        trailingIcon={triggerChevron}
         onClick={() => {
           setMounted(true);
           setOpen(true);
         }}
       >
-        {triggerInner}
-      </button>
+        {triggerLabel}
+      </Chip>
     );
   }
 
@@ -143,13 +144,13 @@ export function MembershipChips({
       }}
     >
       <PopoverTrigger asChild>
-        <button
-          type="button"
+        <Chip
+          variant={count === 0 ? "dashed" : "solid"}
           aria-label={triggerAriaLabel}
-          className={triggerClassName}
+          trailingIcon={triggerChevron}
         >
-          {triggerInner}
-        </button>
+          {triggerLabel}
+        </Chip>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-2">
         {count > 0 && (
@@ -158,31 +159,22 @@ export function MembershipChips({
               {capitalize(noun.many)}
             </p>
             {isLocked && (
-              <p className="mb-1.5 px-1 text-[11px] text-muted-foreground">
-                {lockReason ?? "Managed by GitOps"}
+              <p className="mb-1.5 px-1 text-xs text-muted-foreground">
+                {lockReason ?? GIT_MANAGED_LABEL}
               </p>
             )}
             <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
               {sortedAssigned.map((item) => {
-                const removable = !isLocked && canRemove(item);
+                const removable =
+                  onRemove !== undefined && !isLocked && canRemove?.(item);
                 return (
-                  <span
+                  <Chip
                     key={item.id}
-                    className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-inset px-2 py-0.5 text-xs text-foreground"
+                    onRemove={removable ? () => onRemove(item.id) : undefined}
+                    removeLabel={removeLabel?.(item)}
                   >
-                    <span className="truncate">{item.label}</span>
-                    {removable && (
-                      <button
-                        type="button"
-                        title={removeLabel(item)}
-                        aria-label={removeLabel(item)}
-                        onClick={() => onRemove(item.id)}
-                        className="shrink-0 text-muted-foreground hover:text-foreground"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    )}
-                  </span>
+                    {item.label}
+                  </Chip>
                 );
               })}
             </div>
@@ -202,40 +194,28 @@ export function MembershipChips({
             ) : (
               <>
                 {showSearch && (
-                  <div className="relative mb-1">
-                    <Search
-                      aria-hidden
-                      className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <Input
-                      type="search"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder={`Search ${noun.many}...`}
-                      aria-label={`Search ${noun.many} to add`}
-                      className="h-8 pl-7 text-sm"
-                    />
-                  </div>
+                  <SearchInput
+                    className="mb-1"
+                    value={query}
+                    onValueChange={setQuery}
+                    what={noun.many}
+                    controlSize="sm"
+                  />
                 )}
                 {filteredAvailable.length === 0 ? (
                   <p className="px-1 py-0.5 text-xs text-muted-foreground">
                     No matches.
                   </p>
                 ) : (
-                  <div className="max-h-48 overflow-y-auto">
+                  <div role="listbox" aria-label={addLabel} className="max-h-48 overflow-y-auto">
                     {filteredAvailable.map((item) => (
-                      <button
+                      <ListboxOption
                         key={item.id}
-                        type="button"
-                        onClick={() => onAdd(item.id)}
-                        className="flex w-full items-center gap-1.5 truncate rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"
+                        icon={<Plus className="h-3 w-3" aria-hidden />}
+                        onSelect={() => onAdd?.(item.id)}
                       >
-                        <Plus
-                          className="h-3 w-3 shrink-0 opacity-70"
-                          aria-hidden
-                        />
-                        <span className="truncate">{item.label}</span>
-                      </button>
+                        {item.label}
+                      </ListboxOption>
                     ))}
                   </div>
                 )}

@@ -1,5 +1,5 @@
 # Stage 1: Install Dependencies and Build Frontend
-FROM oven/bun:1-alpine AS builder
+FROM oven/bun:1.5.0-alpine AS builder
 WORKDIR /app
 
 COPY package.json bun.lock bunfig.toml ./
@@ -36,8 +36,8 @@ COPY docs ./docs
 #   - https://github.com/oven-sh/bun/issues/7274 (--omit=optional inconsistent)
 #
 # TODO: Remove "|| true" once Bun properly handles optional dependency failures
-# by exiting 0 when only optional deps fail. Until then, we verify core packages
-# are installed correctly in the next step.
+# by exiting 0 when only optional deps fail. Until then, the next step checks that
+# every required package is there.
 #
 RUN --mount=type=cache,target=/root/.bun/install/cache \
   for i in 1 2 3; do \
@@ -46,10 +46,8 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
   { echo "Attempt $i failed (timeout or error), retrying in 5s..."; sleep 5; }; \
   done || true
 
-# Verify core packages installed correctly (catches real failures vs optional)
-RUN test -d core/backend/node_modules/hono && test -d core/backend/node_modules/drizzle-orm && \
-  echo "✓ Core packages verified" || \
-  (echo "ERROR: Core packages missing! Check bun install output above." && exit 1)
+# `|| true` above also hides a full disk or a lost download: check the result.
+RUN bun scripts/verify-installed-dependencies.ts
 
 # Build frontend
 RUN bun run --filter '@checkstack/frontend' build
@@ -65,7 +63,7 @@ RUN bun run build:public-remotes
 RUN bun run --filter '@checkstack/docs' build
 
 # Stage 2: Prune devDependencies for Production
-FROM oven/bun:1-alpine AS production-deps
+FROM oven/bun:1.5.0-alpine AS production-deps
 WORKDIR /app
 
 COPY package.json bun.lock bunfig.toml ./
@@ -76,6 +74,7 @@ COPY plugins ./plugins
 # the manifest to be present, otherwise `bun install` fails with
 # "Workspace not found 'docs'".
 COPY docs/package.json ./docs/package.json
+COPY scripts/verify-installed-dependencies.ts ./scripts/
 
 RUN --mount=type=cache,target=/root/.bun/install/cache \
   for i in 1 2 3; do \
@@ -84,10 +83,13 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
   { echo "Attempt $i failed (timeout or error), retrying in 5s..."; sleep 5; }; \
   done || true
 
+# `|| true` above also hides a full disk or a lost download: check the result.
+RUN bun scripts/verify-installed-dependencies.ts
+
 # Remove development-only folders
 RUN rm -rf core/scripts core/test-utils-backend core/test-utils-frontend
 
-# Strip vendored test/benchmark artefacts inside production node_modules.
+# Strip vendored test/benchmark artifacts inside production node_modules.
 # Some upstream tarballs (e.g. fast-uri, tedious) ship their own benchmark/
 # folders with a nested package.json. Trivy treats those nested manifests as
 # real packages and reports their CVEs (e.g. "benchmark", "uri-js" inside
@@ -100,7 +102,39 @@ RUN find node_modules -type d \
   -prune -exec rm -rf {} +
 
 # Stage 3: Production Runtime
-FROM oven/bun:1-alpine AS runtime
+# ---- whisper.cpp (MIT), built from the pinned source release -----------------
+# The Alpine `whisper.cpp` package is NOT used: it pulls ~65 packages into the
+# image, among them GPL-licensed codecs (x264, x265, xvidcore, libdvdread/nav/css
+# through ffmpeg). Elastic-2.0 forbids bundling those, so only the CLI is built,
+# CPU only, with no ffmpeg (it reads WAV, which is all a call produces).
+#
+# PORTABLE AND FAST: ggml is built with runtime CPU feature dispatch
+# (GGML_BACKEND_DL + GGML_CPU_ALL_VARIANTS). One CPU backend library is built per
+# instruction-set level (x86: sse4.2 ... avx2 ... avx512 ... amx; arm64: armv8.0
+# ... dotprod ... sve ... i8mm) and whisper-cli loads, at start, the best one
+# the CPU it runs on supports. The image therefore runs on any x86-64 / arm64
+# host (no illegal instruction on an old CPU) and still uses AVX2 / NEON dotprod
+# where they exist, instead of a baseline-only build. The program, libwhisper,
+# libggml and the backend libraries all sit in one directory ($ORIGIN rpath, and
+# ggml looks for backends next to the executable).
+FROM alpine:3.24 AS whisper-build
+ARG WHISPER_CPP_VERSION=v1.9.3
+ADD --checksum=sha256:1650f884effba487025143bd8facd2f9fb40a83b3737a732803c67a8d659d9c0 \
+  https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.3.tar.gz /whisper.tar.gz
+RUN apk add --no-cache build-base cmake linux-headers && \
+  mkdir /src && tar -xzf /whisper.tar.gz -C /src --strip-components=1 && \
+  cd /src && cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+    -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF \
+    -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF \
+    -DWHISPER_BUILD_SERVER=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_FFMPEG=OFF \
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH='$ORIGIN' && \
+  cmake --build build -j"$(nproc)" --target whisper-cli && \
+  mkdir /whisper && \
+  find build -name 'whisper-cli' -type f -exec cp {} /whisper/whisper-cli \; && \
+  find build \( -name 'libwhisper.so*' -o -name 'libggml*.so*' \) \( -type f -o -type l \) -exec cp -P {} /whisper/ \; && \
+  strip /whisper/whisper-cli /whisper/*.so* && ls -la /whisper
+
+FROM oven/bun:1.5.0-alpine AS runtime
 WORKDIR /app
 
 # Runtime packages:
@@ -117,16 +151,32 @@ WORKDIR /app
 # the script-sandbox docs + docker-compose.yml + deploy/k8s):
 #   1. the bundled tuned seccomp profile (permits the unprivileged userns +
 #      bwrap syscalls, still denies the dangerous set) via
-#      `--security-opt seccomp=deploy/seccomp/checkstack-userns.json`; and
+#      `--security-opt seccomp=deploy/seccomp/checkstack-userns.json`;
 #   2. a /proc unmask so bwrap can mount a fresh /proc inside the namespace, via
 #      `--security-opt systempaths=unconfined` (Docker) or `procMount: Unmasked`
-#      (Kubernetes).
+#      (Kubernetes); and
+#   3. on a host with AppArmor, mounts inside the sandbox's own namespace, via
+#      `--security-opt apparmor=unconfined` or `appArmorProfile` (Kubernetes).
 # Fallback if the profile file cannot be mounted: `seccomp=unconfined` +
 # `systempaths=unconfined`. If NEITHER can be relaxed, set the global policy to
 # `degrade`. The tuned profile + unmask combination is VALIDATED in-container
 # against a real syscall trace of the full sandbox flow.
-RUN apk update && apk upgrade --no-cache && \
+# Changes daily in CI (see the workflows' APK_UPGRADE_DATE), so a cached
+# layer never keeps OS packages that have newer security fixes.
+# whisper-cli (whisper.cpp, MIT, built in the whisper-build stage) is the
+# built-in speech-to-text engine of voice calls, a subprocess. Only the program
+# is in the image; speech MODELS are install-on-request library artifacts.
+# LICENSE RULE (Elastic-2.0 product): no GPL-family speech engine may be
+# installed here. espeak-ng (GPL-3.0) is therefore NOT in the image; it is an
+# install-on-request library entry that each pod downloads on the user's
+# explicit request (see scripts/dockerfile-no-gpl-speech.test.ts).
+ARG APK_UPGRADE_DATE=unset
+RUN echo "OS packages upgraded on ${APK_UPGRADE_DATE}" && \
+  apk update && apk upgrade --no-cache && \
   apk add --no-cache tini wget bubblewrap slirp4netns util-linux nftables
+
+COPY --from=whisper-build /whisper /usr/local/lib/whisper
+RUN ln -s /usr/local/lib/whisper/whisper-cli /usr/local/bin/whisper-cli
 
 # Copy from builder/production-deps
 COPY --from=production-deps /app/node_modules ./node_modules
@@ -139,6 +189,9 @@ COPY --from=builder /app/core/frontend/dist ./core/frontend/dist
 # serves it from <plugin.path>/dist under /assets/plugins/<name>/. Add a line
 # here for each new publicRemote plugin (kept in sync with build:public-remotes).
 COPY --from=builder /app/core/announcement-frontend/dist ./core/announcement-frontend/dist
+COPY --from=builder /app/core/healthcheck-frontend/dist ./core/healthcheck-frontend/dist
+COPY --from=builder /app/core/incident-frontend/dist ./core/incident-frontend/dist
+COPY --from=builder /app/core/maintenance-frontend/dist ./core/maintenance-frontend/dist
 # In-app user guide (Astro Starlight build), served at /checkstack/*.
 COPY --from=builder /app/docs/dist ./docs/dist
 COPY package.json bun.lock ./

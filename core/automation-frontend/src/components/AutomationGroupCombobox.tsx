@@ -7,6 +7,8 @@ import {
   PopoverContent,
   comboboxAnchorProps,
   isAnchorInteraction,
+  IconButton,
+  ListboxOption,
 } from "@checkstack/ui";
 
 export interface AutomationGroupComboboxProps {
@@ -69,8 +71,8 @@ export const AutomationGroupCombobox: React.FC<AutomationGroupComboboxProps> = (
     <Popover open={open && showList && !disabled} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
         <div className="relative">
-          <Tag className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
+            leadingIcon={<Tag />}
             ref={inputRef}
             id={id}
             value={value}
@@ -82,22 +84,21 @@ export const AutomationGroupCombobox: React.FC<AutomationGroupComboboxProps> = (
             onFocus={() => setOpen(true)}
             placeholder={placeholder ?? "Ungrouped"}
             autoComplete="off"
-            className="pl-8 pr-8"
+            className="pr-8"
             {...comboboxAnchorProps}
           />
           {value.length > 0 && !disabled && (
-            <button
-              type="button"
-              aria-label="Clear group"
+            <IconButton
+              label="Clear group"
+              icon={<X />}
+              size="xs"
               onClick={() => {
                 onValueChange("");
                 setOpen(false);
                 inputRef.current?.focus();
               }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+              className="absolute right-1.5 top-1/2 -translate-y-1/2"
+            />
           )}
         </div>
       </PopoverAnchor>
@@ -113,18 +114,17 @@ export const AutomationGroupCombobox: React.FC<AutomationGroupComboboxProps> = (
           if (isAnchorInteraction(e.target)) e.preventDefault();
         }}
       >
-        <div className="max-h-60 overflow-y-auto py-1">
+        <div role="listbox" aria-label="Groups" className="max-h-60 overflow-y-auto py-1">
           {filtered.map((group) => (
-            <button
+            <ListboxOption
               key={group}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => handlePick(group)}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+              managedFocus
+              icon={<Tag />}
+              className="rounded-none px-3"
+              onSelect={() => handlePick(group)}
             >
-              <Tag className="h-3 w-3 shrink-0 text-muted-foreground" />
-              <span className="flex-1 truncate">{group}</span>
-            </button>
+              {group}
+            </ListboxOption>
           ))}
         </div>
       </PopoverContent>

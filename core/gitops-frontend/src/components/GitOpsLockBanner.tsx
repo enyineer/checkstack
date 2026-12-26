@@ -1,6 +1,8 @@
 import React from "react";
 import { GitBranch, ExternalLink } from "lucide-react";
 import type { Provenance } from "@checkstack/gitops-common";
+import { Panel, linkClass, cn, touchTargetHeight } from "@checkstack/ui";
+import { provenanceOrigin } from "./provenance-origin.logic";
 
 interface GitOpsLockBannerProps {
   provenance: Provenance;
@@ -8,39 +10,37 @@ interface GitOpsLockBannerProps {
 
 /**
  * Banner displayed on entity detail pages when the entity is managed by GitOps.
- * Informs the user that manual edits are disabled and shows the Git source.
+ * Informs the user that manual edits are disabled and shows its source.
  */
 export const GitOpsLockBanner: React.FC<GitOpsLockBannerProps> = ({
   provenance,
 }) => {
+  const { title, hint, linkText, location } = provenanceOrigin({ provenance });
   return (
-    <div className="flex items-center gap-3 p-3 rounded-lg border border-primary/20 bg-primary/5 text-sm">
+    <Panel className="flex items-center gap-3 text-sm">
       <GitBranch className="w-5 h-5 text-primary shrink-0" />
       <div className="min-w-0 flex-1">
         <span className="font-medium text-foreground">
-          Managed by GitOps
+          {title}
         </span>
-        <span className="text-muted-foreground ml-1">
-          - edits are disabled. Changes must be made in Git.
+        <span className="text-muted-foreground ml-2">
+          {hint}
         </span>
-        {provenance.sourceUrl ? (
+        {location !== undefined && (
+          <div className="mt-0.5 [overflow-wrap:anywhere] text-xs text-muted-foreground">{location}</div>
+        )}
+        {provenance.sourceUrl && (
           <a
             href={provenance.sourceUrl}
             target="_blank"
             rel="noreferrer noopener"
-            className="text-xs text-primary hover:underline mt-0.5 flex items-center gap-1"
+            className={cn(linkClass, touchTargetHeight, "mt-0.5 inline-flex items-center gap-1.5 text-xs font-medium")}
           >
-            <span className="truncate">
-              {provenance.repository}/{provenance.filePath}
-            </span>
-            <ExternalLink className="w-3 h-3 shrink-0" />
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+            {linkText}
           </a>
-        ) : (
-          <div className="text-xs text-muted-foreground mt-0.5 truncate">
-            {provenance.repository}/{provenance.filePath}
-          </div>
         )}
       </div>
-    </div>
+    </Panel>
   );
 };

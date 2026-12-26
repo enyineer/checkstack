@@ -1,8 +1,9 @@
+import { testPluginMetadata, Versioned, secret } from "@checkstack/common";
 /**
  * The "telemetry-pull" capability handler (integration): drives the REAL handler
  * against real `telemetry_sources` rows.
  *
- * Covers the behaviours the design hinges on:
+ * Covers the behaviors the design hinges on:
  * - `buildCapabilityConfig` returns only the ENABLED, satellite-capable pull
  *   instances BOUND to the satellite, strips secret markers out of `config` and
  *   advertises them in `secretFields`, and skips a non-satellite-capable type.
@@ -15,7 +16,14 @@
  *   status for an instance bound to a different satellite.
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  beforeEach,
+} from "bun:test";
 import path from "node:path";
 import { z } from "zod";
 import { eq, inArray } from "drizzle-orm";
@@ -25,7 +33,6 @@ import {
   createMockLogger,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import { configString } from "@checkstack/backend-api";
 import {
   createSecretResolverService,
   type InternalSecretsService,
@@ -37,13 +44,8 @@ import type {
 import * as schema from "../schema";
 import { telemetrySources } from "../schema";
 import { createSourceSecretStore, secretMarker } from "../secrets";
-import {
-  createTelemetrySinkRegistry,
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type RegisteredTelemetrySink,
-  type TelemetrySinkRegistry,
-} from "../extension-points";
+import { createTelemetrySinkRegistry, createTelemetrySourceRegistry, type RegisteredTelemetrySink, type TelemetrySinkRegistry } from "../extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 import { createTelemetryPullCapabilityHandler } from "./pull-capability";
 
 const MIGRATIONS = path.join(import.meta.dir, "..", "..", "drizzle");
@@ -55,13 +57,13 @@ const CREATED = new Date("2026-01-01T00:00:00.000Z");
 /** A satellite-capable pull type with a secret config field. */
 const edgeType = defineTelemetrySourceType({
   id: "edge",
-  displayName: "Edge",
+  label: "Edge",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({
-    url: z.string(),
-    apiToken: configString({ "x-secret": true }).optional(),
-  }),
+  config: new Versioned({ version: 1, schema: z.object({
+    url: z.string().max(500).describe("URL"),
+    apiToken: secret().max(500).optional().describe("Token"),
+  }) }),
   pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
   supportsSatellite: true,
 });
@@ -69,17 +71,17 @@ const edgeType = defineTelemetrySourceType({
 /** A pull type that does NOT support satellite execution (must be skipped). */
 const coreOnlyType = defineTelemetrySourceType({
   id: "coreonly",
-  displayName: "Core only",
+  label: "Core only",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({ url: z.string() }),
+  config: new Versioned({ version: 1, schema: z.object({ url: z.string().max(500).describe("URL") }) }),
   pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
 });
 
 function sourceRegistry() {
   const registry = createTelemetrySourceRegistry();
-  registry.register(edgeType, { pluginId: "p" });
-  registry.register(coreOnlyType, { pluginId: "p" });
+  registry.register(edgeType, testPluginMetadata({ pluginId: "p" }));
+  registry.register(coreOnlyType, testPluginMetadata({ pluginId: "p" }));
   return registry;
 }
 
@@ -94,13 +96,13 @@ function hookedSourceRegistry(hookCalls: HookCalls) {
   registry.register(
     defineTelemetrySourceType({
       id: "edge",
-      displayName: "Edge",
+      label: "Edge",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({
-        url: z.string(),
-        apiToken: configString({ "x-secret": true }).optional(),
-      }),
+      config: new Versioned({ version: 1, schema: z.object({
+        url: z.string().max(500).describe("URL"),
+        apiToken: secret().max(500).optional().describe("Token"),
+      }) }),
       supportsSatellite: true,
       pull: {
         defaultIntervalSeconds: 60,
@@ -114,7 +116,7 @@ function hookedSourceRegistry(hookCalls: HookCalls) {
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   return registry;
 }
@@ -129,6 +131,7 @@ function recordingSinks(): {
   const logsSink: RegisteredTelemetrySink = {
     signal: "logs",
     ownerPluginId: "logstream",
+    streamResourceType: "logstream.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async ({ streamId, records }) => {
@@ -136,7 +139,7 @@ function recordingSinks(): {
       return { accepted: records.length, rejected: 0 };
     },
   };
-  registry.register(logsSink, { pluginId: "logstream" });
+  registry.register(logsSink, testPluginMetadata({ pluginId: "logstream" }));
   return { registry, calls };
 }
 

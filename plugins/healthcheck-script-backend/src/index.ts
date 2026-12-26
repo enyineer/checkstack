@@ -1,8 +1,9 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
-  resolveResolutionRootFromStore,
-  resolveScriptPackagesDir,
-} from "@checkstack/script-packages-backend";
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/healthcheck-backend-api";
+import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
 import { ScriptHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 import { ExecuteCollector } from "./execute-collector";
@@ -16,11 +17,16 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
+        packages: scriptPackageRootRef,
       },
-      init: async ({ healthCheckRegistry, collectorRegistry, logger }) => {
+      init: async ({ logger, packages }) => {
+        const strategies = env.getExtensionPoint(
+          healthCheckStrategyExtensionPoint,
+        );
+        const collectors = env.getExtensionPoint(
+          healthCheckCollectorExtensionPoint,
+        );
         logger.debug("🔌 Registering Script Health Check Strategy...");
         // The GLOBAL sandbox policy is owned by `script-packages` (the single
         // source of truth). On the CORE pod it registers the one process-wide
@@ -34,22 +40,18 @@ export default createBackendPlugin({
         // The one-time startup capability/readiness log is emitted IN PROCESS
         // by `script-packages` itself (the single policy owner), so this plugin
         // no longer makes a `getSandboxPolicy` RPC at init — that self-loop POST
-        // 404'd whenever this plugin initialised before `script-packages`
+        // 404'd whenever this plugin initialized before `script-packages`
         // mounted its router. The runner's enforcement path is unchanged: it
         // resolves the active policy through `script-packages`' provider.
         const strategy = new ScriptHealthCheckStrategy();
-        healthCheckRegistry.register(strategy);
-        collectorRegistry.register(new ExecuteCollector());
-        // The inline TS collector resolves the managed npm-package tree from
-        // the local store - identical on core and satellites (same
-        // `<dataDir>/script-packages/current` convention). No RPC needed, so
-        // it works in the satellite runtime too. Execution safety is
-        // guaranteed by the runner (auto-install disabled); this just points
-        // it at the synced tree when present.
-        collectorRegistry.register(
-          new InlineScriptCollector(
-            defaultInlineScriptExecutor,
-            () => resolveResolutionRootFromStore(resolveScriptPackagesDir()),
+        strategies.register(strategy);
+        collectors.register(new ExecuteCollector());
+        // The inline TS collector imports the npm packages an admin added. The
+        // service answers on core and on a satellite. A check keeps running with
+        // the installed set while a newer one is being put in place.
+        collectors.register(
+          new InlineScriptCollector(defaultInlineScriptExecutor, () =>
+            packages.resolve({ set: "installed" }),
           ),
         );
       },

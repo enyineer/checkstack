@@ -44,7 +44,7 @@ export function detectInsecureDefaults({
   if (masterKey && isSingleRepeatedChar(masterKey)) {
     warnings.push(
       "ENCRYPTION_MASTER_KEY is a trivially weak value (a single repeated character, e.g. the all-zero .env.example key). " +
-        "Every stored secret is encrypted with it. Generate a real key with `openssl rand -hex 32` and rotate via ENCRYPTION_MASTER_KEY_PREVIOUS.",
+        "Every stored secret is encrypted with it. Generate a real key with `openssl rand -hex 32` and keep the old one in ENCRYPTION_MASTER_KEY_PREVIOUS until every secret is encrypted again.",
     );
   }
 

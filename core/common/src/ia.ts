@@ -1,0 +1,335 @@
+import type { LucideIconName } from "./icons";
+import type { Text } from "./text";
+
+/**
+ * Information architecture (IA) of the Checkstack app, as data.
+ *
+ * Every frontend route declares WHERE it sits in the app (`RouteSpec.ia`, see
+ * `./routes.ts`). The sidebar, breadcrumbs, the command palette, backend links
+ * and the `check:ia` CI guard all read this ONE declaration, so the IA cannot
+ * drift between surfaces. Pure data, no React: `*-common` packages and backends
+ * may import it.
+ *
+ * Level-1 nodes are platform constants. A plugin attaches its routes to a node
+ * (or to another route); it can never add a level-1 node of its own.
+ */
+
+/** Every IA node a route may attach to. Level-1 nodes plus the settings sections. */
+export const IaNodes = {
+  home: "home",
+  systems: "systems",
+  monitors: "monitors",
+  problems: "problems",
+  incidents: "incidents",
+  explore: "explore",
+  automations: "automations",
+  settings: "settings",
+  settingsPersonal: "settings.personal",
+  settingsOrganization: "settings.organization",
+  settingsPlatform: "settings.platform",
+} as const;
+
+export type IaNodeId = (typeof IaNodes)[keyof typeof IaNodes];
+
+/** A level-1 entry of the sidebar: its label and the page it opens. */
+export interface IaLevel1Node {
+  id: IaNodeId;
+  label: Text;
+  /** Path of the node's landing page. */
+  landing: string;
+  /** One sentence under the landing page's title: what this area is for. */
+  description?: string;
+}
+
+/**
+ * Level-1 order (sidebar, top to bottom) and the landing route each node opens.
+ * Settings is level-1 too but sits apart at the bottom of the sidebar, so it is
+ * listed separately in {@link IA_SETTINGS}.
+ */
+export const IA_LEVEL1: readonly IaLevel1Node[] = [
+  { id: IaNodes.home, label: "Home", landing: "/" },
+  { id: IaNodes.systems, label: "Systems", landing: "/systems" },
+  {
+    id: IaNodes.monitors,
+    label: "Monitors",
+    landing: "/monitors",
+    description: "Health checks, SLOs and anomalies that watch your systems.",
+  },
+  { id: IaNodes.problems, label: "Problems", landing: "/problems" },
+  { id: IaNodes.incidents, label: "Incidents", landing: "/incidents" },
+  {
+    id: IaNodes.explore,
+    label: "Explore",
+    landing: "/explore",
+    description: "Dashboards, logs, metrics and traces of your systems.",
+  },
+  { id: IaNodes.automations, label: "Automations", landing: "/automations" },
+];
+
+/** The Settings level-1 node (rendered at the bottom of the sidebar). */
+export const IA_SETTINGS: IaLevel1Node = {
+  id: IaNodes.settings,
+  label: "Settings",
+  landing: "/settings",
+  description: "Your preferences, your organization's setup and the platform itself.",
+};
+
+/** A settings section: a group of settings pages with the audience it serves. */
+export interface IaSettingsSection {
+  id: IaNodeId;
+  label: Text;
+  /** Who the section is for, shown next to its heading. */
+  audience: "you" | "managers" | "admins";
+}
+
+/** The three settings sections, in display order. Their parent is `settings`. */
+export const IA_SETTINGS_SECTIONS: readonly IaSettingsSection[] = [
+  { id: IaNodes.settingsPersonal, label: "Personal", audience: "you" },
+  {
+    id: IaNodes.settingsOrganization,
+    label: "Organization",
+    audience: "managers",
+  },
+  { id: IaNodes.settingsPlatform, label: "Platform", audience: "admins" },
+];
+
+/** A searchable sub-feature (tab, section) of a page. */
+export interface IaSection {
+  /** URL segment or `?tab=` value; stable. */
+  id: string;
+  label: Text;
+  keywords?: readonly string[];
+}
+
+/** Fields every non-exempt placement carries. */
+interface IaPlacementCommon {
+  /** Glossary name, sentence case. Used by breadcrumbs, nav and palette. */
+  label: Text;
+  /**
+   * One line on what the page is for, shown on its card on the shell landing
+   * page of its area (Explore, Monitors). Optional.
+   */
+  description?: Text;
+  /** Palette and settings-search synonyms. */
+  keywords?: readonly string[];
+  /** Searchable sub-features (tabs) of this page. */
+  sections?: readonly IaSection[];
+}
+
+/**
+ * Where a route sits in the IA. Exactly one of four shapes:
+ *  - `parent`, listed (the default): the route is a page under an IA node (a
+ *    level-1 node or a settings section) and appears as a child entry in the
+ *    sidebar / settings nav. `icon` is its Lucide icon there.
+ *  - `parent` with `listed: false`: a page under the node that is not an entry
+ *    of its own (a section URL of a listed page). It has no icon: only listed
+ *    entries are drawn.
+ *  - `parentRoute`: the route is a child page of another route (a detail or
+ *    create page). Its breadcrumb runs through that route. Never listed.
+ *  - `exempt`: the route is outside the app IA (public pages, sign-in flows).
+ *
+ * `TParentRoute` is what a route may name as its parent: a resolved
+ * placement (what a `RouteDefinition` carries) names the parent's route id;
+ * the spec you write in `createRoutes` names a local route key or another
+ * route (see {@link IaPlacementSpec}).
+ */
+export type IaPlacement<TParentRoute = string> =
+  | (IaPlacementCommon & {
+      /** A level-1 node or a settings section. */
+      parent: IaNodeId;
+      /** Order among siblings (lower first, default 0). */
+      order?: number;
+      /** Shown as a child entry (sidebar or settings nav). Default true. */
+      listed?: true;
+      /** Lucide icon of the entry (sidebar rail, landing cards). */
+      icon: LucideIconName;
+    })
+  | (IaPlacementCommon & {
+      parent: IaNodeId;
+      order?: number;
+      listed: false;
+      icon?: never;
+    })
+  | (IaPlacementCommon & {
+      /**
+       * The parent page: a local route key (a key of the same `createRoutes`
+       * call, checked by the compiler) or the route itself when it lives in
+       * another call or plugin (`catalogRoutes.routes.systemDetail`).
+       */
+      parentRoute: TParentRoute;
+    })
+  | {
+      exempt: "public" | "auth-flow";
+      /** Why the route is outside the app IA. */
+      reason: string;
+    };
+
+/** A route named by object (its id is what is stored). */
+export interface IaRouteRef {
+  readonly id: string;
+}
+
+/**
+ * The placement you write in a route spec: `parentRoute` is a local key of
+ * the same `createRoutes` call (`TKey`) or a {@link IaRouteRef}.
+ */
+export type IaPlacementSpec<TKey extends string = string> = IaPlacement<
+  TKey | IaRouteRef
+>;
+
+/** The node-parent shape of {@link IaPlacement}. */
+export type IaNodePlacement = Extract<IaPlacement, { parent: IaNodeId }>;
+/** The route-parent shape of {@link IaPlacement}. */
+export type IaRoutePlacement = Extract<IaPlacement, { parentRoute: string }>;
+/** The exempt shape of {@link IaPlacement}. */
+export type IaExemptPlacement = Extract<IaPlacement, { exempt: string }>;
+
+const NODE_IDS: ReadonlySet<string> = new Set(Object.values(IaNodes));
+
+/** True when `value` is a known IA node id. */
+export function isIaNodeId(value: string): value is IaNodeId {
+  return NODE_IDS.has(value);
+}
+
+export function isNodePlacement(
+  ia: IaPlacement | undefined,
+): ia is IaNodePlacement {
+  return ia !== undefined && "parent" in ia;
+}
+
+export function isRoutePlacement(
+  ia: IaPlacement | undefined,
+): ia is IaRoutePlacement {
+  return ia !== undefined && "parentRoute" in ia;
+}
+
+export function isExemptPlacement(
+  ia: IaPlacement | undefined,
+): ia is IaExemptPlacement {
+  return ia !== undefined && "exempt" in ia;
+}
+
+/** Label of a node (level-1, Settings, or a settings section). */
+export function iaNodeLabel(id: IaNodeId): Text {
+  if (id === IA_SETTINGS.id) return IA_SETTINGS.label;
+  const level1 = IA_LEVEL1.find((n) => n.id === id);
+  if (level1) return level1.label;
+  const section = IA_SETTINGS_SECTIONS.find((s) => s.id === id);
+  return section?.label ?? id;
+}
+
+/** Parent node of a node: settings sections sit under `settings`; others are roots. */
+export function iaNodeParent(id: IaNodeId): IaNodeId | undefined {
+  return IA_SETTINGS_SECTIONS.some((s) => s.id === id)
+    ? IaNodes.settings
+    : undefined;
+}
+
+/** Landing path of a node, when it has one (settings sections do not). */
+export function iaNodeLanding(id: IaNodeId): string | undefined {
+  if (id === IA_SETTINGS.id) return IA_SETTINGS.landing;
+  return IA_LEVEL1.find((n) => n.id === id)?.landing;
+}
+
+/**
+ * The flat URL nouns the shell reserves, as DATA (the foundation never names a
+ * plugin).
+ *
+ * A plugin mounts its routes at `/${pluginId}` by default. A plugin bundled with
+ * the host (first-party) may ALSO mount at, or under, one of these nouns
+ * (`createRoutes(..., { mount: "/systems" })`): several bundled plugins can
+ * place pages under one noun (health check pages under `/systems/:systemId/...`)
+ * and the frontend registry rejects two routes on one path. A plugin loaded at
+ * runtime never claims a reserved noun, not even through a plugin id equal to
+ * one (`/systems`, `/settings`): the registry rejects its routes
+ * ({@link isReservedMountPath}), so a reserved noun can never be taken from the
+ * platform by an installed plugin. Which bundled plugin sits under which noun is
+ * pinned by `scripts/fixtures/route-baseline.json` and `check:ia`.
+ */
+export const RESERVED_MOUNT_NOUNS = [
+  "/systems",
+  "/monitors",
+  "/health-checks",
+  "/slos",
+  "/anomalies",
+  "/incidents",
+  "/maintenance",
+  "/status-pages",
+  "/explore",
+  "/dashboards",
+  "/signals",
+  "/automations",
+  "/assistant",
+  "/notifications",
+  "/settings",
+] as const;
+
+/** One of the {@link RESERVED_MOUNT_NOUNS}. */
+export type ReservedMountNoun = (typeof RESERVED_MOUNT_NOUNS)[number];
+
+/**
+ * Where a plugin may mount its routes: its default `/<P>` (or a path under it)
+ * or a reserved noun (or a path under one). A mount at a reserved noun is
+ * accepted by `createRoutes` for any plugin and enforced at registration: only
+ * bundled plugins may keep it (see {@link RESERVED_MOUNT_NOUNS}).
+ */
+export type MountOf<P extends string> =
+  | `/${P}`
+  | `/${P}/${string}`
+  | ReservedMountNoun
+  | `${ReservedMountNoun}/${string}`;
+
+/** First path segment of an absolute path, with its leading slash (`/a/b` -> `/a`). */
+function firstSegment(path: string): string {
+  const [, segment = ""] = path.split("/");
+  return `/${segment}`;
+}
+
+/** Whether `path` is a reserved noun or lies under one. */
+export function isReservedMountPath({ path }: { path: string }): boolean {
+  return (RESERVED_MOUNT_NOUNS as readonly string[]).includes(firstSegment(path));
+}
+
+/**
+ * Why `mount` is malformed or unreachable for `pluginId`, or undefined when it
+ * is fine: it must be absolute without a trailing slash, and start with the
+ * plugin's default `/${pluginId}` or a reserved noun (whether the plugin MAY
+ * keep a reserved noun is decided at registration).
+ */
+export function mountViolation({
+  pluginId,
+  mount,
+}: {
+  pluginId: string;
+  mount: string;
+}): string | undefined {
+  if (!mount.startsWith("/")) {
+    return `mount "${mount}" must be an absolute path starting with "/"`;
+  }
+  if (mount.length > 1 && mount.endsWith("/")) {
+    return `mount "${mount}" must not end with "/"`;
+  }
+  const head = firstSegment(mount);
+  if (head === `/${pluginId}` || isReservedMountPath({ path: mount })) {
+    return undefined;
+  }
+  return `plugin "${pluginId}" may not mount at "${mount}": only its default "/${pluginId}" or a reserved noun (${RESERVED_MOUNT_NOUNS.join(", ")})`;
+}
+
+/** What {@link navAnchor} accepts besides an IA node id: a route or a settings page. */
+export type NavAnchorTarget =
+  | { readonly id: string; readonly sections?: undefined }
+  | { readonly id: string; readonly sections: readonly unknown[] };
+
+/**
+ * The `data-tour` anchor of a sidebar entry, for tour steps
+ * (`anchor: navAnchor(IaNodes.systems)`). Pass an IA node id for the node's
+ * rail entry, a route for a listed child entry, or a settings page descriptor
+ * for its entry in the settings nav. The shell stamps the same strings on the
+ * elements, so a step cannot point at a name that does not exist.
+ */
+export function navAnchor(target: IaNodeId | NavAnchorTarget): string {
+  if (typeof target === "string") return `nav:node:${target}`;
+  if (target.sections !== undefined) return `nav:settings:${target.id}`;
+  return `nav:route:${target.id}`;
+}

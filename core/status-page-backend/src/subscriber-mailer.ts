@@ -1,4 +1,5 @@
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -27,7 +28,7 @@ export interface SubscriberMailer {
  * Real mailer: sends via notification-backend's `sendRawEmail` using the trusted
  * service RPC client (so it bypasses the per-user auth-account resolution).
  * Never throws to the caller - a delivery failure is logged and swallowed so the
- * subscribe/verify flow keeps its constant-time behaviour.
+ * subscribe/verify flow keeps its constant-time behavior.
  */
 export function createNotificationSubscriberMailer({
   rpcClient,
@@ -46,7 +47,7 @@ export function createNotificationSubscriberMailer({
           unsubscribeUrl,
         });
       } catch (error) {
-        logger.warn("[status-page] subscriber email send failed", {
+        logger.warn("subscriber email send failed", {
           subject,
           error: extractErrorMessage(error),
         });

@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
 import { aiAccess, pluginMetadata as aiPluginMetadata } from "@checkstack/ai-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { createAiToolRegistry } from "../tool-registry";
 import type { AiToolRegistry } from "../tool-registry";
 import { createAiToolResolver } from "../resolver";
 import { buildCompositeTools } from "./composite-tools";
 
-const CHAT_READ_RULE = qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse);
+const CHAT_READ_RULE = aiAccess.chatUse.qualifiedId;
 
 /**
  * ai-backend's OWN platform tools, built from the SAME shared `buildCompositeTools`
@@ -21,8 +20,8 @@ const CHAT_READ_RULE = qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse);
 function buildOwnRegistry(): AiToolRegistry {
   const registry = createAiToolRegistry();
   for (const tool of buildCompositeTools()) {
-    const name = tool.name.includes(".") ? tool.name : `ai.${tool.name}`;
-    registry.register({ ...tool, name });
+    const name = tool.id.includes(".") ? tool.id : `ai.${tool.id}`;
+    registry.register({ ...tool, id: name });
   }
   return registry;
 }
@@ -37,7 +36,7 @@ const adminPrincipal: AuthUser = {
 describe("ai-backend's own platform tool set", () => {
   test("docs + probe tools are registered and qualified", () => {
     const registry = buildOwnRegistry();
-    const names = registry.getTools().map((t) => t.name);
+    const names = registry.getTools().map((t) => t.id);
     for (const expected of [
       "ai_listDocs",
       "ai_searchDocs",
@@ -70,7 +69,7 @@ describe("ai-backend's own platform tool set", () => {
 
   test("askOperator is chat-only and the docs tools are core", () => {
     const registry = buildOwnRegistry();
-    const byName = new Map(registry.getTools().map((t) => [t.name, t]));
+    const byName = new Map(registry.getTools().map((t) => [t.id, t]));
     expect(byName.get("ai_askOperator")?.transports).toEqual(["chat"]);
     for (const core of ["ai_listDocs", "ai_searchDocs", "ai_getDoc"]) {
       expect(byName.get(core)?.core).toBe(true);
@@ -82,7 +81,7 @@ describe("ai-backend's own platform tool set", () => {
     const resolver = createAiToolResolver({ registry });
     const names = resolver
       .resolveTools(adminPrincipal, { transport: "mcp" })
-      .map((t) => t.name);
+      .map((t) => t.id);
     expect(names).not.toContain("ai_askOperator");
     expect(names).toContain("ai_searchDocs");
   });

@@ -1,0 +1,40 @@
+import { describe, expect, it } from "bun:test";
+import { auditConfigBounds } from "@checkstack/backend-api";
+import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend-api";
+import { createMockRpcClient, createTestPlugin } from "@checkstack/test-utils-backend";
+import { {{localNamePascal}}WidgetDtoSchema } from "{{commonImport}}";
+import plugin from "./index";
+import { {{localNameCamel}}Widget } from "./widget";
+
+describe("{{pluginBaseName}} status-page widget", () => {
+  it("registers the widget type through the extension point", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    const [contribution] = t.contributionsTo(statusWidgetTypeExtensionPoint);
+    expect(contribution?.args[0]).toBe({{localNameCamel}}Widget);
+  });
+
+  it("keeps every config field described and bounded", () => {
+    expect(auditConfigBounds({ schema: {{localNameCamel}}Widget.config.schema })).toEqual([]);
+  });
+
+  it("resolves only the public-safe DTO fields", async () => {
+    const dto = await {{localNameCamel}}Widget.resolvePublic({
+      config: { headline: "Planned work", message: "Tonight at 22:00" },
+      ctx: {
+        rpcClient: createMockRpcClient(),
+        cache: ({ loader }) => loader(),
+        locale: "en",
+        now: new Date(),
+      },
+    });
+    expect({{localNamePascal}}WidgetDtoSchema.parse(dto)).toEqual({
+      headline: "Planned work",
+      message: "Tonight at 22:00",
+    });
+  });
+
+  it("binds to no resource, so it never needs a catalog read", () => {
+    expect({{localNameCamel}}Widget.boundResources({ headline: "", message: "" })).toEqual([]);
+  });
+});

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  authorizeTargetSystem,
   canReadTargetSystem,
   edgeBelongsToSystem,
   filterEdgesToReadable,
@@ -13,6 +14,8 @@ function makeAuth({
   anonymousRules = [] as string[],
   /** Team-private system ids (hidden from anonymous callers). */
   priv = [] as string[],
+  /** Ids the caller may MANAGE (the read set is `granted` + `pub`). */
+  manageable = [] as string[],
 } = {}) {
   return {
     getAnonymousAccessRules: async () => anonymousRules,
@@ -21,12 +24,16 @@ function makeAuth({
     listAccessibleObjectIds: async ({
       objectIds,
       hasGlobalAccess,
+      action,
     }: {
       objectIds: string[];
       hasGlobalAccess: boolean;
+      action?: string;
     }) =>
-      objectIds.filter(
-        (id) => granted.includes(id) || (hasGlobalAccess && pub.includes(id)),
+      objectIds.filter((id) =>
+        action === "manage"
+          ? manageable.includes(id)
+          : granted.includes(id) || (hasGlobalAccess && pub.includes(id)),
       ),
   };
 }
@@ -167,5 +174,44 @@ describe("canReadTargetSystem (create)", () => {
         targetSystemId: "PRIV",
       }),
     ).toBe(true);
+  });
+});
+
+describe("authorizeTargetSystem (create gates the target on MANAGE)", () => {
+  it("is ok when the caller manages the target", async () => {
+    expect(
+      await authorizeTargetSystem({
+        user: teamUser,
+        auth: makeAuth({ granted: ["B"], manageable: ["B"] }),
+        targetSystemId: "B",
+      }),
+    ).toBe("ok");
+  });
+  it("is forbidden when the target is readable but not manageable", async () => {
+    expect(
+      await authorizeTargetSystem({
+        user: teamUser,
+        auth: makeAuth({ granted: ["B"] }),
+        targetSystemId: "B",
+      }),
+    ).toBe("forbidden");
+  });
+  it("is not-found when the target is not readable (no oracle)", async () => {
+    expect(
+      await authorizeTargetSystem({
+        user: teamUser,
+        auth: makeAuth({ manageable: ["B"] }),
+        targetSystemId: "B",
+      }),
+    ).toBe("not-found");
+  });
+  it("lets a service through", async () => {
+    expect(
+      await authorizeTargetSystem({
+        user: service,
+        auth: makeAuth(),
+        targetSystemId: "B",
+      }),
+    ).toBe("ok");
   });
 });

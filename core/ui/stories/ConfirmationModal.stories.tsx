@@ -12,6 +12,24 @@ const meta: Meta<typeof ConfirmationModal> = {
 export default meta;
 type Story = StoryObj<typeof ConfirmationModal>;
 
+const TEXT = {
+  danger: {
+    title: "Delete Frankfurt?",
+    message: "Its token stops working and its recorded runs are deleted. This cannot be undone.",
+    confirmLabel: "Delete satellite",
+  },
+  warning: {
+    title: "Apply this role change?",
+    message: "2 people lose the right to edit systems.",
+    confirmLabel: "Apply",
+  },
+  info: {
+    title: "Resolve Checkout is slow?",
+    message: "Its 12 followers are told that it is over.",
+    confirmLabel: "Resolve incident",
+  },
+} as const;
+
 const Demo = ({
   variant,
   isLoading = false,
@@ -19,7 +37,7 @@ const Demo = ({
   variant: "danger" | "warning" | "info";
   isLoading?: boolean;
 }) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   return (
     <>
       <Button
@@ -29,14 +47,15 @@ const Demo = ({
         Open {variant} modal
       </Button>
       <ConfirmationModal
-        isOpen={open}
-        onClose={() => setOpen(false)}
+        open={open}
+        onOpenChange={() => setOpen(false)}
         onConfirm={() => setOpen(false)}
-        title="Delete satellite?"
-        message="This will revoke its token and delete recorded health-check history."
-        confirmText="Delete"
-        variant={variant}
-        isLoading={isLoading}
+        title={TEXT[variant].title}
+        description={TEXT[variant].message}
+        confirmLabel={TEXT[variant].confirmLabel}
+        pendingLabel="Deleting..."
+        tone={variant}
+        pending={isLoading}
       />
     </>
   );
@@ -50,4 +69,17 @@ export const Info: Story = { render: () => <Demo variant="info" /> };
 // restoration are inherited; while loading the modal cannot be dismissed.
 export const Loading: Story = {
   render: () => <Demo variant="danger" isLoading />,
+};
+
+/** No message: nothing takes its place. */
+export const WithoutMessage: Story = {
+  render: () => (
+    <ConfirmationModal
+      open
+      onOpenChange={() => {}}
+      onConfirm={() => {}}
+      title="Remove Alex from Payments?"
+      confirmLabel="Remove member"
+    />
+  ),
 };

@@ -32,10 +32,10 @@ describe("computeLineDiff", () => {
     // Segments reconstruct each side's full line...
     expect(join(row.left)).toBe("load < 0.6");
     expect(join(row.right)).toBe("load < threshold");
-    // ...the shared prefix "load < " is NOT emphasised on either side...
+    // ...the shared prefix "load < " is NOT emphasized on either side...
     expect(row.left?.[0]).toEqual({ text: "load < ", emphasis: false });
     expect(row.right?.[0]).toEqual({ text: "load < ", emphasis: false });
-    // ...and the diverging tokens ARE emphasised on each side.
+    // ...and the diverging tokens ARE emphasized on each side.
     expect(row.left?.some((s) => s.emphasis)).toBe(true);
     expect(row.right?.some((s) => s.emphasis)).toBe(true);
   });

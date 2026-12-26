@@ -1,26 +1,22 @@
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
-  createFrontendPlugin,
-  createSlotExtension,
-} from "@checkstack/frontend-api";
-import { InfrastructureTabsSlot } from "@checkstack/infrastructure-common";
-import { pluginMetadata, cacheAccess } from "@checkstack/cache-common";
-import { CacheInfrastructureTab } from "./components/CacheInfrastructureTab";
-import { HardDrive } from "lucide-react";
+  cacheSettingsSection,
+  pluginMetadata,
+} from "@checkstack/cache-common";
 
 export const cachePlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  // No routes — the cache tab lives inside the infrastructure page.
-  extensions: [
-    createSlotExtension(InfrastructureTabsSlot, {
-      id: "cache.infrastructure.tab",
-      component: CacheInfrastructureTab,
-      metadata: {
-        label: "Cache",
-        icon: HardDrive,
-        readAccess: cacheAccess.settings.read,
-        manageAccess: cacheAccess.settings.manage,
-        order: 20,
+  // No routes: the Cache section lives on the queue plugin's Settings >
+  // Queue and cache page, contributed by page id.
+  settings: {
+    sections: [
+      {
+        contribution: cacheSettingsSection,
+        load: () =>
+          import("./components/CacheSettingsSection").then((m) => ({
+            default: m.CacheSettingsSection,
+          })),
       },
-    }),
-  ],
+    ],
+  },
 });

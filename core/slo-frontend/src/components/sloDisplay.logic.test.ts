@@ -1,146 +1,40 @@
 import { describe, expect, test } from "bun:test";
 import {
-  classifyBudgetConsumption,
-  classifyBurnRate,
-  classifySloStatus,
   classifyStreak,
-  consumedBarWidthPercent,
+  dependencyLabel,
+  describeMeasures,
+  downtimeLeftStatus,
   formatDowntimeDuration,
-  presentSloStatus,
-  remainingBudgetPercent,
+  formatDowntimeMinutes,
+  paceTone,
+  sloIdentity,
 } from "./sloDisplay.logic";
 
-describe("classifyBurnRate", () => {
-  test("null/undefined is unknown", () => {
-    expect(classifyBurnRate({ burnRate: null })).toBe("unknown");
-    expect(classifyBurnRate({ burnRate: undefined })).toBe("unknown");
-  });
-
-  test("below 1 is good", () => {
-    expect(classifyBurnRate({ burnRate: 0 })).toBe("good");
-    expect(classifyBurnRate({ burnRate: 0.99 })).toBe("good");
-  });
-
-  test("exactly 1 is on-pace (warn), not good", () => {
-    expect(classifyBurnRate({ burnRate: 1 })).toBe("warn");
-  });
-
-  test("boundary 1.5 stays warn; just above is bad", () => {
-    expect(classifyBurnRate({ burnRate: 1.5 })).toBe("warn");
-    expect(classifyBurnRate({ burnRate: 1.51 })).toBe("bad");
+describe("paceTone", () => {
+  test("fine up to the allowed pace, critical from the SLO's own setting", () => {
+    const tone = (burnRate: number | null) => paceTone({ burnRate, fastBurnMultiplier: 5 });
+    expect(tone(null)).toBe("neutral");
+    expect(tone(0)).toBe("success");
+    expect(tone(1)).toBe("success");
+    // The words say "Within pace" here, so the color must agree.
+    expect(tone(1.04)).toBe("success");
+    expect(tone(1.1)).toBe("warning");
+    expect(tone(5)).toBe("danger");
   });
 });
 
-describe("classifyBudgetConsumption", () => {
-  const thresholds = { warningThreshold: 50, criticalThreshold: 80 };
-
-  test("below warning is ok", () => {
-    expect(
-      classifyBudgetConsumption({ consumedPercent: 49.9, ...thresholds }),
-    ).toBe("ok");
+describe("downtimeLeftStatus", () => {
+  const status = (kind: "up" | "degraded" | "down" | "nodata", remainingPercent: number | null) =>
+    downtimeLeftStatus({ kind, remainingPercent, warningPercent: 50, criticalPercent: 80 });
+  test("follows the SLO's own thresholds", () => {
+    expect(status("up", 51)).toBe("up");
+    expect(status("up", 50)).toBe("degraded");
+    expect(status("degraded", 20)).toBe("down");
   });
-
-  test("at the warning threshold flips to warning", () => {
-    expect(
-      classifyBudgetConsumption({ consumedPercent: 50, ...thresholds }),
-    ).toBe("warning");
-  });
-
-  test("at the critical threshold flips to critical", () => {
-    expect(
-      classifyBudgetConsumption({ consumedPercent: 80, ...thresholds }),
-    ).toBe("critical");
-  });
-
-  test("critical wins when thresholds overlap", () => {
-    expect(
-      classifyBudgetConsumption({
-        consumedPercent: 60,
-        warningThreshold: 60,
-        criticalThreshold: 60,
-      }),
-    ).toBe("critical");
-  });
-});
-
-describe("classifySloStatus", () => {
-  const healthy = {
-    isBreaching: false,
-    hasOpenDowntime: false,
-    errorBudgetRemainingPercent: 100,
-  };
-
-  test("breaching wins over every other signal", () => {
-    expect(
-      classifySloStatus({
-        isBreaching: true,
-        hasOpenDowntime: true,
-        errorBudgetRemainingPercent: 0,
-      }),
-    ).toBe("breaching");
-  });
-
-  test("open downtime is degraded when not breaching", () => {
-    expect(
-      classifySloStatus({ ...healthy, hasOpenDowntime: true }),
-    ).toBe("degraded");
-  });
-
-  test("budget at/under 20% remaining is at-risk", () => {
-    expect(
-      classifySloStatus({ ...healthy, errorBudgetRemainingPercent: 20 }),
-    ).toBe("at-risk");
-    expect(
-      classifySloStatus({ ...healthy, errorBudgetRemainingPercent: 19.9 }),
-    ).toBe("at-risk");
-  });
-
-  test("budget above 20% remaining is healthy", () => {
-    expect(
-      classifySloStatus({ ...healthy, errorBudgetRemainingPercent: 20.1 }),
-    ).toBe("healthy");
-    expect(classifySloStatus(healthy)).toBe("healthy");
-  });
-});
-
-describe("presentSloStatus", () => {
-  test("maps each tier to its label + status-triad tone", () => {
-    expect(presentSloStatus({ tier: "breaching" })).toEqual({
-      label: "Breaching",
-      tone: "down",
-    });
-    expect(presentSloStatus({ tier: "degraded" })).toEqual({
-      label: "Degraded",
-      tone: "warn",
-    });
-    expect(presentSloStatus({ tier: "at-risk" })).toEqual({
-      label: "At risk",
-      tone: "warn",
-    });
-    expect(presentSloStatus({ tier: "healthy" })).toEqual({
-      label: "Healthy",
-      tone: "ok",
-    });
-  });
-});
-
-describe("remainingBudgetPercent", () => {
-  test("complement of consumed", () => {
-    expect(remainingBudgetPercent({ consumedPercent: 30 })).toBe(70);
-  });
-
-  test("clamps over-consumption to zero", () => {
-    expect(remainingBudgetPercent({ consumedPercent: 130 })).toBe(0);
-  });
-});
-
-describe("consumedBarWidthPercent", () => {
-  test("passes through in-range values", () => {
-    expect(consumedBarWidthPercent({ consumedPercent: 42 })).toBe(42);
-  });
-
-  test("caps the width at 100", () => {
-    expect(consumedBarWidthPercent({ consumedPercent: 250 })).toBe(100);
+  test("is never better than the SLO itself", () => {
+    expect(status("down", 90)).toBe("down");
+    expect(status("degraded", 90)).toBe("degraded");
+    expect(status("nodata", null)).toBe("nodata");
   });
 });
 
@@ -168,14 +62,47 @@ describe("formatDowntimeDuration", () => {
     expect(formatDowntimeDuration({ durationSeconds: 0 })).toBeUndefined();
   });
 
-  test("under an hour renders rounded minutes", () => {
-    expect(formatDowntimeDuration({ durationSeconds: 90 })).toBe("2 min");
+  test("under an hour renders whole minutes in the shared compact style", () => {
+    expect(formatDowntimeDuration({ durationSeconds: 30 })).toBe("<1 min");
+    expect(formatDowntimeDuration({ durationSeconds: 90 })).toBe("1 min");
     expect(formatDowntimeDuration({ durationSeconds: 59 * 60 })).toBe("59 min");
   });
 
   test("an hour or more renders h/m", () => {
-    expect(formatDowntimeDuration({ durationSeconds: 60 * 60 })).toBe("1h 0m");
-    expect(formatDowntimeDuration({ durationSeconds: 90 * 60 })).toBe("1h 30m");
-    expect(formatDowntimeDuration({ durationSeconds: 125 * 60 })).toBe("2h 5m");
+    expect(formatDowntimeDuration({ durationSeconds: 60 * 60 })).toBe("1 h");
+    expect(formatDowntimeDuration({ durationSeconds: 90 * 60 })).toBe("1 h 30 min");
+    expect(formatDowntimeDuration({ durationSeconds: 125 * 60 })).toBe("2 h 5 min");
+  });
+});
+
+describe("SLO identity", () => {
+  test("names the measured check or the overall availability", () => {
+    expect(describeMeasures({ healthCheckConfigurationId: null, checkName: undefined })).toBe("Overall availability");
+    expect(describeMeasures({ healthCheckConfigurationId: "x", checkName: "Orders MySQL" })).toBe("Orders MySQL");
+    expect(describeMeasures({ healthCheckConfigurationId: "x", checkName: undefined })).toBe("One health check");
+  });
+  test("builds a readable identity without ids", () => {
+    expect(
+      sloIdentity({ systemName: "checkout-api", measures: "Orders MySQL", target: 99.9, windowDays: 30 }),
+    ).toBe("checkout-api: Orders MySQL, 99.9% over 30 days");
+    expect(
+      sloIdentity({ systemName: "checkout-api", measures: "Overall availability", target: 99.9, windowDays: 30 }),
+    ).toBe("checkout-api, 99.9% over 30 days");
+  });
+});
+
+describe("downtime wording", () => {
+  test("minutes are never negative", () => {
+    expect(formatDowntimeMinutes({ minutes: -71.8 })).toBe("0 min");
+    expect(formatDowntimeMinutes({ minutes: 43.2 })).toBe("43 min");
+  });
+  test("a dependency has its name, and without one a plain phrase instead of its id", () => {
+    const systemNames = new Map([["db", "Orders DB"]]);
+    expect(dependencyLabel({ systemId: "db", systemNames })).toBe("Orders DB");
+    for (const systemId of ["7e1c0c2a", null]) {
+      expect(dependencyLabel({ systemId, systemNames })).toBe(
+        "A dependency that was deleted or that you cannot see",
+      );
+    }
   });
 });

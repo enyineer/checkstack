@@ -1,0 +1,26 @@
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend-api";
+import { pluginMetadata } from "./plugin-metadata";
+import { create{{localNamePascal}}Strategy } from "./strategy";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Contribute the channel; the host stores it as `{{pluginBaseName}}.{{localName}}`.
+        env
+          .getExtensionPoint(notificationStrategyExtensionPoint)
+          .register(create{{localNamePascal}}Strategy());
+      },
+    });
+  },
+});
+
+export { pluginMetadata } from "./plugin-metadata";
+export {
+  create{{localNamePascal}}Strategy,
+  {{localNameCamel}}ConfigSchema,
+  type {{localNamePascal}}Config,
+} from "./strategy";

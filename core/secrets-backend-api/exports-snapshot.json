@@ -1,0 +1,22 @@
+{
+  "package": "@checkstack/secrets-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "SecretBackend": "interface",
+      "SecretBackendCapabilities": "type",
+      "SecretBackendConnection": "interface",
+      "SecretBackendExtensionPoint": "interface",
+      "SecretMetadataPage": "interface",
+      "SecretReferenceCandidate": "type",
+      "SecretReferenceContributor": "interface",
+      "SecretReferenceExtensionPoint": "interface",
+      "SecretValue": "interface",
+      "collectSecretReferenceCandidates": "function",
+      "findSecretReferencePaths": "function",
+      "secretBackendExtensionPoint": "const",
+      "secretReferenceExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

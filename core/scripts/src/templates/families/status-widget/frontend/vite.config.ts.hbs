@@ -1,0 +1,10 @@
+import { defineFederationRemote } from "@checkstack/frontend-api/federation";
+
+// Used by `bun run build` / `bun run pack` to build this plugin as a Module
+// Federation REMOTE. A public status page loads it to draw this plugin's block,
+// also on a custom domain, where nothing else of the app is loaded. So it
+// exposes only the renderer and shares only what a renderer needs.
+export default defineFederationRemote({
+  entry: "./src/public-plugin.tsx",
+  sharedSet: "lean",
+});

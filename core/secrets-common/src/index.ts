@@ -1,5 +1,21 @@
 export { pluginMetadata } from "./plugin-metadata";
-export { secretsAccess, secretsAccessRules } from "./access";
+export * from "./access";
+export { secretsCapabilities } from "./capabilities";
+export {
+  MAX_ROTATE_EVERY_DAYS,
+  rotateEveryDaysSchema,
+  secretRotationStatusSchema,
+  computeSecretRotation,
+  type SecretRotationStatus,
+} from "./rotation";
+export {
+  secretReferenceSchema,
+  secretUsageSchema,
+  countSecretReferences,
+  type SecretReference,
+  type SecretUsage,
+} from "./usage";
+export { secretsSettingsPage } from "./settings";
 export { secretsRoutes } from "./routes";
 export {
   SECRET_NAME_REGEX,
@@ -19,21 +35,23 @@ export {
   secretEnvMappingSchema,
   secretEnvValueSchema,
   normalizeSecretEnvValue,
-  toSecretTemplate,
-  type SecretEnvMapping,
 } from "./env-mapping";
-export { secretMetadataSchema, type SecretMetadata } from "./metadata";
 export {
-  vaultAuthMethodSchema,
-  vaultConfigMetaSchema,
+  secretMetadataSchema,
+  secretListItemSchema,
+  type SecretMetadata,
+  type SecretListItem,
+} from "./metadata";
+export {
+  secretsBackendRegistry,
+  secretsBackendInfoSchema,
+  secretsBackendConfigValuesSchema,
   backendConfigDtoSchema,
   setBackendConfigInputSchema,
-  testBackendResultSchema,
-  type VaultAuthMethod,
-  type VaultConfigMeta,
+  testBackendInputSchema,
+  type SecretsBackendInfo,
+  type SecretsBackendConfigValues,
   type BackendConfigDto,
-  type SetBackendConfigInput,
-  type TestBackendResult,
 } from "./backend-config";
 export {
   maskSecrets,
@@ -50,27 +68,25 @@ export {
   secretTestPlaceholder,
 } from "./test-secret-env";
 export {
-  INTERNAL_SECRET_PREFIX,
   internalSecretName,
   isInternalSecretName,
 } from "./internal-secrets";
 export {
-  SECRETS_CHANGED_HOOK_ID,
+  secretsChangedHook,
   secretsChangedPayloadSchema,
-  type SecretsChangedPayload,
+  SECRET_CHANGE_KINDS,
+  type SecretChangeKind,
 } from "./hooks";
 export {
   secretsContract,
   SecretsApi,
-  type SecretsContract,
 } from "./rpc-contract";
 export {
   SECRET_USE_ACCESS_RULE_ID,
   collectSecretReferenceNames,
-  findAddedSecretReferences,
   holdsSecretUseRule,
   authorizeSecretReferences,
-  formatSecretReferenceDenial,
   type SecretReferencePrincipal,
   type SecretReferenceAuthorization,
 } from "./secret-reference-authz";
+export { secretUseHint } from "./secret-use-denial";

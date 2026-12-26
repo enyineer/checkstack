@@ -1,4 +1,4 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { TraceWaterfall } from "./TraceWaterfall";
@@ -49,13 +49,13 @@ afterEach(() => {
 });
 
 // happy-dom has no layout engine, so the row virtualizer mounts no rows; the
-// tree/flatten/collapse/click behaviour is covered exhaustively in
+// tree/flatten/collapse/click behavior is covered exhaustively in
 // `TraceWaterfall.logic.test.ts`. Here we only assert the non-virtualized
 // chrome (span-count summary, collapse toggle, empty state) renders.
 describe("TraceWaterfall", () => {
   it("renders the toolbar span count and duration summary", () => {
     const { getByText } = render(<TraceWaterfall spans={spans} />);
-    expect(getByText(/2 spans/)).not.toBeNull();
+    expect(getByText(/2 steps/)).not.toBeNull();
   });
 
   it("offers a collapse-all toggle when there are parent spans", () => {
@@ -65,6 +65,29 @@ describe("TraceWaterfall", () => {
 
   it("renders an explicit empty state with no spans", () => {
     const { getByText } = render(<TraceWaterfall spans={[]} />);
-    expect(getByText(/no spans/i)).not.toBeNull();
+    expect(getByText(/no steps/i)).not.toBeNull();
+  });
+
+  it("marks a failed step with a glyph and its name, not only with red", () => {
+    const sizes = (["offsetHeight", "offsetWidth"] as const).map((key) => {
+      const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
+      // The virtualizer reads these; without a height it mounts no rows.
+      Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => 400 });
+      return { key, original };
+    });
+    try {
+      const { getAllByLabelText, container } = render(
+        <TraceWaterfall
+          spans={spans.map((span, i) => ({ ...span, statusCode: i === 0 ? "error" : "ok" }))}
+        />,
+      );
+      expect(container.textContent).toContain(spans[1]?.name ?? "");
+      expect(getAllByLabelText("Failed")).toHaveLength(1);
+    } finally {
+      for (const { key, original } of sizes) {
+        if (original) Object.defineProperty(HTMLElement.prototype, key, original);
+        else Reflect.deleteProperty(HTMLElement.prototype, key);
+      }
+    }
   });
 });

@@ -6,67 +6,74 @@
  * Actions wrap `DependencyService.createDependency` / `deleteDependency`
  * so operators can build / remove edges from automation flows.
  *
- * The plan also mentions a `dependency.impact_propagated` trigger.
- * That event isn't emitted today — propagation runs synchronously
- * inside `evaluateAndNotifyDownstream`. Adding a hook there is a
- * separate change because it requires deciding what payload to pass
- * (which downstream systems were re-evaluated, what their new status
- * is, whether to deduplicate). Tracked as a follow-up in the plan;
- * not included in this chunk.
+ * The `dependency.impact_propagated` trigger (its trigger id stays persisted
+ * as-is) is sourced from `dependencyHooks.impactPropagated` (hook id
+ * `dependency.impact.propagated`), declared in `@checkstack/dependency-common`.
  *
  * Mutation actions emit their hook themselves (via the `emitHook`
  * factory dep) so downstream automations / caches react the same way
  * they do when the mutation comes in via RPC.
  */
+import { defineArtifactType } from "@checkstack/automation-backend-api";
+import { entityRef } from "@checkstack/automation-common";
 import { z } from "zod";
-import { configString, Versioned, type Hook } from "@checkstack/backend-api";
-import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
-import type {
-  ActionDefinition,
-  TriggerDefinition,
-} from "@checkstack/automation-backend";
-import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import { type EmitHookFn } from "@checkstack/backend-api";
 import {
-  DEPENDENCY_OPTIONS_RESOLVER,
+  catalogResourceTypes,
+  CatalogApi,
+} from "@checkstack/catalog-common";
+import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
+import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger } from "@checkstack/automation-backend-api";
+import {
+  extractErrorMessage,
+  configBoolean,
+  configString,
+  Versioned,
+  withConfigMeta,
+  APP_DOC_SLUGS,
+  docsPath,
+} from "@checkstack/common";
+import {
+  dependencyResourceTypes,
   DerivedStateSchema,
+  IMPACT_TYPE_LABELS,
   ImpactTypeSchema,
+  dependencyHooks,
 } from "@checkstack/dependency-common";
 
-import type { EntityHandle } from "@checkstack/automation-backend";
-import { dependencyHooks } from "./hooks";
 import type { DependencyService } from "./services/dependency-service";
+import type { DependencyLifecycle } from "./services/dependency-lifecycle";
 import {
-  removeDependencyEdge,
-  toDependencyEdgeState,
-  writeDependencyEdge,
-  type DependencyEdgeState,
+  dependencyChangeToPayload,
+  dependencyEdgeEntity,
 } from "./dependency-entity";
 
 // ─── Payload schemas — match the hook payloads exactly ─────────────────
 
 const dependencyCreatedPayloadSchema = z.object({
   dependencyId: z.string(),
-  sourceSystemId: z.string(),
-  targetSystemId: z.string(),
+  sourceSystemId: entityRef("catalog.system"),
+  targetSystemId: entityRef("catalog.system"),
   impactType: ImpactTypeSchema,
 });
 
 const dependencyUpdatedPayloadSchema = z.object({
   dependencyId: z.string(),
-  sourceSystemId: z.string(),
-  targetSystemId: z.string(),
+  sourceSystemId: entityRef("catalog.system"),
+  targetSystemId: entityRef("catalog.system"),
   impactType: ImpactTypeSchema,
 });
 
 const dependencyDeletedPayloadSchema = z.object({
   dependencyId: z.string(),
-  sourceSystemId: z.string(),
-  targetSystemId: z.string(),
+  sourceSystemId: entityRef("catalog.system"),
+  targetSystemId: entityRef("catalog.system"),
 });
 
 const dependencyImpactPropagatedPayloadSchema = z.object({
-  sourceSystemId: z.string(),
+  sourceSystemId: entityRef("catalog.system").describe(
+    "The upstream system whose health change propagated. The run is about this system.",
+  ),
   affectedSystems: z.array(
     z.object({
       systemId: z.string(),
@@ -79,105 +86,134 @@ const dependencyImpactPropagatedPayloadSchema = z.object({
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 
-// These three triggers are ENTITY-DRIVEN (§10.5): the `dependency-edge`
-// entity's change deriver fires `dependency.created/.updated/.deleted` via
-// Stage-1 routing, so they no longer subscribe to a hook. A no-op `setup`
-// keeps them in the editor's trigger catalog without re-introducing a hook.
-export const dependencyCreatedTrigger: TriggerDefinition<
-  z.infer<typeof dependencyCreatedPayloadSchema>
-> = {
+// These three triggers are ENTITY-DRIVEN: declared on the `dependency-edge`
+// entity (see `dependency-entity.ts`) and fired by its changes
+// (`dependency.created/.updated/.deleted`).
+export const dependencyCreatedTrigger = defineEntityTrigger({
+  entity: dependencyEdgeEntity,
   id: "created",
-  displayName: "Dependency Created",
-  description: "Fires when a new dependency edge is added between two systems",
+  label: "Dependency created",
+  description: "Starts when somebody adds a dependency between two systems",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyCreatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof dependencyCreatedPayloadSchema>
-  >(),
-  contextKey: (p) => p.dependencyId,
-};
+  toPayload: dependencyChangeToPayload,
+  contextKey: ({ payload: p }) => p.dependencyId,
+  when: (changed) => changed.prev === null && changed.next !== null,
+});
 
-export const dependencyUpdatedTrigger: TriggerDefinition<
-  z.infer<typeof dependencyUpdatedPayloadSchema>
-> = {
+export const dependencyUpdatedTrigger = defineEntityTrigger({
+  entity: dependencyEdgeEntity,
   id: "updated",
-  displayName: "Dependency Updated",
+  label: "Dependency updated",
   description:
-    "Fires when an existing dependency's reactive state changes (impact type, source, target, or transitivity). A label-only edit does not fire this trigger.",
+    "Starts when a dependency changes: how bad it is, which systems it connects, or whether it passes on. A new label alone does not start it.",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyUpdatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof dependencyUpdatedPayloadSchema>
-  >(),
-  contextKey: (p) => p.dependencyId,
-};
+  toPayload: dependencyChangeToPayload,
+  contextKey: ({ payload: p }) => p.dependencyId,
+  when: (changed) => changed.prev !== null && changed.next !== null,
+});
 
-export const dependencyDeletedTrigger: TriggerDefinition<
-  z.infer<typeof dependencyDeletedPayloadSchema>
-> = {
+export const dependencyDeletedTrigger = defineEntityTrigger({
+  entity: dependencyEdgeEntity,
   id: "deleted",
-  displayName: "Dependency Deleted",
-  description: "Fires when a dependency edge is removed",
+  label: "Dependency deleted",
+  description: "Starts when somebody deletes a dependency",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyDeletedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof dependencyDeletedPayloadSchema>
-  >(),
-  contextKey: (p) => p.dependencyId,
-};
+  toPayload: dependencyChangeToPayload,
+  contextKey: ({ payload: p }) => p.dependencyId,
+  when: (changed) => changed.next === null,
+});
 
-export const dependencyImpactPropagatedTrigger: TriggerDefinition<
-  z.infer<typeof dependencyImpactPropagatedPayloadSchema>
-> = {
+export const dependencyImpactPropagatedTrigger = defineTrigger({
   id: "impact_propagated",
-  displayName: "Dependency Impact Propagated",
+  label: "Dependency impact propagated",
   description:
     "Fires once per upstream health change with the list of downstream systems whose derived state actually moved",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyImpactPropagatedPayloadSchema,
   hook: dependencyHooks.impactPropagated,
-  contextKey: (p) => p.sourceSystemId,
-};
+  contextKey: ({ payload: p }) => p.sourceSystemId,
+});
 
-export const dependencyTriggers: TriggerDefinition<unknown>[] = [
-  dependencyCreatedTrigger as TriggerDefinition<unknown>,
-  dependencyUpdatedTrigger as TriggerDefinition<unknown>,
-  dependencyDeletedTrigger as TriggerDefinition<unknown>,
-  dependencyImpactPropagatedTrigger as TriggerDefinition<unknown>,
+/** The triggers the `dependency-edge` entity fires, in declaration order. */
+export const dependencyEntityTriggers = [
+  dependencyCreatedTrigger,
+  dependencyUpdatedTrigger,
+  dependencyDeletedTrigger,
+];
+
+/** The hook-backed dependency triggers (registered directly, not entity-driven). */
+export const dependencyTriggers: DefinedTrigger[] = [
+  dependencyImpactPropagatedTrigger,
 ];
 
 // ─── Action configs ────────────────────────────────────────────────────
 
-const impactTypeSchema = ImpactTypeSchema.describe(
-  "How the target is affected when the source is affected — `critical` propagates the upstream's status (degraded → degraded, down → down), `degraded` always pulls the downstream to degraded, `informational` warns only.",
+const impactTypeSchema = withConfigMeta(
+  {
+    schema: ImpactTypeSchema.describe(
+    "How the target is affected when the source is affected — `critical` propagates the upstream's status (degraded → degraded, down → down), `degraded` always pulls the downstream to degraded, `informational` warns only.",
+  ),
+    meta: {
+      "x-enum-labels": IMPACT_TYPE_LABELS,
+      "x-help": {
+        summary: "How much a problem upstream changes the target's shown status.",
+        details:
+          "Pick critical only for a hard dependency the target cannot work without. informational is a safe start: it adds a warning without changing any status.",
+        example: "degraded",
+      },
+    },
+  },
 );
 
 const dependencyCreateConfigSchema = z.object({
   sourceSystemId: configString({
-    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: catalogResourceTypes.system, action: "read" },
+    "x-help": {
+      summary: "The system that is depended on (upstream), for example a database.",
+      details:
+        "Pick a system or use a template such as {{ trigger.payload.systemId }}. Swapping source and target reverses which way problems spread.",
+    },
   })
     .min(1)
+    .max(200)
     .describe("The upstream system the target depends on")
     .meta({ title: "Source system" }),
   targetSystemId: configString({
-    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: catalogResourceTypes.system, action: "read" },
+    "x-help": {
+      summary: "The system that relies on the source (downstream), for example the app using that database.",
+      details:
+        "A pair that already has a dependency, or one that would form a loop, is rejected. Turn on continue on error if the automation can run twice for the same pair.",
+    },
   })
     .min(1)
+    .max(200)
     .describe("The downstream system that depends on the source")
     .meta({ title: "Target system" }),
   impactType: impactTypeSchema,
-  transitive: z
-    .boolean()
+  transitive: configBoolean({
+    "x-help": {
+      summary: "Also pass on problems from systems further up the chain.",
+      details:
+        "With it on, if the source's own upstream fails, the target is affected too. Leave it off when only a direct outage matters.",
+      docsPath: docsPath({ slug: APP_DOC_SLUGS.systemsAndGroups }),
+    },
+  })
     .optional()
     .default(false)
     .describe("Also propagate impact through the source's own dependencies"),
-  label: z.string().optional().describe("Optional label shown on the dependency map"),
+  label: z
+    .string()
+    .max(200)
+    .optional()
+    .describe("Label shown on the dependency map"),
 });
 
 export type DependencyCreateConfig = z.infer<
@@ -186,95 +222,144 @@ export type DependencyCreateConfig = z.infer<
 
 const dependencyRemoveConfigSchema = z.object({
   dependencyId: configString({
-    "x-options-resolver": DEPENDENCY_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: dependencyResourceTypes.dependency, action: "read" },
+    "x-help": {
+      summary: "The dependency to delete.",
+      details:
+        "Pick one, or use a template to remove the dependency an earlier step created or the event is about.",
+      example: "{{ artifacts.link.edge.dependencyId }}",
+    },
   })
     .min(1)
+    .max(200)
     .describe("The dependency to remove")
     .meta({ title: "Dependency" }),
 });
-
-export type DependencyRemoveConfig = z.infer<
-  typeof dependencyRemoveConfigSchema
->;
 
 // ─── Artifact type ─────────────────────────────────────────────────────
 
 const dependencyArtifactSchema = z.object({
   dependencyId: z.string(),
-  sourceSystemId: z.string(),
-  targetSystemId: z.string(),
+  sourceSystemId: entityRef("catalog.system"),
+  targetSystemId: entityRef("catalog.system"),
   impactType: ImpactTypeSchema,
 });
 
-export type DependencyArtifact = z.infer<typeof dependencyArtifactSchema>;
-
-export const dependencyArtifactType = {
+export const dependencyArtifactType = defineArtifactType({
   id: "edge",
-  displayName: "Dependency Edge",
-  description: "Source → target edge produced or removed by an automation",
+  label: "Dependency edge",
+  description: "A dependency that a step added or deleted",
   schema: dependencyArtifactSchema,
-} as const;
+});
 
 // ─── Actions ───────────────────────────────────────────────────────────
 
 export interface DependencyActionDeps {
-  service: DependencyService;
-  emitHook: <T>(hook: Hook<T>, payload: T) => Promise<void>;
-  /** Resolver for the reactive `dependency-edge` entity (§10.5). */
-  getDependencyEntity?: () => EntityHandle<DependencyEdgeState> | undefined;
+  /** Reads for the dry runs (existence, duplicate and cycle checks). */
+  service: Pick<
+    DependencyService,
+    "getDependencies" | "detectCycle" | "getDependencyById"
+  >;
+  emitHook: EmitHookFn;
+  /**
+   * The SAME write path the RPC router and GitOps use, so an automation's
+   * edge change fires the same triggers, signals and grant release.
+   */
+  lifecycle: Pick<DependencyLifecycle, "createDependency" | "deleteDependency">;
+}
+
+/**
+ * The exact input handed to `service.createDependency`. Shared by `execute`
+ * and `dryRun` so the dry-run payload cannot drift from the real write.
+ */
+export function planDependencyCreate({
+  config,
+}: {
+  config: DependencyCreateConfig;
+}) {
+  return {
+    sourceSystemId: config.sourceSystemId,
+    targetSystemId: config.targetSystemId,
+    impactType: config.impactType,
+    transitive: config.transitive,
+    label: config.label,
+    healthCheckRules: [],
+  };
 }
 
 export function createDependencyActions(
   deps: DependencyActionDeps,
-): ActionDefinition<unknown, unknown>[] {
-  const createAction: ActionDefinition<
-    DependencyCreateConfig,
-    DependencyArtifact
-  > = {
+): DefinedAction[] {
+  const createAction = defineAction({
     id: "create",
-    displayName: "Create Dependency",
-    description: "Add a dependency edge between two systems",
+    label: "Create dependency",
+    description: "Adds a dependency between two systems",
     category: "Dependencies",
     icon: "Network",
     config: new Versioned({
       version: 1,
       schema: dependencyCreateConfigSchema,
     }),
-    produces: "edge",
+    produces: dependencyArtifactType,
+    // Validates both systems (read through the run's service account), the
+    // duplicate edge and the cycle check, then reports the edge it would add.
+    // Writes nothing.
+    dryRun: async ({ config, rpcClient }) => {
+      const request = planDependencyCreate({ config });
+      const problems: string[] = [];
+      const catalog = rpcClient.forPlugin(CatalogApi);
+      for (const [role, systemId] of [
+        ["Source", config.sourceSystemId],
+        ["Target", config.targetSystemId],
+      ] as const) {
+        const system = await catalog
+          .getSystem({ systemId })
+          .catch(() => null);
+        if (!system) {
+          problems.push(
+            `${role} system ${systemId} was not found or the service account may not read it.`,
+          );
+        }
+      }
+      if (problems.length === 0) {
+        const upstream = await deps.service.getDependencies({
+          systemId: config.sourceSystemId,
+          direction: "upstream",
+        });
+        if (upstream.some((d) => d.targetSystemId === config.targetSystemId)) {
+          problems.push(
+            `Dependency already exists between ${config.sourceSystemId} and ${config.targetSystemId}.`,
+          );
+        } else {
+          const cycle = await deps.service.detectCycle({
+            sourceSystemId: config.sourceSystemId,
+            targetSystemId: config.targetSystemId,
+          });
+          if (cycle) {
+            problems.push(
+              `Cannot create dependency: would form a circular chain: ${cycle.join(" → ")}.`,
+            );
+          }
+        }
+      }
+      if (problems.length > 0) return dryRunProblems({ problems });
+      return dryRunPlan({
+        summary: `Would add a ${config.impactType} dependency: ${config.targetSystemId} depends on ${config.sourceSystemId}.`,
+        payload: request,
+      });
+    },
     execute: async ({ config, logger }) => {
       try {
-        // Drive the create through the reactive `dependency-edge` entity
-        // (§10.5): the REAL create (with cycle/duplicate validation that may
-        // throw) runs INSIDE `apply`, so `prev` is snapshotted (absent →
-        // null) BEFORE the insert and the deriver fires `dependency.created`.
-        // The id is generated up front so the create's `prev` snapshot reads
-        // the not-yet-existing row as absent.
-        const dependencyId = crypto.randomUUID();
-        let created!: Awaited<
-          ReturnType<typeof deps.service.createDependency>
-        >;
-        await writeDependencyEdge({
-          handle: deps.getDependencyEntity?.(),
-          dependencyId,
-          apply: async () => {
-            created = await deps.service.createDependency(
-              {
-                sourceSystemId: config.sourceSystemId,
-                targetSystemId: config.targetSystemId,
-                impactType: config.impactType,
-                transitive: config.transitive,
-                label: config.label,
-                healthCheckRules: [],
-              },
-              dependencyId,
-            );
-            return toDependencyEdgeState(created);
-          },
+        // The shared write path: the reactive `dependency-edge` entity write
+        // (fires `dependency.created`), the duplicate / cycle validation that
+        // may throw, and the same signals as the RPC create.
+        const created = await deps.lifecycle.createDependency({
+          input: planDependencyCreate({ config }),
+          caller: "internal",
         });
         logger.info(`Automation created dependency ${created.id}`);
         return {
-          success: true,
+          ok: true,
           externalId: created.id,
           artifact: {
             dependencyId: created.id,
@@ -286,53 +371,68 @@ export function createDependencyActions(
       } catch (error) {
         // Both duplicate-edge and cycle detection throw — surface the
         // user-facing message so the run-detail UI shows the reason.
-        return { success: false, error: extractErrorMessage(error) };
+        return { ok: false, error: extractErrorMessage(error) };
       }
     },
-  };
+  });
 
-  const removeAction: ActionDefinition<
-    DependencyRemoveConfig,
-    DependencyArtifact
-  > = {
+  const removeAction = defineAction({
     id: "remove",
-    displayName: "Remove Dependency",
-    description: "Delete a dependency edge by id",
+    label: "Remove dependency",
+    description: "Deletes a dependency between two systems",
     category: "Dependencies",
     icon: "Network",
     config: new Versioned({
       version: 1,
       schema: dependencyRemoveConfigSchema,
     }),
-    produces: "edge",
+    produces: dependencyArtifactType,
+    // Looks the edge up and reports what would be deleted. Deletes nothing.
+    dryRun: async ({ config }) => {
+      const existing = await deps.service.getDependencyById(
+        config.dependencyId,
+      );
+      if (!existing) {
+        return dryRunProblems({
+          problems: [`Dependency not found: ${config.dependencyId}`],
+        });
+      }
+      return dryRunPlan({
+        summary: `Would delete the ${existing.impactType} dependency ${existing.id} (${existing.targetSystemId} depends on ${existing.sourceSystemId}).`,
+        payload: {
+          before: {
+            dependencyId: existing.id,
+            sourceSystemId: existing.sourceSystemId,
+            targetSystemId: existing.targetSystemId,
+            impactType: existing.impactType,
+          },
+          after: null,
+        },
+      });
+    },
     execute: async ({ config, logger }) => {
       const existing = await deps.service.getDependencyById(config.dependencyId);
       if (!existing) {
         return {
-          success: false,
+          ok: false,
           error: `Dependency not found: ${config.dependencyId}`,
         };
       }
-      // Drive the delete through the reactive `dependency-edge` entity
-      // tombstone (§10.5); the REAL delete runs INSIDE `apply`, so `prev` is
-      // snapshotted before it and the deriver fires `dependency.deleted`.
-      let removed = false;
-      await removeDependencyEdge({
-        handle: deps.getDependencyEntity?.(),
-        dependencyId: existing.id,
-        apply: async () => {
-          removed = await deps.service.deleteDependency(config.dependencyId);
-        },
+      // The shared write path: the entity tombstone (fires
+      // `dependency.deleted`), the signals and the grant release.
+      const { success: removed } = await deps.lifecycle.deleteDependency({
+        id: existing.id,
+        caller: "internal",
       });
       if (!removed) {
         return {
-          success: false,
+          ok: false,
           error: `Dependency ${config.dependencyId} disappeared mid-delete`,
         };
       }
       logger.info(`Automation removed dependency ${existing.id}`);
       return {
-        success: true,
+        ok: true,
         externalId: existing.id,
         artifact: {
           dependencyId: existing.id,
@@ -342,10 +442,7 @@ export function createDependencyActions(
         },
       };
     },
-  };
+  });
 
-  return [
-    createAction as ActionDefinition<unknown, unknown>,
-    removeAction as ActionDefinition<unknown, unknown>,
-  ];
+  return [createAction, removeAction];
 }

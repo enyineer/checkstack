@@ -17,8 +17,9 @@ describe("UserMenu - desktop popover overflow fix", () => {
     expect(DESKTOP_POPOVER_CONTENT_CLASS).toContain("overflow-y-auto");
   });
 
-  it("retains the two-column grid layout", () => {
-    expect(DESKTOP_POPOVER_CONTENT_CLASS).toContain("sm:grid-cols-2");
+  it("is a single narrow column", () => {
+    expect(DESKTOP_POPOVER_CONTENT_CLASS).toContain("flex-col");
+    expect(DESKTOP_POPOVER_CONTENT_CLASS).not.toContain("grid-cols-2");
   });
 });
 

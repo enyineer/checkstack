@@ -17,7 +17,7 @@ import { mock } from "bun:test";
  * @example
  * ```typescript
  * const mockDb = createMockDb();
- * const service = new MyService(mockDb);
+ * const rows = await mockDb.select().from();
  * ```
  */
 export function createMockDb() {

@@ -9,8 +9,8 @@
  *  - hidden from the user-facing Secrets UI (`listSecrets` / `listSecretNames`
  *    exclude them — they aren't `${{ secrets.NAME }}`-referenceable names);
  *  - always kept on the local (always-writable, AES-GCM) backend, never the
- *    active external backend (Vault is read-through and has no `set`), so
- *    writing them never breaks when Vault is the active backend.
+ *    active external backend (a read-through backend has no `set`), so
+ *    writing them never breaks when such a backend is active.
  */
 export const INTERNAL_SECRET_PREFIX = "__internal__:";
 

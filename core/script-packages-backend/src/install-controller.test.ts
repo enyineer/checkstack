@@ -77,8 +77,7 @@ function baseDeps(
     installerLock: makeSharedInstallerLock(calls),
     resolver: { resolve: async () => [{ entry, blob: new Uint8Array(10) }] },
     blobStore: {
-      id: "postgres",
-      has: async () => false,
+      find: async () => undefined,
       put: async () => {},
     },
     blobIndex: { record: async () => {} },
@@ -90,7 +89,6 @@ function baseDeps(
       warnBytes: 150 * 1024 * 1024,
       blockBytes: 300 * 1024 * 1024,
     }),
-    isMigrationInFlight: async () => false,
     emitChanged: async ({ lockfileHash }) => void emitted.push(lockfileHash),
     ...overrides,
   };
@@ -108,13 +106,6 @@ describe("runInstallNow", () => {
     expect(emitted).toHaveLength(1);
   });
 
-  test("refuses while a storage migration is in flight", async () => {
-    const { deps } = baseDeps({ isMigrationInFlight: async () => true });
-    const out = await runInstallNow(deps);
-    expect(out.started).toBe(false);
-    expect(out.reason).toMatch(/migration/i);
-  });
-
   test("refuses when the installer lock is held by another instance", async () => {
     const emitted: string[] = [];
     // Model "another instance holds it": pre-acquire the shared token so the
@@ -127,7 +118,7 @@ describe("runInstallNow", () => {
       void emitted.push(lockfileHash);
     const out = await runInstallNow(deps);
     expect(out.started).toBe(false);
-    expect(out.reason).toMatch(/another instance/i);
+    expect(out.reason).toMatch(/another server/i);
     expect(emitted).toHaveLength(0);
   });
 
@@ -161,7 +152,7 @@ describe("runInstallNow", () => {
     const refused = [outA, outB].filter((o) => !o.started);
     expect(started).toHaveLength(1);
     expect(refused).toHaveLength(1);
-    expect(refused[0]!.reason).toMatch(/another instance/i);
+    expect(refused[0]!.reason).toMatch(/another server/i);
 
     // The winner recorded installing → ready exactly once; the loser never
     // touched its install state (no installing/ready) and never emitted.
@@ -185,7 +176,7 @@ describe("runInstallNow", () => {
     });
     const out = await runInstallNow(deps);
     expect(out.started).toBe(false);
-    expect(out.reason).toMatch(/exceeds/i);
+    expect(out.reason).toContain("size limit is 300 MB");
     expect(stateCalls.some((c) => c.startsWith("error:"))).toBe(true);
     expect(stateCalls).toContain("released");
     expect(emitted).toHaveLength(0);

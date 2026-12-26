@@ -5,7 +5,7 @@ import type { EnvironmentLabel } from "./HealthCheckRunsTable";
  *
  * The three cases were previously conflated into "name, or else the words
  * Removed environment", which is why a page that simply forgot to supply the
- * label list labelled every LIVE environment as removed: with no list, "not
+ * label list labeled every LIVE environment as removed: with no list, "not
  * found" and "does not exist" are indistinguishable.
  *
  * They are separated here so the distinction is explicit and testable:

@@ -1,0 +1,2 @@
+ALTER TABLE "telemetry_sources" ADD COLUMN "references_secrets" boolean GENERATED ALWAYS AS ((("config")::text LIKE '%secrets.%' OR ("config")::text LIKE '%secretEnv%')) STORED;--> statement-breakpoint
+CREATE INDEX "telemetry_sources_references_secrets_idx" ON "telemetry_sources" USING btree ("id") WHERE "telemetry_sources"."references_secrets";

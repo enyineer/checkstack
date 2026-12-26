@@ -117,7 +117,7 @@ export const CHAT_CLARIFY_INSTRUCTION =
 
 /**
  * Tell the model the conversation's current permission mode so it narrates the
- * right outcome (the base prompt only says the behaviour depends on the mode).
+ * right outcome (the base prompt only says the behavior depends on the mode).
  */
 export function permissionModeInstruction(mode: AiPermissionMode): string {
   return mode === "auto"
@@ -387,9 +387,6 @@ export function buildHeadlessBaseline({
   }
   return sections.join("\n\n");
 }
-
-/** The baseline with every section included and default tool-name resolution. */
-export const HEADLESS_BASELINE_PROMPT = buildHeadlessBaseline();
 
 /**
  * Compose the headless system prompt: the baseline plus any author-supplied

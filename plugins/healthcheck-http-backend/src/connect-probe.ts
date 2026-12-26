@@ -31,6 +31,8 @@ export interface ConnectProbeOptions {
   tls: boolean;
   /** SNI server name for the TLS handshake (the original hostname). */
   servername?: string;
+  /** CA certificates to verify against (system roots + trusted extras). */
+  ca?: string[];
   /** Abort the probe after this many ms. */
   timeoutMs: number;
   /** Monotonic clock; injectable for tests. Defaults to `performance.now`. */
@@ -42,6 +44,7 @@ export function probeConnectTiming({
   port,
   tls: useTls,
   servername,
+  ca,
   timeoutMs,
   now = () => performance.now(),
 }: ConnectProbeOptions): Promise<ConnectProbeResult> {
@@ -70,6 +73,7 @@ export function probeConnectTiming({
         host: ip,
         port,
         ...(servername === undefined ? {} : { servername }),
+        ...(ca === undefined ? {} : { ca }),
       });
       socket.once("connect", () => {
         result.connectMs = Math.max(0, now() - start);

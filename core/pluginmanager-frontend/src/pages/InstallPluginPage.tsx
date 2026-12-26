@@ -1,17 +1,18 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
 import {
-  PageLayout,
+  SettingsPageLayout,
+  SettingsSection,
   Alert,
   AlertIcon,
   AlertContent,
-  Badge,
-  Button,
-  ConfirmationModal,
+  useConfirm,
   useToast,
-  toastError,
-  toastSuccess,
   formatBytes,
+  CodeBlock,
+  Disclosure,
+  FactList,
+  standaloneLinkClass,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -19,214 +20,251 @@ import {
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import {
+  resolveRoute,
+  userFacingErrorText,
+  type PluginSource,
+} from "@checkstack/common";
 import {
   PluginManagerApi,
   pluginManagerAccess,
   pluginManagerRoutes,
-  type PluginSource,
   type InstallPreview,
 } from "@checkstack/pluginmanager-common";
-import { ShieldAlert, Plus } from "lucide-react";
+import { ShieldExclamationPoint } from "lucide-react";
+import { PluginProblemAlert, ProblemReport } from "../components/PluginProblems";
 import { SourceForm } from "../components/SourceForm";
+import {
+  codeIn,
+  compatibilityReason,
+  INSTALL_ACTION,
+  installFailure,
+  installOutcome,
+  installEffect,
+  whatItBrings,
+  type PluginProblem,
+} from "../components/pluginDisplay.logic";
+
+/** The plugin's display name, from its preview. */
+const titleOf = ({ titles, primary }: InstallPreview): string =>
+  titles[primary.name] ?? "This plugin";
 
 const InstallPluginPageContent: React.FC = () => {
   const client = usePluginClient(PluginManagerApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const navigate = useNavigate();
   const { allowed, loading: accessLoading } = accessApi.useAccess(
     pluginManagerAccess.manage,
   );
 
-  const [pendingSource, setPendingSource] = useState<PluginSource | undefined>();
-  const [preview, setPreview] = useState<InstallPreview | undefined>();
-  const [previewError, setPreviewError] = useState<string | undefined>();
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const [problem, setProblem] = useState<PluginProblem | undefined>();
+  /** A preview that says the install would fail. There is nothing to confirm then. */
+  const [refused, setRefused] = useState<InstallPreview | undefined>();
+
+  const installMutation = client.install.useMutation();
+
+  const install = async ({
+    source,
+    preview,
+  }: {
+    source: PluginSource;
+    preview: InstallPreview;
+  }) => {
+    const title = titleOf(preview);
+    try {
+      const result = await installMutation.mutateAsync({
+        source,
+        confirm: preview.primary.name,
+      });
+      // An install that did not reach every server is not a success.
+      const { complete, text } = installOutcome({ title, ...result });
+      if (complete) toast.success(text);
+      else toast.warning(text);
+      navigate(resolveRoute(pluginManagerRoutes.routes.installed));
+    } catch (error) {
+      setProblem(
+        installFailure({ title, preview, message: userFacingErrorText({ error }) }),
+      );
+    }
+  };
+
+  /** Show the preview and install only once the administrator types the name. */
+  const confirmInstall = async ({
+    source,
+    preview,
+  }: {
+    source: PluginSource;
+    preview: InstallPreview;
+  }) => {
+    const confirmed = await confirm.confirmAction({
+      action: INSTALL_ACTION[preview.change],
+      type: "plugin",
+      name: titleOf(preview),
+      effect: installEffect({ preview }),
+      details: <InstallDescription preview={preview} />,
+      typeToConfirm: true,
+    });
+    if (confirmed) await install({ source, preview });
+  };
 
   const previewMutation = client.previewInstall.useMutation({
-    onSuccess: (result) => {
-      setPreview(result);
-      setPreviewError(undefined);
-      setConfirmOpen(true);
+    onSuccess: (preview, { source }) => {
+      if (preview.compatibilityIssues.length > 0) setRefused(preview);
+      else void confirmInstall({ source, preview });
     },
     onError: (error) => {
-      setPreview(undefined);
-      setPreviewError(extractErrorMessage(error, "Preview failed"));
+      const message = userFacingErrorText({ error });
+      setProblem({
+        tone: "danger",
+        headline: "Could not get this plugin",
+        reason: message.replace(/ \[CSP\d{3}\]$/, ""),
+        report: undefined,
+        code: codeIn(message),
+      });
     },
-  });
-
-  const installMutation = client.install.useMutation({
-    onSuccess: ({ installedPackages }) => {
-      toastSuccess(
-        toast,
-        `Installed ${installedPackages.length} package${
-          installedPackages.length === 1 ? "" : "s"
-        }`,
-      );
-      setConfirmOpen(false);
-      setPreview(undefined);
-      setPendingSource(undefined);
-      navigate(resolveRoute(pluginManagerRoutes.routes.installed));
-    },
-    onError: (error) => toastError(toast, "Failed to install plugin", error),
   });
 
   const handleSourceSubmit = (source: PluginSource) => {
-    setPendingSource(source);
+    setProblem(undefined);
+    setRefused(undefined);
     previewMutation.mutate({ source });
   };
 
-  const compatibilityIssues = preview?.compatibilityIssues ?? [];
-  const blockable = compatibilityIssues.length > 0;
-
   return (
-    <PageLayout
+    <SettingsPageLayout
       title="Install plugin"
-      icon={Plus}
+      description="Add a plugin from npm, a GitHub release or a file."
       loading={accessLoading}
       allowed={allowed}
     >
-      <Alert variant="warning">
+      <Alert tone="warning">
         <AlertIcon>
-          <ShieldAlert className="h-5 w-5" aria-hidden />
+          <ShieldExclamationPoint className="h-5 w-5" aria-hidden />
         </AlertIcon>
         <AlertContent className="text-sm text-foreground">
-          <strong>Plugins run with full platform access.</strong> They can read
-          and write any data, including secrets. Only install plugins from
-          sources you trust. Malicious plugins can exfiltrate sensitive data and
-          damage your platform.
+          <strong>A plugin can do everything Checkstack can.</strong> It can read
+          and change all data, including secrets. Only install plugins from
+          people you trust.
         </AlertContent>
       </Alert>
 
-      <div className="mt-6 rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-        <h2 className="text-sm font-semibold text-foreground">Source</h2>
-        <div className="mt-4">
+      <SettingsSection
+        id="source"
+        title="Source"
+        description="You see what the plugin brings before anything is installed."
+        className="mt-6"
+      >
+        <div>
           <SourceForm
             onSubmit={handleSourceSubmit}
-            isLoading={previewMutation.isPending}
+            isLoading={previewMutation.isPending || installMutation.isPending}
           />
-          {previewError ? (
-            <p className="text-destructive text-sm mt-3">{previewError}</p>
-          ) : undefined}
+          {problem ? <PluginProblemAlert problem={problem} /> : undefined}
+          {refused ? <RefusedInstall preview={refused} /> : undefined}
         </div>
-      </div>
+      </SettingsSection>
+    </SettingsPageLayout>
+  );
+};
 
-      <ConfirmationModal
-        isOpen={confirmOpen && !!preview}
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={() => {
-          if (!pendingSource || !preview) return;
-          installMutation.mutate({
-            source: pendingSource,
-            confirm: preview.primary.name,
-          });
-        }}
-        title={
-          preview
-            ? `Install ${preview.primary.name}@${preview.primary.version}`
-            : "Install"
-        }
-        confirmPhrase={preview?.primary.name ?? "INSTALL"}
-        confirmText={
-          blockable ? "Compatibility issues - fix first" : "Install"
-        }
-        variant="warning"
-        isLoading={installMutation.isPending}
-        message={
-          preview ? <InstallDescription preview={preview} /> : "Loading…"
-        }
-      />
-    </PageLayout>
+/** Why this plugin cannot be installed here. It takes the place of the question. */
+const RefusedInstall: React.FC<{ preview: InstallPreview }> = ({ preview }) => {
+  const { compatibilityIssues, titles } = preview;
+  const reasons = [
+    ...new Set(compatibilityIssues.map((issue) => compatibilityReason({ issue, titles }))),
+  ];
+  return (
+    <Alert tone="danger" className="mt-4">
+      <AlertContent className="min-w-0 text-sm">
+        <strong>{titleOf(preview)} cannot be installed</strong>
+        {reasons.map((reason) => (
+          <p key={reason}>{reason}</p>
+        ))}
+        <ProblemReport
+          report={compatibilityIssues.map(({ message }) => message).join("\n")}
+          code={compatibilityIssues[0]?.code}
+        />
+      </AlertContent>
+    </Alert>
   );
 };
 
 const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
   preview,
 }) => {
-  const compatibilityIssues = preview.compatibilityIssues;
+  const { primary, packages, change, installedVersion } = preview;
   const author =
-    typeof preview.primary.author === "string"
-      ? preview.primary.author
-      : preview.primary.author.name;
-
+    typeof primary.author === "string" ? primary.author : primary.author.name;
   return (
-    <div className="space-y-3">
-      <p>{preview.primary.description}</p>
-      <div className="text-xs text-muted-foreground space-y-1">
-        <div>
-          <strong>Author:</strong> {author}
-        </div>
-        <div>
-          <strong>License:</strong> {preview.primary.license}
-        </div>
-        {preview.primary.homepage ? (
-          <div>
-            <strong>Homepage:</strong>{" "}
-            <a
-              href={preview.primary.homepage}
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              {preview.primary.homepage}
-            </a>
-          </div>
-        ) : undefined}
-      </div>
-      {preview.packages.length > 1 ? (
-        <div className="space-y-1">
-          <strong className="text-sm">Bundle:</strong>
-          <div className="flex flex-wrap gap-1">
-            {preview.packages.map((p) => (
-              <Badge key={p.name} variant="secondary">
-                {p.name}@{p.version}
-              </Badge>
-            ))}
-          </div>
-        </div>
+    <div className="space-y-3 text-sm">
+      {primary.description ? <p>{primary.description}</p> : undefined}
+      <p>It can read and change all data in Checkstack, including secrets.</p>
+      {change === "install" ? undefined : (
+        <p>
+          If {primary.version} does not start, {installedVersion} keeps running.
+        </p>
+      )}
+      {change === "downgrade" ? (
+        <Alert tone="warning">
+          <AlertContent className="text-sm">
+            What {installedVersion} changed in the database stays changed. Ask the
+            plugin&apos;s author whether {primary.version} can work with it.
+          </AlertContent>
+        </Alert>
       ) : undefined}
-      <div className="text-xs text-muted-foreground">
-        Total size: {formatBytes(preview.totalSizeBytes)}
-      </div>
       {preview.hasInstallScripts ? (
-        <Alert variant="warning">
-          <p className="text-sm">
-            This plugin opted in to running install scripts (
-            <code>postinstall</code> etc.). These run with platform privileges.
-            Confirm only if you trust this source.
-          </p>
+        <Alert tone="warning">
+          <AlertContent className="text-sm">
+            This plugin runs programs of its own on your servers while it is
+            being installed.
+          </AlertContent>
         </Alert>
       ) : undefined}
-      {preview.primary.checkstack.usageInstructions ? (
-        <details className="text-sm">
-          <summary className="cursor-pointer font-medium">
-            Usage instructions
-          </summary>
-          <pre className="whitespace-pre-wrap mt-2 p-3 bg-surface-inset rounded text-xs">
-            {preview.primary.checkstack.usageInstructions}
-          </pre>
-        </details>
+      <FactList
+        size="sm"
+        facts={[
+          { label: "Author", value: author },
+          { label: "License", value: primary.license },
+          primary.homepage !== undefined && {
+            label: "Website",
+            value: (
+              <a
+                href={primary.homepage}
+                target="_blank"
+                rel="noreferrer"
+                className={`${standaloneLinkClass} [overflow-wrap:anywhere]`}
+              >
+                {primary.homepage}
+              </a>
+            ),
+          },
+          { label: "Brings", value: whatItBrings({ preview }) },
+          { label: "Size", value: formatBytes(preview.totalSizeBytes) },
+        ]}
+      />
+      <Disclosure label="Packages" className="text-xs text-muted-foreground">
+        <ul className="mt-1 space-y-0.5">
+          {packages.map(({ name, version }) => (
+            <li key={name} className="[overflow-wrap:anywhere]">
+              {name}, v{version}
+            </li>
+          ))}
+        </ul>
+      </Disclosure>
+      {primary.checkstack.usageInstructions ? (
+        <Disclosure label="Instructions from the author">
+          <CodeBlock
+            code={primary.checkstack.usageInstructions}
+            ariaLabel="Instructions from the author"
+            wrap
+            className="mt-2"
+          />
+        </Disclosure>
       ) : undefined}
-      {compatibilityIssues.length > 0 ? (
-        <Alert variant="error">
-          <div className="text-sm">
-            <strong>Compatibility issues - install will fail:</strong>
-            <ul className="list-disc pl-5 mt-1">
-              {compatibilityIssues.map((iss, i) => (
-                <li key={i}>{iss.message}</li>
-              ))}
-            </ul>
-          </div>
-        </Alert>
-      ) : undefined}
-      <p className="text-sm">
-        Type <code>{preview.primary.name}</code> to confirm install.
-      </p>
     </div>
   );
 };
-
-void Button; // imported for future per-issue action buttons
 
 export const InstallPluginPage = wrapInSuspense(InstallPluginPageContent);

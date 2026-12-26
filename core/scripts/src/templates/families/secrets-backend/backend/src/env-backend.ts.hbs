@@ -1,0 +1,82 @@
+import { countLabel, qualifyId } from "@checkstack/common";
+import type { SecretBackend } from "@checkstack/secrets-backend-api";
+import { pluginMetadata } from "./plugin-metadata";
+
+/** The id of this backend as the platform stores it: `{{pluginBaseName}}.{{localName}}` (PERSISTED, never rename). */
+export const BACKEND_ID = qualifyId({
+  pluginId: pluginMetadata.pluginId,
+  localId: "{{localName}}",
+});
+
+/** The environment variables a secret name maps to: `DB_PASSWORD` is read from `<prefix>DB_PASSWORD`. */
+export const DEFAULT_PREFIX = "CHECKSTACK_SECRET_";
+
+/**
+ * A READ-ONLY secret backend that resolves secret references from
+ * environment variables. A teaching implementation of {@link SecretBackend}:
+ * replace `get` and `list` with calls to your secret manager. Keep the contract:
+ * `get` answers `undefined` for an unknown name (never throws for it), `list`
+ * never returns a value, and the capabilities say truthfully what the backend
+ * supports: the platform hides "create secret" for a backend without `write`.
+ */
+export function createEnvSecretBackend({
+  prefix = DEFAULT_PREFIX,
+  env = process.env,
+}: {
+  prefix?: string;
+  env?: Record<string, string | undefined>;
+} = {}): SecretBackend {
+  const names = () =>
+    Object.keys(env)
+      .filter((key) => key.startsWith(prefix) && key.length > prefix.length)
+      .map((key) => key.slice(prefix.length))
+      .toSorted();
+
+  return {
+    id: BACKEND_ID,
+    label: "{{localTitle}}",
+    description: `Reads secrets from environment variables named ${prefix}<NAME>`,
+    icon: "KeyRound",
+    capabilities: {
+      write: false,
+      isDefault: false,
+      versions: false,
+      rotate: false,
+    },
+
+    async get({ name }) {
+      const value = env[`${prefix}${name}`];
+      return value === undefined || value === "" ? undefined : { value };
+    },
+
+    /** Names in order; `cursor` is the last name of the previous page. */
+    async list({ cursor, limit }) {
+      const page = names()
+        .filter((name) => cursor === undefined || name > cursor)
+        .slice(0, limit + 1);
+      const items = page.slice(0, limit);
+      const epoch = new Date(0);
+      return {
+        items: items.map((name) => ({
+          id: name,
+          name,
+          description: null,
+          hasValue: true,
+          backend: BACKEND_ID,
+          createdBy: null,
+          createdAt: epoch,
+          updatedAt: epoch,
+        })),
+        nextCursor: page.length > limit ? items.at(-1) : undefined,
+      };
+    },
+
+    async testConnection() {
+      const count = names().length;
+      return {
+        ok: true,
+        message: `${countLabel({ count, singular: "secret" })} found in the environment.`,
+      };
+    },
+  };
+}

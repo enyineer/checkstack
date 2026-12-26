@@ -9,10 +9,14 @@ import { formatValue } from "../lib/format";
 import {
   THRESHOLD_CSS,
   pickThresholdColor,
+  thresholdBands,
   type Thresholds,
 } from "../lib/thresholds";
 import { GaugeOptionsSchema, parseOptions } from "../lib/viz-options";
+import { seriesDisplayNames, panelNote } from "../lib/series-names";
 import { PanelMessage } from "../components/option-fields";
+import { PanelNote } from "../components/PanelNote";
+import { GAUGE_ASPECT, MAX_GAUGES, PANEL_NOTE_PX, gaugeGrid } from "../lib/content-height";
 
 const SWEEP = 240; // degrees
 const START = 150; // degrees, measured clockwise from +x (SVG space)
@@ -41,30 +45,18 @@ function arcPath({
   return `M ${a.x} ${a.y} A ${r} ${r} 0 ${large} 1 ${b.x} ${b.y}`;
 }
 
-/** Fractions [0..1] where each threshold band starts, with its color. */
-function thresholdBands({
-  thresholds,
-  min,
-  max,
+/** Large, but never wider than the inside of the arc: a cut value is wrong. */
+export function gaugeFontSize({
+  size,
+  stroke,
+  chars,
 }: {
-  thresholds: Thresholds;
-  min: number;
-  max: number;
-}): Array<{ from: number; to: number; color: string }> {
-  if (thresholds.mode === "none" || max <= min) return [];
-  const frac = (v: number) => Math.min(1, Math.max(0, (v - min) / (max - min)));
-  const steps = thresholds.steps.toSorted((a, b) => a.value - b.value);
-  const bands: Array<{ from: number; to: number; color: string }> = [];
-  let start = 0;
-  let color = THRESHOLD_CSS[thresholds.base];
-  for (const step of steps) {
-    const at = frac(step.value);
-    if (at > start) bands.push({ from: start, to: at, color });
-    start = Math.max(start, at);
-    color = THRESHOLD_CSS[step.color];
-  }
-  if (start < 1) bands.push({ from: start, to: 1, color });
-  return bands;
+  size: number;
+  stroke: number;
+  chars: number;
+}): number {
+  const inside = size - 4 * stroke;
+  return Math.max(9, Math.min(Math.max(12, size * 0.17), inside / (Math.max(1, chars) * 0.62)));
 }
 
 const SingleGauge: React.FC<{
@@ -83,7 +75,8 @@ const SingleGauge: React.FC<{
   const fraction =
     value === null || max <= min ? 0 : Math.min(1, Math.max(0, (value - min) / (max - min)));
   const tone = pickThresholdColor({ value, thresholds });
-  const color = tone ? THRESHOLD_CSS[tone] : "hsl(var(--primary))";
+  // No thresholds: the focal value is ink (Porcelain charts never use a brand hue).
+  const color = tone ? THRESHOLD_CSS[tone] : "hsl(var(--foreground))";
   const bands = thresholdBands({ thresholds, min, max });
   // Height of a 240° arc: top of circle to the arc ends below the center.
   const height = size / 2 + r * Math.sin((30 * Math.PI) / 180) + stroke;
@@ -103,7 +96,7 @@ const SingleGauge: React.FC<{
             key={`${b.from}-${b.to}`}
             d={arcPath({ cx, cy, r: r + stroke * 0.85, from: b.from, to: b.to })}
             fill="none"
-            stroke={b.color}
+            stroke={THRESHOLD_CSS[b.color]}
             strokeOpacity={0.55}
             strokeWidth={Math.max(2, stroke * 0.22)}
           />
@@ -123,7 +116,7 @@ const SingleGauge: React.FC<{
           textAnchor="middle"
           dominantBaseline="central"
           className="fill-foreground font-semibold tabular-nums"
-          style={{ fontSize: Math.max(12, size * 0.17) }}
+          style={{ fontSize: gaugeFontSize({ size, stroke, chars: text.length }) }}
         >
           {text}
         </text>
@@ -140,35 +133,40 @@ export const GaugeViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
   const options = parseOptions({ schema: GaugeOptionsSchema, options: raw });
   const series = useMemo(() => collectSeries({ frames }), [frames]);
   if (series.length === 0) {
-    return <PanelMessage icon={<Gauge className="h-6 w-6" />} title="No data" />;
+    return <PanelMessage icon={<Gauge className="h-6 w-6" />} title="No data" description="Nothing was recorded in this time range." />;
   }
-  const shown = series.slice(0, 8);
-  const perRow = Math.max(1, Math.min(shown.length, Math.floor(width / 120)));
-  const rows = Math.ceil(shown.length / perRow);
+  const names = seriesDisplayNames({ series });
+  const shown = series.slice(0, MAX_GAUGES);
+  const note = panelNote({ frames, drawn: shown.length });
+  const room = height - (note === undefined ? 0 : PANEL_NOTE_PX);
+  const { columns, rows } = gaugeGrid({ count: shown.length, width });
   const labelSpace = shown.length > 1 ? 18 : 0;
   const size = Math.max(
     60,
-    Math.min(width / perRow - 8, ((height / rows - labelSpace) * 2) / 1.6, 320),
+    Math.min(width / columns - 8, (room / rows - labelSpace) / GAUGE_ASPECT, 320),
   );
 
   return (
-    <div className="flex h-full w-full flex-wrap items-center justify-center gap-x-2">
-      {shown.map((s) => {
-        const value = reduceSeries({ points: s.points, reducer: options.reducer });
-        const unit = options.unit === "none" ? s.unit : options.unit;
-        return (
-          <SingleGauge
-            key={s.id}
-            label={shown.length > 1 ? s.name : undefined}
-            value={value}
-            text={formatValue({ value, unit, decimals: options.decimals })}
-            size={size}
-            min={options.min}
-            max={options.max}
-            thresholds={options.thresholds}
-          />
-        );
-      })}
+    <div className="flex h-full w-full flex-col">
+      <div className="flex min-h-0 w-full flex-1 flex-wrap items-center justify-center gap-x-2">
+        {shown.map((s) => {
+          const value = reduceSeries({ series: s, reducer: options.reducer });
+          const unit = options.unit === "none" ? s.unit : options.unit;
+          return (
+            <SingleGauge
+              key={s.id}
+              label={shown.length > 1 ? (names.get(s.id) ?? s.name) : undefined}
+              value={value}
+              text={formatValue({ value, unit, decimals: options.decimals })}
+              size={size}
+              min={options.min}
+              max={options.max}
+              thresholds={options.thresholds}
+            />
+          );
+        })}
+      </div>
+      {note !== undefined && <PanelNote>{note}</PanelNote>}
     </div>
   );
 };

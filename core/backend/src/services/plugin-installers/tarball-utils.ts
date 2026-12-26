@@ -4,6 +4,8 @@ import {
   type InstallPackageMetadata,
   type PluginBundleManifest,
 } from "@checkstack/common";
+import { gunzipSync } from "node:zlib";
+import { PluginInstallError } from "./plugin-install-error";
 
 // Import tar lazily (only when readTarEntries is actually invoked) so the
 // module loads after Bun's test-preload mock chain has settled; in production
@@ -20,6 +22,44 @@ async function getTarEntries(): Promise<typeof import("tar").entries> {
  */
 export const MAX_TARBALL_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
 
+/**
+ * Upper bound on the UNCOMPRESSED size of a gzipped tarball. Caps a small
+ * compression bomb: `gunzipSync` stops and throws once the output would
+ * exceed this, so it can never expand without bound.
+ */
+export const MAX_UNCOMPRESSED_TARBALL_BYTES = 4 * MAX_TARBALL_SIZE_BYTES;
+
+/** True when the bytes start with the gzip magic number (1f 8b). */
+export function isGzip(bytes: Uint8Array): boolean {
+  return bytes.byteLength >= 2 && bytes[0] === 0x1F && bytes[1] === 0x8B;
+}
+
+/**
+ * Gunzip with Node's zlib under a hard output cap. We do NOT let `tar`
+ * decompress: its gzip codec uses the web `DecompressionStream`, whose
+ * `writable` Bun intermittently returns without `getWriter`, failing the
+ * read with "getWriter is not a function" depending on what ran earlier in
+ * the process.
+ */
+export function gunzipCapped(bytes: Uint8Array): Uint8Array {
+  try {
+    return new Uint8Array(
+      gunzipSync(bytes, { maxOutputLength: MAX_UNCOMPRESSED_TARBALL_BYTES }),
+    );
+  } catch (error) {
+    if (
+      error instanceof RangeError ||
+      (error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE"
+    ) {
+      throw new PluginInstallError(
+        "PAYLOAD_TOO_LARGE",
+        `Tarball expands beyond the maximum uncompressed size of ${MAX_UNCOMPRESSED_TARBALL_BYTES} bytes`,
+      );
+    }
+    throw error;
+  }
+}
+
 const TAR_PREFIX = "package/"; // npm pack always wraps content in `package/`
 
 /**
@@ -32,7 +72,8 @@ export async function readTarEntries(
   tarball: Uint8Array,
 ): Promise<Array<{ path: string; bytes: Uint8Array }>> {
   if (tarball.byteLength > MAX_TARBALL_SIZE_BYTES) {
-    throw new Error(
+    throw new PluginInstallError(
+      "PAYLOAD_TOO_LARGE",
       `Tarball exceeds maximum size: ${tarball.byteLength} > ${MAX_TARBALL_SIZE_BYTES} bytes`,
     );
   }
@@ -40,9 +81,10 @@ export async function readTarEntries(
   const result: Array<{ path: string; bytes: Uint8Array }> = [];
   const entries = await getTarEntries();
 
-  // `entries()` detects gzip itself and caps the decompression ratio, so a
-  // small compressed bomb cannot expand without bound.
-  for await (const entry of entries(tarball, { strict: false })) {
+  // Decompress ourselves (see `gunzipCapped`); `tar` then only parses a
+  // plain archive.
+  const plain = isGzip(tarball) ? gunzipCapped(tarball) : tarball;
+  for await (const entry of entries(plain, { strict: false })) {
     if (entry.type !== "File" && entry.type !== "OldFile") continue;
     result.push({ path: entry.path, bytes: await entry.bytes() });
   }
@@ -64,10 +106,10 @@ export async function extractPackageJson(
   );
 
   if (!pkgEntry) {
-    throw new Error(
+    throw new PluginInstallError(
+      "VALIDATION_FAILED",
       `Tarball does not contain a 'package/package.json' entry. ` +
-        `Make sure the tarball was produced by 'bun pm pack' or the ` +
-        `@checkstack/scripts plugin-pack CLI.`,
+        "Pack the plugin with `bun run pack`.",
     );
   }
 
@@ -76,14 +118,18 @@ export async function extractPackageJson(
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new Error(`Failed to parse package.json from tarball`, {
-      cause: error,
-    });
+    throw new PluginInstallError(
+      "VALIDATION_FAILED",
+      "Failed to parse package.json from tarball. Pack the plugin with `bun run pack`.",
+      undefined,
+      { cause: error },
+    );
   }
 
   const result = installPackageMetadataSchema.safeParse(parsed);
   if (!result.success) {
-    throw new Error(
+    throw new PluginInstallError(
+      "VALIDATION_FAILED",
       `Tarball package.json failed validation: ${result.error.message}`,
     );
   }
@@ -111,11 +157,17 @@ export async function tryExtractBundle(tarball: Uint8Array): Promise<
   try {
     manifestParsed = JSON.parse(manifestText);
   } catch (error) {
-    throw new Error(`Failed to parse bundle.json`, { cause: error });
+    throw new PluginInstallError(
+      "VALIDATION_FAILED",
+      "Failed to parse bundle.json. Pack the plugin with `bun run pack -- --bundle`.",
+      undefined,
+      { cause: error },
+    );
   }
   const manifestResult = pluginBundleManifestSchema.safeParse(manifestParsed);
   if (!manifestResult.success) {
-    throw new Error(
+    throw new PluginInstallError(
+      "VALIDATION_FAILED",
       `bundle.json failed validation: ${manifestResult.error.message}`,
     );
   }
@@ -129,13 +181,15 @@ export async function tryExtractBundle(tarball: Uint8Array): Promise<
   for (const pkg of manifest.packages) {
     const entry = entries.find((e) => e.path === pkg.tarball);
     if (!entry) {
-      throw new Error(
+      throw new PluginInstallError(
+      "VALIDATION_FAILED",
         `Bundle manifest references '${pkg.tarball}' but it's not present in the tarball`,
       );
     }
     const packageJson = await extractPackageJson(entry.bytes);
     if (packageJson.name !== pkg.name) {
-      throw new Error(
+      throw new PluginInstallError(
+      "VALIDATION_FAILED",
         `Bundle manifest claims '${pkg.name}' for ${pkg.tarball} but tarball contains '${packageJson.name}'`,
       );
     }

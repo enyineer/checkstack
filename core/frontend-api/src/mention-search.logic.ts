@@ -4,7 +4,7 @@ import type { MentionSuggestion } from "./mentions";
  * Shared ranking for a mention provider's `search`.
  *
  * Lives here, next to {@link MentionSuggestion}, rather than in each owning
- * plugin: every provider wants the same behaviour, and this file previously
+ * plugin: every provider wants the same behavior, and this file previously
  * existed as a byte-identical copy in `incident-frontend` and
  * `maintenance-frontend`. Two copies of a ranking rule drift the moment one is
  * tuned, and the picker then orders incidents and maintenances differently in
@@ -37,7 +37,7 @@ export const MAX_MENTION_RESULTS = 8;
  *
  * Steps 2 and 3 apply only when something has been typed. With an EMPTY query
  * the caller's own order is preserved (the sort is stable), which keeps the
- * "just pressed `#`" list in the API's recency order - alphabetising it there
+ * "just pressed `#`" list in the API's recency order - alphabetizing it there
  * would bury the window you scheduled a minute ago under every older `A...`.
  *
  * > [!NOTE]

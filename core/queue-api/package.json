@@ -1,14 +1,22 @@
 {
   "name": "@checkstack/queue-api",
   "version": "0.4.3",
+  "description": "Interfaces of a Checkstack queue backend: QueuePlugin, Queue and recurring jobs.",
   "license": "Elastic-2.0",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   },
   "type": "module",
   "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./package.json": "./package.json"
+  },
   "dependencies": {
     "@checkstack/common": "workspace:*",
+    "cron-parser": "^5.10.7",
     "zod": "^4.0.0"
   },
   "devDependencies": {

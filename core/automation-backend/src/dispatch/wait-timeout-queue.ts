@@ -13,14 +13,17 @@
  * resumed the run makes this a no-op (`loadWaitLock` finds nothing).
  * Mirrors the delay / dwell consumer wiring.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { WorkerDefinition } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { z } from "zod";
+import { waitTimeoutWorker } from "../jobs";
 
 import type { AutomationStore } from "../automation-store";
 import {
   checkWaitUntil,
-  WAIT_TIMEOUT_QUEUE_NAME,
   type WaitTimeoutJob,
 } from "./engine";
+import { isTooLate } from "./staleness";
 import type { DispatchDeps } from "./types";
 
 export interface WaitTimeoutQueueConsumerArgs {
@@ -29,24 +32,19 @@ export interface WaitTimeoutQueueConsumerArgs {
   logger: Logger;
 }
 
-export interface WaitTimeoutQueueConsumer {
-  stop: () => Promise<void>;
-}
-
-export async function startWaitTimeoutQueueConsumer(
+export function createWaitTimeoutQueueWorker(
   args: WaitTimeoutQueueConsumerArgs,
-): Promise<WaitTimeoutQueueConsumer> {
-  const queue = args.deps.queueManager.getQueue<WaitTimeoutJob>(
-    WAIT_TIMEOUT_QUEUE_NAME,
-  );
-
-  await queue.consume(
-    async (job) => {
-      const { runId, waitLockId } = job.data;
+): WorkerDefinition<WaitTimeoutJob> {
+  return {
+    ...waitTimeoutWorker,
+    // Parsed before the handler runs; typed against `WaitTimeoutJob`.
+    payload: z.object({ runId: z.string(), waitLockId: z.string() }),
+    handler: async ({ data }) => {
+      const { runId, waitLockId } = data;
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);
       if (!lock || lock.kind !== "until") {
         args.logger.debug(
-          `wait-timeout: lock ${waitLockId} gone (woken / cancelled)`,
+          `wait-timeout: lock ${waitLockId} gone (woken / canceled)`,
         );
         return;
       }
@@ -78,13 +76,9 @@ export async function startWaitTimeoutQueueConsumer(
           runAs: automation.runAs ?? null,
         },
       });
-    },
-    { consumerGroup: "automation-wait-timeout", maxRetries: 3 },
-  );
-
-  return {
-    stop: async () => {
-      await queue.stop();
+      return lock.timeoutAt && isTooLate({ since: lock.timeoutAt })
+        ? "stale"
+        : undefined;
     },
   };
 }

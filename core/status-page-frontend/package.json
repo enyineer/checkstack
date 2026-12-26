@@ -7,6 +7,10 @@
     "**/*.css"
   ],
   "main": "src/index.tsx",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./public-kit": "./src/public-kit/index.ts"
+  },
   "checkstack": {
     "type": "frontend"
   },
@@ -16,20 +20,25 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@checkstack/status-page-common": "workspace:*",
+    "@checkstack/auth-common": "workspace:*",
     "@checkstack/auth-frontend": "workspace:*",
-    "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/status-page-common": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "lucide-react": "^1.17.0",
-    "react": "19.2.7",
+    "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.100.14",
+    "react": "^19.2.0",
     "react-router": "^8.5.1"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
-    "@checkstack/test-utils-frontend": "^0.1.5",
+    "@checkstack/test-utils-frontend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
+    "@storybook/react": "^10.5.9",
     "@testing-library/react": "^16.3.2",
     "@types/react": "^19.0.0",
     "typescript": "^5.0.0"

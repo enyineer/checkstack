@@ -1,4 +1,5 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
+import { mapRead, staticRead, type GatedRead } from "@checkstack/frontend-api";
 import {
   applyLegend,
   type DataFrame,
@@ -7,11 +8,69 @@ import {
 } from "@checkstack/dashboards-common";
 import type { RegisteredDataSource } from "../hooks/registries";
 
+/**
+ * One query's result: its gate-fused read. A panel renders `denied` as "no
+ * access", `error` as an error and only a READY read as data (or "no
+ * data"), so a failed or refused query never shows as an empty chart.
+ */
 export interface QueryResultEntry {
   refId: string;
-  frames: DataFrame[];
-  isLoading: boolean;
-  error: string | null;
+  read: GatedRead<DataFrame[]>;
+  /** The query waits for the reader to choose something (see `PanelQueryRead`). */
+  needsInput?: string;
+  /** The plugin of the data source is gone (see `PanelQueryRead`). */
+  notInstalled?: boolean;
+}
+
+/** A query that cannot run until the reader picks something: a prompt, not an error. */
+function needsInputEntry({
+  refId,
+  message,
+}: {
+  refId: string;
+  message: string;
+}): QueryResultEntry {
+  return {
+    refId,
+    read: staticRead({ state: "idle" }),
+    needsInput: message,
+  };
+}
+
+/** A query whose data source is not installed: trying again does not help. */
+function notInstalledEntry({
+  refId,
+}: {
+  refId: string;
+}): QueryResultEntry {
+  return {
+    refId,
+    notInstalled: true,
+    read: staticRead({
+      state: "error",
+      error: new Error("The plugin that provides this data source is not installed"),
+    }),
+  };
+}
+
+/**
+ * Keeps the last READY read while a refresh (a new time range, an auto-refresh
+ * tick: a new query key) loads, so a panel does not flash a skeleton on every
+ * refresh. Every other state (denied, error, idle) passes through at once.
+ */
+function useKeepLastReady(
+  read: GatedRead<DataFrame[]>,
+): GatedRead<DataFrame[]> {
+  const last = useRef<GatedRead<DataFrame[]> | null>(null);
+  if (read.state === "ready") {
+    last.current = read;
+    return read;
+  }
+  if (read.state === "loading" && last.current?.state === "ready") {
+    return { ...last.current, isFetching: true, refetch: read.refetch };
+  }
+  if (read.state !== "loading") last.current = null;
+  return read;
 }
 
 interface ChainProps {
@@ -38,16 +97,18 @@ const QueryLink: React.FC<ChainProps & { dataSource: RegisteredDataSource }> = (
         : props.context,
     [query.systemId, props.context],
   );
-  const result = dataSource.metadata.useQueryData({
-    query: query.query,
-    context,
-    enabled: props.enabled,
-  });
+  const result = useKeepLastReady(
+    dataSource.metadata.useQueryData({
+      query: query.query,
+      context,
+      enabled: props.enabled,
+    }),
+  );
   const entry: QueryResultEntry = {
     refId: query.refId,
-    frames: applyLegend({ frames: result.frames, legend: query.legend }),
-    isLoading: result.isLoading,
-    error: result.error ?? null,
+    read: mapRead(result, (frames) =>
+      applyLegend({ frames, legend: query.legend }),
+    ),
   };
   return (
     <QueryChain
@@ -82,12 +143,10 @@ export const QueryChain: React.FC<ChainProps> = (props) => {
         index={index + 1}
         results={[
           ...results,
-          {
+          needsInputEntry({
             refId: query.refId,
-            frames: [],
-            isLoading: false,
-            error: "Pick a system for this query",
-          },
+            message: "Pick a system to see data",
+          }),
         ]}
       />
     );
@@ -99,12 +158,7 @@ export const QueryChain: React.FC<ChainProps> = (props) => {
         index={index + 1}
         results={[
           ...results,
-          {
-            refId: query.refId,
-            frames: [],
-            isLoading: false,
-            error: `Data source "${query.dataSourceId}" is not installed`,
-          },
+          notInstalledEntry({ refId: query.refId }),
         ]}
       />
     );

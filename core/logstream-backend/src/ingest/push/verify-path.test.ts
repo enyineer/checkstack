@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { CachedScope } from "@checkstack/cache-utils";
-import { createPushTokenLookup } from "@checkstack/telemetry-backend";
+import { createPushTokenLookup } from "@checkstack/telemetry-backend-api";
 import { generateToken } from "../../token-crypto";
 import { createIngestAuthenticator } from "../auth";
 import { authenticateRequest } from "../endpoints/authenticate";
@@ -12,16 +12,23 @@ import { createStubPushVerifier, type StubPushSource } from "./stub-verifier";
 function memoryCache(): CachedScope {
   const store = new Map<string, unknown>();
   const provider = {
-    get: async <T>(key: string): Promise<T | undefined> =>
+    get: async <T>({ key }: { key: string }): Promise<T | undefined> =>
       store.get(key) as T | undefined,
-    set: async (key: string, value: unknown) => {
+    set: async ({
+      key,
+      value,
+    }: {
+      key: string;
+      value: unknown;
+      ttlMs?: number;
+    }) => {
       store.set(key, value);
     },
-    delete: async (key: string) => {
+    delete: async ({ key }: { key: string }) => {
       store.delete(key);
     },
     deleteByPrefix: async () => 0,
-    has: async (key: string) => store.has(key),
+    has: async ({ key }: { key: string }) => store.has(key),
   };
   return { provider } as unknown as CachedScope;
 }

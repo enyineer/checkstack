@@ -7,6 +7,7 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { SourceBinding } from "@checkstack/telemetry-common";
 
 /**
@@ -73,8 +74,20 @@ export const telemetrySources = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    /**
+     * True when the config mentions a secret reference (`${{ secrets.NAME }}`
+     * or a `secretEnv` mapping). Generated, so it can never drift from the
+     * config. The secret-usage contributor reads only these rows (a partial
+     * index) instead of scanning every source.
+     */
+    referencesSecrets: boolean("references_secrets").generatedAlwaysAs(
+      sql`(("config")::text LIKE '%secrets.%' OR ("config")::text LIKE '%secretEnv%')`,
+    ),
   },
   (t) => [
+    index("telemetry_sources_references_secrets_idx")
+      .on(t.id)
+      .where(sql`${t.referencesSecrets}`),
     index("telemetry_sources_type_idx").on(t.sourceTypeId),
     index("telemetry_sources_enabled_idx").on(t.enabled),
     index("telemetry_sources_push_hash_idx").on(t.pushTokenHash),
@@ -82,4 +95,3 @@ export const telemetrySources = pgTable(
 );
 
 export type TelemetrySourceRow = typeof telemetrySources.$inferSelect;
-export type NewTelemetrySourceRow = typeof telemetrySources.$inferInsert;

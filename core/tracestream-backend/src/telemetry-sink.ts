@@ -17,19 +17,17 @@
  * `registerIngest` exposes the shared pipeline + config resolver.
  */
 
-import { qualifyAccessRuleId } from "@checkstack/common";
-import type { AuthService, Logger } from "@checkstack/backend-api";
+import type { AuthService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
-  pluginMetadata,
   tracestreamAccess,
-  tracestreamResourceTypes,
-} from "@checkstack/tracestream-common";
+  tracestreamResourceTypes } from "@checkstack/tracestream-common";
 import type { NormalizedSpan } from "@checkstack/telemetry-common";
 import {
   createStreamBindAuthorizer,
   type TelemetrySinkContribution,
   type TelemetrySinkWriteResult,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { IngestPipeline } from "./ingest/pipeline";
 import type { StreamConfigResolver } from "./ingest/stream-config";
 
@@ -77,7 +75,7 @@ export function createTracestreamTelemetrySink({
       resolveStreams,
       listStreams,
       auth,
-      manageRuleId: qualifyAccessRuleId(pluginMetadata, tracestreamAccess.manage),
+      manageRuleId: tracestreamAccess.manage.qualifiedId,
       objectType: tracestreamResourceTypes.stream,
       noun: "trace stream",
     });

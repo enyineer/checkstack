@@ -1,5 +1,7 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
+import { cn, controlHeight, focusRing } from "../../utils";
+import { selectTriggerClass } from "../Select";
 
 import {
   Badge,
@@ -8,8 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  Input,
-  Label,
+  SearchInput,
   Select,
   SelectContent,
   SelectItem,
@@ -19,8 +20,21 @@ import {
 } from "../../index";
 
 import type { DynamicOptionsFieldProps, ResolverOption } from "./types";
-import { getCleanDescription, NONE_SENTINEL, coerceNumberInput } from "./utils";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  mergeOptionPages,
+  normalizeOptionsResult,
+  searchesOnServer,
+} from "./optionsResolvers.logic";
+
+/** How long typing pauses before the server is asked (server-side search). */
+const SERVER_SEARCH_DEBOUNCE_MS = 250;
+import {
+  getCleanDescription,
+  NONE_SENTINEL,
+  coerceNumberInput,
+  selectPlaceholder,
+} from "./utils";
+import { QueryErrorState } from "../QueryErrorState";
 
 /**
  * Field component for dynamically resolved options.
@@ -42,8 +56,9 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   optionsResolvers,
   resolversDependencyKey,
   onChange,
-  hideHeader,
   onOptionsLoaded,
+  invalid = false,
+  errorId,
 }) => {
   // Resolver options always carry STRING values, but a number/integer field
   // stores a NUMBER. Bridge both directions here: `valueString` is what option
@@ -68,10 +83,20 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
 
   const [options, setOptions] = React.useState<ResolverOption[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | undefined>();
+  const [failure, setFailure] = React.useState<{ error: unknown; resource: string } | undefined>();
+  // Counts "Try again", which runs the fetch effect once more.
+  const [attempt, setAttempt] = React.useState(0);
+  const retry = React.useCallback(() => setAttempt((count) => count + 1), []);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [open, setOpen] = React.useState(false);
+  const listboxId = React.useId();
   const [catalogOpen, setCatalogOpen] = React.useState(false);
+  // Paging / server-side search state (see `searchesOnServer`): set from the
+  // FIRST page of the unfiltered list.
+  const [serverSearch, setServerSearch] = React.useState(false);
+  const [nextCursor, setNextCursor] = React.useState<string | undefined>();
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [searching, setSearching] = React.useState(false);
 
   // Use ref to store formValues to avoid re-renders when unrelated fields change
   const formValuesRef = React.useRef(formValues);
@@ -98,38 +123,46 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   React.useEffect(() => {
     const resolver = optionsResolversRef.current[resolverName];
     if (!resolver) {
-      const message = `Resolver "${resolverName}" not found`;
-      setError(message);
+      const error = new Error(`Resolver "${resolverName}" not found`);
+      setFailure({ error, resource: "the options" });
       setLoading(false);
-      onOptionsLoadedRef.current?.({ options: [], error: message });
+      onOptionsLoadedRef.current?.({ options: [], failure: { error, retry } });
       return;
     }
 
     let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
-    setError(undefined);
+    setFailure(undefined);
 
     // Use refs to get the current resolvers + form values without adding them
     // to the dependencies (see the refs above).
-    resolver(formValuesRef.current)
-      .then((result) => {
+    resolver(formValuesRef.current, { signal: controller.signal })
+      .then((raw) => {
         if (!cancelled) {
-          setOptions(result);
+          const page = normalizeOptionsResult({ result: raw });
+          setOptions(page.items);
+          setServerSearch(searchesOnServer({ page }));
+          setNextCursor(page.nextCursor);
+          setSearchQuery("");
           setLoading(false);
-          onOptionsLoadedRef.current?.({ options: result });
+          onOptionsLoadedRef.current?.({ options: page.items });
         }
       })
-      .catch((error_) => {
+      .catch((error: unknown) => {
         if (!cancelled) {
-          const message = extractErrorMessage(error_, "Failed to load options");
-          setError(message);
+          setFailure({ error, resource: "the options" });
           setLoading(false);
-          onOptionsLoadedRef.current?.({ options: [], error: message });
+          onOptionsLoadedRef.current?.({
+            options: [],
+            failure: { error, retry },
+          });
         }
       });
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
     // Re-fetch when the resolver NAME, this field's declared `x-depends-on`
     // values, or the EXTERNAL `resolversDependencyKey` change - the last covers
@@ -138,32 +171,106 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
     // An unrelated field re-rendering the form still does NOT refetch (the
     // resolvers object identity is read via ref above, and the key is a stable
     // fingerprint the host memoizes).
-  }, [resolverName, dependencyValues, resolversDependencyKey]);
+  }, [resolverName, dependencyValues, resolversDependencyKey, attempt, retry]);
 
-  // Filter options based on search query
+  // Server-side search: when the resolver reported a partial list, typing asks
+  // the resolver (debounced, previous request aborted) instead of filtering
+  // the first page locally.
+  React.useEffect(() => {
+    if (!serverSearch || !open) return;
+    const resolver = optionsResolversRef.current[resolverName];
+    if (!resolver) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setSearching(true);
+      resolver(formValuesRef.current, {
+        query: searchQuery.trim() || undefined,
+        signal: controller.signal,
+      })
+        .then((raw) => {
+          if (cancelled) return;
+          const page = normalizeOptionsResult({ result: raw });
+          setOptions(page.items);
+          setNextCursor(page.nextCursor);
+          setSearching(false);
+        })
+        .catch(() => {
+          if (!cancelled) setSearching(false);
+        });
+    }, SERVER_SEARCH_DEBOUNCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [serverSearch, open, searchQuery, resolverName]);
+
+  const loadMore = React.useCallback(() => {
+    const resolver = optionsResolversRef.current[resolverName];
+    if (!resolver || nextCursor === undefined) return;
+    setLoadingMore(true);
+    resolver(formValuesRef.current, {
+      query: searchQuery.trim() || undefined,
+      cursor: nextCursor,
+    })
+      .then((raw) => {
+        const page = normalizeOptionsResult({ result: raw });
+        setOptions((shown) => mergeOptionPages({ shown, next: page.items }));
+        setNextCursor(page.nextCursor);
+      })
+      .catch((error: unknown) => setFailure({ error, resource: "more options" }))
+      .finally(() => setLoadingMore(false));
+  }, [resolverName, nextCursor, searchQuery]);
+
+  // Filter options based on search query (server-side search already filtered)
   const filteredOptions = React.useMemo(() => {
-    if (!searchable || !searchQuery.trim()) return options;
+    if (serverSearch || !searchable || !searchQuery.trim()) return options;
     const query = searchQuery.toLowerCase();
     return options.filter((opt) => opt.label.toLowerCase().includes(query));
-  }, [options, searchQuery, searchable]);
+  }, [options, searchQuery, searchable, serverSearch]);
 
   // Get the selected option label
+  // Labels seen so far: a server-side search narrows `options`, but the
+  // selected value must keep its label.
+  const seenLabels = React.useRef(new Map<string, string>());
   const selectedLabel = React.useMemo(() => {
-    const selected = options.find((opt) => opt.value === valueString);
-    return selected?.label;
+    for (const opt of options) seenLabels.current.set(opt.value, opt.label);
+    return seenLabels.current.get(valueString);
   }, [options, valueString]);
 
   const cleanDesc = getCleanDescription(description);
-  const header = hideHeader ? undefined : (
-    <div>
-      <Label htmlFor={id}>
-        {label} {isRequired && "*"}
-      </Label>
-      {cleanDesc && (
-        <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
-      )}
-    </div>
-  );
+  // Loading and failed share the size and the opaque fill of the control they
+  // stand in for, so nothing jumps when the options arrive.
+  if (loading || failure) {
+    return (
+      <div
+        id={id}
+        role={failure ? undefined : "status"}
+        className={cn(
+          controlHeight,
+          selectTriggerClass,
+          "justify-start",
+          failure && "h-auto min-h-8 border-destructive",
+        )}
+      >
+        {failure ? (
+          <QueryErrorState
+            compact
+            error={failure.error}
+            resource={failure.resource}
+            onRetry={retry}
+            className="min-w-0 text-left"
+          />
+        ) : (
+          <>
+            <Spinner size="sm" className="text-muted-foreground" />
+            <span className="text-muted-foreground">Loading options...</span>
+          </>
+        )}
+      </div>
+    );
+  }
 
   // Catalog style: a trigger button + a browsable modal of cards showing each
   // option's label AND description, so the operator can tell options apart by
@@ -172,39 +279,29 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   if (optionsStyle === "catalog") {
     const selected = options.find((opt) => opt.value === valueString);
     return (
-      <div className="space-y-2">
-        {header}
-        {loading ? (
-          <div className="flex items-center gap-2 h-10 px-3 border rounded-md bg-muted/50">
-            <Spinner size="sm" className="text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">
-              Loading options...
-            </span>
-          </div>
-        ) : error ? (
-          <div className="flex items-center h-10 px-3 border border-destructive rounded-md bg-destructive/10">
-            <span className="text-sm text-destructive">{error}</span>
-          </div>
-        ) : (
+      <div>
           <button
             id={id}
             type="button"
+            aria-invalid={invalid}
+            aria-describedby={errorId}
             onClick={() => setCatalogOpen(true)}
-            className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            className={cn(
+              focusRing, controlHeight, selectTriggerClass,
+            )}
           >
             <span className={selected ? "" : "text-muted-foreground"}>
               {selected?.label ?? `Choose ${label}`}
             </span>
-            <ChevronDown className="h-4 w-4 opacity-50" />
+            <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
           </button>
-        )}
         <Dialog open={catalogOpen} onOpenChange={setCatalogOpen}>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Choose {label}</DialogTitle>
               {cleanDesc && <DialogDescription>{cleanDesc}</DialogDescription>}
             </DialogHeader>
-            <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+            <div className="max-h-[60dvh] space-y-2 overflow-y-auto">
               {!isRequired && (
                 <button
                   type="button"
@@ -213,7 +310,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                     setCatalogOpen(false);
                   }}
                   className={`w-full rounded-md border px-3 py-2 text-left text-sm text-muted-foreground hover:border-primary ${
-                    valueString ? "" : "border-primary bg-primary/5"
+                    valueString ? "" : "border-primary bg-hover"
                   }`}
                 >
                   None
@@ -228,7 +325,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                     setCatalogOpen(false);
                   }}
                   className={`flex w-full flex-col gap-1 rounded-md border p-3 text-left transition-colors hover:border-primary ${
-                    opt.value === valueString ? "border-primary bg-primary/5" : ""
+                    opt.value === valueString ? "border-primary bg-hover" : ""
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -259,29 +356,40 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   }
 
   // Render searchable dropdown with search inside
-  if (searchable && !loading && !error && options.length > 0) {
+  if (
+    searchable &&
+    (options.length > 0 || searchQuery.trim() !== "")
+  ) {
     return (
-      <div className="space-y-2">
-        {header}
+      <div>
         <div className="relative">
           <button
+            id={id}
             type="button"
+            aria-invalid={invalid}
+            aria-describedby={errorId}
+            // A dropdown, not a disclosure: combobox semantics (the popup is a listbox).
+            role="combobox"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-controls={listboxId}
+            aria-label={`${label}: ${selectedLabel || "none selected"}`}
             onClick={() => setOpen(!open)}
-            className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className={cn(
+              focusRing, controlHeight, selectTriggerClass,
+            )}
           >
             <span className={selectedLabel ? "" : "text-muted-foreground"}>
-              {selectedLabel || `Select ${label}`}
+              {selectedLabel || selectPlaceholder(label)}
             </span>
-            <ChevronDown className="h-4 w-4 opacity-50" />
+            <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
           </button>
           {open && (
-            <div className="absolute z-[100] mt-1 w-full rounded-md border border-border bg-popover shadow-lg">
+            <div className="absolute z-[100] mt-1 w-full rounded-md border border-border bg-popover shadow-float">
               <div className="p-2 border-b border-border">
-                <Input
-                  type="text"
-                  placeholder="Search..."
+                <SearchInput
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onValueChange={setSearchQuery}
                   onKeyDown={(e) => {
                     if (e.key === "Escape") {
                       e.preventDefault();
@@ -289,22 +397,27 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                       setSearchQuery("");
                     }
                   }}
-                  role="combobox"
-                  aria-expanded={open}
-                  className="h-8"
+                  what={label}
                   autoFocus
                 />
               </div>
-              <div className="max-h-60 overflow-y-auto p-1">
+              <div
+                id={listboxId}
+                role="listbox"
+                aria-label={label}
+                className="max-h-60 overflow-y-auto p-1"
+              >
                 {filteredOptions.length === 0 ? (
                   <div className="py-2 px-3 text-sm text-muted-foreground text-center">
-                    No matching options
+                    {searching ? "Searching..." : "No matching options"}
                   </div>
                 ) : (
                   <>
                     {!isRequired && (
                       <button
                         type="button"
+                        role="option"
+                        aria-selected={!valueString}
                         onClick={() => {
                           emitValue();
                           setOpen(false);
@@ -321,6 +434,8 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                       <button
                         key={opt.value}
                         type="button"
+                        role="option"
+                        aria-selected={opt.value === valueString}
                         onClick={() => {
                           emitValue(opt.value);
                           setOpen(false);
@@ -335,6 +450,16 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                         {opt.label}
                       </button>
                     ))}
+                    {nextCursor !== undefined && (
+                      <button
+                        type="button"
+                        onClick={loadMore}
+                        disabled={loadingMore}
+                        className="w-full px-3 py-1.5 text-center text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground rounded-sm"
+                      >
+                        {loadingMore ? "Loading..." : "Load more"}
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -347,21 +472,8 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
 
   // Regular dropdown
   return (
-    <div className="space-y-2">
-      {header}
+    <div>
       <div className="relative">
-        {loading ? (
-          <div className="flex items-center gap-2 h-10 px-3 border rounded-md bg-muted/50">
-            <Spinner size="sm" className="text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">
-              Loading options...
-            </span>
-          </div>
-        ) : error ? (
-          <div className="flex items-center h-10 px-3 border border-destructive rounded-md bg-destructive/10">
-            <span className="text-sm text-destructive">{error}</span>
-          </div>
-        ) : (
           <Select
             value={valueString}
             onValueChange={(val) =>
@@ -369,12 +481,12 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             }
             disabled={options.length === 0}
           >
-            <SelectTrigger id={id}>
+            <SelectTrigger id={id} aria-invalid={invalid} aria-describedby={errorId}>
               <SelectValue
                 placeholder={
                   options.length === 0
                     ? "No options available"
-                    : `Select ${label}`
+                    : selectPlaceholder(label)
                 }
               />
             </SelectTrigger>
@@ -388,13 +500,12 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                 </SelectItem>
               )}
               {options.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
+                <SelectItem key={opt.value} value={opt.value} description={opt.description}>
                   {opt.label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        )}
       </div>
     </div>
   );

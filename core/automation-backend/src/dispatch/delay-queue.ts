@@ -13,14 +13,17 @@
  *   4. Calls `resumeRun` — which takes the advisory lock so a
  *      concurrent sweeper / consumer can't double-fire.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { WorkerDefinition } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { z } from "zod";
+import { delayResumeWorker } from "../jobs";
 
 import type { AutomationStore } from "../automation-store";
 import {
-  DELAY_QUEUE_NAME,
   resumeRun,
   type DelayResumeJob,
 } from "./engine";
+import { isTooLate } from "./staleness";
 import type { DispatchDeps } from "./types";
 
 export interface DelayQueueConsumerArgs {
@@ -29,25 +32,19 @@ export interface DelayQueueConsumerArgs {
   logger: Logger;
 }
 
-export interface DelayQueueConsumer {
-  /** Stop consuming. */
-  stop: () => Promise<void>;
-}
-
-export async function startDelayQueueConsumer(
+export function createDelayQueueWorker(
   args: DelayQueueConsumerArgs,
-): Promise<DelayQueueConsumer> {
-  const queue = args.deps.queueManager.getQueue<DelayResumeJob>(
-    DELAY_QUEUE_NAME,
-  );
-
-  await queue.consume(
-    async (job) => {
-      const { runId, waitLockId } = job.data;
+): WorkerDefinition<DelayResumeJob> {
+  return {
+    ...delayResumeWorker,
+    // Parsed before the handler runs; typed against `DelayResumeJob`.
+    payload: z.object({ runId: z.string(), waitLockId: z.string() }),
+    handler: async ({ data, job }) => {
+      const { runId, waitLockId } = data;
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);
       if (!lock) {
         args.logger.debug(
-          `delay-queue: wait lock ${waitLockId} no longer exists (run cancelled or already resumed)`,
+          `delay-queue: wait lock ${waitLockId} no longer exists (run canceled or already resumed)`,
         );
         return;
       }
@@ -69,8 +66,10 @@ export async function startDelayQueueConsumer(
       }
 
       await args.deps.runStore.deleteWaitLock(waitLockId);
+      const dueAt = lock.timeoutAt ?? job.dueAt;
       await resumeRun(args.deps, {
         runId,
+        dueAt,
         automation: {
           id: automation.id,
           name: automation.name,
@@ -80,13 +79,7 @@ export async function startDelayQueueConsumer(
         },
         waitedAtPath: lock.actionPath,
       });
-    },
-    { consumerGroup: "automation-delay-resume", maxRetries: 3 },
-  );
-
-  return {
-    stop: async () => {
-      await queue.stop();
+      return isTooLate({ since: dueAt }) ? "stale" : undefined;
     },
   };
 }

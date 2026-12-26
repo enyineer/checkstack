@@ -1,12 +1,14 @@
 {
   "name": "@checkstack/tsconfig",
   "version": "0.0.7",
+  "description": "TypeScript configurations for the parts of a Checkstack plugin: common, backend and frontend.",
   "license": "Elastic-2.0",
   "files": [
     "base.json",
     "frontend.json",
     "backend.json",
-    "common.json"
+    "common.json",
+    "vite-env.d.ts"
   ],
   "scripts": {
     "typecheck": "echo skipping",
@@ -17,6 +19,7 @@
     "@checkstack/scripts": "workspace:*"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": false
   }
 }

@@ -154,10 +154,6 @@ export const statusPageSubscribers = pgTable(
   }),
 );
 
-export type StatusPageSubscriberRow = InferSelectModel<
-  typeof statusPageSubscribers
->;
-
 /**
  * Platform-GLOBAL registry of email addresses that have proven ownership by
  * completing a double-opt-in verification at least once, on ANY status page. One
@@ -188,7 +184,3 @@ export const statusPageVerifiedEmails = pgTable(
     ),
   }),
 );
-
-export type StatusPageVerifiedEmailRow = InferSelectModel<
-  typeof statusPageVerifiedEmails
->;

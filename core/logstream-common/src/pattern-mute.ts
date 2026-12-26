@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ActorSchema } from "@checkstack/common";
+import { LogStreamIdSchema, LogPatternIdSchema } from "./ids";
 
 /**
  * Pattern muting: a muted pattern keeps being stored, counted and listed, but
@@ -28,8 +29,8 @@ export type PatternMute = z.infer<typeof PatternMuteSchema>;
 
 export const SetPatternMutedSchema = z
   .object({
-    streamId: z.string(),
-    patternId: z.string(),
+    streamId: LogStreamIdSchema,
+    patternId: LogPatternIdSchema,
     /** `true` mutes (or re-mutes, replacing reason/expiry); `false` unmutes. */
     muted: z.boolean(),
     /** Optional free-text reason, recorded with the mute. Ignored on unmute. */

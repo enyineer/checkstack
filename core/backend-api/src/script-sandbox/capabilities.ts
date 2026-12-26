@@ -117,9 +117,9 @@ export interface SandboxCapabilities {
    *
    * Gated on ALL of: Linux + unprivileged user namespaces usable + a userns
    * netns can actually be created (`clone(CLONE_NEWUSER | CLONE_NEWNET)` works,
-   * probed once) + `slirp4netns` present on PATH + a wrapper that can deliver
-   * the namespace AND expose the child PID to the parent so `slirp4netns` can
-   * attach race-free (only `bwrap`, via `--info-fd`, is used for this here).
+   * probed once with the same `unshare` the launcher runs) + `slirp4netns` and
+   * `nft` present on PATH + `bwrap` to confine the command inside that
+   * namespace (see `rootless-egress.ts`).
    *
    * The nftables allowlist + always-on metadata block are filtered INSIDE this
    * namespace exactly as on the macvlan path. The filter is loaded fail-closed
@@ -131,6 +131,13 @@ export interface SandboxCapabilities {
    * available, else degrade-and-surface to host net (never a blackhole).
    */
   netEgressRootless: boolean;
+  /**
+   * Why `bwrap` cannot build a sandbox although the kernel lets this process
+   * create namespaces: its own message, such as "bwrap: Failed to make / slave:
+   * Permission denied" under Docker's default AppArmor profile, which denies
+   * every mount. `userNsCreatable` is then false.
+   */
+  isolationError?: string;
 }
 
 /** Static addressing for the child's macvlan egress endpoint (nsjail). */
@@ -248,6 +255,42 @@ function detectUserNsCreatable(
   return result.status === 0;
 }
 
+/** Runs a program and gives back whether it succeeded and what it complained about. */
+export type ProbeRunner = (command: { file: string; args: string[] }) => {
+  ok: boolean;
+  stderr: string;
+};
+
+const runProbe: ProbeRunner = ({ file, args }) => {
+  const result = spawnSync(file, args, {
+    stdio: ["ignore", "ignore", "pipe"],
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  return {
+    ok: result.status === 0,
+    stderr: (result.stderr ?? "").trim() || (result.error?.message ?? ""),
+  };
+};
+
+/**
+ * Build the sandbox once, around `true`. Being allowed to create a namespace is
+ * not enough: the mounts inside it can still be denied (AppArmor, a masked
+ * `/proc`), and then every run would fail although the host looked capable.
+ * Returns why it failed, or undefined when it works.
+ */
+export function probeBwrap({ run = runProbe }: { run?: ProbeRunner } = {}): string | undefined {
+  const { ok, stderr } = run({
+    file: "bwrap",
+    args: [
+      "--unshare-all", "--die-with-parent",
+      "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev",
+      "--", "true",
+    ],
+  });
+  return ok ? undefined : stderr.split("\n")[0] || "bwrap failed without a message";
+}
+
 /**
  * Read the classic Debian/Ubuntu `unprivileged_userns_clone` sysctl toggle.
  * This is ONLY a cheap pre-gate for {@link detectUserNsCreatable}: an explicit
@@ -293,6 +336,9 @@ function detectEgressIface(platform: SandboxCapabilities["platform"]): string | 
   return null;
 }
 
+/** The TUN device slirp4netns needs to create the namespace's tap0. */
+export const TUN_DEVICE = "/dev/net/tun";
+
 function computeCapabilities(): SandboxCapabilities {
   const platform = detectPlatform();
   const hasPrlimit = platform === "linux" ? hasBinaryOnPath("prlimit") : false;
@@ -302,7 +348,9 @@ function computeCapabilities(): SandboxCapabilities {
   // `netNamespaces`, and `netEgressRootless` all agree and none claims a path
   // bwrap cannot actually take at spawn (default Docker seccomp blocks the clone
   // even though the static sysctl toggle reads "available").
-  const userNsCreatable = detectUserNsCreatable(platform);
+  const canUnshare = detectUserNsCreatable(platform);
+  const isolationError = canUnshare && wrapper === "bwrap" ? probeBwrap() : undefined;
+  const userNsCreatable = canUnshare && isolationError === undefined;
   const userNamespaces = userNsCreatable;
   const euidIsRoot = detectEuidIsRoot();
   // Only wrappers we actually use to create the per-run net namespace count:
@@ -325,10 +373,10 @@ function computeCapabilities(): SandboxCapabilities {
   const netEgressAddressing =
     netEgressIface === null ? null : detectMacvlanAddressing();
   // Rootless egress (slirp4netns) is the fallback when the privileged macvlan
-  // path is unavailable. It needs: a wrapper that exposes the child PID for a
-  // race-free slirp4netns attach (only `bwrap --info-fd` is used here), an
-  // actually-creatable unprivileged user+net namespace, and `slirp4netns` on
-  // PATH. No CAP_NET_ADMIN, no host uplink, no operator addressing — the
+  // path is unavailable. It needs: `bwrap` (it confines the command inside the
+  // launcher's namespace), an actually-creatable unprivileged user+net
+  // namespace (the same `unshare` the launcher runs), and `slirp4netns` + `nft`
+  // on PATH. No CAP_NET_ADMIN, no host uplink, no operator addressing — the
   // userspace stack supplies deterministic addressing. We still gate on
   // `userNamespaces` (the static toggle) AND the live clone probe so we never
   // claim it where the namespace can't be made.
@@ -336,7 +384,14 @@ function computeCapabilities(): SandboxCapabilities {
     platform === "linux" &&
     wrapper === "bwrap" &&
     userNsCreatable &&
-    hasBinaryOnPath("slirp4netns");
+    hasBinaryOnPath("slirp4netns") &&
+    // The launcher loads the fail-closed filter with `nft` before tap0 exists;
+    // without it every allowlisted run would fail rather than degrade.
+    hasBinaryOnPath("nft") &&
+    // slirp4netns opens the TUN device to create tap0. A container without
+    // `/dev/net/tun` (Docker's default; pass `--device /dev/net/tun`) cannot
+    // plumb egress, so the path is not offered there.
+    existsSync(TUN_DEVICE);
   return {
     platform,
     euidIsRoot,
@@ -349,9 +404,11 @@ function computeCapabilities(): SandboxCapabilities {
     netEgressIface,
     netEgressAddressing,
     netEgressRootless,
+    ...(isolationError !== undefined && { isolationError }),
   };
 }
 
+/** @perCopy a cache of a probe of the operating system. */
 let cached: SandboxCapabilities | undefined;
 
 /**

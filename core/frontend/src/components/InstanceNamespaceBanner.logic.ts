@@ -25,11 +25,10 @@ export function describeInstanceBanner({
   const ns = (namespace ?? "").trim();
   if (ns === "") return null;
   return {
-    label: `Preview instance: ${ns}`,
+    label: `Preview copy: ${ns}`,
     title:
-      `You are viewing the "${ns}" preview instance. It shares external ` +
-      `infrastructure (redis, etc.) with the default instance but is isolated ` +
-      `by namespace, so it cannot collide with or read the default instance's ` +
-      `state.`,
+      `This is the preview copy "${ns}". It uses the same Redis as the main ` +
+      `server, but keeps its data apart: neither can read or change what ` +
+      `belongs to the other.`,
   };
 }

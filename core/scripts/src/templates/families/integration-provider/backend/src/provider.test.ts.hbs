@@ -1,0 +1,72 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { auditConfigBounds } from "@checkstack/backend-api";
+import { integrationProviderExtensionPoint } from "@checkstack/integration-backend-api";
+import { createMockLogger, createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import { {{localNameCamel}}Provider } from "./provider";
+
+describe("{{pluginBaseName}} integration provider", () => {
+  let server: ReturnType<typeof Bun.serve>;
+  let seenAuthorization: string | null = null;
+
+  beforeAll(() => {
+    server = Bun.serve({
+      port: 0,
+      fetch: (request) => {
+        seenAuthorization = request.headers.get("authorization");
+        const { pathname } = new URL(request.url);
+        if (pathname === "/health") return new Response("ok");
+        if (pathname === "/projects") {
+          return Response.json([{ id: "p1", name: "Platform" }]);
+        }
+        return new Response("not found", { status: 404 });
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await server.stop(true);
+  });
+
+  const connection = () => ({
+    baseUrl: `http://127.0.0.1:${server.port}`,
+    token: "t0ken",
+  });
+
+  it("registers the provider through the extension point", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    const [contribution] = t.contributionsTo(integrationProviderExtensionPoint);
+    expect(contribution?.args[0]).toBe({{localNameCamel}}Provider);
+  });
+
+  it("keeps every config field described and bounded", () => {
+    expect(
+      auditConfigBounds({ schema: {{localNameCamel}}Provider.config.schema }),
+    ).toEqual([]);
+  });
+
+  it("tests a connection with the bearer token", async () => {
+    const outcome = await {{localNameCamel}}Provider.testConnection?.({ config: connection() });
+    expect(outcome?.ok).toBe(true);
+    expect(seenAuthorization).toBe("Bearer t0ken");
+  });
+
+  it("reports an unreachable service instead of throwing", async () => {
+    const outcome = await {{localNameCamel}}Provider.testConnection?.({
+      config: { baseUrl: "http://127.0.0.1:1", token: "t" },
+    });
+    expect(outcome?.ok).toBe(false);
+  });
+
+  it("offers the service's projects as dropdown options", async () => {
+    const options = await {{localNameCamel}}Provider.getConnectionOptions?.({
+      connectionId: "c1",
+      resolverName: "projects",
+      context: {},
+      logger: createMockLogger(),
+      getConnectionWithCredentials: async () => ({ config: connection() }),
+    });
+    expect(options).toEqual([{ value: "p1", label: "Platform" }]);
+  });
+});

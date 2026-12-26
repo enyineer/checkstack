@@ -1,7 +1,9 @@
-import { eq, and, isNull, desc, gte, lte, or } from "drizzle-orm";
+import { eq, and, inArray, isNull, desc, gte, lte, or } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import * as schema from "./schema";
+import { notifyLinksChanged } from "./links-changed";
+import { notifyObjectiveDeleted } from "./objective-deleted";
 import {
   aggregateWindowedDowntime,
   type MaintenanceWindowInput,
@@ -12,6 +14,7 @@ import {
   sloDailySnapshots,
   sloStreaks,
   sloAchievements,
+  sloBudgetEvaluations,
 } from "./schema";
 import type {
   CreateSloObjectiveInput,
@@ -26,6 +29,16 @@ import type {
 } from "@checkstack/slo-common";
 
 type Db = SafeDatabase<typeof schema>;
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * Runs as the LAST statement of a write's OWN transaction, on that
+ * transaction's handle: the caller records its outbox event (`core.resource.*`)
+ * through `tx`, so the event commits or rolls back WITH the write.
+ */
+export type InWriteTransaction<Args extends object = object> = (
+  args: { tx: Tx } & Args,
+) => Promise<void>;
 
 function generateId(): string {
   return crypto.randomUUID();
@@ -69,8 +82,10 @@ export class SloService {
 
   async createObjective({
     input,
+    inTransaction,
   }: {
     input: CreateSloObjectiveInput;
+    inTransaction?: InWriteTransaction<{ id: string }>;
   }): Promise<SloObjective> {
     const id = generateId();
     const now = new Date();
@@ -105,60 +120,78 @@ export class SloService {
         currentStreak: 0,
         bestStreak: 0,
       });
+
+      await inTransaction?.({ tx, id });
     });
 
+    await notifyLinksChanged();
     return (await this.getObjective({ id }))!;
   }
 
   async updateObjective({
     input,
+    inTransaction,
   }: {
     input: UpdateSloObjectiveInput;
+    inTransaction?: InWriteTransaction<{ objective: SloObjective }>;
   }): Promise<SloObjective | undefined> {
     // Batched: the existence check, the update, and the reload of the fresh
     // row run under one SET LOCAL search_path. `.returning()` folds the reload
     // into the UPDATE, so this is a single transaction (one SELECT + one
     // UPDATE ... RETURNING) instead of three standalone scoped queries.
-    return withScopedTransaction(this.db, async (tx) => {
-      const [existing] = await tx
-        .select()
-        .from(sloObjectives)
-        .where(eq(sloObjectives.id, input.id));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(sloObjectives)
+          .where(eq(sloObjectives.id, input.id));
 
-      if (!existing) return;
+        if (!existing) return;
 
-      const updateData: Partial<typeof sloObjectives.$inferInsert> = {
-        updatedAt: new Date(),
-      };
-      if (input.target !== undefined) updateData.target = input.target;
-      if (input.windowDays !== undefined)
-        updateData.windowDays = input.windowDays;
-      if (input.dependencyExclusion !== undefined)
-        updateData.dependencyExclusion = input.dependencyExclusion;
-      if (input.excludedDependencyIds !== undefined)
-        updateData.excludedDependencyIds = input.excludedDependencyIds;
-      if (input.excludeMaintenanceWindows !== undefined)
-        updateData.excludeMaintenanceWindows = input.excludeMaintenanceWindows;
-      if (input.burnRateThresholds !== undefined) {
-        updateData.burnRateWarningPercent =
-          input.burnRateThresholds.warningPercent;
-        updateData.burnRateCriticalPercent =
-          input.burnRateThresholds.criticalPercent;
-        updateData.burnRateFastBurnMultiplier =
-          input.burnRateThresholds.fastBurnMultiplier;
-      }
+        const updateData: Partial<typeof sloObjectives.$inferInsert> = {
+          updatedAt: new Date(),
+        };
+        if (input.target !== undefined) updateData.target = input.target;
+        if (input.windowDays !== undefined)
+          updateData.windowDays = input.windowDays;
+        if (input.dependencyExclusion !== undefined)
+          updateData.dependencyExclusion = input.dependencyExclusion;
+        if (input.excludedDependencyIds !== undefined)
+          updateData.excludedDependencyIds = input.excludedDependencyIds;
+        if (input.excludeMaintenanceWindows !== undefined)
+          updateData.excludeMaintenanceWindows =
+            input.excludeMaintenanceWindows;
+        // An omitted threshold is `undefined` here, which leaves its column alone.
+        if (input.burnRateThresholds !== undefined) {
+          updateData.burnRateWarningPercent =
+            input.burnRateThresholds.warningPercent;
+          updateData.burnRateCriticalPercent =
+            input.burnRateThresholds.criticalPercent;
+          updateData.burnRateFastBurnMultiplier =
+            input.burnRateThresholds.fastBurnMultiplier;
+        }
 
-      const [updated] = await tx
-        .update(sloObjectives)
-        .set(updateData)
-        .where(eq(sloObjectives.id, input.id))
-        .returning();
+        const [updated] = await tx
+          .update(sloObjectives)
+          .set(updateData)
+          .where(eq(sloObjectives.id, input.id))
+          .returning();
 
-      return mapObjectiveRow(updated);
+        const objective = mapObjectiveRow(updated);
+        await inTransaction?.({ tx, objective });
+        return objective;
+      },
     });
   }
 
-  async deleteObjective({ id }: { id: string }): Promise<boolean> {
+  async deleteObjective({
+    id,
+    inTransaction,
+  }: {
+    id: string;
+    inTransaction?: InWriteTransaction;
+  }): Promise<boolean> {
     const [existing] = await this.db
       .select()
       .from(sloObjectives)
@@ -167,18 +200,133 @@ export class SloService {
     if (!existing) return false;
 
     // Cascade delete handles downtime events, snapshots, streaks
-    await this.db.delete(sloObjectives).where(eq(sloObjectives.id, id));
+    await this.db.transaction(async (tx) => {
+      await tx.delete(sloObjectives).where(eq(sloObjectives.id, id));
+      await inTransaction?.({ tx });
+    });
+    await notifyLinksChanged();
+    await notifyObjectiveDeleted({ objectiveId: id });
     return true;
   }
 
+  /** Delete every objective of a system; returns the ids that were deleted. */
   async deleteObjectivesForSystem({
     systemId,
+    inTransaction,
   }: {
     systemId: string;
+    inTransaction?: InWriteTransaction<{ ids: string[] }>;
+  }): Promise<string[]> {
+    const ids = await this.db.transaction(async (tx) => {
+      const removed = await tx
+        .delete(sloObjectives)
+        .where(eq(sloObjectives.systemId, systemId))
+        .returning({ id: sloObjectives.id });
+      const deletedIds = removed.map((row) => row.id);
+      await inTransaction?.({ tx, ids: deletedIds });
+      return deletedIds;
+    });
+    await notifyLinksChanged();
+    return ids;
+  }
+
+  /**
+   * The system of each of these objectives (ONE set-based query): the
+   * `parentsOf` half of the team-access inheritance edge. An objective has
+   * exactly one system, so "any" and "every" linked system coincide.
+   */
+  async listSystemIdsByObjective(
+    objectiveIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const byObjective = new Map<string, string[]>();
+    if (objectiveIds.length === 0) return byObjective;
+    const rows = await this.db
+      .select({ id: sloObjectives.id, systemId: sloObjectives.systemId })
+      .from(sloObjectives)
+      .where(inArray(sloObjectives.id, [...new Set(objectiveIds)]));
+    for (const r of rows) byObjective.set(r.id, [r.systemId]);
+    return byObjective;
+  }
+
+  /**
+   * The objectives of each of these systems (ONE set-based query): the
+   * `childrenOf` half of the team-access inheritance edge. Systems with no
+   * objective are absent from the map.
+   */
+  async listObjectiveIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .select({ id: sloObjectives.id, systemId: sloObjectives.systemId })
+      .from(sloObjectives)
+      .where(inArray(sloObjectives.systemId, [...new Set(systemIds)]));
+    for (const r of rows) {
+      const list = bySystem.get(r.systemId);
+      if (list) list.push(r.id);
+      else bySystem.set(r.systemId, [r.id]);
+    }
+    return bySystem;
+  }
+
+  // ===========================================================================
+  // PUBLISHED BUDGET (the `slo` entity's budgetRemainingPercent)
+  // ===========================================================================
+
+  /** The last published budget of each objective; unpublished ones are absent. */
+  async getBudgetEvaluations(
+    objectiveIds: ReadonlyArray<string>,
+  ): Promise<Map<string, { budgetRemainingPercent: number; evaluatedAt: Date }>> {
+    const out = new Map<
+      string,
+      { budgetRemainingPercent: number; evaluatedAt: Date }
+    >();
+    if (objectiveIds.length === 0) return out;
+    const rows = await this.db
+      .select()
+      .from(sloBudgetEvaluations)
+      .where(inArray(sloBudgetEvaluations.objectiveId, [...new Set(objectiveIds)]));
+    for (const row of rows) {
+      out.set(row.objectiveId, {
+        budgetRemainingPercent: row.budgetRemainingPercent,
+        evaluatedAt: row.evaluatedAt,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Publish an evaluated budget. A write never replaces a NEWER evaluation, so
+   * two evaluations that finish out of order cannot move the budget backwards
+   * in time.
+   */
+  async publishBudgetEvaluation({
+    objectiveId,
+    budgetRemainingPercent,
+    evaluatedAt,
+  }: {
+    objectiveId: string;
+    budgetRemainingPercent: number;
+    evaluatedAt: Date;
   }): Promise<void> {
     await this.db
-      .delete(sloObjectives)
-      .where(eq(sloObjectives.systemId, systemId));
+      .insert(sloBudgetEvaluations)
+      .values({ objectiveId, budgetRemainingPercent, evaluatedAt })
+      .onConflictDoUpdate({
+        target: sloBudgetEvaluations.objectiveId,
+        set: { budgetRemainingPercent, evaluatedAt },
+        setWhere: lte(sloBudgetEvaluations.evaluatedAt, evaluatedAt),
+      });
+  }
+
+  /** Objectives with at least one open downtime event (budget is falling). */
+  async listObjectiveIdsWithOpenDowntime(): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ objectiveId: sloDowntimeEvents.objectiveId })
+      .from(sloDowntimeEvents)
+      .where(isNull(sloDowntimeEvents.endTime));
+    return rows.map((row) => row.objectiveId);
   }
 
   // ===========================================================================
@@ -247,33 +395,36 @@ export class SloService {
     // under one SET LOCAL search_path. `.returning()` folds the reload into
     // the UPDATE, so this is one transaction (a SELECT + an UPDATE ...
     // RETURNING) instead of three standalone scoped queries.
-    return withScopedTransaction(this.db, async (tx) => {
-      const [event] = await tx
-        .select()
-        .from(sloDowntimeEvents)
-        .where(eq(sloDowntimeEvents.id, id));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const [event] = await tx
+          .select()
+          .from(sloDowntimeEvents)
+          .where(eq(sloDowntimeEvents.id, id));
 
-      if (!event || event.endTime) {
-        throw new Error(
-          `Cannot close downtime event ${id}: not found or already closed`,
-        );
-      }
+        if (!event || event.endTime) {
+          throw new Error(
+            `Cannot close downtime event ${id}: not found or already closed`,
+          );
+        }
 
-      const requestedEnd = endTime ?? new Date();
-      const end =
-        requestedEnd.getTime() < event.startTime.getTime()
-          ? event.startTime
-          : requestedEnd;
-      const durationSeconds =
-        (end.getTime() - event.startTime.getTime()) / 1000;
+        const requestedEnd = endTime ?? new Date();
+        const end =
+          requestedEnd.getTime() < event.startTime.getTime()
+            ? event.startTime
+            : requestedEnd;
+        const durationSeconds =
+          (end.getTime() - event.startTime.getTime()) / 1000;
 
-      const [updated] = await tx
-        .update(sloDowntimeEvents)
-        .set({ endTime: end, durationSeconds })
-        .where(eq(sloDowntimeEvents.id, id))
-        .returning();
+        const [updated] = await tx
+          .update(sloDowntimeEvents)
+          .set({ endTime: end, durationSeconds })
+          .where(eq(sloDowntimeEvents.id, id))
+          .returning();
 
-      return mapDowntimeEventRow(updated);
+        return mapDowntimeEventRow(updated);
+      },
     });
   }
 

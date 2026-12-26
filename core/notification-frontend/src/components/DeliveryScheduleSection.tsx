@@ -1,0 +1,300 @@
+import { CHANGES_SAVED } from "@checkstack/common";
+import { useMemo } from "react";
+import {
+  Panel,
+  Label,
+  LoadingSpinner,
+  QueryErrorState,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SettingsSaveBar,
+  SettingsSection,
+  TimeOfDayInput,
+  Toggle,
+  useEditorForm,
+  FormGrid,
+  FormRow,
+} from "@checkstack/ui";
+import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  NotificationApi,
+  type ChannelSchedule,
+  type DeliveryMode,
+  type DeliverySchedule,
+} from "@checkstack/notification-common";
+import {
+  browserTimeZone,
+  describeChannelMode,
+  describeQuietWindow,
+  diffDraft,
+  listTimeZones,
+  MODE_LABEL,
+  toDraft,
+  validateDraft,
+  type ScheduleDraft,
+} from "./deliverySchedule.logic";
+
+/** Placeholder until the saved schedule seeds the draft (`isSeeded` gates it). */
+const EMPTY_QUIET_HOURS: ScheduleDraft["quietHours"] = {
+  enabled: false,
+  timeZone: "UTC",
+  start: "22:00",
+  end: "07:00",
+  criticalBypass: true,
+};
+
+const MODES: DeliveryMode[] = ["instant", "hourly", "daily"];
+
+/**
+ * Settings > Personal > Notification settings > Delivery schedule: quiet hours (held
+ * notifications arrive as ONE digest when the window ends) and, per external
+ * channel, instant delivery or an hourly / daily digest.
+ */
+export function DeliveryScheduleSection() {
+  const client = usePluginClient(NotificationApi);
+  // Seeded once (the loader never serves a stale cache); background refetches
+  // do not reset what the user is editing.
+  const editor = useEditorForm<DeliverySchedule, ScheduleDraft>({
+    useLoader: (options) =>
+      client.getMyDeliverySchedule.useGatedQuery({}, options),
+    toForm: (schedule) => toDraft({ schedule }),
+    initial: { quietHours: EMPTY_QUIET_HOURS, channels: {} },
+  });
+  const { data: saved, isLoading, setForm: setDraft } = editor;
+  const draft = editor.isSeeded ? editor.form : undefined;
+
+  const save = client.setMyDeliverySchedule.useMutation({
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the delivery schedule" },
+  });
+
+  const zones = useMemo(
+    () => listTimeZones({ include: draft?.quietHours.timeZone }),
+    [draft?.quietHours.timeZone],
+  );
+
+  if (editor.isError) {
+    return (
+      <SettingsSection
+        id="schedule"
+        title="Delivery schedule"
+        description="Quiet hours and digests for your external channels."
+      >
+        <QueryErrorState
+          error={editor.error}
+          resource="your delivery schedule"
+          onRetry={() => editor.refetch()}
+        />
+      </SettingsSection>
+    );
+  }
+
+  if (isLoading || !saved || !draft) {
+    return (
+      <SettingsSection
+        id="schedule"
+        title="Delivery schedule"
+        description="Quiet hours and digests for your external channels."
+      >
+        <LoadingSpinner />
+      </SettingsSection>
+    );
+  }
+
+  const problem = validateDraft({ draft });
+  const diff = diffDraft({ saved, draft });
+  const { quietHours } = draft;
+  const setQuiet = (patch: Partial<typeof quietHours>) =>
+    setDraft({ ...draft, quietHours: { ...quietHours, ...patch } });
+  const setChannel = (strategyId: string, patch: Partial<ChannelSchedule>) => {
+    const current = draft.channels[strategyId];
+    if (!current) return;
+    setDraft({
+      ...draft,
+      channels: { ...draft.channels, [strategyId]: { ...current, ...patch } },
+    });
+  };
+
+  return (
+    <SettingsSection
+      id="schedule"
+      title="Delivery schedule"
+      description="Hold notifications on your external channels and get one summary instead. Your in-app inbox always shows everything right away."
+    >
+      <div className="space-y-4">
+        <Panel className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="quiet-hours-enabled">Quiet hours</Label>
+              <p className="text-xs text-muted-foreground">
+                {describeQuietWindow({ quietHours })}
+              </p>
+            </div>
+            <Toggle
+              id="quiet-hours-enabled"
+              checked={quietHours.enabled}
+              onCheckedChange={(enabled) => {
+                // First time on: default the zone to the browser's.
+                setQuiet({
+                  enabled,
+                  ...(enabled && quietHours.timeZone === "UTC"
+                    ? { timeZone: browserTimeZone() }
+                    : {}),
+                });
+              }}
+            />
+          </div>
+
+          {quietHours.enabled && (
+            <FormGrid>
+              <FormRow label="From">
+                <TimeOfDayInput
+                  value={quietHours.start}
+                  onValueChange={(start) => {
+                    if (start) setQuiet({ start });
+                  }}
+                />
+              </FormRow>
+              <FormRow label="Until">
+                <TimeOfDayInput
+                  value={quietHours.end}
+                  onValueChange={(end) => {
+                    if (end) setQuiet({ end });
+                  }}
+                />
+              </FormRow>
+              <FormRow label="Time zone" className="sm:col-span-2">
+                <Select
+                  value={quietHours.timeZone}
+                  onValueChange={(timeZone) => {
+                    setQuiet({ timeZone });
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    {zones.map((zone) => (
+                      <SelectItem key={zone} value={zone}>
+                        {zone}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormRow>
+              <FormRow label="Always deliver critical notifications" htmlFor="critical-bypass" hint="Critical notifications skip quiet hours and digests. Turn this off to hold them too." inline className="sm:col-span-2">
+                <Toggle
+                  id="critical-bypass"
+                  checked={quietHours.criticalBypass}
+                  onCheckedChange={(criticalBypass) => {
+                    setQuiet({ criticalBypass });
+                  }}
+                />
+              </FormRow>
+            </FormGrid>
+          )}
+        </Panel>
+
+        {saved.channels.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No external channels are enabled yet, so there is nothing to
+            schedule.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {saved.channels.map((info) => {
+              const channel = draft.channels[info.strategyId];
+              if (!channel) return;
+              return (
+                <Panel
+                  key={info.strategyId}
+                  className="space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{info.displayName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {describeChannelMode({ channel })}
+                      </p>
+                    </div>
+                    <Select
+                      value={channel.mode}
+                      onValueChange={(mode) => {
+                        setChannel(info.strategyId, {
+                          mode: mode as DeliveryMode,
+                        });
+                      }}
+                    >
+                      <SelectTrigger className="w-44">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MODES.map((mode) => (
+                          <SelectItem key={mode} value={mode}>
+                            {MODE_LABEL[mode]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {channel.mode === "daily" && (
+                    <div className="space-y-1.5">
+                      <Label className="block">Send the daily digest at</Label>
+                      <TimeOfDayInput
+                        value={channel.dailyAt}
+                        onValueChange={(dailyAt) => {
+                          if (dailyAt) setChannel(info.strategyId, { dailyAt });
+                        }}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        In your quiet-hours time zone ({quietHours.timeZone}).
+                      </p>
+                    </div>
+                  )}
+
+                  {channel.mode === "instant" && (
+                    <div className="flex items-center justify-between gap-4">
+                      <Label htmlFor={`respect-${info.strategyId}`}>
+                        Hold during quiet hours
+                      </Label>
+                      <Toggle
+                        id={`respect-${info.strategyId}`}
+                        checked={channel.respectQuietHours}
+                        onCheckedChange={(respectQuietHours) => {
+                          setChannel(info.strategyId, { respectQuietHours });
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {info.pendingCount > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      {info.pendingCount} notification
+                      {info.pendingCount === 1 ? "" : "s"} waiting for the next
+                      digest.
+                    </p>
+                  )}
+                </Panel>
+              );
+            })}
+          </div>
+        )}
+
+        <SettingsSaveBar
+          dirty={Boolean(diff)}
+          pending={save.isPending}
+          blockedReason={problem ?? undefined}
+          onSave={() => {
+            if (diff) save.mutate(diff);
+          }}
+          onDiscard={() => {
+            setDraft(toDraft({ schedule: saved }));
+          }}
+        />
+      </div>
+    </SettingsSection>
+  );
+}

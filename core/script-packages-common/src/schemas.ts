@@ -53,9 +53,12 @@ export type PackageSpec = z.infer<typeof PackageSpecSchema>;
 
 /** Input for `searchPackages`: a partial package-name query. */
 export const SearchPackagesInputSchema = z.object({
-  text: z.string().min(1).max(214),
+  text: z
+    .string()
+    .min(1)
+    .max(214)
+    .describe("Partial package name to search the registry for."),
 });
-export type SearchPackagesInput = z.infer<typeof SearchPackagesInputSchema>;
 
 /**
  * One live search hit. `version` is relaxed to a plain string in the OUTPUT
@@ -73,24 +76,17 @@ export type PackageSearchHit = z.infer<typeof PackageSearchHitSchema>;
 export const SearchPackagesOutputSchema = z.object({
   items: z.array(PackageSearchHitSchema),
 });
-export type SearchPackagesOutput = z.infer<typeof SearchPackagesOutputSchema>;
 
 /** Input for `getPackageVersions`: an exact (optionally scoped) package name. */
 export const GetPackageVersionsInputSchema = z.object({
-  name: PackageNameSchema,
+  name: PackageNameSchema.describe("Exact (optionally scoped) package name."),
 });
-export type GetPackageVersionsInput = z.infer<
-  typeof GetPackageVersionsInputSchema
->;
 
 /** Versions newest-first plus dist-tags (e.g. `latest`). Versions relaxed. */
 export const GetPackageVersionsOutputSchema = z.object({
   versions: z.array(z.string()),
   distTags: z.record(z.string(), z.string()).optional(),
 });
-export type GetPackageVersionsOutput = z.infer<
-  typeof GetPackageVersionsOutputSchema
->;
 
 // ─── Registry config ─────────────────────────────────────────────────────
 
@@ -98,10 +94,10 @@ export type GetPackageVersionsOutput = z.infer<
 export const ScopedRegistrySchema = z.object({
   scope: z
     .string()
+    .max(214)
     .regex(/^@[a-z0-9-~][a-z0-9-._~]*$/, "Scope must look like @acme"),
-  registryUrl: z.string().url(),
+  registryUrl: z.string().max(2000).url(),
 });
-export type ScopedRegistry = z.infer<typeof ScopedRegistrySchema>;
 
 /**
  * Registry configuration rendered to `.npmrc` at install time. The auth
@@ -122,20 +118,33 @@ export const RegistryConfigSchema = z.object({
 });
 export type RegistryConfig = z.infer<typeof RegistryConfigSchema>;
 
-/** Input for `setRegistryConfig`. The token is write-only. */
+/** Input for `setRegistryConfig`: an omitted field keeps its value. The token is write-only. */
 export const SetRegistryConfigInputSchema = z.object({
-  registryUrl: z.string().url(),
-  scopedRegistries: z.array(ScopedRegistrySchema).default([]),
-  ignoreScripts: z.boolean().default(true),
+  registryUrl: z
+    .string()
+    .url()
+    .max(2000)
+    .optional()
+    .describe("URL of the npm registry packages are installed from."),
+  scopedRegistries: z
+    .array(ScopedRegistrySchema)
+    .max(50)
+    .optional()
+    .describe("Per-scope registry overrides, for example @acme."),
+  ignoreScripts: z
+    .boolean()
+    .optional()
+    .describe("Skip package install scripts. Keep true unless a package needs them."),
   /**
    * New auth token. Omit to leave the existing secret untouched; pass an
    * empty string to clear it. Never echoed back.
    */
-  authToken: z.string().optional(),
+  authToken: z
+    .string()
+    .max(4096)
+    .optional()
+    .describe("Registry auth token, write-only. Empty string clears it."),
 });
-export type SetRegistryConfigInput = z.infer<
-  typeof SetRegistryConfigInputSchema
->;
 
 // ─── Lockfile manifest ─────────────────────────────────────────────────────
 
@@ -180,29 +189,6 @@ export const InstallStateSchema = z.object({
 });
 export type InstallState = z.infer<typeof InstallStateSchema>;
 
-// ─── Storage config / migration ────────────────────────────────────────────
-
-/** Backend identifier for the active blob store. Open-ended (plugins). */
-export const StorageBackendIdSchema = z.string().min(1);
-
-export const MigrationStatusSchema = z.enum([
-  "idle",
-  "migrating",
-  "completed",
-  "error",
-]);
-export type MigrationStatus = z.infer<typeof MigrationStatusSchema>;
-
-export const StorageConfigSchema = z.object({
-  activeBackend: StorageBackendIdSchema,
-  migrationStatus: MigrationStatusSchema,
-  migrationTarget: z.string().nullable(),
-  migratedCount: z.number().int().nonnegative(),
-  migrationError: z.string().nullable(),
-  updatedAt: z.coerce.date().optional(),
-});
-export type StorageConfig = z.infer<typeof StorageConfigSchema>;
-
 // ─── Per-host reconcile state ───────────────────────────────────────────────
 
 export const HostSyncStatusSchema = z.enum([
@@ -222,6 +208,13 @@ export const SatelliteSyncStateSchema = z.object({
 });
 export type SatelliteSyncState = z.infer<typeof SatelliteSyncStateSchema>;
 
+/** A sync-state row as listed to the UI: plus the satellite's display name. */
+export const SatelliteSyncRowSchema = SatelliteSyncStateSchema.extend({
+  /** Display name of the satellite; null when it no longer exists. */
+  satelliteName: z.string().nullable(),
+});
+export type SatelliteSyncRow = z.infer<typeof SatelliteSyncRowSchema>;
+
 // ─── Editor IntelliSense (lazy ATA) ──────────────────────────────────────────
 
 /**
@@ -237,7 +230,6 @@ export const PackageTypeFileSchema = z.object({
   /** Verbatim file content. */
   content: z.string(),
 });
-export type PackageTypeFile = z.infer<typeof PackageTypeFileSchema>;
 
 /**
  * The declaration-file closure for ONE requested specifier, resolved against
@@ -270,36 +262,29 @@ export const SizeCapConfigSchema = z.object({
     .number()
     .int()
     .positive()
-    .default(150 * 1024 * 1024),
+    .default(150 * 1024 * 1024)
+    .describe("Installed size in bytes above which a warning is shown."),
   blockBytes: z
     .number()
     .int()
     .positive()
-    .default(300 * 1024 * 1024),
+    .default(300 * 1024 * 1024)
+    .describe("Installed size in bytes above which an install is refused."),
 });
 export type SizeCapConfig = z.infer<typeof SizeCapConfigSchema>;
 
 export const DEFAULT_WARN_BYTES = 150 * 1024 * 1024;
 export const DEFAULT_BLOCK_BYTES = 300 * 1024 * 1024;
 
-// ─── Garbage collection ──────────────────────────────────────────────────────
+// ─── Retention ───────────────────────────────────────────────────────────────
 
 /**
  * How many *previous* lockfile hashes (beyond the current desired one) the
- * blob GC keeps blobs for. Small by design: enough for rollback / an
+ * storage clean-up keeps package archives for. Small by design: enough for rollback / an
  * in-flight reconcile toward a just-superseded hash, not an archive. The
  * current hash is ALWAYS retained on top of this.
  */
 export const DEFAULT_BLOB_GC_RETAIN_PREVIOUS = 1;
-
-/**
- * Grace window (ms) below which an unreferenced blob is kept even though no
- * retained manifest references it. Protects a core pod / satellite that is
- * mid-reconcile toward a just-superseded hash: it may still pull a blob that
- * was just dropped from the retained set. Keyed on `script_package_blob`
- * `created_at`. Default: 24h.
- */
-export const DEFAULT_BLOB_GC_GRACE_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Grace window (ms) below which a non-current tree dir is kept even though
@@ -310,43 +295,10 @@ export const DEFAULT_BLOB_GC_GRACE_MS = 24 * 60 * 60 * 1000;
  */
 export const DEFAULT_TREE_GC_GRACE_MS = 60 * 60 * 1000;
 
-/**
- * Result summary of a blob-GC pass, returned by `gcBlobs` and surfaced in the
- * Script Packages settings UI.
- */
-export const BlobGcSummarySchema = z.object({
-  /** True when the pass actually ran (false when refused, e.g. lock held). */
-  ran: z.boolean(),
-  /** Populated when the pass was refused or aborted. */
-  reason: z.string().optional(),
-  /** Candidate blobs unreferenced by any retained manifest. */
-  candidates: z.number().int().nonnegative(),
-  /** Blobs actually deleted (past-grace candidates). */
-  deleted: z.number().int().nonnegative(),
-  /** Candidates kept because they are still within the grace window. */
-  keptWithinGrace: z.number().int().nonnegative(),
-  /** Bytes reclaimed by the deletions. */
-  bytesReclaimed: z.number().int().nonnegative(),
-});
-export type BlobGcSummary = z.infer<typeof BlobGcSummarySchema>;
-
-/**
- * Persisted last-run state for the blob GC, so the admin UI can show "last
- * reclaimed N bytes at T" without re-running the (destructive) pass.
- */
-export const BlobGcStateSchema = z.object({
-  lastRunAt: z.coerce.date().nullable(),
-  lastDeleted: z.number().int().nonnegative(),
-  lastBytesReclaimed: z.number().int().nonnegative(),
-  /** Cumulative bytes reclaimed across every run. */
-  totalBytesReclaimed: z.number().int().nonnegative(),
-});
-export type BlobGcState = z.infer<typeof BlobGcStateSchema>;
-
 // ─── Vulnerability audit ──────────────────────────────────────────────────
 
 /**
- * Normalised advisory severity. `bun audit` reports npm's scale
+ * Normalized advisory severity. `bun audit` reports npm's scale
  * (`low` | `moderate` | `high` | `critical`); we keep those verbatim so the
  * UI and the notify-threshold logic share one vocabulary. (`moderate` is
  * npm's "medium".)
@@ -371,10 +323,10 @@ export const AUDIT_SEVERITY_RANK: Record<AuditSeverity, number> = {
 };
 
 /**
- * Severities that trigger a notification to `script-packages.manage`
- * holders. ALL severities are RECORDED regardless; this gate is only for
- * the (potentially noisy) notification path. Locked product decision:
- * notify on medium (moderate) + high + critical.
+ * Severities that open a "Script package vulnerability" problem (which
+ * notifies `script-packages.manage` holders). ALL severities are RECORDED
+ * regardless; this gate is only for the problem/notification path. Locked
+ * product decision: medium (moderate) + high + critical.
  */
 export const AUDIT_NOTIFY_THRESHOLD: AuditSeverity = "moderate";
 
@@ -427,7 +379,6 @@ export const AuditReportSchema = z.object({
   state: AuditStateSchema,
   advisories: z.array(AuditAdvisorySchema),
 });
-export type AuditReport = z.infer<typeof AuditReportSchema>;
 
 /**
  * Result of triggering an on-demand audit. `ran: false` with a `reason`
@@ -441,7 +392,7 @@ export const AuditRunSummarySchema = z.object({
   lockfileHash: z.string().nullable(),
   /** Advisories found in this pass (all severities). */
   total: z.number().int().nonnegative(),
-  /** Newly-appeared / escalated advisories at or above the notify threshold. */
+  /** Advisories at or above the notify threshold, reported as problems. */
   notified: z.number().int().nonnegative(),
 });
 export type AuditRunSummary = z.infer<typeof AuditRunSummarySchema>;

@@ -1,32 +1,71 @@
 import * as React from "react";
 import * as AccordionPrimitive from "@radix-ui/react-accordion";
 import { ChevronDown } from "lucide-react";
-import { cn } from "../utils";
+import { cn, focusRing, touchTargetHeight } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
+import type {
+  AccordionContentProps,
+  AccordionItemProps,
+  AccordionProps,
+  PrimitiveButtonProps,
+} from "./primitive-props";
 
-const Accordion = AccordionPrimitive.Root;
+/**
+ * Sections that open and close. `mode` says how many are open at a time; the
+ * library behind it calls "nothing open" `""`, this kit calls it `null`.
+ */
+function Accordion<TValue extends string = string>(
+  props: AccordionProps<TValue> & React.RefAttributes<HTMLDivElement>,
+): React.ReactElement {
+  if (props.mode === "multiple") {
+    const { mode: _mode, onValueChange, ...rest } = props;
+    return (
+      <AccordionPrimitive.Root
+        type="multiple"
+        onValueChange={onValueChange && ((value) => onValueChange(value as TValue[]))}
+        {...rest}
+      />
+    );
+  }
+  const { mode, value, onValueChange, ...rest } = props;
+  const emit = (next: string) => {
+    if (next !== "") (props.onValueChange as ((value: TValue) => void) | undefined)?.(next as TValue);
+    else if (props.mode === "optional") props.onValueChange?.(null);
+  };
+  return (
+    <AccordionPrimitive.Root
+      type="single"
+      collapsible={mode === "optional"}
+      value={value === null ? "" : value}
+      onValueChange={onValueChange && emit}
+      {...rest}
+    />
+  );
+}
 
 const AccordionItem = React.forwardRef<
-  React.ElementRef<typeof AccordionPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Item>
+  HTMLDivElement,
+  AccordionItemProps
 >(({ className, ...props }, ref) => (
   <AccordionPrimitive.Item
     ref={ref}
-    className={cn("border-b", className)}
+    className={cn("border-b border-border", className)}
     {...props}
   />
 ));
 AccordionItem.displayName = "AccordionItem";
 
 const AccordionTrigger = React.forwardRef<
-  React.ElementRef<typeof AccordionPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>
+  HTMLButtonElement,
+  PrimitiveButtonProps
 >(({ className, children, ...props }, ref) => (
   <AccordionPrimitive.Header className="flex">
     <AccordionPrimitive.Trigger
       ref={ref}
       className={cn(
-        "flex flex-1 items-center justify-between py-4 font-medium transition-all hover:underline [&[data-state=open]>svg]:rotate-180",
+        "flex flex-1 items-center justify-between rounded py-3 font-medium transition-colors hover:text-foreground [&[data-state=open]>svg]:rotate-180",
+        focusRing,
+        touchTargetHeight,
         className
       )}
       {...props}
@@ -39,8 +78,8 @@ const AccordionTrigger = React.forwardRef<
 AccordionTrigger.displayName = AccordionPrimitive.Trigger.displayName;
 
 const AccordionContent = React.forwardRef<
-  React.ElementRef<typeof AccordionPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Content>
+  HTMLDivElement,
+  AccordionContentProps
 >(({ className, children, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   return (

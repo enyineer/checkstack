@@ -1,0 +1,286 @@
+{
+  "title": "Search the catalog",
+  "steps": [
+    {
+      "type": "setViewport",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 3,
+      "isMobile": true,
+      "hasTouch": true,
+      "isLandscape": false
+    },
+    {
+      "type": "navigate",
+      "url": "https://shop.example.com/",
+      "assertedEvents": [
+        {
+          "type": "navigation",
+          "url": "https://shop.example.com/",
+          "title": "Example Shop"
+        }
+      ]
+    },
+    {
+      "type": "hover",
+      "target": "main",
+      "selectors": [
+        [
+          "aria/Products[role=\"button\"]"
+        ],
+        [
+          "#nav > li:nth-of-type(2)"
+        ]
+      ]
+    },
+    {
+      "type": "waitForElement",
+      "target": "main",
+      "selectors": [
+        [
+          "aria/Laptops[role=\"link\"]"
+        ],
+        [
+          "#nav a.laptops"
+        ]
+      ],
+      "visible": true
+    },
+    {
+      "type": "click",
+      "target": "main",
+      "selectors": [
+        [
+          "aria/Laptops[role=\"link\"]"
+        ],
+        [
+          "#nav a.laptops"
+        ],
+        [
+          "text/Laptops"
+        ]
+      ],
+      "offsetX": 10,
+      "offsetY": 8,
+      "assertedEvents": [
+        {
+          "type": "navigation",
+          "url": "https://shop.example.com/laptops",
+          "title": "Laptops | Example Shop"
+        }
+      ]
+    },
+    {
+      "type": "scroll",
+      "target": "main",
+      "x": 0,
+      "y": 300
+    },
+    {
+      "type": "scroll",
+      "target": "main",
+      "x": 0,
+      "y": 900
+    },
+    {
+      "type": "hover",
+      "target": "main",
+      "selectors": [
+        [
+          "aria/Search[role=\"searchbox\"]"
+        ],
+        [
+          "[data-testid=\"search-input\"]"
+        ]
+      ]
+    },
+    {
+      "type": "click",
+      "target": "main",
+      "selectors": [
+        [
+          "aria/Search[role=\"searchbox\"]"
+        ],
+        [
+          "[data-testid=\"search-input\"]"
+        ]
+      ],
+      "offsetX": 50,
+      "offsetY": 10
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "u"
+    },
+    {
+      "type": "keyUp",
+      "key": "u",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "l"
+    },
+    {
+      "type": "keyUp",
+      "key": "l",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "t"
+    },
+    {
+      "type": "keyUp",
+      "key": "t",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "r"
+    },
+    {
+      "type": "keyUp",
+      "key": "r",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "a"
+    },
+    {
+      "type": "keyUp",
+      "key": "a",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "b"
+    },
+    {
+      "type": "keyUp",
+      "key": "b",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "o"
+    },
+    {
+      "type": "keyUp",
+      "key": "o",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "o"
+    },
+    {
+      "type": "keyUp",
+      "key": "o",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "k"
+    },
+    {
+      "type": "keyUp",
+      "key": "k",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "Backspace"
+    },
+    {
+      "type": "keyUp",
+      "key": "Backspace",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "k"
+    },
+    {
+      "type": "keyUp",
+      "key": "k",
+      "target": "main"
+    },
+    {
+      "type": "keyDown",
+      "target": "main",
+      "key": "Enter"
+    },
+    {
+      "type": "change",
+      "value": "ultrabook",
+      "selectors": [
+        [
+          "aria/Search[role=\"searchbox\"]"
+        ],
+        [
+          "[data-testid=\"search-input\"]"
+        ]
+      ],
+      "target": "main"
+    },
+    {
+      "type": "keyUp",
+      "key": "Enter",
+      "target": "main"
+    },
+    {
+      "type": "waitForElement",
+      "target": "main",
+      "selectors": [
+        [
+          "aria/Search results[role=\"heading\"]"
+        ],
+        [
+          "h1.results"
+        ]
+      ],
+      "visible": true,
+      "operator": ">=",
+      "count": 1,
+      "properties": {
+        "innerText": "Search results"
+      }
+    },
+    {
+      "type": "doubleClick",
+      "target": "main",
+      "selectors": [
+        [
+          "#grid > div:nth-of-type(1) img"
+        ],
+        [
+          "xpath///*[@id=\"grid\"]/div[1]/img"
+        ]
+      ],
+      "offsetX": 30,
+      "offsetY": 30
+    },
+    {
+      "type": "waitForExpression",
+      "target": "main",
+      "expression": "document.querySelectorAll('.spinner').length === 0"
+    },
+    {
+      "type": "close",
+      "target": "main"
+    }
+  ]
+}

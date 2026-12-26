@@ -341,7 +341,7 @@ describe("URL round-trip", () => {
     ).toEqual(EMPTY_TABLE_FILTERS);
   });
 
-  test("the unconstrained state serialises to all-empty (a clean URL)", () => {
+  test("the unconstrained state serializes to all-empty (a clean URL)", () => {
     // Empty string means "delete the parameter", so a default view carries no
     // query string at all.
     expect(
@@ -386,18 +386,18 @@ describe("URL round-trip", () => {
   });
 });
 
-describe("option tones", () => {
-  test("a tone is optional metadata, never a matching input", () => {
+describe("option statuses", () => {
+  test("a status is optional metadata, never a matching input", () => {
     // Tone drives only how a selected pill looks. Two options that differ only
-    // by tone must filter identically, or presentation would be silently
-    // changing behaviour.
+    // by status must filter identically, or presentation would be silently
+    // changing behavior.
     const toned: DataTableFacet<Row> = {
       id: "status",
       label: "Status",
       kind: "pills",
       options: [
-        { value: "active", label: "Active", tone: "ok" },
-        { value: "expired", label: "Expired", tone: "down" },
+        { value: "active", label: "Active", status: "up" },
+        { value: "expired", label: "Expired", status: "down" },
       ],
       value: (row) => row.status,
     };

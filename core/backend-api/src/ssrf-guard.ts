@@ -28,6 +28,7 @@
  * @module
  */
 
+import { isBrandedInstance } from "@checkstack/common";
 import { isIP } from "node:net";
 import { lookup } from "node:dns/promises";
 import { ALWAYS_BLOCKED_CIDRS } from "./script-sandbox/network";
@@ -39,17 +40,42 @@ import { ALWAYS_BLOCKED_CIDRS } from "./script-sandbox/network";
  */
 export const DEFAULT_EGRESS_DENY_CIDRS: readonly string[] = ALWAYS_BLOCKED_CIDRS;
 
+const SSRF_BLOCKED_ERROR_BRAND = Symbol.for("checkstack.backend-api.SsrfBlockedError");
+
 /** Error thrown when a target resolves to a denied egress destination. */
 export class SsrfBlockedError extends Error {
-  constructor(
-    readonly host: string,
-    readonly blockedIp: string,
-    readonly cidr: string,
-  ) {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [SSRF_BLOCKED_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: SsrfBlockedError,
+      brand: SSRF_BLOCKED_ERROR_BRAND,
+      value,
+    });
+  }
+
+  readonly host: string;
+  readonly blockedIp: string;
+  readonly cidr: string;
+
+  constructor({
+    host,
+    blockedIp,
+    cidr,
+  }: {
+    host: string;
+    blockedIp: string;
+    cidr: string;
+  }) {
     super(
       `Refusing to connect to ${host}: resolved IP ${blockedIp} is in the ` +
         `denied egress range ${cidr} (cloud-metadata/link-local by default).`,
     );
+    this.host = host;
+    this.blockedIp = blockedIp;
+    this.cidr = cidr;
     this.name = "SsrfBlockedError";
   }
 }
@@ -255,10 +281,13 @@ export function ipInCidr(ip: string, cidr: ParsedCidr): boolean {
  * the default list is well-formed and operator-supplied entries that don't
  * parse simply do not block - they never accidentally allow something).
  */
-export function findBlockingCidr(
-  ip: string,
-  denyCidrs: readonly string[],
-): string | null {
+export function findBlockingCidr({
+  ip,
+  denyCidrs,
+}: {
+  ip: string;
+  denyCidrs: readonly string[];
+}): string | null {
   for (const raw of denyCidrs) {
     const parsed = parseCidr(raw);
     if (parsed === null) continue;
@@ -323,9 +352,9 @@ export async function resolveAndValidateAddresses({
 
   const literalFamily = isIP(bareHost);
   if (literalFamily !== 0) {
-    const blocking = findBlockingCidr(bareHost, denyCidrs);
+    const blocking = findBlockingCidr({ ip: bareHost, denyCidrs });
     if (blocking !== null) {
-      throw new SsrfBlockedError(host, bareHost, blocking);
+      throw new SsrfBlockedError({ host, blockedIp: bareHost, cidr: blocking });
     }
     return {
       host,
@@ -340,9 +369,13 @@ export async function resolveAndValidateAddresses({
 
   // Reject if ANY resolved address is denied (rebind/confusion guard).
   for (const record of records) {
-    const blocking = findBlockingCidr(record.address, denyCidrs);
+    const blocking = findBlockingCidr({ ip: record.address, denyCidrs });
     if (blocking !== null) {
-      throw new SsrfBlockedError(host, record.address, blocking);
+      throw new SsrfBlockedError({
+        host,
+        blockedIp: record.address,
+        cidr: blocking,
+      });
     }
   }
 

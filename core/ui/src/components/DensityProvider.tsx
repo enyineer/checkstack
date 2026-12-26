@@ -10,6 +10,7 @@ import {
 } from "./DensityProvider.logic";
 
 export type { Density } from "./DensityProvider.logic";
+export { densitySchema, resolveDensity } from "./DensityProvider.logic";
 
 interface DensityProviderProps {
   children: React.ReactNode;
@@ -46,11 +47,18 @@ const DensityProviderContext = createRegisteredContext<DensityProviderState>(
   initialState,
 );
 
-const STORAGE_KEY = "checkstack-ui-density";
+/**
+ * Default localStorage key caching the density preference. For signed-in
+ * users the theme plugin's `getUiPreferences` is the source of truth and
+ * applies the server value through `setDensity`; this cache avoids a flash of
+ * the wrong density on first paint and serves anonymous visitors.
+ */
+export const DENSITY_STORAGE_KEY = "checkstack-ui-density";
+const STORAGE_KEY = DENSITY_STORAGE_KEY;
 
 /**
  * DensityProvider - sets the adaptive density class on a wrapper element and
- * exposes the per-user preference. The preference is persisted to
+ * exposes the per-user preference. The preference is cached in
  * `localStorage` exactly like {@link ThemeProvider}'s theme.
  *
  * Unlike the theme (which toggles a class on `<html>`), density is scoped to

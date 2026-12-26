@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/healthcheck-jenkins-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,28 +1,23 @@
-import { and, eq, ne, desc, sql } from "drizzle-orm";
+import { eq, desc, isNull, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type {
   AuditAdvisory,
   AuditState,
-  BlobGcState,
   ManifestEntry,
   PackageSpec,
   RegistryConfig,
   SatelliteSyncState,
   SizeCapConfig,
-  StorageConfig,
 } from "@checkstack/script-packages-common";
 import {
   DEFAULT_BLOCK_BYTES,
   DEFAULT_WARN_BYTES,
 } from "@checkstack/script-packages-common";
-import type { GcBlob } from "./blob-gc";
 import {
   scriptPackages,
   scriptPackageRegistryConfig,
-  scriptPackageStorageConfig,
   scriptPackageSizeCap,
   scriptPackageBlob,
-  scriptPackageBlobGcState,
   scriptPackageLockfileHistory,
   scriptPackageSatelliteState,
   scriptPackageAuditAdvisory,
@@ -150,9 +145,10 @@ export function createRegistryConfigStore(db: SafeDatabase<RegistrySchema>) {
       return row?.ref ?? null;
     },
     async set(input: {
-      registryUrl: string;
-      scopedRegistries: { scope: string; registryUrl: string }[];
-      ignoreScripts: boolean;
+      /** An omitted field keeps its stored value (the column default at first). */
+      registryUrl?: string;
+      scopedRegistries?: { scope: string; registryUrl: string }[];
+      ignoreScripts?: boolean;
       /** Pass to set; undefined leaves untouched; null clears. */
       authSecretRef?: string | null;
     }): Promise<void> {
@@ -176,99 +172,6 @@ export function createRegistryConfigStore(db: SafeDatabase<RegistrySchema>) {
   };
 }
 
-// ─── Storage config store ────────────────────────────────────────────────
-
-type StorageSchema = {
-  scriptPackageStorageConfig: typeof scriptPackageStorageConfig;
-};
-
-export function createStorageConfigStore(db: SafeDatabase<StorageSchema>) {
-  return {
-    async get(): Promise<StorageConfig> {
-      const [row] = await db
-        .select()
-        .from(scriptPackageStorageConfig)
-        .where(eq(scriptPackageStorageConfig.id, SINGLETON))
-        .limit(1);
-      if (!row) {
-        return {
-          activeBackend: "postgres",
-          migrationStatus: "idle",
-          migrationTarget: null,
-          migratedCount: 0,
-          migrationError: null,
-        };
-      }
-      return {
-        activeBackend: row.activeBackend,
-        migrationStatus: row.migrationStatus as StorageConfig["migrationStatus"],
-        migrationTarget: row.migrationTarget,
-        migratedCount: row.migratedCount,
-        migrationError: row.migrationError,
-        updatedAt: row.updatedAt,
-      };
-    },
-    async setActiveBackend(backend: string): Promise<void> {
-      const set = { activeBackend: backend, updatedAt: new Date() };
-      await db
-        .insert(scriptPackageStorageConfig)
-        .values({ id: SINGLETON, ...set })
-        .onConflictDoUpdate({
-          target: scriptPackageStorageConfig.id,
-          set,
-        });
-    },
-    /** Mark a migration as started (idempotent; resets count + error). */
-    async beginMigration(target: string): Promise<void> {
-      const set = {
-        migrationStatus: "migrating" as const,
-        migrationTarget: target,
-        migratedCount: 0,
-        migrationError: null,
-        updatedAt: new Date(),
-      };
-      await db
-        .insert(scriptPackageStorageConfig)
-        .values({ id: SINGLETON, ...set })
-        .onConflictDoUpdate({ target: scriptPackageStorageConfig.id, set });
-    },
-    /** Update the migrated-blob counter (progress). */
-    async setMigratedCount(count: number): Promise<void> {
-      await db
-        .update(scriptPackageStorageConfig)
-        .set({ migratedCount: count, updatedAt: new Date() })
-        .where(eq(scriptPackageStorageConfig.id, SINGLETON));
-    },
-    /**
-     * Atomically complete a migration: flip the active backend to the target
-     * and mark completed. Done in one UPDATE so a reader never sees a
-     * "completed but old active backend" state.
-     */
-    async completeMigration(target: string): Promise<void> {
-      await db
-        .update(scriptPackageStorageConfig)
-        .set({
-          activeBackend: target,
-          migrationStatus: "completed",
-          migrationError: null,
-          updatedAt: new Date(),
-        })
-        .where(eq(scriptPackageStorageConfig.id, SINGLETON));
-    },
-    /** Record a migration failure (leaves the active backend unchanged). */
-    async failMigration(message: string): Promise<void> {
-      await db
-        .update(scriptPackageStorageConfig)
-        .set({
-          migrationStatus: "error",
-          migrationError: message,
-          updatedAt: new Date(),
-        })
-        .where(eq(scriptPackageStorageConfig.id, SINGLETON));
-    },
-  };
-}
-
 // ─── Size-cap store ────────────────────────────────────────────────────────
 
 type SizeCapSchema = { scriptPackageSizeCap: typeof scriptPackageSizeCap };
@@ -286,7 +189,7 @@ export function createSizeCapStore(db: SafeDatabase<SizeCapSchema>) {
         blockBytes: row?.blockBytes ?? DEFAULT_BLOCK_BYTES,
       };
     },
-    async set(cap: SizeCapConfig): Promise<void> {
+    async set(cap: Partial<SizeCapConfig>): Promise<void> {
       const set = {
         warnBytes: cap.warnBytes,
         blockBytes: cap.blockBytes,
@@ -304,78 +207,91 @@ export function createSizeCapStore(db: SafeDatabase<SizeCapSchema>) {
 
 type BlobIndexSchema = { scriptPackageBlob: typeof scriptPackageBlob };
 
+/** One archive the installer published (integrity -> platform-storage sha256). */
+export interface IndexedBlob {
+  integrity: string;
+  name: string;
+  version: string;
+  /** Null for a pre-Storage row whose bytes have not been imported yet. */
+  sha256: string | null;
+  legacyBackend: string | null;
+  sizeBytes: number;
+}
+
 export function createBlobIndexStore(db: SafeDatabase<BlobIndexSchema>) {
   return {
+    /** Record (or re-point) the archive published for `integrity`. */
     async record(input: {
       integrity: string;
       name: string;
       version: string;
-      backend: string;
+      sha256: string;
       sizeBytes: number;
     }): Promise<void> {
       await db
         .insert(scriptPackageBlob)
-        .values(input)
+        .values({ ...input, legacyBackend: null })
         .onConflictDoUpdate({
           target: scriptPackageBlob.integrity,
-          set: { backend: input.backend, sizeBytes: input.sizeBytes },
+          set: {
+            sha256: input.sha256,
+            sizeBytes: input.sizeBytes,
+            legacyBackend: null,
+          },
         });
     },
-    async backendFor(integrity: string): Promise<string | undefined> {
+    /** The platform-storage SHA-256 of the archive for `integrity`, if imported. */
+    async sha256For(integrity: string): Promise<string | undefined> {
       const [row] = await db
-        .select({ backend: scriptPackageBlob.backend })
+        .select({ sha256: scriptPackageBlob.sha256 })
         .from(scriptPackageBlob)
         .where(eq(scriptPackageBlob.integrity, integrity))
         .limit(1);
-      return row?.backend;
+      return row?.sha256 ?? undefined;
     },
-    /** All indexed blobs (integrity + current backend). */
-    async list(): Promise<{ integrity: string; backend: string }[]> {
-      const rows = await db
+    /** Every indexed archive. */
+    async list(): Promise<IndexedBlob[]> {
+      return db
         .select({
           integrity: scriptPackageBlob.integrity,
-          backend: scriptPackageBlob.backend,
+          name: scriptPackageBlob.name,
+          version: scriptPackageBlob.version,
+          sha256: scriptPackageBlob.sha256,
+          legacyBackend: scriptPackageBlob.legacyBackend,
+          sizeBytes: scriptPackageBlob.sizeBytes,
         })
         .from(scriptPackageBlob);
-      return rows;
     },
-    /**
-     * Blobs whose recorded backend is NOT `target` - the work set for a
-     * migration to `target`. Resumability: a resumed migration re-derives
-     * this set, so blobs already flipped to `target` are skipped.
-     */
-    async listNotOnBackend(
-      target: string,
-    ): Promise<{ integrity: string; backend: string }[]> {
-      const rows = await db
+    /** Pre-Storage rows still waiting to be imported into the platform. */
+    async listLegacy(): Promise<IndexedBlob[]> {
+      return db
         .select({
           integrity: scriptPackageBlob.integrity,
-          backend: scriptPackageBlob.backend,
+          name: scriptPackageBlob.name,
+          version: scriptPackageBlob.version,
+          sha256: scriptPackageBlob.sha256,
+          legacyBackend: scriptPackageBlob.legacyBackend,
+          sizeBytes: scriptPackageBlob.sizeBytes,
         })
         .from(scriptPackageBlob)
-        .where(ne(scriptPackageBlob.backend, target));
-      return rows;
+        .where(isNull(scriptPackageBlob.sha256));
     },
-    /** Flip a blob's recorded backend after a verified copy. */
-    async setBackend(integrity: string, backend: string): Promise<void> {
+    /** Mark a legacy row imported: its bytes are now in the platform under `sha256`. */
+    async markImported(input: {
+      integrity: string;
+      sha256: string;
+      sizeBytes: number;
+    }): Promise<void> {
       await db
         .update(scriptPackageBlob)
-        .set({ backend })
-        .where(eq(scriptPackageBlob.integrity, integrity));
-    },
-    /** Every indexed blob with the metadata the GC needs (size + created_at). */
-    async listWithMeta(): Promise<GcBlob[]> {
-      const rows = await db
-        .select({
-          integrity: scriptPackageBlob.integrity,
-          backend: scriptPackageBlob.backend,
-          sizeBytes: scriptPackageBlob.sizeBytes,
-          createdAt: scriptPackageBlob.createdAt,
+        .set({
+          sha256: input.sha256,
+          sizeBytes: input.sizeBytes,
+          legacyBackend: null,
         })
-        .from(scriptPackageBlob);
-      return rows;
+        .where(eq(scriptPackageBlob.integrity, input.integrity));
     },
-    /** Remove the index row for a GC'd blob (after deleting its bytes). */
+    /** Remove the index row (its archive was deleted from storage). */
     async remove(integrity: string): Promise<void> {
       await db
         .delete(scriptPackageBlob)
@@ -443,54 +359,6 @@ export function createLockfileHistoryStore(
             sql`, `,
           )})`,
         );
-    },
-  };
-}
-
-// ─── Blob-GC state store ─────────────────────────────────────────────────────
-
-type BlobGcStateSchema = {
-  scriptPackageBlobGcState: typeof scriptPackageBlobGcState;
-};
-
-export function createBlobGcStateStore(db: SafeDatabase<BlobGcStateSchema>) {
-  return {
-    async get(): Promise<BlobGcState> {
-      const [row] = await db
-        .select()
-        .from(scriptPackageBlobGcState)
-        .where(eq(scriptPackageBlobGcState.id, SINGLETON))
-        .limit(1);
-      return {
-        lastRunAt: row?.lastRunAt ?? null,
-        lastDeleted: row?.lastDeleted ?? 0,
-        lastBytesReclaimed: row?.lastBytesReclaimed ?? 0,
-        totalBytesReclaimed: row?.totalBytesReclaimed ?? 0,
-      };
-    },
-    /** Record a completed run, accumulating total reclaimed bytes. */
-    async recordRun(input: {
-      deleted: number;
-      bytesReclaimed: number;
-    }): Promise<void> {
-      await db
-        .insert(scriptPackageBlobGcState)
-        .values({
-          id: SINGLETON,
-          lastRunAt: new Date(),
-          lastDeleted: input.deleted,
-          lastBytesReclaimed: input.bytesReclaimed,
-          totalBytesReclaimed: input.bytesReclaimed,
-        })
-        .onConflictDoUpdate({
-          target: scriptPackageBlobGcState.id,
-          set: {
-            lastRunAt: new Date(),
-            lastDeleted: input.deleted,
-            lastBytesReclaimed: input.bytesReclaimed,
-            totalBytesReclaimed: sql`${scriptPackageBlobGcState.totalBytesReclaimed} + ${input.bytesReclaimed}`,
-          },
-        });
     },
   };
 }
@@ -594,41 +462,23 @@ export function createAuditStore(db: SafeDatabase<AuditSchema>) {
     },
 
     /**
-     * Advisory keys (`<package> <advisoryId>`) already marked notified at
-     * (at least) the given severity, so a redeploy doesn't re-notify an
-     * unchanged set. Returns a map of key -> the severity last notified at.
+     * Every stored advisory, of any lockfile hash: the findings the last
+     * passes reported, so the next pass can clear the ones that went away.
      */
-    async notifiedSeverities(
-      lockfileHash: string,
-    ): Promise<Map<string, AuditAdvisory["severity"]>> {
-      const rows = await db
-        .select({
-          packageName: scriptPackageAuditAdvisory.packageName,
-          advisoryId: scriptPackageAuditAdvisory.advisoryId,
-          severity: scriptPackageAuditAdvisory.severity,
-          notified: scriptPackageAuditAdvisory.notified,
-        })
-        .from(scriptPackageAuditAdvisory)
-        .where(eq(scriptPackageAuditAdvisory.lockfileHash, lockfileHash));
-      const map = new Map<string, AuditAdvisory["severity"]>();
-      for (const r of rows) {
-        if (r.notified) map.set(`${r.packageName} ${r.advisoryId}`, r.severity);
-      }
-      return map;
+    async allAdvisories(): Promise<AuditAdvisory[]> {
+      const rows = await db.select().from(scriptPackageAuditAdvisory);
+      return rows.map((r) => auditRowToAdvisory(r));
     },
 
     /**
-     * Replace the entire advisory set for a hash with `advisories`. `notified`
-     * is carried from `notifiedKeys` so already-notified advisories don't
-     * re-notify on the next pass. Done in one transaction so a reader never
-     * sees a half-written set.
+     * Replace the entire advisory set for a hash with `advisories`. Done in one
+     * transaction so a reader never sees a half-written set.
      */
     async replaceForHash(input: {
       lockfileHash: string;
       advisories: AuditAdvisory[];
-      notifiedKeys: Set<string>;
     }): Promise<void> {
-      const { lockfileHash, advisories, notifiedKeys } = input;
+      const { lockfileHash, advisories } = input;
       await db.transaction(async (tx) => {
         await tx
           .delete(scriptPackageAuditAdvisory)
@@ -644,35 +494,10 @@ export function createAuditStore(db: SafeDatabase<AuditSchema>) {
               vulnerableVersions: a.vulnerableVersions,
               url: a.url,
               cvssScore: a.cvssScore,
-              notified: notifiedKeys.has(`${a.packageName} ${a.advisoryId}`),
             })),
           );
         }
       });
-    },
-
-    /** Mark the given advisory keys notified for a hash (post-send). */
-    async markNotified(input: {
-      lockfileHash: string;
-      keys: { packageName: string; advisoryId: string }[];
-    }): Promise<void> {
-      const { lockfileHash, keys } = input;
-      if (keys.length === 0) return;
-      // Each key is (package, advisory); update them in one statement per
-      // package-grouped set is awkward, so update by advisory id within hash
-      // and re-confirm the package in the WHERE.
-      for (const k of keys) {
-        await db
-          .update(scriptPackageAuditAdvisory)
-          .set({ notified: true })
-          .where(
-            and(
-              eq(scriptPackageAuditAdvisory.lockfileHash, lockfileHash),
-              eq(scriptPackageAuditAdvisory.advisoryId, k.advisoryId),
-              eq(scriptPackageAuditAdvisory.packageName, k.packageName),
-            ),
-          );
-      }
     },
 
     /** Drop advisories for hashes no longer relevant (housekeeping). */

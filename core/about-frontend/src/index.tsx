@@ -1,31 +1,34 @@
 import {
   createFrontendPlugin,
+  extensionScope,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
-import { createRoutes } from "@checkstack/common";
-import { pluginMetadata } from "@checkstack/about-common";
+import { aboutSettingsPage, pluginMetadata } from "@checkstack/about-common";
 import { AboutMenuItem } from "./AboutMenuItem";
 
-export const aboutRoutes = createRoutes(pluginMetadata.pluginId, {
-  page: "/",
-});
+const ext = extensionScope({ plugin: pluginMetadata });
+
 
 export const aboutPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: aboutRoutes.routes.page,
-      load: () => import("./AboutPage").then((m) => ({ default: m.AboutPage })),
-    },
-  ],
+  settings: {
+    pages: [
+      {
+        // Settings > About this installation. The first tab is for everyone, signed in or
+        // not; other plugins contribute their tabs by page id.
+        descriptor: aboutSettingsPage,
+        sectionLayout: "tabs",
+        load: () => import("./AboutPage").then((m) => ({ default: m.AboutPage })),
+      },
+    ],
+  },
   extensions: [
-    {
-      id: "about.user-menu.link",
-      slot: UserMenuItemsSlot,
-      // Sits below the appearance toggles, above Logout.
-      metadata: { priority: 40 },
+    ext.slot(UserMenuItemsSlot, {
+      id: "user-menu.link",
+      // Account menu order: Settings 10, Help 40, About 50, Sign out 100.
+      metadata: { order: 50 },
       component: AboutMenuItem,
-    },
+    }),
   ],
 });
 

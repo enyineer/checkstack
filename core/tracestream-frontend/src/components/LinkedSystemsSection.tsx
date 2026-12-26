@@ -1,62 +1,74 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { useToast, toastError } from "@checkstack/ui";
-import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
-import { TracestreamApi } from "@checkstack/tracestream-common";
+import {
+  usePluginClient,
+  useApi,
+  accessApiRef,
+  readyData,
+} from "@checkstack/frontend-api";
+import { StreamLinkedSystems } from "@checkstack/telemetry-frontend";
+import { TracestreamApi, tracestreamAccess, tracestreamResourceTypes } from "@checkstack/tracestream-common";
 
 export interface LinkedSystemsSectionProps {
   streamId: string;
 }
 
 /**
- * "Linked systems" settings section: explicit links from this trace stream to
- * catalog systems. All the draft / dirty / save-button chrome lives in the
- * shared {@link StreamSystemLinksSettingsCard} (so the three stream plugins
- * cannot drift); this wrapper only supplies the tracestream RPC - the saved set
- * (`listSystemLinks`, loaded `gcTime: 0` so a background refetch never races the
- * card's one-shot seed), the observed `service.name` suggestions
- * (`listServices`), and the gated `setSystemLinks` mutation.
+ * Data wiring for the "Linked systems" settings section: the tracestream links
+ * loader (`gcTime: 0` so a background refetch never races the card's one-shot
+ * seed), the gated `setSystemLinks` mutation and the observed service-name
+ * suggestions (`listServices`). The shared card and read-state handling live in
+ * `StreamLinkedSystems`.
  */
 export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
   const client = usePluginClient(TracestreamApi);
-  const toast = useToast();
+  const accessApi = useApi(accessApiRef);
+  // The global stream manage rule may link any readable system; a team editor
+  // may only add systems they can manage (the stream inherits through each).
+  const { allowed: allowAnyReadable } = accessApi.useAccess(tracestreamAccess.manage);
 
-  const { data: linksData } = client.listSystemLinks.useQuery(
+  // `gcTime: 0` so a stale-while-revalidate entry cannot race the card's
+  // one-shot seed (see query-invalidation.md).
+  const links = client.listSystemLinks.useGatedQuery(
     { streamId },
     { gcTime: 0 },
   );
-  const { data: servicesData, isLoading: servicesLoading } =
-    client.listServices.useQuery(
-      { streamId },
-      // Suggestions only; the observed service set changes slowly, so avoid a
-      // refetch storm while the editor is open.
-      { staleTime: 60_000 },
-    );
+
+  // Suggestions only; the observed service set changes slowly, so avoid a
+  // refetch storm while the editor is open.
+  const services = client.listServices.useGatedQuery(
+    { streamId },
+    { staleTime: 60_000 },
+  );
+  const servicesData = readyData(services);
+  const serviceNamesLoading = services.state === "loading";
+  const serviceNames = useMemo(
+    () => servicesData?.services.map((s) => s.serviceName) ?? [],
+    [servicesData],
+  );
 
   const saveMutation = client.setSystemLinks.useGatedMutation({
+    toast: { fail: "Could not save the linked systems" },
     gateInput: { streamId },
-    onSuccess: () => toast.success("Linked systems saved"),
-    onError: (error) =>
-      toastError(toast, "Failed to save linked systems", error),
   });
 
-  const suggestions = useMemo(
-    () => ({
-      serviceNames: servicesData?.services.map((s) => s.serviceName) ?? [],
-      loading: servicesLoading,
-    }),
-    [servicesData, servicesLoading],
+  const { mutateAsync: save, allowed: canManage } = saveMutation;
+  const onSave = useMemo(
+    () => (systemIds: string[]) => save({ streamId, systemIds }),
+    [save, streamId],
   );
 
   return (
-    <StreamSystemLinksSettingsCard
-      streamKey={streamId}
-      savedSystemIds={linksData?.systemIds}
-      onSave={(systemIds) => saveMutation.mutate({ streamId, systemIds })}
-      saving={saveMutation.isPending}
-      canManage={saveMutation.allowed}
-      suggestions={suggestions}
-      description="Link this trace stream to the catalog systems it reports for. Linked systems surface this stream on their detail page and in the dashboard."
+    <StreamLinkedSystems
+      streamId={streamId}
+      accessResourceType={tracestreamResourceTypes.stream}
+      links={links}
+      savedSystemIds={readyData(links)?.systemIds}
+      onSave={onSave}
+      canManage={canManage}
+      allowAnyReadable={allowAnyReadable}
+      serviceNames={serviceNames}
+      serviceNamesLoading={serviceNamesLoading}
+      description="Choose the systems these traces belong to. Their pages then show this stream, and its problems count as theirs."
     />
   );
 }

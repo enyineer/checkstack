@@ -26,21 +26,21 @@
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
-    "@checkstack/infrastructure-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/queue-common": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "ajv": "^8.18.0",
-    "ajv-formats": "^3.0.1",
-    "lucide-react": "^1.17.0",
-    "react": "19.2.7",
-    "react-router": "^8.5.1",
-    "zod": "^4.0.0"
+    "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
   },
   "devDependencies": {
-    "@types/react": "^19.0.0",
-    "typescript": "^5.7.2",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-frontend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@storybook/react": "^10.5.9",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.2"
   }
 }

@@ -198,8 +198,10 @@ export function extractBuiltinModuleSpecifiers(
   // Top-level `declare module "<spec>"` (single or double quotes), anchored to
   // a statement start (per line, via the `m` flag) so we don't match
   // augmentation blocks nested deeper — though stdlib's importable modules are
-  // all declared at top level anyway.
-  const pattern = /^\s*declare\s+module\s+["']([^"']+)["']/gm;
+  // all declared at top level anyway. Only same-line indentation before
+  // `declare`: a `^\s*` crossing newlines rescans every blank-line run from
+  // each line start (quadratic) and finds the same `declare` tokens.
+  const pattern = /^[^\S\n\r\u2028\u2029]*declare\s+module\s+["']([^"']+)["']/gm;
   let match: RegExpExecArray | null = pattern.exec(declarationText);
   while (match !== null) {
     const spec = match[1];
@@ -259,7 +261,7 @@ export function mergeImportCompletionEntries({
   }
   // Installed packages are already `@types/*`-free + deduped by the caller, but
   // be defensive. An installed package name that collides with a built-in is
-  // re-labelled as an installed package (unlikely, but deterministic).
+  // re-labeled as an installed package (unlikely, but deterministic).
   for (const name of installedPackages) {
     byName.set(name, { name, detail: "installed package" });
   }

@@ -1,13 +1,11 @@
 ---
-title: "Health Check Data Management"
+title: "Health check data"
 description: "Tiered storage model, retention defaults, and aggregation pipeline that power health check history and trends."
 ---
 
-## Overview
+Check runs are stored raw for a few days and as hourly and daily summaries after that. For a strategy or collector you need two parts of this page: [Aggregation process](#aggregation-process) and [Handle missing data](#handle-missing-data). The rest explains how the platform stores runs.
 
-The health check platform handles high-volume execution data through a tiered storage model with automated aggregation. This ensures both deep diagnostic capabilities for recent data and long-term trending for historical analysis.
-
-## Tiered Storage Architecture
+## Three tiers
 
 Data flows through three distinct tiers, each optimized for different use cases:
 
@@ -17,104 +15,33 @@ Data flows through three distinct tiers, each optimized for different use cases:
 | **Hourly** | `health_check_aggregates` | 30 days | Bucketed summaries with `aggregatedResult` | Medium-term trending, detailed charts |
 | **Daily** | `health_check_aggregates` | 365 days | Daily summaries (core metrics only) | Long-term trending, capacity planning |
 
-## Aggregation Process
+## Aggregation process
 
-### Automatic Metrics
+### Automatic metrics
 
 The platform automatically calculates these metrics for each bucket:
 
 - **Run Counts**: `runCount`, `healthyCount`, `degradedCount`, `unhealthyCount`
-- **Success Rate**: Calculated as `healthyCount / runCount`
+- **Success rate**: Calculated as `healthyCount / runCount`
 - **Latency Statistics**: `avgLatencyMs`, `minLatencyMs`, `maxLatencyMs`, `p95LatencyMs`
 
-### Strategy-Specific Aggregation
+### Your own metrics
 
-Health check strategies can contribute custom aggregated data via the required `aggregateResult` hook:
-
-```typescript
-interface HealthCheckStrategy<TConfig, TResult, TAggregatedResult> {
-  // ... other fields
-
-  /**
-   * REQUIRED: Schema for aggregated result data.
-   * Defines the shape stored in health_check_aggregates.aggregatedResult
-   */
-  aggregatedResult: VersionedSchema<TAggregatedResult>;
-
-  /**
-   * REQUIRED: Incrementally merge a new run into the aggregated result.
-   * Called during real-time aggregation and retention processing.
-   */
-  mergeResult(
-    existing: TAggregatedResult | undefined,
-    run: { status: string; latencyMs?: number; metadata?: TResult }
-  ): TAggregatedResult;
-}
-```
+Each run is merged into the current bucket with `mergeResult({ existing, run })`. The fields it fills come from `aggregatedResult`. Both are part of the interface, so a strategy or collector without them does not compile. [Health check strategies](/checkstack/developer-guide/backend/healthchecks/strategies/) shows how to declare the fields and write the merge.
 
 > [!NOTE]
-> The incremental `mergeResult` pattern enables O(1) storage overhead by maintaining aggregation state
-> directly, without accumulating raw runs in memory.
+> The `merge*` helpers take one object: `mergeAverage({ existing, value })`, `mergeRate({ existing, success })`, `mergeCounter({ existing, increment })`, `mergeMinMax({ existing, value })`. When buckets are combined, the platform calls `aggregatedResult.mergeAggregatedStates({ a, b })`, which uses the state mergers (`mergeAverageStates({ a, b })` and so on) of your fields.
 
-**Example: HTTP Check Strategy**
-
-```typescript
-const httpCheckStrategy: HealthCheckStrategy<HttpConfig, HttpResult, HttpAggregatedResult> = {
-  id: "http-check",
-  displayName: "HTTP Health Check",
-  
-  aggregatedResult: {
-    version: 1,
-    schema: z.object({
-      // Display fields
-      statusCodeDistribution: z.record(z.string(), z.number()),
-      avgResponseTimeMs: z.number(),
-      errorRate: z.number(),
-      // Internal state for incremental aggregation
-      _responseTime: averageStateSchema,
-      _errorRate: rateStateSchema,
-    }),
-  },
-
-  mergeResult(existing, run) {
-    const metadata = run.metadata;
-    const code = String(metadata?.statusCode ?? 0);
-    
-    // Merge status code distribution
-    const statusCodes = { ...(existing?.statusCodeDistribution ?? {}) };
-    statusCodes[code] = (statusCodes[code] ?? 0) + 1;
-    
-    // Merge averages and rates using utilities
-    const responseTime = mergeAverage(existing?._responseTime, run.latencyMs);
-    const errorRate = mergeRate(existing?._errorRate, run.status === "healthy");
-
-    return {
-      statusCodeDistribution: statusCodes,
-      avgResponseTimeMs: responseTime.avg,
-      errorRate: 100 - errorRate.rate, // Convert success rate to error rate
-      _responseTime: responseTime,
-      _errorRate: errorRate,
-    };
-  },
-
-  // ... createClient and other methods
-};
-```
-
-## Retention Job
+## Retention job
 
 A daily background job manages the data lifecycle:
 
 ### Stage 1: Raw → Hourly
 
 1. Identifies raw runs older than `rawRetentionDays`
-2. For each run, calls `strategy.mergeResult(existing, run)` to incrementally aggregate
+2. For each run, calls `strategy.mergeResult({ existing, run })` to incrementally aggregate
 3. Upserts into `health_check_aggregates` with `bucketSize: 'hourly'`
 4. Deletes processed raw runs
-
-> [!TIP]
-> The mergeResult pattern enables real-time aggregation during execution,
-> not just during retention processing.
 
 ### Stage 2: Hourly → Daily
 
@@ -136,9 +63,18 @@ A daily background job manages the data lifecycle:
 > [Assertion outcomes and analytics](/checkstack/developer-guide/backend/healthchecks/collectors/#assertion-outcomes-and-analytics)
 > for the shape.
 
-### Stage 3: Expired Cleanup
+### Stage 3: Expired cleanup
 
 Deletes daily aggregates older than `dailyRetentionDays`.
+
+### Run captures
+
+A collector may attach a transient `_capture` (body and headers) to its result. The capture is built in ONE place, `postProcessCollectorResult`, for local runs, satellite results and "Test now" alike: assertions are evaluated on the raw result, then every secret value of the check (strategy and collector config secrets, resolved `secretEnv`) is masked out of the result, the failure message and the capture before the 64 KiB cap is applied, so a secret the target echoes back is never stored. A guard test (`run-capture.guard.test.ts`) fails if `buildCollectorCapture` gains another call site. Header names that look sensitive are masked by pattern (`isSensitiveHeaderName`): any name containing auth, api key, access/functions/subscription key, token, secret, password, credential, signature, cookie, session, csrf/xsrf or private key, ignoring case and `-_.`. Every run insert path (the queue executor and satellite ingest) lifts the capture out of the result with `liftRunCaptures` before the run row is written and stores it in `health_check_run_captures` in the same transaction (`storeRunCaptures`). A malformed capture (for example a forged satellite payload) is dropped.
+
+- A failing run (degraded or unhealthy) keeps its capture for as long as the run exists. The foreign key is `ON DELETE CASCADE`, so the raw-run delete above removes captures with their runs.
+- A healthy capture replaces the previous healthy capture of the same check, system, environment and location, so passing runs cost one row per slice.
+
+`getRunCaptures({ runId })` is authorized exactly like `getRunById` (`readAuthorizedRun`): on the fetched run's own configuration and system, returning nothing to a caller who cannot read it.
 
 ### Stage 4: State-transition prune
 
@@ -163,24 +99,35 @@ Unlike `health_check_unhealthy_transitions` (which is unhealthy-only, written by
 The health-state provider exposes the live, computed health snapshot any plugin needs to answer "is this system unhealthy, and for how long?" without re-deriving the math. These are service-typed RPCs (backend-to-backend) on `HealthCheckApi`.
 
 ```typescript
-getHealthState({ systemId, configurationId? }): Promise<{
-  status: HealthCheckStatus;
-  inStatusSince: Date | null;   // null when no transition recorded
-  inStatusForMs: number;        // 0 when inStatusSince is null
-  latencyMs?: number;           // newest run
-  avgLatencyMs?: number;        // windowed (hourly aggregates)
-  p95LatencyMs?: number;        // windowed
-  successRate?: number;         // windowed, [0, 1]
-  lastRunAt?: Date;
-  inMaintenance: boolean;       // suppression-agnostic
-  evaluatedAt: Date;
-}>
+import { HealthCheckApi, type HealthStateResponse } from "@checkstack/healthcheck-common";
 
-// POST variant: resolves many systems against one shared timestamp,
-// avoiding N+1 from dashboards and multi-system automation rules.
-getBulkHealthState({ systemIds }): Promise<{
-  states: Record<string, /* same shape as above */>;
-}>
+const healthChecks = rpcClient.forPlugin(HealthCheckApi);
+
+const state: HealthStateResponse = await healthChecks.getHealthState({
+  systemId,
+  configurationId, // optional: one check instead of the whole system
+});
+
+// Resolves many systems against one shared timestamp,
+// which avoids N+1 calls from dashboards and multi-system automation rules.
+const { states } = await healthChecks.getBulkHealthState({ systemIds });
+```
+
+```ts
+interface HealthStateResponse {
+  status: "healthy" | "degraded" | "unhealthy" | "unknown";
+  inStatusSince: Date | null; // null when no transition was recorded
+  inStatusForMs: number; // 0 when inStatusSince is null
+  latencyMs?: number; // newest run
+  avgLatencyMs?: number; // windowed (hourly aggregates)
+  p95LatencyMs?: number; // windowed
+  successRate?: number; // windowed, 0 to 1
+  lastRunAt?: Date;
+  inMaintenance: boolean; // suppression-agnostic
+  transitionsInWindow: number; // status changes in the trailing window
+  transitionWindowMinutes: number; // the window that was used, default 60
+  evaluatedAt: Date;
+}
 ```
 
 `status` reflects the single check when `configurationId` is supplied, otherwise the aggregate. `inStatusSince` / `inStatusForMs` come from the aggregate state-transition table; `inMaintenance` comes from the maintenance plugin's suppression-agnostic `hasActiveMaintenance` RPC.
@@ -188,7 +135,7 @@ getBulkHealthState({ systemIds }): Promise<{
 > [!NOTE]
 > The provider is fail-safe by design. A missing transition row yields `inStatusSince: null` (never throws), and a maintenance-plugin error fails open to `inMaintenance: false` so a downstream outage never wedges health-state reads.
 
-## Configurable Retention
+## Configurable retention
 
 Retention can be customized per system-assignment via the `RetentionConfig` schema:
 
@@ -206,14 +153,14 @@ const RetentionConfigSchema = z.object({
 > [!IMPORTANT]
 > The platform enforces a strict hierarchy: `rawRetentionDays < hourlyRetentionDays < dailyRetentionDays`. Violations result in a `BAD_REQUEST` error.
 
-### RPC Endpoints
+### Procedures
 
 | Endpoint | Description |
 |----------|-------------|
 | `getRetentionConfig` | Get current retention settings for an assignment |
 | `updateRetentionConfig` | Update retention settings (pass `null` to reset to defaults) |
 
-## On-the-Fly Aggregation
+## On-the-fly aggregation
 
 For unified chart rendering, the system uses cross-tier aggregation to query from raw, hourly, and daily storage, merging with priority:
 
@@ -233,49 +180,58 @@ async getAggregatedHistory(
     endDate: Date;
     targetPoints?: number; // Default: 500
   },
-  options: { includeAggregatedResult: boolean }
-)
+  options: { includeAggregatedResult: boolean },
+) {
+  // ...
+}
 ```
 
-## Access Model
+## Bulk heartbeat strips
+
+`healthcheck.getBulkSystemHeartbeat` returns a compact status strip per system: one bucket per slot over a window, oldest first. It backs the wall screen's heartbeat strips (through triage's timeline extension point) and is meant for any "last N hours at a glance" surface.
+
+```ts
+// POST /rest/healthcheck/getBulkSystemHeartbeat
+type HeartbeatInput = {
+  systemIds: string[];           // at most 200 (MAX_HEARTBEAT_SYSTEMS)
+  startDate: Date;               // window start; window at most 31 days
+  endDate: Date;
+  buckets: number;               // 12..96
+  environmentId?: string | null; // only runs in this environment
+};
+type HeartbeatOutput = {
+  heartbeats: Record<string, Array<{
+    start: string; // ISO bucket start
+    status: "healthy" | "degraded" | "unhealthy" | "no_data";
+  }>>;
+};
+```
+
+- A bucket's status is the WORST run status of any of the system's checks in it; a bucket without runs is `no_data`. Maintenance is not known here; callers overlay it.
+- Buckets shorter than one hour read `health_check_runs`; longer buckets read the hourly `health_check_aggregates` tier, so a 30-day strip never scans raw runs.
+- The read is ONE set-based `GROUP BY (system, bucket)` query for every requested system, served by the `health_check_runs_system_time_idx (system_id, timestamp)` index. There is no per-system query.
+- Results are cached per system on the shared platform cache (`heartbeat:<systemId>:...`, 30 s) and evicted whenever the system's status cache is reconciled or invalidated, so every pod serves the same strip.
+- Access: `healthcheck.status` read; the result is filtered to the systems the caller can read (`parentRecord` on `catalog.system`, key `heartbeats`).
+
+## Access
 
 Aggregated data access follows the same tiered access model as raw data:
 
 | Endpoint | Access | Returns |
 |----------|------------|---------|
-| `getAggregatedHistory` | `healthCheckStatusRead` | Core metrics only (`AggregatedBucketBase`) |
-| `getDetailedAggregatedHistory` | `healthCheckDetailsRead` | Core metrics + `aggregatedResult` |
+| `getAggregatedHistory` | `healthcheck.status` (global), or a team grant on the system; a team-private check also needs a grant on the check | Core metrics only (`AggregatedBucketBase`) |
+| `getDetailedAggregatedHistory` | Health check manage, globally or through a team grant on the check or the system | Core metrics + `aggregatedResult` |
 
-## Best Practices
+## Keep aggregated results small
 
-### 1. Always Implement `mergeResult`
+`aggregatedResult` is stored as JSONB for every hour of every check. Store summaries (`{ "200": 95, "500": 5 }`), never a list of all values.
 
-Every strategy **must** provide a `mergeResult` implementation. Without it, long-term historical views will lack strategy-specific insights.
+## Handle missing data
 
-### 2. Keep Aggregated Results Compact
+The daily rollup drops `aggregatedResult`. A diagram must handle `undefined` for old data.
 
-The `aggregatedResult` is stored as JSONB. Design it to capture essential trends without replicating all raw data:
+## Next steps
 
-```typescript
-// ✅ Good - summary statistics
-{
-  statusCodeDistribution: { "200": 95, "500": 5 },
-  errorRate: 0.05,
-}
-
-// ❌ Bad - too detailed for aggregation
-{
-  allStatusCodes: [200, 200, 500, 200, ...],
-  allErrors: [{ timestamp: ..., message: ... }, ...],
-}
-```
-
-### 3. Handle Missing Data Gracefully
-
-During daily rollup, `aggregatedResult` is dropped. Strategy diagrams should handle `undefined` aggregated results for very old data.
-
-## Next Steps
-
-- [Custom Chart Components](/checkstack/developer-guide/frontend/healthcheck-charts/) - Build strategy-specific visualizations
-- [Extension Points](/checkstack/developer-guide/frontend/extension-points/) - General extension system
-- [Queue System](/checkstack/developer-guide/backend/queue-system/) - Background job infrastructure
+- [Custom charts](/checkstack/developer-guide/frontend/healthcheck-charts/) - Build strategy-specific visualizations
+- [Extension points](/checkstack/developer-guide/frontend/extension-points/) - The general slot system
+- [Queue system](/checkstack/developer-guide/backend/queue-system/) - Background job infrastructure

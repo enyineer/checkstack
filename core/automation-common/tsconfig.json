@@ -11,10 +11,22 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../integration-common"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
       "path": "../signal-common"
     },
     {
       "path": "../template-engine"
+    },
+    {
+      "path": "../tips-common"
     }
   ]
 }

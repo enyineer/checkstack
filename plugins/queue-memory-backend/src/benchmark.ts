@@ -18,7 +18,7 @@
  */
 
 import { InMemoryQueue } from "./memory-queue";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 const testLogger: Logger = {
   debug: () => {},
@@ -78,21 +78,21 @@ async function runLoadTest(props: {
   let completed = 0;
   const startTimes = new Map<number, number>();
 
-  await queue.consume(
-    async (job) => {
+  await queue.consume({
+    consumer: async (job) => {
       const jobStart = startTimes.get(job.data) ?? Date.now();
       await simulateIOWork(jobDurationMs);
       const latency = Date.now() - jobStart;
       latencies.push(latency);
       completed++;
     },
-    { consumerGroup: "load-test-group", maxRetries: 0 },
-  );
+    options: { consumerGroup: "load-test-group", maxRetries: 0 },
+  });
 
   const testStart = Date.now();
   for (let i = 0; i < totalJobs; i++) {
     startTimes.set(i, Date.now());
-    await queue.enqueue(i);
+    await queue.enqueue({ data: i });
   }
 
   while (completed < totalJobs) {

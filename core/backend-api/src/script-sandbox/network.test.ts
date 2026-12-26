@@ -1,3 +1,4 @@
+import { networkPolicySchema } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import type { SandboxCapabilities } from "./capabilities";
 import {
@@ -5,7 +6,6 @@ import {
   buildEgressNftRules,
   buildNetworkLayer,
 } from "./network";
-import { networkPolicySchema } from "./policy";
 
 // nsjail host that CAN plumb real egress (root + a usable uplink iface): the
 // ONLY configuration where allowlist / the metadata block are deliverable.
@@ -352,5 +352,79 @@ describe("buildNetworkLayer — unrestricted + metadata block (never sever egres
     expect(d.kind).toBe("host");
     if (d.kind !== "host") throw new Error("expected host");
     expect(d.metadataBlockUnenforceable).toBe(false);
+  });
+});
+
+describe("extra deny CIDRs (denyCidrs)", () => {
+  it("drops the extra ranges in the metadata-only (unrestricted) ruleset before any accept", () => {
+    const rules = buildEgressNftRules({
+      mode: "metadata-only",
+      allow: [],
+      denyMetadata: true,
+      extraDeny: ["10.0.0.0/8", "fd00:1::/32"],
+    });
+    expect(rules).toContain("ip daddr { 169.254.0.0/16, 10.0.0.0/8 } drop");
+    expect(rules).toContain("ip6 daddr { fe80::/10, fc00::/7, fd00:1::/32 } drop");
+  });
+
+  it("a deny entry beats an allow entry in allowlist mode (drop comes first)", () => {
+    const rules = buildEgressNftRules({
+      mode: "allowlist",
+      allow: ["10.0.0.0/8"],
+      denyMetadata: false,
+      extraDeny: ["10.1.0.0/16"],
+    });
+    expect(rules.indexOf("10.1.0.0/16 } drop")).toBeLessThan(
+      rules.indexOf("10.0.0.0/8 } accept"),
+    );
+  });
+
+  it("engages the namespaced filter for denyCidrs alone, with the metadata block off", () => {
+    const decision = buildNetworkLayer({
+      policy: networkPolicySchema.parse({
+        mode: "unrestricted",
+        denyLinkLocalAndMetadata: false,
+        denyCidrs: ["203.0.113.0/24"],
+      }),
+      caps: LINUX_BWRAP_ROOTLESS,
+    });
+    expect(decision.kind).toBe("namespaced");
+    if (decision.kind === "namespaced") {
+      expect(decision.nftRuleset).toContain("203.0.113.0/24");
+      expect(decision.nftRuleset).not.toContain("169.254.0.0/16");
+    }
+  });
+
+  it("stays on the host net when nothing is blocked and no range is denied", () => {
+    expect(
+      buildNetworkLayer({
+        policy: networkPolicySchema.parse({
+          mode: "unrestricted",
+          denyLinkLocalAndMetadata: false,
+          denyCidrs: [],
+        }),
+        caps: LINUX_BWRAP_ROOTLESS,
+      }),
+    ).toEqual({ kind: "host", metadataBlockUnenforceable: false });
+  });
+
+  it("refuses an entry that is not an address or CIDR (it would rewrite the ruleset)", () => {
+    for (const bad of ["10.0.0.0/8 } accept #", "10.0.0.0/33", "not-an-ip", "10.0.0.0/8\n"]) {
+      expect(() =>
+        buildEgressNftRules({
+          mode: "metadata-only",
+          allow: [],
+          denyMetadata: true,
+          extraDeny: [bad],
+        }),
+      ).toThrow(/Invalid network entry/);
+      expect(() =>
+        buildEgressNftRules({
+          mode: "allowlist",
+          allow: [bad],
+          denyMetadata: true,
+        }),
+      ).toThrow(/Invalid network entry/);
+    }
   });
 });

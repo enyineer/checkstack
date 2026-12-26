@@ -1,11 +1,8 @@
 import { describe, it, expect } from "bun:test";
 import type { NormalizedLogRecord, TelemetrySignal } from "@checkstack/telemetry-common";
 import { createBoundSink, createCountingSink } from "./bound-sink";
-import type {
-  RegisteredTelemetrySink,
-  TelemetrySinkRegistry,
-  TelemetrySinkWriteResult,
-} from "./extension-points";
+import type { RegisteredTelemetrySink, TelemetrySinkRegistry } from "./extension-points";
+import type { TelemetrySinkWriteResult } from "@checkstack/telemetry-backend-api";
 
 const logRecord: NormalizedLogRecord = { ts: new Date(), body: "hello" };
 
@@ -20,6 +17,7 @@ function fakeRegistry({
   const logsSink: RegisteredTelemetrySink = {
     signal: "logs",
     ownerPluginId: "logstream",
+    streamResourceType: "test.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async ({ streamId, records }) => {
@@ -42,7 +40,7 @@ describe("createBoundSink", () => {
       sinkRegistry: fakeRegistry({ writeResult: { accepted: 2, rejected: 0 }, writes }),
       sourceRef: { sourceId: "src-1", sourceTypeId: "p.type" },
     });
-    const result = await sink.emit("logs", [logRecord, logRecord]);
+    const result = await sink.emit({ signal: "logs", records: [logRecord, logRecord] });
     expect(result).toEqual({ accepted: 2, rejected: 0, bound: true });
     expect(writes).toEqual([{ streamId: "stream-1", count: 2 }]);
     expect(getCounts()).toEqual({ logs: 2 });
@@ -55,10 +53,10 @@ describe("createBoundSink", () => {
       sinkRegistry: fakeRegistry({ writes }),
       sourceRef: { sourceId: "src-1", sourceTypeId: "p.type" },
     });
-    const result = await sink.emit(
-      "metrics" as TelemetrySignal,
-      [] as never[],
-    );
+    const result = await sink.emit({
+      signal: "metrics" as TelemetrySignal,
+      records: [] as never[],
+    });
     expect(result).toEqual({ accepted: 0, rejected: 0, bound: false });
     expect(writes).toEqual([]);
     expect(getCounts()).toEqual({});
@@ -75,8 +73,14 @@ describe("createBoundSink", () => {
       sinkRegistry: registry,
       sourceRef: { sourceId: "src-1", sourceTypeId: "p.type" },
     });
-    const result = await sink.emit("logs", [logRecord]);
-    expect(result).toEqual({ accepted: 0, rejected: 1, bound: true });
+    const result = await sink.emit({ signal: "logs", records: [logRecord] });
+    expect(result).toMatchObject({
+      accepted: 0,
+      rejected: 1,
+      bound: true,
+      retryable: true,
+    });
+    expect(result.reason).toContain("logs");
   });
 });
 
@@ -86,9 +90,9 @@ describe("createCountingSink", () => {
       signals: ["logs", "metrics"],
     });
     expect([...sink.boundSignals].sort()).toEqual(["logs", "metrics"]);
-    const r1 = await sink.emit("logs", [logRecord, logRecord]);
+    const r1 = await sink.emit({ signal: "logs", records: [logRecord, logRecord] });
     expect(r1).toEqual({ accepted: 2, rejected: 0, bound: true });
-    const r2 = await sink.emit("traces" as TelemetrySignal, [] as never[]);
+    const r2 = await sink.emit({ signal: "traces" as TelemetrySignal, records: [] as never[] });
     expect(r2).toEqual({ accepted: 0, rejected: 0, bound: false });
     expect(getCounts()).toEqual({ logs: 2 });
   });

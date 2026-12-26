@@ -2,8 +2,9 @@
 // the encryption module so encrypt()/decrypt() succeed.
 process.env.ENCRYPTION_MASTER_KEY = "22".repeat(32);
 
+import { encrypt } from "@checkstack/backend-api/host";
 import { describe, it, expect } from "bun:test";
-import { encrypt } from "@checkstack/backend-api";
+
 import { internalSecretName } from "@checkstack/secrets-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import {

@@ -1,11 +1,11 @@
+import { defaultEsmScriptRunner, type EsmScriptRunResult } from "@checkstack/backend-api/sandbox";
+import { z } from "zod";
 import {
-  Versioned,
-  z,
-  configString,
-  withConfigMeta,
   requestTimeoutMs,
-  defaultEsmScriptRunner,
-  type EsmScriptRunResult,
+  MAX_SCRIPT_CHARS,
+  maxEntries,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -16,21 +16,32 @@ import {
   aggregatedRate,
   type InferAggregatedResult,
   type CollectorRunContext,
-} from "@checkstack/backend-api";
+  quoteInstanceValue,
+  firstScriptLine,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { ScriptTransportClient } from "./transport-client";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  scriptTransportPlugin,
+  type ScriptTransportClient,
+} from "./transport-client";
+import {
+  extractErrorMessage,
+  defineCollectorResult,
+  toRecord,
+  Versioned,
+  configString,
+  withConfigMeta,
+} from "@checkstack/common";
 import {
   secretEnvMappingSchema,
   maskScriptRunOutput,
 } from "@checkstack/secrets-common";
-import type { ResolutionRootStatus } from "@checkstack/script-packages-backend";
+import type { ScriptPackageRoot } from "@checkstack/script-packages-backend-api";
 
 // ============================================================================
 // EXECUTOR ADAPTER
@@ -125,15 +136,27 @@ const inlineScriptConfigSchema = z.object({
   script: configString({
     "x-editor-types": ["typescript"],
     "x-script-testable": true,
-  }).describe(
-    "TypeScript/JavaScript module. Use `import { ... } from \"node:os\"` to pull in Node built-ins. The recommended pattern is `export default defineHealthCheck({ success, message?, value? })` — `defineHealthCheck` is provided by `@checkstack/sdk/healthcheck` and asserts the return shape at the type level. Throwing also signals failure.",
-  ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
+  })
+    .max(MAX_SCRIPT_CHARS)
+    .describe(
+      'TypeScript or JavaScript module that runs on every check. Return the result with `export default defineHealthCheck({ success, message?, value? })` (from `@checkstack/sdk/healthcheck`, which also type-checks the shape); throwing an error fails the run too. Node built-ins are available, e.g. `import os from "node:os"`.',
+    ),
+  secretEnv: withConfigMeta({
+    schema: maxEntries({ schema: secretEnvMappingSchema }),
+    meta: {
+      "x-secret-env": true,
+    },
+  })
     .optional()
     .describe(
-      'Secret → env mapping, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are resolved and injected for this run (read via process.env.API_TOKEN / $API_TOKEN); on a satellite they are delivered just-in-time over the encrypted channel, never persisted. Values are masked out of the collector output.',
-    ),
-  timeout: requestTimeoutMs().describe("Maximum execution time in milliseconds"),
+      'Secrets passed to the script as environment variables, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are read, for this run only (process.env.API_TOKEN / $API_TOKEN); a satellite receives them over its encrypted channel and never stores them. Their values are hidden in the run output.',
+    )
+    .meta({ title: "Secret environment variables" }),
+  timeout: requestTimeoutMs()
+    .describe(
+      "How long the script may run before it is stopped and the run fails, in milliseconds",
+    )
+    .meta({ title: "Script timeout" }),
 });
 
 export type InlineScriptConfig = z.infer<typeof inlineScriptConfigSchema>;
@@ -170,7 +193,7 @@ const inlineScriptResultSchema = healthResultSchema({
   }).optional(),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Run time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -182,7 +205,7 @@ const inlineScriptResultSchema = healthResultSchema({
   }),
   timedOut: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Timed Out",
+    "x-chart-label": "Timed out",
     "x-chart-true-label": "timed out",
     "x-chart-false-label": "completed in time",
     // Always implies `success: false`; alerting here as well double-fires
@@ -199,7 +222,7 @@ export type InlineScriptResult = z.infer<typeof inlineScriptResultSchema>;
 const inlineScriptAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -211,7 +234,7 @@ const inlineScriptAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -227,16 +250,16 @@ export type InlineScriptAggregatedResult = InferAggregatedResult<
 >;
 
 // ============================================================================
-// RESULT NORMALISATION
+// RESULT NORMALIZATION
 // ============================================================================
 
-interface NormalisedScriptResult {
+interface NormalizedScriptResult {
   success: boolean;
   message?: string;
   value?: number;
 }
 
-function normaliseScriptReturn(raw: unknown): NormalisedScriptResult {
+function normalizeScriptReturn(raw: unknown): NormalizedScriptResult {
   if (raw === undefined || raw === null) {
     return { success: true };
   }
@@ -260,6 +283,18 @@ function normaliseScriptReturn(raw: unknown): NormalisedScriptResult {
 // ============================================================================
 // INLINE SCRIPT COLLECTOR
 // ============================================================================
+
+/** What this result means to a user: assertable fields, default rules. */
+export const inlineScriptResultContract = defineCollectorResult({
+  schema: inlineScriptResultSchema,
+  assertable: {
+    success: { label: "Success", symptom: "reported a failure", kind: "boolean" },
+    message: { label: "Message", symptom: "reported an unexpected message", kind: "string" },
+    value: { label: "Value", symptom: "had an unexpected value", kind: "number" },
+    executionTimeMs: { label: "Run time", symptom: "ran too long", kind: "duration", unit: "ms" },
+    timedOut: { label: "Timed out", symptom: "ran into its time limit", kind: "boolean" },
+  },
+});
 
 /**
  * Inline Script collector for health checks.
@@ -299,29 +334,42 @@ export class InlineScriptCollector implements CollectorStrategy<
   ScriptTransportClient,
   InlineScriptConfig,
   InlineScriptResult,
-  InlineScriptAggregatedResult
+  typeof inlineScriptAggregatedFields
 > {
   id = "inline-script";
-  displayName = "Inline Script";
-  description = "Execute TypeScript/JavaScript code for health checking";
+  label = "TypeScript script";
+  instanceNoun = { singular: "script", plural: "scripts" };
+  description = "Run TypeScript or JavaScript code and check what it returns";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [scriptTransportPlugin];
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: InlineScriptConfig | undefined;
+    result: InlineScriptResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: firstScriptLine({ script: config?.script }) });
+    return quoted ? `Script ${quoted}` : undefined;
+  }
+
   config = new Versioned({ version: 1, schema: inlineScriptConfigSchema });
   result = new Versioned({ version: 1, schema: inlineScriptResultSchema });
+  resultContract = inlineScriptResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: inlineScriptAggregatedFields,
   });
 
   private executor: InlineScriptExecutor;
-  private getResolutionRoot?: () => Promise<ResolutionRootStatus>;
+  private getResolutionRoot?: () => Promise<ScriptPackageRoot>;
 
   constructor(
     executor: InlineScriptExecutor = defaultInlineScriptExecutor,
-    getResolutionRoot?: () => Promise<ResolutionRootStatus>,
+    getResolutionRoot?: () => Promise<ScriptPackageRoot>,
   ) {
     this.executor = executor;
     this.getResolutionRoot = getResolutionRoot;
@@ -367,7 +415,7 @@ export class InlineScriptCollector implements CollectorStrategy<
     try {
       const raw = await this.executor.execute({
         script: config.script,
-        config: config as unknown as Record<string, unknown>,
+        config: toRecord(config),
         timeoutMs: config.timeout,
         runContext,
         ...(resolutionRoot ? { resolutionRoot } : {}),
@@ -399,11 +447,11 @@ export class InlineScriptCollector implements CollectorStrategy<
       return {
         result: {
           success: false,
-          message: exec.error ?? "Script execution timed out",
+          message: exec.error ?? "The script took too long",
           executionTimeMs,
           timedOut: true,
         },
-        error: exec.error ?? "Script execution timed out",
+        error: exec.error ?? "The script took too long",
       };
     }
 
@@ -419,36 +467,33 @@ export class InlineScriptCollector implements CollectorStrategy<
       };
     }
 
-    const normalised = normaliseScriptReturn(exec.result);
-    const fallbackMessage =
-      exec.stdout.length > 0 ? exec.stdout : undefined;
+    const normalized = normalizeScriptReturn(exec.result);
+    const fallbackMessage = exec.stdout.length > 0 ? exec.stdout : undefined;
 
     return {
       result: {
-        success: normalised.success,
-        message: normalised.message ?? fallbackMessage,
-        value: normalised.value,
+        success: normalized.success,
+        message: normalized.message ?? fallbackMessage,
+        value: normalized.value,
         executionTimeMs,
         timedOut: false,
       },
-      error: normalised.success
+      error: normalized.success
         ? undefined
-        : (normalised.message ?? "Check failed"),
+        : (normalized.message ?? "Check failed"),
     };
   }
 
   mergeResult(
-    existing: InlineScriptAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<InlineScriptResult>,
+    { existing, run }: { existing: InlineScriptAggregatedResult | undefined; run: HealthCheckRunForAggregation<InlineScriptResult> },
   ): InlineScriptAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgExecutionTimeMs: mergeAverage(
-        existing?.avgExecutionTimeMs,
-        metadata?.executionTimeMs,
+        { existing: existing?.avgExecutionTimeMs, value: metadata?.executionTimeMs },
       ),
-      successRate: mergeRate(existing?.successRate, metadata?.success),
+      successRate: mergeRate({ existing: existing?.successRate, success: metadata?.success }),
     };
   }
 }

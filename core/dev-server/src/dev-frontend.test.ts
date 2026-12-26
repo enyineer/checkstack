@@ -1,7 +1,12 @@
 import { describe, it, expect } from "bun:test";
+import fs from "node:fs";
 import path from "node:path";
+import type { Logger } from "vite";
+import { DOCS_BASE_PATH } from "@checkstack/common/host";
 import {
+  createBackendProxy,
   pickFrontendEntry,
+  quietWhileRestarting,
   resolveFromCandidates,
   findSiblingPackageDir,
 } from "./dev-frontend";
@@ -18,6 +23,29 @@ describe("pickFrontendEntry", () => {
       },
     });
     expect(entry).toBe(path.resolve(ROOT, "src/index.tsx"));
+  });
+
+  it("resolves the ./frontend entry point of a single-package plugin", () => {
+    const entry = pickFrontendEntry({
+      pluginCwd: ROOT,
+      pluginPkg: {
+        exports: {
+          "./common": "./src/common/index.ts",
+          "./backend": "./src/backend/index.ts",
+          "./frontend": { import: "./src/frontend/index.tsx" },
+        },
+        checkstack: { type: "plugin" },
+      },
+    });
+    expect(entry).toBe(path.resolve(ROOT, "src/frontend/index.tsx"));
+  });
+
+  it("uses the conventional src/frontend entry when a single-package plugin declares none", () => {
+    const entry = pickFrontendEntry({
+      pluginCwd: ROOT,
+      pluginPkg: { checkstack: { type: "plugin" } },
+    });
+    expect(entry).toBe(path.resolve(ROOT, "src/frontend/index.tsx"));
   });
 
   it("falls back to src/index.tsx when no main field on a -frontend plugin", () => {
@@ -197,7 +225,7 @@ describe("pickFrontendEntry", () => {
 
 describe("resolveFromCandidates", () => {
   it("returns undefined for an unresolvable request without throwing", () => {
-    // The load-bearing behaviour for #251 bug 2: a missing module must NOT
+    // The load-bearing behavior for #251 bug 2: a missing module must NOT
     // surface a (non-Error) throw to the caller. A real bun/node resolve of
     // a guaranteed-absent specifier exercises the actual throw path.
     const result = resolveFromCandidates({
@@ -269,5 +297,38 @@ describe("findSiblingPackageDir", () => {
       },
     });
     expect(found).toBeUndefined();
+  });
+});
+
+describe("createBackendProxy", () => {
+  it("forwards the same paths as the app's own Vite config", () => {
+    const config = fs.readFileSync(
+      path.resolve(import.meta.dirname, "../../frontend/vite.config.ts"),
+      "utf8",
+    );
+    const table = /const proxy = \{([\s\S]*?)\n {2}\};/.exec(config)?.[1] ?? "";
+    const appPaths = [...table.matchAll(/^ {4}(?:"([^"]+)"|\[(DOCS_BASE_PATH)\]):/gm)].map(
+      (m) => m[1] ?? DOCS_BASE_PATH,
+    );
+    expect(appPaths.length).toBeGreaterThan(3);
+    expect(
+      Object.keys(createBackendProxy({ backendUrl: "http://localhost:3000" })).toSorted(),
+    ).toEqual(appPaths.toSorted());
+  });
+});
+
+describe("quietWhileRestarting", () => {
+  it("drops proxy errors only while the backend is not up", () => {
+    const lines: string[] = [];
+    let state: "starting" | "ready" = "starting";
+    const logger = quietWhileRestarting({
+      logger: { error: (message: string) => lines.push(message) } as unknown as Logger,
+      status: { get: () => state },
+    });
+    logger.error("ws proxy error:\nsocket hang up");
+    logger.error("Transform failed");
+    state = "ready";
+    logger.error("http proxy error: /api/x");
+    expect(lines).toEqual(["Transform failed", "http proxy error: /api/x"]);
   });
 });

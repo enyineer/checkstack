@@ -1,10 +1,24 @@
+import { noBackendExportError } from "./plugin-manager/register-plugin";
+import { hostServices } from "@checkstack/backend-api/host";
+import { parseInstanceNamespace, createInstanceRuntime, type WsConnectionHandlers } from "@checkstack/backend-api/host";
 import type { Server } from "bun";
 import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { TrieRouter } from "hono/router/trie-router";
 import { PluginManager } from "./plugin-manager";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { db } from "./db";
+import { redactTopLevelPath } from "./plugin-manager/top-level-handlers";
+import { runCoreMigrations } from "./utils/run-core-migrations";
+import { db, adminPool, lockPool } from "./db";
+import {
+  createShutdownCoordinator,
+  parseShutdownTimeoutMs,
+  closeSocketsGoingAway,
+  systemClock,
+  waitForDrain,
+  type ShutdownStep,
+} from "./shutdown";
 import path from "node:path";
+import { resolveRuntimePluginsDir } from "./runtime-plugins-dir";
 import fs from "node:fs";
 import { rootLogger } from "./logger";
 import { detectInsecureDefaults } from "./utils/insecure-defaults";
@@ -16,36 +30,87 @@ import { RELEASE_VERSION } from "./generated/release-version";
 import {
   coreServices,
   coreHooks,
+  DEFAULT_MAX_REQUEST_BODY_BYTES,
   publicHostResolverExtensionPoint,
   publicPathExtensionPoint,
-  parseInstanceNamespace,
-  createInstanceRuntime,
+  queueBackendExtensionPoint,
+  cacheBackendExtensionPoint,
+  pluginInstallerExtensionPoint,
   type PublicHostMatch,
+  OUTWARD_STALE_AFTER_SECONDS,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  DEV_PERSONAS,
+  devPersonaSchema,
+  countLabel,
+  extractErrorMessage,
+  flattenAccessRules,
+  isRuleGranted,
+  pluginErrorCodeOf,
+} from "@checkstack/common";
+import {
+  DEFAULT_DEV_PERSONA,
+  DEV_PERSONA_ENV,
+  FRONTEND_PLUGIN_TYPES,
+  hasFrontendPart,
+  isFirstPartyPackage,
+  parsePluginAssetPath,
+  pluginError,
+  stripApiVersionFromPath,
+  DOCS_BASE_PATH,
+} from "@checkstack/common/host";
 import {
   createPublicHostRegistry,
   normalizeHost,
   resolveRequestHost,
 } from "./public-host/registry";
+import { createPublicPathRegistry } from "./public-host/public-path-registry";
 import { createHostRoutingMiddleware } from "./public-host/middleware";
 import { createCorsOriginResolver } from "./public-host/cors";
 import { injectBootstrap } from "./bootstrap-html";
 import { plugins } from "./schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
+import { frontendSignalForHook } from "./services/frontend-lifecycle-signals";
 import { QueuePluginRegistryImpl } from "./services/queue-plugin-registry";
 import { QueueManagerImpl } from "./services/queue-manager";
+import {
+  SkippedJobsRecorder,
+  createPostgresSkippedJobsStore,
+} from "./services/skipped-jobs";
 import { CachePluginRegistryImpl } from "./services/cache-plugin-registry";
+import { createScopedCache } from "@checkstack/cache-api";
 import { CacheManagerImpl } from "./services/cache-manager";
+import {
+  REVALIDATE_CACHE_CONTROL,
+  respondCacheable,
+  strongEtag,
+} from "./static/http-caching";
+import {
+  createCachedPluginAssetLookup,
+  createHostAssetHandler,
+  invalidatePluginAssetRecord,
+  servePluginAsset,
+  serveHostFile,
+} from "./static/frontend-static";
 import { PostgresPluginArtifactStore } from "./services/plugin-artifact-store";
 import { DefaultPluginInstallerRegistry } from "./services/plugin-installers/installer-registry";
+import { randomUUID } from "node:crypto";
 import { PluginEventRecorder } from "./services/plugin-event-recorder";
+import { authenticationUnavailableResponse } from "./plugin-manager/request-authentication";
+import { createPluginInstanceStates } from "./services/plugin-instance-states";
+import { createPluginJobs } from "./plugin-manager/plugin-jobs";
+import { verificationSweepJob } from "./services/verification";
+import { legacyRename } from "@checkstack/backend-api";
+import { setPluginLegacyApi } from "./plugin-manager/legacy-api-dispatch";
+import { incompatiblePluginsNotice } from "./plugin-manager/upgrade-notice";
+import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
+import { aboutInfo } from "./services/about-info";
 import { createPluginManagerRouter } from "./services/plugin-manager-router";
 import {
-  pluginManagerAccessRules,
   pluginMetadata as pluginManagerMetadata,
   pluginManagerAccess,
 } from "@checkstack/pluginmanager-common";
+import { pluginmanagerCapabilities } from "@checkstack/pluginmanager-common/host";
 import {
   extractPackageJson,
   tryExtractBundle,
@@ -57,10 +122,17 @@ import {
   type WebSocketData,
 } from "@checkstack/signal-backend";
 import type {
+  AuthUser,
   BackendPlugin,
-  WsConnectionHandlers,
 } from "@checkstack/backend-api";
 import { createDevAuthService } from "./services/dev-auth";
+import {
+  findPackageRoot,
+  hasDevBackendPart,
+  readPackageName,
+  resolveDevPluginModule,
+} from "./utils/dev-plugin-paths";
+import { describeImportError } from "./utils/describe-import-error";
 
 // =============================================================================
 // SERVER-LEVEL WEBSOCKET DATA
@@ -78,20 +150,23 @@ type ServerWsData =
       createdAt: number;
       pluginHandlers: WsConnectionHandlers;
       /** Mutable proxy — patched in open() to the real Bun WS */
-      wsProxy: { send: (data: string) => void; close: () => void };
+      wsProxy: {
+        send: (data: string) => void;
+        close: (code?: number, reason?: string) => void;
+      };
     };
-import {
-  PLUGIN_INSTALLED,
-  PLUGIN_DEREGISTERED,
-} from "@checkstack/signal-common";
+import { PLUGIN_INSTALLED, PLUGIN_DEREGISTERED } from "@checkstack/signal-common/host";
 import {
   pluginMetadata as apiDocsMetadata,
   apiDocsAccess,
-  apiDocsAccessRules,
 } from "@checkstack/api-docs-common";
 
 import { cors } from "hono/cors";
-import { startMetrics, registerQueueInstruments } from "./instrumentation-sdk";
+import {
+  startMetrics,
+  stopMetrics,
+  registerQueueInstruments,
+} from "./instrumentation-sdk";
 
 // Start OpenTelemetry metrics export FIRST (before plugins init / migrations),
 // so early queries are counted. No-op unless CHECKSTACK_METRICS_ENABLED is set;
@@ -111,16 +186,17 @@ const pluginManager = new PluginManager();
 // owning plugins contribute their resolver via `publicHostResolverExtensionPoint`
 // (buffered until set, so registration order does not matter).
 const publicHostRegistry = createPublicHostRegistry();
-pluginManager.registerExtensionPoint(
-  publicHostResolverExtensionPoint,
-  publicHostRegistry.extensionPoint,
+pluginManager.registerExtensionPoint({
+  ref: publicHostResolverExtensionPoint,
+  create: publicHostRegistry.extensionPoint,
+}
 );
 
 // Same-origin public path prefixes (e.g. `/statuspage/view`) contributed by
 // owning plugins. Surfaced to the frontend via `/api/config` + the inlined boot
 // blob so the SPA entry loads the LEAN public bundle for these paths instead of
 // booting the admin app. The platform never interprets the prefixes.
-const publicPathPrefixes: string[] = [];
+const publicPathRegistry = createPublicPathRegistry();
 
 // Which INSTANCE this backend runs as. The default instance carries the empty
 // namespace; a non-empty `CHECKSTACK_INSTANCE_NAMESPACE` (validated/normalized
@@ -132,13 +208,8 @@ const instanceNamespace = parseInstanceNamespace(
   process.env.CHECKSTACK_INSTANCE_NAMESPACE,
 );
 
-pluginManager.registerExtensionPoint(publicPathExtensionPoint, {
-  registerPublicPath: ({ pathPrefix }) => {
-    if (!publicPathPrefixes.includes(pathPrefix)) {
-      publicPathPrefixes.push(pathPrefix);
-    }
-  },
-});
+pluginManager.registerExtensionPoint({ ref: publicPathExtensionPoint, create: publicPathRegistry.extensionPoint }
+);
 
 /** The app's own host (from BASE_URL); requests on it skip host resolution. */
 const primaryHost = normalizeHost(
@@ -208,6 +279,16 @@ let initError: Error | undefined;
 let initialized = false;
 
 /**
+ * Services the graceful shutdown must close, filled in by `init()` as they are
+ * created. A shutdown that arrives before a service exists simply skips it.
+ */
+const shutdownTargets: {
+  queueManager?: { shutdown: () => Promise<void> };
+  cacheManager?: { shutdown: () => Promise<void> };
+  eventBus?: { shutdown: () => Promise<void> };
+} = {};
+
+/**
  * Maximum time a request will wait for init to complete before falling back
  * to a 503 Service Unavailable. Without this, a wedged plugin would hang
  * health probes forever.
@@ -265,14 +346,21 @@ app.use(
 app.use("*", async (c, next) => {
   const start = performance.now();
   const method = c.req.method;
-  const path = c.req.path;
+  // A top-level mount that carries a secret in the URL (push-check tokens) is
+  // redacted so a token never reaches a log line.
+  const path = redactTopLevelPath({ pathname: c.req.path });
   rootLogger.debug(`<-- ${method} ${path}`);
   await next();
   const elapsedMs = (performance.now() - start).toFixed(1);
   const status = c.res.status;
   const line = `--> ${method} ${path} ${status} ${elapsedMs}ms`;
 
-  if (status >= 500) {
+  // A probe that says "not ready yet" is its normal answer during every boot,
+  // polled several times a second by orchestrators; what is not ready is logged
+  // where it fails.
+  const isProbe = path.startsWith("/.checkstack/");
+
+  if (status >= 500 && !isProbe) {
     let body: string | undefined;
     try {
       // Clone so the response stream remains consumable downstream.
@@ -281,7 +369,7 @@ app.use("*", async (c, next) => {
       // ignore — best-effort body capture only
     }
     rootLogger.error(body ? `${line} — ${body}` : line);
-  } else if (status >= 400) {
+  } else if (status >= 400 && !isProbe) {
     rootLogger.warn(line);
   } else {
     rootLogger.debug(line);
@@ -358,6 +446,15 @@ app.get("/.checkstack/health", (c) => c.json({ status: "ok" }));
  * - 200 only when init completed AND all critical probes pass
  */
 app.get("/.checkstack/ready", async (c) => {
+  // Draining: tell the load balancer to stop routing here before the
+  // listener closes.
+  if (shutdownCoordinator.isShuttingDown()) {
+    return c.json(
+      { ready: false, reason: "shutting down", checks: [] },
+      503,
+      { "Retry-After": "5" },
+    );
+  }
   if (initError) {
     return c.json(
       { ready: false, error: initError.message, checks: [] },
@@ -385,6 +482,19 @@ app.use("/api/*", async (c, next) => {
   c.res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
 });
 
+// Request body size. Bun's own limit (`maxRequestBodySize` below) is the host
+// CEILING for the few routes that stream a large upload; every route keeps the
+// previous 128 MiB unless its plugin opted in with
+// `registerHttpHandler(handler, path, { maxBodyBytes })`. Declared lengths over
+// the limit are refused before a byte is read; chunked bodies are counted.
+app.use("/api/*", async (c, next) => {
+  const maxSize = pluginManager.getRequestBodyLimit(new URL(c.req.raw.url).pathname);
+  return bodyLimit({
+    maxSize,
+    onError: (context) => context.json({ error: "Payload Too Large" }, 413),
+  })(c, next);
+});
+
 // Runtime config endpoint - returns BASE_URL for frontend. On a custom-domain
 // public host it ALSO returns `publicHost` (the resolver's opaque bootstrap
 // hint, e.g. `{ kind: "status-page", slug }`) so the public bundle knows what
@@ -405,7 +515,7 @@ app.get("/api/config", async (c) => {
   // the "preview instance" banner; the default instance omits it.
   return c.json({
     baseUrl,
-    publicPathPrefixes,
+    publicPathPrefixes: publicPathRegistry.prefixes(),
     ...(instanceNamespace ? { instanceNamespace } : {}),
   });
 });
@@ -417,77 +527,53 @@ app.get("/api/config", async (c) => {
  * and the inlined HTML bootstrap (see the SPA fallback below) so both return
  * the exact same list.
  */
-const getEnabledRemoteFrontendPlugins = () =>
-  db
+const getEnabledRemoteFrontendPlugins = async () => {
+  const rows = await db
     .select({
       name: plugins.name,
       path: plugins.path,
+      version: plugins.version,
     })
     .from(plugins)
     .where(
       and(
         eq(plugins.enabled, true),
-        eq(plugins.type, "frontend"),
+        // A single-package plugin (`type: "plugin"`) ships its frontend as
+        // the remote of its `./frontend` entry point.
+        inArray(plugins.type, [...FRONTEND_PLUGIN_TYPES]),
         eq(plugins.isUninstallable, true) // Only remote plugins
       )
     );
+  // A plugin that does not run on this instance has no frontend here either.
+  return rows.flatMap((plugin) => {
+    const version = pluginManager.servedVersion(plugin);
+    return version === undefined ? [] : [{ ...plugin, version }];
+  });
+};
 
 app.get("/api/plugins", async (c) => {
   return c.json(await getEnabledRemoteFrontendPlugins());
 });
 
-// About endpoint - returns the platform release version, the core package
-// version, and loaded plugin versions.
+// What this installation is: the release and its plugins, for the About page.
 app.get("/api/about", async (c) => {
-  // Read core backend version from package.json
-  let coreVersion = "unknown";
-  try {
-    const corePkgPath = path.join(import.meta.dir, "..", "package.json");
-    if (fs.existsSync(corePkgPath)) {
-      const corePkg = JSON.parse(fs.readFileSync(corePkgPath, "utf8"));
-      coreVersion = corePkg.version ?? "unknown";
-    }
-  } catch {
-    rootLogger.debug("Failed to read core backend package.json for version");
-  }
-
-  // Read all enabled plugins with their versions from their package.json files
-  const enabledPlugins = await db
+  const packages = await db
     .select({
       name: plugins.name,
-      path: plugins.path,
+      version: plugins.version,
       type: plugins.type,
+      isUninstallable: plugins.isUninstallable,
+      metadata: plugins.metadata,
     })
     .from(plugins)
     .where(eq(plugins.enabled, true));
-
-  const pluginInfos = enabledPlugins.map((plugin) => {
-    let version = "unknown";
-    try {
-      const pkgJsonPath = path.join(plugin.path, "package.json");
-      if (fs.existsSync(pkgJsonPath)) {
-        const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"));
-        version = pkgJson.version ?? "unknown";
-      }
-    } catch {
-      // Plugin path may not have a readable package.json (e.g., remote plugins)
-    }
-    return {
-      name: plugin.name,
-      version,
-      type: plugin.type,
-    };
-  });
-
-  return c.json({
-    // The number that matches the GitHub release, the Docker image tag, and
-    // the release announcement. Baked in at version time (see
-    // `scripts/generate-release-version.ts`) because `@checkstack/release` is
-    // private and so is absent from `node_modules` in an npm install.
-    releaseVersion: RELEASE_VERSION,
-    coreVersion,
-    plugins: pluginInfos,
-  });
+  return c.json(
+    aboutInfo({
+      packages,
+      titles: pluginManager.getPluginTitles(),
+      releaseVersion: RELEASE_VERSION,
+    }),
+  );
 });
 
 app.get("/.well-known/jwks.json", async (c) => {
@@ -526,12 +612,12 @@ if (fs.existsSync(docsDistPath)) {
     c.header("Content-Type", file.type);
     return c.body(content);
   };
-  app.get("/checkstack/*", async (c, next) => {
+  app.get(`${DOCS_BASE_PATH}/*`, async (c, next) => {
     // Map `/checkstack/<rest>` -> `<docsDist>/<rest>`, resolving a directory or
     // trailing-slash/pretty URL to its `index.html` (Starlight emits
     // `<slug>/index.html`). Fall through on a miss so non-doc `/checkstack/...`
     // paths aren't swallowed.
-    const rel = c.req.path.replace(/^\/checkstack\/?/, "");
+    const rel = c.req.path.slice(DOCS_BASE_PATH.length).replace(/^\//, "");
     if (rel.includes("..")) return next();
 
     let filePath = path.join(docsDistPath, rel);
@@ -568,13 +654,13 @@ if (fs.existsSync(docsDistPath)) {
 const frontendDistPath = process.env.CHECKSTACK_FRONTEND_DIST;
 if (frontendDistPath && fs.existsSync(frontendDistPath)) {
   rootLogger.info(`📦 Serving frontend from: ${frontendDistPath}`);
-  /** Serve a static file via Hono's context to preserve headers through middleware. */
-  const serveFile = async (c: Context, filePath: string) => {
-    const file = Bun.file(filePath);
-    const content = await file.arrayBuffer();
-    c.header("Content-Type", file.type);
-    return c.body(content);
-  };
+  /**
+   * Serve a root-level static file (e.g. `/favicon.svg`) through Hono's context
+   * to preserve headers through middleware: `no-cache` + a content ETag (304 on
+   * a matching `If-None-Match`).
+   */
+  const serveFile = (c: Context, filePath: string) =>
+    serveHostFile({ c, filePath });
 
   /**
    * Serve a bundle's HTML entry with the frontend bootstrap blob inlined.
@@ -598,40 +684,32 @@ if (frontendDistPath && fs.existsSync(frontendDistPath)) {
       ? { baseUrl: requestOrigin(c), publicHost: publicMatch.bootstrap }
       : {
           baseUrl: process.env.BASE_URL || "http://localhost:3000",
-          publicPathPrefixes,
+          publicPathPrefixes: publicPathRegistry.prefixes(),
           ...(instanceNamespace ? { instanceNamespace } : {}),
         };
     // The public bundle loads no host plugins, so it never needs the list.
     const enabledPlugins = publicMatch
       ? []
       : await getEnabledRemoteFrontendPlugins();
-    c.header("Cache-Control", "no-cache");
-    return c.html(injectBootstrap({ html, bootstrap: { config, enabledPlugins } }));
+    // ETag of the FINAL injected bytes (per-deployment plugin list included), so
+    // a revalidation is a 304 only while the page would be byte-identical.
+    const injected = injectBootstrap({
+      html,
+      bootstrap: { config, enabledPlugins },
+    });
+    return respondCacheable({
+      c,
+      body: injected,
+      contentType: "text/html; charset=UTF-8",
+      cacheControl: REVALIDATE_CACHE_CONTROL,
+      etag: strongEtag({ bytes: new TextEncoder().encode(injected) }),
+    });
   };
 
   // Serve static assets (JS, CSS, images, etc.)
   // Fall through to next() on miss so plugin-asset routes (registered later
   // during init at /assets/plugins/:pluginName/*) get a chance to match.
-  app.get("/assets/*", async (c, next) => {
-    const assetPath = c.req.path.replace("/assets/", "");
-    const filePath = path.join(frontendDistPath, "assets", assetPath);
-
-    if (fs.existsSync(filePath)) {
-      return serveFile(c, filePath);
-    }
-    return next();
-  });
-
-  // Serve vendor scripts (externalized React, react-router, etc.)
-  app.get("/vendor/*", async (c) => {
-    const vendorPath = c.req.path.replace("/vendor/", "");
-    const filePath = path.join(frontendDistPath, "vendor", vendorPath);
-
-    if (fs.existsSync(filePath)) {
-      return serveFile(c, filePath);
-    }
-    return c.notFound();
-  });
+  app.get("/assets/*", createHostAssetHandler({ frontendDistPath }));
 
   // Serve root-level static files (e.g., /favicon.svg) from the dist directory
   // before the SPA fallback, so they don't get caught by the index.html handler
@@ -695,7 +773,10 @@ const init = async () => {
   // 1. Run Core Migrations
   rootLogger.info("🔄 Running core migrations...");
   try {
-    await migrate(db, {
+    // Serialized across pods: N pods starting at once must not race the same
+    // pending migration (see run-core-migrations.ts).
+    await runCoreMigrations({
+      pool: adminPool,
       // Use import.meta.dir to find migrations relative to this file (works in Docker)
       migrationsFolder: path.join(import.meta.dir, "..", "drizzle"),
     });
@@ -722,10 +803,41 @@ const init = async () => {
   // 1.65. Register the instance runtime so plugins can namespace shared-infra
   // state (redis/BullMQ key prefixes, shared cache prefixes, consumer groups).
   // Registered BEFORE the queue/cache services so those can resolve it at init.
-  pluginManager.registerService(
-    coreServices.instanceRuntime,
-    createInstanceRuntime({ namespace: instanceNamespace }),
+  pluginManager.registerService({
+    ref: coreServices.instanceRuntime,
+    impl: createInstanceRuntime({ namespace: instanceNamespace }),
+  }
   );
+  // 1.66. Read-only platform facts (release version, loaded plugins) for
+  // platform plugins that cannot import this package (usage reporting).
+  pluginManager.registerService({
+    ref: coreServices.platformInfo,
+    impl: {
+    releaseVersion: RELEASE_VERSION,
+    listLoadedPlugins: async () => {
+      const rows = await db
+        .select({
+          name: plugins.name,
+          type: plugins.type,
+          source: plugins.source,
+        })
+        .from(plugins)
+        .where(
+          and(
+            eq(plugins.enabled, true),
+            inArray(plugins.type, ["backend", "frontend", "plugin"]),
+          ),
+        );
+      return rows.map((row) => ({
+        name: row.name,
+        // A single-package plugin counts as a backend plugin (it has one).
+        type: row.type === "frontend" ? ("frontend" as const) : ("backend" as const),
+        firstParty: row.name.startsWith("@checkstack/") && row.source === null,
+      }));
+    },
+  },
+  });
+
   if (instanceNamespace) {
     rootLogger.info(
       `🔀 Running as secondary instance "${instanceNamespace}"; shared infrastructure is namespaced.`,
@@ -738,13 +850,20 @@ const init = async () => {
   const queueManager = new QueueManagerImpl(
     queueRegistry,
     configService,
-    rootLogger
+    rootLogger,
+    new SkippedJobsRecorder({
+      store: createPostgresSkippedJobsStore({ db }),
+      logger: rootLogger,
+    }),
   );
-  pluginManager.registerService(
-    coreServices.queuePluginRegistry,
-    queueRegistry
-  );
-  pluginManager.registerService(coreServices.queueManager, queueManager);
+  pluginManager.registerExtensionPoint({
+    ref: queueBackendExtensionPoint,
+    create: ({ plugin: owner }) => ({
+    register: (plugin) => queueRegistry.register({ plugin, owner }),
+  }),
+  });
+  pluginManager.registerService({ ref: coreServices.queueManager, impl: queueManager });
+  shutdownTargets.queueManager = queueManager;
 
   // Backlog gauge: now that the QueueManager exists, expose queue pending/
   // processing depth on the metrics endpoint (no-op unless metrics are enabled).
@@ -758,34 +877,63 @@ const init = async () => {
     configService,
     rootLogger
   );
-  pluginManager.registerService(
-    coreServices.cachePluginRegistry,
-    cacheRegistry
-  );
-  pluginManager.registerService(coreServices.cacheManager, cacheManager);
+  pluginManager.registerExtensionPoint({
+    ref: cacheBackendExtensionPoint,
+    create: ({ plugin: owner }) => ({
+    register: (plugin) => cacheRegistry.register({ plugin, owner }),
+  }),
+  });
+  pluginManager.registerService({ ref: coreServices.cacheManager, impl: cacheManager });
+  shutdownTargets.cacheManager = cacheManager;
 
   // 1.9. Register Plugin Install Services (artifact store + installer registry)
   rootLogger.debug("Registering plugin install services...");
-  const runtimePluginsDir = path.join(process.cwd(), "runtime_plugins");
+  const runtimePluginsDir = resolveRuntimePluginsDir({
+    env: process.env,
+    cwd: process.cwd(),
+  });
   fs.mkdirSync(runtimePluginsDir, { recursive: true });
   const pluginArtifactStore = new PostgresPluginArtifactStore(db);
   const pluginInstallerRegistry = new DefaultPluginInstallerRegistry({
     runtimeDir: runtimePluginsDir,
     artifactStore: pluginArtifactStore,
   });
-  pluginManager.registerService(
-    coreServices.pluginArtifactStore,
-    pluginArtifactStore,
+  pluginManager.registerService({ ref: hostServices.pluginArtifactStore, impl: pluginArtifactStore }
   );
-  pluginManager.registerService(
-    coreServices.pluginInstallerRegistry,
-    pluginInstallerRegistry,
+  pluginManager.registerService({ ref: hostServices.pluginInstallerRegistry, impl: pluginInstallerRegistry }
   );
-  // Per-instance event recorder (instanceId is the bun process pid for now;
-  // upgrade to a stable instance id when multi-region deploys land).
-  const eventRecorder = new PluginEventRecorder(db, `bun-${process.pid}`);
+  // Plugins contribute install sources (shown as tabs in the install UI).
+  // The extension point hands over a qualified id (`<pluginId>.<id>`); the entry leaves with the
+  // plugin on uninstall (owned registry).
+  pluginManager.registerExtensionPoint({
+    ref: pluginInstallerExtensionPoint,
+    create: ({ plugin }) => ({
+      register: (installer) => {
+        pluginInstallerRegistry.register({
+          owner: plugin,
+          installer: {
+            id: installer.id,
+            label: installer.label,
+            description: installer.description,
+            input: installer.input,
+            fields: installer.fields,
+            fetchTarball: (source) => installer.fetchTarball(source),
+            installFromArtifact: (input) => installer.installFromArtifact(input),
+          },
+        });
+      },
+    }),
+  });
+  // Names this process in the plugin events and in the shared record of which
+  // instance runs what. New on every start: a restarted process has to load its
+  // plugins again, so it is another instance.
+  const instanceId = randomUUID();
+  const eventRecorder = new PluginEventRecorder(db, instanceId);
   pluginManager.setEventRecorder(eventRecorder);
-  pluginManager.setRuntimeDir(runtimePluginsDir);
+  pluginManager.enableRuntimePlugins({
+    runtimeDir: runtimePluginsDir,
+    states: createPluginInstanceStates({ db, instanceId }),
+  });
 
   // Tarball-upload endpoint backing the install UI's "Tarball Upload" tab.
   //
@@ -814,15 +962,14 @@ const init = async () => {
     ) as string[];
     const anonymous = await authService.getAnonymousAccessRules();
     // `enrichUser` collapses the admin role to the `"*"` wildcard (it never
-    // materialises every individual rule id), so an admin's `accessRules` is
-    // just `["*"]`. Honour that wildcard the same way the autoAuthMiddleware
+    // materializes every individual rule id), so an admin's `accessRules` is
+    // just `["*"]`. Honor that wildcard the same way the autoAuthMiddleware
     // and oRPC procedures do (see auth-backend router.ts) - a bare
     // `includes(requiredAccess)` would 403 every admin on this hand-rolled
     // multipart route.
     const hasAccess =
-      accessRules.includes("*") ||
-      accessRules.includes(requiredAccess) ||
-      anonymous.includes(requiredAccess);
+      isRuleGranted({ granted: accessRules, rule: requiredAccess }) ||
+      isRuleGranted({ granted: anonymous, rule: requiredAccess });
     if (!hasAccess) {
       return c.json({ error: "Access denied" }, 403);
     }
@@ -830,16 +977,16 @@ const init = async () => {
     const formData = await c.req.formData();
     const file = formData.get("file");
     if (!file || typeof file === "string") {
-      return c.json({ error: "Missing 'file' field in multipart body" }, 400);
+      return c.json({ error: "Choose a plugin file." }, 400);
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.byteLength === 0) {
-      return c.json({ error: "Uploaded file is empty" }, 400);
+      return c.json({ error: "This file is empty." }, 400);
     }
     if (bytes.byteLength > MAX_TARBALL_SIZE_BYTES) {
       return c.json(
         {
-          error: `Tarball exceeds maximum size: ${bytes.byteLength} > ${MAX_TARBALL_SIZE_BYTES} bytes`,
+          error: `This file is too large. A plugin can have up to ${Math.floor(MAX_TARBALL_SIZE_BYTES / 1024 / 1024)} MB.`,
         },
         413,
       );
@@ -860,7 +1007,7 @@ const init = async () => {
         );
         if (!primaryEntry) {
           return c.json(
-            { error: `Bundle manifest missing primary entry '${pluginName}'` },
+            { error: `This plugin file is damaged: it does not contain '${pluginName}'. Pack the plugin again.` },
             400,
           );
         }
@@ -872,19 +1019,18 @@ const init = async () => {
       }
     } catch (error) {
       return c.json(
-        { error: `Failed to peek tarball: ${extractErrorMessage(error)}` },
+        { error: `This is not a plugin file: ${extractErrorMessage(error)}` },
         400,
       );
     }
 
-    const { artifactId, contentHash } = await pluginArtifactStore.store({
-      pluginName,
+    const { artifactId, contentHash } = await pluginArtifactStore.storeUpload({
       version,
       tarball: bytes,
     });
 
     rootLogger.info(
-      `📦 Tarball uploaded: ${pluginName}@${version} (artifactId=${artifactId}, ${bytes.byteLength} bytes)`,
+      `📦 Tarball uploaded: ${pluginName}@${version} (artifactId=${artifactId}, ${countLabel({ count: bytes.byteLength, singular: "byte" })})`,
     );
 
     return c.json({
@@ -903,53 +1049,41 @@ const init = async () => {
   // name (two segments when it starts with `@`) from the asset path.
   // e.g. /assets/plugins/@acme/widget-frontend/mf-manifest.json ->
   //      runtime_plugins/node_modules/@acme/widget-frontend/dist/mf-manifest.json
-  const ASSET_CONTENT_TYPES: Record<string, string> = {
-    ".js": "text/javascript",
-    ".mjs": "text/javascript",
-    ".css": "text/css",
-    ".json": "application/json",
-    ".map": "application/json",
-    ".wasm": "application/wasm",
-  };
+  // The `plugins` row behind every asset request lives on the SHARED platform
+  // cache (never a pod-local map); install / update / uninstall delete it for
+  // every pod (see the lifecycle subscriptions below).
+  const pluginAssetCache = createScopedCache({
+    pluginId: "core.plugin-assets",
+    provider: cacheManager.getProvider(),
+  });
+  const lookupPluginAsset = createCachedPluginAssetLookup({
+    cache: pluginAssetCache,
+    load: async ({ name }) => {
+      const [row] = await db.select().from(plugins).where(eq(plugins.name, name));
+      return row
+        ? { type: row.type, version: row.version, path: row.path }
+        : undefined;
+    },
+  });
   app.use("/assets/plugins/*", async (c, next) => {
-    const rest = c.req.path.split("/assets/plugins/")[1] ?? "";
-    const segments = rest.split("/").filter(Boolean);
-    const scoped = rest.startsWith("@");
-    const pluginName = scoped
-      ? segments.slice(0, 2).join("/")
-      : segments[0];
-    const assetPath = scoped
-      ? segments.slice(2).join("/")
-      : segments.slice(1).join("/");
-    // Reject path traversal and empty lookups.
-    if (!pluginName || !assetPath || assetPath.includes("..")) {
-      return next();
-    }
-
-    const results = await db
-      .select()
-      .from(plugins)
-      .where(eq(plugins.name, pluginName));
-    const plugin = results[0];
-    if (!plugin || plugin.type !== "frontend") {
-      return next();
-    }
-
-    const filePath = path.join(plugin.path, "dist", assetPath);
-    if (fs.existsSync(filePath)) {
-      const type =
-        ASSET_CONTENT_TYPES[path.extname(filePath)] ??
-        "application/octet-stream";
-      c.header("Content-Type", type);
-      return c.body(fs.readFileSync(filePath));
-    }
-    return next();
+    // `/assets/plugins/<package>[/@<version>]/<file>`; see `pluginAssetBase`.
+    const parsed = parsePluginAssetPath({ requestPath: c.req.path });
+    if (!parsed) return next();
+    const response = await servePluginAsset({
+      c,
+      record: await lookupPluginAsset({ name: parsed.packageName }),
+      requestedVersion: parsed.version,
+      assetPath: parsed.assetPath,
+      hasFrontendPart,
+    });
+    return response ?? next();
   });
 
   // 2. Initialize Signal Service (before plugins so they can use it)
   // SignalService requires EventBus which is a lazy factory depending on QueueManager
   rootLogger.debug("Initializing signal service...");
-  const eventBus = await pluginManager.getService(coreServices.eventBus);
+  const eventBus = await pluginManager.getService(hostServices.eventBus);
+  shutdownTargets.eventBus = eventBus;
   if (!eventBus) {
     throw new Error("EventBus not available - required for SignalService");
   }
@@ -957,7 +1091,7 @@ const init = async () => {
     eventBus,
     rootLogger.child({ service: "SignalService" })
   );
-  pluginManager.registerService(coreServices.signalService, signalService);
+  pluginManager.registerService({ ref: coreServices.signalService, impl: signalService });
 
   // 2.5. Register OpenAPI endpoint BEFORE plugins load
   // Must be registered before /api/:pluginId/* catch-all route
@@ -989,9 +1123,9 @@ const init = async () => {
   //
   //   - CHECKSTACK_DEV_PLUGIN_PATH: absolute path to a plugin module's
   //     directory whose `default` export is the BackendPlugin to load.
-  //     When set, filesystem discovery is skipped — only this plugin and
-  //     core services are loaded. Lets a plugin author iterate without
-  //     a workspace checkout.
+  //     When set, filesystem discovery is skipped: this plugin loads next to
+  //     the platform plugins in CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS. Lets a
+  //     plugin author iterate without a workspace checkout.
   //   - CHECKSTACK_DEV_AUTH=true: registers a synthetic auth service that
   //     auto-grants every access rule. Skips login flow entirely. Strictly
   //     refused on a known-prod NODE_ENV value to make accidental misuse
@@ -1006,7 +1140,7 @@ const init = async () => {
       );
     }
     rootLogger.warn(
-      "🛠 Dev auth ENABLED — every access rule is auto-granted. Do NOT use in production.",
+      "🛠 Dev auth ENABLED — the default persona is granted every access rule. Do NOT use in production.",
     );
     // Register the dev auth service as a FACTORY, not a plain instance.
     // `registerCoreServices` already registered the real (token/strategy-
@@ -1021,14 +1155,33 @@ const init = async () => {
     // is not set.
     // Scoped per plugin (like the production auth factory) so each plugin's
     // S2S credentials are minted as `{ service: <its pluginId> }`.
-    pluginManager
-      .getRegistry()
-      .registerFactory(coreServices.auth, (metadata) =>
-        createDevAuthService({
-          getAllAccessRules: () => pluginManager.getAllAccessRules(),
-          pluginId: metadata.pluginId,
-        }),
+    //
+    // The dev auth WRAPS the production factory it replaces: non-admin dev
+    // personas (`--as editor|viewer|guest`) are authorized by the real auth
+    // service, so only the admin persona is synthetic.
+    const registry = pluginManager.getRegistry();
+    const productionAuthFactory = registry.getFactory(coreServices.auth);
+    if (!productionAuthFactory) {
+      throw new Error(
+        "CHECKSTACK_DEV_AUTH needs the core auth factory to be registered first.",
       );
+    }
+    const personaEnv = devPersonaSchema.safeParse(
+      process.env[DEV_PERSONA_ENV] ?? DEFAULT_DEV_PERSONA,
+    );
+    if (!personaEnv.success) {
+      throw new Error(
+        `${DEV_PERSONA_ENV} must be one of: ${DEV_PERSONAS.join(", ")}.`,
+      );
+    }
+    rootLogger.warn(`🛠 Dev persona: ${personaEnv.data}`);
+    registry.registerFactory(coreServices.auth, async (metadata) =>
+      createDevAuthService({
+        getAllAccessRules: () => pluginManager.getAllAccessRules(),
+        productionAuth: await productionAuthFactory(metadata),
+        persona: personaEnv.data,
+      }),
+    );
   }
 
   const manualPlugins: BackendPlugin[] = [];
@@ -1040,12 +1193,8 @@ const init = async () => {
   if (devPluginPath) {
     rootLogger.info(`🛠 Dev mode — loading plugin from ${devPluginPath}`);
 
-    // Co-load `@checkstack/*` backend deps the dev command resolved from
-    // the plugin's package.json. Without these, the plugin under dev's
-    // `init()` would hit unregistered services. The dev command always
-    // includes in-memory queue+cache providers when no other provider
-    // is in the dep graph, so coreServices.queueManager /
-    // coreServices.cacheManager have a registered strategy on boot.
+    // The platform plugins the dev command resolved: every built-in backend
+    // plus what the plugin itself depends on.
     const extraPathsRaw = process.env.CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS;
     const extraPaths: string[] = extraPathsRaw ? JSON.parse(extraPathsRaw) : [];
     for (const extra of extraPaths) {
@@ -1053,37 +1202,58 @@ const init = async () => {
         const mod = await import(extra);
         const exp = mod.default as BackendPlugin | undefined;
         if (!exp || typeof exp.register !== "function") {
-          throw new Error(
-            `Module at ${extra} does not export a default BackendPlugin`,
-          );
+          throw noBackendExportError({ backendPlugin: exp, pluginPath: extra });
         }
         manualPlugins.push(exp);
+        // Run its migrations too: a fresh database (the embedded one) has none
+        // of the co-loaded plugins' tables otherwise.
+        const root = findPackageRoot({ modulePath: extra });
+        if (root) manualPluginPaths.set(exp.metadata.pluginId, root);
       } catch (error) {
-        throw new Error(
-          `Failed to import co-loaded core plugin from ${extra}: ${extractErrorMessage(error)}`,
-        );
+        throw pluginError({
+          code: pluginErrorCodeOf(error) ?? "CSP102",
+          message: `Failed to import the platform plugin at ${extra}:\n${describeImportError({ error })}`,
+          cause: error,
+        });
       }
     }
 
     // Plugin under dev loads last; the platform's pendingInits topo-sort
     // takes care of actual init order, but importing it last makes the
-    // boot log easier to read.
-    try {
-      const pluginModule = await import(devPluginPath);
-      const pluginExport = pluginModule.default as BackendPlugin | undefined;
-      if (!pluginExport || typeof pluginExport.register !== "function") {
-        throw new Error(
-          `Module at ${devPluginPath} does not export a default BackendPlugin`,
+    // boot log easier to read. A plugin that is only a frontend has nothing to
+    // load here: the platform runs next to it.
+    if (hasDevBackendPart({ pluginDir: devPluginPath })) {
+      let pluginModule: { default?: BackendPlugin };
+      try {
+        pluginModule = await import(
+          resolveDevPluginModule({ pluginDir: devPluginPath })
         );
+      } catch (error) {
+        throw pluginError({
+          code: pluginErrorCodeOf(error) ?? "CSP102",
+          message: `Failed to import the plugin at ${devPluginPath}:\n${describeImportError({ error })}`,
+          cause: error,
+        });
+      }
+      const pluginExport = pluginModule.default;
+      if (!pluginExport || typeof pluginExport.register !== "function") {
+        throw noBackendExportError({
+          backendPlugin: pluginExport,
+          pluginPath: devPluginPath,
+        });
       }
       manualPlugins.push(pluginExport);
       // `CHECKSTACK_DEV_PLUGIN_PATH` is the plugin's repo dir (the dev server
       // sets it to the plugin cwd), so its migrations live at `<dir>/drizzle`.
       manualPluginPaths.set(pluginExport.metadata.pluginId, devPluginPath);
-    } catch (error) {
-      throw new Error(
-        `Failed to import dev plugin from ${devPluginPath}: ${extractErrorMessage(error)}`,
-      );
+      // An installed third-party plugin never resolves a host service, so the
+      // same code must fail here, not first on a real instance.
+      const packageName = readPackageName({ packageDir: devPluginPath });
+      if (!packageName || !isFirstPartyPackage({ name: packageName })) {
+        pluginManager.getRegistry().denyHostServices({
+          pluginId: pluginExport.metadata.pluginId,
+        });
+      }
     }
   }
 
@@ -1097,22 +1267,40 @@ const init = async () => {
   // for operators. The ids land prefixed as e.g. `pluginmanager.plugin.manage`.
   pluginManager.registerCoreAccessRules(
     pluginManagerMetadata.pluginId,
-    pluginManagerAccessRules,
+    flattenAccessRules(pluginManagerAccess),
   );
   pluginManager.registerCorePluginMetadata(pluginManagerMetadata);
-  // The api-docs plugin has no backend component, so nobody else registers
-  // its access rule. It must be registered here (before loadPlugins) for the
-  // same reason as the plugin-manager rules above: the auth-backend's access
-  // rule sync reads `getAllAccessRules()` inside loadPlugins, and the boot
-  // sweep deletes any `access_rule` row that is not in the registry.
-  pluginManager.registerCoreAccessRules(
-    apiDocsMetadata.pluginId,
-    apiDocsAccessRules,
+  // Its capabilities likewise (roles and presets are built from the
+  // capability registry, which only plugins populate on their own).
+  pluginManager.registerCoreCapabilities(
+    pluginManagerMetadata.pluginId,
+    Object.values(pluginmanagerCapabilities),
   );
+
+  pluginManager
+    .getExtensionPoint({ ref: upgradeNoticeExtensionPoint, plugin: pluginManagerMetadata })
+    .register(
+      incompatiblePluginsNotice({
+        hasIncompatiblePlugins: () => pluginManager.hasIncompatiblePlugins(),
+      }),
+    );
+
+  // Which queue backend is active must be known BEFORE plugins load: they create
+  // their queues, consumers and schedules while they load.
+  rootLogger.info("📋 Loading queue configuration...");
+  await queueManager.loadConfiguration();
+  // The same for the cache, which plugins use while they load.
+  await cacheManager.loadSelection();
 
   await pluginManager.loadPlugins(app, manualPlugins, {
     skipDiscovery: !!devPluginPath,
     manualPluginPaths,
+    // Every cache backend has registered. The selected one serves since its
+    // plugin's `init`; if it never came, say so before `afterPluginsReady`.
+    onPluginsInitialized: async () => {
+      rootLogger.info("Loading cache configuration...");
+      await cacheManager.loadConfiguration();
+    },
   });
 
   // 4. Wire up auth client for access-based signal filtering
@@ -1147,57 +1335,106 @@ const init = async () => {
     pluginManagerMetadata.pluginId,
     pluginManagerRouter,
   );
+  setPluginLegacyApi({
+    pluginId: pluginManagerMetadata.pluginId,
+    legacyApi: { events: legacyRename({ to: "listEvents" }) },
+  });
 
   // 5. Setup lifecycle listeners for multi-instance coordination
   await pluginManager.setupLifecycleListeners();
 
-  // 6. Load Queue Configuration AFTER plugins (queue plugins register first)
-  rootLogger.info("📋 Loading queue configuration...");
-  await queueManager.loadConfiguration();
-
   // 7. Start config polling for multi-instance coordination
   queueManager.startPolling(5000);
 
-  // 8. Load Cache Configuration AFTER plugins (cache plugins register first)
-  rootLogger.info("📦 Loading cache configuration...");
-  await cacheManager.loadConfiguration();
+  // 8. The cache backend already serves.
+  // Follow backend switches made on other pods (the pointer is shared).
+  cacheManager.startPolling(5000);
+
+  // 8b. Core-owned scheduled jobs (once per cluster per tick).
+  const coreJobs = createPluginJobs({
+    pluginId: "core",
+    queueManager,
+    getLogger: async () => rootLogger.child({ plugin: "core" }),
+  });
+  coreJobs.registerJob(
+    verificationSweepJob({
+      getService: pluginManager.getVerificationService,
+    }),
+  );
+  await coreJobs.activate();
 
   // 9. Setup plugin lifecycle signal broadcasting to frontend
-  // Only broadcast for frontend plugins (plugins ending with -frontend)
-  await eventBus.subscribe(
-    "core",
-    coreHooks.pluginInstalled,
-    async ({ pluginId }) => {
-      // Only signal frontend plugin installations to the frontend
-      if (!pluginId.endsWith("-frontend")) {
+  // Only packages that are a runtime frontend remote (`frontend` or
+  // single-package `plugin`, per the shared `plugins` row) reach the browser,
+  // identified by package name: the hook carries `hasFrontendRemote`, computed
+  // from the row, never from a name suffix or pod-local state.
+  await eventBus.subscribe({
+    pluginId: "core",
+    hook: coreHooks.pluginInstalled,
+    listener: async ({ packageName, version, hasFrontendRemote }) => {
+      await invalidatePluginAssetRecord({
+        cache: pluginAssetCache,
+        name: packageName,
+      });
+      const signal = frontendSignalForHook({
+        kind: "installed",
+        packageName,
+        hasFrontendRemote,
+      });
+      if (!signal) {
         rootLogger.debug(
-          `Skipping PLUGIN_INSTALLED signal for non-frontend plugin: ${pluginId}`
-        );
-        return;
-      }
-      rootLogger.debug(`Broadcasting PLUGIN_INSTALLED signal for: ${pluginId}`);
-      await signalService.broadcast(PLUGIN_INSTALLED, { pluginId });
-    },
-    { mode: "work-queue", workerGroup: "frontend-signal-installed" }
-  );
-  await eventBus.subscribe(
-    "core",
-    coreHooks.pluginDeregistered,
-    async ({ pluginId }) => {
-      // Only signal frontend plugin deregistrations to the frontend
-      if (!pluginId.endsWith("-frontend")) {
-        rootLogger.debug(
-          `Skipping PLUGIN_DEREGISTERED signal for non-frontend plugin: ${pluginId}`
+          `Skipping PLUGIN_INSTALLED signal for package without a frontend remote: ${packageName}`,
         );
         return;
       }
       rootLogger.debug(
-        `Broadcasting PLUGIN_DEREGISTERED signal for: ${pluginId}`
+        `Broadcasting PLUGIN_INSTALLED signal for: ${packageName}`,
       );
-      await signalService.broadcast(PLUGIN_DEREGISTERED, { pluginId });
+      await signalService.broadcast({
+        signal: PLUGIN_INSTALLED,
+        payload: {
+          packageName: signal.packageName,
+          version,
+        },
+      });
     },
-    { mode: "work-queue", workerGroup: "frontend-signal-deregistered" }
-  );
+    options: { mode: "work-queue", workerGroup: "frontend-signal-installed", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
+  });
+  await eventBus.subscribe({
+    pluginId: "core",
+    hook: coreHooks.pluginDeregistered,
+    listener: async ({ packageName, hasFrontendRemote }) => {
+      await invalidatePluginAssetRecord({
+        cache: pluginAssetCache,
+        name: packageName,
+      });
+      const signal = frontendSignalForHook({
+        kind: "deregistered",
+        packageName,
+        hasFrontendRemote,
+      });
+      if (!signal) {
+        rootLogger.debug(
+          `Skipping PLUGIN_DEREGISTERED signal for package without a frontend remote: ${packageName}`,
+        );
+        return;
+      }
+      rootLogger.debug(
+        `Broadcasting PLUGIN_DEREGISTERED signal for: ${packageName}`,
+      );
+      await signalService.broadcast({
+        signal: PLUGIN_DEREGISTERED,
+        payload: {
+          packageName: signal.packageName,
+        },
+      });
+    },
+    options: {
+      mode: "work-queue",
+      workerGroup: "frontend-signal-deregistered",
+      staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+    },
+  });
 
   // The anonymous access-rules cache now lives on the shared platform cache
   // (auth-backend's scope); auth-backend DELETES the entry cluster-wide when the
@@ -1209,14 +1446,24 @@ const init = async () => {
   wsHandler = createWebSocketHandler({
     eventBus,
     logger: rootLogger.child({ service: "WebSocket" }),
+    // Anonymous sockets only get broadcasts whose declared rule the Anonymous
+    // role holds (served from the shared platform cache, 60s TTL).
+    getAnonymousAccessRules: async () => {
+      const authService = await pluginManager.getService(coreServices.auth);
+      return authService ? authService.getAnonymousAccessRules() : [];
+    },
   });
 
   // Register the core "init" readiness probe. Plugin-contributed probes are
-  // additive — see coreServices.readinessRegistry for the plugin-facing API.
+  // additive — see hostServices.readinessRegistry for the plugin-facing API.
   pluginManager.getReadinessRegistry().register({
-    name: "core.init",
-    critical: true,
-    check: async () => ({ ok: initialized, message: initialized ? undefined : "init not complete" }),
+    owner: { pluginId: "core" },
+    check: {
+      name: "core.init",
+      label: "Platform initialization has finished",
+      critical: true,
+      check: async () => ({ ok: initialized, message: initialized ? undefined : "init not complete" }),
+    },
   });
 
   rootLogger.info("✅ Checkstack Core initialized.");
@@ -1351,7 +1598,12 @@ const fetch = async (
     (url.pathname === "/api/signals/ws" || url.pathname.startsWith("/api/ws/"))
   ) {
     const match = await publicHostRegistry.resolve(wsHost);
-    if (match && !match.allowedApiPaths.includes(url.pathname)) {
+    if (
+      match &&
+      !match.allowedApiPaths.includes(
+        stripApiVersionFromPath({ pathname: url.pathname }),
+      )
+    ) {
       return new Response("Not Found", { status: 404 });
     }
   }
@@ -1363,7 +1615,16 @@ const fetch = async (
     let userId: string | undefined;
 
     if (authService) {
-      const user = await authService.authenticate(req);
+      let user: AuthUser | undefined;
+      try {
+        user = await authService.authenticate(req);
+      } catch (error) {
+        // Refused, so the browser tries again. Connected as a guest it would
+        // miss its private signals until the next page load.
+        const response = authenticationUnavailableResponse({ error, pathname: url.pathname });
+        if (response) return response;
+        throw error;
+      }
       // Only RealUser (type: 'user') can have a private channel
       if (user?.type === "user") {
         userId = user.id;
@@ -1431,7 +1692,23 @@ const IDLE_TIMEOUT_SECONDS = (() => {
   return Number.isFinite(raw) && raw >= 0 && raw <= 255 ? raw : 255;
 })();
 
-export default {
+// Every open WebSocket on this pod (signal + plugin sockets). Graceful shutdown
+// sends each a 1001 "going away" close frame so clients reconnect elsewhere.
+const openSockets = new Set<import("bun").ServerWebSocket<ServerWsData>>();
+
+/**
+ * The host ceiling of one request body (default 2 GiB): what a plugin route may
+ * opt into with `maxBodyBytes` (the speech library's model upload is the
+ * example). Routes that did not opt in stay at the 128 MiB default (see the
+ * body-limit middleware above).
+ */
+const MAX_UPLOAD_CEILING_BYTES = (() => {
+  const raw = Number(process.env.CHECKSTACK_MAX_UPLOAD_BYTES);
+  return Number.isSafeInteger(raw) && raw >= DEFAULT_MAX_REQUEST_BODY_BYTES ? raw : 2 * 1024 * 1024 * 1024;
+})();
+
+const server = Bun.serve<ServerWsData>({
+  maxRequestBodySize: MAX_UPLOAD_CEILING_BYTES,
   // Listen port. Defaults to 3000; overridable via PORT so a second instance
   // (e.g. an isolated E2E stack) can run alongside a dev server on another port.
   port: Number(process.env.PORT) || 3000,
@@ -1439,13 +1716,13 @@ export default {
   fetch,
   websocket: {
     // Type template for ws.data
-    data: {} as ServerWsData,
-
     open(ws: import("bun").ServerWebSocket<ServerWsData>) {
+      openSockets.add(ws);
       if (ws.data.connectionType === "plugin") {
         // Patch the mutable proxy to wire through to the real Bun WebSocket
         ws.data.wsProxy.send = (data: string) => ws.send(data);
-        ws.data.wsProxy.close = () => ws.close();
+        ws.data.wsProxy.close = (code?: number, reason?: string) =>
+          ws.close(code, reason);
         return;
       }
       // Signal connection
@@ -1482,6 +1759,7 @@ export default {
       code: number,
       reason: string,
     ) {
+      openSockets.delete(ws);
       if (ws.data.connectionType === "plugin") {
         ws.data.pluginHandlers.onClose();
         return;
@@ -1493,6 +1771,172 @@ export default {
       );
     },
   },
-};
+});
+
+// =============================================================================
+// GRACEFUL SHUTDOWN
+// =============================================================================
+//
+// SIGTERM (rolling deploy) / SIGINT (Ctrl+C): stop taking traffic, let work in
+// flight finish, give plugins a chance to flush buffered state, close queue
+// workers (BullMQ lets the current job finish; anything unfinished is
+// re-delivered, never lost), then close the cache and the database pools.
+// A second signal, or the global timeout, forces exit(1). The orchestration is
+// the pure `createShutdownCoordinator`; this block only wires the real steps.
+
+/** Pause after flipping readiness so load balancers stop routing here. */
+const SHUTDOWN_READINESS_DELAY_MS = (() => {
+  const raw = Number(process.env.CHECKSTACK_SHUTDOWN_READINESS_DELAY_MS);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+})();
+const SHUTDOWN_DRAIN_TIMEOUT_MS = 10_000;
+const SHUTDOWN_TIMEOUT_MS = parseShutdownTimeoutMs({
+  raw: process.env.CHECKSTACK_SHUTDOWN_TIMEOUT_MS,
+});
+const shutdownDeadline = { at: Number.POSITIVE_INFINITY };
+
+const shutdownSteps: ShutdownStep[] = [
+  {
+    name: "readiness-delay",
+    timeoutMs: SHUTDOWN_READINESS_DELAY_MS + 1000,
+    run: async () => {
+      // /.checkstack/ready already reports 503 (isShuttingDown).
+      if (SHUTDOWN_READINESS_DELAY_MS > 0) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, SHUTDOWN_READINESS_DELAY_MS),
+        );
+      }
+    },
+  },
+  {
+    name: "stop-listening",
+    run: async () => {
+      // Refuse new HTTP and WebSocket connections; requests in flight continue.
+      void server.stop();
+    },
+  },
+  {
+    name: "quiesce-plugins",
+    // Plugins stop taking new work and end long-lived responses (SSE) so the
+    // drain below is not held up by them.
+    timeoutMs: SHUTDOWN_DRAIN_TIMEOUT_MS,
+    run: async () => {
+      const result = await pluginManager.shutdownPlugins({
+        phase: "quiesce",
+        phaseDeadline: shutdownDeadline.at,
+      });
+      rootLogger.info(
+        `Plugin quiesce: ${result.ran} ran, ${result.failed} failed, ${result.timedOut} timed out`,
+      );
+    },
+  },
+  {
+    name: "websockets-going-away",
+    run: async () => {
+      // A proper close frame (1001) so browsers and satellites reconnect to
+      // another pod at once instead of waiting for a connection reset.
+      const count = closeSocketsGoingAway({ sockets: openSockets });
+      if (count > 0) {
+        rootLogger.info(`Sent close frame 1001 to ${count} WebSocket(s)`);
+      }
+    },
+  },
+  {
+    name: "drain-requests",
+    timeoutMs: SHUTDOWN_DRAIN_TIMEOUT_MS + 1000,
+    run: async () => {
+      const pending = await waitForDrain({
+        getPending: () => server.pendingRequests,
+        timeoutMs: SHUTDOWN_DRAIN_TIMEOUT_MS,
+        clock: systemClock,
+      });
+      if (pending > 0) {
+        rootLogger.warn(`Abandoning ${pending} in-flight request(s) at shutdown`);
+      }
+    },
+  },
+  {
+    name: "plugin-hooks",
+    // Each hook has its own timeout; this bounds the whole phase.
+    timeoutMs: SHUTDOWN_TIMEOUT_MS,
+    run: async () => {
+      const result = await pluginManager.shutdownPlugins({
+        phaseDeadline: shutdownDeadline.at,
+      });
+      rootLogger.info(
+        `Plugin shutdown: ${result.ran} ran, ${result.failed} failed, ${result.timedOut} timed out, ${result.skipped} skipped`,
+      );
+    },
+  },
+  {
+    name: "close-websockets",
+    run: async () => {
+      // Force-close what is left (open sockets, abandoned requests).
+      await server.stop(true);
+    },
+  },
+  {
+    name: "leave-cluster",
+    // Off the list at once, so an install does not wait for this instance.
+    run: async () => {
+      await pluginManager.leaveCluster();
+    },
+  },
+  {
+    name: "event-bus",
+    run: async () => {
+      await shutdownTargets.eventBus?.shutdown();
+    },
+  },
+  {
+    name: "queues",
+    // BullMQ `worker.close()` waits for the active job to finish.
+    timeoutMs: SHUTDOWN_TIMEOUT_MS,
+    run: async () => {
+      await shutdownTargets.queueManager?.shutdown();
+    },
+  },
+  {
+    name: "cache",
+    run: async () => {
+      await shutdownTargets.cacheManager?.shutdown();
+    },
+  },
+  {
+    name: "metrics",
+    run: async () => {
+      await stopMetrics();
+    },
+  },
+  {
+    name: "database",
+    run: async () => {
+      await Promise.all([adminPool.end(), lockPool.end()]);
+    },
+  },
+];
+
+const shutdownCoordinator = createShutdownCoordinator({
+  steps: shutdownSteps,
+  globalTimeoutMs: SHUTDOWN_TIMEOUT_MS,
+  exit: (code) => {
+    // eslint-disable-next-line unicorn/no-process-exit -- terminal step of the graceful shutdown
+    process.exit(code);
+  },
+  logger: {
+    info: (message) => rootLogger.info(message),
+    warn: (message, error) => rootLogger.warn(message, error),
+    error: (message, error) => rootLogger.error(message, error),
+  },
+  clock: systemClock,
+});
+shutdownDeadline.at = Date.now() + SHUTDOWN_TIMEOUT_MS;
+
+for (const signalName of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signalName, () => {
+    shutdownDeadline.at = Date.now() + SHUTDOWN_TIMEOUT_MS;
+    shutdownCoordinator.handleSignal(signalName);
+  });
+}
 
 export { jwtService } from "./services/jwt";

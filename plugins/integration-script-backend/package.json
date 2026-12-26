@@ -16,22 +16,24 @@
     "pack": "bunx @checkstack/scripts plugin-pack"
   },
   "dependencies": {
-    "@checkstack/backend-api": "workspace:*",
-    "@checkstack/automation-backend": "workspace:*",
+    "@checkstack/automation-backend-api": "workspace:*",
     "@checkstack/automation-common": "workspace:*",
+    "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/script-packages-backend": "workspace:*",
-    "@checkstack/script-packages-common": "workspace:*",
+    "@checkstack/script-packages-backend-api": "workspace:*",
     "@checkstack/secrets-common": "workspace:*",
-    "@checkstack/secrets-backend": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.0.0",
-    "typescript": "^5.0.0",
-    "@checkstack/tsconfig": "workspace:*",
+    "@checkstack/script-packages-backend": "workspace:*",
+    "@checkstack/script-packages-common": "workspace:*",
     "@checkstack/scripts": "workspace:*",
-    "@checkstack/test-utils-backend": "workspace:*"
+    "@checkstack/sdk": "workspace:*",
+    "@checkstack/secrets-backend": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "typescript": "^5.0.0"
   },
   "description": "Checkstack integration-script-backend plugin",
   "author": {

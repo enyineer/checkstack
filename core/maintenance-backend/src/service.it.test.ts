@@ -13,18 +13,24 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { Pool } from "pg";
 import * as schema from "./schema";
 import { MaintenanceService } from "./service";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "maintenance_it_removelink";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let service: MaintenanceService;
 
@@ -33,8 +39,15 @@ async function insertLink(row: {
   maintenanceId: string;
   url: string;
 }): Promise<void> {
+  // The real schema's foreign key needs the parent maintenance.
   await pool.query(
-    `INSERT INTO "${SCHEMA}".maintenance_links (id, maintenance_id, url)
+    `INSERT INTO maintenances (id, title, start_at, end_at)
+     VALUES ($1, 'it', now(), now() + interval '1 hour')
+     ON CONFLICT (id) DO NOTHING`,
+    [row.maintenanceId],
+  );
+  await pool.query(
+    `INSERT INTO maintenance_links (id, maintenance_id, url)
      VALUES ($1, $2, $3)`,
     [row.id, row.maintenanceId, row.url],
   );
@@ -42,49 +55,28 @@ async function insertLink(row: {
 
 async function linkExists(id: string): Promise<boolean> {
   const res = await pool.query(
-    `SELECT 1 FROM "${SCHEMA}".maintenance_links WHERE id = $1`,
+    `SELECT 1 FROM maintenance_links WHERE id = $1`,
     [id],
   );
   return res.rowCount === 1;
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "MaintenanceService.removeLink anti-spoof scoping (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      // Only the maintenance_links table is exercised; no FK to maintenances so
-      // the DDL stays minimal and focused on the WHERE-clause behavior.
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".maintenance_links (
-          id text PRIMARY KEY,
-          maintenance_id text NOT NULL,
-          label text,
-          url text NOT NULL,
-          visibility text NOT NULL DEFAULT 'public',
-          created_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
       service = new MaintenanceService(db);
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
-      await pool.query(`TRUNCATE "${SCHEMA}".maintenance_links`);
+      await pool.query(`TRUNCATE maintenance_links`);
     });
 
     it("removes the link and returns the maintenanceId when the pair matches", async () => {
@@ -133,7 +125,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       expect(updated?.visibility).toBe("internal");
 
       const res = await pool.query(
-        `SELECT url, label, visibility FROM "${SCHEMA}".maintenance_links WHERE id = $1`,
+        `SELECT url, label, visibility FROM maintenance_links WHERE id = $1`,
         ["lnk-1"],
       );
       expect(res.rows[0]).toEqual({
@@ -157,7 +149,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       ).toBeUndefined();
 
       const res = await pool.query(
-        `SELECT url FROM "${SCHEMA}".maintenance_links WHERE id = $1`,
+        `SELECT url FROM maintenance_links WHERE id = $1`,
         ["lnk-1"],
       );
       // The link is untouched.

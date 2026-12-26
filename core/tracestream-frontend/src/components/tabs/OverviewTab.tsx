@@ -1,19 +1,27 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  usePluginClient,
+  type QueryProcedureOutput,
+} from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   CardDescription,
+  ClickableCard,
   StatTile,
   StatusBadge,
   EmptyState,
+  QueryBoundary,
   Skeleton,
   formatNumber,
   formatSpanDuration,
   formatRelativeTime,
 } from "@checkstack/ui";
-import { CircleAlert, Network, Waypoints } from "lucide-react";
+import { STREAM_FACT_LABELS } from "@checkstack/telemetry-common";
+import { AddSourceHint } from "@checkstack/telemetry-frontend";
+import { Network, Waypoints } from "lucide-react";
 import { TracestreamApi } from "@checkstack/tracestream-common";
 import { ImportantEventsTimeline } from "../ImportantEventsTimeline";
 
@@ -24,8 +32,8 @@ export interface OverviewTabProps {
 }
 
 /**
- * Overview tab: headline stat tiles (24h traces / error traces / retained /
- * spans), the top services by span volume, the slowest retained traces (each a
+ * Overview tab: headline stat tiles (traces, errors and what was not
+ * kept, over 24 hours), the busiest services, the slowest traces (each a
  * quick link into the Traces tab) and the important-events feed. All reads come
  * from `getStreamOverview` + `listImportantEvents`; resource-scoped activity
  * signals auto-invalidate them.
@@ -33,86 +41,122 @@ export interface OverviewTabProps {
 export function OverviewTab({ streamId, onOpenTrace }: OverviewTabProps) {
   const client = usePluginClient(TracestreamApi);
 
-  const { data: overview, isLoading } = client.getStreamOverview.useQuery({
-    streamId,
-  });
-  const { data: events } = client.listImportantEvents.useQuery({ streamId });
-
-  const totals = overview?.totals24h;
-  const topServices = overview?.topServices ?? [];
-  const slowest = overview?.slowestRetained ?? [];
-  const maxSpanCount = Math.max(1, ...topServices.map((s) => s.spanCount));
-  const droppedSpans = overview?.droppedSpansCount ?? 0;
-  const droppedTraces = overview?.droppedTracesCount ?? 0;
-  const droppedInTransit = overview?.droppedInTransitCount ?? 0;
+  const overviewRead = client.getStreamOverview.useGatedQuery({ streamId });
+  const events = client.listImportantEvents.useGatedQuery({ streamId });
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {isLoading ? (
-          Array.from({ length: 7 }).map((_, i) => (
-            <Skeleton key={i} variant="card" />
-          ))
-        ) : (
-          <>
-            <StatTile
-              label="Traces (24h)"
-              value={formatNumber(totals?.traces ?? 0)}
-              footer={`${formatNumber(totals?.spans ?? 0)} spans`}
-            />
-            <StatTile
-              label="Error traces (24h)"
-              value={formatNumber(totals?.errorTraces ?? 0)}
-              tone={(totals?.errorTraces ?? 0) > 0 ? "warn" : "default"}
-            />
-            <StatTile
-              label="Retained (24h)"
-              value={formatNumber(totals?.retainedTraces ?? 0)}
-              hoverTitle="Traces whose raw spans were kept by the sampling policy."
-            />
-            <StatTile
-              label="Last received"
-              value={
-                overview?.lastReceivedAt
-                  ? formatRelativeTime(overview.lastReceivedAt)
-                  : "never"
-              }
-              hoverTitle="Most recent span activity on this stream."
-            />
-            <StatTile
-              label="Dropped spans"
-              value={formatNumber(droppedSpans)}
-              hoverTitle="Spans dropped by the pipeline (rate limit, buffer full, or span/service/operation caps)."
-              tone={droppedSpans > 0 ? "warn" : "default"}
-            />
-            <StatTile
-              label="Dropped traces"
-              value={formatNumber(droppedTraces)}
-              hoverTitle="Traces dropped to summary-only when the retained-per-hour ceiling overflowed."
-              tone={droppedTraces > 0 ? "warn" : "default"}
-            />
-            <StatTile
-              label="Dropped in transit"
-              value={formatNumber(droppedInTransit)}
-              hoverTitle="Spans dropped in transit from a satellite during a disconnect."
-              tone={droppedInTransit > 0 ? "warn" : "default"}
-            />
-          </>
+      <AddSourceHint signal="traces" streamId={streamId} />
+      <QueryBoundary
+        query={overviewRead}
+        resource="the stream overview"
+        loading={
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} variant="card" />
+            ))}
+          </div>
+        }
+      >
+        {(overview) => (
+          <OverviewBody overview={overview} onOpenTrace={onOpenTrace} />
         )}
+      </QueryBoundary>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Important events</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <QueryBoundary
+            query={events}
+            resource="important events"
+            loading={<Skeleton variant="row" />}
+          >
+            {(data) => <ImportantEventsTimeline events={data.events} />}
+          </QueryBoundary>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+type StreamOverview = QueryProcedureOutput<
+  typeof TracestreamApi,
+  "getStreamOverview"
+>;
+
+/** The overview's tiles and cards, from a LOADED overview. */
+function OverviewBody({
+  overview,
+  onOpenTrace,
+}: {
+  overview: StreamOverview;
+  onOpenTrace: (traceId: string) => void;
+}) {
+  const totals = overview.totals24h;
+  const topServices = overview.topServices;
+  const slowest = overview.slowestRetained;
+  const maxSpanCount = Math.max(1, ...topServices.map((s) => s.spanCount));
+  const droppedSpans = overview.droppedSpansCount;
+  const droppedTraces = overview.droppedTracesCount;
+  const droppedInTransit = overview.droppedInTransitCount;
+
+  return (
+    <div className="space-y-6">
+      {/* Six tiles fill two, three and six columns, so none is left alone. */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <StatTile
+          label="Traces (24h)"
+          value={formatNumber(totals?.traces ?? 0)}
+          note={`${formatNumber(totals?.retainedTraces ?? 0)} kept in full`}
+          hoverTitle="A trace is kept in full when it failed, was slow, or was picked as a sample. The others are only counted."
+        />
+        <StatTile
+          label="With errors (24h)"
+          value={formatNumber(totals?.errorTraces ?? 0)}
+          tone={(totals?.errorTraces ?? 0) > 0 ? "danger" : "neutral"}
+        />
+        <StatTile
+          label={STREAM_FACT_LABELS.lastReceived}
+          value={
+            overview.lastReceivedAt
+              ? formatRelativeTime(overview.lastReceivedAt)
+              : "Never"
+          }
+        />
+        <StatTile
+          label="Traces shortened"
+          value={formatNumber(droppedTraces)}
+          hoverTitle="Traces kept without their steps, because too many full traces arrived in one hour."
+          tone={droppedTraces > 0 ? "warning" : "neutral"}
+        />
+        <StatTile
+          label="Steps not stored"
+          value={formatNumber(droppedSpans)}
+          hoverTitle="Steps of traces that were not stored, because a limit of this stream was reached."
+          tone={droppedSpans > 0 ? "warning" : "neutral"}
+        />
+        <StatTile
+          label={STREAM_FACT_LABELS.notReceived}
+          value={formatNumber(droppedInTransit)}
+          hoverTitle="Steps that were sent but never arrived, for example while a satellite had no connection."
+          tone={droppedInTransit > 0 ? "warning" : "neutral"}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Top services</CardTitle>
-            <CardDescription>By span volume in the last 24h.</CardDescription>
+            <CardDescription>Busiest services in the last 24 hours.</CardDescription>
           </CardHeader>
           <CardContent>
             {topServices.length === 0 ? (
               <EmptyState
                 icon={<Network className="h-6 w-6" />}
                 title="No services yet"
-                description="Services appear once spans arrive on this stream."
+                description="Services appear once the first traces arrive."
               />
             ) : (
               <ul className="space-y-2">
@@ -123,12 +167,12 @@ export function OverviewTab({ streamId, onOpenTrace }: OverviewTabProps) {
                         {service.serviceName}
                       </span>
                       <span className="tabular-nums text-muted-foreground">
-                        {formatNumber(service.spanCount)}
+                        {countLabel({ count: service.spanCount, singular: "step" })}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-inset">
+                    <div className="h-1.5 w-full overflow-hidden rounded-sm bg-surface-inset">
                       <div
-                        className="h-full rounded-full bg-[hsl(var(--chart-1))]"
+                        className="h-full bg-[hsl(var(--chart-1))]"
                         style={{
                           width: `${(service.spanCount / maxSpanCount) * 100}%`,
                         }}
@@ -143,30 +187,30 @@ export function OverviewTab({ streamId, onOpenTrace }: OverviewTabProps) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Slowest retained traces</CardTitle>
+            <CardTitle>Slowest traces</CardTitle>
             <CardDescription>
-              Longest traces kept in the last 24h. Click to open the waterfall.
+              The slowest traces of the last 24 hours. Open one to see its steps.
             </CardDescription>
           </CardHeader>
           <CardContent>
             {slowest.length === 0 ? (
               <EmptyState
                 icon={<Waypoints className="h-6 w-6" />}
-                title="No retained traces yet"
-                description="Retained traces show up here once sampling keeps some."
+                title="No traces yet"
+                description="The slowest traces appear once the first ones are kept in full."
               />
             ) : (
               <ul className="divide-y divide-border">
                 {slowest.map((trace) => (
                   <li key={trace.traceId}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenTrace(trace.traceId)}
-                      className="flex w-full items-center justify-between gap-3 py-2 text-left hover:bg-surface-inset"
+                    <ClickableCard
+                      onActivate={() => onOpenTrace(trace.traceId)}
+                      ariaLabel={`Open trace ${trace.rootSpanName ?? "without a name"}`}
+                      className="flex w-full items-center justify-between gap-3 bg-card py-2 text-left hover:bg-surface-inset"
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium text-foreground">
-                          {trace.rootSpanName ?? "unknown"}
+                          {trace.rootSpanName ?? "without a name"}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {trace.rootServiceName ?? "unknown service"} ·{" "}
@@ -175,13 +219,13 @@ export function OverviewTab({ streamId, onOpenTrace }: OverviewTabProps) {
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
                         {trace.hasError && (
-                          <StatusBadge tone="error" icon={CircleAlert} label="Error" />
+                          <StatusBadge status="down" label="Error" />
                         )}
                         <span className="font-mono text-xs tabular-nums text-muted-foreground">
                           {formatSpanDuration(trace.durationMs)}
                         </span>
                       </span>
-                    </button>
+                    </ClickableCard>
                   </li>
                 ))}
               </ul>
@@ -189,15 +233,6 @@ export function OverviewTab({ streamId, onOpenTrace }: OverviewTabProps) {
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Important events</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ImportantEventsTimeline events={events?.events ?? []} />
-        </CardContent>
-      </Card>
     </div>
   );
 }

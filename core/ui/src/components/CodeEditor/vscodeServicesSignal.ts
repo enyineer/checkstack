@@ -1,3 +1,5 @@
+import { sharedState } from "@checkstack/common";
+
 // Lightweight, Monaco-free signal for the one-time "monaco-vscode services
 // ready" transition.
 //
@@ -19,19 +21,25 @@
 // from then on); a never-opened, all-collapsed automation is left to the
 // deferred backend typecheck.
 
-let vscodeServicesReady = false;
-const servicesReadyListeners = new Set<() => void>();
+const services = sharedState({
+  key: "ui.vscodeServices",
+  create: () => ({
+    ready: false,
+    listeners: new Set<() => void>(),
+    coldInitClaimed: false,
+  }),
+});
 
 /** Called by the editor once the monaco-vscode services have initialized. */
 export const markVscodeServicesReady = (): void => {
-  if (vscodeServicesReady) return;
-  vscodeServicesReady = true;
-  for (const listener of servicesReadyListeners) listener();
-  servicesReadyListeners.clear();
+  if (services.ready) return;
+  services.ready = true;
+  for (const listener of services.listeners) listener();
+  services.listeners.clear();
 };
 
 /** True once an editor has initialized the monaco-vscode services. */
-export const areVscodeServicesReady = (): boolean => vscodeServicesReady;
+export const areVscodeServicesReady = (): boolean => services.ready;
 
 /**
  * Subscribe to the one-time "services ready" transition. Fires immediately if
@@ -40,12 +48,12 @@ export const areVscodeServicesReady = (): boolean => vscodeServicesReady;
  * definition would not re-validate just because a card was opened).
  */
 export const onVscodeServicesReady = (listener: () => void): (() => void) => {
-  if (vscodeServicesReady) {
+  if (services.ready) {
     listener();
     return () => {};
   }
-  servicesReadyListeners.add(listener);
-  return () => servicesReadyListeners.delete(listener);
+  services.listeners.add(listener);
+  return () => services.listeners.delete(listener);
 };
 
 // ─── Cold-init serialization ─────────────────────────────────────────────────
@@ -57,16 +65,14 @@ export const onVscodeServicesReady = (listener: () => void): (() => void) => {
 // `areVscodeServicesReady()` before mounting (it then attaches to the
 // already-initialized services). The claim is released if the claiming editor
 // unmounts before services come up, so a sibling can take over.
-let coldInitClaimed = false;
-
 /** First caller (while not ready and unclaimed) gets the cold-init role. */
 export const claimColdInit = (): boolean => {
-  if (vscodeServicesReady || coldInitClaimed) return false;
-  coldInitClaimed = true;
+  if (services.ready || services.coldInitClaimed) return false;
+  services.coldInitClaimed = true;
   return true;
 };
 
 /** Release the claim if services never came up (claimer unmounted early). */
 export const releaseColdInit = (): void => {
-  if (!vscodeServicesReady) coldInitClaimed = false;
+  if (!services.ready) services.coldInitClaimed = false;
 };

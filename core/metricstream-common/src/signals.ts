@@ -10,17 +10,17 @@ import { ImportantEventTypeSchema } from "./schemas";
  * `resourceKey` scopes invalidation to the ingesting stream (v2 signal
  * mechanism): a viewer on stream A's detail page must not refetch when stream B
  * ingests. The list page opts its resource-agnostic summaries back into
- * whole-plugin refresh with `meta: { signalScope: "plugin" }`.
+ * whole-plugin refresh with `signalScope: "plugin"`.
  */
 export const METRICSTREAM_ACTIVITY = createSignal({
-  pluginMetadata,
-  event: "activity",
+  plugin: pluginMetadata,
+  id: "activity",
   payloadSchema: z.object({
     streamId: z.string(),
     /** Approximate datapoints committed since the last broadcast (per pod). */
     datapointsDelta: z.number(),
   }),
-  resourceKey: (payload) => payload.streamId,
+  scope: { resourceKey: (payload) => payload.streamId },
 });
 
 /**
@@ -29,13 +29,13 @@ export const METRICSTREAM_ACTIVITY = createSignal({
  * important-events timeline and any live badges.
  */
 export const METRICSTREAM_IMPORTANT_EVENT = createSignal({
-  pluginMetadata,
-  event: "important_event",
+  plugin: pluginMetadata,
+  id: "important_event",
   payloadSchema: z.object({
     streamId: z.string(),
     type: ImportantEventTypeSchema,
     title: z.string(),
   }),
   // Same per-stream scoping as METRICSTREAM_ACTIVITY.
-  resourceKey: (payload) => payload.streamId,
+  scope: { resourceKey: (payload) => payload.streamId },
 });

@@ -1,48 +1,52 @@
 import React, { useEffect } from "react";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from "lucide-react";
 import { cn } from "../utils";
+import type { Tone } from "./tone";
+import { IconButton } from "./IconButton";
 import { usePerformance } from "./PerformanceProvider";
 
 const toastVariants = cva(
   "relative flex items-start gap-3 w-full sm:max-w-md rounded-lg p-4 transition-all",
   {
     variants: {
-      variant: {
-        default:
-          "bg-card border-l-4 border-t-2 border-r-2 border-b-4 border-border text-card-foreground shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1),0_10px_15px_-3px_rgba(0,0,0,0.1),0_20px_25px_-5px_rgba(0,0,0,0.05)]",
-        success:
-          "bg-success border-l-4 border-t-2 border-r-2 border-b-4 border-success-foreground/30 text-success-foreground shadow-[0_4px_6px_-1px_rgba(34,197,94,0.2),0_10px_15px_-3px_rgba(34,197,94,0.2),0_20px_25px_-5px_rgba(34,197,94,0.1)]",
-        error:
-          "bg-destructive border-l-4 border-t-2 border-r-2 border-b-4 border-destructive-foreground/30 text-destructive-foreground shadow-[0_4px_6px_-1px_rgba(239,68,68,0.2),0_10px_15px_-3px_rgba(239,68,68,0.2),0_20px_25px_-5px_rgba(239,68,68,0.1)]",
-        warning:
-          "bg-warning border-l-4 border-t-2 border-r-2 border-b-4 border-warning-foreground/30 text-warning-foreground shadow-[0_4px_6px_-1px_rgba(251,191,36,0.2),0_10px_15px_-3px_rgba(251,191,36,0.2),0_20px_25px_-5px_rgba(251,191,36,0.1)]",
-        info: "bg-info border-l-4 border-t-2 border-r-2 border-b-4 border-info-foreground/30 text-info-foreground shadow-[0_4px_6px_-1px_rgba(59,130,246,0.2),0_10px_15px_-3px_rgba(59,130,246,0.2),0_20px_25px_-5px_rgba(59,130,246,0.1)]",
+      tone: {
+        // Porcelain: every toast is the same floating surface; the icon
+        // carries the status color. No colored fills, glows or stripes.
+        neutral: "bg-card border border-border text-card-foreground shadow-float",
+        muted: "bg-card border border-border text-card-foreground shadow-float",
+        success: "bg-card border border-border text-card-foreground shadow-float",
+        danger: "bg-card border border-status-down text-card-foreground shadow-float",
+        warning: "bg-card border border-border text-card-foreground shadow-float",
+        info: "bg-card border border-border text-card-foreground shadow-float",
       },
     },
     defaultVariants: {
-      variant: "default",
+      tone: "neutral",
     },
   }
 );
 
-const iconMap = {
-  default: Info,
+const iconMap: Record<Tone, typeof Info> = {
+  neutral: Info,
+  muted: Info,
   success: CheckCircle,
-  error: AlertCircle,
+  danger: AlertCircle,
   warning: AlertTriangle,
   info: Info,
 };
 
-const iconColorMap = {
-  default: "text-card-foreground",
-  success: "text-success-foreground",
-  error: "text-destructive-foreground",
-  warning: "text-warning-foreground",
-  info: "text-info-foreground",
+const iconColorMap: Record<Tone, string> = {
+  neutral: "text-muted-foreground",
+  muted: "text-muted-foreground",
+  success: "text-status-up-text",
+  danger: "text-status-down-text",
+  warning: "text-status-degraded-text",
+  info: "text-muted-foreground",
 };
 
-export interface ToastProps extends VariantProps<typeof toastVariants> {
+export interface ToastProps {
+  tone?: Tone;
   id: string;
   message: string;
   duration?: number;
@@ -52,13 +56,13 @@ export interface ToastProps extends VariantProps<typeof toastVariants> {
 export const Toast: React.FC<ToastProps> = ({
   id,
   message,
-  variant = "default",
+  tone = "neutral",
   duration = 4000,
   onDismiss,
 }) => {
   const { isLowPower } = usePerformance();
-  const Icon = iconMap[variant || "default"];
-  const iconColor = iconColorMap[variant || "default"];
+  const Icon = iconMap[tone];
+  const iconColor = iconColorMap[tone];
   const [isHovered, setIsHovered] = React.useState(false);
   const [remainingTime, setRemainingTime] = React.useState(duration);
   const startTimeRef = React.useRef<number>(Date.now());
@@ -98,8 +102,8 @@ export const Toast: React.FC<ToastProps> = ({
   return (
     <div
       className={cn(
-        toastVariants({ variant }),
-        !isLowPower && "animate-in slide-in-from-right fade-in zoom-in-95 duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-default"
+        toastVariants({ tone }),
+        !isLowPower && "animate-in slide-in-from-right fade-in duration-200 cursor-default"
       )}
       role="alert"
       aria-live="polite"
@@ -107,14 +111,16 @@ export const Toast: React.FC<ToastProps> = ({
       onMouseLeave={handleMouseLeave}
     >
       <Icon className={cn("h-5 w-5 flex-shrink-0", iconColor)} />
-      <p className="flex-1 text-sm font-medium">{message}</p>
-      <button
+      {/* `min-w-0` + `anywhere`: a long address wraps instead of pushing the
+          close button off the card. */}
+      <p className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{message}</p>
+      <IconButton
+        label="Dismiss notification"
+        icon={<X aria-hidden />}
+        size="sm"
+        className="-mr-1 -mt-0.5"
         onClick={() => onDismiss(id)}
-        className="flex-shrink-0 opacity-70 hover:opacity-100 transition-opacity"
-        aria-label="Dismiss notification"
-      >
-        <X className="h-4 w-4" />
-      </button>
+      />
     </div>
   );
 };

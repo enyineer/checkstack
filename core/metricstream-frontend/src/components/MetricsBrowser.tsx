@@ -3,17 +3,18 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Card,
   CardContent,
-  Input,
+  SearchInput,
   Badge,
   Accordion,
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
   EmptyState,
+  QueryBoundary,
   Skeleton,
-  formatNumber,
   formatRelativeTime,
 } from "@checkstack/ui";
+import { countLabel } from "@checkstack/common";
 import { Gauge } from "lucide-react";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import { useDebouncedValue } from "@checkstack/ui";
@@ -32,47 +33,47 @@ export interface MetricsBrowserProps {
 export function MetricsBrowser({ streamId }: MetricsBrowserProps) {
   const client = usePluginClient(MetricstreamApi);
   const [search, setSearch] = useState("");
-  const [openMetric, setOpenMetric] = useState<string>("");
+  const [openMetric, setOpenMetric] = useState<string | null>(null);
   const debouncedSearch = useDebouncedValue(search, 250);
 
-  const { data, isLoading } = client.listMetricNames.useQuery({
+  const namesRead = client.listMetricNames.useGatedQuery({
     streamId,
     query: debouncedSearch.trim() || undefined,
     limit: 500,
   });
 
-  const metrics = data?.names ?? [];
-
   return (
     <div className="space-y-4">
-      <Input
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search metrics..."
-      />
+      <SearchInput what="metrics" value={search} onValueChange={setSearch} />
 
       <Card>
         <CardContent className="pt-4">
-          {isLoading ? (
-            <div className="space-y-2" aria-busy="true">
-              <Skeleton variant="row" />
-              <Skeleton variant="row" />
-              <Skeleton variant="row" />
-            </div>
-          ) : metrics.length === 0 ? (
-            <EmptyState
-              icon={<Gauge className="h-6 w-6" />}
-              title={search ? "No matching metrics" : "No metrics yet"}
-              description={
-                search
-                  ? "No metric names match your search."
-                  : "Metrics appear here once a source starts sending to this stream."
-              }
-            />
-          ) : (
+          <QueryBoundary
+            query={namesRead}
+            resource="metrics"
+            loading={
+              <div className="space-y-2" aria-busy="true">
+                <Skeleton variant="row" />
+                <Skeleton variant="row" />
+                <Skeleton variant="row" />
+              </div>
+            }
+            isEmpty={(data) => data.names.length === 0}
+            empty={
+              <EmptyState
+                icon={<Gauge className="h-6 w-6" />}
+                title={search ? "No matching metrics" : "No metrics yet"}
+                description={
+                  search
+                    ? "No metric names match your search."
+                    : "Metrics appear here once a source starts sending to this stream."
+                }
+              />
+            }
+          >
+            {({ names: metrics }) => (
             <Accordion
-              type="single"
-              collapsible
+              mode="optional"
               value={openMetric}
               onValueChange={setOpenMetric}
             >
@@ -84,7 +85,7 @@ export function MetricsBrowser({ streamId }: MetricsBrowserProps) {
                         {metric.name}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {formatNumber(metric.seriesCount)} series · last seen{" "}
+                        {countLabel({ count: metric.seriesCount, singular: "series", plural: "series" })} · last seen{" "}
                         {formatRelativeTime(metric.lastSeenAt)}
                       </span>
                     </span>
@@ -106,7 +107,8 @@ export function MetricsBrowser({ streamId }: MetricsBrowserProps) {
                 </AccordionItem>
               ))}
             </Accordion>
-          )}
+            )}
+          </QueryBoundary>
         </CardContent>
       </Card>
     </div>

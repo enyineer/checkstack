@@ -11,7 +11,7 @@
 
 import { PreAuthRateLimiter, type IngestAuthenticator } from "@checkstack/ingest-utils";
 import { extractIngestToken } from "@checkstack/metricstream-common";
-import { rateLimited, unauthorized } from "./respond";
+import { rateLimited, unauthorized } from "@checkstack/ingest-utils";
 
 export interface AuthenticatedSource {
   streamId: string;

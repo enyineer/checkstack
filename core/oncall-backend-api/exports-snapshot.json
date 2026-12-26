@@ -1,0 +1,40 @@
+{
+  "package": "@checkstack/oncall-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "AlertLink": "interface",
+      "CreateAlertArgs": "interface",
+      "ExternalPageLink": "interface",
+      "ExternalUserMatch": "interface",
+      "ExternalUserMatchSource": "type",
+      "ExternalUserRef": "type",
+      "ExternalUserRefSchema": "const",
+      "PageSyncActor": "interface",
+      "PageSyncEvent": "type",
+      "PageSyncPage": "interface",
+      "PagingSyncActorRef": "interface",
+      "PagingSyncCapabilities": "type",
+      "PagingSyncInbound": "interface",
+      "PagingSyncInboundResult": "interface",
+      "PagingSyncInboundStatus": "type",
+      "PagingSyncProvider": "interface",
+      "PagingSyncProviderExtensionPoint": "interface",
+      "PagingSyncService": "interface",
+      "PagingSyncServicePage": "interface",
+      "ProviderSchedule": "interface",
+      "ProviderSchedulePage": "interface",
+      "ProviderShift": "interface",
+      "ProviderShiftPage": "interface",
+      "ScheduleProvider": "interface",
+      "ScheduleProviderCapabilities": "type",
+      "ScheduleProviderExtensionPoint": "interface",
+      "ScheduleProviderKind": "type",
+      "buildVerifiedEmailIndex": "function",
+      "matchExternalUsers": "function",
+      "pagingSyncProviderExtensionPoint": "const",
+      "scheduleProviderExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

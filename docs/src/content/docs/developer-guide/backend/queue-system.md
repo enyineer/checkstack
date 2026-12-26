@@ -1,999 +1,389 @@
 ---
-title: "Queue System"
-description: "Reliable job execution with retries, consumer groups, priorities, delayed jobs, and pluggable backends."
----
-## Overview and Concepts
-
-### What is the Queue System?
-
-The Queue system is Checkstack's abstraction for asynchronous task processing. It provides:
-
-- **Reliable job execution** with automatic retries and exponential backoff
-- **Flexible message routing** via consumer groups (work queue or broadcast patterns)
-- **Priority-based processing** to handle urgent tasks first
-- **Delayed job execution** for scheduled or periodic tasks
-- **Pluggable backends** allowing you to swap between in-memory, Redis, or custom implementations
-
-### Core Concepts
-
-#### Jobs
-
-A **job** represents a unit of work to be processed asynchronously. Each job contains:
-
-```typescript
-interface QueueJob<T = unknown> {
-  id: string;              // Unique identifier
-  data: T;                 // The payload to process
-  priority?: number;       // Higher values = processed first (default: 0)
-  timestamp: Date;         // When the job was enqueued
-  attempts?: number;       // Current retry count
-}
-```
-
-#### Queues
-
-A **queue** is a named channel for jobs of a specific type. Queues handle:
-
-- **Enqueuing** jobs with optional priority, delay, or deduplication
-- **Consuming** jobs via registered handlers
-- **Routing** jobs to consumer groups
-- **Statistics** for monitoring pending, processing, completed, and failed jobs
-
-#### Consumer Groups
-
-**Consumer groups** determine how messages are distributed across multiple instances:
-
-- **Work Queue Pattern** (Competing Consumers): Multiple consumers share the same `consumerGroup` ID. Each message is delivered to only one consumer in the group (load balancing).
-- **Broadcast Pattern** (Fan-out): Each consumer uses a unique `consumerGroup` ID (e.g., suffixed with instance ID). Every consumer receives a copy of every message.
-
-#### Priorities
-
-Jobs can be assigned a numeric priority (higher = more urgent). The queue processes higher-priority jobs before lower-priority ones, regardless of enqueue order.
-
-### When to Use the Queue System
-
-Use the Queue system when you need:
-
-- **Asynchronous processing** that shouldn't block HTTP responses
-- **Distributed coordination** for tasks that should run on only one instance
-- **Broadcast notifications** that every instance must handle
-- **Periodic or scheduled tasks** with resilience to restarts
-- **Retry logic** for unreliable operations (API calls, network requests)
-
+title: "Queue system"
+description: "Run scheduled jobs and background work once per cluster, with retries, and write a queue backend that passes the shared contract tests."
 ---
 
-## Architecture
-
-The Queue system is built on a **factory pattern** that allows different backends to be used transparently.
-
-### Core Components
-
-#### QueuePlugin
-
-The `QueuePlugin` interface defines how to create queue instances:
-
-```typescript
-interface QueuePlugin<Config = unknown> {
-  id: string;                      // Unique plugin identifier (e.g., "memory", "redis")
-  displayName: string;             // Human-readable name
-  description?: string;            // Optional description
-  
-  configVersion: number;           // Current config schema version
-  configSchema: z.ZodType<Config>; // Zod schema for validation
-  migrations?: MigrationChain<Config>; // Optional version migrations
-  
-  createQueue<T>(name: string, config: Config): Queue<T>;
-}
-```
-
-All queue plugins must implement this interface to be compatible with the system.
-
-#### QueuePluginRegistry
-
-A central registry where queue plugins are registered at startup:
-
-```typescript
-interface QueuePluginRegistry {
-  register(plugin: QueuePlugin<unknown>): void;
-  getPlugin(id: string): QueuePlugin<unknown> | undefined;
-  getPlugins(): QueuePlugin<unknown>[];
-}
-```
-
-Plugins are typically registered in their backend plugin's `register` lifecycle hook.
-
-#### QueueManager
-
-The `QueueManager` service is responsible for managing queue instances and backend switching:
-
-```typescript
-interface QueueManager {
-  // Get or create a queue proxy (synchronous, returns stable reference)
-  getQueue<T>(name: string): Queue<T>;
-  
-  // Active backend management
-  getActivePlugin(): string;
-  setActiveBackend(pluginId: string, config: unknown): Promise<void>;
-  
-  // Multi-instance coordination  
-  startPolling(intervalMs?: number): void;
-  stopPolling(): void;
-  
-  // Monitoring and status
-  getInFlightJobCount(): Promise<number>;
-  listAllRecurringJobs(): Promise<RecurringJobDetails[]>;
-  
-  // Graceful shutdown
-  shutdown(): Promise<void>;
-}
-```
-
-Applications use `QueueManager.getQueue()` to obtain queue references without knowing which backend is active. The returned queue is actually a `QueueProxy` that provides stable references across backend switches.
-
-#### QueueProxy
-
-The `QueueProxy` class wraps actual queue implementations to provide:
-
-- **Stable references**: The same proxy can survive backend switches
-- **Subscription replay**: When switching backends, all subscriptions are automatically re-applied
-- **Pending operation tracking**: Waits for in-flight operations before switching
-
-```typescript
-class QueueProxy<T> implements Queue<T> {
-  // All Queue methods delegate to the underlying implementation
-  // On backend switch, subscriptions are automatically replayed
-  async switchDelegate(newQueue: Queue<T>): Promise<void>;
-}
-```
-
-#### Queue Interface
-
-The `Queue` interface is the primary interaction point:
-
-```typescript
-interface Queue<T = unknown> {
-  enqueue(
-    data: T,
-    options?: {
-      priority?: number;
-      startDelay?: number;  // Delay before job becomes available (renamed from delaySeconds)
-      jobId?: string;       // For deduplication
-    }
-  ): Promise<string>;
-
-  consume(
-    consumer: QueueConsumer<T>,
-    options: ConsumeOptions
-  ): Promise<void>;
-
-  // Recurring job management (native support)
-  scheduleRecurring(
-    jobId: string,
-    data: T,
-    intervalSeconds: number,
-    options?: { startDelay?: number }
-  ): Promise<void>;
-  cancelRecurring(jobId: string): Promise<void>;
-  listRecurringJobs(): Promise<string[]>;
-  getRecurringJobDetails(jobId: string): Promise<RecurringJobDetails | undefined>;
-  
-  // Monitoring
-  getInFlightCount(): Promise<number>;
-  stop(): Promise<void>;
-  getStats(): Promise<QueueStats>;
-  testConnection(): Promise<void>;
-}
-```
-
----
-
-## How It Works Internally
-
-### Job Lifecycle
-
-1. **Enqueue**: A job is added to the queue with optional priority, delay, or custom ID
-2. **Routing**: The queue determines which consumer groups should receive the job
-3. **Selection**: Within each consumer group, a consumer is selected (round-robin)
-4. **Processing**: The consumer's handler function is invoked with the job
-5. **Completion**: On success, the job is marked complete; on failure, it may be retried
-6. **Cleanup**: Once all consumer groups have processed the job, it's removed from the queue
-
-### Consumer Group Routing Logic
-
-The queue maintains state for each consumer group:
-
-```typescript
-interface ConsumerGroupState<T> {
-  consumers: Array<{
-    id: string;
-    handler: QueueConsumer<T>;
-    maxRetries: number;
-  }>;
-  nextConsumerIndex: number;      // For round-robin selection
-  processedJobIds: Set<string>;   // Track which jobs this group has seen
-}
-```
-
-**Routing Rules:**
-
-- A job is eligible for a consumer group if that group has NOT processed it yet
-- Within a group, consumers are selected in round-robin order
-- A job is removed from the queue only when ALL registered groups have processed it
-- Failed jobs are re-added to the queue for retry (with exponential backoff)
-
-### Priority Handling
-
-Jobs are stored in priority order (higher priority first). When multiple jobs are pending:
-
-1. The queue scans for the highest-priority job that hasn't been processed by a given consumer group
-2. Jobs with the same priority are processed in FIFO order
-3. Enqueuing a job triggers re-insertion at the correct position based on priority
-
-### Delayed Job Execution
-
-Jobs can be enqueued with a `startDelay` option (in seconds):
-
-```typescript
-await queue.enqueue(data, { startDelay: 60 }); // Available in 60 seconds
-```
-
-**Implementation:**
-
-- Each job has an `availableAt` timestamp (current time + delay)
-- The queue skips jobs where `availableAt > now` during selection
-- Efficient implementations use timers to trigger processing when jobs become available
-
-### Retry Mechanism with Exponential Backoff
-
-When a consumer throws an error:
-
-1. The job's `attempts` counter is incremented
-2. If `attempts < maxRetries`, the job is re-queued
-3. A delay is calculated: `2^attempts * 1000ms` (exponential backoff)
-4. After the delay, the job becomes available for the same consumer group again
-5. If `attempts >= maxRetries`, the job is marked as failed
-
-**Example backoff sequence:**
-- Attempt 1 fails → retry after 2 seconds
-- Attempt 2 fails → retry after 4 seconds
-- Attempt 3 fails → retry after 8 seconds
-- Attempt 4 fails → mark as failed
-
-### Job Deduplication via jobId
-
-When enqueuing with a custom `jobId`:
-
-```typescript
-await queue.enqueue(data, { jobId: 'healthcheck:system-123' });
-```
-
-**Behavior:**
-
-- If a job with this ID already exists, the enqueue is **ignored** (returns existing ID)
-- This prevents duplicate jobs from being created in distributed scenarios
-- Useful for periodic tasks or idempotent operations
-
-### Concurrency Control
-
-Queue implementations typically use a **semaphore** to limit concurrent job processing:
-
-```typescript
-const semaphore = new Semaphore(config.concurrency); // e.g., 10
-
-async function processJob(job) {
-  await semaphore.acquire();
-  try {
-    await handler(job);
-  } finally {
-    semaphore.release();
-  }
-}
-```
-
-This prevents resource exhaustion and allows fine-tuning of throughput.
-
----
-
-## Behavior and Guarantees
-
-### Delivery Semantics
-
-The Queue system provides **at-least-once delivery**:
-
-- Jobs are guaranteed to be delivered to each consumer group at least once
-- In failure scenarios (e.g., crashes), jobs may be delivered more than once
-- Consumer handlers should be **idempotent** to handle duplicate processing safely
-
-### Message Ordering
-
-- **Within a priority level**, jobs are processed in FIFO order
-- **Across priority levels**, higher-priority jobs always come first
-- **No strict ordering guarantee** for jobs processed by different consumer groups concurrently
-
-### Consumer Group Isolation
-
-- Each consumer group maintains independent processing state
-- A failure in one consumer group does NOT affect other groups
-- Groups can have different `maxRetries` settings
-
-### Recurring Job Scheduling
-
-When using `scheduleRecurring()`, jobs run on a **fixed wall-clock interval** (same as BullMQ):
-
-```text
-T=0:   Job A starts (intervalSeconds = 1)
-T=1:   Job B starts (Job A still running)
-T=2:   Job C starts (Job A still running, Job B running)
-T=3:   Job A completes
-```
-
-**Key implications:**
-
-- **Fixed timing**: Jobs start exactly at the configured interval, regardless of execution time
-- **Potential overlap**: If jobs take longer than `intervalSeconds`, multiple jobs may run concurrently
-- **Configuration updates**: Calling `scheduleRecurring()` with an existing `jobId` cancels the old interval and starts a new one with the updated configuration
-- **`startDelay` phase offset**: `scheduleRecurring()` honors `startDelay` (seconds) by deferring the FIRST execution; the recurrence is then anchored to that first fire, so the phase offset persists for the schedule's whole life. Omitting it runs the first execution immediately (unchanged default).
-
-> **Recommendation:** Set `intervalSeconds` to a value greater than the expected maximum execution time to avoid job accumulation. For health checks, consider the network timeout plus processing time.
-
-> [!TIP]
-> Use `startDelay` to **de-cluster** a large set of equal-interval jobs that would otherwise all fire on the same phase (a thundering herd). The health-check scheduler offsets each check's first fire by a small, deterministic fraction of its interval, so dozens of checks spread across the interval instead of hammering their targets at the same instant. Because the recurrence is anchored to the first fire, one jittered `startDelay` de-clusters every subsequent run too.
-
-### Instance namespacing
-
-When a backend runs as a SECONDARY instance sharing the same redis as the default instance (see [Parallel instances and namespacing](/checkstack/developer-guide/architecture/parallel-instances/)), a distributed queue backend MUST namespace its redis key space so the two instances cannot collide. The BullMQ backend does this by folding `coreServices.instanceRuntime.namespace` into its effective key prefix (`checkstack:` becomes `checkstack:preview:` under the `preview` namespace); the default instance's prefix is unchanged. All BullMQ keys - queues, jobs, schedulers, consumer groups - derive from the prefix, so this single fold isolates the entire key space. Custom distributed queue plugins should do the same.
-
-### Graceful Shutdown
-
-`queue.stop()` behavior:
-
-1. Marks the queue as stopped (no new jobs are processed)
-2. Waits for all currently processing jobs to complete
-3. Returns once all in-flight work is finished
-
-This ensures data consistency during application shutdown.
-
-### Statistics and Monitoring
-
-`queue.getStats()` returns:
-
-```typescript
-interface QueueStats {
-  pending: number;       // Jobs waiting to be processed
-  processing: number;    // Jobs currently being handled
-  completed: number;     // Total successful jobs (lifetime)
-  failed: number;        // Total failed jobs after all retries (lifetime)
-  consumerGroups: number; // Number of active consumer groups
-}
-```
-
-Use these metrics for monitoring, alerting, and capacity planning.
-
-### Configuration Versioning and Migrations
-
-Queue plugins support versioned configurations with automatic migrations:
-
-- **configVersion**: The current schema version
-- **migrations**: Array of migration functions to upgrade old configs
-
-When loading a config, the system:
-
-1. Checks the stored `configVersion`
-2. Applies necessary migrations in sequence
-3. Validates the final config against `configSchema`
-
-This ensures backward compatibility when queue configuration evolves.
-
----
-
-## Implementing Custom Queue Plugins
-
-This section guides you through creating a custom queue plugin, such as a Redis-based backend.
-
-### Step 1: Define Your Configuration Schema
-
-Use Zod to define the plugin's configuration:
-
-```typescript
-import { z } from 'zod';
-
-const redisConfigSchema = z.object({
-  host: z.string().default('localhost').describe('Redis server hostname'),
-  port: z.number().min(1).max(65535).default(6379).describe('Redis server port'),
-  password: z.string().optional().describe('Redis password (if required)'),
-  db: z.number().min(0).default(0).describe('Redis database number'),
-  maxRetries: z.number().min(0).default(3).describe('Default max retries for jobs'),
-});
-
-export type RedisQueueConfig = z.infer<typeof redisConfigSchema>;
-```
-
-### Step 2: Implement the Queue Interface
-
-Create a class that implements the `Queue<T>` interface:
-
-```typescript
-import { Queue, QueueJob, QueueConsumer, ConsumeOptions, QueueStats } from '@checkstack/queue-api';
-
-export class RedisQueue<T> implements Queue<T> {
-  private redis: Redis;
-  private stopped = false;
-
-  constructor(private name: string, private config: RedisQueueConfig) {
-    // Initialize Redis connection
-    this.redis = new Redis({
-      host: config.host,
-      port: config.port,
-      password: config.password,
-      db: config.db,
-    });
-  }
-
-  async enqueue(
-    data: T,
-    options?: { priority?: number; delaySeconds?: number; jobId?: string }
-  ): Promise<string> {
-    const jobId = options?.jobId ?? crypto.randomUUID();
-    const job: QueueJob<T> = {
-      id: jobId,
-      data,
-      priority: options?.priority ?? 0,
-      timestamp: new Date(),
-      attempts: 0,
-    };
-
-    // Check for duplicates
-    if (options?.jobId) {
-      const exists = await this.redis.exists(`job:${this.name}:${jobId}`);
-      if (exists) return jobId;
-    }
-
-    // Store job data
-    await this.redis.set(`job:${this.name}:${jobId}`, JSON.stringify(job));
-
-    // Add to priority queue
-    const score = options?.priority ?? 0;
-    const member = jobId;
-    
-    if (options?.delaySeconds) {
-      const availableAt = Date.now() + options.delaySeconds * 1000;
-      await this.redis.zadd(`delayed:${this.name}`, availableAt, member);
-    } else {
-      await this.redis.zadd(`queue:${this.name}`, -score, member); // Negative for descending
-    }
-
-    return jobId;
-  }
-
-  async consume(consumer: QueueConsumer<T>, options: ConsumeOptions): Promise<void> {
-    // Register consumer and start polling loop
-    // Implementation details omitted for brevity
-  }
-
-  async stop(): Promise<void> {
-    this.stopped = true;
-    await this.redis.quit();
-  }
-
-  async getStats(): Promise<QueueStats> {
-    const pending = await this.redis.zcard(`queue:${this.name}`);
-    const delayed = await this.redis.zcard(`delayed:${this.name}`);
-    // Implementation details omitted
-    return { pending: pending + delayed, processing: 0, completed: 0, failed: 0, consumerGroups: 0 };
-  }
-}
-```
-
-### Step 3: Implement the QueuePlugin Interface
-
-Create the plugin class:
-
-```typescript
-import { QueuePlugin } from '@checkstack/queue-api';
-
-export class RedisQueuePlugin implements QueuePlugin<RedisQueueConfig> {
-  id = 'redis';
-  displayName = 'Redis Queue';
-  description = 'Production-ready queue backed by Redis';
-  configVersion = 1;
-  configSchema = redisConfigSchema;
-
-  createQueue<T>(name: string, config: RedisQueueConfig): Queue<T> {
-    return new RedisQueue<T>(name, config);
-  }
-}
-```
-
-### Step 4: Register the Plugin
-
-In your backend plugin's `register` lifecycle:
-
-```typescript
-import { createBackendPlugin, coreServices } from '@checkstack/backend-api';
-import { RedisQueuePlugin } from './redis-queue-plugin';
-import { pluginMetadata } from './plugin-metadata';
+The queue runs work outside a request: a nightly cleanup, an export, a call to a slow system. A plugin declares a scheduled job or a worker, and the platform takes care of the queue, the consumer group, the schedule, the retries and the case of several instances. You only need the raw queue interface to write a queue backend, or for schedules that depend on your data.
+
+## Scheduled jobs and workers
+
+```ts
+import { z } from "zod";
+import {
+  OUTWARD_STALE_AFTER_SECONDS,
+  coreServices,
+  createBackendPlugin,
+  type JobSpec,
+  type WorkerSpec,
+} from "@checkstack/backend-api";
+
+// jobs.ts: the persisted half, so a test can pin the names
+export const sweepJob = {
+  id: "sweep",
+  // What it does, in plain words: people read it in the list of jobs.
+  label: "Delete old reports",
+  cron: "17 * * * *",
+} satisfies JobSpec;
+export const exportWorker = {
+  id: "export",
+  label: "Create a report",
+  retries: 3,
+  // Somebody waits for it: not worth much tomorrow.
+  staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+} satisfies WorkerSpec;
+
+// One schema is the job's shape, for the compiler and at run time.
+export const ExportRequestSchema = z.object({ reportId: z.string() });
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerInit({
-      deps: {
-        logger: coreServices.logger,
-        queueRegistry: coreServices.queuePluginRegistry,
-      },
-      init: async ({ logger, queueRegistry }) => {
-        logger.debug('🔌 Registering Redis Queue Plugin...');
-        queueRegistry.register(new RedisQueuePlugin());
+      deps: { rpc: coreServices.rpc },
+      init: async ({ rpc }) => {
+        env.registerJob({
+          ...sweepJob,
+          run: async ({ logger }) => {
+            const removed = await pruneOldRows();
+            logger.debug(`Removed ${removed} rows`);
+          },
+        });
+
+        const exports = env.registerWorker({
+          ...exportWorker,
+          payload: ExportRequestSchema,
+          handler: async ({ data }) => {
+            await buildExport({ reportId: data.reportId });
+          },
+        });
+
+        rpc.registerRouter({
+          contract: reportContract,
+          router: createReportRouter({
+            // Resolves when the job is stored, not when it ran.
+            requestExport: ({ reportId }) =>
+              exports.enqueue({ data: { reportId }, jobId: `export-${reportId}` }),
+          }),
+        });
       },
     });
   },
 });
 ```
 
-### Step 5: Consumer Group Support
+- A job runs **once per tick for the whole cluster**, and a worker handles each job on **one** instance.
+- Jobs and workers start after every plugin has initialized. One that you register in `afterPluginsReady` starts right after it.
+- `label` is required. Settings > Queue and cache shows it for every run, schedule and waiting job, so start with a verb and leave out the name of your plugin. It is not stored with the job: a job that an older release queued shows the new name too, and you can change it at any time.
+- When the queue backend is not reachable at boot, the platform starts anyway and keeps trying until your jobs are scheduled.
+- A schedule of your plugin that no job claims anymore is removed when the plugin starts. Uninstalling the plugin removes its schedules and waiting jobs.
 
-To support consumer groups properly:
+### Options of `enqueue`
 
-- **Track group state** (which jobs each group has processed)
-- **Implement round-robin selection** within each group
-- **Ensure broadcast semantics** (each group gets a copy of each job)
-- **Handle per-group retries** independently
+| Option | Meaning |
+| --- | --- |
+| `startDelay` | Seconds before the job may run. |
+| `priority` | An integer from 0 (the default) to 1000. Among the jobs that are ready, higher runs first; equal ones run in order. |
+| `jobId` | Deduplicates. Any non-empty string. |
 
-In Redis, you might use:
-- `SET` for each group's processed job IDs: `processed:{queue}:{group}`
-- `LIST` for consumers in each group: `consumers:{queue}:{group}`
-- `HASH` for consumer metadata (max retries, etc.)
+```ts
+await exports.enqueue({ data: { reportId: "r1" }, startDelay: 5 }); // seconds
+```
 
-### Step 6: Testing Your Plugin
+`jobId` merges enqueues of the same work:
 
-Create comprehensive tests covering:
+- While a job with the id is delayed, waiting or waiting for a retry, another enqueue is ignored: the job has yet to run.
+- While it is running, another enqueue makes it run **once more** afterwards, because the handler may already have read the old state. However many arrive, one follow-up runs.
+- Once it finished, or failed for good, the id is free.
 
-- **Basic enqueue/consume flow**
-- **Priority ordering**
-- **Delayed job execution**
-- **Job deduplication via jobId**
-- **Consumer group isolation** (work queue vs broadcast)
-- **Retry logic and exponential backoff**
-- **Graceful shutdown**
-- **Statistics accuracy**
+So put ids into `data` and read the current state in the handler. A `jobId` does not make a handler run only once ever.
 
-Example test structure:
+### Payload schemas
 
-```typescript
-import { describe, test, expect } from 'bun:test';
-import { RedisQueue } from './redis-queue';
+A job is stored as JSON, handled on any instance, and possibly by a newer release than the one that enqueued it. Every worker declares a `payload` schema, and the platform parses each job with it before the handler runs:
 
-describe('RedisQueue', () => {
-  test('should process jobs in priority order', async () => {
-    const queue = new RedisQueue('test', defaultConfig);
-    const processed: number[] = [];
+- The handler gets the parsed value: unknown keys stripped, defaults applied.
+- A job that does not match is logged and moved to **failed without retries**, because it can never succeed.
+- A `Date` arrives as a string and `undefined` is gone, on every backend. Use `z.coerce.date()` for a date.
 
-    await queue.consume(async (job) => {
-      processed.push(job.data as number);
-    }, { consumerGroup: 'test-group' });
+Keep the schema accepting what an older release may have queued. Add fields as optional or with a default, never as required:
 
-    await queue.enqueue(1, { priority: 5 });
-    await queue.enqueue(2, { priority: 10 });
-    await queue.enqueue(3, { priority: 1 });
-
-    await sleep(100);
-    expect(processed).toEqual([2, 1, 3]); // Highest priority first
-  });
-
-  // More tests...
+```ts
+export const ExportRequestSchema = z.object({
+  reportId: z.string(),
+  // Added later: jobs queued before the field existed read as "csv".
+  format: z.enum(["csv", "pdf"]).default("csv"),
 });
 ```
 
----
+### Retries, and why handlers must be idempotent
 
-## Practical Examples
+A worker's failing handler runs again after 2, 4, 8, ... seconds, `retries` times (3 when you leave it out). A scheduled job has 0 retries by default: the next tick is its retry.
 
-### Example 1: InMemoryQueue Reference Implementation
+Delivery is **at least once**. A handler can see a job twice: it failed after half of its work and is retried, or its instance died while it ran. Write handlers so that a second run changes nothing:
 
-The `InMemoryQueue` is a complete, production-ready implementation suitable for single-instance deployments. Let's examine key implementation details:
+- Read the current state first, and stop when the work is done.
+- Use upserts and unique keys instead of plain inserts.
+- Pass an idempotency key to a system you call. `job.id` is the same for every attempt.
+- Set `retries: 0` when a duplicate is worse than a miss, like placing a phone call.
 
-#### Configuration
+To give up at once, throw an `UnrecoverableJobError` from `@checkstack/queue-api`:
 
-```typescript
+```ts
+handler: async ({ data, job }) => {
+  const report = await store.find(data.reportId);
+  if (!report) throw new UnrecoverableJobError({ message: "The report is gone." });
+  if (report.exportedAt) return; // an earlier attempt finished it
+  await upload({ report, idempotencyKey: job.id });
+  await store.markExported(report.id);
+},
+```
+
+### Old jobs
+
+When no instance ran for days, everything that waited is delivered in the first minute after the start. Cleaning up late is right. Telling somebody about last Tuesday is not. So every worker says how old a job may be, in `staleAfterSeconds`, counted from when the job was due:
+
+| The work ... | `staleAfterSeconds` |
+| --- | --- |
+| tells somebody or starts something: a message, a page, a webhook, an automation | `OUTWARD_STALE_AFTER_SECONDS` (one hour) |
+| cleans up or brings data in line | `"never"` |
+| reads the present, many times over: a poll, a check | a day or so, to skip the pile |
+
+An older job is not run. It is counted on the queue page, so an administrator can see why a message never came.
+
+Sometimes only the handler can tell. Use `"never"`, compare `job.dueAt`, bring your own state in order and return `"stale"`, so it is counted too:
+
+```ts
+import { isStale } from "@checkstack/backend-api";
+
+handler: async ({ data, job }) => {
+  if (isStale({ since: job.dueAt, staleAfterSeconds: 15 * 60 })) {
+    await calls.markNotPlaced({ callId: data.callId });
+    return "stale";
+  }
+  await calls.place({ callId: data.callId });
+},
+```
+
+> [!IMPORTANT]
+> The age of a job says nothing about whether it is still true. Before you skip something that reports a problem, check whether the problem is still there: nobody may miss an outage that is going on because the platform was down when it began.
+
+A scheduled job runs late by default, because most look at the present. Set `staleAfterSeconds` on one that speaks about its time, like a weekly report. A sweep that finds overdue rows in your own table needs the same care: the rows do not know that the platform was down.
+
+### Persisted names
+
+Queue names, consumer groups and schedule keys live in the queue backend, so they are derived once and never change on their own:
+
+| Value | Default |
+| --- | --- |
+| Queue | `<pluginId>-<id>` |
+| Consumer group | `<queue>-worker` |
+| Schedule key | the queue name |
+
+Renaming the `id` of a released job strands what waits under the old name. Keep the strings with `names: { queue, group, jobId }` instead, and pin them in a test with `resolveJobNames`.
+
+### One schedule per record
+
+For schedules that follow your data (one per monitored source, say) use the worker's queue. `reconcileRecurringJobs` from `@checkstack/queue-api` creates, updates and removes schedules until they match a list, and is safe to run on every instance:
+
+```ts
+const pulls = env.registerWorker({ ...pullWorker, payload: PullSchema, handler });
+
+await reconcileRecurringJobs({
+  queue: pulls.queue,
+  desired: sources.map((source) => ({
+    jobId: `pull:${source.id}`,
+    intervalSeconds: source.intervalSeconds,
+    data: { sourceId: source.id },
+  })),
+  ownsJobId: (jobId) => jobId.startsWith("pull:"),
+});
+```
+
+Name the schedules, or Settings > Queue and cache shows one identical line per source. `nameSchedules` on the worker answers with what each schedule works on, and the list shows "Fetch metrics: Checkout API". It is called for the schedules on screen, so read the names in one query:
+
+```ts
+const pulls = env.registerWorker({
+  ...pullWorker,
+  payload: PullSchema,
+  nameSchedules: async () =>
+    new Map((await listSources()).map(({ id, name }) => [`pull:${id}`, name])),
+  handler,
+});
+```
+
+Scheduling an id again with the same interval updates its data and keeps the time of the next run. Never cancel a schedule when your instance shuts down: it belongs to the cluster.
+
+## Guarantees
+
+Both shipped backends, in memory and BullMQ, give the same guarantees, and the same test suite checks them.
+
+- **Consumer groups.** Every group receives a copy of every job. Within a group a job goes to one consumer, on whichever instance.
+- **New groups.** A group receives the jobs enqueued after it registered, and delayed jobs that become due after it. Jobs enqueued while a queue has no group at all are held for the first one.
+- **A group nobody consumes.** Its jobs wait, across restarts, for up to a week. Then the group and its jobs are dropped.
+- **All or nothing.** When `enqueue` resolves, the job reaches every group; when it rejects, none.
+- **Schedules.** Each tick reaches every group once, however many instances scheduled it.
+- **Shutdown.** Running handlers finish; a job whose instance is killed runs again on another one.
+
+What differs:
+
+| | In memory (`memory`) | BullMQ (`bullmq`) |
+| --- | --- | --- |
+| Instances | One only | Any number |
+| Restart | Waiting jobs are lost, schedules are created again | Everything is kept |
+| Size | `enqueue` fails at `maxQueueSize` (10,000 by default) | Bounded by Redis |
+| Finished jobs shown | The last 200 per state | Completed for 1 hour (1,000 per group), failed for 7 days (5,000 per group) |
+
+BullMQ needs **three Redis connections per instance**, however many plugins and queues it has.
+
+Use the in-memory queue for development and small single-instance installs.
+
+### Changing the backend
+
+An administrator changes the backend under **Settings > Platform > Queue and cache**. Running jobs finish, then schedules, waiting, delayed and retried jobs move to the new backend, on every instance. Consumers keep working: `queueManager.getQueue(name)` returns a stable object.
+
+## The raw queue
+
+`coreServices.queueManager` hands out queues by name, for platform code and queue backends. In a plugin use `registerWorker`, or a [hook](/checkstack/developer-guide/backend/hooks/) for an event other plugins listen to. If you do use it, prefix the name with your plugin id: queue names are shared by all plugins.
+
+```ts
+const queue = queueManager.getQueue<{ id: string }>("my-plugin-refresh");
+
+const subscription = await queue.consume({
+  consumer: async (job) => {
+    const { id } = z.object({ id: z.string() }).parse(job.data);
+    await refresh({ id });
+  },
+  options: { consumerGroup: "my-plugin.refresh", maxRetries: 3 },
+});
+await queue.enqueue({ data: { id: "1" } });
+
+// Stop this consumer. Its group keeps its jobs for the other instances.
+await subscription.close();
+```
+
+A group of one instance (`groupLifetime: "instance"`, with a name unique to the process) is a broadcast: every instance gets each job. It ends with the process, and expires after five minutes when the process dies.
+
+> [!WARNING]
+> Do not use a broadcast to keep a cache of each instance up to date. Use the [shared cache](/checkstack/developer-guide/backend/cache-system/), which has one copy to invalidate.
+
+## Write a queue backend
+
+Start from the scaffold: `bun run create` (or `bunx create-checkstack-plugin`) has a **Queue backend** family with a complete in-memory queue and the contract tests, so you can replace the storage step by step.
+
+A backend is a `QueuePlugin`: metadata, a versioned config, declared capabilities and a factory for `Queue` objects.
+
+```ts
+import { secret, Versioned } from "@checkstack/common";
+import type { CreateQueueArgs, Queue, QueuePlugin } from "@checkstack/queue-api";
+import { z } from "zod";
+
 const configSchema = z.object({
+  servers: z.string().min(1).max(1000).describe("NATS server addresses"),
+  password: secret().max(4096).optional().describe("Password"),
   concurrency: z
     .number()
+    .int()
     .min(1)
     .max(100)
     .default(10)
-    .describe('Maximum number of concurrent jobs to process'),
-  maxQueueSize: z
-    .number()
-    .min(1)
-    .default(10_000)
-    .describe('Maximum number of jobs that can be queued'),
-  delayMultiplier: z
-    .number()
-    .min(0)
-    .max(1)
-    .default(1)
-    .describe('Delay multiplier (default: 1). Only change for testing purposes - set to 0.01 for 100x faster test execution.'),
-  heartbeatIntervalMs: z
-    .number()
-    .min(0)
-    .default(5000)
-    .describe('Interval for heartbeat checks that recover jobs after system sleep/wake (0 to disable).'),
+    .describe("Jobs one consumer group runs at a time on an instance"),
 });
-```
+type NatsConfig = z.infer<typeof configSchema>;
 
-#### Constructor
+export class NatsQueuePlugin implements QueuePlugin<NatsConfig> {
+  id = "acme-nats"; // persisted when an administrator selects it: never rename
+  label = "NATS";
+  description = "Queue on a NATS server";
+  capabilities = {
+    distributed: true,
+    persistent: true,
+    recurring: true,
+    delay: true,
+    priority: true,
+  };
+  config = new Versioned({ version: 1, schema: configSchema });
 
-The `InMemoryQueue` constructor requires a `Logger` instance for diagnostic output:
+  constructor(private readonly options: { namespace: string }) {}
 
-```typescript
-import { InMemoryQueue } from '@checkstack/queue-memory-backend';
-import type { Logger } from '@checkstack/backend-api';
-
-const queue = new InMemoryQueue<MyJobData>(
-  'my-queue-name',
-  {
-    concurrency: 10,
-    maxQueueSize: 100,
-    heartbeatIntervalMs: 5000,
-  },
-  logger  // Required: Logger instance for debug/error output
-);
-```
-
-#### Testing Configuration: delayMultiplier
-
-The `delayMultiplier` configuration option allows tests to run significantly faster by reducing all time-based delays:
-
-**Purpose:**
-- In production, `delayMultiplier` defaults to `1` (normal delays)
-- In tests, set to `0.01` for 100x faster execution (2s delay → 20ms)
-
-**Affected delays:**
-- `startDelay` in `enqueue()` - Jobs become available sooner
-- Exponential backoff in retry logic - Retries happen faster
-- `intervalSeconds` in recurring jobs - Jobs repeat more quickly
-
-**Implementation guidance for queue plugins:**
-
-1. **Add to config schema** (optional but recommended for development/test backends):
-   ```typescript
-   delayMultiplier: z.number().min(0).max(1).default(1)
-     .describe('Delay multiplier (default: 1). Only change for testing purposes.')
-   ```
-
-2. **Apply to all delay calculations:**
-   ```typescript
-   // In enqueue()
-   const delayMs = options.startDelay * 1000 * (this.config.delayMultiplier ?? 1);
-   
-   // In retry logic
-   const retryDelay = Math.pow(2, job.attempts) * 1000 * (this.config.delayMultiplier ?? 1);
-   ```
-
-3. **Update tests to use faster delays:**
-   ```typescript
-   const queue = new InMemoryQueue('test-queue', {
-     concurrency: 10,
-     maxQueueSize: 100,
-     delayMultiplier: 0.01, // 100x faster for testing
-   });
-   
-   // Wait 50ms instead of 5s
-   await new Promise(r => setTimeout(r, 50));
-   ```
-
-> **Note:** Production queue backends like BullMQ may not need `delayMultiplier` since delays are typically handled by the external system (Redis). The option is most useful for in-process queue implementations used in development and testing.
-
-
-#### Consumer Group State Tracking
-
-```typescript
-interface ConsumerGroupState<T> {
-  consumers: Array<{
-    id: string;
-    handler: QueueConsumer<T>;
-    maxRetries: number;
-  }>;
-  nextConsumerIndex: number;      // For round-robin
-  processedJobIds: Set<string>;   // Track processed jobs per group
-}
-
-private consumerGroups = new Map<string, ConsumerGroupState<T>>();
-```
-
-#### Job Selection Logic
-
-```typescript
-private async processNext(): Promise<void> {
-  const now = new Date();
-
-  // For each consumer group, find an unprocessed job
-  for (const [groupId, groupState] of this.consumerGroups.entries()) {
-    // Find next unprocessed job that is available (not delayed)
-    const job = this.jobs.find(
-      (j) => !groupState.processedJobIds.has(j.id) && j.availableAt <= now
-    );
-
-    if (!job) continue;
-
-    // Mark as processed by this group
-    groupState.processedJobIds.add(job.id);
-
-    // Select consumer via round-robin
-    const consumerIndex = groupState.nextConsumerIndex % groupState.consumers.length;
-    const selectedConsumer = groupState.consumers[consumerIndex];
-    groupState.nextConsumerIndex++;
-
-    // Process asynchronously
-    void this.processJob(job, selectedConsumer, groupId, groupState);
+  // Saving a config that points at the same storage must not move the jobs.
+  storageKey({ config }: { config: NatsConfig }) {
+    return `${config.servers}/${this.options.namespace}`;
   }
 
-  // Remove fully processed jobs (all groups have seen them)
-  this.jobs = this.jobs.filter((job) => {
-    return ![...this.consumerGroups.values()].every((group) =>
-      group.processedJobIds.has(job.id)
-    );
+  createQueue<T>({ name, config, logger }: CreateQueueArgs<NatsConfig>): Queue<T> {
+    return new NatsQueue<T>({ name, config, logger, ...this.options });
+  }
+}
+```
+
+A secret needs `secret()`: a plain string is stored unencrypted. Every string and number needs bounds and a description, or the platform refuses the backend.
+
+Register it from an `init` that declares the contribution, so it exists before the first plugin asks for a queue, and fold the [instance namespace](/checkstack/developer-guide/architecture/parallel-instances/) into every name on the server:
+
+```ts
+register(env) {
+  env.registerInit({
+    contributes: [queueBackendExtensionPoint],
+    deps: { instanceRuntime: coreServices.instanceRuntime },
+    init: async ({ instanceRuntime }) => {
+      env
+        .getExtensionPoint(queueBackendExtensionPoint)
+        .register(new NatsQueuePlugin({ namespace: instanceRuntime.namespace }));
+    },
   });
-}
+},
 ```
 
-#### Retry with Exponential Backoff
+### The contract
 
-```typescript
-private async processJob(job, consumer, groupId, groupState): Promise<void> {
-  await this.semaphore.acquire();
-  this.processing++;
+`Queue` in `@checkstack/queue-api` documents each member. These are the parts that are easy to get wrong:
 
-  let isRetrying = false;
+- **Groups are yours to build.** Most brokers give a message to one worker. Store the groups on the server, because the instance that enqueues is not the one that consumes.
+- **`"instance"` groups need a lease.** A process that is killed cleans nothing up.
+- **Retries belong to the group.** One group's retry must not reach the others. `retryDelaySeconds` gives the waits.
+- **Repeating `scheduleRecurring` is normal.** Every instance does it at every boot. It must not add a run, move the next one, or drop one that is due.
+- **Report a failed connection, do not throw it.** `testConnection` resolves to `{ ok: false, message, details }` when the server cannot be used, and leaves nothing behind there.
+- **`movePending` and `importPending`** carry the waiting jobs when an administrator changes the backend. Several instances call `movePending` at once.
+- **Schedules are not optional.** The scheduled jobs of every plugin use them. `nextCronRun` gives the next time of a cron pattern when your broker has no schedules.
+- **Keep `dueAt`.** A retry, a restart and a move to another backend do not make a job younger.
+- **Share connections.** The platform opens over a hundred queues with a few hundred consumers. A connection for each exhausts a small managed server. The BullMQ backend waits for all of them on one, see `marker-reader.ts`.
+- **Your server can be down.** `consume` must succeed and start later. `enqueue` must fail within seconds, and work again when the server is back.
 
-  try {
-    await consumer.handler(job);
-    this.stats.completed++;
-  } catch (error) {
-    if (job.attempts < consumer.maxRetries) {
-      job.attempts++;
-      isRetrying = true;
+The platform checks the options of every call (`assertEnqueueOptions` and its siblings), so a backend can rely on their ranges.
 
-      // Remove from processed set to allow retry
-      groupState.processedJobIds.delete(job.id);
+### Test it with the contract suite
 
-      // Re-add to queue
-      this.jobs.splice(insertIndex, 0, job);
+`describeQueueContract` from `@checkstack/test-utils-backend` turns the guarantees above into tests. The shipped backends run the same suite, the BullMQ one with two "pods" against a real Redis:
 
-      // Schedule retry with exponential backoff
-      const delay = Math.pow(2, job.attempts) * 1000;
-      setTimeout(() => {
-        if (!this.stopped) void this.processNext();
-      }, delay);
-    } else {
-      this.stats.failed++;
-    }
-  } finally {
-    this.processing--;
-    this.semaphore.release();
+```ts
+import { describeQueueContract } from "@checkstack/test-utils-backend";
+import { NatsQueuePlugin } from "./plugin";
 
-    // Continue processing (unless this is a retry)
-    if (!isRetrying && !this.stopped) {
-      void this.processNext();
-    }
-  }
-}
-```
-
-**Key Takeaways:**
-- Semaphore controls concurrency
-- Consumer groups maintain independent processed job sets
-- Failed jobs are removed from the processed set and re-added to the queue
-- Exponential backoff prevents retry storms
-
-### Example 2: Redis-Based Queue Plugin (Conceptual)
-
-For distributed deployments, a Redis-based plugin provides:
-
-- **Persistence**: Jobs survive instance restarts
-- **Shared state**: All instances see the same queue
-- **Atomic operations**: Redis commands ensure consistency
-
-**Conceptual structure:**
-
-```typescript
-class RedisQueue<T> implements Queue<T> {
-  // Redis keys:
-  // - job:{queue}:{jobId} → Job data (hash)
-  // - queue:{queue}:pending → Sorted set (score = -priority)
-  // - queue:{queue}:delayed → Sorted set (score = availableAt timestamp)
-  // - queue:{queue}:processing:{group} → Set of job IDs currently processing
-  // - queue:{queue}:processed:{group} → Set of job IDs processed by group
-  // - queue:{queue}:consumers:{group} → List of consumer IDs
-
-  async enqueue(data, options) {
-    // 1. Check for duplicate jobId
-    // 2. Store job data as hash
-    // 3. Add to pending or delayed sorted set
-    // 4. Publish notification to consumers
-  }
-
-  async consume(consumer, options) {
-    // 1. Register consumer in group list
-    // 2. Start polling loop with BLPOP or Pub/Sub
-    // 3. Claim job atomically using Lua script
-    // 4. Process and update state
-  }
-
-  // Use Lua scripts for atomic operations (claim, retry, complete)
-}
-```
-
-**Advantages:**
-- Multi-instance coordination out of the box
-- No single point of failure (with Redis clustering)
-- Rich ecosystem (monitoring tools, dashboards)
-
-### Example 3: Common Usage Patterns
-
-#### Pattern 1: Periodic Health Checks (Using Native Recurring Jobs)
-
-```typescript
-// In healthcheck-backend plugin
-async function scheduleHealthCheck(queueManager: QueueManager, configId: string, systemId: string, intervalSeconds: number) {
-  const queue = queueManager.getQueue<HealthCheckData>('health-checks');
-  
-  // Use deterministic job ID for deduplication
-  const jobId = `healthcheck:${configId}:${systemId}`;
-  
-  // Schedule as recurring job - the queue handles rescheduling automatically
-  await queue.scheduleRecurring(
-    jobId,
-    { configId, systemId },
-    intervalSeconds,
-    { startDelay: 0 } // Run immediately the first time
-  );
-}
-
-// Consumer (work-queue mode - only one instance runs each check)
-const queue = queueManager.getQueue<HealthCheckData>('health-checks');
-await queue.consume(async (job) => {
-  const { configId, systemId } = job.data;
-  
-  // Execute health check
-  const result = await runHealthCheck(configId, systemId);
-  
-  // Store result
-  await saveHealthCheckResult(systemId, result);
-  
-  // No need to manually reschedule - scheduleRecurring handles this!
-}, {
-  consumerGroup: 'health-checks',  // Shared group = work queue
-  maxRetries: 0,                    // Don't retry (next interval will run anyway)
+describeQueueContract({
+  name: "NATS",
+  // Needs a server: run it where you have one.
+  skip: !process.env.NATS_URL,
+  createPod: ({ storage, concurrency }) => ({
+    plugin: new NatsQueuePlugin({ namespace: storage }),
+    config: { servers: process.env.NATS_URL!, concurrency },
+  }),
+  cleanup: ({ storage }) => deleteStreams({ namespace: storage }),
 });
 ```
 
-#### Pattern 2: Distributed Access Sync
+Each call of `createPod` is one process of a cluster: return a new plugin object with its own connections. Pods with the same `storage` share their jobs, others share nothing. A backend that can shorten its delays passes `delayScale` to make the suite faster. `plugins/queue-bullmq-backend` is a complete example, including tests for killed processes and a lost connection.
 
-```typescript
-// Broadcast pattern - all instances must sync
-const queue = queueManager.getQueue<AccessRuleSyncData>('access-sync');
+## Statistics
 
-await queue.consume(async (job) => {
-  const { userId, roles } = job.data;
-  
-  // Update local access cache
-  await accessCache.refresh(userId, roles);
-}, {
-  consumerGroup: `access-sync:${instanceId}`, // Unique per instance = broadcast
-  maxRetries: 3,
-});
+`getStats` counts per consumer group: a job that waits for two groups counts as two.
 
-// Trigger sync from one instance
-await queue.enqueue({ userId: '123', roles: ['admin', 'editor'] });
-// All instances receive and process this
-```
+| Field | Meaning |
+| --- | --- |
+| `pending` | Could run now but has not started. These are the waiting jobs the platform alerts on. |
+| `delayed` | Not due yet: a start delay, the wait before a retry, the next run of a schedule. |
+| `processing` | Running. |
+| `completed`, `failed` | Finished ones the backend still remembers. |
+| `consumerGroups` | Registered groups. |
+| `scope` | `"cluster"` when the numbers cover all instances, `"instance"` when they are this process's own. |
 
-#### Pattern 3: Background Data Export
-
-```typescript
-// High-priority work queue for user-triggered exports
-const queue = queueManager.getQueue<ExportJob>('exports');
-
-await queue.consume(async (job) => {
-  const { userId, systemIds, format } = job.data;
-  
-  // Generate export file
-  const filePath = await generateExport(systemIds, format);
-  
-  // Notify user
-  await sendExportReady(userId, filePath);
-}, {
-  consumerGroup: 'exports',  // Work queue - any instance can handle
-  maxRetries: 3,
-});
-
-// User triggers export (high priority)
-await queue.enqueue(
-  { userId, systemIds, format: 'csv' },
-  { priority: 100 } // Higher than routine tasks
-);
-```
-
----
-
-## Best Practices
-
-### Define Consumers in `afterPluginsReady`
-
-Queue consumers should be defined in the `afterPluginsReady` lifecycle hook rather than `init`. This ensures:
-
-1. **Access to `emitHook`**: The `emitHook` function for emitting integration events is only available in `afterPluginsReady`
-2. **All plugins initialized**: Other plugins' routers and services are available for RPC calls
-3. **Consistent pattern**: All queue setup happens in one place, making the code easier to understand
-
-**Recommended pattern:**
-
-```typescript
-env.registerInit({
-  schema,
-  deps: {
-    queueManager: coreServices.queueManager,
-    signalService: coreServices.signalService,
-    // ... other deps
-  },
-  init: async ({ database, rpc }) => {
-    // Phase 2: Register routers and services
-    // Do NOT set up queue consumers here
-    rpc.registerRouter(router, contract);
-  },
-  afterPluginsReady: async ({ queueManager, signalService, emitHook }) => {
-    // Phase 3: Set up queue consumers and schedule recurring jobs
-    const queue = queueManager.getQueue<MyJobPayload>('my-queue');
-
-    // Consumer has access to emitHook for integration events
-    await queue.consume(
-      async (job) => {
-        // Process job...
-        const result = await processJob(job.data);
-
-        // Emit integration event (only available in afterPluginsReady!)
-        await emitHook(myHooks.jobCompleted, {
-          jobId: job.id,
-          result,
-        });
-
-        // Send real-time signal
-        await signalService.broadcast(MY_JOB_COMPLETED, { jobId: job.id });
-      },
-      {
-        consumerGroup: 'my-worker',
-        maxRetries: 3,
-      }
-    );
-
-    // Schedule recurring job
-    await queue.scheduleRecurring({}, {
-      jobId: 'my-recurring-job',
-      intervalSeconds: 60,
-    });
-  },
-});
-```
-
-> **Why not `init`?** The `emitHook` function is not available during `init` because the integration event system hasn't finished initializing. Defining consumers in `init` means you cannot emit integration events from job handlers.
-
----
-
-
-## Summary
-
-The Checkstack Queue system provides a powerful, flexible foundation for asynchronous task processing:
-
-- **Pluggable architecture** allows swapping backends without code changes
-- **Consumer groups** enable both work-queue and broadcast patterns
-- **Built-in reliability** with retries, exponential backoff, and graceful shutdown
-- **Priority and delayed execution** for fine-grained control
-- **Job deduplication** prevents duplicate work in distributed environments
-
-By implementing the `QueuePlugin` interface, you can integrate any backend (Redis, RabbitMQ, AWS SQS, etc.) while maintaining a consistent API for the rest of your application.
-
-For reference implementations, see:
-- [`InMemoryQueue`](/plugins/queue-memory-backend/src/memory-queue.ts) - Complete working example
-- [`Queue API`](/core/queue-api/src/queue.ts) - Core interfaces
-- [`QueuePlugin Interface`](/core/queue-api/src/queue-plugin.ts) - Plugin contract
+`listJobs` returns one row per job and group, without the payload, because a payload can hold secrets. The administrator sees both under **Settings > Platform > Queue and cache**.

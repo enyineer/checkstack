@@ -20,6 +20,7 @@
  * UI/RPC call would face apply here too.
  */
 import type { RpcClient } from "@checkstack/backend-api";
+import { isRuleGranted } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import { IntegrationApi } from "@checkstack/integration-common";
 import { AutomationApi } from "@checkstack/automation-common";
@@ -154,7 +155,7 @@ async function collectActionRuleIssues({
   if (!app) return []; // runAs check already flags unknown/unbindable
   const appRules = app.accessRules ?? [];
   if (appRules.includes("*")) return [];
-  const granted = new Set(appRules);
+  const granted = appRules;
 
   // action id -> required rules, from the action catalog.
   const requiredByAction = new Map<string, string[]>();
@@ -175,11 +176,13 @@ async function collectActionRuleIssues({
   )) {
     const required = requiredByAction.get(action.action);
     if (!required) continue;
-    const missing = required.filter((rule) => !granted.has(rule));
+    const missing = required.filter(
+      (rule) => !isRuleGranted({ granted, rule }),
+    );
     if (missing.length > 0) {
       issues.push({
         path: [...path, "action"],
-        message: `Service account "${app.name}" is not permitted to run "${action.action}": missing access rule(s) ${missing.join(", ")}. Grant the rule(s) to the service account's role, or pick a runAs that already holds them.`,
+        message: `Service account "${app.name}" may not run "${action.action}": it lacks the permission ${missing.join(", ")}. Add it to a role of the service account, or pick another account to run as.`,
       });
     }
   }

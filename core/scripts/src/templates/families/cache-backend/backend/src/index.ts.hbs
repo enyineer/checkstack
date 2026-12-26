@@ -1,0 +1,33 @@
+import {
+  cacheBackendExtensionPoint,
+  coreServices,
+  createBackendPlugin,
+} from "@checkstack/backend-api";
+import { {{localNamePascal}}CachePlugin } from "./plugin";
+import { pluginMetadata } from "./plugin-metadata";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      // The cache manager needs the backends registered before it starts:
+      // declaring the contribution makes the host initialize this plugin first.
+      contributes: [cacheBackendExtensionPoint],
+      deps: { logger: coreServices.logger },
+      init: async ({ logger }) => {
+        env
+          .getExtensionPoint(cacheBackendExtensionPoint)
+          .register(new {{localNamePascal}}CachePlugin());
+        logger.debug("{{pluginTitle}} cache backend registered.");
+      },
+    });
+  },
+});
+
+export { pluginMetadata } from "./plugin-metadata";
+export {
+  {{localNamePascal}}CachePlugin,
+  {{localNameCamel}}ConfigSchema,
+  type {{localNamePascal}}Config,
+} from "./plugin";
+export { createMemoryCache } from "./memory-cache";

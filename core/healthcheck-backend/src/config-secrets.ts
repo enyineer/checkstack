@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { type AdvisoryLockService } from "@checkstack/backend-api";
+import {
+  mergeConfigSecrets,
+  type AdvisoryLockService,
+} from "@checkstack/backend-api";
 import {
   type InternalSecretsService,
   type SecretResolverService,
@@ -9,7 +12,6 @@ import {
   collectScopeSecretValues,
   deleteScopeSecrets,
   pruneScopeSecrets,
-  mergeSecretFields,
 } from "@checkstack/secrets-backend";
 import {
   HEALTHCHECK_SECRET_MARKER_PREFIX,
@@ -23,13 +25,7 @@ export {
   healthcheckSecretMarker,
   isHealthcheckSecretMarker,
 } from "@checkstack/healthcheck-common";
-// `mergeSecretFields` is also imported above for local use in this module;
-// this re-export surfaces the channel helpers for the package + its tests.
-export {
-  redactSecretFields,
-  mergeSecretFields,
-  listPopulatedSecretKeys,
-} from "@checkstack/secrets-backend";
+export { redactSecretFields } from "@checkstack/secrets-backend";
 
 /**
  * Health-check config credentials ride the platform's ONE config-secret
@@ -37,7 +33,7 @@ export {
  * shared with integration connections). This module only binds that channel to a
  * health-check scope (strategy config, or one collector entry) and orchestrates
  * the strategy + collectors of a whole configuration. Fields are declared with
- * `configSecret({ id })`; the internal secret is keyed by the stable id.
+ * `secret({ id })`; the internal secret is keyed by the stable id.
  */
 
 /**
@@ -245,9 +241,8 @@ export function mergeConfigurationSecrets({
   config: Record<string, unknown>;
   collectors: CollectorConfigEntry[] | undefined;
 } {
-  // Imported lazily-free: mergeSecretFields is re-exported above.
   const config = strategySchema
-    ? mergeSecretFields({
+    ? mergeConfigSecrets({
         schema: strategySchema,
         incoming: incomingConfig,
         stored: storedConfig,
@@ -263,7 +258,7 @@ export function mergeConfigurationSecrets({
     if (!schema) return entry;
     return {
       ...entry,
-      config: mergeSecretFields({
+      config: mergeConfigSecrets({
         schema,
         incoming: entry.config,
         stored: stored?.config,

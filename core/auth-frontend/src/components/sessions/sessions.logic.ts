@@ -1,4 +1,5 @@
-import type { AccountSession } from "@checkstack/auth-common";
+import { writeToolsLevelFromScopes, type AccountSession } from "@checkstack/auth-common";
+import { formatDate, formatRelativeTime, type ConfirmActionOptions } from "@checkstack/ui";
 
 /** Split an account's sign-ins into the two groups the UI shows. */
 export function groupAccountSessions({
@@ -12,28 +13,31 @@ export function groupAccountSessions({
   };
 }
 
-const UNITS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
-  ["year", 365 * 24 * 60 * 60 * 1000],
-  ["month", 30 * 24 * 60 * 60 * 1000],
-  ["day", 24 * 60 * 60 * 1000],
-  ["hour", 60 * 60 * 1000],
-  ["minute", 60 * 1000],
-];
+/** How many sign-ins a group lists before "Show all". */
+export const SESSION_PREVIEW_LIMIT = 5;
 
-/** "5 minutes ago" / "in 3 days" / "just now", relative to `now`. */
-export function formatRelativeTime({
-  date,
-  now = new Date(),
+/**
+ * The sign-ins a group shows: this browser first, then the most recently
+ * active, cut to {@link SESSION_PREVIEW_LIMIT} until the person expands it.
+ */
+export function visibleSessions({
+  sessions,
+  expanded,
+  limit = SESSION_PREVIEW_LIMIT,
 }: {
-  date: Date;
-  now?: Date;
-}): string {
-  const diff = date.getTime() - now.getTime();
-  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  for (const [unit, ms] of UNITS) {
-    if (Math.abs(diff) >= ms) return format.format(Math.round(diff / ms), unit);
+  sessions: AccountSession[];
+  expanded: boolean;
+  limit?: number;
+}): { shown: AccountSession[]; hiddenCount: number } {
+  const ordered = sessions.toSorted(
+    (a, b) =>
+      Number(b.current) - Number(a.current) ||
+      b.lastActiveAt.getTime() - a.lastActiveAt.getTime(),
+  );
+  if (expanded || ordered.length <= limit) {
+    return { shown: ordered, hiddenCount: 0 };
   }
-  return "just now";
+  return { shown: ordered.slice(0, limit), hiddenCount: ordered.length - limit };
 }
 
 /** One-line summary of when a sign-in ends. */
@@ -46,28 +50,59 @@ export function describeSessionExpiry({
 }): string {
   if (!session.expiresAt) {
     return session.kind === "oauth-client"
-      ? "Authorized, no active tokens"
-      : "No expiry";
+      ? "Not signed in at the moment"
+      : "Stays signed in";
   }
-  const relative = formatRelativeTime({ date: session.expiresAt, now });
   if (session.kind === "oauth-client") {
+    const day = formatDate(session.expiresAt);
     return session.offlineAccess
-      ? `Offline access, renews until ${relative}`
-      : `Signed in until ${relative}`;
+      ? `Stays connected until ${day}`
+      : `Signed in until ${day}`;
   }
-  return `Expires ${relative}`;
+  return `Expires ${formatRelativeTime(session.expiresAt, { style: "long", now })}`;
 }
 
 /** Confirmation copy for revoking one sign-in. */
-export function revokeConfirmationMessage({
+export function endSessionQuestion({
   session,
 }: {
   session: AccountSession;
-}): string {
+}): ConfirmActionOptions {
   if (session.kind === "oauth-client") {
-    return `"${session.label}" loses access immediately: its access and refresh tokens stop working and it must ask for permission again to reconnect.`;
+    return {
+      action: "disconnect",
+      type: "app",
+      name: session.label,
+      effect: "It loses access at once. Somebody has to approve it again to connect.",
+    };
   }
-  return session.current
-    ? "This signs you out of this browser."
-    : `The ${session.label} session is signed out immediately.`;
+  return {
+    action: "signOut",
+    name: session.current ? "of this browser" : session.label,
+    effect: session.current
+      ? "You need to sign in again."
+      : "This browser is signed out at once and needs to sign in again.",
+  };
+}
+
+/** What the toast says after one sign-in was ended. */
+export function endedText({
+  revoked,
+  kind,
+}: {
+  revoked: boolean;
+  kind: AccountSession["kind"];
+}): string {
+  if (!revoked) return "It had already ended.";
+  return kind === "oauth-client" ? "Disconnected." : "Signed out.";
+}
+
+/** What a connected app may do, in words. */
+export function describeScopes({ scopes }: { scopes: readonly string[] }): string {
+  if (!scopes.some((scope) => scope.startsWith("checkstack:write"))) return "Can only look";
+  return {
+    none: "Can only look",
+    "non-destructive": "Can create and change things, but not delete them",
+    all: "Can do everything you can do",
+  }[writeToolsLevelFromScopes(scopes)];
 }

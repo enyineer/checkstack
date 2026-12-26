@@ -11,7 +11,16 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
       "path": "../signal-common"
+    },
+    {
+      "path": "../tips-common"
     }
   ]
 }

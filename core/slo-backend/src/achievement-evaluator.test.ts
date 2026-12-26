@@ -1,8 +1,14 @@
 import { describe, it, expect } from "bun:test";
+import { sloHooks } from "@checkstack/slo-common";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Logger, Hook } from "@checkstack/common";
 import {
   ACHIEVEMENT_DEFINITIONS,
+  evaluateAchievements,
   type AchievementContext,
 } from "./achievement-evaluator";
+import type { SloService } from "./service";
+import type { SloEngine } from "./slo-engine";
 
 /**
  * Creates a base context with sensible defaults for testing.
@@ -215,5 +221,60 @@ describe("achievement definitions", () => {
         rapidRecovery.evaluate(baseContext({ fastestRecoverySeconds: 301 })),
       ).toBe(false);
     });
+  });
+});
+
+describe("evaluateAchievements emission", () => {
+  const logger = {
+    debug: () => {},
+    info: () => {},
+    warn: () => {},
+    error: () => {},
+  } as unknown as Logger;
+  const status = {
+    currentAvailability: 100,
+    errorBudgetRemainingPercent: 100,
+    errorBudgetConsumedMinutes: 0,
+    errorBudgetConsumedStrictMinutes: 0,
+  };
+
+  function setup({ alreadyUnlocked }: { alreadyUnlocked: boolean }) {
+    const emitted: Array<{ id: string; payload: unknown }> = [];
+    const emitHook: EmitHookFn = async ({ hook, payload }) => {
+      emitted.push({ id: (hook as Hook<unknown>).id, payload });
+    };
+    const service = {
+      getObjectivesForSystem: async () => [{ id: "o1" }],
+      getStreak: async () => ({ currentStreak: 0 }),
+      getRecentDowntimeEvents: async () => [],
+      unlockAchievement: async ({ achievement }: { achievement: string }) =>
+        alreadyUnlocked ? undefined : { achievement },
+    } as unknown as SloService;
+    const engine = { computeStatus: async () => status } as unknown as SloEngine;
+    return { emitted, emitHook, service, engine };
+  }
+
+  it("emits slo.achievement.unlocked for each newly unlocked achievement", async () => {
+    const { emitted, emitHook, service, engine } = setup({ alreadyUnlocked: false });
+    const unlocked = await evaluateAchievements({
+      systemId: "s1",
+      service,
+      engine,
+      logger,
+      emitHook,
+    });
+    expect(unlocked).toContain("first_steps");
+    const first = emitted.find(
+      (e) => (e.payload as { achievement: string }).achievement === "first_steps",
+    );
+    expect(first?.id).toBe(sloHooks.achievementUnlocked.id);
+    expect(sloHooks.achievementUnlocked.payload.safeParse(first?.payload).success).toBe(true);
+    expect((first?.payload as { systemId: string }).systemId).toBe("s1");
+  });
+
+  it("emits nothing when the achievements were already unlocked", async () => {
+    const { emitted, emitHook, service, engine } = setup({ alreadyUnlocked: true });
+    await evaluateAchievements({ systemId: "s1", service, engine, logger, emitHook });
+    expect(emitted).toEqual([]);
   });
 });

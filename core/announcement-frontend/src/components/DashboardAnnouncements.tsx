@@ -1,17 +1,30 @@
-import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { AnnouncementApi, type Announcement } from "@checkstack/announcement-common";
-import { MarkdownBlock, cn, usePerformance } from "@checkstack/ui";
+import React from "react";
+import {
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import {
+  ANNOUNCEMENT_SEVERITY_LABELS,
+  AnnouncementApi,
+  announcementSeverityToKind,
+  type Announcement,
+} from "@checkstack/announcement-common";
+import {
+  cn,
+  Disclosure,
+  MarkdownBlock,
+  SectionCard,
+  SectionCardError,
+  SectionCardList,
+  StatusBadge,
+  statusKindStyles,
+  usePerformance,
+} from "@checkstack/ui";
 import {
   Info,
   AlertTriangle,
   AlertOctagon,
-  ChevronDown,
-  ChevronUp,
-  Megaphone,
 } from "lucide-react";
-import { severityToTone } from "./announcementStatus.logic";
-import { toneStyles } from "./StatusPill";
 
 /**
  * Returns the right icon for a severity level.
@@ -36,78 +49,62 @@ function SeverityIcon({
   }
 }
 
-/** Human-readable severity label for the pill. */
-const SEVERITY_LABELS: Record<Announcement["severity"], string> = {
-  critical: "Critical",
-  warning: "Warning",
-  info: "Info",
-};
-
 /**
- * A single compact announcement card with expand/collapse. The collapsed row is
- * multi-encoded: a left accent stripe (hue + position), a leading severity icon,
- * and a severity pill (hue + dot + label) - so severity reads at a glance, not
- * as an afterthought.
+ * One announcement as an expandable row of the section frame. Severity reads
+ * from the leading icon (in its status color) and a `StatusBadge` (glyph +
+ * word).
  */
-function AnnouncementCard({ announcement }: { announcement: Announcement }) {
-  const { isLowPower } = usePerformance();
-  const [expanded, setExpanded] = useState(false);
-  const tone = severityToTone(announcement.severity);
-  const styles = toneStyles[tone];
+export function AnnouncementCard({ announcement }: { announcement: Announcement }) {
+  const kind = announcementSeverityToKind({ severity: announcement.severity });
 
   return (
-    <div
-      className={cn(
-        "group relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 @container bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
-        !isLowPower &&
-          "transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl",
-      )}
-    >
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", styles.accent)}
-        aria-hidden
-      />
-      <button
-        type="button"
-        onClick={() => setExpanded(!expanded)}
-        className="flex w-full items-center gap-3 rounded-[var(--d-card-r)] py-3 pl-5 pr-4 text-left transition-colors hover:bg-surface-inset/60"
+    <li className="@container">
+      <Disclosure
+        variant="row"
+        label={
+          <>
+            <SeverityIcon
+              severity={announcement.severity}
+              className={cn("h-4 w-4 flex-shrink-0", statusKindStyles[kind].text)}
+            />
+            <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+              {announcement.title}
+            </span>
+          </>
+        }
+        trailing={
+          <StatusBadge
+            size="sm"
+            status={kind}
+            label={ANNOUNCEMENT_SEVERITY_LABELS[announcement.severity]}
+            className="hidden @sm:inline-flex"
+          />
+        }
       >
-        <SeverityIcon
-          severity={announcement.severity}
-          className={cn("h-4 w-4 flex-shrink-0", styles.text)}
-        />
-        <span className="flex-1 truncate text-sm font-medium text-foreground">
-          {announcement.title}
-        </span>
-        <span
-          className={cn(
-            "hidden shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium @sm:inline-flex",
-            styles.pill,
-          )}
-        >
-          <span className={cn("size-1.5 rounded-full", styles.dot)} aria-hidden />
-          {SEVERITY_LABELS[announcement.severity]}
-        </span>
-        {expanded ? (
-          <ChevronUp className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-        ) : (
-          <ChevronDown className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-        )}
-      </button>
-
-      {expanded && (
-        <div
-          className={cn(
-            "pb-3 pl-5 pr-4",
-            !isLowPower && "animate-in slide-in-from-top-1 duration-200",
-          )}
-        >
-          <div className="text-sm text-muted-foreground">
-            <MarkdownBlock size="sm">{announcement.message}</MarkdownBlock>
-          </div>
+        <div className="px-4 pb-3 pl-11 text-sm text-muted-foreground">
+          <MarkdownBlock size="sm">{announcement.message}</MarkdownBlock>
         </div>
-      )}
-    </div>
+      </Disclosure>
+    </li>
+  );
+}
+
+/**
+ * The announcements shown as cards. On Home the banner already shows "both"
+ * announcements at the top of every page, so Home lists only the
+ * dashboard-only ones: one announcement, one placement (UX critic L9). Pure.
+ */
+export function selectCardAnnouncements<T extends { displayMode: string }>({
+  announcements,
+  skipShownAsBanner,
+}: {
+  announcements: readonly T[];
+  skipShownAsBanner: boolean;
+}): T[] {
+  return announcements.filter(
+    (a) =>
+      a.displayMode === "dashboard" ||
+      (a.displayMode === "both" && !skipShownAsBanner),
   );
 }
 
@@ -116,47 +113,74 @@ function AnnouncementCard({ announcement }: { announcement: Announcement }) {
  * Renders inside the Overview section as compact, expandable cards.
  * Only shows when there are active dashboard-mode announcements.
  */
-export const DashboardAnnouncements: React.FC = () => {
+export const DashboardAnnouncements: React.FC<{
+  /** Leave out announcements the banner shows (Home: the banner is above). */
+  skipShownAsBanner?: boolean;
+  /**
+   * Fold to the header ("Announcements, 2 active"), as Home's lower band does
+   * while Home is red. The header toggle reports through `onCollapsedChange`.
+   * Without `onCollapsedChange` the section is not foldable.
+   */
+  collapsed?: boolean;
+  onCollapsedChange?: (collapsed: boolean) => void;
+}> = ({ skipShownAsBanner = false, collapsed = false, onCollapsedChange }) => {
   const { isLowPower } = usePerformance();
   const announcementClient = usePluginClient(AnnouncementApi);
 
-  // Always refetch on mount so the dashboard shows fresh data when navigated to.
-  // Realtime updates arrive via SignalAutoInvalidator on `[["announcement"]]`.
-  const { data, isLoading } = announcementClient.getActiveAnnouncements.useQuery(
+  // Realtime updates arrive via SignalAutoInvalidator on `[["announcement"]]`,
+  // so the cached read stays fresh. It does not refetch on every mount: the app
+  // remounts once when the auth plugin replaces the access placeholder, and
+  // refetching on mount sent this read a second time on every page load.
+  const announcementsRead = announcementClient.getActiveAnnouncements.useGatedQuery(
     { includeDismissed: true },
-    { refetchOnMount: "always" },
   );
+  const announcements = readyData(announcementsRead)?.announcements;
 
   const dashboardAnnouncements = React.useMemo(() => {
-    if (!data?.announcements) return [];
+    if (!announcements) return [];
 
-    return data.announcements.filter(
-      (a) => a.displayMode === "dashboard" || a.displayMode === "both",
+    return selectCardAnnouncements({
+      announcements,
+      skipShownAsBanner,
+    });
+  }, [announcements, skipShownAsBanner]);
+
+  // A failed read must not look like "no announcements": an operator may have
+  // posted a critical one, so say it could not be loaded.
+  if (announcementsRead.state === "error") {
+    return (
+      <SectionCard title="Announcements">
+        <SectionCardError
+          error={announcementsRead.error}
+          resource="the announcements"
+          onRetry={() => void announcementsRead.refetch()}
+        />
+      </SectionCard>
     );
-  }, [data?.announcements]);
+  }
 
-  if (isLoading || dashboardAnnouncements.length === 0) {
+  // Denied, loading or none to show: the section does not show up.
+  if (announcementsRead.state !== "ready" || dashboardAnnouncements.length === 0) {
     return <></>;
   }
 
   return (
-    <section
+    <SectionCard
+      title="Announcements"
+      collapsible={onCollapsedChange !== undefined}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+      summary={`${dashboardAnnouncements.length} active`}
       className={cn(!isLowPower && "animate-in fade-in duration-300")}
     >
-      <div className="flex items-center gap-2 mb-3">
-        <Megaphone className="w-4 h-4 text-muted-foreground" />
-        <h3 className="text-sm font-medium text-muted-foreground">
-          Announcements
-        </h3>
-      </div>
-      <div className="space-y-2">
+      <SectionCardList>
         {dashboardAnnouncements.map((announcement) => (
           <AnnouncementCard
             key={announcement.id}
             announcement={announcement}
           />
         ))}
-      </div>
-    </section>
+      </SectionCardList>
+    </SectionCard>
   );
 };

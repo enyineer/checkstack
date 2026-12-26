@@ -105,8 +105,14 @@ players : 0 humans, 0 bots (24 max)
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgPlayerCount.avg).toBe(10);
       expect(aggregated.maxPlayerCount.max).toBe(15);
@@ -118,7 +124,7 @@ players : 0 humans, 0 bots (24 max)
       const collector = new SourcePlayersCollector();
 
       expect(collector.id).toBe("source-players");
-      expect(collector.displayName).toBe("Source Player List");
+      expect(collector.label).toBe("Source player list");
       expect(collector.allowMultiple).toBe(false);
     });
   });

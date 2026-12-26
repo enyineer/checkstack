@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/pluginmanager-common",
   "version": "0.4.0",
+  "description": "Contract of the plugin manager: installed plugins, install previews and results.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -10,6 +11,10 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"
+    },
+    "./host": {
+      "types": "./src/host.ts",
+      "import": "./src/host.ts"
     }
   },
   "dependencies": {
@@ -27,6 +32,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

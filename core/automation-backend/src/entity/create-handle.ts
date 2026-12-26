@@ -45,16 +45,11 @@
  * plugin write still happened, but no transition is appended and no event is
  * emitted.
  */
+import type { EntityKind } from "@checkstack/common";
 import type { z } from "zod";
 import { SYSTEM_ACTOR, type Actor } from "@checkstack/common";
 
-import type {
-  EntityHandle,
-  EntityMutationOpts,
-  EntityRead,
-  MutateInput,
-  RemoveInput,
-} from "./define-entity";
+import type { EntityHandle, EntityMutationOpts, EntityRead, MutateInput, RemoveInput } from "@checkstack/automation-backend-api";
 import type { EntityStore, TransitionAppend } from "./entity-store";
 import { serializeFieldValue } from "./entity-store";
 import { diffEntityState } from "./diff";
@@ -62,13 +57,15 @@ import type { ChangeEmitter } from "./change-emitter";
 import type { RunSecretRegistry } from "../dispatch/run-secret-registry";
 
 export interface CreateHandleArgs<TState extends Record<string, unknown>> {
-  kind: string;
+  kind: EntityKind;
   schema: z.ZodType<TState>;
   store: EntityStore;
   emitter: ChangeEmitter;
   secretRegistry: RunSecretRegistry;
   /** Plugin-owned current-state accessor (the single read path). */
   read: EntityRead<TState>;
+  /** The kind's state version, stamped on every transition row. */
+  stateVersion?: number;
 }
 
 /** Resolve the effective actor for a mutation (defaults to the system actor). */
@@ -92,7 +89,8 @@ function maskForRun(args: {
 export function createEntityHandle<TState extends Record<string, unknown>>(
   args: CreateHandleArgs<TState>,
 ): EntityHandle<TState> {
-  const { kind, schema, store, emitter, secretRegistry, read } = args;
+  const { kind, schema, store, emitter, secretRegistry, read, stateVersion } =
+    args;
 
   /** Resolve the current state of one id via the plugin read accessor. */
   async function readOne(id: string): Promise<TState | undefined> {
@@ -215,7 +213,7 @@ export function createEntityHandle<TState extends Record<string, unknown>>(
       delta: maskedNext === null ? {} : delta,
       changedFields,
       actor: resolveActor(opts),
-      occurredAt: new Date().toISOString(),
+      occurredAt: (opts?.occurredAt ?? new Date()).toISOString(),
       // Per-change identity, generated ONCE here so it travels with every
       // at-least-once redelivery of THIS change. Two distinct changes within
       // one millisecond share an `occurredAt`; the changeId keeps them
@@ -264,16 +262,25 @@ export function createEntityHandle<TState extends Record<string, unknown>>(
       returnNext,
       appendTransitions: (rows) =>
         store.runInTransaction((tx) =>
-          store.appendTransitions({ tx, kind, entityId: id, transitions: rows }),
+          store.appendTransitions({
+            tx,
+            kind,
+            entityId: id,
+            transitions: rows,
+            stateVersion,
+          }),
         ),
     });
   }
 
   /** Resolve "in this value since" for a field via the transition log. */
-  async function inStateSinceFor(
-    id: string,
-    field: string,
-  ): Promise<Date | null> {
+  async function inStateSinceFor({
+    id,
+    field,
+  }: {
+    id: string;
+    field: string;
+  }): Promise<Date | null> {
     const current = await readOne(id);
     if (current === undefined) return null;
     return store.inStateSince({
@@ -286,6 +293,7 @@ export function createEntityHandle<TState extends Record<string, unknown>>(
 
   return {
     kind,
+    state: schema,
 
     async mutate(input: MutateInput<TState>): Promise<TState> {
       const { id, opts, apply } = input;
@@ -321,12 +329,12 @@ export function createEntityHandle<TState extends Record<string, unknown>>(
       return read(ids);
     },
 
-    async inStateSince(id, field) {
-      return inStateSinceFor(id, field);
+    async inStateSince({ id, field }) {
+      return inStateSinceFor({ id, field });
     },
 
-    async inStateForMs(id, field) {
-      const since = await inStateSinceFor(id, field);
+    async inStateForMs({ id, field }) {
+      const since = await inStateSinceFor({ id, field });
       if (since === null) return 0;
       return Math.max(Date.now() - since.getTime(), 0);
     },

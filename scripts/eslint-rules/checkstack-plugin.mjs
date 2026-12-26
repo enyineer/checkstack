@@ -4,6 +4,8 @@
  * Custom ESLint rules for the Checkstack monorepo.
  */
 
+import { noCrossDomainBackendImports } from "./no-cross-domain-backend-imports.mjs";
+import { noCrossDomainFrontendImports } from "./no-cross-domain-frontend-imports.mjs";
 import { noDirectRpcInComponents } from "./no-direct-rpc-in-components.mjs";
 import { noMutationInDeps } from "./no-mutation-in-deps.mjs";
 import { enforceArchitectureDeps } from "./enforce-architecture-deps.mjs";
@@ -18,11 +20,17 @@ import { noDirectRoleMembershipWrites } from "./no-direct-role-membership-writes
 import { noDirectSystemStatusRead } from "./no-direct-system-status-read.mjs";
 import { noDirectHealthRunInsert } from "./no-direct-health-run-insert.mjs";
 import { noStateSeedInEffect } from "./no-state-seed-in-effect.mjs";
+import { noRawIdDisplay } from "./no-raw-id-display.mjs";
 import { noSharedProcessTestPollution } from "./no-shared-process-test-pollution.mjs";
-import { noInlineDetailCardChrome } from "./no-inline-detail-card-chrome.mjs";
+// Published rule (also consumed by third-party plugins via
+// `@checkstack/eslint-plugin`); registered here so the monorepo keeps ONE
+// `checkstack/` rule namespace.
+import { porcelainVisualRules } from "@checkstack/eslint-plugin/rules/porcelain-visual-rules";
 
 export default {
   rules: {
+    "no-cross-domain-backend-imports": noCrossDomainBackendImports,
+    "no-cross-domain-frontend-imports": noCrossDomainFrontendImports,
     "no-direct-rpc-in-components": noDirectRpcInComponents,
     "no-mutation-in-deps": noMutationInDeps,
     "enforce-architecture-deps": enforceArchitectureDeps,
@@ -38,6 +46,7 @@ export default {
     "no-direct-health-run-insert": noDirectHealthRunInsert,
     "no-state-seed-in-effect": noStateSeedInEffect,
     "no-shared-process-test-pollution": noSharedProcessTestPollution,
-    "no-inline-detail-card-chrome": noInlineDetailCardChrome,
+    "no-raw-id-display": noRawIdDisplay,
+    "porcelain-visual-rules": porcelainVisualRules,
   },
 };

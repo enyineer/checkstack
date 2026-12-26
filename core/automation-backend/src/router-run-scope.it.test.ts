@@ -1,7 +1,8 @@
+import { permissiveRegistries } from "./automation-writes.test-fakes";
 /**
  * Integration test for the automation run handlers' anti-spoof scoping against
  * a REAL Postgres. `getRun`, `cancelRun`, and `getRunScopeForReplay` are
- * authorized with `parentScope` by `automationId`, so the caller proves a grant
+ * authorized with `parent` by `automationId`, so the caller proves a grant
  * on the PARENT automation. Each handler MUST additionally scope its
  * `automation_runs` query by that automationId (`WHERE id AND automationId`), or
  * a caller could pair a run id belonging to automation A with an automation B
@@ -16,15 +17,20 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { call } from "@orpc/server";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 import {
   createMockRpcContext,
-  type RpcClient,
-  type SafeDatabase,
-} from "@checkstack/backend-api";
-import { createMockSignalService } from "@checkstack/test-utils-backend";
+  createMockSignalService,
+  isIntegrationEnabled,
+  mockClient,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import { call } from "@orpc/server";
+import type { Pool } from "pg";
+import { type RpcClient } from "@checkstack/backend-api";
+import { AuthApi } from "@checkstack/auth-common";
 import type {
   Automation,
   CreateAutomationInput,
@@ -37,17 +43,20 @@ import { createTriggerRegistry } from "./trigger-registry";
 import { createAutomationTemplateRegistry } from "./template-registry";
 import type { AutomationStore } from "./automation-store";
 import { createAutomationRouter } from "./router";
+import { createAutomationWrites } from "./automation-writes";
 import { makeDispatchDeps } from "./dispatch/test-fixtures";
+import { createRunStore } from "./dispatch/run-state";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "automation_it_runscope";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 const AUTOMATION_A = "auto-a";
 const AUTOMATION_B = "auto-b";
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let router: ReturnType<typeof createAutomationRouter>;
 const context = createMockRpcContext();
@@ -91,7 +100,7 @@ async function insertRun(row: {
   status?: string;
 }): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".automation_runs
+    `INSERT INTO automation_runs
        (id, automation_id, trigger_id, trigger_event_id, trigger_payload, status)
      VALUES ($1, $2, 'incident.created', 'incident.incident.created', '{}'::jsonb, $3)`,
     [row.id, row.automationId, row.status ?? "success"],
@@ -100,131 +109,69 @@ async function insertRun(row: {
 
 async function runStatus(id: string): Promise<string | undefined> {
   const res = await pool.query(
-    `SELECT status FROM "${SCHEMA}".automation_runs WHERE id = $1`,
+    `SELECT status FROM automation_runs WHERE id = $1`,
     [id],
   );
   return res.rows[0]?.status;
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "Automation run handlers anti-spoof scoping (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      // Only the tables the run handlers query directly are created; FKs are
-      // omitted so the DDL stays focused on the WHERE-clause behavior.
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".automation_runs (
-          id text PRIMARY KEY,
-          automation_id text NOT NULL,
-          trigger_id text NOT NULL,
-          trigger_event_id text NOT NULL,
-          trigger_payload jsonb NOT NULL,
-          context_key text,
-          status text NOT NULL DEFAULT 'pending',
-          error_message text,
-          started_at timestamp NOT NULL DEFAULT now(),
-          finished_at timestamp
-        )`,
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
+      // The parent automations the seeded runs reference (the real schema's
+      // foreign keys require them).
+      await pool.query(
+        `INSERT INTO automations (id, name, definition)
+         VALUES ($1, 'A', '{}'), ($2, 'B', '{}')`,
+        [AUTOMATION_A, AUTOMATION_B],
       );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".automation_run_steps (
-          id text PRIMARY KEY,
-          run_id text NOT NULL,
-          action_path text NOT NULL,
-          action_id text,
-          action_kind text NOT NULL,
-          provider_action_id text,
-          status text NOT NULL DEFAULT 'pending',
-          attempts integer NOT NULL DEFAULT 0,
-          error_message text,
-          result_payload jsonb,
-          started_at timestamp NOT NULL DEFAULT now(),
-          finished_at timestamp
-        )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".automation_artifacts (
-          id text PRIMARY KEY,
-          automation_id text NOT NULL,
-          run_id text NOT NULL,
-          step_id text NOT NULL,
-          action_id text,
-          artifact_type text NOT NULL,
-          data jsonb NOT NULL,
-          context_key text,
-          closed_at timestamp,
-          created_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".automation_wait_locks (
-          id text PRIMARY KEY,
-          run_id text NOT NULL,
-          action_path text NOT NULL,
-          kind text NOT NULL DEFAULT 'trigger',
-          event_id text NOT NULL,
-          context_key text,
-          filter_template text,
-          wait_config jsonb,
-          timeout_at timestamp,
-          created_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".automation_run_state (
-          run_id text PRIMARY KEY,
-          scope_snapshot jsonb NOT NULL,
-          last_action_path text,
-          last_heartbeat_at timestamp NOT NULL DEFAULT now(),
-          updated_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
 
       const { deps: dispatchDeps } = makeDispatchDeps();
+      const actionRegistry = createActionRegistry();
+      // Only used by the runAs bind-authority check, which the run handlers
+      // never invoke; the same minimal stub the unit test uses.
+      const authClient = mockClient(AuthApi, {
+        enrichApplicationPrincipal: async () => null,
+      });
       router = createAutomationRouter({
         db,
         automationStore: unusedStore,
+        writes: createAutomationWrites({
+          automationStore: unusedStore,
+          registries: permissiveRegistries({ actionRegistry }),
+          authClient,
+          emitHook: async () => {},
+        }),
         triggerRegistry: createTriggerRegistry(),
-        actionRegistry: createActionRegistry(),
+        actionRegistry,
         artifactTypeRegistry: createArtifactTypeRegistry(),
         templateRegistry: createAutomationTemplateRegistry(),
+        connectionDirectory: {
+          providerNames: async () => new Map(),
+          hasConnection: async () => false,
+        },
         dispatchDeps,
         signalService: createMockSignalService(),
         logger: dispatchDeps.logger,
-        // Only used by the runAs bind-authority check, which the run handlers
-        // never invoke; the same minimal stub the unit test uses.
-        rpcClient: {
-          forPlugin: () => ({
-            enrichApplicationPrincipal: async () => undefined,
-          }),
-        } as unknown as RpcClient,
+        authClient,
       });
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
       await pool.query(
-        `TRUNCATE "${SCHEMA}".automation_runs,
-                 "${SCHEMA}".automation_run_steps,
-                 "${SCHEMA}".automation_artifacts,
-                 "${SCHEMA}".automation_wait_locks,
-                 "${SCHEMA}".automation_run_state`,
+        `TRUNCATE automation_runs,
+                 automation_run_steps,
+                 automation_artifacts,
+                 automation_wait_locks,
+                 automation_run_state CASCADE`,
       );
     });
 
@@ -317,6 +264,108 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
           { context },
         ),
       ).rejects.toThrow(/not found/i);
+    });
+
+    // ─── The systems a run is about (LATE-5) ─────────────────────────────
+
+    async function startRun({
+      contextKey,
+      systems,
+    }: {
+      contextKey: string | null;
+      systems: string[];
+    }): Promise<string> {
+      return createRunStore(testDb.db).createRun({
+        automationId: AUTOMATION_A,
+        triggerId: "incident.created",
+        triggerEventId: "incident.incident.created",
+        triggerPayload: { systemIds: systems },
+        contextKey,
+        subject: { systems },
+      });
+    }
+    const runsOf = async (systemId: string) => {
+      const { automations } = await call(
+        router.listRunsForSystem,
+        { systemId, limit: 50 },
+        { context },
+      );
+      return automations.flatMap((group) => group.runs.map((run) => run.id));
+    };
+
+    it("lists a run started by an incident for every system of the incident", async () => {
+      const runId = await startRun({ contextKey: "incident-1", systems: ["orders", "checkout"] });
+      expect(await runsOf("orders")).toEqual([runId]);
+      expect(await runsOf("checkout")).toEqual([runId]);
+      expect(await runsOf("billing")).toEqual([]);
+    });
+
+    it("still lists a run whose context key is the system", async () => {
+      const runId = await startRun({ contextKey: "orders", systems: [] });
+      expect(await runsOf("orders")).toEqual([runId]);
+    });
+
+    it("keeps a run listed for its first system after a step moved it on", async () => {
+      const runId = await startRun({ contextKey: null, systems: ["orders"] });
+      const store = createRunStore(testDb.db);
+      await store.updateRunSubject(runId, { systems: ["checkout"] });
+      await store.updateRunSubject(runId, { systems: [] });
+      expect(await runsOf("orders")).toEqual([runId]);
+      expect(await runsOf("checkout")).toEqual([runId]);
+    });
+
+    // ─── Runs that went on after a failed step (LATE-4) ──────────────────
+
+    async function insertStep(step: {
+      runId: string;
+      path: string;
+      kind?: string;
+      status: string;
+      error?: string;
+    }): Promise<void> {
+      await pool.query(
+        `INSERT INTO automation_run_steps (id, run_id, action_path, action_kind, provider_action_id, status, error_message)
+         VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6)`,
+        [
+          step.runId,
+          step.path,
+          step.kind ?? "action",
+          step.kind ? null : "jira.create_issue",
+          step.status,
+          step.error ?? null,
+        ],
+      );
+    }
+
+    it("never lists a run with a failed step as succeeded", async () => {
+      await insertRun({ id: "clean", automationId: AUTOMATION_A });
+      await insertStep({ runId: "clean", path: "actions[0]", status: "success" });
+      await insertRun({ id: "partly", automationId: AUTOMATION_A });
+      await insertStep({ runId: "partly", path: "actions[0]", kind: "choose", status: "failed", error: "HTTP 401" });
+      await insertStep({ runId: "partly", path: "actions[0].choose[0].sequence[0]", status: "failed", error: "HTTP 401" });
+      await insertRun({ id: "gated", automationId: AUTOMATION_A });
+      await insertStep({ runId: "gated", path: "actions[0]", kind: "sequence", status: "failed", error: "nothing to do" });
+      await insertStep({ runId: "gated", path: "actions[0].sequence[0]", kind: "condition", status: "failed", error: "condition gate failed" });
+
+      const list = async (status?: "success" | "finished_with_errors" | "failed") =>
+        call(router.listRuns, { automationId: AUTOMATION_A, status, limit: 50, offset: 0 }, { context });
+      const ids = async (status: "success" | "finished_with_errors" | "failed") =>
+        (await list(status)).items.map((run) => run.id).toSorted();
+
+      expect(await ids("success")).toEqual(["clean", "gated"]);
+      expect(await ids("finished_with_errors")).toEqual(["partly"]);
+      expect(await ids("failed")).toEqual([]);
+      expect((await list("finished_with_errors")).total).toBe(1);
+
+      const partly = (await list()).items.find((run) => run.id === "partly");
+      expect(partly?.failedSteps).toBe(1);
+      expect(partly?.problem).toContain("The other app did not accept the sign-in.");
+      const { run } = await call(
+        router.getRun,
+        { id: "partly", automationId: AUTOMATION_A },
+        { context },
+      );
+      expect(run.failedSteps).toBe(1);
     });
   },
 );

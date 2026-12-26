@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema, requiredMessage } from "@checkstack/common";
 import { linkUrlSchema } from "@checkstack/catalog-common";
 
 /**
@@ -12,8 +13,19 @@ export const MaintenanceStatusEnum = z.enum([
 ]);
 export type MaintenanceStatus = z.infer<typeof MaintenanceStatusEnum>;
 
+/** People-facing labels of the maintenance statuses (forms, AI JSON Schema). */
+export const MAINTENANCE_STATUS_LABELS: Record<
+  MaintenanceStatus,
+  { label: string; description?: string }
+> = {
+  scheduled: { label: "Scheduled" },
+  in_progress: { label: "In progress", description: "Starts the window now." },
+  completed: { label: "Completed", description: "Ends the window early." },
+  cancelled: { label: "Canceled", description: "Calls the window off." },
+};
+
 /**
- * Audience for a maintenance update or hotlink.
+ * Audience for a maintenance update or link.
  *
  * - `public`: visible to everyone, including anonymous visitors and the public
  *   status page.
@@ -85,8 +97,8 @@ export type MaintenanceUpdateEditSnapshot = z.infer<
  * Maintenance update schema - status updates posted to a maintenance
  */
 export const MaintenanceUpdateSchema = z.object({
-  id: z.string(),
-  maintenanceId: z.string(),
+  id: ResourceIdSchema,
+  maintenanceId: ResourceIdSchema,
   message: z.string(),
   statusChange: MaintenanceStatusEnum.optional(),
   /** Audience for this update; see {@link MaintenanceVisibilityEnum}. */
@@ -106,21 +118,21 @@ export const MaintenanceUpdateSchema = z.object({
 export type MaintenanceUpdate = z.infer<typeof MaintenanceUpdateSchema>;
 
 /**
- * Free-form hotlink attached to a maintenance (e.g. change ticket, runbook).
+ * Free-form link attached to a maintenance (e.g. change ticket, runbook).
  */
 export const MaintenanceLinkSchema = z.object({
   id: z.string(),
   maintenanceId: z.string(),
   label: z.string().nullable(),
   url: z.string(),
-  /** Audience for this hotlink; see {@link MaintenanceVisibilityEnum}. */
+  /** Audience for this link; see {@link MaintenanceVisibilityEnum}. */
   visibility: MaintenanceVisibilityEnum,
   createdAt: z.date(),
 });
 export type MaintenanceLink = z.infer<typeof MaintenanceLinkSchema>;
 
 export const AddMaintenanceLinkInputSchema = z.object({
-  maintenanceId: z.string(),
+  maintenanceId: ResourceIdSchema,
   label: z.string().max(120).optional(),
   url: linkUrlSchema,
   // Optional at the boundary; the service defaults an omitted value to "public".
@@ -131,13 +143,13 @@ export type AddMaintenanceLinkInput = z.infer<
 >;
 
 /**
- * Edit an existing hotlink in place. Scoped by `maintenanceId` in the handler
+ * Edit an existing link in place. Scoped by `maintenanceId` in the handler
  * (anti-spoof, mirrors removeLink). Only the provided fields change; omitting a
  * field leaves it unchanged.
  */
 export const UpdateMaintenanceLinkInputSchema = z.object({
-  id: z.string(),
-  maintenanceId: z.string(),
+  id: ResourceIdSchema,
+  maintenanceId: ResourceIdSchema,
   label: z.string().max(120).optional(),
   url: linkUrlSchema.optional(),
   visibility: MaintenanceVisibilityEnum.optional(),
@@ -147,7 +159,7 @@ export type UpdateMaintenanceLinkInput = z.infer<
 >;
 
 /**
- * Full maintenance detail with systems, updates, and hotlinks
+ * Full maintenance detail with systems, updates, and links
  */
 export const MaintenanceDetailSchema = MaintenanceWithSystemsSchema.extend({
   updates: z.array(MaintenanceUpdateSchema),
@@ -158,15 +170,18 @@ export type MaintenanceDetail = z.infer<typeof MaintenanceDetailSchema>;
 // Input schemas for mutations
 export const CreateMaintenanceInputSchema = z
   .object({
-    title: z.string().min(1, "Title is required"),
-    description: z.string().optional(),
+    title: z.string().min(1, requiredMessage({ field: "title" })).max(200),
+    description: z.string().max(10_000).optional(),
     suppressNotifications: z.boolean().optional().default(false),
     startAt: z.date(),
     endAt: z.date(),
-    systemIds: z.array(z.string()).min(1, "At least one system is required"),
+    systemIds: z
+      .array(ResourceIdSchema)
+      .min(1, requiredMessage({ field: "at least one system", verb: "choose" }))
+      .max(200),
     /** Optional owning-team id. Consumed by autoAuthMiddleware (create-mode team
      * ownership); ignored by the backend handler and never written to the DB row. */
-    teamId: z.string().optional(),
+    teamId: ResourceIdSchema.optional(),
   })
   .refine((data) => data.endAt > data.startAt, {
     message: "End date must be after start date",
@@ -177,24 +192,30 @@ export type CreateMaintenanceInput = z.infer<
 >;
 
 export const UpdateMaintenanceInputSchema = z.object({
-  id: z.string(),
-  title: z.string().min(1).optional(),
-  description: z.string().nullable().optional(),
+  id: ResourceIdSchema,
+  title: z.string().min(1).max(200).optional(),
+  description: z.string().max(10_000).nullable().optional(),
   suppressNotifications: z.boolean().optional(),
   startAt: z.date().optional(),
   endAt: z.date().optional(),
-  systemIds: z.array(z.string()).min(1).optional(),
+  systemIds: z.array(ResourceIdSchema).min(1).max(200).optional(),
 });
 export type UpdateMaintenanceInput = z.infer<
   typeof UpdateMaintenanceInputSchema
 >;
 
 export const AddMaintenanceUpdateInputSchema = z.object({
-  maintenanceId: z.string(),
-  message: z.string().min(1, "Message is required"),
+  maintenanceId: ResourceIdSchema,
+  message: z.string().min(1, requiredMessage({ field: "message" })).max(10_000),
   statusChange: MaintenanceStatusEnum.optional(),
   // Optional at the boundary; the service defaults an omitted value to "public".
   visibility: MaintenanceVisibilityEnum.optional(),
+  occurredAt: z.coerce
+    .date()
+    .optional()
+    .describe(
+      "When it happened, for an update recorded later. The timeline shows this time. Followers are not notified and no automation starts when it is more than an hour ago.",
+    ),
 });
 export type AddMaintenanceUpdateInput = z.infer<
   typeof AddMaintenanceUpdateInputSchema
@@ -209,9 +230,9 @@ export type AddMaintenanceUpdateInput = z.infer<
  * "edited" and offer a history disclosure.
  */
 export const EditMaintenanceUpdateInputSchema = z.object({
-  id: z.string(),
-  maintenanceId: z.string(),
-  message: z.string().min(1, "Message is required").optional(),
+  id: ResourceIdSchema,
+  maintenanceId: ResourceIdSchema,
+  message: z.string().min(1, requiredMessage({ field: "message" })).max(10_000).optional(),
   statusChange: MaintenanceStatusEnum.optional(),
   visibility: MaintenanceVisibilityEnum.optional(),
   /**
@@ -227,12 +248,9 @@ export type EditMaintenanceUpdateInput = z.infer<
 
 /** Delete a published update. Scoped by `maintenanceId` in the handler. */
 export const DeleteMaintenanceUpdateInputSchema = z.object({
-  id: z.string(),
-  maintenanceId: z.string(),
+  id: ResourceIdSchema,
+  maintenanceId: ResourceIdSchema,
 });
-export type DeleteMaintenanceUpdateInput = z.infer<
-  typeof DeleteMaintenanceUpdateInputSchema
->;
 
 /**
  * Per-id outcome of a bulk maintenance action (mass delete / mass complete).
@@ -243,7 +261,7 @@ export type DeleteMaintenanceUpdateInput = z.infer<
  * - `deleted` / `completed`: the action succeeded for this maintenance.
  * - `notFound`: no maintenance with this id exists (or it vanished mid-batch).
  * - `forbidden`: the caller cannot MANAGE this maintenance (filtered out by the
- *   `bulkManage` instance-access mode before the handler ran).
+ *   `bulk` instance-access mode before the handler ran).
  * - `error`: the per-id operation threw; the batch continued past it.
  */
 export const BulkMaintenanceActionStatusEnum = z.enum([
@@ -253,9 +271,6 @@ export const BulkMaintenanceActionStatusEnum = z.enum([
   "forbidden",
   "error",
 ]);
-export type BulkMaintenanceActionStatus = z.infer<
-  typeof BulkMaintenanceActionStatusEnum
->;
 
 export const BulkMaintenanceActionResultSchema = z.object({
   id: z.string(),
@@ -267,17 +282,11 @@ export type BulkMaintenanceActionResult = z.infer<
 
 /** Input for a bulk maintenance action: a non-empty set of maintenance ids. */
 export const BulkMaintenanceIdsInputSchema = z.object({
-  ids: z.array(z.string()).min(1, "At least one maintenance is required"),
+  ids: z.array(ResourceIdSchema).min(1, requiredMessage({ field: "at least one maintenance", verb: "choose" })).max(200),
 });
-export type BulkMaintenanceIdsInput = z.infer<
-  typeof BulkMaintenanceIdsInputSchema
->;
 
 /** Input for bulk close: maintenance ids plus an optional shared message. */
 export const BulkCloseMaintenancesInputSchema = z.object({
-  ids: z.array(z.string()).min(1, "At least one maintenance is required"),
-  message: z.string().optional(),
+  ids: z.array(ResourceIdSchema).min(1, requiredMessage({ field: "at least one maintenance", verb: "choose" })).max(200),
+  message: z.string().max(10_000).optional(),
 });
-export type BulkCloseMaintenancesInput = z.infer<
-  typeof BulkCloseMaintenancesInputSchema
->;

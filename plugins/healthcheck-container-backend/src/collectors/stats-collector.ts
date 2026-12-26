@@ -1,6 +1,6 @@
+import { z } from "zod";
+import { defineCollectorResult, Versioned } from "@checkstack/common";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -8,13 +8,15 @@ import {
   VersionedAggregated,
   aggregatedAverage,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import type { ContainerTransportClient } from "@checkstack/healthcheck-container-common";
-import { pluginMetadata } from "../plugin-metadata";
+import {
+  containerTransportPlugin,
+  type ContainerTransportClient,
+} from "@checkstack/healthcheck-container-common";
 
 // ============================================================================
 // CONFIG
@@ -49,7 +51,7 @@ const statsResultSchema = healthResultSchema({
   }).optional(),
   memoryUsageBytes: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Memory Usage",
+    "x-chart-label": "Memory usage",
     "x-chart-unit": "bytes",
     // Redundant with memoryPercent for alerting; chartable, anomaly off.
     "x-anomaly-enabled": false,
@@ -57,7 +59,7 @@ const statsResultSchema = healthResultSchema({
   }).optional(),
   memoryLimitBytes: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Memory Limit",
+    "x-chart-label": "Memory limit",
     "x-chart-unit": "bytes",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
@@ -78,7 +80,7 @@ const statsAggregatedFields = {
   }),
   avgMemoryPercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Memory",
+    "x-chart-label": "Avg memory",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -95,25 +97,41 @@ export type ContainerStatsAggregatedResult = InferAggregatedResult<
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const statsResultContract = defineCollectorResult({
+  schema: statsResultSchema,
+  assertable: {
+    cpuPercent: { label: "CPU", symptom: "is using too much CPU", kind: "percent", unit: "%" },
+    memoryPercent: { label: "Memory", symptom: "is using too much memory", kind: "percent", unit: "%" },
+    memoryUsageBytes: { label: "Memory usage", symptom: "is using too much memory", kind: "bytes", unit: "bytes" },
+    memoryLimitBytes: { label: "Memory limit", symptom: "has an unexpected memory limit", kind: "bytes", unit: "bytes" },
+  },
+  defaults: [
+    { field: "memoryPercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 export class ContainerStatsCollector
   implements
     CollectorStrategy<
       ContainerTransportClient,
       ContainerStatsConfig,
       ContainerStatsResult,
-      ContainerStatsAggregatedResult
+      typeof statsAggregatedFields
     >
 {
   id = "container-stats";
-  displayName = "Container Stats";
+  label = "Container stats";
+  instanceNoun = { singular: "container", plural: "containers" };
   description = "CPU and memory usage of the container";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [containerTransportPlugin];
 
   allowMultiple = false;
 
   config = new Versioned({ version: 1, schema: statsConfigSchema });
   result = new Versioned({ version: 1, schema: statsResultSchema });
+  resultContract = statsResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: statsAggregatedFields,
@@ -142,18 +160,15 @@ export class ContainerStatsCollector
   }
 
   mergeResult(
-    existing: ContainerStatsAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<ContainerStatsResult>,
+    { existing, run }: { existing: ContainerStatsAggregatedResult | undefined; run: HealthCheckRunForAggregation<ContainerStatsResult> },
   ): ContainerStatsAggregatedResult {
     const metadata = run.metadata;
     return {
       avgCpuPercent: mergeAverage(
-        existing?.avgCpuPercent,
-        metadata?.cpuPercent,
+        { existing: existing?.avgCpuPercent, value: metadata?.cpuPercent },
       ),
       avgMemoryPercent: mergeAverage(
-        existing?.avgMemoryPercent,
-        metadata?.memoryPercent,
+        { existing: existing?.avgMemoryPercent, value: metadata?.memoryPercent },
       ),
     };
   }

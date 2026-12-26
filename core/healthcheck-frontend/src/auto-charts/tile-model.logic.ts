@@ -5,14 +5,22 @@
  * the legacy per-type Recharts renderers live here, pinned by tests.
  */
 
-import { format } from "date-fns";
+import {
+  formatChartTimeSpan,
+  formatMetricUnitValue,
+  formatShare,
+  NO_VALUE,
+} from "@checkstack/ui";
 import type {
   CategoryCell,
   DistributionSlice,
   RibbonCell,
   SeriesPoint,
+  Tone,
 } from "@checkstack/ui";
-import { computeDelta, deltaSentiment } from "@checkstack/ui";
+import { computeDelta, deltaTone } from "@checkstack/ui";
+import type { HeartbeatBucket } from "@checkstack/ui";
+import type { StatusKind, StatusOrNeutral } from "@checkstack/common";
 import type { AnomalyBaselineDto } from "@checkstack/anomaly-common";
 import { readAssertionStats } from "@checkstack/healthcheck-common";
 import type { ChartField } from "./schema-parser";
@@ -50,12 +58,15 @@ const chartTypeToKind: Record<ChartField["chartType"], TileKind> = {
 };
 
 /** Value tone for the tile's number (mirrors the status triad). */
-export type TileTone = "ok" | "warn" | "down" | "unknown" | "default";
+export type TileTone = Extract<
+  Tone,
+  "success" | "warning" | "danger" | "muted" | "neutral"
+>;
 
 export interface TileDelta {
   direction: "up" | "down" | "flat";
   text: string;
-  sentiment: "good" | "bad" | "neutral";
+  tone: Extract<Tone, "success" | "danger" | "neutral">;
 }
 
 /** A ready-to-render tile for one annotated metric field. */
@@ -102,10 +113,11 @@ export interface TileBucket {
 }
 
 function timeLabel(bucket: TileBucket): string {
-  return `${format(new Date(bucket.bucketStart), "MMM d, HH:mm")} - ${format(
-    new Date(bucket.bucketEnd),
-    "HH:mm",
-  )}`;
+  // In the user's display time zone, with the zone named.
+  return formatChartTimeSpan({
+    from: new Date(bucket.bucketStart).getTime(),
+    to: new Date(bucket.bucketEnd).getTime(),
+  });
 }
 
 function bucketValues({
@@ -154,7 +166,11 @@ function valueCounts(values: ReadonlyArray<unknown>): Record<string, number> {
   return counts;
 }
 
-/** Format a numeric metric value: whole numbers plain, fractions 1 decimal. */
+/**
+ * Format a numeric metric value for its `x-chart-unit`: time and byte units
+ * scale into a readable magnitude (125000ms -> 2.1min), decimals follow the
+ * magnitude, and large counts compact (12.5K). See `formatMetricUnitValue`.
+ */
 export function formatMetricValue({
   value,
   unit = "",
@@ -162,8 +178,7 @@ export function formatMetricValue({
   value: number;
   unit?: string;
 }): string {
-  const text = Number.isInteger(value) ? String(value) : value.toFixed(1);
-  return `${text}${unit}`;
+  return formatMetricUnitValue({ value, unit });
 }
 
 function numberTile({
@@ -192,7 +207,7 @@ function numberTile({
       delta = {
         direction: change.direction,
         text: `${sign}${formatMetricValue({ value: change.absolute, unit: field.unit ?? "" })}`,
-        sentiment: deltaSentiment({
+        tone: deltaTone({
           direction: change.direction,
           goodDirection: field.goodDirection,
         }),
@@ -203,12 +218,42 @@ function numberTile({
   return {
     latestText:
       lead === undefined
-        ? "—"
+        ? NO_VALUE
         : formatMetricValue({ value: lead, unit: field.unit ?? "" }),
     sparkValues: points.map((p) => p.y),
     series: points,
     delta,
   };
+}
+
+const TILE_TONE_KIND: Record<TileTone, StatusOrNeutral> = {
+  success: "up",
+  warning: "degraded",
+  danger: "down",
+  muted: "nodata",
+  neutral: "neutral",
+};
+
+/** Map a tile tone onto the Porcelain status model. */
+export function tileToneToKind(tone: TileTone): StatusOrNeutral {
+  return TILE_TONE_KIND[tone];
+}
+
+const RIBBON_KIND: Record<RibbonCell["status"], StatusKind> = {
+  ok: "up",
+  warn: "degraded",
+  down: "down",
+  unknown: "nodata",
+};
+
+/** Boolean-history cells as heartbeat buckets (status as tick height). */
+export function ribbonCellsToBuckets(
+  cells: ReadonlyArray<RibbonCell>,
+): HeartbeatBucket[] {
+  return cells.map((cell) => ({
+    status: RIBBON_KIND[cell.status],
+    label: cell.label,
+  }));
 }
 
 /** Gauge tone: thresholds honoring the metric's good direction. */
@@ -220,13 +265,13 @@ export function gaugeTone({
   goodDirection?: "up" | "down";
 }): TileTone {
   if (goodDirection === "down") {
-    if (value <= 10) return "ok";
-    if (value <= 30) return "warn";
-    return "down";
+    if (value <= 10) return "success";
+    if (value <= 30) return "warning";
+    return "danger";
   }
-  if (value >= 90) return "ok";
-  if (value >= 70) return "warn";
-  return "down";
+  if (value >= 90) return "success";
+  if (value >= 70) return "warning";
+  return "danger";
 }
 
 /**
@@ -295,8 +340,8 @@ export function buildTileModels({
       unit,
       kind,
       priority: field.priority,
-      latestText: "—",
-      tone: "default",
+      latestText: NO_VALUE,
+      tone: "neutral",
       expandable: false,
     };
 
@@ -407,7 +452,7 @@ export function buildTileModels({
         }
         base.latestText =
           slices.length > 1 && total > 0
-            ? `${top.label} · ${Math.round((top.value / total) * 100)}%`
+            ? `${top.label} · ${formatShare({ fraction: top.value / total })}`
             : top.label;
         base.slices = slices;
         base.expandable = true;
@@ -427,14 +472,17 @@ export function buildTileModels({
         if (cells.length === 0) break;
         const latest = cells.at(-1)?.status === "ok";
         const trueCount = cells.filter((c) => c.status === "ok").length;
-        const rate = Math.round((trueCount / cells.length) * 100);
         const mixed = trueCount > 0 && trueCount < cells.length;
+        // The share of the CURRENT answer: "Yes · 98% of the time".
+        const latestShare = formatShare({
+          fraction: (latest ? trueCount : cells.length - trueCount) / cells.length,
+        });
         base.latestText = mixed
-          ? `${latest ? "Yes" : "No"} · ${rate}% yes`
+          ? `${latest ? "Yes" : "No"} · ${latestShare} of the time`
           : latest
             ? "Yes"
             : "No";
-        base.tone = latest ? "ok" : "down";
+        base.tone = latest ? "success" : "danger";
         base.boolCells = cells;
         // The field's own prose labels when annotated, else the tile's
         // Yes/No value language.
@@ -460,10 +508,10 @@ export function buildTileModels({
           });
         }
         if (cells.length === 0) break;
-        const latest = cells.at(-1)?.category ?? "—";
+        const latest = cells.at(-1)?.category ?? NO_VALUE;
         const allSame = cells.every((c) => c.category === latest);
-        base.latestText = latest || "—";
-        base.tone = allSame ? "default" : "warn";
+        base.latestText = latest || NO_VALUE;
+        base.tone = allSame ? "neutral" : "warning";
         base.categoryCells = cells;
         base.dominantChip = formatDominantChip({ baseline });
         base.expandable = true;
@@ -475,7 +523,7 @@ export function buildTileModels({
         const hasValue =
           latest !== undefined && latest !== null && latest !== "";
         base.latestText = hasValue ? String(latest) : "No errors";
-        base.tone = hasValue ? "down" : "default";
+        base.tone = hasValue ? "danger" : "neutral";
         break;
       }
     }
@@ -502,9 +550,9 @@ export interface AssertionTileModel {
   key: string;
   /** Canonical assertion identity key. */
   assertionKey: string;
-  /** e.g. `statusCode equals 200`. */
+  /** e.g. `statusCode is 200`. */
   label: string;
-  /** Window pass rate, e.g. `99.4%` — or `—` before any data. */
+  /** Window pass rate, e.g. `99.4%` — or `-` before any data. */
   latestText: string;
   tone: TileTone;
   /** Per-bucket pass rate for the collapsed sparkline. */
@@ -524,7 +572,7 @@ export interface AssertionTileModel {
 export interface StackedBucketCounts {
   start: number;
   end: number;
-  counts: { ok: number; down: number };
+  counts: { success: number; danger: number };
 }
 
 /**
@@ -581,7 +629,7 @@ export function buildAssertionTileModels({
       if (counts === undefined) {
         // Pre-feature or no-data bucket: an honest gap, not a zero.
         sparkValues.push(null);
-        stacked.push({ start, end, counts: { ok: 0, down: 0 } });
+        stacked.push({ start, end, counts: { success: 0, danger: 0 } });
         continue;
       }
       const total = counts.passCount + counts.failCount;
@@ -591,7 +639,7 @@ export function buildAssertionTileModels({
       stacked.push({
         start,
         end,
-        counts: { ok: counts.passCount, down: counts.failCount },
+        counts: { success: counts.passCount, danger: counts.failCount },
       });
       totalPass += counts.passCount;
       totalFail += counts.failCount;
@@ -600,12 +648,12 @@ export function buildAssertionTileModels({
 
     const total = totalPass + totalFail;
     const passRate = total === 0 ? null : (totalPass / total) * 100;
-    let tone: TileTone = "default";
+    let tone: TileTone = "neutral";
     if (passRate !== null) {
       if (totalFail === 0) {
-        tone = "ok";
+        tone = "success";
       } else {
-        tone = latestFailing === true ? "down" : "warn";
+        tone = latestFailing === true ? "danger" : "warning";
       }
     }
 
@@ -615,7 +663,7 @@ export function buildAssertionTileModels({
       label: labelForKey({ key: assertionKey }),
       latestText:
         passRate === null
-          ? "—"
+          ? NO_VALUE
           : `${formatMetricValue({ value: Math.round(passRate * 10) / 10 })}% pass`,
       tone,
       sparkValues,

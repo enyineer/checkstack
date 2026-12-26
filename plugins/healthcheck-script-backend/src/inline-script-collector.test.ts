@@ -43,7 +43,7 @@ describe("InlineScriptCollector", () => {
   describe("metadata", () => {
     it("has correct basic metadata", () => {
       expect(collector.id).toBe("inline-script");
-      expect(collector.displayName).toBe("Inline Script");
+      expect(collector.label).toBe("TypeScript script");
       expect(collector.description).toContain("TypeScript");
     });
 
@@ -388,9 +388,7 @@ describe("InlineScriptCollector", () => {
       });
 
       expect(result.result.success).toBe(true);
-      expect(result.result.message).toBe(
-        "production:https://prod.example.com",
-      );
+      expect(result.result.message).toBe("production:https://prod.example.com");
     });
 
     it("leaves `context.environment` undefined when the run has no environment", async () => {
@@ -447,9 +445,18 @@ describe("InlineScriptCollector", () => {
         metadata: { success: false, executionTimeMs: 150, timedOut: false },
       };
 
-      let aggregated = collector.mergeResult(undefined, run1 as never);
-      aggregated = collector.mergeResult(aggregated, run2 as never);
-      aggregated = collector.mergeResult(aggregated, run3 as never);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: run1 as never,
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: run2 as never,
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: run3 as never,
+      });
 
       expect(aggregated.avgExecutionTimeMs.avg).toBe(150);
       expect(aggregated.successRate.rate).toBeCloseTo(67, 0);

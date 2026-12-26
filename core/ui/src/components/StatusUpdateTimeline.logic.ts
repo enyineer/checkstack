@@ -5,7 +5,7 @@
  * public status-page widgets render in - so the status at update `i` is the one
  * set by the nearest status change at index `>= i`, the most recent change at
  * or before that moment. An update that changes nothing therefore keeps showing
- * where the event stood, instead of dropping its rail dot to a neutral grey
+ * where the event stood, instead of dropping its rail dot to a neutral gray
  * that is barely visible against the page.
  *
  * Never look the other way: taking the nearest change at a LOWER index would

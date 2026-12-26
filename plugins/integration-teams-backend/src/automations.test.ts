@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the Teams automation action.
+ * Behavior tests for the Teams automation action.
  *
  * The ConnectionStore is faked; fetch is stubbed in-process so we can
  * drive `teams.post_message.execute` through:
@@ -10,12 +10,10 @@
  * Card before posting — we assert that wrapping here.
  */
 import { describe, it, expect, beforeEach, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
-import {
-  connectionStoreRef,
-  type ConnectionStore,
-} from "@checkstack/integration-backend";
+import { toJsonSchema } from "@checkstack/common";
+import type { Logger } from "@checkstack/common";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 import type { RpcClient, ServiceRef } from "@checkstack/backend-api";
 
 import {
@@ -63,7 +61,7 @@ function setupFetchSequence(responses: StagedResponse[]) {
 }
 
 function makeConnectionStore(): ConnectionStore {
-  return {
+  const store = {
     listConnections: mock(async () => []),
     getConnection: mock(async () => undefined),
     getConnectionWithCredentials: mock(async (id: string) =>
@@ -90,6 +88,15 @@ function makeConnectionStore(): ConnectionStore {
     }),
     deleteConnection: mock(async () => false),
     findConnectionProvider: mock(async () => undefined),
+  };
+  // The actions read through the typed accessor; the stub resolves it from
+  // the same canned connection (the real store parses it via the schema).
+  return {
+    ...store,
+    getConnectionForProvider: mock(
+      async ({ connectionId }: { connectionId: string }) =>
+        store.getConnectionWithCredentials(connectionId),
+    ),
   } as unknown as ConnectionStore;
 }
 
@@ -112,7 +119,7 @@ function makeCtx(store: ConnectionStore) {
       }
       throw new Error(`Unstubbed service requested: ${ref.id}`);
     },
-    rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+    rpcClient: createMockRpcClient(),
   };
 }
 
@@ -120,7 +127,7 @@ const ctxBase = makeCtx(makeConnectionStore());
 
 describe("teamsMessageArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = teamsMessageArtifactType.schema.safeParse({
+    const ok = teamsMessageArtifactType.schema.safeValidate({
       messageId: "msg-1",
       teamId: "team-1",
       channelId: "ch-1",
@@ -129,7 +136,7 @@ describe("teamsMessageArtifactType", () => {
   });
 
   it("rejects when teamId is missing", () => {
-    const bad = teamsMessageArtifactType.schema.safeParse({
+    const bad = teamsMessageArtifactType.schema.safeValidate({
       messageId: "msg-1",
       channelId: "ch-1",
     });
@@ -156,8 +163,8 @@ describe("teams.post_message", () => {
         body: "Something happened",
       } as never,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("msg-42");
     const artifact = result.artifact as {
       messageId: string;
@@ -213,7 +220,7 @@ describe("teams.post_message", () => {
         body: "Just the body",
       } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const graphCall = fetchFixture.calls[1]!;
     const body = JSON.parse(graphCall.init.body as string) as {
       attachments: Array<{ content: string }>;
@@ -238,8 +245,8 @@ describe("teams.post_message", () => {
         body: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/connection not found/i);
   });
 
@@ -259,8 +266,8 @@ describe("teams.post_message", () => {
         body: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Authentication failed/);
     expect(result.error).toMatch(/Token request failed \(401\)/);
   });
@@ -282,9 +289,44 @@ describe("teams.post_message", () => {
         body: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Graph API error \(403\)/);
     expect(result.error).toMatch(/forbidden/);
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("Teams actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [postMessage] = createTeamsActions();
+    const cases = [
+      { schema: postMessage!.config.schema, fields: ["connectionId", "title", "body"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

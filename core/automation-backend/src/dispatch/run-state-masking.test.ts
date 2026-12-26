@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import type { ServiceRef } from "@checkstack/backend-api";
+import { createServiceRef, type ServiceRef } from "@checkstack/backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createRunStore } from "./run-state";
 import { createRunStateStore } from "./run-state-store";
@@ -54,7 +54,9 @@ function capturingDb(captured: Captured) {
           captured.updates.push(v);
           return {
             where() {
-              return Promise.resolve();
+              return Object.assign(Promise.resolve(), {
+                returning: () => Promise.resolve([{ contextKey: null }]),
+              });
             },
           };
         },
@@ -150,8 +152,14 @@ describe("run-state masking choke point", () => {
 
 // ─── L2 cross-pod masking ───────────────────────────────────────────────
 
-const RESOLVER_REF_ID = "secrets.resolver";
-const CONNECTION_REF_ID = "integration.connectionStore";
+const RESOLVER_REF = createServiceRef<unknown>({
+  plugin: { pluginId: "secrets" },
+  id: "resolver",
+});
+const CONNECTION_REF = createServiceRef<unknown>({
+  plugin: { pluginId: "integration" },
+  id: "connectionStore",
+});
 const RUN_ID = "run-suspended";
 const POD_A_CRED = "podA-resolved-cred-XYZ";
 
@@ -181,10 +189,10 @@ function sharedSecretBackend() {
 /** A getService over the shared backend, keyed by the two intercepted refs. */
 function sharedGetService(backend: ReturnType<typeof sharedSecretBackend>) {
   return async <T>(refArg: ServiceRef<T>): Promise<T> => {
-    if (refArg.id === RESOLVER_REF_ID) {
+    if (refArg.id === RESOLVER_REF.id) {
       return backend.resolver as unknown as T;
     }
-    if (refArg.id === CONNECTION_REF_ID) {
+    if (refArg.id === CONNECTION_REF.id) {
       return backend.connectionStore as unknown as T;
     }
     throw new Error(`unexpected ref ${refArg.id}`);
@@ -253,8 +261,8 @@ describe("L2 cross-pod masking — resume on a fresh pod re-seeds the mask set",
       getService: sharedGetService(backend),
       runId: RUN_ID,
       registry: podBRegistry,
-      resolverRefId: RESOLVER_REF_ID,
-      connectionStoreRefId: CONNECTION_REF_ID,
+      resolverRef: RESOLVER_REF,
+      connectionStoreRef: CONNECTION_REF,
     });
 
     // The fix: before walking/persisting, the resuming pod re-seeds its mask
@@ -264,8 +272,8 @@ describe("L2 cross-pod masking — resume on a fresh pod re-seeds the mask set",
       registry: podBRegistry,
       runId: RUN_ID,
       definition: definitionUsingSecrets(),
-      resolverRefId: RESOLVER_REF_ID,
-      connectionStoreRefId: CONNECTION_REF_ID,
+      resolverRef: RESOLVER_REF,
+      connectionStoreRef: CONNECTION_REF,
     });
 
     // Now every choke point on pod B masks pod-A's value.
@@ -336,6 +344,8 @@ describe("L2 cross-pod masking — resume on a fresh pod re-seeds the mask set",
       artifactType: "integration-jira.issue",
       data: { url: "https://x", auth: `Bearer ${POD_A_CRED}` },
       contextKey: "incident-1",
+      key: null,
+      lifecycleEntity: null,
     });
     const persistedArtifact = artCaptured.inserts.at(-1)!.values;
     expect(JSON.stringify(persistedArtifact.data)).not.toContain(POD_A_CRED);
@@ -352,8 +362,8 @@ describe("L2 cross-pod masking — resume on a fresh pod re-seeds the mask set",
       getService: sharedGetService(backend),
       runId: "run-clean",
       registry,
-      resolverRefId: RESOLVER_REF_ID,
-      connectionStoreRefId: CONNECTION_REF_ID,
+      resolverRef: RESOLVER_REF,
+      connectionStoreRef: CONNECTION_REF,
     });
     const definition = AutomationDefinitionSchema.parse({
       name: "No secrets",
@@ -368,8 +378,8 @@ describe("L2 cross-pod masking — resume on a fresh pod re-seeds the mask set",
       registry,
       runId: "run-clean",
       definition,
-      resolverRefId: RESOLVER_REF_ID,
-      connectionStoreRefId: CONNECTION_REF_ID,
+      resolverRef: RESOLVER_REF,
+      connectionStoreRef: CONNECTION_REF,
     });
     // Nothing registered, so an unrelated value is left intact.
     expect(registry.maskText("run-clean", `x=${POD_A_CRED}`)).toBe(

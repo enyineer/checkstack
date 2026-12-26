@@ -3,13 +3,14 @@ import type { RpcClient } from "@checkstack/backend-api";
 import type {
   WidgetResolveContext,
   WidgetTypeDefinition,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 import { registerAnnouncementStatusWidgets } from "./status-page-widget";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 function capture(): WidgetTypeDefinition {
   let captured: WidgetTypeDefinition | undefined;
   registerAnnouncementStatusWidgets({
-    registerWidgetType: (def) => {
+    register: (def) => {
       captured = def;
     },
   });
@@ -24,12 +25,14 @@ function ctxWith(
   announcements: Array<Record<string, unknown>>,
 ): WidgetResolveContext {
   return {
-    rpcClient: {
+    rpcClient: stubRpcClient({
       forPlugin: () => ({
         getActiveAnnouncements: async () => ({ announcements }),
       }),
-    } as unknown as RpcClient,
-    cache: async (_key, loader) => loader(),
+    }),
+    cache: async ({ loader }) => loader(),
+    locale: "en",
+    now: new Date(),
   };
 }
 

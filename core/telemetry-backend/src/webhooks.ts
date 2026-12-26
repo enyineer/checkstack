@@ -12,7 +12,7 @@
  */
 
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   constantTimeHexEqual,
   PreAuthRateLimiter,
@@ -21,11 +21,8 @@ import {
 } from "@checkstack/ingest-utils";
 import type { SourceBinding } from "@checkstack/telemetry-common";
 import { createBoundSink } from "./bound-sink";
-import type {
-  TelemetrySinkRegistry,
-  TelemetrySourceRegistry,
-  WebhookSignatureDescriptor,
-} from "./extension-points";
+import type { TelemetrySinkRegistry, TelemetrySourceRegistry } from "./extension-points";
+import type { WebhookSignatureDescriptor } from "@checkstack/telemetry-backend-api";
 
 /** Path prefix (within the telemetry plugin namespace) the handler mounts at. */
 export const TELEMETRY_WEBHOOK_PATH_PREFIX = "/hooks";
@@ -170,7 +167,8 @@ export function createWebhookHandler(
     // signature path so the handler can still read it.
     let handlerRequest = request;
     const signature = type.webhook.signature;
-    if (signature) {
+    const customVerify = type.webhook.verify;
+    if (signature || customVerify) {
       const key = await resolveWebhookSecret(sourceId);
       // No stored HMAC key means we cannot verify - fail closed (401). This is
       // the break-until-rotate case: a type that gained a signature descriptor
@@ -181,10 +179,12 @@ export function createWebhookHandler(
         if (!missingKeyNotified.has(sourceId)) {
           missingKeyNotified.add(sourceId);
           const message =
-            `webhook signature verification unavailable: no stored HMAC key for ` +
-            `source ${sourceId} (type ${row.sourceTypeId}). Rotate the webhook ` +
-            `secret to enable signature verification.`;
-          logger.warn(`telemetry: ${message}`);
+            "Deliveries are refused: their signature cannot be checked, because " +
+            "this source has no usable webhook secret. Replace the webhook " +
+            "secret, and enter the new one at the sender.";
+          logger.warn(
+            `telemetry: source ${sourceId} (type ${row.sourceTypeId}): ${message}`,
+          );
           await markSignatureUnverifiable({ sourceId, message }).catch(
             (error: unknown) => {
               logger.warn(
@@ -201,7 +201,27 @@ export function createWebhookHandler(
       // by accumulating with a running cap, not by trusting the header.
       const body = await readBodyWithCap({ request, maxBytes: maxBodyBytes });
       if (body === null) return unauthorized(413);
-      if (!verifyWebhookSignature({ signature, request, body, key, now: now() })) {
+      if (customVerify) {
+        // The contributor's own verification (vendor schemes the descriptor
+        // cannot express). A throw is a rejection, never a 500 that would leak
+        // the failure mode to an unauthenticated caller.
+        let accepted = false;
+        try {
+          accepted = await customVerify({
+            request,
+            secret: key,
+            rawBody: body.toString("utf8"),
+          });
+        } catch (error) {
+          logger.warn(
+            `telemetry: webhook verify threw for source ${sourceId}: ${String(error)}`,
+          );
+        }
+        if (!accepted) return unauthorized(401);
+      } else if (
+        signature &&
+        !verifyWebhookSignature({ signature, request, body, key, now: now() })
+      ) {
         return unauthorized(401);
       }
       handlerRequest = new Request(request.url, {

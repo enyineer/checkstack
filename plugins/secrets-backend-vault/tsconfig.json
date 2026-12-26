@@ -1,0 +1,26 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../core/backend-api"
+    },
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/dev-server"
+    },
+    {
+      "path": "../../core/drizzle-helper"
+    },
+    {
+      "path": "../../core/secrets-backend-api"
+    },
+    {
+      "path": "../../core/secrets-common"
+    }
+  ]
+}

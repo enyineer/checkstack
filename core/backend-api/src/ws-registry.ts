@@ -6,8 +6,12 @@
 export interface WsConnection {
   /** Send a string message to the client */
   send(data: string): void;
-  /** Close the connection */
-  close(): void;
+  /**
+   * Close the connection. Pass a close `code` (and `reason`) to tell the client
+   * why: use 1001 ("going away") when the server is shutting down so clients
+   * reconnect to another instance at once.
+   */
+  close(code?: number, reason?: string): void;
 }
 
 /**
@@ -41,15 +45,8 @@ export interface WebSocketRouteHandler {
  * Plugins register handlers with a local path segment, and the core server
  * makes them available under `/api/ws/{pluginId}{path}`.
  *
- * @example
- * ```ts
- * // In satellite-backend init (pluginId "satellite" is auto-prefixed):
- * wsRegistry.register("/", handler);
- * // → Available at /api/ws/satellite
- *
- * wsRegistry.register("/connect", handler);
- * // → Available at /api/ws/satellite/connect
- * ```
+ * For the plugin `satellite`, the path `/` is available at `/api/ws/satellite`
+ * and the path `/connect` at `/api/ws/satellite/connect`.
  */
 export interface WebSocketRouteRegistry {
   /**

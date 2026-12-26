@@ -1,10 +1,16 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
+import {
+  SystemStateBadgesSlot,
+  systemBadgeOrderClass,
+} from "@checkstack/catalog-common";
 import { DependencyApi } from "@checkstack/dependency-common";
 import { StatusBadge } from "@checkstack/ui";
-import { GitBranch } from "lucide-react";
-import { getBadgeLabel, getBadgeTone } from "./dependencyDisplay.logic";
+import { getBadgeLabel, getBadgeStatus } from "./dependencyDisplay.logic";
 import { useDependencyBadgeDataOptional } from "./DependencyBadgeDataProvider";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
@@ -28,9 +34,13 @@ export const DependencyBadge: React.FC<Props> = ({ system }) => {
   const depClient = usePluginClient(DependencyApi);
   const badgeCtx = useDependencyBadgeDataOptional();
 
-  const { data: ownQueryData } = depClient.getWarningsForSystem.useQuery(
-    { systemId: system?.id ?? "" },
-    { enabled: !!system?.id && !badgeCtx },
+  // A warning badge, not a status claim: without a ready warning (none, not
+  // allowed, or a failed read) the badge is simply absent.
+  const ownQueryData = readyData(
+    depClient.getWarningsForSystem.useGatedQuery(
+      { systemId: system?.id ?? "" },
+      { enabled: !!system?.id && !badgeCtx },
+    ),
   );
 
   const data = system?.id
@@ -39,11 +49,13 @@ export const DependencyBadge: React.FC<Props> = ({ system }) => {
 
   if (!data) return;
 
+  const status = getBadgeStatus({ state: data.derivedState });
   return (
     <StatusBadge
-      tone={getBadgeTone({ state: data.derivedState })}
-      icon={GitBranch}
+      status={status}
+      size="sm"
       label={getBadgeLabel({ state: data.derivedState })}
+      className={systemBadgeOrderClass({ status })}
     />
   );
 };

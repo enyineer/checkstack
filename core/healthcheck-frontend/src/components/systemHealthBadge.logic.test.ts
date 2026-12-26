@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { resolveHealthBadge } from "./systemHealthBadge.logic";
+import { resolveHealthBadge, showNoChecksHint } from "./systemHealthBadge.logic";
 
 describe("resolveHealthBadge", () => {
   it("renders no badge for a healthy system", () => {
@@ -16,29 +16,65 @@ describe("resolveHealthBadge", () => {
     expect(resolveHealthBadge({ status: undefined })).toBeNull();
   });
 
-  it("renders a warn 'Degraded' badge for a degraded system", () => {
+  it("renders a degraded 'Degraded' badge for a degraded system", () => {
     expect(resolveHealthBadge({ status: "degraded" })).toEqual({
-      tone: "warn",
+      status: "degraded",
       label: "Degraded",
     });
   });
 
-  it("renders an error 'Unhealthy' badge for an unhealthy system", () => {
+  it("renders a 'Down' badge for an unhealthy system", () => {
     expect(resolveHealthBadge({ status: "unhealthy" })).toEqual({
-      tone: "error",
-      label: "Unhealthy",
+      status: "down",
+      label: "Down",
     });
   });
 
-  it("appends the incident override reason without changing the tone", () => {
+  it("appends the incident override reason without changing the status", () => {
     expect(
       resolveHealthBadge({
         status: "unhealthy",
         overrideReason: "Checkout outage",
       }),
     ).toEqual({
-      tone: "error",
-      label: "Unhealthy - forced by incident: Checkout outage",
+      status: "down",
+      label: "Down - forced by incident: Checkout outage",
+    });
+  });
+
+  describe("with the resolved system status (Systems list)", () => {
+    it("shows Down for a major incident with healthy checks", () => {
+      expect(
+        resolveHealthBadge({ status: "healthy", resolvedStatus: "down" }),
+      ).toEqual({ status: "down", label: "Down" });
+    });
+
+    it("shows nothing for a minor-only system (resolved up) even when it has no checks", () => {
+      expect(
+        resolveHealthBadge({ status: "healthy", resolvedStatus: "up" }),
+      ).toBeNull();
+      expect(
+        resolveHealthBadge({ status: "unknown", resolvedStatus: "nodata" }),
+      ).toBeNull();
+    });
+
+    it("keeps the check detail when the checks report the same problem", () => {
+      expect(
+        resolveHealthBadge({
+          status: "unhealthy",
+          overrideReason: "Checkout outage",
+          resolvedStatus: "down",
+        }),
+      ).toEqual({
+        status: "down",
+        label: "Down - forced by incident: Checkout outage",
+      });
+    });
+
+    it("the resolved status wins over the checks (degraded checks, down verdict)", () => {
+      expect(
+        resolveHealthBadge({ status: "degraded", resolvedStatus: "down" }),
+      ).toEqual({ status: "down", label: "Down" });
     });
   });
 
@@ -48,5 +84,14 @@ describe("resolveHealthBadge", () => {
     expect(
       resolveHealthBadge({ status: "unknown", overrideReason: "stale" }),
     ).toBeNull();
+  });
+});
+
+// Regression (final UX critique L6): a system without checks read "No data".
+describe("showNoChecksHint", () => {
+  it("says so only once the counts are in and the system has no check", () => {
+    expect(showNoChecksHint({ countsLoaded: true, count: 0 })).toBe(true);
+    expect(showNoChecksHint({ countsLoaded: false, count: 0 })).toBe(false);
+    expect(showNoChecksHint({ countsLoaded: true, count: 2 })).toBe(false);
   });
 });

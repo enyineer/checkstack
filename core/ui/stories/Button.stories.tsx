@@ -8,7 +8,7 @@ const meta: Meta<typeof Button> = {
   argTypes: {
     variant: {
       control: "select",
-      options: ["primary", "secondary", "outline", "ghost", "destructive", "link"],
+      options: ["primary", "secondary", "ghost", "destructive", "link"],
     },
     size: {
       control: "select",
@@ -19,7 +19,7 @@ const meta: Meta<typeof Button> = {
   args: {
     children: "Click me",
     variant: "primary",
-    size: "default",
+    size: "md",
   },
 };
 
@@ -30,7 +30,6 @@ export const Primary: Story = {};
 
 export const Secondary: Story = { args: { variant: "secondary" } };
 
-export const Outline: Story = { args: { variant: "outline" } };
 
 export const Ghost: Story = { args: { variant: "ghost" } };
 
@@ -44,7 +43,7 @@ export const AllSizes: Story = {
       <Button {...args} size="sm">
         Small
       </Button>
-      <Button {...args} size="default">
+      <Button {...args} size="md">
         Default
       </Button>
       <Button {...args} size="lg">
@@ -55,3 +54,15 @@ export const AllSizes: Story = {
 };
 
 export const Disabled: Story = { args: { disabled: true } };
+
+/** `size="inline"`: a link-style button INSIDE a sentence; it inherits the font size and wraps with the text. */
+export const InlineInSentence: Story = {
+  render: () => (
+    <p className="max-w-xs text-xs text-muted-foreground">
+      The teams could not be loaded because the request timed out.{" "}
+      <Button variant="link" size="inline">
+        Retry
+      </Button>
+    </p>
+  ),
+};

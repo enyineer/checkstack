@@ -8,7 +8,7 @@
       "path": "../backend-api"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
@@ -17,19 +17,19 @@
       "path": "../drizzle-helper"
     },
     {
-      "path": "../integration-common"
+      "path": "../integration-backend-api"
     },
     {
-      "path": "../queue-api"
+      "path": "../integration-common"
     },
     {
       "path": "../secrets-backend"
     },
     {
-      "path": "../secrets-common"
+      "path": "../secrets-backend-api"
     },
     {
-      "path": "../signal-common"
+      "path": "../secrets-common"
     },
     {
       "path": "../test-utils-backend"

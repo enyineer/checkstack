@@ -1,11 +1,11 @@
 import {
-  HealthCheckStrategy,
-  Versioned,
+  HealthCheckStrategyBase,
   type ConnectedClient,
   type HealthCheckRunForAggregation,
-} from "@checkstack/backend-api";
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
 import { StrategyCategory } from "@checkstack/healthcheck-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, Versioned } from "@checkstack/common";
 import {
   snmpConfigSchema,
   snmpResultSchema,
@@ -19,33 +19,70 @@ import {
 } from "./schemas";
 import {
   defaultSnmpSessionFactory,
+  type RawSnmpVarbindWithOid,
   type SnmpSessionFactory,
 } from "./snmp-session";
 import { normalizeVarbind } from "./snmp-varbind";
-import type {
-  SnmpTransportClient,
-  SnmpRequest,
-  SnmpResult as SnmpTransportResult,
+import {
+  snmpTransportPlugin,
+  type SnmpTransportClient,
+  type SnmpRequest,
+  type SnmpVarbindResult,
+  type SnmpResult as SnmpTransportResult,
 } from "./transport-client";
 
 // ============================================================================
 // STRATEGY
 // ============================================================================
 
-export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
+/** Normalize a raw varbind into the assertable per-OID shape. */
+function toVarbindResult(raw: RawSnmpVarbindWithOid): SnmpVarbindResult {
+  const normalized = normalizeVarbind(raw);
+  return {
+    oid: raw.oid,
+    valueType: normalized.typeName,
+    ...(normalized.numericValue === undefined
+      ? {}
+      : { value: normalized.numericValue }),
+    valueString: normalized.stringValue,
+  };
+}
+
+export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
   SnmpConfig,
   SnmpTransportClient,
   SnmpResult,
   typeof snmpAggregatedFields
 > {
   id = "snmp";
-  displayName = "SNMP Health Check";
-  description = "Query an SNMP agent OID and assert on the returned value";
+  transport = snmpTransportPlugin;
+  label = "SNMP";
+  description = "Read a value from an SNMP agent and check it";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = false;
+  example = "a value to read";
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "snmp",
+      label: "SNMP value",
+      description: "Read an SNMP OID and check the value.",
+      icon: "Router",
+      collectors: [{ collectorId: "healthcheck-snmp.snmp" }],
+    },
+    {
+      id: "snmp-interfaces",
+      label: "Interface traffic and errors",
+      description: "Status, traffic and errors of a device's network interfaces.",
+      icon: "Network",
+      collectors: [{ collectorId: "healthcheck-snmp.snmp-interfaces" }],
+    },
+  ];
 
   private sessionFactory: SnmpSessionFactory;
 
   constructor(sessionFactory: SnmpSessionFactory = defaultSnmpSessionFactory) {
+    super();
     this.sessionFactory = sessionFactory;
   }
 
@@ -61,18 +98,21 @@ export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
 
   aggregatedResult = createSnmpAggregatedResult();
 
-  mergeResult(
-    existing: SnmpAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<SnmpResult>,
-  ): SnmpAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: SnmpAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<SnmpResult>;
+  }): SnmpAggregatedResult {
     return mergeSnmpAggregated(existing, run);
   }
 
-  async createClient(
-    config: unknown,
-  ): Promise<ConnectedClient<SnmpTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
+  protected async connect({
+    config: validatedConfig,
+  }: {
+    config: SnmpConfig;
+  }): Promise<ConnectedClient<SnmpTransportClient>> {
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.host`; reject a render that collapsed to empty here so the
@@ -97,6 +137,26 @@ export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
           Math.max(0, Math.round(performance.now() - start));
 
         try {
+          if (request.operation === "getMany") {
+            const raws = await session.getMany(request.oids);
+            return {
+              valueType: "Multiple",
+              responseTimeMs: elapsed(),
+              varbinds: raws.map((raw) => toVarbindResult(raw)),
+            };
+          }
+          if (request.operation === "walk") {
+            const { varbinds, truncated } = await session.walk({
+              oid: request.oid,
+              maxEntries: request.maxEntries,
+            });
+            return {
+              valueType: "Walk",
+              responseTimeMs: elapsed(),
+              varbinds: varbinds.map((varbind) => toVarbindResult(varbind)),
+              truncated,
+            };
+          }
           const raw = await session.get(request.oid);
           // An exception varbind (noSuchObject / noSuchInstance / endOfMibView)
           // and any returned value are COMPLETED responses: expose them as
@@ -122,7 +182,7 @@ export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
 
     return {
       client,
-      close: () => session.close(),
+      close: async () => session.close(),
     };
   }
 }

@@ -4,8 +4,10 @@ import type {
   WidgetResolveContext,
   WidgetTypeDefinition,
   StatusWidgetTypeExtensionPoint,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 import { registerHealthcheckStatusWidgets } from "./widgets";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
+import type { StatusKind } from "@checkstack/common";
 
 /**
  * Widget-level regression coverage for status-page environment filtering (the
@@ -22,6 +24,9 @@ import { registerHealthcheckStatusWidgets } from "./widgets";
 /** Per-system per-environment CHECKS status, as getBulkSystemHealthMatrix returns. */
 type MatrixEnvStatus = "healthy" | "degraded" | "unhealthy";
 
+/** The window the last uptime read asked for. */
+let lastRunStats: { startDate: Date; endDate: Date } | undefined;
+
 interface MockData {
   /** environmentId -> member system ids (catalog env->systems mapping). */
   envSystems: Record<string, string[]>;
@@ -35,12 +40,32 @@ interface MockData {
   uptimePct?: Record<string, number>;
   /** catalog groupId -> member system ids. */
   groups?: Record<string, string[]>;
+  /**
+   * systemId -> its triage issues (scope + status). When set, the mocked
+   * `triage.getIssues` answers; when absent it is missing (triage not installed).
+   */
+  issues?: Record<
+    string,
+    Array<{
+      environmentId: string | null;
+      status: StatusKind | null;
+      /** An internal problem (a missed SLO). Issues count for visitors by default. */
+      internal?: boolean;
+    }>
+  >;
+  /** systemId -> the systems triage folds under it (affected by it, no group). */
+  downstream?: Record<
+    string,
+    Array<{ systemId: string; status: StatusKind; visitorStatus?: StatusKind; since: null }>
+  >;
+  /** systemIds with an in-progress maintenance (the no-triage fallback). */
+  maintenance?: string[];
 }
 
 function widgetsById(): Map<string, WidgetTypeDefinition> {
   const map = new Map<string, WidgetTypeDefinition>();
   const ext: StatusWidgetTypeExtensionPoint = {
-    registerWidgetType: (def) => map.set(def.id, def),
+    register: (def) => map.set(def.id, def),
   };
   registerHealthcheckStatusWidgets(ext);
   return map;
@@ -68,20 +93,44 @@ function makeCtx(args: {
         createdAt: new Date(),
         updatedAt: new Date(),
       })),
-    getSystems: async () => ({
+    listSystems: async () => ({
       systems: Object.entries(data.systemNames).map(([id, name]) => ({
         id,
         name,
       })),
     }),
-    getGroups: async () =>
+    listGroups: async () =>
       Object.entries(data.groups ?? {}).map(([id, systemIds]) => ({
         id,
         name: id,
         systemIds,
       })),
     // maintenance
-    getBulkMaintenancesForSystems: async () => ({ maintenances: {} }),
+    getBulkMaintenancesForSystems: async () => ({
+      maintenances: Object.fromEntries(
+        (data.maintenance ?? []).map((id) => [id, [{ status: "in_progress" }]]),
+      ),
+    }),
+    // triage (only when the scenario installs it)
+    ...(data.issues
+      ? {
+          getIssues: async ({ systemIds }: { systemIds: string[] }) => ({
+            groups: systemIds.flatMap((systemId) => {
+              const issues = data.issues?.[systemId];
+              return issues
+                ? [{
+                    systemId,
+                    issues: issues.map(({ internal, ...issue }) => ({
+                      ...issue,
+                      ...(internal ? {} : { countsForVisitors: true }),
+                    })),
+                    downstream: data.downstream?.[systemId] ?? [],
+                  }]
+                : [];
+            }),
+          }),
+        }
+      : {}),
     // healthcheck
     getBulkSystemHealthMatrix: async ({ systemIds }: { systemIds: string[] }) => {
       const statuses: Record<
@@ -134,7 +183,21 @@ function makeCtx(args: {
       }
       return { statuses };
     },
-    getRunStats: async ({ systemId }: { systemId: string }) => {
+    getBulkRunStats: async ({ systemIds }: { systemIds: string[] }) => ({
+      stats: Object.fromEntries(
+        systemIds.map((id) => [
+          id,
+          { total: { runCount: 10, uptimePct: data.uptimePct?.[id] ?? 100 } },
+        ]),
+      ),
+    }),
+    getRunStats: async (input: {
+      systemId: string;
+      startDate: Date;
+      endDate: Date;
+    }) => {
+      const { systemId } = input;
+      lastRunStats = input;
       const pct = data.uptimePct?.[systemId] ?? 100;
       return {
         window: { start: "2026-07-01T00:00:00Z", end: "2026-07-02T00:00:00Z" },
@@ -161,14 +224,22 @@ function makeCtx(args: {
     },
   };
   return {
-    rpcClient: { forPlugin: () => api } as unknown as RpcClient,
-    cache: <T,>(key: string, loader: () => Promise<T>): Promise<T> => {
+    rpcClient: stubRpcClient({ forPlugin: () => api }),
+    cache: <T,>({
+      key,
+      loader,
+    }: {
+      key: string;
+      loader: () => Promise<T>;
+    }): Promise<T> => {
       const existing = memo.get(key);
       if (existing) return existing as Promise<T>;
       const created = loader();
       memo.set(key, created);
       return created;
     },
+    locale: "en",
+    now: new Date(),
     publishedEnvironmentIds,
   };
 }
@@ -306,14 +377,14 @@ describe("health widgets — no environment filter (unchanged behavior)", () => 
  * Send-time SCOPING regression: the subscriber fan-out only surfaces a HEALTH
  * notification through a health widget, and only for the systems the widget
  * CURRENTLY shows (its configured systems ∩ the page's published environments).
- * Each health widget must therefore declare `subscriptionCategory: "health"` and
+ * Each health widget must therefore declare `subscriptionCategory: { id: "health" }` and
  * a `resolveScopedSystems` that matches what `resolvePublic` renders.
  */
 describe("health widgets — resolveScopedSystems (send-time scoping)", () => {
   test("every health widget is tagged with the 'health' subscription category", () => {
     const widgets = widgetsById();
     for (const id of ["banner", "systemHealth", "groupStatus", "uptime"]) {
-      expect(widgets.get(id)!.subscriptionCategory).toBe("health");
+      expect(widgets.get(id)!.subscriptionCategory?.id).toBe("health");
     }
   });
 
@@ -383,5 +454,231 @@ describe("health widgets — resolveScopedSystems (send-time scoping)", () => {
       ctx,
     });
     expect([...set].toSorted()).toEqual(["both-sys", "prod-sys", "stage-sys"]);
+  });
+});
+
+/**
+ * Critic regression: the public page said "All systems operational" during an
+ * open major incident, and showed a system Operational while the app showed it
+ * Down. The health widgets now resolve every system by the app's ONE status
+ * rule (triage verdict + measured health), so the public page agrees with
+ * Home and the Systems list.
+ */
+describe("health widgets — the app's one status rule", () => {
+  // Checks are green for every system (the mocked bulk status is healthy).
+  const ISSUE_DATA: MockData = {
+    ...DATA,
+    overrides: {},
+    issues: {
+      // An open major incident (no status override): degraded in the app.
+      "prod-sys": [{ environmentId: null, status: "degraded" }],
+      // A failing check / critical incident: down in the app.
+      "stage-sys": [{ environmentId: null, status: "down" }],
+      // A minor incident: neutral, the system stays up.
+      "both-sys": [{ environmentId: null, status: null }],
+    },
+  };
+
+  test("systemHealth shows the triage verdict, not only the checks", async () => {
+    const widget = widgetsById().get("systemHealth")!;
+    const ctx = makeCtx({ data: ISSUE_DATA });
+    const result = (await widget.resolvePublic({
+      config: {
+        items: [
+          { systemId: "prod-sys" },
+          { systemId: "stage-sys" },
+          { systemId: "both-sys" },
+        ],
+      },
+      ctx,
+    })) as { systems: Array<{ label: string; status: string }> };
+    expect(result.systems).toEqual([
+      { label: "Prod System", status: "degraded" },
+      { label: "Stage System", status: "major_outage" },
+      { label: "Both System", status: "operational" },
+    ]);
+  });
+
+  test("shows a system that is only affected by another one, never as operational", async () => {
+    const widget = widgetsById().get("systemHealth")!;
+    const ctx = makeCtx({
+      data: {
+        ...ISSUE_DATA,
+        issues: { "stage-sys": [{ environmentId: null, status: "down" }] },
+        downstream: {
+          "stage-sys": [
+            { systemId: "prod-sys", status: "down", visitorStatus: "down", since: null },
+          ],
+        },
+      },
+    });
+    const both = (await widget.resolvePublic({
+      config: { items: [{ systemId: "prod-sys" }, { systemId: "stage-sys" }] },
+      ctx,
+    })) as { systems: Array<{ status: string }> };
+    expect(both.systems.map((s) => s.status)).toEqual(["major_outage", "major_outage"]);
+  });
+
+  test("a missed SLO alone does not change what visitors see, a failing check next to it does", async () => {
+    const missedSlo = { environmentId: null, status: "degraded" as const, internal: true };
+    const ctx = makeCtx({
+      data: {
+        ...ISSUE_DATA,
+        issues: {
+          "prod-sys": [missedSlo],
+          "stage-sys": [missedSlo, { environmentId: null, status: "down" }],
+        },
+        // Folded under another system by a kind that does not count for visitors.
+        downstream: { "stage-sys": [{ systemId: "both-sys", status: "degraded", since: null }] },
+      },
+    });
+    const systems = (await widgetsById().get("systemHealth")!.resolvePublic({
+      config: {
+        items: [{ systemId: "prod-sys" }, { systemId: "stage-sys" }, { systemId: "both-sys" }],
+      },
+      ctx,
+    })) as { systems: Array<{ status: string }> };
+    expect(systems.systems.map((s) => s.status)).toEqual([
+      "operational",
+      "major_outage",
+      "operational",
+    ]);
+    const banner = (await widgetsById().get("banner")!.resolvePublic({
+      config: { systemIds: ["prod-sys"] },
+      ctx,
+    })) as { status: string };
+    expect(banner.status).toBe("operational");
+  });
+
+  test("the banner never reads operational during an open major incident", async () => {
+    const widget = widgetsById().get("banner")!;
+    const ctx = makeCtx({ data: ISSUE_DATA });
+    const result = (await widget.resolvePublic({
+      config: { systemIds: ["prod-sys", "both-sys"] },
+      ctx,
+    })) as { status: string; title: string };
+    expect(result.status).toBe("degraded");
+    expect(result.title).not.toBe("All systems operational");
+  });
+
+  test("an issue of an unpublished environment does not darken the page", async () => {
+    const widget = widgetsById().get("systemHealth")!;
+    const ctx = makeCtx({
+      data: {
+        ...ISSUE_DATA,
+        issues: { "both-sys": [{ environmentId: "stage", status: "down" }] },
+      },
+      publishedEnvironmentIds: ["prod"],
+    });
+    const result = (await widget.resolvePublic({
+      config: { items: [{ systemId: "both-sys" }] },
+      ctx,
+    })) as { systems: Array<{ status: string }> };
+    expect(result.systems.map((s) => s.status)).toEqual(["operational"]);
+  });
+
+  test("without triage the page falls back to health plus maintenance", async () => {
+    const widget = widgetsById().get("systemHealth")!;
+    const ctx = makeCtx({
+      data: { ...DATA, overrides: {}, maintenance: ["prod-sys"] },
+    });
+    const result = (await widget.resolvePublic({
+      config: { items: [{ systemId: "prod-sys" }, { systemId: "both-sys" }] },
+      ctx,
+    })) as { systems: Array<{ status: string }> };
+    expect(result.systems.map((s) => s.status)).toEqual([
+      "maintenance",
+      "operational",
+    ]);
+  });
+});
+
+describe("health widgets - what a visitor may read", () => {
+  const GONE = "3f2c9d1e-gone";
+  const data: MockData = {
+    ...DATA,
+    overrides: {},
+    groups: { g1: ["prod-sys", GONE], g2: ["prod-sys", "stage-sys"] },
+    issues: { "stage-sys": [{ environmentId: null, status: "down" }] },
+  };
+  const configs = {
+    banner: { systemIds: ["prod-sys", GONE] },
+    systemHealth: { items: [{ systemId: "prod-sys" }, { systemId: GONE }] },
+    groupStatus: { groupId: "g1" },
+    uptime: { systemId: GONE, days: 30 },
+  };
+
+  for (const [id, config] of Object.entries(configs)) {
+    test(`${id} never shows the id of a system without a name`, async () => {
+      const widget = widgetsById().get(id)!;
+      const shown = await widget.resolvePublic({ config, ctx: makeCtx({ data }) });
+      expect(JSON.stringify(shown)).not.toContain(GONE);
+      // The subscribe form offers it by id, so it must have a name of its own.
+      const offered = await widget.resolveScopedSystemsDetailed!({
+        config,
+        ctx: makeCtx({ data }),
+      });
+      expect(offered.every((system) => system.name !== system.id)).toBe(true);
+    });
+  }
+
+  test("a group is only down when every member is down", async () => {
+    const widget = widgetsById().get("groupStatus")!;
+    const result = (await widget.resolvePublic({
+      config: { groupId: "g2" },
+      ctx: makeCtx({ data }),
+    })) as { status: string };
+    expect(result.status).toBe("partial_outage");
+  });
+
+  test("the uptime next to a system says how many days it covers", async () => {
+    const widget = widgetsById().get("systemHealth")!;
+    const config = { items: [{ systemId: "prod-sys" }], showUptime: true };
+    expect(await widget.resolvePublic({ config, ctx: makeCtx({ data }) })).toEqual({
+      systems: [{ label: "Prod System", status: "operational", uptimePct: 99 }],
+      uptimeDays: 30,
+    });
+  });
+
+  test("the uptime block carries the status of right now next to its history", async () => {
+    // 50 % today is a red bar; the system itself is up again.
+    const widget = widgetsById().get("uptime")!;
+    const result = (await widget.resolvePublic({
+      config: { systemId: "both-sys", days: 30 },
+      ctx: makeCtx({ data: { ...data, uptimePct: { "both-sys": 50 } } }),
+    })) as { currentStatus: string; bars: Array<{ status: string }> };
+    expect(result.bars.at(-1)?.status).toBe("major_outage");
+    expect(result.currentStatus).toBe("operational");
+  });
+});
+
+describe("the days of the uptime block", () => {
+  test("are whole UTC days that end with today", async () => {
+    await widgetsById()
+      .get("uptime")!
+      .resolvePublic({
+        config: { systemId: "prod-sys", days: 7 },
+        ctx: { ...makeCtx({ data: DATA }), now: new Date("2026-12-24T09:39:00Z") },
+      });
+    expect(lastRunStats?.startDate.toISOString()).toBe("2026-12-18T00:00:00.000Z");
+    expect(lastRunStats?.endDate.toISOString()).toBe("2026-12-25T00:00:00.000Z");
+  });
+});
+
+// The renderers ship in healthcheck-frontend's lean public remote. The
+// custom-domain bundle loads no plugin, so a health widget that does not name
+// that remote renders nothing on a published page.
+describe("health widgets - public renderer remote", () => {
+  test("every health widget declares the healthcheck frontend remote", () => {
+    const widgets = [...widgetsById().values()];
+    expect(widgets.map((w) => w.id).toSorted()).toEqual([
+      "banner",
+      "groupStatus",
+      "systemHealth",
+      "uptime",
+    ]);
+    for (const widget of widgets) {
+      expect(widget.rendererRemote).toBe("@checkstack/healthcheck-frontend");
+    }
   });
 });

@@ -1,45 +1,62 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
-import { Puzzle } from "lucide-react";
 import {
+  AppBannerSlot,
+  createFrontendPlugin,
+  extensionScope,
+} from "@checkstack/frontend-api";
+import {
+  PluginManagerApi,
+  pluginManagerContract,
   pluginMetadata,
-  pluginManagerRoutes,
-  pluginManagerAccess,
+  pluginManagerSettingsPage,
 } from "@checkstack/pluginmanager-common";
+import { DataConflictBanner } from "./components/DataConflictBanner";
+
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
+  // The product name of every plugin id, for "owned by" badges everywhere.
+  displayNames: [
     {
-      route: pluginManagerRoutes.routes.installed,
-      load: () =>
-        import("./pages/InstalledPluginsPage").then((m) => ({
-          default: m.InstalledPluginsPage,
-        })),
-      title: "Plugin Manager",
-      accessRule: pluginManagerAccess.view,
-      nav: {
-        group: NavGroups.platform,
-        order: 3,
-        icon: Puzzle,
+      namespace: "plugin",
+      noun: "plugin",
+      resolve: async ({ ids, client }) => {
+        const { titles } = await client(PluginManagerApi).getPluginTitles.call({
+          pluginIds: ids,
+        });
+        return titles;
       },
     },
-    {
-      route: pluginManagerRoutes.routes.install,
-      load: () =>
-        import("./pages/InstallPluginPage").then((m) => ({
-          default: m.InstallPluginPage,
-        })),
-      title: "Install plugin",
-      accessRule: pluginManagerAccess.manage,
-    },
-    {
-      route: pluginManagerRoutes.routes.events,
-      load: () =>
-        import("./pages/PluginEventsPage").then((m) => ({
-          default: m.PluginEventsPage,
-        })),
-      title: "Plugin events",
-      accessRule: pluginManagerAccess.view,
-    },
   ],
+  extensions: [
+    // On every page: until an administrator chose, a renamed plugin may be
+    // running without the data people expect.
+    ext.slot(AppBannerSlot, {
+      id: "data-conflicts",
+      reads: [pluginManagerContract.listDataConflicts],
+      component: DataConflictBanner,
+    }),
+  ],
+  settings: {
+    pages: [
+      {
+        descriptor: pluginManagerSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./pages/InstalledPluginsPage").then((m) => ({
+            default: m.InstalledPluginsPage,
+          })),
+        subRouteLoads: {
+          "/install": () =>
+            import("./pages/InstallPluginPage").then((m) => ({
+              default: m.InstallPluginPage,
+            })),
+          "/events": () =>
+            import("./pages/PluginEventsPage").then((m) => ({
+              default: m.PluginEventsPage,
+            })),
+        },
+      },
+    ],
+  },
 });

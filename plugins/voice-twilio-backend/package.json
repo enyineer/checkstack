@@ -1,0 +1,45 @@
+{
+  "name": "@checkstack/voice-twilio-backend",
+  "version": "0.0.1",
+  "description": "Twilio Programmable Voice provider: places calls through the REST API and serves signed TwiML webhooks",
+  "author": "Checkstack contributors",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "backend",
+    "pluginId": "voice-twilio"
+  },
+  "scripts": {
+    "dev": "checkstack-dev",
+    "pack": "checkstack-scripts plugin-pack",
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "generate": "checkstack-migrate-generate",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/voice-backend-api": "workspace:*",
+    "@checkstack/voice-common": "workspace:*",
+    "drizzle-orm": "^0.45.1",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/dev-server": "workspace:*",
+    "@checkstack/drizzle-helper": "workspace:*",
+    "@checkstack/notification-backend-api": "workspace:*",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/storage-backend": "workspace:*",
+    "@checkstack/storage-backend-api": "workspace:*",
+    "@checkstack/storage-common": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@checkstack/voice-backend": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "drizzle-kit": "^0.31.10",
+    "typescript": "^5.7.2"
+  }
+}

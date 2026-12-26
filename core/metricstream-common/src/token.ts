@@ -23,9 +23,6 @@
 /** Prefix that marks a value as a metricstream source token. */
 export const METRICSTREAM_TOKEN_PREFIX = "ckms_";
 
-/** How many leading characters of the FULL token are kept for display. */
-export const METRICSTREAM_TOKEN_DISPLAY_PREFIX_LENGTH = 8;
-
 /** True if a value has the `ckms_` shape (cheap pre-filter before hashing). */
 export function isMetricstreamToken(value: string): boolean {
   return value.startsWith(METRICSTREAM_TOKEN_PREFIX);

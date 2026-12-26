@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 /**
  * Integration tests for status-page subscriber flows against a REAL Postgres:
  * reconcile-on-deletion, the per-page hourly quota, and the email-verification
@@ -7,10 +8,17 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
 import { z } from "zod";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { Pool } from "pg";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA } from "@checkstack/status-page-common";
 import * as schema from "./schema";
 import { SubscriberService } from "./subscriber-service";
@@ -20,10 +28,11 @@ import type {
   WidgetTypeRegistry,
 } from "./widget-registry";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "status_page_it_subscribers";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 const noopLogger: Logger = {
   debug: () => {},
@@ -47,13 +56,20 @@ const capturingMailer: SubscriberMailer = {
   },
 };
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let db: SafeDatabase<typeof schema>;
 let service: SubscriberService;
 
+const ALL_CATEGORIES = [
+    { id: "incident.incident", label: "Incidents", defaultEnabled: true, ownerPluginId: "incident" },
+    { id: "maintenance.maintenance", label: "Maintenance", defaultEnabled: true, ownerPluginId: "maintenance" },
+    { id: "healthcheck.health", label: "Health", defaultEnabled: false, ownerPluginId: "healthcheck" },
+  ];
+
 const inertRegistry: WidgetTypeRegistry = {
   register: () => {},
+  listSubscriptionCategories: () => ALL_CATEGORIES,
   get: () => undefined,
   list: () => [],
 };
@@ -63,16 +79,17 @@ function scopeRegistry(scope: string[]): WidgetTypeRegistry {
   const widget: RegisteredWidgetType = {
     id: "feed",
     qualifiedId: "test.feed",
-    ownerPluginId: "test",
-    displayName: "Feed",
+    ownerPluginId: "incident",
+    label: "Feed",
     description: "",
     category: "Events",
     // Stands in for an incident event feed: the fan-out per-category gate only
     // surfaces a widget whose subscriptionCategory matches the notification's
     // source category, and the sole notifyForSystems test fans out an incident.
-    subscriptionCategory: "incident",
+    subscriptionCategory: { id: "incident", label: "Incidents" },
     binding: "systems",
-    configSchema: z.unknown(),
+    dtoVersion: 1,
+    config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: z.object({}),
     boundResources: () => [],
     resolvePublic: async () => ({}),
@@ -83,6 +100,7 @@ function scopeRegistry(scope: string[]): WidgetTypeRegistry {
     register: () => {},
     get: (id) => map.get(id),
     list: () => [...map.values()],
+    listSubscriptionCategories: () => ALL_CATEGORIES,
   };
 }
 
@@ -107,7 +125,7 @@ async function insertPage(
   } = {},
 ): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".status_pages
+    `INSERT INTO status_pages
        (id, slug, title, email_subscriptions_enabled, email_subscribers_hourly_quota,
         email_verification_required, published_layout)
      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
@@ -118,7 +136,7 @@ async function insertPage(
       opts.enabled ?? false,
       opts.quota ?? null,
       opts.verificationRequired ?? true,
-      opts.publishedLayout ? JSON.stringify(opts.publishedLayout) : null,
+      JSON.stringify(opts.publishedLayout ?? []),
     ],
   );
 }
@@ -130,7 +148,7 @@ async function insertSubscriber(row: {
   verified?: boolean;
 }): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".status_page_subscribers
+    `INSERT INTO status_page_subscribers
        (id, status_page_id, email, unsubscribe_token, verified)
      VALUES ($1, $2, $3, $4, $5)`,
     [row.id, row.pageId, row.email, `unsub-${row.id}`, row.verified ?? true],
@@ -139,7 +157,7 @@ async function insertSubscriber(row: {
 
 async function seedGlobalVerified(email: string): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".status_page_verified_emails (id, email) VALUES ($1, $2)`,
+    `INSERT INTO status_page_verified_emails (id, email) VALUES ($1, $2)`,
     [`gv-${email}`, email],
   );
 }
@@ -158,7 +176,7 @@ async function getSubscriber(
 > {
   const res = await pool.query(
     `SELECT verified, verification_token, categories, system_ids
-       FROM "${SCHEMA}".status_page_subscribers
+       FROM status_page_subscribers
        WHERE status_page_id = $1 AND email = $2`,
     [pageId, email],
   );
@@ -174,7 +192,7 @@ async function getSubscriber(
 
 async function subscriberCount(pageId: string): Promise<number> {
   const res = await pool.query(
-    `SELECT count(*)::int AS n FROM "${SCHEMA}".status_page_subscribers WHERE status_page_id = $1`,
+    `SELECT count(*)::int AS n FROM status_page_subscribers WHERE status_page_id = $1`,
     [pageId],
   );
   return res.rows[0]?.n ?? 0;
@@ -182,76 +200,32 @@ async function subscriberCount(pageId: string): Promise<number> {
 
 async function globalVerifiedCount(email: string): Promise<number> {
   const res = await pool.query(
-    `SELECT count(*)::int AS n FROM "${SCHEMA}".status_page_verified_emails WHERE email = $1`,
+    `SELECT count(*)::int AS n FROM status_page_verified_emails WHERE email = $1`,
     [email],
   );
   return res.rows[0]?.n ?? 0;
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "status-page subscriber service (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".status_pages (
-           id text PRIMARY KEY,
-           slug text NOT NULL,
-           title text NOT NULL,
-           visibility text NOT NULL DEFAULT 'public',
-           published_layout jsonb,
-           email_subscriptions_enabled boolean NOT NULL DEFAULT false,
-           email_subscribers_hourly_quota integer,
-           email_verification_required boolean NOT NULL DEFAULT true,
-           published_environment_ids text[],
-           created_at timestamp NOT NULL DEFAULT now(),
-           updated_at timestamp NOT NULL DEFAULT now()
-         )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".status_page_subscribers (
-           id text PRIMARY KEY,
-           status_page_id text NOT NULL
-             REFERENCES "${SCHEMA}".status_pages(id) ON DELETE CASCADE,
-           email text NOT NULL,
-           verification_token text,
-           verified boolean NOT NULL DEFAULT false,
-           unsubscribe_token text NOT NULL,
-           categories text[],
-           system_ids text[],
-           created_at timestamp NOT NULL DEFAULT now(),
-           verified_at timestamp
-         )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".status_page_verified_emails (
-           id text PRIMARY KEY,
-           email text NOT NULL UNIQUE,
-           verified_at timestamp NOT NULL DEFAULT now()
-         )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      db = drizzle(pool, { schema }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      db = testDb.db;
       service = makeService(inertRegistry);
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
       sentEmails.length = 0;
       await pool.query(
-        `TRUNCATE "${SCHEMA}".status_page_subscribers,
-                  "${SCHEMA}".status_page_verified_emails,
-                  "${SCHEMA}".status_pages CASCADE`,
+        `TRUNCATE status_page_subscribers,
+                  status_page_verified_emails,
+                  status_pages CASCADE`,
       );
     });
 
@@ -275,26 +249,112 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       await insertSubscriber({ id: "s2", pageId: "p1", email: "b@x.com" });
       expect(await subscriberCount("p1")).toBe(2);
 
-      await pool.query(`DELETE FROM "${SCHEMA}".status_pages WHERE id = $1`, [
+      await pool.query(`DELETE FROM status_pages WHERE id = $1`, [
         "p1",
       ]);
 
       const res = await pool.query(
-        `SELECT count(*)::int AS n FROM "${SCHEMA}".status_page_subscribers`,
+        `SELECT count(*)::int AS n FROM status_page_subscribers`,
       );
       expect(res.rows[0]?.n).toBe(0);
     });
 
+    // ----- a deleted catalog system -----
+
+    async function setSystemIds(id: string, systemIds: string[] | null) {
+      await pool.query(`UPDATE status_page_subscribers SET system_ids = $2 WHERE id = $1`, [id, systemIds]);
+    }
+
+    it("removeSystemReferences drops the id from a multi-system filter and keeps the rest", async () => {
+      await insertPage("p1");
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "a@x.com" });
+      await setSystemIds("s1", ["gone", "kept"]);
+
+      const result = await service.removeSystemReferences({ systemId: "gone" });
+
+      expect(result).toEqual({ narrowed: 1, removed: 0 });
+      expect((await getSubscriber("p1", "a@x.com"))?.systemIds).toEqual(["kept"]);
+    });
+
+    it("removeSystemReferences deletes a subscriber whose filter only named the deleted system (never widens to all systems)", async () => {
+      await insertPage("p1");
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "a@x.com" });
+      await setSystemIds("s1", ["gone"]);
+
+      const result = await service.removeSystemReferences({ systemId: "gone" });
+
+      expect(result).toEqual({ narrowed: 0, removed: 1 });
+      expect(await getSubscriber("p1", "a@x.com")).toBeUndefined();
+    });
+
+    it("removeSystemReferences leaves unfiltered subscribers and other systems' filters alone", async () => {
+      await insertPage("p1");
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "all@x.com" });
+      await insertSubscriber({ id: "s2", pageId: "p1", email: "other@x.com" });
+      await setSystemIds("s2", ["other"]);
+
+      const result = await service.removeSystemReferences({ systemId: "gone" });
+
+      expect(result).toEqual({ narrowed: 0, removed: 0 });
+      expect((await getSubscriber("p1", "all@x.com"))?.systemIds).toBeNull();
+      expect((await getSubscriber("p1", "other@x.com"))?.systemIds).toEqual(["other"]);
+    });
+
     // ----- per-page hourly quota -----
 
-    it("enforces the page's CONFIGURED hourly quota (quota=2 drops the 3rd)", async () => {
+    it("enforces the page's CONFIGURED hourly quota (quota=2 refuses the 3rd)", async () => {
       await insertPage("p1", { enabled: true, quota: 2 });
-      for (const email of ["a@x.com", "b@x.com", "c@x.com"]) {
+      for (const email of ["a@x.com", "b@x.com"]) {
         expect(await service.subscribe({ slug: "slug-p1", email })).toEqual({
           ok: true,
         });
       }
+      // The answer is the same for a new address and a known one, so it never
+      // tells who is subscribed.
+      const refused = { ok: false, reason: "tryLater" } as const;
+      expect(await service.subscribe({ slug: "slug-p1", email: "c@x.com" })).toEqual(refused);
+      expect(await service.subscribe({ slug: "slug-p1", email: "a@x.com" })).toEqual(refused);
       expect(await subscriberCount("p1")).toBe(2);
+    });
+
+    it("takes no address for an unpublished page or one for signed-in people, and does not say so", async () => {
+      await insertPage("p1", { enabled: true });
+      await insertPage("p2", { enabled: true });
+      await pool.query(`UPDATE status_pages SET published_layout = NULL WHERE id = 'p1'`);
+      await pool.query(`UPDATE status_pages SET visibility = 'authenticated' WHERE id = 'p2'`);
+      for (const id of ["p1", "p2"]) {
+        expect(await service.subscribe({ slug: `slug-${id}`, email: "a@x.com" })).toEqual({
+          ok: true,
+        });
+        expect(await subscriberCount(id)).toBe(0);
+      }
+      expect(sentEmails).toHaveLength(0);
+    });
+
+    // ----- links from a mail -----
+
+    it("a confirmation link works again, a replaced or made-up one does not", async () => {
+      await insertPage("p1", { enabled: true });
+      await service.subscribe({ slug: "slug-p1", email: "a@x.com" });
+      const token = (await getSubscriber("p1", "a@x.com"))!.verificationToken!;
+      expect(await service.verify({ token })).toEqual({ ok: true });
+      // A second click (or a mail scanner that was first) is not an error.
+      expect(await service.verify({ token })).toEqual({ ok: true });
+      expect(await service.verify({ token: "made-up" })).toEqual({
+        ok: false,
+        reason: "unknown",
+      });
+      await pool.query(`DELETE FROM status_page_subscribers`);
+      expect(await service.verify({ token })).toEqual({ ok: false, reason: "unknown" });
+    });
+
+    it("a confirmation link of a page that no longer sends mails says so and confirms nothing", async () => {
+      await insertPage("p1", { enabled: true });
+      await service.subscribe({ slug: "slug-p1", email: "a@x.com" });
+      const token = (await getSubscriber("p1", "a@x.com"))!.verificationToken!;
+      await pool.query(`UPDATE status_pages SET email_subscriptions_enabled = false`);
+      expect(await service.verify({ token })).toEqual({ ok: false, reason: "closed" });
+      expect((await getSubscriber("p1", "a@x.com"))?.verified).toBe(false);
     });
 
     it("uses the platform default when the quota is unset (null)", async () => {
@@ -429,7 +489,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
 
       const sub = await getSubscriber("p1", "a@x.com");
       expect(sub?.verified).toBe(true);
-      expect(sub?.categories).toEqual(["incident", "maintenance"]);
+      expect(sub?.categories).toEqual(["incident.incident", "maintenance.maintenance"]);
       expect(sub?.systemIds).toBeNull(); // null = all systems
     });
 
@@ -443,12 +503,12 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       await svc.subscribe({
         slug: "slug-p1",
         email: "a@x.com",
-        categories: ["incident"],
+        categories: ["incident.incident"],
         systemIds: ["sys-A", "sys-HIDDEN"],
       });
 
       const sub = await getSubscriber("p1", "a@x.com");
-      expect(sub?.categories).toEqual(["incident"]);
+      expect(sub?.categories).toEqual(["incident.incident"]);
       expect(sub?.systemIds).toEqual(["sys-A"]); // sys-HIDDEN dropped, no leak
     });
 
@@ -479,19 +539,19 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       await svc.subscribe({
         slug: "slug-p1",
         email: "a@x.com",
-        categories: ["incident"],
+        categories: ["incident.incident"],
         systemIds: ["sys-A"],
       });
       await svc.subscribe({
         slug: "slug-p1",
         email: "a@x.com",
-        categories: ["maintenance", "health"],
+        categories: ["maintenance.maintenance", "healthcheck.health"],
         systemIds: ["sys-B"],
       });
 
       expect(await subscriberCount("p1")).toBe(1);
       const sub = await getSubscriber("p1", "a@x.com");
-      expect(sub?.categories).toEqual(["maintenance", "health"]);
+      expect(sub?.categories).toEqual(["maintenance.maintenance", "healthcheck.health"]);
       expect(sub?.systemIds).toEqual(["sys-B"]);
     });
 
@@ -536,7 +596,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       await svc.subscribe({
         slug: "slug-p1",
         email: "a@x.com",
-        categories: ["incident"],
+        categories: ["incident.incident"],
         systemIds: ["sys-A"],
       });
       // Only systemIds provided this time -> categories preserved as [incident].
@@ -547,7 +607,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       });
 
       const sub = await getSubscriber("p1", "a@x.com");
-      expect(sub?.categories).toEqual(["incident"]);
+      expect(sub?.categories).toEqual(["incident.incident"]);
       expect(sub?.systemIds).toEqual(["sys-B"]);
     });
 
@@ -561,19 +621,19 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       expect(await subscriberCount("pu")).toBe(0);
     });
 
-    it("unsubscribe is a no-op when the page has email subscriptions disabled (row survives, dormant)", async () => {
+    it("unsubscribe works although the page has turned mails off", async () => {
       await insertPage("pd", { enabled: false });
       await insertSubscriber({ id: "u2", pageId: "pd", email: "b@x.com" });
       const res = await service.unsubscribe({ token: "unsub-u2" });
       expect(res).toEqual({ ok: true });
-      expect(await subscriberCount("pd")).toBe(1);
+      expect(await subscriberCount("pd")).toBe(0);
     });
 
-    it("unsubscribe with an unknown token is a constant-time no-op", async () => {
+    it("unsubscribe with an unknown token removes nobody and says so", async () => {
       await insertPage("pu2", { enabled: true });
       await insertSubscriber({ id: "u3", pageId: "pu2", email: "c@x.com" });
       const res = await service.unsubscribe({ token: "does-not-exist" });
-      expect(res).toEqual({ ok: true });
+      expect(res).toEqual({ ok: false, reason: "unknown" });
       expect(await subscriberCount("pu2")).toBe(1);
     });
   },

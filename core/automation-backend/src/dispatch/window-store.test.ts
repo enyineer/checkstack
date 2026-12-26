@@ -21,6 +21,7 @@ function record(opts: {
   automationId?: string;
   triggerId?: string;
   eventId?: string;
+  dispatchKey?: string;
 }): Promise<boolean> {
   return opts.store.recordAndCount({
     automationId: opts.automationId ?? AUTO,
@@ -31,6 +32,7 @@ function record(opts: {
     windowMinutes: opts.windowMinutes ?? 60,
     threshold: opts.threshold ?? 3,
     refire: opts.refire ?? "every",
+    dispatchKey: opts.dispatchKey,
   });
 }
 
@@ -43,6 +45,26 @@ describe("WindowStore.recordAndCount — counting within the window", () => {
     expect(await record({ store, occurredAt: at(base, 10) })).toBe(false); // count 2
     expect(await record({ store, occurredAt: at(base, 20) })).toBe(true); // count 3 ⇒ fire
     expect(await record({ store, occurredAt: at(base, 30) })).toBe(true); // count 4, every ⇒ still fires
+  });
+
+  it("counts an occurrence that is delivered again once, with the same answer", async () => {
+    const { store, events } = createInMemoryWindowStore();
+    const base = Date.now();
+    const once = (n: number, minute = n) =>
+      record({
+        store,
+        occurredAt: at(base, minute),
+        refire: "once",
+        dispatchKey: `event-${n}`,
+      });
+    await once(1);
+    await once(2);
+    expect(await once(3)).toBe(true);
+    expect(await once(4)).toBe(false);
+    // Redelivered later: neither a fifth occurrence nor a different answer.
+    expect(await once(3, 20)).toBe(true);
+    expect(await once(4, 20)).toBe(false);
+    expect(events).toHaveLength(4);
   });
 
   it("`once` fires only on the crossing edge", async () => {

@@ -1,0 +1,53 @@
+{
+  "package": "@checkstack/queue-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "ConsumeOptions": "interface",
+      "CreateQueueArgs": "interface",
+      "EnqueueOptions": "interface",
+      "JobLabel": "interface",
+      "JobState": "type",
+      "JobSummary": "interface",
+      "LabeledJobSummary": "type",
+      "LabeledSkippedJobs": "type",
+      "ListJobsOptions": "interface",
+      "ListJobsResult": "interface",
+      "ListLabeledJobsResult": "interface",
+      "NameSchedules": "type",
+      "PendingJob": "interface",
+      "QUEUE_MAX_PRIORITY": "const",
+      "Queue": "interface",
+      "QueueActiveState": "type",
+      "QueueCapabilities": "type",
+      "QueueConsumer": "interface",
+      "QueueJob": "interface",
+      "QueueManager": "interface",
+      "QueuePlugin": "interface",
+      "QueueStats": "interface",
+      "QueueSubscription": "interface",
+      "ReconcileRecurringJobsResult": "interface",
+      "RecurringJobDetails": "type",
+      "RecurringJobInfo": "type",
+      "RecurringJobSpec": "interface",
+      "RecurringSchedule": "type",
+      "ScheduleRecurringOptions": "type",
+      "SkippedJobs": "interface",
+      "SwitchResult": "interface",
+      "UnrecoverableJobError": "class",
+      "assertConsumeOptions": "function",
+      "assertEnqueueOptions": "function",
+      "assertRecurringOptions": "function",
+      "isUnrecoverableJobError": "function",
+      "nextCronRun": "function",
+      "parseCron": "function",
+      "reconcileRecurringJobs": "function",
+      "retryDelaySeconds": "function"
+    },
+    "./host": {
+      "JobLabels": "class",
+      "humanizeQueueName": "function"
+    }
+  },
+  "patterns": []
+}

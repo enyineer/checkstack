@@ -1,17 +1,20 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
+import { readConditionRecord } from "./condition-reads";
 import { dispatchTrigger, resumeRun } from "./engine";
 import {
   makeDispatchDeps,
   makeFailingAction,
   makeRecordingAction,
   testPlugin,
+  recordedArtifactType,
 } from "./test-fixtures";
 import type { LoadedAutomation } from "./types";
+import { defineAction } from "@checkstack/automation-backend-api";
 
 /**
  * Build a minimal automation around a list of actions for tests.
@@ -124,7 +127,7 @@ describe("dispatch engine — action primitive", () => {
     expect(runs.steps[0]?.status).toBe("failed");
   });
 
-  it("honours continue_on_error", async () => {
+  it("honors continue_on_error", async () => {
     const actionsReg = createActionRegistry();
     actionsReg.register(makeFailingAction(), testPlugin);
     const rec = makeRecordingAction();
@@ -180,18 +183,18 @@ describe("dispatch engine — action primitive", () => {
     // Consumer
     const consumed: Array<Record<string, unknown>> = [];
     actionsReg.register(
-      {
+      defineAction({ category: "Test",
         id: "consumer",
-        displayName: "Consumer",
+        label: "Consumer",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         // Local artifact id; resolved against this plugin's namespace
         // (`test.recorded`) and keyed back by the local id.
-        consumes: ["recorded"],
+        consumes: [recordedArtifactType],
         execute: async (ctx) => {
           consumed.push(ctx.consumedArtifacts);
-          return { success: true };
+          return { ok: true };
         },
-      },
+      }),
       testPlugin,
     );
 
@@ -477,7 +480,7 @@ describe("dispatch engine — repeat primitive", () => {
     expect(rec.calls.map((c) => c.value)).toEqual(["s1", "s2", "s3"]);
   });
 
-  it("while mode honours max_iterations safety", async () => {
+  it("while mode honors max_iterations safety", async () => {
     const actionsReg = createActionRegistry();
     actionsReg.register(makeRecordingAction().definition, testPlugin);
     const { deps } = makeDispatchDeps({ actions: actionsReg });
@@ -573,6 +576,27 @@ describe("dispatch engine — condition guard primitive", () => {
     });
     expect(result.status).toBe("success"); // halt without error_flag
     expect(rec.calls).toHaveLength(0);
+  });
+
+  it("records what a failing guard read, with the evaluation time", async () => {
+    const { deps, runs } = makeDispatchDeps();
+    await dispatchTrigger(deps, {
+      automation: automation([
+        { variables: { ticket: "OPS-1", api_key: "k" } },
+        // api_key is read first (it holds), then ticket fails the gate.
+        { condition: 'variables.api_key == "k" && variables.ticket == "OPS-2"' },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    const guard = runs.steps.find((s) => s.actionKind === "condition");
+    const recorded = readConditionRecord(guard?.resultPayload);
+    expect(recorded?.values).toEqual({
+      variables: { ticket: "OPS-1", api_key: "[redacted]" },
+    });
+    expect(Number.isNaN(Date.parse(recorded?.evaluatedAt ?? ""))).toBe(false);
   });
 });
 
@@ -1226,8 +1250,38 @@ describe("dispatch engine — health.* scope enrichment", () => {
         }
         return { states };
       },
-    } as unknown as ReturnType<typeof makeDispatchDeps>["deps"]["healthCheckClient"];
+    } as unknown as ReturnType<typeof makeDispatchDeps>["deps"]["healthStateProvider"];
   }
+
+  it("keeps the raw guard verdict when tracing would disagree (object identity)", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({
+      actions: actionsReg,
+      healthStateProvider: healthClient("unhealthy", new Date("2026-05-30T11:00:00.000Z")),
+    });
+    // health.system IS health.systems["sys-9"] (one object, two paths). The
+    // raw scope compares it equal; a tracking view would hand out a wrapper
+    // per path and disagree.
+    const result = await dispatchTrigger(deps, {
+      automation: automation([
+        { condition: 'health.system == health.systems["sys-9"]' },
+        { action: "test.record", config: { value: "between" } },
+        { condition: 'health.system != health.systems["sys-9"]' },
+        { action: "test.record", config: { value: "after" } },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: { id: "sys-9" },
+      contextKey: "sys-9",
+    });
+    expect(result.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["between"]);
+    const guards = runs.steps.filter((s) => s.actionKind === "condition");
+    expect(guards.map((g) => g.status)).toEqual(["success", "failed"]);
+    expect(readConditionRecord(guards[1]?.resultPayload)?.traceMismatch).toBe(true);
+  });
 
   it("makes health.system.* readable in an action config template", async () => {
     const actionsReg = createActionRegistry();
@@ -1237,7 +1291,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date("2026-05-30T11:00:00.000Z");
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since),
+      healthStateProvider: healthClient("unhealthy", since),
     });
 
     const result = await dispatchTrigger(deps, {
@@ -1266,7 +1320,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date(Date.now() - 45 * 60_000);
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since),
+      healthStateProvider: healthClient("unhealthy", since),
     });
 
     const result = await dispatchTrigger(deps, {
@@ -1319,7 +1373,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date("2026-05-30T11:00:00.000Z");
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since, 4),
+      healthStateProvider: healthClient("unhealthy", since, 4),
     });
 
     // Flapping rule: a numeric_state condition over the windowed count.
@@ -1353,7 +1407,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date("2026-05-30T11:00:00.000Z");
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since, 1),
+      healthStateProvider: healthClient("unhealthy", since, 1),
     });
 
     // 1 transition is NOT above 2 → the condition guard halts the run.

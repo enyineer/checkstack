@@ -1,12 +1,10 @@
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { SourceBinding } from "@checkstack/telemetry-common";
-import {
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type TelemetrySourceRegistry,
-} from "../extension-points";
+import { createTelemetrySourceRegistry, type TelemetrySourceRegistry } from "../extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 import { invokePullHealthHooks } from "./pull-capability";
 
 interface HookCalls {
@@ -23,10 +21,10 @@ function registryWithHooks(
   registry.register(
     defineTelemetrySourceType({
       id: "edge",
-      displayName: "Edge",
+      label: "Edge",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({ url: z.string() }),
+      config: new Versioned({ version: 1, schema: z.object({ url: z.string().max(500).describe("URL") }) }),
       supportsSatellite: true,
       pull: {
         defaultIntervalSeconds: 60,
@@ -41,7 +39,7 @@ function registryWithHooks(
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   return registry;
 }

@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/gitops-common",
   "version": "0.8.0",
+  "description": "Contract of GitOps: providers, entity kinds, sync results and provenance.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -13,8 +14,9 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
-    "@checkstack/secrets-common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {
@@ -28,6 +30,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

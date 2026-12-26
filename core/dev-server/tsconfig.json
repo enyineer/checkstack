@@ -5,16 +5,286 @@
   ],
   "references": [
     {
+      "path": "../../plugins/auth-credential-backend"
+    },
+    {
+      "path": "../../plugins/cache-memory-backend"
+    },
+    {
+      "path": "../../plugins/healthcheck-http-backend"
+    },
+    {
+      "path": "../../plugins/healthcheck-http-frontend"
+    },
+    {
+      "path": "../../plugins/queue-memory-backend"
+    },
+    {
+      "path": "../../plugins/secrets-backend-local"
+    },
+    {
+      "path": "../../plugins/storage-local-backend"
+    },
+    {
+      "path": "../about-frontend"
+    },
+    {
+      "path": "../ai-backend"
+    },
+    {
+      "path": "../ai-frontend"
+    },
+    {
+      "path": "../announcement-backend"
+    },
+    {
+      "path": "../announcement-frontend"
+    },
+    {
+      "path": "../anomaly-backend"
+    },
+    {
+      "path": "../anomaly-frontend"
+    },
+    {
+      "path": "../api-docs-backend"
+    },
+    {
+      "path": "../api-docs-frontend"
+    },
+    {
+      "path": "../auth-backend"
+    },
+    {
+      "path": "../auth-frontend"
+    },
+    {
+      "path": "../automation-backend"
+    },
+    {
+      "path": "../automation-frontend"
+    },
+    {
       "path": "../backend"
+    },
+    {
+      "path": "../cache-backend"
+    },
+    {
+      "path": "../cache-frontend"
+    },
+    {
+      "path": "../catalog-backend"
+    },
+    {
+      "path": "../catalog-frontend"
+    },
+    {
+      "path": "../command-backend"
+    },
+    {
+      "path": "../command-frontend"
     },
     {
       "path": "../common"
     },
     {
+      "path": "../dashboard-frontend"
+    },
+    {
+      "path": "../dashboards-backend"
+    },
+    {
+      "path": "../dashboards-frontend"
+    },
+    {
+      "path": "../dependency-backend"
+    },
+    {
+      "path": "../dependency-frontend"
+    },
+    {
+      "path": "../embed-backend"
+    },
+    {
+      "path": "../embed-frontend"
+    },
+    {
       "path": "../frontend"
     },
     {
+      "path": "../frontend-api"
+    },
+    {
+      "path": "../gitops-backend"
+    },
+    {
+      "path": "../gitops-frontend"
+    },
+    {
+      "path": "../healthcheck-backend"
+    },
+    {
+      "path": "../healthcheck-frontend"
+    },
+    {
+      "path": "../incident-backend"
+    },
+    {
+      "path": "../incident-frontend"
+    },
+    {
+      "path": "../integration-backend"
+    },
+    {
+      "path": "../integration-frontend"
+    },
+    {
+      "path": "../logstream-backend"
+    },
+    {
+      "path": "../logstream-frontend"
+    },
+    {
+      "path": "../maintenance-backend"
+    },
+    {
+      "path": "../maintenance-frontend"
+    },
+    {
+      "path": "../metricstream-backend"
+    },
+    {
+      "path": "../metricstream-frontend"
+    },
+    {
+      "path": "../navigation-backend"
+    },
+    {
+      "path": "../navigation-frontend"
+    },
+    {
+      "path": "../notification-backend"
+    },
+    {
+      "path": "../notification-frontend"
+    },
+    {
+      "path": "../oncall-backend"
+    },
+    {
+      "path": "../oncall-frontend"
+    },
+    {
+      "path": "../outbound-proxy-backend"
+    },
+    {
+      "path": "../outbound-proxy-frontend"
+    },
+    {
+      "path": "../pluginmanager-frontend"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-frontend"
+    },
+    {
+      "path": "../queue-backend"
+    },
+    {
+      "path": "../queue-frontend"
+    },
+    {
+      "path": "../satellite-backend"
+    },
+    {
+      "path": "../satellite-frontend"
+    },
+    {
+      "path": "../script-packages-backend"
+    },
+    {
+      "path": "../script-packages-frontend"
+    },
+    {
+      "path": "../secrets-backend"
+    },
+    {
+      "path": "../secrets-frontend"
+    },
+    {
+      "path": "../settings-frontend"
+    },
+    {
+      "path": "../slo-backend"
+    },
+    {
+      "path": "../slo-frontend"
+    },
+    {
+      "path": "../status-page-backend"
+    },
+    {
+      "path": "../status-page-frontend"
+    },
+    {
+      "path": "../storage-backend"
+    },
+    {
+      "path": "../storage-frontend"
+    },
+    {
+      "path": "../telemetry-backend"
+    },
+    {
+      "path": "../telemetry-frontend"
+    },
+    {
+      "path": "../theme-backend"
+    },
+    {
+      "path": "../theme-frontend"
+    },
+    {
+      "path": "../tips-backend"
+    },
+    {
+      "path": "../tips-frontend"
+    },
+    {
+      "path": "../tracestream-backend"
+    },
+    {
+      "path": "../tracestream-frontend"
+    },
+    {
+      "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-frontend"
+    },
+    {
       "path": "../ui"
+    },
+    {
+      "path": "../updates-backend"
+    },
+    {
+      "path": "../updates-frontend"
+    },
+    {
+      "path": "../usage-reporting-backend"
+    },
+    {
+      "path": "../usage-reporting-frontend"
+    },
+    {
+      "path": "../voice-backend"
+    },
+    {
+      "path": "../voice-frontend"
     }
   ]
 }

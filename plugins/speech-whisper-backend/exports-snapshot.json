@@ -1,0 +1,28 @@
+{
+  "package": "@checkstack/speech-whisper-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "SPEECH_MODELS": "const",
+      "SpeechModelDefinition": "interface",
+      "WHISPER_BASE_EN": "const",
+      "WHISPER_ENTRY_ID": "const",
+      "WHISPER_MISSING_REASON": "const",
+      "WHISPER_MODEL_ARTIFACTS": "const",
+      "WHISPER_MODEL_MISSING_REASON": "const",
+      "WHISPER_SMALL_EN": "const",
+      "WHISPER_TINY_EN": "const",
+      "WhisperEngineOptions": "interface",
+      "WhisperRuntime": "interface",
+      "bunWhisperRuntime": "const",
+      "createWhisperEngine": "function",
+      "default": "const",
+      "parseWhisperJson": "function",
+      "pluginMetadata": "const",
+      "promptFromHints": "function",
+      "wavForWhisper": "function",
+      "whisperEntry": "const"
+    }
+  },
+  "patterns": []
+}

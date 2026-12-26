@@ -1,20 +1,26 @@
 /**
- * Behaviour tests for the dependency automation triggers + actions.
+ * Behavior tests for the dependency automation triggers + actions.
  */
+import { triggerPayloadSchema } from "@checkstack/automation-backend-api";
 import { describe, expect, it, mock } from "bun:test";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { toJsonSchema } from "@checkstack/common";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   createDependencyActions,
   dependencyArtifactType,
   dependencyCreatedTrigger,
   dependencyDeletedTrigger,
+  dependencyEntityTriggers,
   dependencyImpactPropagatedTrigger,
   dependencyTriggers,
   dependencyUpdatedTrigger,
 } from "./automations";
 import type { DependencyService } from "./services/dependency-service";
+import { createDependencyLifecycle } from "./services/dependency-lifecycle";
+import { withInTransactionFake } from "./services/in-transaction-fake";
 
 const logger = createMockLogger() as Logger;
 
@@ -26,22 +32,18 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 describe("dependency triggers", () => {
-  it("exposes four triggers in a stable order", () => {
-    expect(dependencyTriggers).toHaveLength(4);
+  it("exposes three entity triggers and one hook trigger in a stable order", () => {
+    expect(dependencyEntityTriggers).toEqual([
+      dependencyCreatedTrigger,
+      dependencyUpdatedTrigger,
+      dependencyDeletedTrigger,
+    ]);
+    expect(dependencyTriggers).toHaveLength(1);
     expect(dependencyTriggers[0]).toBe(
-      dependencyCreatedTrigger as (typeof dependencyTriggers)[number],
-    );
-    expect(dependencyTriggers[1]).toBe(
-      dependencyUpdatedTrigger as (typeof dependencyTriggers)[number],
-    );
-    expect(dependencyTriggers[2]).toBe(
-      dependencyDeletedTrigger as (typeof dependencyTriggers)[number],
-    );
-    expect(dependencyTriggers[3]).toBe(
       dependencyImpactPropagatedTrigger as (typeof dependencyTriggers)[number],
     );
   });
@@ -53,9 +55,9 @@ describe("dependency triggers", () => {
       targetSystemId: "sys-b",
       impactType: "critical",
     } as const;
-    expect(dependencyCreatedTrigger.contextKey?.(payload)).toBe("dep-1");
-    expect(dependencyUpdatedTrigger.contextKey?.(payload)).toBe("dep-1");
-    expect(dependencyDeletedTrigger.contextKey?.(payload)).toBe("dep-1");
+    expect(dependencyCreatedTrigger.contextKey?.({ payload: payload })).toBe("dep-1");
+    expect(dependencyUpdatedTrigger.contextKey?.({ payload: payload })).toBe("dep-1");
+    expect(dependencyDeletedTrigger.contextKey?.({ payload: payload })).toBe("dep-1");
   });
 
   it("extracts sourceSystemId as the contextKey on impactPropagated", () => {
@@ -66,20 +68,20 @@ describe("dependency triggers", () => {
       ],
       timestamp: "2026-05-29T12:00:00Z",
     };
-    expect(dependencyImpactPropagatedTrigger.contextKey?.(payload)).toBe(
+    expect(dependencyImpactPropagatedTrigger.contextKey?.({ payload: payload })).toBe(
       "sys-upstream",
     );
   });
 
   it("requires affectedSystems on the impactPropagated payload", () => {
-    const ok = dependencyImpactPropagatedTrigger.payloadSchema.safeParse({
+    const ok = triggerPayloadSchema({ trigger: dependencyImpactPropagatedTrigger }).safeParse({
       sourceSystemId: "sys-1",
       affectedSystems: [],
       timestamp: "2026-05-29T12:00:00Z",
     });
     expect(ok.success).toBe(true);
 
-    const bad = dependencyImpactPropagatedTrigger.payloadSchema.safeParse({
+    const bad = triggerPayloadSchema({ trigger: dependencyImpactPropagatedTrigger }).safeParse({
       sourceSystemId: "sys-1",
       timestamp: "2026-05-29T12:00:00Z",
     });
@@ -87,7 +89,7 @@ describe("dependency triggers", () => {
   });
 
   it("rejects edge-lifecycle payloads missing required fields", () => {
-    const bad = dependencyCreatedTrigger.payloadSchema.safeParse({
+    const bad = triggerPayloadSchema({ trigger: dependencyCreatedTrigger }).safeParse({
       dependencyId: "dep-1",
       sourceSystemId: "sys-a",
     });
@@ -97,7 +99,7 @@ describe("dependency triggers", () => {
 
 describe("dependencyArtifactType", () => {
   it("validates the canonical edge shape", () => {
-    const ok = dependencyArtifactType.schema.safeParse({
+    const ok = dependencyArtifactType.schema.safeValidate({
       dependencyId: "dep-1",
       sourceSystemId: "sys-a",
       targetSystemId: "sys-b",
@@ -107,7 +109,7 @@ describe("dependencyArtifactType", () => {
 
     // The artifact schema now uses the canonical ImpactType enum, so a
     // value outside it is rejected.
-    const bad = dependencyArtifactType.schema.safeParse({
+    const bad = dependencyArtifactType.schema.safeValidate({
       dependencyId: "dep-1",
       sourceSystemId: "sys-a",
       targetSystemId: "sys-b",
@@ -127,7 +129,7 @@ interface FakeDependencyRow {
 }
 
 function makeService(args: {
-  createBehaviour?:
+  createBehavior?:
     | { ok: true; row: FakeDependencyRow }
     | { ok: false; error: string };
   existingForRemove?: FakeDependencyRow;
@@ -138,10 +140,10 @@ function makeService(args: {
   getByIdMock: ReturnType<typeof mock>;
 } {
   const createMock = mock(async (input: unknown) => {
-    if (args.createBehaviour && !args.createBehaviour.ok) {
-      throw new Error(args.createBehaviour.error);
+    if (args.createBehavior && !args.createBehavior.ok) {
+      throw new Error(args.createBehavior.error);
     }
-    if (args.createBehaviour?.ok) return args.createBehaviour.row;
+    if (args.createBehavior?.ok) return args.createBehavior.row;
     const i = input as { sourceSystemId: string; targetSystemId: string; impactType: string };
     return {
       id: "generated",
@@ -154,24 +156,49 @@ function makeService(args: {
   });
   const deleteMock = mock(async (_id: string) => args.deleteResult ?? true);
   const getByIdMock = mock(async (_id: string) => args.existingForRemove);
-  return {
+  return withInTransactionFake({
     createDependency: createMock,
     deleteDependency: deleteMock,
     getDependencyById: getByIdMock,
     createMock,
     deleteMock,
     getByIdMock,
-  } as unknown as DependencyService & {
+  }) as unknown as DependencyService & {
     createMock: ReturnType<typeof mock>;
     deleteMock: ReturnType<typeof mock>;
     getByIdMock: ReturnType<typeof mock>;
   };
 }
 
+/** The actions over the REAL shared write path, backed by the fake service. */
+function actionsOver({
+  service,
+  emitHook,
+  getDependencyEntity = () => undefined,
+}: {
+  service: DependencyService;
+  emitHook: (hook: unknown, payload: unknown) => Promise<void>;
+  getDependencyEntity?: Parameters<
+    typeof createDependencyLifecycle
+  >[0]["getDependencyEntity"];
+}) {
+  return createDependencyActions({
+    service,
+    emitHook: emitHook as never,
+    lifecycle: createDependencyLifecycle({
+      service,
+      signalService: { broadcast: async () => {} },
+      auth: undefined,
+      logger,
+      getDependencyEntity,
+    }),
+  });
+}
+
 describe("dependency.create", () => {
   it("creates an edge, fires dependencyCreated, and emits an artifact", async () => {
     const service = makeService({
-      createBehaviour: {
+      createBehavior: {
         ok: true,
         row: {
           id: "dep-1",
@@ -201,11 +228,7 @@ describe("dependency.create", () => {
           return next;
         },
       }) as never;
-    const [create] = createDependencyActions({
-      service,
-      emitHook: emitHook as never,
-      getDependencyEntity,
-    });
+    const [create] = actionsOver({ service, emitHook, getDependencyEntity });
 
     const result = await create!.execute({
       ...ctxBase,
@@ -218,8 +241,8 @@ describe("dependency.create", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("dep-1");
     expect((result.artifact as { dependencyId: string }).dependencyId).toBe("dep-1");
     // The old `dependencyCreated` hook emission was replaced by driving the
@@ -244,13 +267,13 @@ describe("dependency.create", () => {
 
   it("returns a failure when service.createDependency throws (e.g. cycle detected)", async () => {
     const service = makeService({
-      createBehaviour: {
+      createBehavior: {
         ok: false,
         error: "Cannot create dependency: would form a circular chain: a → b → a",
       },
     });
     const emitHook = mock(async (_hook: unknown, _payload: unknown) => {});
-    const [create] = createDependencyActions({ service, emitHook: emitHook as never });
+    const [create] = actionsOver({ service, emitHook });
 
     const result = await create!.execute({
       ...ctxBase,
@@ -262,8 +285,8 @@ describe("dependency.create", () => {
       } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/circular chain/);
     expect(emitHook).not.toHaveBeenCalled();
   });
@@ -295,11 +318,7 @@ describe("dependency.remove", () => {
           removeCalls.push(input.id);
         },
       }) as never;
-    const [, remove] = createDependencyActions({
-      service,
-      emitHook: emitHook as never,
-      getDependencyEntity,
-    });
+    const [, remove] = actionsOver({ service, emitHook, getDependencyEntity });
 
     const result = await remove!.execute({
       ...ctxBase,
@@ -307,8 +326,8 @@ describe("dependency.remove", () => {
       config: { dependencyId: "dep-1" } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("dep-1");
     // The old `dependencyDeleted` hook emission was replaced by driving the
     // tombstone through the reactive `dependency-edge` entity via
@@ -321,7 +340,7 @@ describe("dependency.remove", () => {
   it("returns failure if the dependency does not exist", async () => {
     const service = makeService({ existingForRemove: undefined });
     const emitHook = mock(async (_hook: unknown, _payload: unknown) => {});
-    const [, remove] = createDependencyActions({ service, emitHook: emitHook as never });
+    const [, remove] = actionsOver({ service, emitHook });
 
     const result = await remove!.execute({
       ...ctxBase,
@@ -329,8 +348,8 @@ describe("dependency.remove", () => {
       config: { dependencyId: "missing" } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/not found/i);
     expect(emitHook).not.toHaveBeenCalled();
   });
@@ -348,7 +367,7 @@ describe("dependency.remove", () => {
       deleteResult: false,
     });
     const emitHook = mock(async (_hook: unknown, _payload: unknown) => {});
-    const [, remove] = createDependencyActions({ service, emitHook: emitHook as never });
+    const [, remove] = actionsOver({ service, emitHook });
 
     const result = await remove!.execute({
       ...ctxBase,
@@ -356,9 +375,196 @@ describe("dependency.remove", () => {
       config: { dependencyId: "dep-1" } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/disappeared mid-delete/);
     expect(emitHook).not.toHaveBeenCalled();
+  });
+});
+
+// ─── dry runs ──────────────────────────────────────────────────────────
+
+function dryRunDeps(args: {
+  knownSystems: string[];
+  upstream?: Array<{ targetSystemId: string }>;
+  cycle?: string[];
+  existing?: FakeDependencyRow;
+}) {
+  const createDependency = mock(async () => ({}));
+  const deleteDependency = mock(async () => true);
+  const service = {
+    createDependency,
+    deleteDependency,
+    getDependencies: mock(async () => args.upstream ?? []),
+    detectCycle: mock(async () => args.cycle),
+    getDependencyById: mock(async () => args.existing),
+  } as unknown as DependencyService;
+  const getSystem = mock(async ({ systemId }: { systemId: string }) =>
+    args.knownSystems.includes(systemId) ? { id: systemId } : undefined,
+  );
+  const rpcClient = stubRpcClient({
+    forPlugin: () => ({ getSystem }),
+  });
+  const actions = actionsOver({ service, emitHook: async () => {} });
+  return { actions, createDependency, deleteDependency, rpcClient };
+}
+
+const createConfig = {
+  sourceSystemId: "sys-a",
+  targetSystemId: "sys-b",
+  impactType: "critical",
+  transitive: false,
+} as never;
+
+describe("dependency.create dry run", () => {
+  it("reports the edge it would add and writes nothing", async () => {
+    const { actions, createDependency, rpcClient } = dryRunDeps({
+      knownSystems: ["sys-a", "sys-b"],
+    });
+    const result = await actions[0]!.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: createConfig,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.dryRun?.summary).toContain("sys-b depends on sys-a");
+    expect(result.dryRun?.payload).toEqual({
+      sourceSystemId: "sys-a",
+      targetSystemId: "sys-b",
+      impactType: "critical",
+      transitive: false,
+      label: undefined,
+      healthCheckRules: [],
+    });
+    expect(createDependency).not.toHaveBeenCalled();
+  });
+
+  it("reports every problem: missing systems", async () => {
+    const { actions, createDependency, rpcClient } = dryRunDeps({
+      knownSystems: [],
+    });
+    const result = await actions[0]!.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: createConfig,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("Source system sys-a");
+    expect(result.error).toContain("Target system sys-b");
+    expect(createDependency).not.toHaveBeenCalled();
+  });
+
+  it("reports a duplicate edge and a cycle", async () => {
+    const duplicate = dryRunDeps({
+      knownSystems: ["sys-a", "sys-b"],
+      upstream: [{ targetSystemId: "sys-b" }],
+    });
+    const dup = await duplicate.actions[0]!.dryRun!({
+      ...ctxBase,
+      rpcClient: duplicate.rpcClient,
+      consumedArtifacts: {},
+      config: createConfig,
+    });
+    expect(dup.error).toContain("already exists");
+
+    const cyclic = dryRunDeps({
+      knownSystems: ["sys-a", "sys-b"],
+      cycle: ["sys-a", "sys-b", "sys-a"],
+    });
+    const cyc = await cyclic.actions[0]!.dryRun!({
+      ...ctxBase,
+      rpcClient: cyclic.rpcClient,
+      consumedArtifacts: {},
+      config: createConfig,
+    });
+    expect(cyc.error).toContain("circular chain");
+  });
+});
+
+describe("dependency.remove dry run", () => {
+  const row: FakeDependencyRow = {
+    id: "dep-1",
+    sourceSystemId: "sys-a",
+    targetSystemId: "sys-b",
+    impactType: "critical",
+    transitive: false,
+    label: null,
+  };
+
+  it("reports the edge it would delete without deleting", async () => {
+    const { actions, deleteDependency, rpcClient } = dryRunDeps({
+      knownSystems: [],
+      existing: row,
+    });
+    const result = await actions[1]!.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: { dependencyId: "dep-1" } as never,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.dryRun?.payload).toEqual({
+      before: {
+        dependencyId: "dep-1",
+        sourceSystemId: "sys-a",
+        targetSystemId: "sys-b",
+        impactType: "critical",
+      },
+      after: null,
+    });
+    expect(deleteDependency).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing dependency", async () => {
+    const { actions, deleteDependency, rpcClient } = dryRunDeps({
+      knownSystems: [],
+    });
+    const result = await actions[1]!.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: { dependencyId: "nope" } as never,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("Dependency not found: nope");
+    expect(deleteDependency).not.toHaveBeenCalled();
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("dependency actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [create, remove] = createDependencyActions({} as never);
+    const cases = [
+      { schema: create!.config.schema, fields: ["sourceSystemId", "targetSystemId", "impactType", "transitive"] },
+      { schema: remove!.config.schema, fields: ["dependencyId"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

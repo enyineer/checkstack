@@ -62,12 +62,15 @@ export async function reconcileRecurringJobs<T>({
 
   await Promise.all([
     ...desired.map((spec) =>
-      queue.scheduleRecurring(spec.data, {
-        jobId: spec.jobId,
-        intervalSeconds: spec.intervalSeconds,
+      queue.scheduleRecurring({
+        data: spec.data,
+        options: {
+          jobId: spec.jobId,
+          intervalSeconds: spec.intervalSeconds,
+        },
       }),
     ),
-    ...toCancel.map((jobId) => queue.cancelRecurring(jobId)),
+    ...toCancel.map((jobId) => queue.cancelRecurring({ jobId })),
   ]);
 
   return { scheduled: desired.map((spec) => spec.jobId), cancelled: toCancel };

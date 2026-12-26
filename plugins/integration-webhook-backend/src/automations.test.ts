@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the webhook automation action.
+ * Behavior tests for the webhook automation action.
  *
  * fetch is stubbed in-process so we can exercise the full
  * `webhookSendAction.execute` flow including the retry/error mapping.
@@ -8,8 +8,10 @@
  * so we don't need to set up a template runtime here.
  */
 import { describe, it, expect, beforeEach } from "bun:test";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { toJsonSchema } from "@checkstack/common";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   createWebhookSendAction,
@@ -90,7 +92,7 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 const baseConfig = {
@@ -103,7 +105,7 @@ const baseConfig = {
 
 describe("webhookDeliveryArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = webhookDeliveryArtifactType.schema.safeParse({
+    const ok = webhookDeliveryArtifactType.schema.safeValidate({
       url: "https://example.com/hook",
       status: 200,
       responseBody: "{}",
@@ -112,7 +114,7 @@ describe("webhookDeliveryArtifactType", () => {
   });
 
   it("rejects when status is missing", () => {
-    const bad = webhookDeliveryArtifactType.schema.safeParse({
+    const bad = webhookDeliveryArtifactType.schema.safeValidate({
       url: "https://example.com/hook",
       responseBody: "{}",
     });
@@ -130,8 +132,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, body: '{"x":1}' },
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const artifact = result.artifact as {
       url: string;
       status: number;
@@ -224,8 +226,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, retryOnStatus: [429, 503] },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.retryAfterMs).toBe(5_000);
     expect(result.error).toMatch(/429/);
   });
@@ -239,8 +241,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, retryOnStatus: [503] },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.retryAfterMs).toBe(30_000);
   });
 
@@ -253,8 +255,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/HTTP 500/);
     expect(result.retryAfterMs).toBeUndefined();
   });
@@ -268,8 +270,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.retryAfterMs).toBe(30_000);
   });
 
@@ -282,8 +284,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.retryAfterMs).toBeUndefined();
   });
 
@@ -296,8 +298,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBeUndefined();
     const artifact = result.artifact as { responseBody: string };
     expect(artifact.responseBody).toBe("ok");
@@ -311,8 +313,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const artifact = result.artifact as { responseBody: string };
     expect(artifact.responseBody.length).toBe(1_000);
   });
@@ -339,8 +341,8 @@ describe("webhook.send SSRF guard", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, url: "http://metadata.evil.test/latest/meta-data" },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/denied egress range/);
     expect(fetchFixture.calls).toHaveLength(0);
   });
@@ -352,7 +354,7 @@ describe("webhook.send SSRF guard", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, url: "http://[::ffff:169.254.169.254]/" },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(fetchFixture.calls).toHaveLength(0);
   });
 
@@ -363,7 +365,7 @@ describe("webhook.send SSRF guard", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, url: "http://internal.corp/hook" },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(fetchFixture.calls).toHaveLength(1);
   });
 
@@ -381,7 +383,7 @@ describe("webhook.send SSRF guard", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     // Only the first (allowed) hop was ever issued.
     expect(fetchFixture.calls.map((c) => c.url)).toEqual([
       "https://example.com/hook",
@@ -402,7 +404,7 @@ describe("webhook.send SSRF guard", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, authType: "bearer", bearerToken: "fixture-token" },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(fetchFixture.calls.map((c) => c.url)).toEqual([
       "https://example.com/hook",
       "https://other.example/hook",
@@ -410,5 +412,84 @@ describe("webhook.send SSRF guard", () => {
     expect(new Headers(fetchFixture.calls[1]!.init.headers).get("authorization")).toBeNull();
     // The 307 replays the method + body.
     expect(fetchFixture.calls[1]!.init.method).toBe("POST");
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("webhook actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: webhookSendAction.config.schema, fields: ["url", "contentType", "authType", "bearerToken", "customHeaders", "body", "timeout", "retryOnStatus"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
+  });
+});
+
+describe("webhook.send delivery health", () => {
+  function recordingAction() {
+    const observed: Array<{ url: string; ok: boolean; status: number | null; secrets: unknown[] }> = [];
+    const action = createWebhookSendAction({
+      lookupFn: publicLookup,
+      fetchImpl: stubbedFetch,
+      deliveryHealth: {
+        observe: async ({ url, outcome, secrets, automationId, runId }) => {
+          expect(automationId).toBe("auto-1");
+          expect(runId).toBe("run-1");
+          observed.push({ url, ok: outcome.ok, status: outcome.status, secrets: [...secrets] });
+        },
+      },
+    });
+    return { action, observed };
+  }
+
+  it("reports every outcome: success, non-2xx, retryable status and network error", async () => {
+    const { action, observed } = recordingAction();
+    fetchFixture = setupFetchSequence([
+      { status: 200, raw: "ok" },
+      { status: 500, raw: "boom" },
+      { status: 503, raw: "later" },
+      { throws: new Error("ECONNREFUSED 127.0.0.1") },
+    ]);
+    const config = {
+      ...baseConfig,
+      authType: "bearer" as const,
+      bearerToken: "tok",
+      retryOnStatus: [503],
+    };
+    for (let i = 0; i < 4; i++) {
+      await action.execute({ ...ctxBase, consumedArtifacts: {}, config });
+    }
+    expect(observed.map(({ ok, status }) => ({ ok, status }))).toEqual([
+      { ok: true, status: 200 },
+      { ok: false, status: 500 },
+      { ok: false, status: 503 },
+      { ok: false, status: null },
+    ]);
+    expect(observed[0]!.secrets).toContain("tok");
+    expect(observed[0]!.url).toBe(baseConfig.url);
   });
 });

@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/oncall-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "OncallApi": "const",
+      "default": "const",
+      "oncallOptionalReads": "const"
+    }
+  },
+  "patterns": []
+}

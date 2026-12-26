@@ -1,4 +1,6 @@
+import type { JsonSchemaNode } from "./preview-details";
 import { z } from "zod";
+import { pluginIconSchema, type PluginIcon, type Text } from "@checkstack/common";
 
 /**
  * Effect classification for an AI tool. REQUIRED on every tool and never
@@ -30,8 +32,19 @@ export type AiTransport = z.infer<typeof AiTransportSchema>;
  */
 export interface AiFieldDiff {
   path: string;
+  /**
+   * What a person calls this field ("Block Intro > Text"). Set it when `path`
+   * contains an id or an internal name; otherwise the label comes from the
+   * input schema, else from the path.
+   */
+  label?: string;
   before: unknown;
   after: unknown;
+  /**
+   * JSON Schema of the value, for a field the tool's input schema leaves open
+   * (a check item's or a widget's own config). `diffConfig` sets it.
+   */
+  schema?: JsonSchemaNode;
 }
 
 /**
@@ -50,6 +63,52 @@ export interface AiProposalPreview<TPayload = unknown> {
    * visible. Omit for a create (the whole payload is new).
    */
   diff?: AiFieldDiff[];
+  /**
+   * Readable rows of what the proposal does ("Target URL: https://...",
+   * "Assigned to: Checkout API"), shown on the confirm / applied card instead
+   * of the raw payload. A tool with a richer understanding of its draft (names
+   * resolved, collectors described) supplies them; otherwise the platform
+   * derives them from the payload and the input schema (`buildPreviewDetails`).
+   */
+  details?: AiPreviewDetail[];
+}
+
+/**
+ * One change of a confirm / applied card in plain words ("Runs every",
+ * "1 minute", "2 minutes"), built from an {@link AiFieldDiff} by
+ * `buildChangeRows`. A missing side means the field was empty before / is
+ * empty after.
+ */
+export interface AiChangeRow {
+  label: string;
+  before?: string;
+  after?: string;
+  /** Long or multi-line text (a script, a body): shown line by line. */
+  multiline?: boolean;
+}
+
+/** One readable row of a proposal preview. */
+export interface AiPreviewDetail {
+  label: string;
+  value: string;
+  /** Long or multi-line text (a script, a body): shown as a block. */
+  multiline?: boolean;
+}
+
+/**
+ * Text the model reads, never a person: English, not translated, so a plain
+ * string and not a `Text`.
+ */
+export type ModelText = string;
+
+/** How a team grant can stand in for a tool's global access rule. */
+export interface AiToolTeamGate {
+  /** Fully qualified id of the rule the gate stands in for. */
+  ruleId: string;
+  /** Qualified resource type team grants are keyed on. */
+  objectType: string;
+  /** Grant level the caller needs on that type. */
+  action: "read" | "operate" | "manage";
 }
 
 /**
@@ -73,9 +132,9 @@ export interface AiTool<
   TRpc = unknown,
 > {
   /** Auto-qualified by plugin id on registration, e.g. "automation.propose". */
-  name: string;
-  /** Model-facing description (becomes the OpenAI / MCP tool description). */
-  description: string;
+  id: string;
+  /** What the tool does and when to call it (the OpenAI / MCP tool description). */
+  description: ModelText;
   /** zod input; serialized to JSON Schema via `toJsonSchema()` for both transports. */
   input: z.ZodType<TInput>;
   /** Optional zod output; documents the tool result shape to the model. */
@@ -89,6 +148,14 @@ export interface AiTool<
    */
   requiredAccessRules: string[];
   /**
+   * Set for a tool whose procedure is team-scopable (its contract declares an
+   * instance mode other than `global`). A caller who lacks the global rule is
+   * still offered the tool when they hold a team grant of `objectType`, the same
+   * verdict the frontend's `useProcedureAccess` reaches. The handler-side check
+   * stays the authority on every call. Absent for global-only tools.
+   */
+  teamGate?: AiToolTeamGate;
+  /**
    * Optional transport restriction. Omitted means the tool is offered over every
    * transport. Applied by the resolver (offering) AND the executor (calling), so
    * a chat-only tool can never be invoked over MCP even by name.
@@ -100,6 +167,22 @@ export interface AiTool<
    * activated for the rest of the conversation / run. Keep the core set small.
    */
   core?: boolean;
+  /**
+   * Opt-in to the phone call assistant. Only a `read` tool that sets this is
+   * ever offered on a call; set from the contract's `ai.callAssistant` for
+   * projected tools, by the author for hand-authored ones.
+   */
+  callAssistant?: boolean;
+  /**
+   * REQUIRED short, sentence-case human name of the tool ("List systems").
+   * Shown in the chat status line, the approval / propose UI and tool pickers.
+   * Never derived from `name`.
+   */
+  label: Text;
+  /** Group the tool is listed under in pickers and approval UI. */
+  category?: Text;
+  /** Icon shown next to the title. */
+  icon?: PluginIcon;
   /**
    * Optional pure, defensive model-facing projection of the tool's output (read
    * tools). The executor still runs the full call as the principal; this only
@@ -157,5 +240,11 @@ export const AiToolDescriptorSchema = z.object({
   transports: z.array(AiTransportSchema).optional(),
   /** Whether the tool is always offered to chat / headless agents. */
   core: z.boolean().optional(),
+  /** Human name of the tool (resolved text). Required. */
+  title: z.string().min(1),
+  /** Group the tool is listed under (resolved text). */
+  category: z.string().optional(),
+  /** Icon name or the plugin's own logo. */
+  icon: pluginIconSchema.optional(),
 });
 export type AiToolDescriptor = z.infer<typeof AiToolDescriptorSchema>;

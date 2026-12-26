@@ -23,7 +23,7 @@
  * omit their section rather than erroring.
  */
 import { readFileSync } from "node:fs";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import {
   parseExposition,
   collectHistogram,
@@ -316,7 +316,7 @@ export function buildFlags(input: {
   for (const q of input.queries) {
     if (q.count >= 20 && q.p95Ms >= 50) {
       flags.push(
-        `"${q.schema}|${q.operation}" p95 is ${q.p95Ms.toFixed(0)}ms over ${q.count} calls - a slow statement, drill down via pg_stat_statements.`,
+        `"${q.schema}|${q.operation}" p95 is ${q.p95Ms.toFixed(0)}ms over ${countLabel({ count: q.count, singular: "call" })} - a slow statement, drill down via pg_stat_statements.`,
       );
     }
   }

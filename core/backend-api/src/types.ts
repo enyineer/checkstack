@@ -1,16 +1,26 @@
-import { ZodSchema } from "zod";
-import { ClientDefinition, InferClient } from "@checkstack/common";
+import {
+  ClientDefinition,
+  InferClient,
+  type ObjectAccessAction,
+  type ReadScope,
+  type TeamAccessAction,
+} from "@checkstack/common";
 
 /**
- * The canonical `Logger` definition now lives in `@checkstack/common` so that
+ * The canonical `Logger` definition lives in `@checkstack/common` so that
  * low-level packages (`@checkstack/cache-api`, `@checkstack/queue-api`) can
  * reference it without depending on `backend-api` and creating a publish-time
- * dependency cycle. Re-exported here for backward compatibility.
+ * dependency cycle. Backend code imports it from here.
  */
-export type { Logger } from "@checkstack/common";
 
+/**
+ * Raw HTTP calls to another plugin's handlers on THIS instance, with this
+ * plugin's service token. There is deliberately no call that takes a URL: the
+ * token grants full access and must never reach another host. For an external
+ * API use `outboundNetworkRef`; for a plugin's RPC procedures use a client
+ * (`clients` of `registerInit`).
+ */
 export interface Fetch {
-  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
   forPlugin(pluginId: string): {
     fetch(path: string, init?: RequestInit): Promise<Response>;
     get(path: string, init?: RequestInit): Promise<Response>;
@@ -20,6 +30,16 @@ export interface Fetch {
     delete(path: string, init?: RequestInit): Promise<Response>;
   };
 }
+
+/**
+ * The token a request signed in with on behalf of a user.
+ *  - `personal-access-token`: a token the user created under their profile.
+ *  - `oauth-token`: an app the user connected (e.g. an MCP client). `scopes` are
+ *    the ones the user granted; `accessRules` is already narrowed to them.
+ */
+export type UserTokenCredential =
+  | { kind: "personal-access-token"; tokenId: string }
+  | { kind: "oauth-token"; scopes: readonly string[] };
 
 /**
  * Real user authenticated via session/token (human users).
@@ -33,7 +53,12 @@ export interface RealUser {
   accessRules?: string[];
   roles?: string[];
   teamIds?: string[];
-  [key: string]: unknown;
+  /**
+   * Set when a token authenticated the request; unset for the user's own
+   * browser session. Refuse what only the person may do (creating another
+   * credential) when it is set.
+   */
+  credential?: UserTokenCredential;
 }
 
 /**
@@ -66,7 +91,6 @@ export type AuthUser = RealUser | ServiceUser | ApplicationUser;
 
 export interface AuthService {
   authenticate(request: Request): Promise<AuthUser | undefined>;
-  getCredentials(): Promise<{ headers: Record<string, string> }>;
   /**
    * Get access rules assigned to the anonymous role.
    * Used by autoAuthMiddleware to check accesss for unauthenticated
@@ -81,7 +105,8 @@ export interface AuthService {
     userType: "user" | "application";
     objectType: string;
     objectId: string;
-    action: "read" | "manage";
+    /** `share` is the owner-only act of granting other teams access. */
+    action: ObjectAccessAction;
     hasGlobalAccess: boolean;
   }): Promise<{ hasAccess: boolean }>;
   /**
@@ -93,9 +118,23 @@ export interface AuthService {
     userType: "user" | "application";
     objectType: string;
     objectIds: string[];
-    action: "read" | "manage";
+    action: TeamAccessAction;
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
+  /**
+   * The caller's READ SCOPE over an object type (see `ReadScope`): either every
+   * object except some, or an explicit id list. Backs the `listFilter`
+   * instance-access mode, which hands it to the owning plugin so its list
+   * query filters in the database before pagination. Omit `userId` for an
+   * anonymous caller. FAILS CLOSED: an auth-service error yields an empty scope.
+   */
+  resolveReadScope(params: {
+    userId?: string;
+    userType?: "user" | "application";
+    objectType: string;
+    action: TeamAccessAction;
+    hasGlobalAccess: boolean;
+  }): Promise<ReadScope>;
   /**
    * Filter object ids of one type to those that are NOT team-private (no
    * privacy marker set via `setObjectPublic`). This is the privacy half of an
@@ -119,10 +158,10 @@ export interface AuthService {
     userId: string;
     userType: "user" | "application";
     objectType: string;
-    action: "read" | "manage";
+    action: TeamAccessAction;
     /**
      * Also count a type-level `creator` (create-capability) grant. Used by the
-     * `typeScoped` instanceAccess gate so a team member who may CREATE the type
+     * `type-scoped` instanceAccess gate so a team member who may CREATE the type
      * is authorized for its authoring utilities before owning any instance.
      */
     includeCreator?: boolean;
@@ -169,26 +208,30 @@ export interface AuthService {
     teamId: string;
     isPrivate?: boolean;
   }): Promise<void>;
+  /**
+   * Remove every team grant (and the privacy marker) of a deleted object. Run
+   * by `autoAuthMiddleware` for procedures that declare `deletes`; best-effort,
+   * never throws into the already-completed delete.
+   */
+  deleteObjectRelations(params: {
+    objectType: string;
+    objectId: string;
+  }): Promise<void>;
 }
 
 /**
- * Authentication strategy for validating user credentials.
- * Returns RealUser for human users or ApplicationUser for API keys.
+ * Turns an incoming request into the caller it authenticates: a session cookie
+ * or token into a `RealUser`, an API key into an `ApplicationUser`, nothing
+ * when the request carries no valid credentials. Published by the auth plugin
+ * for the host (`hostServices.requestAuthenticator`). Not a sign-in method (see
+ * `AuthStrategy` in `@checkstack/auth-backend-api`).
  */
-export interface AuthenticationStrategy {
+export interface RequestAuthenticator {
   validate(request: Request): Promise<RealUser | ApplicationUser | undefined>;
 }
 
 // Runtime-plugin installer types live in ./plugin-source.ts and are
 // re-exported via the package index.
-
-/**
- * Options for declarative route definitions (Deprecated, will be replaced by oRPC procedures).
- */
-export interface RouteOptions {
-  accessRule?: string | string[];
-  schema?: ZodSchema;
-}
 
 /**
  * RPC Client for typed backend-to-backend communication.

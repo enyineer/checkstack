@@ -1,6 +1,6 @@
 ---
 title: MCP server
-description: The stateless Checkstack MCP server over Streamable HTTP, its tools, prompts and resources, the write-tools policy, and how the model is kept from bypassing authorization.
+description: "The stateless Checkstack MCP server over Streamable HTTP: tools, prompts, resources, the write-tools policy and how authorization is enforced."
 ---
 
 Checkstack exposes a Model Context Protocol (MCP) server so external tooling can call the same tools the in-app agent uses, reads and changes alike. The server speaks Streamable HTTP (not the deprecated HTTP+SSE transport) and is mounted at `/api/ai/mcp`. Every tool call is authorized as the narrowed OAuth principal, server-side, so the model can never reach a tool its token does not allow.
@@ -10,24 +10,30 @@ Checkstack exposes a Model Context Protocol (MCP) server so external tooling can
 The endpoint is a stateless JSON-RPC 2.0 handler over HTTP POST. It implements:
 
 - `initialize` requires a valid bearer token like every other method, negotiates the protocol version (a supported `protocolVersion` is echoed back, otherwise the server answers with `2025-06-18`), and returns `instructions` plus the `tools`, `prompts` and `resources` capabilities. No `Mcp-Session-Id` header is sent.
-- `tools/list` returns the tools of the requested [toolset](#toolsets), with cursor pagination (`nextCursor`). Each descriptor carries `name`, a humanized `title`, `description`, `inputSchema` and `annotations`. The input JSON schema is produced from the tool's zod schema (`toInputJsonSchema`, in zod's input mode so defaulted fields are not `required`), never hand-written. No `outputSchema` is advertised: the model never needs it, it was the largest part of the listing, and it would oblige every call to carry `structuredContent` (see below).
+- `tools/list` returns the tools of the requested [toolset](#toolsets), with cursor pagination (`nextCursor`). Each descriptor carries `name`, the plugin-written `title` (required on every tool, never derived from the name), `description`, `inputSchema` and `annotations`. The input JSON schema is produced from the tool's zod schema (`toInputJsonSchema`, in zod's input mode so defaulted fields are not `required`), never hand-written. No `outputSchema` is advertised: the model never needs it, it was the largest part of the listing, and it would oblige every call to carry `structuredContent` (see below).
 - `tools/call` runs any listed tool and returns ONE text content block: the result as compact JSON, wrapped as an untrusted-data block and bounded by the per-result size clamp (a trimmed result carries a `_truncated` hint telling the model to narrow or paginate). No `structuredContent` is sent. Clients such as Claude Code show `structuredContent` to the model instead of the text block, so sending the full output there bypassed both the clamp and the untrusted-data wrapper. Invalid arguments come back as `isError: true` with the zod issues, so the model can correct itself.
 - `prompts/list` and `prompts/get` expose AI skills (see below). `resources/list` and `resources/read` expose the docs pages (see below). `ping` and `notifications/*` are answered too.
 
 ### Instructions
 
-`initialize.instructions` is built per principal from the sections shared with chat and the headless agent (`core/ai-backend/src/prompt-sections.ts`: access scope, untrusted data, finding tools, investigating issues, ids), the RFC 3339 date rule, a note on how changes behave under the current write policy, how to call tools in the compact toolset (compact only), and an index of the domain guides (`aiGuidanceExtensionPoint`) whose tools the principal can call.
+`initialize.instructions` is built per principal from the sections shared with chat and the headless agent (`core/ai-backend/src/prompt-sections.ts`: access scope, untrusted data, finding tools, investigating issues, ids), in their short `compactBody` form, a one-line RFC 3339 date rule, a note on how changes behave under the current write policy, how to call tools in the compact toolset (compact only), and an index of the domain guides (`aiGuidanceExtensionPoint`) whose tools the principal can call.
 
 The guide bodies are not inlined. Clients truncate long instructions (Claude Code cut them off in the middle of the first guide), and every conversation would pay for every guide. The index lists each guide's id and title, and the model reads a guide on demand with `ai_getGuidance`:
 
 ```text
 ## Task guides
-Before you start one of these tasks, read its guide with ai_getGuidance (pass the id as topic). It names the tools to use and the mistakes to avoid.
-- `automation.building`: Building automations
-- `dashboards.building-dashboards`: Building dashboards
+Before one of these tasks, read its guide with ai_getGuidance (the id is the topic): it names the tools and the mistakes to avoid.
+- automation.building: Building automations
+- dashboards.building-dashboards: Building dashboards
 ```
 
+The instructions stay a short index on purpose: some clients cut them off at 4096 characters, so `MCP_INSTRUCTIONS_BUDGET` (3000) keeps headroom, and `instructions.test.ts` asserts it for ten guides on the compact toolset. When you add wording to a generic section, give it a short `compactBody` and keep the full text in `body`. The full text of the shortened sections (finding tools, investigating, ids, plus the date rule) is served as the `platform.working-rules` guide, which the server adds for principals who hold `ai_findTools` or `system_issues`.
+
 `ai_getGuidance` is an MCP-only tool answered by the server itself (`core/ai-backend/src/mcp/meta-tools.ts`). It is listed only when the principal has at least one guide, returns the guide as markdown, and answers an unknown topic with the list of available ids.
+
+## Building integrations
+
+To write code against the REST API, an agent reads `api-docs.getOverview` (authentication, errors, versioning), finds endpoints with `api-docs.searchEndpoints` and reads one with `api-docs.getEndpoint` (schemas, access, curl, fetch and SDK examples). The `api-docs.building-integrations` guidance describes the chain. See [API reference](/checkstack/developer-guide/tooling/api-reference/).
 
 ## Toolsets
 
@@ -38,7 +44,7 @@ A client picks a toolset with the `toolset` query parameter on the endpoint URL.
 | `/api/ai/mcp` (`full`, the default) | Every tool the principal may call |
 | `/api/ai/mcp?toolset=compact` | The core tools (`ai_findTools`, `system_issues`, the main list tools, ...), plus `ai_callTool` and `ai_callWriteTool` |
 
-Use `full` with clients that load tool definitions on demand (Claude Code's tool search): the model then calls every tool natively. Use `compact` with clients that put every listed tool into the model's context up front (Claude on the web and desktop, most IDE clients): the full catalogue is several hundred tools and costs tens of thousands of tokens before the first message, while the compact list is a few thousand.
+Use `full` with clients that load tool definitions on demand (Claude Code's tool search): the model then calls every tool natively. Use `compact` with clients that put every listed tool into the model's context up front (Claude on the web and desktop, most IDE clients): the full catalog is several hundred tools and costs tens of thousands of tokens before the first message, while the compact list is a few thousand.
 
 In the compact toolset the model works the way the in-app chat does: it finds a tool with `ai_findTools`, whose results then also carry each tool's `inputSchema`, and calls it through a gateway:
 
@@ -61,7 +67,7 @@ Every tool carries `annotations` so clients can ask for the right approval:
 
 ```json
 {
-  "title": "Incident resolve",
+  "title": "Resolve incident",
   "readOnlyHint": false,
   "destructiveHint": false,
   "openWorldHint": false
@@ -97,32 +103,35 @@ OAuth discovery documents are served at the origin root and registration under t
 A client obtains an opaque OAuth access token (via the authorization code flow, after consent), then calls the MCP endpoint with `Authorization: Bearer <token>`. On every request:
 
 1. The token is introspected and narrowed to a live principal (the narrow-only model).
-2. `tools/list` is filtered by the resolver and the write policy, so the client only ever sees tools the principal may call.
+2. `tools/list` is filtered by the resolver and the write level, so the client only ever sees tools the principal may call.
 3. `tools/call` re-enters the live router as that principal, forwarding the same bearer token, so the handler re-checks authorization. The resolver gate also refuses an out-of-scope tool before re-entry.
 
 > [!IMPORTANT]
 > Authorization is enforced in the handler, never by the model. The model is treated as an untrusted caller that happens to be good at picking arguments. A `tools/call` for a tool outside the token's scopes is refused server-side, not merely hidden from `tools/list`.
 
-## Tools and the write policy
+## Tools and the write level
 
 Every tool the principal may call over the `mcp` transport is callable, and listed in the full toolset: reads, mutating tools and destructive tools. Tools restricted to other transports (for example `ai.askOperator`, which is chat-only) are never listed and are refused by name. `ai.findTools` is listed too, so a client can search a large catalog.
 
 A mutate or destructive call is applied directly: the MCP client's own tool approval is the consent. It runs through the same propose and apply service chat auto mode uses, with transport `mcp`, so the `ai_tool_calls` audit rows and the live authorization re-check are identical to every other AI change. The call still re-enters the router as the principal, so team scoping applies, and an OAuth token with only `checkstack:read` never sees tools that need a `*.manage` rule.
 
-An admin caps writes with the `writeTools` setting of `ai.mcp-oauth` (default `all`), shared from `@checkstack/auth-common`:
+The write level of a connection is `min(choice, ceiling)`:
 
-| Value | Listed and callable |
+- **The ceiling** is the `writeTools` setting of `ai.mcp-oauth` (default `all`), shared from `@checkstack/auth-common`. It is the most any connection may get.
+- **The choice** is what the user picked for THIS connection on the OAuth consent screen, limited to the levels at or below the ceiling, defaulting to `none` (read-only). It is stored with the grant as one of the write-level scopes (see [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/)) and read from the scopes of the token on every call (`writeToolsLevelFromScopes`), so it survives a token refresh.
+
+| Effective level | Listed and callable |
 | --- | --- |
 | `none` | Read tools only |
 | `non-destructive` | Read and mutate tools; destructive tools are not listed and a call is refused with `403` |
 | `all` | Everything the principal may call |
 
-ai-backend reads the value on every request through the service procedure `getMcpWriteToolsPolicy` (auth-backend), so a change applies on every pod at once. If the value cannot be read, the server fails closed to `none`.
+ai-backend reads the ceiling on every request through the service procedure `getMcpWriteToolsPolicy` (auth-backend), so a change applies on every pod at once. If the ceiling cannot be read, the server fails closed to `none`. A token issued before the per-connection choice existed carries no level scope, reads as `all`, and so keeps its previous, ceiling-capped level.
 
 ```ts
-import { mcpWriteToolsPolicySchema } from "@checkstack/auth-common";
+import { resolveEffectiveWriteTools } from "@checkstack/auth-common";
 
-mcpWriteToolsPolicySchema.parse("non-destructive");
+resolveEffectiveWriteTools({ choice: "all", ceiling: "none" }); // "none"
 ```
 
 ## Prompts and resources
@@ -133,7 +142,7 @@ mcpWriteToolsPolicySchema.parse("non-destructive");
 
 ## Connecting a client
 
-An admin first enables the server in **Settings -> Authentication -> MCP Server**. Point any MCP client that supports OAuth and Streamable HTTP at the endpoint, for example Claude Code:
+An admin first enables the server in **Settings > Organization > AI tools** (`/settings/ai-tools`). Point any MCP client that supports OAuth and Streamable HTTP at the endpoint, for example Claude Code:
 
 ```bash
 claude mcp add --transport http checkstack https://your-checkstack/api/ai/mcp
@@ -174,7 +183,7 @@ Better Auth's `/oauth2/delete-consent` only deletes the consent row: issued acce
 
 ```ts
 // core/auth-common: self-service, always scoped to the caller
-listMySessions: proc({ operationType: "query", userType: "user", access: [] })
+listMySessions: proc({ userType: "user", access: [], ai: { label: "List my sessions", effect: "read", description: "..." } })
 revokeMySession: proc({ ... }).input(z.object({
   kind: z.enum(["browser", "oauth-client"]),
   id: z.string(), // session id or OAuth client_id
@@ -192,8 +201,8 @@ Revoking a browser session also deletes the OAuth tokens bound to it, mirroring 
 
 The server holds no state of its own. A principal's rights are re-derived from the durable OAuth token on every request, the write policy is read from shared config, and the rate-limit counters, token state and audit rows live in shared Postgres. So any pod answers the same way for the same token. A revoked token is a deleted row, so the next introspection on any pod fails.
 
-Browser sessions are the one cached path: Better Auth serves a session from a signed cookie cache for up to 5 minutes without reading the database. Revoking a browser session therefore also writes a `revoked-session:<id>` marker to the shared auth cache (TTL: cookie-cache lifetime plus a minute), and request authentication rejects a session that carries one. Cross-pod correctness of that marker relies on a distributed cache backend (Redis), like every other auth cache entry; on the in-memory backend a cookie-cached session can survive revocation on another pod for at most 5 minutes. The behaviour is pinned by `core/auth-backend/src/account-sessions.it.test.ts`, which simulates two pods against one Postgres and runs Better Auth's real refresh grant.
+Browser sessions are the one cached path: Better Auth serves a session from a signed cookie cache for up to 5 minutes without reading the database. Revoking a browser session therefore also writes a `revoked-session:<id>` marker to the shared auth cache (TTL: cookie-cache lifetime plus a minute), and request authentication rejects a session that carries one. Cross-pod correctness of that marker relies on a distributed cache backend (Redis), like every other auth cache entry; on the in-memory backend a cookie-cached session can survive revocation on another pod for at most 5 minutes. The behavior is pinned by `core/auth-backend/src/account-sessions.it.test.ts`, which simulates two pods against one Postgres and runs Better Auth's real refresh grant.
 
 ## Related
 
-The MCP server resolves its tools through the [tool registry](/checkstack/developer-guide/ai/tool-registry/), authenticates via [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/), applies mutating tools through the [propose and apply](/checkstack/developer-guide/ai/propose-apply/) service, and shares its spine with the [internal chat](/checkstack/developer-guide/ai/chat/). The wire behaviour (initialize / tools-list / tools-call, an out-of-scope tool refused with 403 without re-entering the router, and write tools audited with transport `mcp`, and the `writeTools` caps) is exercised by `core/ai-backend/src/mcp/server.test.ts` and the env-gated `core/ai-backend/src/mcp/mcp-conformance.it.test.ts`. See the [AI platform overview](/checkstack/developer-guide/ai/) for the full security model.
+The MCP server resolves its tools through the [tool registry](/checkstack/developer-guide/ai/tool-registry/), authenticates via [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/), applies mutating tools through the [propose and apply](/checkstack/developer-guide/ai/propose-apply/) service, and shares its spine with the [internal chat](/checkstack/developer-guide/ai/chat/). The wire behavior (initialize / tools-list / tools-call, an out-of-scope tool refused with 403 without re-entering the router, and write tools audited with transport `mcp`, and the `writeTools` caps) is exercised by `core/ai-backend/src/mcp/server.test.ts` and the env-gated `core/ai-backend/src/mcp/mcp-conformance.it.test.ts`. See the [AI platform overview](/checkstack/developer-guide/ai/) for the full security model.

@@ -184,20 +184,50 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       expect(leaked).toBeUndefined();
 
       // User B's list never includes it either.
-      const listB = await podB.store.listConversations({ userId: "user-B" });
+      const listB = await podB.store.listConversations({
+        userId: "user-B",
+        limit: 100,
+      });
       expect(listB.find((c) => c.id === created.id)).toBeUndefined();
 
-      // And user B cannot delete it (owner-scoped) — the row survives.
-      const deleted = await podB.store.deleteConversation({
-        id: created.id,
-        userId: "user-B",
-      });
-      expect(deleted).toBe(false);
+      // And user B can neither delete nor restore it (owner-scoped).
+      const foreign = { id: created.id, userId: "user-B" };
+      expect(await podB.store.deleteConversation(foreign)).toBe(false);
+      expect(await podB.store.restoreConversation(foreign)).toBe(false);
       const stillThere = await podA.store.getConversation({
         id: created.id,
         userId: "user-A",
       });
       expect(stillThere?.id).toBe(created.id);
+    });
+
+    it("a delete on pod A removes the chat and its messages for pod B", async () => {
+      const own = { userId: "user-del" };
+      const created = await podA.store.createConversation({ ...own, title: "Gone" });
+      await podA.store.appendMessage({
+        conversationId: created.id,
+        role: "user",
+        content: { text: "hello" },
+      });
+      expect(await podA.store.deleteConversation({ ...own, id: created.id })).toBe(true);
+      expect(await podB.store.getConversation({ ...own, id: created.id })).toBeUndefined();
+      expect(await podB.store.listMessages({ conversationId: created.id })).toEqual([]);
+    });
+
+    it("a chat archived by 0.x is kept, listed apart and can be restored", async () => {
+      const own = { userId: "user-old" };
+      const created = await podA.store.createConversation({ ...own, title: "Old" });
+      await podA.pool.query(
+        "UPDATE ai_conversations SET archived_at = now() WHERE id = $1",
+        [created.id],
+      );
+      const ids = async (archived: boolean) =>
+        (await podB.store.listConversations({ ...own, limit: 10, archived })).map((c) => c.id);
+      expect(await ids(false)).toEqual([]);
+      expect(await ids(true)).toEqual([created.id]);
+      expect(await podA.store.restoreConversation({ ...own, id: created.id })).toBe(true);
+      expect(await ids(false)).toEqual([created.id]);
+      expect(await ids(true)).toEqual([]);
     });
   },
 );

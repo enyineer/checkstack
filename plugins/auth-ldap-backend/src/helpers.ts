@@ -51,11 +51,11 @@ export const buildLdapSearchFilter = ({
 };
 
 /** Single message for "user not found" AND "wrong password" (no enumeration). */
-export const INVALID_CREDENTIALS_MESSAGE = "Invalid username or password";
+export const INVALID_CREDENTIALS_MESSAGE = "Username or password is not right.";
 
 /** Shown while a username is temporarily throttled after repeated failures. */
 export const TOO_MANY_ATTEMPTS_MESSAGE =
-  "Too many failed login attempts. Please wait a few minutes and try again.";
+  "Too many failed sign-in attempts. Please wait a few minutes and try again.";
 
 /**
  * Login request body. Both fields MUST be non-empty strings: a non-string
@@ -66,4 +66,9 @@ export const TOO_MANY_ATTEMPTS_MESSAGE =
 export const ldapLoginBodySchema = z.object({
   username: z.string().min(1).max(512),
   password: z.string().min(1).max(4096),
+  /**
+   * Link intent from "Connect" (Settings > Profile > Sign-in methods): link
+   * this directory account to the signed-in user instead of signing in.
+   */
+  linkIntent: z.string().min(1).max(200).optional(),
 });

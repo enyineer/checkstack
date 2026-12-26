@@ -195,8 +195,14 @@ describe("PingCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgPacketLoss.avg).toBe(5);
       expect(aggregated.avgLatency.avg).toBe(15);
@@ -208,7 +214,7 @@ describe("PingCollector", () => {
       const collector = new PingCollector();
 
       expect(collector.id).toBe("ping");
-      expect(collector.displayName).toBe("ICMP Ping");
+      expect(collector.label).toBe("ICMP ping");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

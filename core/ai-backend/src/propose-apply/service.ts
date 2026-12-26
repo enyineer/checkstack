@@ -1,10 +1,11 @@
 import { extractErrorMessage } from "@checkstack/common";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
-import type { AiFieldDiff } from "@checkstack/ai-common";
+import type { AiChangeRow, AiPreviewDetail } from "@checkstack/ai-common";
+import { changeRowsFor, previewDetailsFor } from "./preview-details";
 import type { AiToolResolver } from "../resolver";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { AiToolRegistry } from "../tool-registry";
-import { aiHooks } from "../hooks";
+import { aiHooks } from "@checkstack/ai-backend-api";
 import { hashToolArgs } from "./args-hash";
 import type { AiToolCallStore, AuditPrincipal } from "./store";
 import { coerceDateValues } from "../chat/model-schema";
@@ -42,8 +43,10 @@ export interface ProposeResult {
   summary: string;
   /** The validated, ready-to-apply payload (for the chat confirm card). */
   payload: unknown;
-  /** Optional before -> after diff for an update (shown on the card). */
-  diff?: AiFieldDiff[];
+  /** What an update changes, in plain words (shown on the card). */
+  changes?: AiChangeRow[];
+  /** Readable rows of what the proposal does (shown on the card instead of raw JSON). */
+  details: AiPreviewDetail[];
   /** Audit row id (== the rowId inside the token). */
   toolCallId: string;
   /** Hard expiry of the proposal. */
@@ -121,8 +124,8 @@ function forbiddenMessage({
 }): string {
   const missing = missingRules({ principal, tool });
   return missing.length > 0
-    ? `Forbidden: ${tool.name} (missing permission: ${missing.join(", ")})`
-    : `Forbidden: ${tool.name}`;
+    ? `Forbidden: ${tool.id} (missing permission: ${missing.join(", ")})`
+    : `Forbidden: ${tool.id}`;
 }
 
 function emitToolCalled({
@@ -141,13 +144,16 @@ function emitToolCalled({
   if (!eventBus) return;
   // Best-effort, fire-and-forget: an audit/notification failure must never
   // block or fail the tool call itself.
-  void eventBus.emit(aiHooks.toolCalled, {
-    principalKind: principal.kind,
-    principalId: principal.id,
-    transport,
-    toolName: tool.name,
-    effect: tool.effect,
-    status,
+  void eventBus.emit({
+    hook: aiHooks.toolCalled,
+    payload: {
+      principalKind: principal.kind,
+      principalId: principal.id,
+      transport,
+      toolName: tool.id,
+      effect: tool.effect,
+      status,
+    },
   });
 }
 
@@ -186,13 +192,13 @@ export function createProposeApplyService({
       rpcClient: RpcClient;
     }): Promise<ProposeResult> {
       const auditPrincipal = auditPrincipalOf(principal);
-      const tool = registry.getTool(toolName);
+      const tool = registry.findTool(toolName);
       if (!tool) {
         throw new ProposeApplyError("not_found", `Unknown tool: ${toolName}`);
       }
       // Authz gate (decision 5) — the same predicate the handler enforces, plus
       // the tool's transport restriction.
-      if (!resolver.isAllowed({ principal, tool, transport })) {
+      if (!(await resolver.isAllowedAsync({ principal, tool, transport }))) {
         throw new ProposeApplyError(
           "forbidden",
           forbiddenMessage({ principal, tool }),
@@ -247,7 +253,12 @@ export function createProposeApplyService({
         token: formatProposalToken({ rowId: row.id, nonce }),
         summary: preview.summary,
         payload: preview.payload,
-        diff: preview.diff,
+        changes: await changeRowsFor({ preview, input: tool.input, rpcClient }),
+        details: await previewDetailsFor({
+          preview,
+          input: tool.input,
+          rpcClient,
+        }),
         toolCallId: row.id,
         expiresAt: row.proposalExpiresAt ?? new Date(),
       };
@@ -338,7 +349,7 @@ export function createProposeApplyService({
         throw new ProposeApplyError("expired", "Proposal token has expired.");
       }
 
-      const tool = registry.getTool(existing.toolName);
+      const tool = registry.findTool(existing.toolName);
       if (!tool) {
         throw new ProposeApplyError(
           "not_found",
@@ -347,7 +358,7 @@ export function createProposeApplyService({
       }
       // Re-check authz at apply time — the principal's rules may have changed
       // since propose (narrowing runs live, §6.3).
-      if (!resolver.isAllowed({ principal, tool })) {
+      if (!(await resolver.isAllowedAsync({ principal, tool }))) {
         throw new ProposeApplyError(
           "forbidden",
           forbiddenMessage({ principal, tool }),
@@ -389,7 +400,7 @@ export function createProposeApplyService({
         });
         throw new ProposeApplyError(
           "execute_failed",
-          `Stored proposal payload for ${tool.name} no longer matches its input schema: ${repared.error.message}`,
+          `Stored proposal payload for ${tool.id} no longer matches its input schema: ${repared.error.message}`,
         );
       }
 

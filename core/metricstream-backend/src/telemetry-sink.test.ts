@@ -1,6 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
 import { ORPCError } from "@orpc/server";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { AuthService } from "@checkstack/backend-api";
 import {
@@ -18,10 +17,7 @@ import {
 } from "./telemetry-sink";
 import type { MetricIngestSink } from "./sources/ingest-sink";
 
-const MANAGE_ID = qualifyAccessRuleId(
-  pluginMetadata,
-  metricstreamAccess.manage,
-);
+const MANAGE_ID = metricstreamAccess.manage.qualifiedId;
 const SOURCE = { sourceId: "src-1", sourceTypeId: "prometheus.remote" };
 
 type SinkAuth = Pick<AuthService, "check"> &

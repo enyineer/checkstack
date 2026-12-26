@@ -11,7 +11,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-checkstack}:${POSTGRES_PASSWORD:-checkstack}@postgres:5432/${POSTGRES_DB:-checkstack}
     # Script sandbox: the container runs as a NON-ROOT supervisor (uid 65532)
     # and confines user scripts via ROOTLESS bubblewrap (unprivileged user
-    # namespaces). Two runtime relaxations are required for the secure
+    # namespaces). Three runtime relaxations are required for the secure
     # fail-closed default to WORK out of the box (without them the sandbox
     # correctly REFUSES every run rather than running unsafely):
     #
@@ -26,6 +26,10 @@ services:
     #     ("bwrap: Can't mount proc on /newroot/proc"). Unmasking is safe here:
     #     the sandboxed script runs in a fresh PID+mount namespace as non-root
     #     and never sees the host /proc; the unmask only lets bwrap mount its own.
+    #  3. apparmor=unconfined: on a host with AppArmor (Ubuntu, Debian) Docker's
+    #     default profile denies every mount, also the ones inside the sandbox's
+    #     own namespace ("bwrap: Failed to make / slave: Permission denied"). It
+    #     changes nothing on a host without AppArmor.
     #
     # If your platform cannot mount the profile file, the fallback is
     # `seccomp=unconfined` + `systempaths=unconfined`; if it can relax NEITHER,
@@ -34,6 +38,7 @@ services:
     security_opt:
       - seccomp=deploy/seccomp/checkstack-userns.json
       - systempaths=unconfined
+      - apparmor=unconfined
     # Optional hard memory + fork ceilings. The per-run fork-bomb cap
     # (RLIMIT_NPROC) IS enforced per run inside the bwrap user namespace; the
     # cgroup `pids` limit is an additional cluster-wide backstop. Shell scripts
@@ -58,7 +63,7 @@ services:
 
   # Satellites run from a SEPARATE host (a remote vantage point), so they ship
   # as their own compose file rather than a service here. A satellite EXECUTES
-  # scripts, so it needs the SAME two sandbox relaxations as the core above
+  # scripts, so it needs the SAME three sandbox relaxations as the core above
   # (`security_opt`) - without them the fail-closed sandbox refuses every script
   # check. See `docker-compose-satellite.yml` and the "Connect a satellite"
   # guide: https://enyineer.github.io/checkstack/user-guide/guides/connect-a-satellite/

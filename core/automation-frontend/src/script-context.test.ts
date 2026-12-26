@@ -21,7 +21,7 @@ import {
 
 const incidentCreated: TriggerInfo = {
   qualifiedId: "incident.created",
-  displayName: "Incident Created",
+  displayName: "Incident created",
   category: "Incidents",
   ownerPluginId: "incident",
   payloadSchema: {
@@ -36,7 +36,7 @@ const incidentCreated: TriggerInfo = {
 
 const incidentResolved: TriggerInfo = {
   qualifiedId: "incident.resolved",
-  displayName: "Incident Resolved",
+  displayName: "Incident resolved",
   category: "Incidents",
   ownerPluginId: "incident",
   payloadSchema: {
@@ -52,7 +52,7 @@ const incidentResolved: TriggerInfo = {
 const jiraIssue: ArtifactTypeInfo = {
   // Qualified id as the registry emits it: `${ownerPluginId}.${localId}`.
   qualifiedId: "integration-jira.issue",
-  displayName: "Jira Issue",
+  displayName: "Jira issue",
   ownerPluginId: "integration-jira",
   schema: {
     type: "object",

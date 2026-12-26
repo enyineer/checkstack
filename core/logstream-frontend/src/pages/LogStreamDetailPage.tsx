@@ -1,22 +1,25 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import { resolveRoute } from "@checkstack/common";
+import { telemetryRoutes } from "@checkstack/telemetry-common";
 import {
+  isObjectMissing,
+  readyData,
+  useBreadcrumbLabel,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import {
+  NotFound,
   PageLayout,
   Tabs,
   TabPanel,
-  BackLink,
-  QueryErrorState,
   Skeleton,
+  QueryBoundary,
 } from "@checkstack/ui";
+import { useParams, useSearchParams } from "react-router";
 import {
-  ScrollText,
-  LayoutDashboard,
-  Search,
-  Boxes,
-  Radio,
-  Settings,
-} from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
-import { LogstreamApi, type ImportantEvent } from "@checkstack/logstream-common";
+  LogstreamApi,
+  type ImportantEvent,
+  logstreamRoutes,
+} from "@checkstack/logstream-common";
 import { EXPLORE_PARAMS, EXPLORE_TAB_VALUE } from "../lib/explore-link";
 import { OverviewTab } from "../components/tabs/OverviewTab";
 import { ExploreTab } from "../components/tabs/ExploreTab";
@@ -24,15 +27,21 @@ import { PatternsTab } from "../components/tabs/PatternsTab";
 import { SourcesTab } from "../components/tabs/SourcesTab";
 import { SettingsTab } from "../components/tabs/SettingsTab";
 
-const TAB_IDS = ["overview", "explore", "patterns", "sources", "settings"] as const;
+const TAB_IDS = [
+  "overview",
+  "explore",
+  "patterns",
+  "sources",
+  "settings",
+] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 const TAB_ITEMS = [
-  { id: "overview", label: "Overview", icon: <LayoutDashboard className="size-4" /> },
-  { id: "explore", label: "Explore", icon: <Search className="size-4" /> },
-  { id: "patterns", label: "Patterns", icon: <Boxes className="size-4" /> },
-  { id: "sources", label: "Sources", icon: <Radio className="size-4" /> },
-  { id: "settings", label: "Settings", icon: <Settings className="size-4" /> },
+  { id: "overview", label: "Overview" },
+  { id: "explore", label: "Explore" },
+  { id: "patterns", label: "Patterns" },
+  { id: "sources", label: "Sources" },
+  { id: "settings", label: "Settings" },
 ];
 
 /**
@@ -44,21 +53,20 @@ const TAB_ITEMS = [
 export function LogStreamDetailPage() {
   const { streamId } = useParams<{ streamId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
   const client = usePluginClient(LogstreamApi);
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
   // (see the query-invalidation rule for init-once editor loaders).
-  const {
-    data: stream,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = client.getStream.useQuery(
+  const streamQuery = client.getStream.useGatedQuery(
     { id: streamId ?? "" },
     { enabled: !!streamId, gcTime: 0 },
   );
+  const stream = readyData(streamQuery);
+
+  useBreadcrumbLabel({
+    routeId: logstreamRoutes.routes.detail.id,
+    label: stream?.name,
+  });
 
   const requestedTab = searchParams.get(EXPLORE_PARAMS.tab);
   const activeTab: TabId = (TAB_IDS as readonly string[]).includes(
@@ -70,12 +78,11 @@ export function LogStreamDetailPage() {
   const selectTab = (tabId: string) => {
     const next = new URLSearchParams(searchParams);
     next.set(EXPLORE_PARAMS.tab, tabId);
-    // Drop stale explore deep-link params when leaving the explorer.
+    // Drop stale explore deep-link params when leaving the explorer. The time
+    // range (`from`/`to`) belongs to the top bar and stays.
     if (tabId !== EXPLORE_TAB_VALUE) {
       next.delete(EXPLORE_PARAMS.pattern);
       next.delete(EXPLORE_PARAMS.traceId);
-      next.delete(EXPLORE_PARAMS.from);
-      next.delete(EXPLORE_PARAMS.to);
     }
     setSearchParams(next, { replace: true });
   };
@@ -95,10 +102,9 @@ export function LogStreamDetailPage() {
     // jump never silently ANDs in a leftover trace id.
     if (params.traceId) next.set(EXPLORE_PARAMS.traceId, params.traceId);
     else next.delete(EXPLORE_PARAMS.traceId);
+    // An event sets the range around it; every other jump keeps the user's range.
     if (params.from) next.set(EXPLORE_PARAMS.from, params.from.toISOString());
-    else next.delete(EXPLORE_PARAMS.from);
     if (params.to) next.set(EXPLORE_PARAMS.to, params.to.toISOString());
-    else next.delete(EXPLORE_PARAMS.to);
     setSearchParams(next, { replace: false });
   };
 
@@ -113,46 +119,45 @@ export function LogStreamDetailPage() {
 
   const initialPattern = searchParams.get(EXPLORE_PARAMS.pattern);
   const initialTraceId = searchParams.get(EXPLORE_PARAMS.traceId);
-  const initialFrom = searchParams.get(EXPLORE_PARAMS.from);
-  const initialTo = searchParams.get(EXPLORE_PARAMS.to);
+
+  if (streamQuery.state === "idle" || isObjectMissing(streamQuery)) {
+    return (
+      <NotFound
+        subject="log stream"
+        backTo={{ label: "logs, metrics and traces", to: resolveRoute(telemetryRoutes.routes.signals) }}
+      />
+    );
+  }
 
   return (
     <PageLayout
       title={stream?.name ?? "Log stream"}
       subtitle={stream?.description ?? undefined}
-      icon={ScrollText}
-      loading={isLoading}
+      loading={streamQuery.state === "loading"}
+      loadingKind="detail"
     >
       <div className="space-y-4">
-        {/* onClick + navigate = SPA routing; BackLink's `to` prop renders a
-            raw anchor and would full-page-reload (repo convention: see the
-            healthcheck history pages). */}
-        <BackLink onClick={() => navigate("/logstream")}>
-          Back to streams
-        </BackLink>
-
-        {isLoading ? (
-          <div className="space-y-3" aria-busy="true">
-            <Skeleton variant="card" />
-            <Skeleton variant="chart" />
-          </div>
-        ) : isError || !stream ? (
-          <QueryErrorState
-            error={error}
-            resource="stream"
-            onRetry={() => void refetch()}
-          />
-        ) : (
+        <QueryBoundary
+          query={streamQuery}
+          resource="stream"
+          loading={
+            <div className="space-y-3" aria-busy="true">
+              <Skeleton variant="card" />
+              <Skeleton variant="chart" />
+            </div>
+          }
+        >
+          {(record) => (
           <>
             <Tabs
               items={TAB_ITEMS}
-              activeTab={activeTab}
-              onTabChange={selectTab}
+              value={activeTab}
+              onValueChange={selectTab}
             />
 
             <TabPanel id="overview" activeTab={activeTab}>
               <OverviewTab
-                streamId={stream.id}
+                streamId={record.id}
                 onExploreEvent={onExploreEvent}
                 onExplorePattern={(patternId) => goToExplore({ patternId })}
               />
@@ -160,30 +165,30 @@ export function LogStreamDetailPage() {
 
             <TabPanel id="explore" activeTab={activeTab}>
               <ExploreTab
-                streamId={stream.id}
+                streamId={record.id}
                 initialPatternId={initialPattern}
                 initialTraceId={initialTraceId}
-                initialFrom={initialFrom ? new Date(initialFrom) : null}
-                initialTo={initialTo ? new Date(initialTo) : null}
               />
             </TabPanel>
 
             <TabPanel id="patterns" activeTab={activeTab}>
               <PatternsTab
-                streamId={stream.id}
+                streamId={record.id}
+                streamName={record.name}
                 onExplorePattern={(patternId) => goToExplore({ patternId })}
               />
             </TabPanel>
 
             <TabPanel id="sources" activeTab={activeTab}>
-              <SourcesTab stream={stream} />
+              <SourcesTab stream={record} />
             </TabPanel>
 
             <TabPanel id="settings" activeTab={activeTab}>
-              <SettingsTab stream={stream} />
+              <SettingsTab stream={record} />
             </TabPanel>
           </>
-        )}
+          )}
+        </QueryBoundary>
       </div>
     </PageLayout>
   );

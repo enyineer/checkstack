@@ -1,6 +1,7 @@
 import React from "react";
-import { Plus, Trash2, KeyRound, Search, AlertTriangle } from "lucide-react";
+import { Plus, KeyRound, Search, AlertTriangle } from "lucide-react";
 import { Button } from "../Button";
+import { DeleteIconButton } from "../IconButton";
 import { Input } from "../Input";
 import { Popover, PopoverAnchor, PopoverContent } from "../Popover";
 import { usePerformance } from "../PerformanceProvider";
@@ -39,7 +40,7 @@ export interface SecretEnvEditorProps {
   /** Current mapping `{ ENV_NAME: "${{ secrets.NAME }}" }`. */
   value: Record<string, string>;
   /** Callback when the mapping changes. */
-  onChange: (next: Record<string, string>) => void;
+  onValueChange: (next: Record<string, string>) => void;
   /** Available secret names for the value picker (names only, never values). */
   secretNames?: string[];
 }
@@ -47,7 +48,7 @@ export interface SecretEnvEditorProps {
 export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
   id,
   value,
-  onChange,
+  onValueChange,
   secretNames,
 }) => {
   // Internal row state allows incomplete rows while editing; serialization
@@ -68,7 +69,7 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
   const notify = (next: SecretEnvRow[]) => {
     isInternalChangeRef.current = true;
     setRows(next);
-    onChange(rowsToObject(next));
+    onValueChange(rowsToObject(next));
   };
 
   // Referenced names not in the loaded list — drives the per-row warning.
@@ -81,8 +82,8 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
   return (
     <div className="space-y-2">
       {rows.length === 0 && (
-        <p className="text-xs text-muted-foreground italic">
-          No secrets mapped. Add an environment variable backed by a secret.
+        <p className="text-xs text-muted-foreground">
+          No secrets yet.
         </p>
       )}
 
@@ -91,43 +92,45 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
           row.secretName.trim() !== "" && unknown.has(row.secretName.trim());
         return (
           <div key={index} className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Input
-                id={`${id}-env-${index}`}
-                value={row.envName}
-                onChange={(e) => {
-                  const next = [...rows];
-                  next[index] = { ...next[index], envName: e.target.value };
-                  notify(next);
-                }}
-                placeholder="ENV_NAME"
-                className="flex-1 font-mono text-sm"
-              />
-              <span className="text-muted-foreground">=</span>
-              <SecretNameCombobox
-                id={`${id}-secret-${index}`}
-                value={row.secretName}
-                secretNames={secretNames}
-                invalid={isUnknown}
-                onChange={(secretName) => {
-                  const next = [...rows];
-                  next[index] = { ...next[index], secretName };
-                  notify(next);
-                }}
-              />
-              <Button
+            <div className="flex items-start gap-2">
+              {/* Side by side with room, one under the other on a phone. */}
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <Input
+                  id={`${id}-env-${index}`}
+                  value={row.envName}
+                  onChange={(e) => {
+                    const next = [...rows];
+                    next[index] = { ...next[index], envName: e.target.value };
+                    notify(next);
+                  }}
+                  placeholder="ENV_NAME"
+                  aria-label={`Variable name ${index + 1}`}
+                  className="min-w-0 flex-1 basis-40 font-mono text-sm"
+                />
+                <div className="flex min-w-0 flex-1 basis-44 items-center gap-2">
+                  <span className="text-muted-foreground">=</span>
+                  <SecretNameCombobox
+                    id={`${id}-secret-${index}`}
+                    value={row.secretName}
+                    secretNames={secretNames}
+                    invalid={isUnknown}
+                    onChange={(secretName) => {
+                      const next = [...rows];
+                      next[index] = { ...next[index], secretName };
+                      notify(next);
+                    }}
+                  />
+                </div>
+              </div>
+              <DeleteIconButton
                 type="button"
-                variant="ghost"
-                size="icon"
                 onClick={() => {
                   const next = [...rows];
                   next.splice(index, 1);
                   notify(next);
                 }}
-                className="h-8 w-8 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive/90"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+                label={`Remove secret mapping ${index + 1}`}
+              />
             </div>
             {isUnknown && (
               <p className="flex items-center gap-1 pl-1 text-xs text-destructive">
@@ -145,10 +148,10 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
 
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={() => notify([...rows, { envName: "", secretName: "" }])}
-        className="h-8 gap-1"
+        className="gap-1"
       >
         <Plus className="h-4 w-4" />
         Add secret
@@ -233,11 +236,10 @@ const SecretNameCombobox: React.FC<SecretNameComboboxProps> = ({
   };
 
   return (
-    <div className="relative flex-1">
+    <div className="relative min-w-0 flex-1">
       <Popover open={open && hasNames} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
           <div className="relative">
-            <KeyRound className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={inputRef}
               id={id}
@@ -250,14 +252,12 @@ const SecretNameCombobox: React.FC<SecretNameComboboxProps> = ({
                 if (hasNames) setOpen(true);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="secret name"
+              placeholder="Secret name"
+              aria-label="Secret name"
               autoComplete="off"
-              aria-invalid={invalid || undefined}
-              className={`pl-8 font-mono text-sm ${
-                invalid
-                  ? "border-destructive focus-visible:ring-destructive"
-                  : ""
-              }`}
+              leadingIcon={<KeyRound />}
+              invalid={invalid}
+              className="font-mono text-sm"
               {...comboboxAnchorProps}
             />
           </div>
@@ -293,7 +293,10 @@ const SecretNameCombobox: React.FC<SecretNameComboboxProps> = ({
                   // mousedown so the pick lands before the input's blur shuffle.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(name)}
-                  onMouseEnter={() => setActiveIndex(index)}
+                  // `mousemove`, NOT `mouseenter` - see the note on the mention
+                  // picker's options in `MarkdownEditor`, and
+                  // `scripts/no-hover-highlight.test.ts`.
+                  onMouseMove={() => setActiveIndex(index)}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-left ${
                     index === activeIndex
                       ? "bg-accent text-accent-foreground"

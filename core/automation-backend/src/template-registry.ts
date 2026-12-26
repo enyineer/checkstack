@@ -1,6 +1,7 @@
 import type { PluginMetadata } from "@checkstack/common";
+import { createOwnedRegistry } from "@checkstack/backend-api";
 import {
-  AutomationTemplateSchema,
+  toAutomationTemplate,
   type AutomationTemplate,
   type AutomationTemplateInput,
 } from "@checkstack/automation-common";
@@ -12,11 +13,11 @@ import {
  * Two views:
  *   - `list()` returns every registered template (raw, pre-validation) — used
  *     by tests and the startup validator.
- *   - `listValidated()` returns only the templates that passed startup
- *     validation against the live registries (set once via `setValidated`
- *     in `afterPluginsReady`). The RPC handler serves this view, so an
- *     operator never sees a template that references an uninstalled or
- *     drifted capability.
+ *   - `listValidated()` returns only the templates that pass validation against
+ *     the live registries at that moment. Several plugins register their actions
+ *     only after automation has started, so a result kept from the start would
+ *     miss their templates. The RPC handler serves this view, so an operator
+ *     never sees a template that references an uninstalled or drifted capability.
  *
  * Like the action/trigger registries this is derived, deterministic code
  * rebuilt identically on every pod — no shared-state concern.
@@ -24,44 +25,50 @@ import {
 export interface AutomationTemplateRegistry {
   register(template: AutomationTemplateInput, pluginMetadata: PluginMetadata): void;
   list(): AutomationTemplate[];
-  setValidated(templates: AutomationTemplate[]): void;
-  listValidated(): AutomationTemplate[];
+  setValidator(validate: TemplateValidator): void;
+  listValidated(): Promise<AutomationTemplate[]>;
 }
 
+/** The valid ones of `templates`, against the live registries. */
+export type TemplateValidator = (args: {
+  templates: AutomationTemplate[];
+}) => Promise<AutomationTemplate[]>;
+
 export function createAutomationTemplateRegistry(): AutomationTemplateRegistry {
-  const templates = new Map<string, AutomationTemplate>();
-  let validated: AutomationTemplate[] = [];
+  // Ids are `<pluginId>.<localId>` ("verify" over the id qualified here). A duplicate throws naming both
+  // plugins; uninstall removes the plugin's templates.
+  let validate: TemplateValidator | undefined;
+  const templates = createOwnedRegistry<AutomationTemplate>({
+    name: "automation.template",
+    // The normalized template already carries the id this registry qualified
+    // from the contributor's local id, so "verify" re-checks it, never spoofable.
+    idMode: "verify",
+  });
 
   return {
     register(template, pluginMetadata) {
       const qualifiedId = `${pluginMetadata.pluginId}.${template.id}`;
-      if (templates.has(qualifiedId)) {
-        throw new Error(
-          `Automation template ${qualifiedId} already registered — likely a duplicate registration in ${pluginMetadata.pluginId}.`,
-        );
-      }
       // Parse through the schema to normalize the input (apply `enabled` /
       // `continue_on_error` / `conditions` / `mode` defaults) into a fully
       // shaped AutomationTemplate, and to reject a structurally bad template
       // at registration time rather than at serve time.
-      const normalized = AutomationTemplateSchema.parse({
-        ...template,
-        id: qualifiedId,
+      const normalized = toAutomationTemplate({
+        template: { ...template, id: qualifiedId },
         ownerPluginId: pluginMetadata.pluginId,
       });
-      templates.set(qualifiedId, normalized);
+      templates.register({ owner: pluginMetadata, definition: normalized });
     },
 
     list() {
-      return [...templates.values()];
+      return templates.list();
     },
 
-    setValidated(next) {
-      validated = next;
+    setValidator(next) {
+      validate = next;
     },
 
     listValidated() {
-      return validated;
+      return validate?.({ templates: templates.list() }) ?? Promise.resolve([]);
     },
   };
 }

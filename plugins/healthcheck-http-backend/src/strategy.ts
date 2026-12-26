@@ -1,24 +1,45 @@
+import { z } from "zod";
 import {
-  HealthCheckStrategy,
-  HealthCheckRunForAggregation,
+  field,
   Versioned,
-  VersionedAggregated,
-  aggregatedCounter,
-  mergeCounter,
-  z,
   configString,
-  configSecret,
-  type InferAggregatedResult,
-  type ConnectedClient,
-  type TransportTimings,
-  baseStrategyConfigSchema,
+  configBoolean,
+  secret,
+  type Logger,
+  migrationChain,
+  requiredMessage,
+} from "@checkstack/common";
+import {
+  resolveOutboundCaIf,
+  withTrustCheckstackCertificates,
   createGuardedFetch,
   DEFAULT_EGRESS_DENY_CIDRS,
   resolveAndValidateHost,
   type GuardedLookupFn,
-  type Logger,
+  MAX_LIST_ENTRIES,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_PEM_CHARS,
+  MAX_URL_CHARS,
+  TransportStageError,
+  classifyTransportStage,
 } from "@checkstack/backend-api";
+import {
+  HealthCheckStrategyBase,
+  HealthCheckRunForAggregation,
+  VersionedAggregated,
+  aggregatedCounter,
+  mergeCounter,
+  type InferAggregatedResult,
+  type ConnectedClient,
+  type TransportTimings,
+  baseStrategyConfigSchema,
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
+import { extractErrorMessage, type TransportStageId } from "@checkstack/common";
+import { readBodyCapped } from "./body-reader";
 import { lookup as dnsLookup } from "node:dns/promises";
+import tls from "node:tls";
 import {
   healthResultString,
   healthResultSchema,
@@ -29,10 +50,11 @@ import {
   type ConnectProbeOptions,
   type ConnectProbeResult,
 } from "./connect-probe";
-import type {
-  HttpTransportClient,
-  HttpRequest,
-  HttpResponse,
+import {
+  httpTransportPlugin,
+  type HttpTransportClient,
+  type HttpRequest,
+  type HttpResponse,
 } from "./transport-client";
 import {
   buildProxyUrl,
@@ -107,53 +129,101 @@ export const HTTP_AUTH_TYPES = ["none", "basic", "token"] as const;
 export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
   .extend({
     egressDenyCidrs: z
-      .array(z.string())
+      .array(
+        z
+          .string()
+          .min(1)
+          .max(64)
+          .describe("CIDR range, e.g. 10.0.0.0/8 or fd00::/8"),
+      )
+      .max(MAX_LIST_ENTRIES)
       .optional()
       .describe(
-        "Extra CIDR ranges to deny for outbound requests (added on top of the always-on cloud-metadata/link-local block).",
-      ),
-    authType: z
-      .enum(HTTP_AUTH_TYPES)
-      .default("none")
-      .describe("Authentication for outbound requests"),
+        "Extra IP ranges (CIDR notation, e.g. 10.0.0.0/8) this check must never connect to. Cloud metadata and link-local addresses are always blocked; these ranges are added on top.",
+      )
+      .meta({ title: "Blocked IP ranges" }),
+    authType: field
+      .enum(HTTP_AUTH_TYPES, {
+        label: "Authentication",
+        description: "Authentication for outbound requests",
+        labels: {
+          none: { label: "None", description: "Send no credentials" },
+          basic: { label: "Basic", description: "Username and password" },
+          token: { label: "Bearer token", description: "An Authorization: Bearer token" },
+        },
+      })
+      .default("none"),
     authUsername: configString({
       "x-hidden-when": { authType: ["none", "token", ""] },
     })
+      .max(MAX_IDENTIFIER_CHARS)
       .optional()
-      .describe("Username for Basic authentication"),
-    authPassword: configSecret({
+      .describe("Username for Basic authentication")
+      .meta({ title: "Username" }),
+    authPassword: secret({
       id: "authPassword",
       "x-hidden-when": { authType: ["none", "token", ""] },
     })
+      .max(MAX_CREDENTIAL_CHARS)
       .optional()
-      .describe("Password for Basic authentication"),
-    authToken: configSecret({
+      .describe("Password for Basic authentication")
+      .meta({ title: "Password" }),
+    authToken: secret({
       id: "authToken",
       "x-hidden-when": { authType: ["none", "basic", ""] },
     })
+      .max(MAX_CREDENTIAL_CHARS)
       .optional()
-      .describe("Bearer token for Token authentication"),
+      .describe("Token sent as Authorization: Bearer <token>")
+      .meta({ title: "Bearer token" }),
     // Templatable so a proxy can vary per environment (a staging proxy vs a
     // production one) from a single check configuration.
-    proxyUrl: configString({ "x-templatable": true, "x-destination": true })
+    proxyUrl: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "http://proxy.internal:3128" })
+      .max(MAX_URL_CHARS)
       .optional()
       .describe(
-        "Route requests through an HTTP proxy, e.g. http://proxy.internal:3128. " +
-          "The proxy becomes the egress policy boundary for this check: the SSRF " +
-          "denylist is applied to the PROXY host, and the target host is resolved " +
-          "by the proxy rather than by Checkstack. Leave empty to connect directly.",
-      ),
+        "Send requests through an HTTP proxy, e.g. http://proxy.internal:3128. " +
+          "Checkstack then connects only to the proxy: the blocked address ranges " +
+          "apply to the proxy's address, and the proxy looks up and reaches the " +
+          "target. Leave empty to connect directly.",
+      )
+      .meta({ title: "Proxy URL" }),
     proxyUsername: configString({
       "x-hidden-when": { proxyUrl: [""] },
     })
+      .max(MAX_IDENTIFIER_CHARS)
       .optional()
-      .describe("Username for proxy authentication (optional)"),
-    proxyPassword: configSecret({
+      .describe("Username for the proxy, if it requires one")
+      .meta({ title: "Proxy username" }),
+    proxyPassword: secret({
       id: "proxyPassword",
       "x-hidden-when": { proxyUrl: [""] },
     })
+      .max(MAX_CREDENTIAL_CHARS)
       .optional()
-      .describe("Password for proxy authentication (optional)"),
+      .describe("Password for the proxy, if it requires one")
+      .meta({ title: "Proxy password" }),
+    clientCertificate: secret({
+      id: "clientCertificate",
+      "x-multiline": true,
+    })
+      .max(MAX_PEM_CHARS)
+      .optional()
+      .describe(
+        "Client certificate (PEM) presented to servers that require mutual TLS (mTLS). Set it together with the private key.",
+      )
+      .meta({ title: "Client certificate" }),
+    clientKey: secret({ id: "clientKey", "x-multiline": true })
+      .max(MAX_PEM_CHARS)
+      .optional()
+      .describe("Private key (PEM) of the client certificate.")
+      .meta({ title: "Client private key" }),
+    trustCheckstackCertificates: configBoolean({})
+      .default(true)
+      .describe(
+        "Also trust the certificates added under Settings > Outbound network > Trusted certificates when verifying the target's certificate. The system root certificates stay trusted.",
+      )
+      .meta({ title: "Trust Checkstack's certificates" }),
   })
   .superRefine((data, ctx) => {
     if (data.proxyUrl !== undefined && data.proxyUrl.trim().length > 0) {
@@ -166,10 +236,24 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
         });
       }
     }
+    if (data.clientCertificate && !data.clientKey) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A client certificate needs its private key",
+        path: ["clientKey"],
+      });
+    }
+    if (data.clientKey && !data.clientCertificate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A client private key needs its certificate",
+        path: ["clientCertificate"],
+      });
+    }
     if (data.proxyPassword && !data.proxyUsername) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Proxy username is required when a proxy password is set",
+        message: requiredMessage({ field: "the proxy username" }),
         path: ["proxyUsername"],
       });
     }
@@ -177,14 +261,14 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
       if (!data.authUsername) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Username is required for Basic authentication",
+          message: requiredMessage({ field: "username" }),
           path: ["authUsername"],
         });
       }
       if (!data.authPassword) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Password is required for Basic authentication",
+          message: requiredMessage({ field: "password" }),
           path: ["authPassword"],
         });
       }
@@ -192,16 +276,13 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
     if (data.authType === "token" && !data.authToken) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Token is required for Token authentication",
+        message: requiredMessage({ field: "token" }),
         path: ["authToken"],
       });
     }
   });
 
 export type HttpHealthCheckConfig = z.infer<typeof httpHealthCheckConfigSchema>;
-export type HttpHealthCheckConfigInput = z.input<
-  typeof httpHealthCheckConfigSchema
->;
 
 /**
  * Build the `Authorization` header value for the configured auth scheme, or
@@ -261,6 +342,26 @@ function isRecord(data: unknown): data is Record<string, unknown> {
   return typeof data === "object" && data !== null;
 }
 
+/** A pre-v3 config blob: still carries the request fields moved to RequestCollector. */
+type HttpConfigLegacy = Record<string, unknown> &
+  (
+    | { url: unknown }
+    | { method: unknown }
+    | { headers: unknown }
+    | { body: unknown }
+  );
+
+/** A stored config at v1 or v2: a legacy blob or one already in the v3 shape. */
+type HttpConfigStored =
+  HttpConfigLegacy | z.input<typeof httpHealthCheckConfigSchema>;
+
+function isHttpConfigLegacy(data: HttpConfigStored): data is HttpConfigLegacy {
+  return (
+    isRecord(data) &&
+    ("url" in data || "method" in data || "headers" in data || "body" in data)
+  );
+}
+
 /** Read a numeric `timeout` field from a legacy/current config blob. */
 function readTimeout(data: unknown): number | undefined {
   if (!isRecord(data)) return undefined;
@@ -301,16 +402,38 @@ type HttpAggregatedResult = InferAggregatedResult<typeof httpAggregatedFields>;
 // STRATEGY
 // ============================================================================
 
-export class HttpHealthCheckStrategy implements HealthCheckStrategy<
+export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
   HttpHealthCheckConfig,
   HttpTransportClient,
   HttpResultMetadata,
   typeof httpAggregatedFields
 > {
   id = "http";
-  displayName = "HTTP/HTTPS Health Check";
-  description = "HTTP endpoint health monitoring";
+  transport = httpTransportPlugin;
+  label = "HTTP or HTTPS";
+  description = "Request a URL and check the response";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = false;
+  example = "a web address";
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "website",
+      label: "Website or API",
+      description: "Request a URL and check the status code, response time and content.",
+      icon: "Globe",
+      featuredOrder: 1,
+      collectors: [{ collectorId: "healthcheck-http.request" }],
+    },
+    {
+      id: "flow",
+      label: "Multi-step HTTP request",
+      description: "Several requests in order, for example sign in and then load a page.",
+      icon: "ListOrdered",
+      featuredOrder: 2,
+      collectors: [{ collectorId: "healthcheck-http.flow" }],
+    },
+  ];
 
   /**
    * Process-local per-origin TCP/TLS connect-timing samples.
@@ -361,46 +484,51 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
       /** Per-origin connect/TLS sample TTL in ms. Defaults to 60_000. */
       connectSampleTtlMs?: number;
     } = {},
-  ) {}
+  ) {
+    super();
+  }
 
   config: Versioned<HttpHealthCheckConfig> = new Versioned({
-    version: 3, // v3 for createClient pattern with action params moved to RequestCollector
+    version: 4, // v4 adds trustCheckstackCertificates (v3: action params moved to RequestCollector)
     schema: httpHealthCheckConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<HttpConfigStored>({
+      examples: [{ url: "https://example.com/health", method: "GET" }],
+    })
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Add timeout field",
         // IDEMPOTENT: only a genuine v1 blob carries url/method. If neither is
         // present the data is already v2+ — pass it through untouched.
-        migrate: (data: unknown): unknown => {
+        migrate: (data): HttpConfigStored => {
           if (isRecord(data) && ("url" in data || "method" in data)) {
             return { ...data, timeout: readTimeout(data) ?? 30_000 };
           }
           return data;
         },
-      },
-      {
+      })
+      .step({
         fromVersion: 2,
         toVersion: 3,
         description:
           "Remove url/method/headers/body (moved to RequestCollector)",
         // IDEMPOTENT: only a genuine v2 blob still carries the moved fields. An
         // already-v3 blob (just `{ timeout }`) passes through untouched.
-        migrate: (data: unknown): unknown => {
-          if (
-            isRecord(data) &&
-            ("url" in data ||
-              "method" in data ||
-              "headers" in data ||
-              "body" in data)
-          ) {
+        migrate: (data) => {
+          if (isHttpConfigLegacy(data)) {
             return { timeout: readTimeout(data) };
           }
           return data;
         },
-      },
-    ],
+      })
+      .step({
+        fromVersion: 3,
+        toVersion: 4,
+        description:
+          "Add trustCheckstackCertificates (enabled for existing checks)",
+        // IDEMPOTENT: an explicit choice is kept; only a missing field is set.
+        migrate: (data) => withTrustCheckstackCertificates(data),
+      }),
   });
 
   result: Versioned<HttpResultMetadata> = new Versioned({
@@ -411,20 +539,20 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
     // these are pass-through migrations. They are required for a COMPLETE
     // v1->v3 chain (enforced at construction) so a genuinely-v1 stored
     // result still reads back via assume-v1-on-read.
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof httpResultMetadataSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-      {
+        migrate: (data) => data,
+      })
+      .step({
         fromVersion: 2,
         toVersion: 3,
-        description: "Move request params to RequestCollector (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        description:
+          "Move request params to RequestCollector (no result changes)",
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -433,12 +561,11 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
   });
 
   mergeResult(
-    existing: HttpAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<HttpResultMetadata>,
+    { existing, run: newRun }: { existing: HttpAggregatedResult | undefined; run: HealthCheckRunForAggregation<HttpResultMetadata> },
   ): HttpAggregatedResult {
     const hasError = !!newRun.metadata?.error;
     return {
-      errorCount: mergeCounter(existing?.errorCount, hasError),
+      errorCount: mergeCounter({ existing: existing?.errorCount, increment: hasError }),
     };
   }
 
@@ -446,11 +573,9 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
    * Create an HTTP transport client for one-shot requests.
    * All request parameters come from the collector (RequestCollector).
    */
-  async createClient(
-    config: HttpHealthCheckConfigInput,
+  protected async connect(
+    { config: validatedConfig }: { config: HttpHealthCheckConfig },
   ): Promise<ConnectedClient<HttpTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Strategy-level auth: computed once from the validated config; merged
     // into every request unless the collector sets its own Authorization.
     const authHeader = buildAuthorizationHeader({ config: validatedConfig });
@@ -494,6 +619,9 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
         const controller = new AbortController();
         const timeoutMs = request.timeout ?? validatedConfig.timeout;
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+        // Where the request is, so a transport failure names its stage
+        // (DNS > Connect/TLS > Request > Response) in the runs viewer.
+        let phase: "dns" | "request" | "response" = "dns";
 
         try {
           // SSRF guard: resolve the host and reject any denied range (cloud
@@ -533,7 +661,43 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
             lookupFn: runLookup,
           });
           const dnsMs = Math.max(0, performance.now() - dnsStart);
+          phase = "request";
           const isHttps = requestUrl.protocol === "https:";
+          // The trusted CA list (system roots + Checkstack's Trusted
+          // certificates) is read per request, never cached, so a certificate
+          // added in the UI applies without a restart. A TLS handshake that
+          // cannot complete still surfaces as a transport error.
+          const trustedCa = isHttps
+            ? await resolveOutboundCaIf({
+                trust: validatedConfig.trustCheckstackCertificates,
+              })
+            : undefined;
+          // Option off: pin the system roots explicitly so the process-wide
+          // fetch trust wrapper does not add the extra certificates.
+          let tlsCa: string[] | undefined;
+          if (isHttps && trustedCa) {
+            tlsCa = trustedCa;
+          } else if (
+            isHttps &&
+            validatedConfig.trustCheckstackCertificates === false
+          ) {
+            tlsCa = [...tls.rootCertificates];
+          }
+          // mTLS: the client certificate is presented to every https server
+          // this check talks to (the TLS handshake is the only place it goes).
+          const clientIdentity =
+            isHttps && validatedConfig.clientCertificate && validatedConfig.clientKey
+              ? {
+                  cert: validatedConfig.clientCertificate,
+                  key: validatedConfig.clientKey,
+                }
+              : {};
+          const tlsOption: {
+            tls?: { ca?: string[]; cert?: string; key?: string };
+          } =
+            tlsCa || "cert" in clientIdentity
+              ? { tls: { ...(tlsCa ? { ca: tlsCa } : {}), ...clientIdentity } }
+              : {};
           const port =
             requestUrl.port === ""
               ? isHttps
@@ -575,6 +739,7 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
               tls: isHttps,
               servername: requestUrl.hostname,
               timeoutMs,
+              ...(trustedCa ? { ca: trustedCa } : {}),
             })
               .then((probed) => {
                 connectSamples.set(originKey, {
@@ -602,13 +767,16 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
           // replay, and Authorization/Cookie dropped on a cross-origin hop.
           // Behind a proxy the proxy is the egress boundary (it resolves every
           // hop itself), so native redirect following is kept unchanged there.
+          const manualRedirect = request.redirect === "manual";
           const fetchImpl = guarded.viaProxy
             ? fetch
             : createGuardedFetch({
                 logger: silentLogger,
                 denyCidrs,
                 lookupFn: runLookup,
-                maxRedirects: MAX_REDIRECTS,
+                // `0` returns the first 3xx unfollowed: a multi-step caller
+                // follows it itself, through this same guarded exec.
+                maxRedirects: manualRedirect ? 0 : MAX_REDIRECTS,
                 // Keep NATIVE fetch per hop (not the guarded fetch's DNS-pinned
                 // node:http transport): health checks need HTTP/2 and fetch's
                 // connection reuse / timing model. Each hop is still pre-flight
@@ -619,16 +787,28 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
           const fetchStart = performance.now();
           const response = await fetchImpl(request.url, {
             method: request.method,
-            headers: mergeAuthHeader({ headers: request.headers, authHeader }),
+            headers: mergeAuthHeader({
+              headers: request.headers,
+              authHeader: request.strategyAuth === false ? undefined : authHeader,
+            }),
             body: request.body,
             signal: controller.signal,
+            // Behind a proxy native fetch follows redirects; honor a manual
+            // request there too.
+            ...(guarded.viaProxy && manualRedirect
+              ? { redirect: "manual" as const }
+              : {}),
             ...proxyOption,
+            ...tlsOption,
           });
           const ttfbMs = Math.max(0, performance.now() - fetchStart);
+          phase = "response";
 
           // Read body BEFORE clearing the timeout - body streaming can also hang.
+          // Memory-capped: at most 5 MiB is held, the exact size is counted.
           const transferStart = performance.now();
-          const body = await response.text();
+          const capped = await readBodyCapped({ response });
+          const body = capped.text;
           const transferMs = Math.max(0, performance.now() - transferStart);
 
           clearTimeout(timeoutId);
@@ -677,11 +857,15 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
             statusText: response.statusText,
             headers,
             body,
+            bodyBytes: capped.byteLength,
+            bodyTruncated: capped.truncated,
+            bodySha256: capped.sha256,
+            setCookies: response.headers.getSetCookie(),
             contentType: headers["content-type"],
           };
         } catch (error) {
           clearTimeout(timeoutId);
-          throw error;
+          throw toStageError({ error, phase, aborted: controller.signal.aborted });
         }
       },
     };
@@ -689,9 +873,38 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         // HTTP is stateless, nothing to close
       },
     };
   }
+}
+
+/**
+ * Name the stage a transport failure happened in. Before the request is sent
+ * it is DNS (resolution / SSRF pre-flight); while waiting for headers the
+ * error itself tells connect vs TLS vs request; after the headers it is the
+ * response (body transfer). A timeout keeps the stage it happened in.
+ */
+export function toStageError({
+  error,
+  phase,
+  aborted,
+}: {
+  error: unknown;
+  phase: "dns" | "request" | "response";
+  aborted: boolean;
+}): TransportStageError {
+  if (error instanceof TransportStageError) return error;
+  let stage: TransportStageId;
+  if (phase === "request" && !aborted) {
+    const classified = classifyTransportStage(error);
+    stage = classified === "response" ? "request" : classified;
+  } else {
+    stage = phase;
+  }
+  const message = aborted
+    ? `Request timed out during ${stage}`
+    : extractErrorMessage(error);
+  return new TransportStageError({ stage, message, cause: error });
 }

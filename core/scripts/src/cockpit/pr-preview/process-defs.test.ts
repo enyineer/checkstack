@@ -7,7 +7,10 @@ describe("buildPreviewProcessDefs", () => {
     vitePort: 45678,
     previewDatabaseUrl: "postgres://c:c@localhost:5432/checkstack_preview",
     namespace: "preview",
-    dataDir: "/repo/.dev/pr-preview/data",
+    statePaths: {
+      dataDir: "/cache/preview/data",
+      runtimePluginsDir: "/cache/preview/runtime_plugins",
+    },
   });
   const byId = Object.fromEntries(defs.map((d) => [d.id, d]));
 
@@ -17,9 +20,12 @@ describe("buildPreviewProcessDefs", () => {
       "postgres://c:c@localhost:5432/checkstack_preview",
     );
     expect(byId.backend?.env?.CHECKSTACK_INSTANCE_NAMESPACE).toBe("preview");
-    expect(byId.backend?.env?.CHECKSTACK_DATA_DIR).toBe(
-      "/repo/.dev/pr-preview/data",
+    expect(byId.backend?.env?.CHECKSTACK_DATA_DIR).toBe("/cache/preview/data");
+    expect(byId.backend?.env?.CHECKSTACK_RUNTIME_PLUGINS_DIR).toBe(
+      "/cache/preview/runtime_plugins",
     );
+    // The dev entry keeps any remaining state outside the checkout too.
+    expect(byId.backend?.args).toContain("src/dev.ts");
     // BASE_URL is the preview vite origin so the SPA is same-origin.
     expect(byId.backend?.env?.BASE_URL).toBe("http://localhost:45678");
     // INTERNAL_URL targets the preview backend's own port so intra-instance

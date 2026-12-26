@@ -3,32 +3,6 @@ import { reduceSeries, type TimeSeries } from "@checkstack/dashboards-common";
 export type ChartRow = { t: number } & Record<string, number | null>;
 
 /**
- * Pivot series into chart rows keyed by timestamp: one row per distinct `t`
- * (sorted), one column per series id. A series without a point at `t` gets
- * `null` so gaps stay visible instead of being interpolated through zero.
- */
-export function toChartRows({ series }: { series: TimeSeries[] }): ChartRow[] {
-  const byTime = new Map<number, ChartRow>();
-  for (const s of series) {
-    for (const p of s.points) {
-      let row = byTime.get(p.t);
-      if (!row) {
-        row = { t: p.t };
-        byTime.set(p.t, row);
-      }
-      row[s.id] = p.v;
-    }
-  }
-  const rows = [...byTime.values()].toSorted((a, b) => a.t - b.t);
-  for (const row of rows) {
-    for (const s of series) {
-      if (!(s.id in row)) row[s.id] = null;
-    }
-  }
-  return rows;
-}
-
-/**
  * Make series ids unique across frames (two queries may both emit `latency`),
  * keeping the first id unchanged.
  */
@@ -43,24 +17,6 @@ export function uniqueSeriesIds({
     seen.set(s.id, count + 1);
     return count === 0 ? s : { ...s, id: `${s.id}#${count}` };
   });
-}
-
-/** Min/max over all non-null values (undefined when there are none). */
-export function valueExtent({
-  series,
-}: {
-  series: TimeSeries[];
-}): { min: number; max: number } | undefined {
-  let min = Number.POSITIVE_INFINITY;
-  let max = Number.NEGATIVE_INFINITY;
-  for (const s of series) {
-    for (const p of s.points) {
-      if (p.v === null || !Number.isFinite(p.v)) continue;
-      if (p.v < min) min = p.v;
-      if (p.v > max) max = p.v;
-    }
-  }
-  return Number.isFinite(min) ? { min, max } : undefined;
 }
 
 const MINUTE = 60_000;
@@ -100,8 +56,10 @@ export function niceBucketMs({
 
 /** True when every value of every series is a whole number (counts). */
 export function allIntegers({ series }: { series: TimeSeries[] }): boolean {
-  return series.every((s) =>
-    s.points.every((p) => p.v === null || Number.isInteger(p.v)),
+  return series.every(
+    (s) =>
+      s.merged?.counts ??
+      s.points.every((p) => p.v === null || Number.isInteger(p.v)),
   );
 }
 
@@ -111,8 +69,9 @@ export function allIntegers({ series }: { series: TimeSeries[] }): boolean {
  *
  * Counts (whole numbers) are summed, so "failures per 10 min" stays a true
  * total; measurements (fractions) are averaged. Every bucket in the range is
- * present: an empty one is 0 for counts (nothing happened) and null for
- * measurements (no data). Rows are keyed by bucket centre (`t`).
+ * present, and a merged point counts for all the points it stands for: an empty
+ * bucket is 0 for counts (nothing happened) and null for
+ * measurements (no data). Rows are keyed by bucket center (`t`).
  */
 export function bucketSeries({
   series,
@@ -131,16 +90,17 @@ export function bucketSeries({
     t: first + i * bucketMs + bucketMs / 2,
   }));
   for (const s of series) {
+    const counts = allIntegers({ series: [s] });
+    const size = s.merged?.size ?? 1;
     const sum = Array.from({ length: count }, () => 0);
     const n = Array.from({ length: count }, () => 0);
     for (const p of s.points) {
       if (p.v === null || !Number.isFinite(p.v)) continue;
       const i = Math.floor((p.t - first) / bucketMs);
       if (i < 0 || i >= count) continue;
-      sum[i] += p.v;
+      sum[i] += counts ? Math.round(p.v * size) : p.v;
       n[i] += 1;
     }
-    const counts = allIntegers({ series: [s] });
     for (const [i, row] of rows.entries()) {
       row[s.id] = counts ? sum[i] : n[i] === 0 ? null : sum[i] / n[i];
     }
@@ -185,10 +145,32 @@ export function legendSummary({
   }
   for (const s of series) {
     values.set(s.id, [
-      reduceSeries({ points: s.points, reducer: "mean" }),
-      reduceSeries({ points: s.points, reducer: "max" }),
-      reduceSeries({ points: s.points, reducer: "last" }),
+      reduceSeries({ series: s, reducer: "mean" }),
+      reduceSeries({ series: s, reducer: "max" }),
+      reduceSeries({ series: s, reducer: "last" }),
     ]);
   }
   return { columns: ["Mean", "Max", "Last"], values };
+}
+
+/** A point in the shared chart kit's shape (`x` ms epoch, `y` value or null). */
+export interface PlotPoint {
+  x: number;
+  y: number | null;
+}
+
+/** A series' raw points in the chart kit's shape. */
+export function toPlotPoints({ series }: { series: TimeSeries }): PlotPoint[] {
+  return series.points.map((p) => ({ x: p.t, y: p.v }));
+}
+
+/** The bucketed value column of one series, in the chart kit's shape. */
+export function rowsToPlotPoints({
+  rows,
+  id,
+}: {
+  rows: ChartRow[];
+  id: string;
+}): PlotPoint[] {
+  return rows.map((row) => ({ x: row.t, y: row[id] ?? null }));
 }

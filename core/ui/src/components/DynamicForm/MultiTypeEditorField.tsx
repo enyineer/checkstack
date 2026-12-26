@@ -1,6 +1,9 @@
 import React from "react";
-import { Label } from "../Label";
+import { cn, focusRing, linkClass, touchTarget } from "../../utils";
+import { FormRow } from "../FormRow";
+import type { FieldRow } from "./fieldRow.logic";
 import { Textarea } from "../Textarea";
+import { MarkdownBlock } from "../Markdown";
 // Deep package specifier (not "../CodeEditor"): routes the CodeEditor value
 // through the Module Federation shared singleton (see core/ui/src/index.ts).
 import {
@@ -34,19 +37,21 @@ import type {
   ScriptTestRenderer,
   ShellEnvVar,
 } from "./types";
-import { pickStarterForEmptyField } from "./starterTemplateSelector";
+import {
+  applyStarterChoice,
+  codeFieldDescriptionMode,
+  canOfferStarterChoices,
+  pickStarterForEmptyField,
+  starterChoicesFor,
+} from "./starterTemplateSelector";
 
 export interface MultiTypeEditorFieldProps {
   /** Unique identifier for the field */
   id: string;
-  /** Label for the field */
-  label: string;
-  /** Optional description */
-  description?: string;
+  /** The label line, help and error of the field. */
+  row: FieldRow;
   /** Current string value */
-  value: string | undefined;
-  /** Whether the field is required */
-  isRequired?: boolean;
+  value: string | null;
   /** Available editor types */
   editorTypes: EditorType[];
   /** Optional template properties for autocomplete */
@@ -54,13 +59,13 @@ export interface MultiTypeEditorFieldProps {
   /**
    * Optional TypeScript declarations injected into Monaco for TS/JS modes —
    * powers IntelliSense + return-shape error reporting against the runtime
-   * context the user will see (`context.config`, `context.event`, ...).
+   * context the user will see (`context.config`, `context.trigger`, ...).
    */
   typeDefinitions?: string;
   /**
    * Optional shell env-var hints surfaced as completion items after `$`
    * (and `${`) in shell mode. Typically populated by the platform with
-   * names like `EVENT_ID` / `PAYLOAD_*` so users don't have to memorise.
+   * names like `EVENT_ID` / `PAYLOAD_*` so users don't have to memorize.
    */
   shellEnvVars?: ShellEnvVar[];
   /**
@@ -103,7 +108,7 @@ export interface MultiTypeEditorFieldProps {
    */
   siblingSecretEnv?: Record<string, string>;
   /** Callback when value changes */
-  onChange: (value: string | undefined) => void;
+  onValueChange: (value: string | null) => void;
 }
 
 /**
@@ -113,10 +118,8 @@ export interface MultiTypeEditorFieldProps {
  */
 export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   id,
-  label,
-  description,
+  row,
   value,
-  isRequired,
   editorTypes,
   templateProperties,
   typeDefinitions,
@@ -130,17 +133,12 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   importablePackages,
   fieldId,
   siblingSecretEnv,
-  onChange,
+  onValueChange,
 }) => {
   // Detect initial editor type from value
   const [selectedType, setSelectedType] = React.useState<EditorType>(() =>
-    detectEditorType(value, editorTypes),
+    detectEditorType(value ?? undefined, editorTypes),
   );
-
-  // Latched once the field has had non-empty content at least once for
-  // this mount. Used by the seed effects below to decide whether to
-  // (re-)install the starter template.
-  const hasSeededRef = React.useRef(false);
 
   // React reuses this `MultiTypeEditorField` instance across collector
   // switches when its parent `FormField` keeps the same key (e.g. both
@@ -148,8 +146,8 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   // initializer above only runs on the first mount, so without this
   // effect a switch from a shell-only collector to a typescript-only
   // collector leaves `selectedType` stuck on "shell" — Monaco then
-  // tokenises the new collector's TS content as shell (no
-  // highlighting), and the reverse direction tokenises shell content as
+  // tokenizes the new collector's TS content as shell (no
+  // highlighting), and the reverse direction tokenizes shell content as
   // TS (nonsense "Cannot find name" errors).
   //
   // Whenever `editorTypes` changes and the current selection is no
@@ -158,66 +156,18 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   // manual dropdown choice mid-edit.
   React.useEffect(() => {
     if (!editorTypes.includes(selectedType)) {
-      const next = detectEditorType(value, editorTypes);
+      const next = detectEditorType(value ?? undefined, editorTypes);
       setSelectedType(next);
-      // Reset the seed latch too — this is effectively a fresh field
-      // for a different collector, and the new language's starter
-      // template should be eligible again.
-      hasSeededRef.current = false;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: only re-derive when the offered types change
   }, [editorTypes]);
-
-  // Seed an empty field with the starter template for its detected
-  // language so users see a working example instead of a blank canvas.
-  //
-  // Why this isn't just `useEffect(..., [])`:
-  // React fires CHILD effects before PARENT effects. `DynamicForm`'s
-  // own init effect (which applies schema defaults) runs AFTER this one
-  // and, on initial mount, calls `onChange(defaults)` — which clobbers
-  // a freshly-seeded `script: starter` back to `script: ""` because the
-  // defaults effect's closure-captured `value` was the original `{}`.
-  // A naive `[]`-dep seed would therefore appear to do nothing.
-  //
-  // Two-effect design fixes this without depending on cross-component
-  // effect ordering:
-  //   1. The "observed" effect (declared FIRST) flips `hasSeededRef` to
-  //      true the moment we see non-empty content in `value` — whether
-  //      that came from our seed surviving, a parent default landing
-  //      with content, or the user typing.
-  //   2. The "seed" effect re-runs on every value/starter change and
-  //      installs the starter while `hasSeededRef` is still false. If
-  //      the parent clobbers us back to "", we just re-seed on the
-  //      next pass — until the value sticks and effect (1) latches.
-  //
-  // The latch also means we DON'T re-seed if the user deliberately
-  // deletes their content later, or on any subsequent refetch / parent
-  // re-render: once non-empty has been observed at least once, the
-  // field is the user's territory.
-  React.useEffect(() => {
-    if (!hasSeededRef.current && (value ?? "").trim().length > 0) {
-      hasSeededRef.current = true;
-    }
-  }, [value]);
-
-  React.useEffect(() => {
-    if (hasSeededRef.current) return;
-    const starter = pickStarterForEmptyField({
-      value,
-      selectedType,
-      starterTemplates,
-    });
-    if (starter !== undefined) {
-      onChange(starter);
-    }
-  }, [value, selectedType, starterTemplates, onChange]);
 
   const handleTypeChange = (newType: EditorType) => {
     setSelectedType(newType);
 
     // Clear value when switching to "none"
     if (newType === "none") {
-      onChange("");
+      onValueChange("");
       return;
     }
 
@@ -225,12 +175,12 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
     // for the new language, seed it. (Switching languages on a non-empty
     // field preserves the existing content, just like before.)
     const starter = pickStarterForEmptyField({
-      value,
+      value: value ?? undefined,
       selectedType: newType,
       starterTemplates,
     });
     if (starter !== undefined) {
-      onChange(starter);
+      onValueChange(starter);
       return;
     }
 
@@ -238,7 +188,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
     if (newType === "formdata") {
       if (!value || value.trim() === "") {
         // Empty value, start fresh
-        onChange("");
+        onValueChange("");
         return;
       }
 
@@ -254,7 +204,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
             key,
             value: String(val),
           }));
-          onChange(serializeFormData(pairs));
+          onValueChange(serializeFormData(pairs));
           return;
         }
       } catch {
@@ -268,7 +218,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
       }
 
       // Can't convert - clear value to start fresh
-      onChange("");
+      onValueChange("");
       return;
     }
 
@@ -282,7 +232,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         }
         try {
            
-          onChange(JSON.stringify(obj, null, 2));
+          onValueChange(JSON.stringify(obj, null, 2));
           return;
         } catch {
           // Keep current value
@@ -294,22 +244,84 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   // Only show dropdown if there's more than one type
   const showDropdown = editorTypes.length > 1;
 
+  // Named starters ("Return success", "Fetch a URL", ...) for the current
+  // language. The menu is an action, not a state: it always shows its
+  // placeholder. Replacing a script the user wrote offers an inline Undo.
+  const starterChoices = React.useMemo(
+    () => starterChoicesFor({ selectedType, starterTemplates }),
+    [selectedType, starterTemplates],
+  );
+  const showStarterChoices = canOfferStarterChoices({
+    value: value ?? undefined,
+    choices: starterChoices,
+  });
+  const [starterUndo, setStarterUndo] = React.useState<
+    { label: string; appliedContent: string; undoValue: string } | undefined
+  >();
+  // The Undo notice lasts only while the editor still holds the starter it
+  // replaced the script with: the first edit makes the change the user's.
+  const activeStarterUndo =
+    starterUndo && starterUndo.appliedContent === value ? starterUndo : undefined;
+  const handleStarterPick = (choiceId: string) => {
+    const applied = applyStarterChoice({
+      value: value ?? undefined,
+      choices: starterChoices,
+      choiceId,
+    });
+    if (!applied) return;
+    onValueChange(applied.content);
+    setStarterUndo(
+      applied.undoValue === undefined
+        ? undefined
+        : {
+            label: applied.label,
+            appliedContent: applied.content,
+            undoValue: applied.undoValue,
+          },
+    );
+  };
+
+  // The long text of a script field is a manual, not a help sentence: it folds
+  // away above the editor instead of standing under the label.
+  const manual =
+    codeFieldDescriptionMode({ selectedType }) === "collapsed" ? row.hint : undefined;
+
   return (
+    <FormRow {...row} hint={manual === undefined ? row.hint : undefined} htmlFor={id}>
     <div className="space-y-2">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1">
-          <Label htmlFor={id}>
-            {label} {isRequired && "*"}
-          </Label>
-          {description && (
-            <p className="text-sm text-muted-foreground mt-0.5">
-              {description}
-            </p>
-          )}
-        </div>
+      {manual !== undefined && (
+        <details className="group text-xs">
+          <summary className={cn("cursor-pointer rounded text-muted-foreground hover:text-foreground", focusRing)}>
+            How scripts work
+          </summary>
+          <div className="mt-2 rounded-md border border-border bg-surface-inset p-3 text-muted-foreground">
+            <MarkdownBlock size="sm">{manual}</MarkdownBlock>
+          </div>
+        </details>
+      )}
+      {(showStarterChoices || showDropdown) && (
+      <div className="flex flex-wrap items-center gap-2">
+        {showStarterChoices && (
+          <Select value="" onValueChange={handleStarterPick}>
+            <SelectTrigger
+              controlSize="sm"
+              className="w-[200px] text-xs"
+              aria-label={`Start ${row.label} from a template`}
+            >
+              <SelectValue placeholder="Start from a template..." />
+            </SelectTrigger>
+            <SelectContent>
+              {starterChoices.map((choice) => (
+                <SelectItem key={choice.id} value={choice.id} description={choice.description}>
+                  {choice.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {showDropdown && (
           <Select value={selectedType} onValueChange={handleTypeChange}>
-            <SelectTrigger className="w-[130px] h-8 text-xs">
+            <SelectTrigger controlSize="sm" className="w-[130px] text-xs" aria-label={`${row.label} format`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -322,6 +334,28 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
           </Select>
         )}
       </div>
+      )}
+
+      {activeStarterUndo && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-inset px-3 py-1.5 text-xs"
+        >
+          <span className="min-w-0 truncate text-muted-foreground">
+            Replaced your script with &quot;{activeStarterUndo.label}&quot;.
+          </span>
+          <button
+            type="button"
+            className={cn(linkClass, focusRing, touchTarget, "shrink-0 rounded")}
+            onClick={() => {
+              onValueChange(activeStarterUndo.undoValue);
+              setStarterUndo(undefined);
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
 
       {/* Render appropriate editor based on selected type */}
       {selectedType === "none" && (
@@ -334,7 +368,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <RawEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onChange={onValueChange}
           templateProperties={templateProperties}
         />
       )}
@@ -343,7 +377,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="json"
           minHeight="150px"
           templateProperties={templateProperties}
@@ -354,7 +388,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="yaml"
           minHeight="150px"
           templateProperties={templateProperties}
@@ -365,7 +399,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="xml"
           minHeight="150px"
           templateProperties={templateProperties}
@@ -376,7 +410,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="markdown"
           minHeight="150px"
           templateProperties={templateProperties}
@@ -387,7 +421,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <KeyValueEditor
           id={id}
           value={parseFormData(value ?? "")}
-          onChange={(pairs) => onChange(serializeFormData(pairs))}
+          onValueChange={(pairs) => onValueChange(serializeFormData(pairs))}
           templateProperties={templateProperties}
         />
       )}
@@ -404,7 +438,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="javascript"
           minHeight="150px"
           typeDefinitions={typeDefinitions}
@@ -420,7 +454,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="typescript"
           minHeight="150px"
           typeDefinitions={typeDefinitions}
@@ -436,7 +470,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         <CodeEditor
           id={id}
           value={value ?? ""}
-          onChange={onChange}
+          onValueChange={onValueChange}
           language="shell"
           minHeight="150px"
           shellEnvVars={shellEnvVars}
@@ -460,6 +494,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
               : undefined,
         })}
     </div>
+    </FormRow>
   );
 };
 
@@ -636,7 +671,7 @@ const RawEditor: React.FC<{
       />
       {showPopup && filteredProperties.length > 0 && (
         <div
-          className="absolute z-50 w-max min-w-[20rem] max-w-[min(40rem,calc(100vw-2rem))] max-h-48 overflow-y-auto rounded-md border border-border bg-popover shadow-lg"
+          className="absolute z-50 w-max min-w-[20rem] max-w-[min(40rem,calc(100vw-2rem))] max-h-48 overflow-y-auto rounded-md border border-border bg-popover shadow-float"
           style={{ top: popupPosition.top, left: popupPosition.left }}
         >
           <div className="p-1">
@@ -678,7 +713,7 @@ const RawEditor: React.FC<{
       {templateProperties && templateProperties.length > 0 && !showPopup && (
         <p className="text-xs text-muted-foreground mt-1.5">
           Type{" "}
-          <code className="px-1 py-0.5 bg-muted rounded text-[10px]">
+          <code className="px-1 py-0.5 bg-muted rounded text-xs">
             {"{{"}
           </code>{" "}
           for template suggestions

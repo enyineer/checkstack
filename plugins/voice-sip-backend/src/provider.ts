@@ -1,0 +1,330 @@
+/**
+ * The `VoiceProvider` adapter for direct SIP.
+ *
+ * `placeCall` dials over the configured trunk, reports the call lifecycle as
+ * CallEvents (`ringing`, `answered`, `no_answer`, `busy`, `failed`,
+ * `completed`, and `digits` carrying the current gather step id) and runs the
+ * call flow in-process through the platform's interpreter (see `flow-runner.ts`).
+ *
+ * State and scale: the RTP socket, the SIP dialog and the in-flight call map
+ * are pod-local bookkeeping for the lifetime of one call (see
+ * `sip/endpoint-pool.ts`). The call record and its outcome are durable on the
+ * platform side, fed only by the CallEvents emitted here. Placing the same
+ * `callId` twice on one pod is a no-op; cross-pod idempotency is the queue
+ * job's `(callId)` key on the platform side.
+ */
+import { extractErrorMessage, Versioned } from "@checkstack/common";
+import type {
+  CallResponder,
+  FlowNodeRegistry,
+  SpeechTranscriber,
+  TtsSynthesizer,
+  VoiceProvider,
+} from "@checkstack/voice-backend-api";
+import type { CallEvent, PlaceCallRequest } from "@checkstack/voice-common";
+import {
+  describeConfig,
+  resolveSipConfig,
+  sipConfigSchema,
+  type SipConfig,
+} from "./config";
+import { runFlow, ttsToPcm } from "./flow-runner";
+import { dial, type DialLogger, type DialResult } from "./outbound-call";
+import { defaultEndpointPool, type EndpointPool } from "./sip/endpoint-pool";
+import { probeOptions } from "./sip/options";
+import { tonePcm } from "./rtp/tone";
+
+export interface SipProviderOptions {
+  pool?: EndpointPool;
+  logger?: DialLogger;
+  /** Silence after answer before the first prompt (ms). */
+  answerPauseMs?: number;
+}
+
+/** A CallEvent without the fields the adapter fills in. */
+type EventInput = CallEvent extends infer E
+  ? E extends unknown
+    ? Omit<E, "callId" | "at">
+    : never
+  : never;
+
+type LifecycleType =
+  "ringing" | "answered" | "no_answer" | "busy" | "failed" | "completed";
+
+const noopLogger: DialLogger = { debug: () => {}, warn: () => {} };
+
+export function createSipVoiceProvider({
+  pool = defaultEndpointPool,
+  logger = noopLogger,
+  answerPauseMs,
+}: SipProviderOptions = {}): VoiceProvider {
+  /** callIds running on THIS pod (pod-local bookkeeping, see header). */
+  const running = new Map<string, Promise<void>>();
+
+  const placeCall: VoiceProvider["placeCall"] = async ({
+    config,
+    request,
+    onEvent,
+    tts,
+    stt,
+    assistant,
+    flowNodes,
+    signal,
+  }) => {
+    const existing = running.get(request.callId);
+    if (existing !== undefined) {
+      logger.debug(
+        `Call ${request.callId} is already running on this pod, ignoring duplicate placeCall`,
+      );
+      return existing;
+    }
+    const run = runCall({
+      config,
+      request,
+      onEvent,
+      tts,
+      speech: { stt, assistant },
+      nodes: flowNodes,
+      signal,
+      pool,
+      logger,
+      answerPauseMs,
+    });
+    running.set(request.callId, run);
+    try {
+      await run;
+    } finally {
+      running.delete(request.callId);
+    }
+  };
+
+  const test: VoiceProvider["testConnection"] = async (args: {
+    config: unknown;
+    to: string;
+    tts?: TtsSynthesizer;
+  }) => {
+    return testTrunk({ ...args, pool, logger });
+  };
+
+  return {
+    id: "sip",
+    label: "SIP trunk (direct)",
+    capabilities: {
+      usesPlatformSpeech: true,
+      dtmf: true,
+      speechInput: true,
+      sip: true,
+    },
+    config: new Versioned({ version: 1, schema: sipConfigSchema }),
+    placeCall,
+    testConnection: test,
+  };
+}
+
+async function runCall({
+  config: rawConfig,
+  request,
+  onEvent,
+  tts,
+  speech,
+  nodes,
+  signal,
+  pool,
+  logger,
+  answerPauseMs,
+}: {
+  config: unknown;
+  request: PlaceCallRequest;
+  onEvent: (event: CallEvent) => Promise<void>;
+  tts: TtsSynthesizer;
+  speech: { stt: SpeechTranscriber; assistant: CallResponder };
+  nodes: FlowNodeRegistry;
+  signal?: AbortSignal;
+  pool: EndpointPool;
+  logger: DialLogger;
+  answerPauseMs?: number;
+}): Promise<void> {
+  const emit = async (event: EventInput) => {
+    try {
+      await onEvent({
+        ...event,
+        callId: request.callId,
+        at: new Date().toISOString(),
+      });
+    } catch (error) {
+      logger.warn(
+        `Reporting ${event.type} for call ${request.callId} failed: ${extractErrorMessage(error)}`,
+      );
+    }
+  };
+  const lifecycle = (type: LifecycleType, detail?: string) =>
+    emit({ type, ...(detail === undefined ? {} : { detail }) });
+
+  const resolved = resolveSipConfig({ input: rawConfig });
+  if (!resolved.ok) {
+    await lifecycle("failed", resolved.message);
+    return;
+  }
+  const config: SipConfig = resolved.config;
+  logger.debug(
+    `Call ${request.callId}: dialing via ${describeConfig({ config })}`,
+  );
+
+  let result: DialResult;
+  try {
+    result = await dial({
+      config,
+      to: request.to,
+      pool,
+      logger,
+      signal,
+      onRinging: () => void lifecycle("ringing"),
+    });
+  } catch (error) {
+    await lifecycle("failed", extractErrorMessage(error));
+    return;
+  }
+  if (result.kind !== "answered") {
+    await lifecycle(result.kind, result.detail);
+    return;
+  }
+
+  const { call } = result;
+  const onAbort = () => void call.hangup();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    await lifecycle("answered");
+    const run = await runFlow({
+      call,
+      flow: request.flow,
+      locale: request.locale,
+      tts,
+      speech,
+      nodes,
+      signal,
+      answerPauseMs,
+      log: (message) => logger.debug(`Call ${request.callId}: ${message}`),
+      onInput: ({ stepId, digits }) =>
+        emit(
+          digits === ""
+            ? { type: "timeout", stepId }
+            : { type: "digits", stepId, digits },
+        ),
+      onSpeech: ({ stepId, text, confidence, reply }) =>
+        emit({
+          type: "speech",
+          stepId,
+          text,
+          confidence,
+          ...(reply === undefined ? {} : { reply }),
+        }),
+    });
+    if (!call.hasEnded) await call.hangup();
+    const reason = await call.closeWhenEnded();
+    const detail =
+      run.stoppedBy === "callee_hung_up" || reason === "remote_hangup"
+        ? "The callee hung up"
+        : run.stoppedBy === "aborted"
+          ? "Call aborted by the platform"
+          : reason === "max_duration"
+            ? "Maximum call duration reached"
+            : "Call flow finished";
+    await lifecycle("completed", detail);
+  } catch (error) {
+    logger.warn(
+      `Call ${request.callId} failed during the flow: ${extractErrorMessage(error)}`,
+    );
+    await call.hangup().catch(() => {});
+    await lifecycle("failed", `Call flow error: ${extractErrorMessage(error)}`);
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+  }
+}
+
+/**
+ * Check the config; with a destination also place a short call. Without a
+ * destination only a SIP OPTIONS probe runs, which proves the trunk is
+ * reachable. A spoken sentence needs a TTS synthesizer; when the platform does
+ * not pass one the call plays a short two-tone chime instead.
+ */
+async function testTrunk({
+  config: rawConfig,
+  to,
+  tts,
+  pool,
+  logger,
+}: {
+  config: unknown;
+  to: string;
+  tts?: TtsSynthesizer;
+  pool: EndpointPool;
+  logger: DialLogger;
+}): Promise<{ ok: boolean; message: string }> {
+  const resolved = resolveSipConfig({ input: rawConfig });
+  if (!resolved.ok) return { ok: false, message: resolved.message };
+  const { config } = resolved;
+
+  if (to.trim() === "") {
+    let lease;
+    try {
+      lease = await pool.acquire({ config });
+    } catch (error) {
+      return { ok: false, message: extractErrorMessage(error) };
+    }
+    try {
+      const probe = await probeOptions({
+        endpoint: lease.endpoint,
+        domain: config.domain ?? config.host,
+        user: config.fromNumber,
+      });
+      return probe.reachable
+        ? {
+            ok: true,
+            message: `The trunk answered OPTIONS with ${probe.status} ${probe.reason} (${describeConfig({ config })})`,
+          }
+        : {
+            ok: false,
+            message: `The trunk did not answer OPTIONS: ${probe.detail}`,
+          };
+    } finally {
+      await lease.release();
+    }
+  }
+
+  const result = await dial({ config, to, pool, logger });
+  if (result.kind !== "answered") {
+    return {
+      ok: false,
+      message: `Test call to ${to} did not connect: ${result.kind} (${result.detail})`,
+    };
+  }
+  const { call } = result;
+  try {
+    await call.pause({ ms: 400 });
+    let spoke = false;
+    if (tts !== undefined) {
+      try {
+        const spoken = await tts.synthesize({
+          text: "This is a test call from Checkstack.",
+          locale: "en",
+        });
+        await call.say({ pcm: ttsToPcm({ result: spoken }) });
+        spoke = true;
+      } catch (error) {
+        logger.warn(
+          `Test call: speech synthesis failed, playing a chime instead: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
+    if (!spoke) {
+      await call.say({ pcm: tonePcm({ ms: 350, hz: 880 }) });
+      await call.say({ pcm: tonePcm({ ms: 350, hz: 660 }) });
+    }
+    return {
+      ok: true,
+      message: `Test call to ${to} was answered and played ${spoke ? "a spoken test sentence" : "a test chime"}`,
+    };
+  } finally {
+    await call.hangup();
+  }
+}

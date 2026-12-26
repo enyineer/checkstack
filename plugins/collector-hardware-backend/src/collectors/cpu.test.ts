@@ -118,8 +118,14 @@ describe("CpuCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgUsagePercent.avg).toBe(50);
       expect(aggregated.maxUsagePercent.max).toBe(75);
@@ -133,7 +139,7 @@ describe("CpuCollector", () => {
       const collector = new CpuCollector();
 
       expect(collector.id).toBe("cpu");
-      expect(collector.displayName).toBe("CPU Metrics");
+      expect(collector.label).toBe("CPU metrics");
       expect(collector.supportedPlugins).toHaveLength(1);
     });
   });

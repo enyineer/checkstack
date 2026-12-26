@@ -3,7 +3,7 @@ import {
   createCachedScope,
   type CachedScope,
 } from "@checkstack/cache-utils";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 /**
  * Router-level cache for the anomaly plugin's read APIs.
@@ -81,16 +81,16 @@ export function createAnomalyRouterCache({
     cacheManager,
     pluginId: "anomaly-router",
     defaultTtlMs: ANOMALY_TTL_MS,
-    onError: (op: string, error: unknown) => {
+    onError: ({ op, error }) => {
       logger.warn(`anomaly router cache ${op} failed: ${String(error)}`);
     },
   });
 
   return {
-    wrapAnomalies: (input, loader) => scope.wrap(anomaliesKey(input), loader),
-    wrapBaselines: (input, loader) => scope.wrap(baselinesKey(input), loader),
-    invalidateAnomalies: () => scope.invalidatePrefix(ANOMALIES_PREFIX),
-    invalidateBaselines: () => scope.invalidatePrefix(BASELINES_PREFIX),
+    wrapAnomalies: (input, loader) => scope.wrap({ key: anomaliesKey(input), loader }),
+    wrapBaselines: (input, loader) => scope.wrap({ key: baselinesKey(input), loader }),
+    invalidateAnomalies: () => scope.invalidatePrefix({ prefix: ANOMALIES_PREFIX }),
+    invalidateBaselines: () => scope.invalidatePrefix({ prefix: BASELINES_PREFIX }),
     scope,
   };
 }

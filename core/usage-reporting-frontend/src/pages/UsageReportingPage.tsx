@@ -1,0 +1,214 @@
+import { CHANGES_SAVED } from "@checkstack/common";
+import React, { useState } from "react";
+import { ExternalLink } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  SettingsSaveBar,
+  Disclosure,
+  SettingsPageLayout,
+  SettingsSection,
+  useToast,
+  withToast,
+  formatDateTime,
+  QueryBoundary,
+  linkClass,
+  cn,
+} from "@checkstack/ui";
+import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  UsageReportingApi,
+  type UsageReportingLevel,
+  type UsageReportingStatus,
+} from "@checkstack/usage-reporting-common";
+import { PayloadDisclosure } from "../components/PayloadDisclosure";
+import { ReportPreview } from "../components/ReportPreview";
+import { ReportViewer } from "../components/ReportViewer";
+import { UsageLevelCards } from "../components/UsageLevelCards";
+import { describeLevel, formatReportStatus } from "../logic/status-text";
+
+/** The public page where the aggregated, anonymous numbers are published. */
+export const PUBLIC_STATS_URL = "https://usage.checkstack.dev/";
+
+/**
+ * The Usage reports tab of Settings > About this installation: the level (with who set it), what the
+ * next report would contain, and the last report that was sent.
+ */
+export function UsageReportingPage(): React.ReactElement {
+  const client = usePluginClient(UsageReportingApi);
+  const status = client.getStatus.useGatedQuery();
+
+  return (
+    <SettingsPageLayout title="About this installation">
+      <QueryBoundary
+        query={status}
+        resource="the usage report settings"
+        kind="form"
+      >
+        {(data) => (
+        <div className="space-y-6">
+          <LevelSection status={data} />
+          <NextReportSection status={data} />
+          <LastReportSection />
+          <p className="text-sm text-muted-foreground">
+            The combined, anonymous numbers from every opted-in installation are
+            public:{" "}
+            <a
+              href={PUBLIC_STATS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(linkClass, "inline-flex items-center gap-1")}
+            >
+              usage.checkstack.dev
+              <ExternalLink className="h-3 w-3" aria-hidden />
+            </a>
+          </p>
+        </div>
+        )}
+      </QueryBoundary>
+    </SettingsPageLayout>
+  );
+}
+
+function LevelSection({
+  status,
+}: {
+  status: UsageReportingStatus;
+}): React.ReactElement {
+  const client = usePluginClient(UsageReportingApi);
+  const setLevel = client.setLevel.useMutation();
+  const toast = useToast();
+  const [picked, setPicked] = useState<UsageReportingLevel | undefined>();
+  const fixedByEnvironment = status.source === "environment";
+  const selected = picked ?? status.level;
+  const changed = selected !== status.level;
+
+  const save = async (): Promise<void> => {
+    const saved = await withToast(
+      toast,
+      setLevel.mutateAsync({ level: selected }),
+      { ok: CHANGES_SAVED, fail: "Could not save the settings" },
+    );
+    if (saved.ok) setPicked(undefined);
+  };
+
+  return (
+    <SettingsSection
+      id="level"
+      title="What to share"
+      description="Nothing is sent unless you choose something here. The data is anonymous and never sold."
+    >
+      <div className="space-y-4" id="field-level">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Currently</span>
+          <Badge variant="outline">{describeLevel({ level: status.level })}</Badge>
+          <span className="text-muted-foreground">
+            {fixedByEnvironment
+              ? "Set by your server administrator."
+              : status.needsDecision
+                ? "Nobody has decided yet."
+                : "Set by an administrator."}
+          </span>
+        </div>
+
+        {fixedByEnvironment ? (
+          <Alert tone="info">
+            <AlertDescription>
+              You cannot change this here.
+              <Disclosure label="How to change this" className="mt-1">
+                <p className="mt-1">
+                  The server is started with the environment variable
+                  CHECKSTACK_USAGE_REPORTING or DO_NOT_TRACK. Remove it and
+                  restart the server to choose here.
+                </p>
+              </Disclosure>
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <>
+            <UsageLevelCards<UsageReportingLevel>
+              includeOff
+              value={selected}
+              onChange={setPicked}
+              disabled={setLevel.isPending}
+            />
+            <PayloadDisclosure
+              level={selected === "off" ? undefined : selected}
+            />
+            <SettingsSaveBar
+              dirty={changed}
+              pending={setLevel.isPending}
+              onSave={() => void save()}
+              onDiscard={() => setPicked(undefined)}
+            />
+          </>
+        )}
+      </div>
+    </SettingsSection>
+  );
+}
+
+function NextReportSection({
+  status,
+}: {
+  status: UsageReportingStatus;
+}): React.ReactElement {
+  return (
+    <SettingsSection
+      id="next-report"
+      title="Next report"
+      description="What would be sent now. One report is sent per day."
+    >
+      {status.level === "off" ? (
+        <p className="text-sm text-muted-foreground">
+          Usage reports are off, so nothing is collected or sent.
+          {status.source === "environment"
+            ? ""
+            : " Choose above what to share to see what would be sent."}
+        </p>
+      ) : (
+        <ReportPreview level={undefined} />
+      )}
+    </SettingsSection>
+  );
+}
+
+function LastReportSection(): React.ReactElement {
+  const client = usePluginClient(UsageReportingApi);
+  const last = client.getLastReport.useGatedQuery();
+
+  return (
+    <SettingsSection
+      id="last-report"
+      title="Last report"
+      description="The report that was last sent, as it was sent."
+    >
+      <QueryBoundary
+        query={last}
+        resource="the last report"
+        kind="detail"
+      >
+        {(data) =>
+          data.sentAt === null ? (
+          <p className="text-sm text-muted-foreground">
+            No report has been sent yet.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-foreground">
+                {formatDateTime(data.sentAt)}
+              </span>
+              <Badge variant="outline">
+                {formatReportStatus({ status: data.status })}
+              </Badge>
+            </div>
+            {data.report && <ReportViewer report={data.report} />}
+          </div>
+          )
+        }
+      </QueryBoundary>
+    </SettingsSection>
+  );
+}

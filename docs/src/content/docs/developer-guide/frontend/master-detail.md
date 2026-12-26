@@ -58,7 +58,7 @@ function useRunSelection({ systemId, configurationId }: {
     navigate(
       resolveRoute(healthcheckRoutes.routes.historyRun, {
         systemId,
-        configurationId,
+        configId: configurationId,
         runId: nextRunId,
       }),
     );
@@ -67,7 +67,7 @@ function useRunSelection({ systemId, configurationId }: {
     navigate(
       resolveRoute(healthcheckRoutes.routes.historyDetail, {
         systemId,
-        configurationId,
+        configId: configurationId,
       }),
       { replace: true },
     );
@@ -147,7 +147,7 @@ function RunHistory({ systemId, configurationId, runs }: {
         <Sheet open={!!runId} onOpenChange={(open) => !open && clearSelection()}>
           <SheetContent size="xl">
             <SheetHeader>
-              <SheetTitle>Run detail</SheetTitle>
+              <SheetTitle>{selectedTitle}</SheetTitle>
             </SheetHeader>
             <SheetBody>
               {runId && <MyDetailPanel runId={runId} />}
@@ -184,5 +184,4 @@ interface RunDetailPanelProps {
 
 - [Health check charts](/checkstack/developer-guide/frontend/healthcheck-charts/) - the auto tile grid `RunDetailPanel` renders in its Charts tab.
 - [List states](/checkstack/developer-guide/frontend/list-states/) - empty, loading, and error affordances for the master list.
-- [Performance and accessibility](/checkstack/developer-guide/frontend/performance/) - the `isLowPower` fallbacks the chart primitives honor.
-</content>
+- [Performance and accessibility](/checkstack/developer-guide/frontend/performance/) - how animation is gated behind Reduce motion.

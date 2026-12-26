@@ -32,11 +32,39 @@ export interface TimeSeries {
   name: string;
   unit?: DashboardUnit;
   points: TimeSeriesPoint[];
+  /**
+   * Set on the "Other" series a data source adds when it has more series than a
+   * chart can show: how many series it stands for. It is always computed from
+   * all of them, so stacked totals stay right, and every visualization says how
+   * many series are drawn on their own.
+   */
+  otherCount?: number;
+  /** Set when `points` are merged from more points (see {@link mergePoints}). */
+  merged?: MergedPoints;
+}
+
+/**
+ * What a series knew before its points were merged for a small screen. Merged
+ * points draw the right shape, but a total or a maximum taken from them would be
+ * wrong, so both travel along.
+ */
+export interface MergedPoints {
+  /** How many original points one point stands for: its value is their mean. */
+  size: number;
+  /** Every original value was a whole number, so the values are counts. */
+  counts: boolean;
+  /** Each calculation, made from the original points. */
+  reduced: Record<Reducer, number | null>;
 }
 
 export interface TimeSeriesFrame {
   kind: "timeseries";
   series: TimeSeries[];
+  /**
+   * Set when the series do not cover all of the data: one sentence that every
+   * visualization shows under its content.
+   */
+  notice?: string;
 }
 
 export type TableColumnType = "string" | "number" | "time" | "status";
@@ -46,6 +74,12 @@ export interface TableColumn {
   label: string;
   type: TableColumnType;
   unit?: DashboardUnit;
+  /**
+   * For a `status` column: the key of the row's cell with the word to show
+   * next to the status sign, when the thing has words of its own ("SLO
+   * missed"). Without it the sign says the general word ("Degraded").
+   */
+  labelKey?: string;
 }
 
 export type TableCell = string | number | null;
@@ -54,6 +88,11 @@ export interface TableFrame {
   kind: "table";
   columns: TableColumn[];
   rows: Array<Record<string, TableCell>>;
+  /**
+   * Set when the frame does not cover all of the data: one sentence that every
+   * visualization shows under its content.
+   */
+  notice?: string;
 }
 
 export type LogLevel =
@@ -72,12 +111,19 @@ export interface LogEntry {
   level: LogLevel;
   message: string;
   attributes?: Record<string, string>;
+  /** How many attributes were left out of `attributes`. */
+  omittedAttributes?: number;
   traceId?: string;
 }
 
 export interface LogsFrame {
   kind: "logs";
   entries: LogEntry[];
+  /**
+   * Set when the frame does not cover all of the data: one sentence that every
+   * visualization shows under its content.
+   */
+  notice?: string;
 }
 
 export type DataFrame = TimeSeriesFrame | TableFrame | LogsFrame;
@@ -110,12 +156,27 @@ export const REDUCERS: ReadonlyArray<{ id: Reducer; label: string }> = [
   { id: "count", label: "Count" },
 ];
 
-/** Reduce a series' non-null values to one number (null when empty). */
+/**
+ * Reduce a series to one number: its non-null values, or the results made before
+ * its points were merged. Null when there is no value.
+ */
 export function reduceSeries({
+  series,
+  reducer,
+}: {
+  series: Pick<TimeSeries, "points" | "merged">;
+  reducer: Reducer;
+}): number | null {
+  return series.merged === undefined
+    ? reducePoints({ points: series.points, reducer })
+    : series.merged.reduced[reducer];
+}
+
+function reducePoints({
   points,
   reducer,
 }: {
-  points: TimeSeriesPoint[];
+  points: readonly TimeSeriesPoint[];
   reducer: Reducer;
 }): number | null {
   const values: number[] = [];
@@ -144,6 +205,54 @@ export function reduceSeries({
       return values.reduce((a, b) => a + b, 0) / values.length;
     }
   }
+}
+
+/**
+ * Draw a series with at most `max` points: each new point is the mean of `size`
+ * neighbors. Counts treat a missing value as 0, so `value * size`, summed, is
+ * still the exact total. Totals, maxima and the like are kept in `merged`. A
+ * series that is short enough comes back unchanged.
+ */
+export function mergePoints({
+  series,
+  max,
+}: {
+  series: TimeSeries;
+  max: number;
+}): TimeSeries {
+  const { points } = series;
+  if (points.length <= max || series.merged !== undefined) return series;
+  const size = Math.ceil(points.length / Math.max(1, max));
+  const counts = points.every((p) => p.v === null || Number.isInteger(p.v));
+  const merged: TimeSeriesPoint[] = [];
+  // Groups end at the newest point, so the last one is always complete.
+  for (let end = points.length; end > 0; end -= size) {
+    const group = points.slice(Math.max(0, end - size), end);
+    const values = group.flatMap((p) => (p.v === null ? [] : [p.v]));
+    const sum = values.reduce((a, b) => a + b, 0);
+    merged.push({
+      t: (group[0].t + (group.at(-1) ?? group[0]).t) / 2,
+      v: values.length === 0 ? null : sum / (counts ? size : values.length),
+    });
+  }
+  const reduced = (reducer: Reducer) => reducePoints({ points, reducer });
+  return {
+    ...series,
+    points: merged.toReversed(),
+    merged: {
+      size,
+      counts,
+      reduced: {
+        last: reduced("last"),
+        first: reduced("first"),
+        mean: reduced("mean"),
+        min: reduced("min"),
+        max: reduced("max"),
+        sum: reduced("sum"),
+        count: reduced("count"),
+      },
+    },
+  };
 }
 
 /** All time series of a list of frames, flattened in order. */
@@ -186,7 +295,7 @@ export function framesToTable({
       for (const s of frame.series) {
         rows.push({
           series: s.name,
-          value: reduceSeries({ points: s.points, reducer }),
+          value: reduceSeries({ series: s, reducer }),
         });
       }
     } else {

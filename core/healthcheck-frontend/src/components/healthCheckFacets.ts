@@ -1,5 +1,6 @@
+import { SYSTEM_FILTER_PARAM } from "@checkstack/common";
 import { z } from "zod";
-import type { HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
+import { checkTypeLabel, type HealthCheckConfiguration, type HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
 import {
   parsedFacetValue,
   type DataTableFacetControl,
@@ -35,7 +36,7 @@ import {
 export const HEALTHCHECK_FACET_ID = {
   strategy: "strategy",
   status: "status",
-  system: "system",
+  system: SYSTEM_FILTER_PARAM,
 } as const;
 
 /** Every facet id, for `useDataTableFilters`. */
@@ -60,23 +61,104 @@ export interface HealthCheckSystemOption {
   name: string;
 }
 
-/** Placeholder + accessible name of the search box. */
-export const HEALTHCHECK_SEARCH_PLACEHOLDER = "Search health checks";
+/** What a strategy calls itself, whatever its templates are named. */
+function ownName(strategy: FilterStrategy): string {
+  return checkTypeLabel({ strategy: { ...strategy, templates: [] }, collectorIds: [] }) ?? "Unknown check type";
+}
+
+/** Every type name the rows of one strategy can show. */
+function typeLabelsOf({
+  strategy,
+  configurations,
+}: {
+  strategy: FilterStrategy;
+  configurations: ReadonlyArray<FilterConfiguration>;
+}): string[] {
+  const starts = (strategy.templates ?? []).map(({ collectors }) => collectors.slice(0, 1).map((item) => item.collectorId));
+  const used = configurations.filter((config) => config.strategyId === strategy.id).map((config) => collectorIdsOf(config));
+  const all = [...starts, ...used];
+  return [
+    ...new Set(
+      (all.length > 0 ? all : [[]]).map(
+        (collectorIds) => checkTypeLabel({ strategy, collectorIds }) ?? ownName(strategy),
+      ),
+    ),
+  ];
+}
+
+type FilterStrategy = Pick<HealthCheckStrategyDto, "id" | "displayName" | "templates">;
+type FilterConfiguration = Pick<HealthCheckConfiguration, "strategyId" | "collectors">;
+
+function collectorIdsOf(config: FilterConfiguration): string[] {
+  return (config.collectors ?? []).map((entry) => entry.collectorId);
+}
 
 /**
- * Strategy options, from the strategy registry - so a newly installed strategy
- * shows up without a second list to maintain. Declared rather than derived
- * because the row carries an opaque id and the reader needs the display name.
+ * The type filter: one option for every name the Type column can show, sorted,
+ * so what a reader sees in a row is what they can search for. One strategy can
+ * have several names ("Website or API", "Multi-step HTTP request"). Two
+ * strategies can share one: the strategy's own name then tells them apart
+ * ("Website or API (HTTP or HTTPS)"), and types that still read the same are
+ * one option that matches all of them.
+ *
+ * A link that names a whole strategy keeps working: it selects every type of it.
  */
-export function strategyFilterOptions({
+export function strategyFilter({
   strategies,
+  configurations,
+  selected,
 }: {
-  strategies: HealthCheckStrategyDto[];
-}): DataTableFacetOption[] {
-  return strategies.map((strategy) => ({
-    value: strategy.id,
-    label: strategy.displayName,
-  }));
+  strategies: ReadonlyArray<FilterStrategy>;
+  configurations: ReadonlyArray<FilterConfiguration>;
+  /** The value in the address. */
+  selected?: string;
+}): {
+  options: DataTableFacetOption[];
+  /** The option the address stands for. */
+  selectedOption: string | undefined;
+  /** The option a health check belongs to. */
+  optionOf: (config: FilterConfiguration) => string;
+} {
+  const types = strategies.flatMap((strategy) =>
+    typeLabelsOf({ strategy, configurations }).map((label, _index, own) => ({
+      strategy,
+      label,
+      value: own.length === 1 ? strategy.id : `${strategy.id}:${label}`,
+    })),
+  );
+  const uses = new Map<string, number>();
+  for (const { label } of types) uses.set(label, (uses.get(label) ?? 0) + 1);
+
+  // The first type of a name stands for every other one that reads the same.
+  const valueByName = new Map<string, string>();
+  const optionByType = new Map<string, string>();
+  for (const { strategy, label, value } of types) {
+    const own = ownName(strategy);
+    const name = (uses.get(label) ?? 0) > 1 && own !== label ? `${label} (${own})` : label;
+    const option = valueByName.get(name) ?? value;
+    valueByName.set(name, option);
+    optionByType.set(value, option);
+  }
+  const options = [...valueByName]
+    .map(([label, value]) => ({ value, label }))
+    .toSorted((a, b) => a.label.localeCompare(b.label));
+
+  const byId = new Map(strategies.map((strategy) => [strategy.id, strategy]));
+  const selectedOption = selected ? (optionByType.get(selected) ?? selected) : undefined;
+  const wholeStrategy =
+    selected && !optionByType.has(selected) ? byId.get(selected) : undefined;
+  if (wholeStrategy) options.unshift({ value: wholeStrategy.id, label: `${ownName(wholeStrategy)} (all)` });
+
+  return {
+    options,
+    selectedOption,
+    optionOf: (config) => {
+      const { strategyId } = config;
+      if (strategyId === wholeStrategy?.id) return strategyId;
+      const label = checkTypeLabel({ strategy: byId.get(strategyId), collectorIds: collectorIdsOf(config) });
+      return optionByType.get(`${strategyId}:${label}`) ?? optionByType.get(strategyId) ?? strategyId;
+    },
+  };
 }
 
 /** Active vs paused, derived from `config.paused`. */
@@ -96,8 +178,8 @@ export function healthCheckSystemControl({
 }): DataTableFacetControl {
   return {
     id: HEALTHCHECK_FACET_ID.system,
-    label: "Assigned system",
-    anyLabel: "All systems",
+    label: "System",
+    kind: "search",
     options: systems.map((system) => ({
       value: system.id,
       label: system.name,

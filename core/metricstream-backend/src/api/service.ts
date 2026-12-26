@@ -1,15 +1,26 @@
+import { mergePartialUpdate } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
-  Logger,
+  ScopedQueryRunner,
   RpcClient,
+  EmitHookFn,
 } from "@checkstack/backend-api";
-import { withScopedTransaction } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import { emitResourceLifecycle, readScopeSql, withScopedTransaction, notFound,
+  containsPattern,
+} from "@checkstack/backend-api";
+import type { ReadScope, Logger } from "@checkstack/common";
+import {
+  acceptAnyEnvironment,
+  type EnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   MAX_CHART_EXEMPLARS,
+  MAX_GROUP_BY_VALUES,
+  MAX_SELECTED_SERIES,
   MetricStreamConfigSchema,
   metricstreamResourceTypes,
   type MetricStream,
@@ -25,6 +36,11 @@ import {
   type ListMetricSeries,
   type GetMetricBuckets,
   type GetMetricBucketsResult,
+  type GetMetricBucketsByLabel,
+  type GetMetricBucketsByLabelResult,
+  type BucketGrain,
+  type LabelFilter,
+  type MetricBucketPoint,
   type ListImportantEvents,
   type ListImportantEventsResult,
   type ImportantEvent,
@@ -48,6 +64,10 @@ import {
 } from "../schema";
 import type { Storage } from "../storage";
 import {
+  createMetricMultiStreamReads,
+  type MetricMultiStreamReads,
+} from "./multi-stream";
+import {
   chunk,
   STORAGE_CHUNK_SIZE,
   listMetricNames as listMetricNamesStorage,
@@ -55,7 +75,6 @@ import {
 import {
   createSystemLinkOperations,
   type SystemLinkOperations,
-  type AssertAddedSystemsReadable,
 } from "./system-links";
 import {
   resolveGrain,
@@ -63,30 +82,55 @@ import {
   partitionWindowAtBoundary,
   foldMetricPointsByHour,
   mergeMetricPoints,
+  mergeSeriesTotals,
   readBucketPoints,
+  readSeriesTotals,
+  type SeriesTotals,
 } from "./buckets-merge";
+import { splitByLabel } from "./label-groups";
 
 /** How many stream-scoped rows to delete per batch in the deleteStream cascade. */
 const CASCADE_BATCH = 5000;
-/** Max concrete series a chart/aggregate selection resolves (label cardinality bound). */
-const MAX_SELECTED_SERIES = 20_000;
 /** Top metric names surfaced on the overview page. */
 const OVERVIEW_TOP_METRICS = 5;
 
-export interface MetricstreamService {
-  createStream(input: CreateMetricStream): Promise<MetricStream>;
-  updateStream(input: { id: string; body: UpdateMetricStream }): Promise<MetricStream>;
-  deleteStream(input: { id: string }): Promise<void>;
-  listStreams(): Promise<{ streams: MetricStream[] }>;
-  listStreamSummaries(): Promise<{ summaries: MetricStreamSummary[] }>;
+export interface MetricstreamService extends MetricMultiStreamReads {
+  /**
+   * Stream writes record their `core.resource.*` lifecycle event through the
+   * SAME transaction as the write (`emitHook` with `tx`), so the event commits
+   * or rolls back with it. Side effects outside the database (grant cleanup,
+   * link-change announcement, source cascade) run after the commit.
+   */
+  createStream(
+    input: CreateMetricStream,
+    options: { emitHook: EmitHookFn },
+  ): Promise<MetricStream>;
+  updateStream(
+    input: { id: string; body: UpdateMetricStream },
+    options: { emitHook: EmitHookFn },
+  ): Promise<MetricStream>;
+  /** `deleted` is false when no such stream existed (nothing to announce). */
+  deleteStream(
+    input: { id: string },
+    options: { emitHook: EmitHookFn },
+  ): Promise<{ deleted: boolean }>;
+  /** `scope`: the caller's read scope, applied in the query (absent = trusted internal read). */
+  listStreams(input?: { scope?: ReadScope }): Promise<{ streams: MetricStream[] }>;
+  listStreamSummaries(input?: {
+    scope?: ReadScope;
+  }): Promise<{ summaries: MetricStreamSummary[] }>;
   getStream(input: { id: string }): Promise<MetricStream>;
-  listStreamsForPicker(): Promise<StreamForPicker[]>;
+  /** Streams the caller can read (`scope` from `resolveCallerReadScope`). */
+  listStreamsForPicker(input: { scope: ReadScope }): Promise<StreamForPicker[]>;
 
   listMetricNames(input: ListMetricNames): Promise<{ names: MetricNameInfo[] }>;
   listLabelKeys(input: ListLabelKeys): Promise<{ keys: string[] }>;
   listLabelValues(input: ListLabelValues): Promise<{ values: string[] }>;
   listMetricSeries(input: ListMetricSeries): Promise<{ series: MetricSeriesInfo[] }>;
   getMetricBuckets(input: GetMetricBuckets): Promise<GetMetricBucketsResult>;
+  getMetricBucketsByLabel(
+    input: GetMetricBucketsByLabel,
+  ): Promise<GetMetricBucketsByLabelResult>;
   listImportantEvents(input: ListImportantEvents): Promise<ListImportantEventsResult>;
   getStreamOverview(input: { streamId: string }): Promise<StreamOverview>;
 
@@ -94,16 +138,14 @@ export interface MetricstreamService {
   // The "cannot expose what you cannot see" gate on setSystemLinks runs in the
   // router (injected authorizer), so these stay pure persistence/reads.
   listSystemLinks(input: { streamId: string }): Promise<ListSystemLinksResult>;
-  setSystemLinks(input: {
-    streamId: string;
-    systemIds: string[];
-    assertAddedReadable: AssertAddedSystemsReadable;
-  }): Promise<void>;
+  setSystemLinks: SystemLinkOperations["setSystemLinks"];
   listStreamsForSystem(input: {
     systemId: string;
+    scope?: ReadScope;
   }): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(input: {
     systemIds: string[];
+    scope?: ReadScope;
   }): Promise<ListLinkedStreamStatusesResult>;
 }
 
@@ -113,6 +155,8 @@ export function createMetricstreamService({
   logger,
   rpcClient,
   sourceLifecycle,
+  validateEnvironment = acceptAnyEnvironment,
+  onLinksChanged,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -129,12 +173,24 @@ export function createMetricstreamService({
    * cascade (the stream deletion itself already succeeded).
    */
   sourceLifecycle?: TelemetrySourceLifecycle;
+  /**
+   * Gate for a stream's `environmentId` on create/update: rejects an id the
+   * catalog does not know. Optional so lightweight tests can omit it (any id
+   * is then accepted); `registerApi` wires the catalog-backed validator.
+   */
+  validateEnvironment?: EnvironmentValidator;
+  /**
+   * Announces a committed change to the stream -> system links (system links
+   * edited, a stream deleted) to the team-access inheritance edge.
+   */
+  onLinksChanged?: () => Promise<void>;
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
 }): MetricstreamService {
   const systemLinkOps: SystemLinkOperations = createSystemLinkOperations({
     db,
     now,
+    onLinksChanged,
   });
 
   async function getStreamRowOrThrow(id: string) {
@@ -144,21 +200,29 @@ export function createMetricstreamService({
       .where(eq(metricStreams.id, id))
       .limit(1);
     if (!row) {
-      throw new ORPCError("NOT_FOUND", { message: "Metric stream not found" });
+      throw notFound({ what: "Metric stream" });
     }
     return row;
   }
 
-  /** Resolve the series ids a `(metricName, labelFilters)` selection matches. */
-  async function selectMatchingSeriesIds({
+  /**
+   * The series a `(metricName, labelFilters)` selection matches, each with its
+   * value of the `groupBy` label (null without one).
+   */
+  async function selectMatchingSeries({
     streamId,
     metricName,
     labelFilters,
+    groupBy,
   }: {
     streamId: string;
     metricName: string;
-    labelFilters?: { key: string; value: string }[];
-  }): Promise<string[]> {
+    labelFilters?: LabelFilter[];
+    groupBy?: string;
+  }): Promise<{
+    series: Array<{ id: string; value: string | null }>;
+    seriesLimit: number | undefined;
+  }> {
     const conditions = [
       eq(metricSeries.streamId, streamId),
       eq(metricSeries.name, metricName),
@@ -171,102 +235,276 @@ export function createMetricstreamService({
       );
     }
     const rows = await db
-      .select({ id: metricSeries.id })
+      .select({
+        id: metricSeries.id,
+        value:
+          groupBy === undefined
+            ? sql<string | null>`null`
+            : sql<string | null>`${metricSeries.labels} ->> ${groupBy}`,
+      })
       .from(metricSeries)
       .where(and(...conditions))
-      .limit(MAX_SELECTED_SERIES);
-    return rows.map((r) => r.id);
+      // Ordered, so a selection over the limit is the same one on every read.
+      .orderBy(metricSeries.id)
+      .limit(MAX_SELECTED_SERIES + 1);
+    return {
+      series: rows.slice(0, MAX_SELECTED_SERIES),
+      seriesLimit: rows.length > MAX_SELECTED_SERIES ? MAX_SELECTED_SERIES : undefined,
+    };
   }
 
-  return {
+  type Runner = ScopedQueryRunner<typeof schema>;
+
+  /**
+   * Run `read` with the tiers a window at `grain` is stored in. Minute grain is
+   * the minute tier. Hour grain is the hourly tier for the old part and minute
+   * buckets, not yet rolled up, for the recent one; both are read in one
+   * transaction, so a rollup in between cannot count a bucket twice or never.
+   */
+  async function withTiers<T>({
+    streamId,
+    from,
+    to,
+    grain,
+    read,
+  }: {
+    streamId: string;
+    from: Date;
+    to: Date;
+    grain: BucketGrain;
+    read: (args: {
+      runner: Runner;
+      tiers: Array<{ grain: BucketGrain; from: Date; to: Date }>;
+    }) => Promise<T>;
+  }): Promise<T> {
+    if (grain === "minute") {
+      return read({ runner: db, tiers: [{ grain: "minute", from, to }] });
+    }
+    const stream = await getStreamRowOrThrow(streamId);
+    const config = MetricStreamConfigSchema.parse(stream.config ?? {});
+    const { coarse, fine } = partitionWindowAtBoundary({
+      from,
+      to,
+      boundary: rollupBoundary({
+        now: now(),
+        minuteRetentionHours: config.minuteRetentionHours,
+      }),
+    });
+    return withScopedTransaction({
+      db,
+      run: (tx) =>
+        read({
+          runner: tx,
+          tiers: [
+            ...(coarse ? [{ grain: "hour" as const, ...coarse }] : []),
+            ...(fine ? [{ grain: "minute" as const, ...fine }] : []),
+          ],
+        }),
+    });
+  }
+
+  /** The points of a set of series over all tiers, in buckets of `grain`. */
+  async function readTieredPoints({
+    runner,
+    tiers,
+    seriesIds,
+    grain,
+  }: {
+    runner: Runner;
+    tiers: ReadonlyArray<{ grain: BucketGrain; from: Date; to: Date }>;
+    seriesIds: string[];
+    grain: BucketGrain;
+  }): Promise<MetricBucketPoint[]> {
+    let points: MetricBucketPoint[] = [];
+    for (const tier of tiers) {
+      const read = await readBucketPoints({ runner, seriesIds, ...tier });
+      points = mergeMetricPoints(
+        points,
+        tier.grain === grain ? read : foldMetricPointsByHour(read),
+      );
+    }
+    return points;
+  }
+
+  /** The unit registered for a metric name (null when it has none). */
+  async function readMetricUnit({
+    streamId,
+    metricName,
+  }: {
+    streamId: string;
+    metricName: string;
+  }): Promise<string | null> {
+    const [row] = await db
+      .select({ unit: metricNames.unit })
+      .from(metricNames)
+      .where(
+        and(
+          eq(metricNames.streamId, streamId),
+          eq(metricNames.name, metricName),
+        ),
+      )
+      .limit(1);
+    return row?.unit ?? null;
+  }
+
+  const singleStream: Omit<MetricstreamService, keyof MetricMultiStreamReads> = {
     ...systemLinkOps,
 
-    async createStream(input) {
+    async createStream(input, { emitHook }) {
+      await validateEnvironment({ environmentId: input.environmentId });
       const config = MetricStreamConfigSchema.parse(input.config ?? {});
       const id = crypto.randomUUID();
-      const [row] = await db
-        .insert(metricStreams)
-        .values({
-          id,
-          name: input.name,
-          description: input.description ?? null,
-          config,
-        })
-        .returning();
-      if (!row) {
-        throw new ORPCError("INTERNAL_SERVER_ERROR", {
-          message: "Failed to create metric stream",
-        });
-      }
+      const row = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const [inserted] = await tx
+            .insert(metricStreams)
+            .values({
+              id,
+              name: input.name,
+              description: input.description ?? null,
+              environmentId: input.environmentId ?? null,
+              config,
+            })
+            .returning();
+          if (!inserted) {
+            throw new ORPCError("INTERNAL_SERVER_ERROR", {
+              message: "Failed to create metric stream",
+            });
+          }
+          await emitResourceLifecycle({
+            emitHook,
+            event: "created",
+            resourceType: metricstreamResourceTypes.stream,
+            ids: [inserted.id],
+            tx,
+          });
+          return inserted;
+        },
+      });
       return mapStreamRow(row);
     },
 
-    async updateStream({ id, body }) {
+    async updateStream({ id, body }, { emitHook }) {
       const existing = await getStreamRowOrThrow(id);
+      await validateEnvironment({ environmentId: body.environmentId });
       const nextConfig = body.config
-        ? MetricStreamConfigSchema.parse({ ...existing.config, ...body.config })
+        ? MetricStreamConfigSchema.parse(
+            mergePartialUpdate({
+              schema: MetricStreamConfigSchema,
+              current: existing.config,
+              update: body.config,
+            }),
+          )
         : existing.config;
-      const [row] = await db
-        .update(metricStreams)
-        .set({
-          name: body.name ?? existing.name,
-          description:
-            body.description === undefined
-              ? existing.description
-              : body.description,
-          config: nextConfig,
-          updatedAt: now(),
-        })
-        .where(eq(metricStreams.id, id))
-        .returning();
-      if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Metric stream not found" });
-      }
+      const row = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const [updated] = await tx
+            .update(metricStreams)
+            .set({
+              name: body.name ?? existing.name,
+              description:
+                body.description === undefined
+                  ? existing.description
+                  : body.description,
+              environmentId:
+                body.environmentId === undefined
+                  ? existing.environmentId
+                  : body.environmentId,
+              config: nextConfig,
+              updatedAt: now(),
+            })
+            .where(eq(metricStreams.id, id))
+            .returning();
+          if (!updated) {
+            throw notFound({ what: "Metric stream" });
+          }
+          await emitResourceLifecycle({
+            emitHook,
+            event: "updated",
+            resourceType: metricstreamResourceTypes.stream,
+            ids: [updated.id],
+            changedFields: Object.entries(body)
+              .filter(([, value]) => value !== undefined)
+              .map(([field]) => field),
+            tx,
+          });
+          return updated;
+        },
+      });
       return mapStreamRow(row);
     },
 
-    async deleteStream({ id }) {
+    async deleteStream({ id }, { emitHook }) {
       // Explicit cascade (no FKs): every stream-scoped table is cleared by hand
       // in ONE transaction. Buckets key on seriesId, so they are deleted by the
       // stream's series ids (batched). (Push tokens are the platform's now - a
       // `metricstream.push` source instance owns the token; deleting the source
       // there revokes it. Prometheus scrape targets likewise live in the
       // telemetry platform, whose source instances the operator manages there.)
-      await withScopedTransaction(db, async (tx) => {
-        // Delete buckets for this stream's series in bounded batches, then the
-        // series rows themselves.
-        for (;;) {
-          const batch = await tx
-            .select({ id: metricSeries.id })
-            .from(metricSeries)
-            .where(eq(metricSeries.streamId, id))
-            .limit(CASCADE_BATCH);
-          if (batch.length === 0) break;
-          const ids = batch.map((r) => r.id);
-          for (const part of chunk({ items: ids, size: STORAGE_CHUNK_SIZE })) {
-            await tx
-              .delete(metricMinuteBuckets)
-              .where(inArray(metricMinuteBuckets.seriesId, part));
-            await tx
-              .delete(metricHourlyBuckets)
-              .where(inArray(metricHourlyBuckets.seriesId, part));
+      const deleted = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          // Delete buckets for this stream's series in bounded batches, then the
+          // series rows themselves.
+          for (;;) {
+            const batch = await tx
+              .select({ id: metricSeries.id })
+              .from(metricSeries)
+              .where(eq(metricSeries.streamId, id))
+              .limit(CASCADE_BATCH);
+            if (batch.length === 0) break;
+            const ids = batch.map((r) => r.id);
+            for (const part of chunk({
+              items: ids,
+              size: STORAGE_CHUNK_SIZE,
+            })) {
+              await tx
+                .delete(metricMinuteBuckets)
+                .where(inArray(metricMinuteBuckets.seriesId, part));
+              await tx
+                .delete(metricHourlyBuckets)
+                .where(inArray(metricHourlyBuckets.seriesId, part));
+            }
+            await tx.delete(metricSeries).where(inArray(metricSeries.id, ids));
+            if (batch.length < CASCADE_BATCH) break;
           }
-          await tx.delete(metricSeries).where(inArray(metricSeries.id, ids));
-          if (batch.length < CASCADE_BATCH) break;
-        }
 
-        await tx.delete(metricNames).where(eq(metricNames.streamId, id));
-        await tx
-          .delete(metricImportantEvents)
-          .where(eq(metricImportantEvents.streamId, id));
-        await tx
-          .delete(metricStreamSystemLinks)
-          .where(eq(metricStreamSystemLinks.streamId, id));
-        await tx
-          .delete(metricStreamActivity)
-          .where(eq(metricStreamActivity.streamId, id));
-        await tx.delete(metricStreams).where(eq(metricStreams.id, id));
+          await tx.delete(metricNames).where(eq(metricNames.streamId, id));
+          await tx
+            .delete(metricImportantEvents)
+            .where(eq(metricImportantEvents.streamId, id));
+          await tx
+            .delete(metricStreamSystemLinks)
+            .where(eq(metricStreamSystemLinks.streamId, id));
+          await tx
+            .delete(metricStreamActivity)
+            .where(eq(metricStreamActivity.streamId, id));
+          const removed = await tx
+            .delete(metricStreams)
+            .where(eq(metricStreams.id, id))
+            .returning({ id: metricStreams.id });
+          // Only a stream that actually existed is announced.
+          if (removed.length === 0) return false;
+          await emitResourceLifecycle({
+            emitHook,
+            event: "deleted",
+            resourceType: metricstreamResourceTypes.stream,
+            ids: [id],
+            tx,
+          });
+          return true;
+        },
       });
+
+      // The stream's links went with it: announce so the inheritance edge drops
+      // what it derived from them (best-effort, never fails the delete).
+      try {
+        await onLinksChanged?.();
+      } catch (error) {
+        logger.warn(`metricstream: link-change announcement failed: ${String(error)}`);
+      }
 
       // Clean up the stream's ReBAC team grants (best-effort).
       await deleteStreamGrants({ rpcClient, streamId: id, logger });
@@ -281,61 +519,76 @@ export function createMetricstreamService({
         streamId: id,
         logger,
       });
+
+      return { deleted };
     },
 
-    async listStreams() {
-      const rows = await db.select().from(metricStreams);
+    async listStreams({ scope } = {}) {
+      const rows = await db
+        .select()
+        .from(metricStreams)
+        .where(
+          scope ? readScopeSql({ scope, column: metricStreams.id }) : undefined,
+        );
       return { streams: rows.map((row) => mapStreamRow(row)) };
     },
 
-    async listStreamSummaries() {
+    async listStreamSummaries({ scope } = {}) {
       // ONE set-based batch: base on every stream, then LEFT-fold the activity
-      // row and the distinct series count. `listKey` filters by each summary's
-      // `id` (the stream id) to the caller's readable set.
-      const summaries = await withScopedTransaction(db, async (tx) => {
-        // SEQUENTIAL on purpose: the three queries share this transaction's ONE
-        // pg client, and pg serializes (and deprecates, removing in pg@9)
-        // concurrent client.query() calls. Parallelize only across POOL
-        // clients (standalone scoped queries), never within a tx.
-        const streamRows = await tx
-          .select({ id: metricStreams.id, config: metricStreams.config })
-          .from(metricStreams);
-        const activityRows = await tx
-          .select({
-            streamId: metricStreamActivity.streamId,
-            lastReceivedAt: metricStreamActivity.lastReceivedAt,
-            approxDatapointsPerMinute:
-              metricStreamActivity.approxDatapointsPerMinute,
-            droppedSeriesCount: metricStreamActivity.droppedSeriesCount,
-          })
-          .from(metricStreamActivity);
-        const seriesCountRows = await tx
-          .select({
-            streamId: metricSeries.streamId,
-            count: sql<string>`count(*)`,
-          })
-          .from(metricSeries)
-          .groupBy(metricSeries.streamId);
-        const activityByStream = new Map(
-          activityRows.map((a) => [a.streamId, a]),
-        );
-        const seriesCountByStream = new Map(
-          seriesCountRows.map((r) => [r.streamId, Number(r.count)]),
-        );
-        return streamRows.map((s): MetricStreamSummary => {
-          const activity = activityByStream.get(s.id);
-          const config = MetricStreamConfigSchema.parse(s.config ?? {});
-          return {
-            id: s.id,
-            lastReceivedAt: activity?.lastReceivedAt ?? null,
-            approxDatapointsPerMinute: Number(
-              activity?.approxDatapointsPerMinute ?? 0,
-            ),
-            seriesCount: seriesCountByStream.get(s.id) ?? 0,
-            seriesCap: config.seriesCap,
-            droppedSeriesCount: Number(activity?.droppedSeriesCount ?? 0),
-          };
-        });
+      // row and the distinct series count. The caller's read scope is part of the
+      // stream query, so only readable streams are summarized.
+      const summaries = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          // SEQUENTIAL on purpose: the three queries share this transaction's ONE
+          // pg client, and pg serializes (and deprecates, removing in pg@9)
+          // concurrent client.query() calls. Parallelize only across POOL
+          // clients (standalone scoped queries), never within a tx.
+          const streamRows = await tx
+            .select({ id: metricStreams.id, config: metricStreams.config })
+            .from(metricStreams)
+            .where(
+              scope
+                ? readScopeSql({ scope, column: metricStreams.id })
+                : undefined,
+            );
+          const activityRows = await tx
+            .select({
+              streamId: metricStreamActivity.streamId,
+              lastReceivedAt: metricStreamActivity.lastReceivedAt,
+              approxDatapointsPerMinute:
+                metricStreamActivity.approxDatapointsPerMinute,
+              droppedSeriesCount: metricStreamActivity.droppedSeriesCount,
+            })
+            .from(metricStreamActivity);
+          const seriesCountRows = await tx
+            .select({
+              streamId: metricSeries.streamId,
+              count: sql<string>`count(*)`,
+            })
+            .from(metricSeries)
+            .groupBy(metricSeries.streamId);
+          const activityByStream = new Map(
+            activityRows.map((a) => [a.streamId, a]),
+          );
+          const seriesCountByStream = new Map(
+            seriesCountRows.map((r) => [r.streamId, Number(r.count)]),
+          );
+          return streamRows.map((s): MetricStreamSummary => {
+            const activity = activityByStream.get(s.id);
+            const config = MetricStreamConfigSchema.parse(s.config ?? {});
+            return {
+              id: s.id,
+              lastReceivedAt: activity?.lastReceivedAt ?? null,
+              approxDatapointsPerMinute: Number(
+                activity?.approxDatapointsPerMinute ?? 0,
+              ),
+              seriesCount: seriesCountByStream.get(s.id) ?? 0,
+              seriesCap: config.seriesCap,
+              droppedSeriesCount: Number(activity?.droppedSeriesCount ?? 0),
+            };
+          });
+        },
       });
       return { summaries };
     },
@@ -344,10 +597,11 @@ export function createMetricstreamService({
       return mapStreamRow(await getStreamRowOrThrow(id));
     },
 
-    async listStreamsForPicker() {
+    async listStreamsForPicker({ scope }) {
       const rows = await db
         .select({ id: metricStreams.id, name: metricStreams.name })
         .from(metricStreams)
+        .where(readScopeSql({ scope, column: metricStreams.id }))
         .orderBy(metricStreams.name);
       return rows.map((r) => ({ id: r.id, name: r.name }));
     },
@@ -389,7 +643,7 @@ export function createMetricstreamService({
       ];
       if (query) {
         conditions.push(
-          sql`(${metricSeries.labels} ->> ${key}) ilike ${`%${escapeLikePattern(query)}%`}`,
+          sql`(${metricSeries.labels} ->> ${key}) ilike ${containsPattern(query)}`,
         );
       }
       const rows = await db
@@ -427,17 +681,18 @@ export function createMetricstreamService({
     },
 
     async getMetricBuckets(input) {
-      const seriesIds = await selectMatchingSeriesIds({
-        streamId: input.streamId,
-        metricName: input.metricName,
-        labelFilters: input.labelFilters,
-      });
+      const { series, seriesLimit } = await selectMatchingSeries(input);
+      const seriesIds = series.map((s) => s.id);
       const grain = resolveGrain({
         from: input.from,
         to: input.to,
         explicit: input.grain,
       });
-      if (seriesIds.length === 0) return { grain, points: [], exemplars: [] };
+      const unit = await readMetricUnit({
+        streamId: input.streamId,
+        metricName: input.metricName,
+      });
+      if (seriesIds.length === 0) return { grain, unit, points: [], exemplars: [] };
 
       // Union the matching series' recent exemplars over the window - the chart's
       // click-through-to-trace markers. Independent of the bucket aggregation, so
@@ -450,54 +705,65 @@ export function createMetricstreamService({
         limit: MAX_CHART_EXEMPLARS,
       });
 
-      if (grain === "minute") {
-        const points = await readBucketPoints({
-          runner: db,
-          seriesIds,
-          from: input.from,
-          to: input.to,
-          grain: "minute",
-        });
-        return { grain, points, exemplars };
-      }
-
-      // Hour grain: coarse part from the hourly tier, recent fine part folded
-      // from minute buckets not yet rolled up, then merged by hour.
-      const stream = await getStreamRowOrThrow(input.streamId);
-      const config = MetricStreamConfigSchema.parse(stream.config ?? {});
-      const boundary = rollupBoundary({
-        now: now(),
-        minuteRetentionHours: config.minuteRetentionHours,
+      const points = await withTiers({
+        ...input,
+        grain,
+        read: ({ runner, tiers }) =>
+          readTieredPoints({ runner, tiers, seriesIds, grain }),
       });
-      const { coarse, fine } = partitionWindowAtBoundary({
+      return { grain, unit, points, exemplars, seriesLimit };
+    },
+
+    async getMetricBucketsByLabel(input) {
+      const { series, seriesLimit } = await selectMatchingSeries(input);
+      const seriesIds = series.map((s) => s.id);
+      const grain = resolveGrain({
         from: input.from,
         to: input.to,
-        boundary,
+        explicit: input.grain,
       });
-      const points = await withScopedTransaction(db, async (tx) => {
-        const coarsePoints = coarse
-          ? await readBucketPoints({
-              runner: tx,
-              seriesIds,
-              from: coarse.from,
-              to: coarse.to,
-              grain: "hour",
-            })
-          : [];
-        const finePoints = fine
-          ? foldMetricPointsByHour(
-              await readBucketPoints({
-                runner: tx,
-                seriesIds,
-                from: fine.from,
-                to: fine.to,
-                grain: "minute",
-              }),
-            )
-          : [];
-        return mergeMetricPoints(coarsePoints, finePoints);
+      const unit = await readMetricUnit(input);
+      if (seriesIds.length === 0) return { grain, unit, groups: [], other: null };
+      return withTiers({
+        ...input,
+        grain,
+        read: async ({ runner, tiers }) => {
+          let totals = new Map<string, SeriesTotals>();
+          for (const tier of tiers) {
+            totals = mergeSeriesTotals({
+              a: totals,
+              b: await readSeriesTotals({ runner, seriesIds, ...tier }),
+            });
+          }
+          const split = splitByLabel({
+            series,
+            totals,
+            aggregation: input.aggregation,
+            limit: MAX_GROUP_BY_VALUES,
+          });
+          // At most MAX_GROUP_BY_VALUES reads, one after the other: they share
+          // one connection.
+          const points = (ids: string[]) =>
+            readTieredPoints({ runner, tiers, seriesIds: ids, grain });
+          const groups: GetMetricBucketsByLabelResult["groups"] = [];
+          for (const group of split.groups) {
+            groups.push({ value: group.value, points: await points(group.seriesIds) });
+          }
+          return {
+            grain,
+            unit,
+            groups,
+            other:
+              split.other === null
+                ? null
+                : {
+                    valueCount: split.other.valueCount,
+                    points: await points(split.other.seriesIds),
+                  },
+            seriesLimit,
+          };
+        },
       });
-      return { grain: "hour", points, exemplars };
     },
 
     async listImportantEvents({ streamId, cursor, limit }) {
@@ -563,18 +829,18 @@ export function createMetricstreamService({
       };
     },
   };
+
+  return {
+    ...singleStream,
+    // Multi-stream reads for the Signals explorer (see ./multi-stream). The
+    // router authorizes the stream scope before calling them.
+    ...createMetricMultiStreamReads({ db }),
+  };
 }
 
 // =============================================================================
 // HELPERS
 // =============================================================================
-
-/**
- * Escape LIKE/ILIKE metacharacters so a search term is matched literally.
- */
-export function escapeLikePattern(text: string): string {
-  return text.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
-}
 
 async function deleteStreamGrants({
   rpcClient,
@@ -646,6 +912,7 @@ function mapStreamRow(row: typeof metricStreams.$inferSelect): MetricStream {
     id: row.id,
     name: row.name,
     description: row.description,
+    environmentId: row.environmentId,
     config: MetricStreamConfigSchema.parse(row.config ?? {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

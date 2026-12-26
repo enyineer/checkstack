@@ -1,66 +1,242 @@
-export * from "./config-secret-markers";
-export * from "./assertion-analytics";
+export {
+  HEALTHCHECK_SECRET_MARKER_PREFIX,
+  healthcheckSecretMarker,
+  isHealthcheckSecretMarker,
+} from "./config-secret-markers";
+export {
+  ASSERTIONS_AGG_KEY,
+  AssertionCountsSchema,
+  type AssertionKeyParts,
+  type AssertionOutcome,
+  AssertionOutcomeSchema,
+  type BucketAssertionStats,
+  BucketAssertionStatsSchema,
+  type CollectorVerdictRecord,
+  CollectorVerdictRecordSchema,
+  computeAssertionKey,
+  foldOutcomesIntoStats,
+  mergeAssertionStats,
+  parseAssertionKey,
+  readAssertionStats,
+  truncateActual,
+} from "./assertion-analytics";
 export * from "./access";
-export * from "./schemas";
-export * from "./run-timing-phases";
+export * from "./capabilities";
+export {
+  type AggregatedBucket,
+  type AggregatedBucketBase,
+  AggregatedBucketBaseSchema,
+  AggregatedBucketSchema,
+  type AssignmentDefaults,
+  AssignmentDefaultsSchema,
+  type AssignmentValues,
+  type AssociateHealthCheck,
+  AssociateHealthCheckSchema,
+  CollectorAssertionsSchema,
+  type CollectorConfigEntry,
+  CollectorConfigEntrySchema,
+  type CollectorDto,
+  CollectorDtoSchema,
+  type ConsecutiveThresholds,
+  ConsecutiveThresholdsSchema,
+  CreateAndAssignHealthCheckSchema,
+  type CreateHealthCheckConfiguration,
+  CreateHealthCheckConfigurationSchema,
+  DEFAULT_NOTIFICATION_POLICY,
+  DEFAULT_RETENTION_CONFIG,
+  DEFAULT_STATE_THRESHOLDS,
+  type DefinitionNames,
+  DefinitionNamesSchema,
+  type HealthCheckConfiguration,
+  HealthCheckConfigurationSchema,
+  type HealthCheckRun,
+  type HealthCheckRunPublic,
+  HealthCheckRunPublicSchema,
+  type HealthCheckRunResult,
+  HealthCheckRunResultSchema,
+  HealthCheckRunSchema,
+  type HealthCheckStatus,
+  HealthCheckStatusSchema,
+  type HealthCheckStrategyDto,
+  HealthCheckStrategyDtoSchema,
+  INHERITABLE_ASSIGNMENT_FIELDS,
+  INHERITABLE_FIELD_LABELS,
+  type InheritableAssignmentField,
+  InheritableAssignmentFieldSchema,
+  MAX_RECOVERY_SECONDS,
+  MIN_RECOVERY_SECONDS,
+  type NotificationPolicy,
+  NotificationPolicySchema,
+  PLATFORM_ASSIGNMENT_VALUES,
+  type ProvidedAssignmentSettings,
+  RecoverySecondsSchema,
+  type RetentionConfig,
+  RetentionConfigSchema,
+  type RunStats,
+  RunStatsBucketSchema,
+  RunStatsSchema,
+  type StateThresholds,
+  StateThresholdsSchema,
+  type StrategyTemplateDto,
+  StrategyTemplateDtoSchema,
+  type SystemHealthStatus,
+  SystemHealthStatusSchema,
+  TestNowInputSchema,
+  type UpdateHealthCheckConfiguration,
+  UpdateHealthCheckConfigurationSchema,
+  type ValidateConfigurationInput,
+  ValidateConfigurationInputSchema,
+  ValidateConfigurationResultSchema,
+  type WindowThresholds,
+  WindowThresholdsSchema,
+  applyInheritedValues,
+  providedFields,
+  readInheritedFields,
+  resolveInheritedFields,
+  valuesFromDefaults,
+} from "./schemas";
+export * from "./editor-forms";
+export {
+  type DescribeDraftInput,
+  type SentenceRule,
+  describeAssertionSet,
+  describeHealthCheckDraft,
+  describeRule,
+  describeThresholds,
+} from "./draft-summary";
+export {
+  type BuiltInDefaultLine,
+  builtInHealthCheckDefaults,
+} from "./platform-defaults";
+export * from "./notification-defaults-settings";
+export * from "./settings";
 export * from "./zod-health-result";
-export * from "./strategy-category";
+export * from "./tls-session-fields";
+export * from "./check-item-grade";
+export * from "./sensitive-headers";
+export * from "./check-type-label";
+export * from "./step-time";
+export {
+  CAPTURE_IMAGES_MAX_BYTES,
+  CAPTURE_IMAGES_MAX_COUNT,
+  IMAGE_OMISSION_MESSAGE_MAX,
+  IMAGE_OMISSION_REASONS,
+  type ImageOmission,
+  type ImageOmissionReason,
+  ImageOmissionReasonSchema,
+  ImageOmissionSchema,
+} from "./capture-images";
+export {
+  type CaptureSection,
+  CaptureSectionSchema,
+  type CollectorCapture,
+  CollectorCaptureSchema,
+  type EnvelopeCollectorInfo,
+  type RunCaptures,
+  RunCapturesSchema,
+  captureSectionId,
+  collectorSectionId,
+  runToResultEnvelope,
+  visibleCollectorFields,
+} from "./run-envelope";
+export {
+  type ResultFieldWords,
+  ResultFieldWordsSchema,
+  type RunExplanation,
+  type RunExplanationItem,
+  RunExplanationItemSchema,
+  type RunExplanationRule,
+  RunExplanationRuleSchema,
+  RunExplanationSchema,
+  REASON_NOT_SAVED,
+  UNKNOWN_ITEM_LABEL,
+  explainRun,
+  itemErrorText,
+  resultFieldName,
+  storedCollectorEntries,
+  storedRuleText,
+} from "./run-explanation";
+export { transportCause } from "./transport-words";
+export {
+  SQL_RESULT_GRID_MAX_ROWS,
+  type TlsChainEntry,
+  dnsRecordsViewer,
+  serializeSqlRows,
+  sqlResultGridViewer,
+  tlsCertificateChainViewer,
+} from "./result-viewers";
+export {
+  StrategyCategory,
+  type StrategyCategoryDescription,
+  type StrategyCategoryId,
+  describeStrategyCategory,
+} from "./strategy-category";
 export * from "./slots";
+export {
+  HealthCheckDiagramSlot,
+  type HealthCheckDiagramSlotContext,
+  type TypedAggregatedBucket,
+  defineDiagramExtension,
+} from "./diagram-slot";
 export * from "./run-trace-ids";
 export * from "./run-queue";
 export * from "./health-window";
-export * from "./environment-slices";
-export * from "./run-slices";
+export {
+  type EnvironmentSelector,
+  selectorIncludesEnvironment,
+} from "./environment-slices";
+export {
+  type RunSliceKey,
+  type SourceSelector,
+  isSourceSliceEffective,
+  runSliceKeyOf,
+  selectEffectiveRunSlices,
+} from "./run-slices";
+export {
+  type GetBulkSystemHeartbeatInput,
+  GetBulkSystemHeartbeatInputSchema,
+  GetBulkSystemHeartbeatOutputSchema,
+  type HeartbeatBucket,
+  HeartbeatBucketSchema,
+  type HeartbeatStatus,
+  HeartbeatStatusSchema,
+  MAX_HEARTBEAT_BUCKETS,
+  MAX_HEARTBEAT_SYSTEMS,
+  MIN_HEARTBEAT_BUCKETS,
+} from "./heartbeat";
+export * from "./problems";
+export * from "./status-page-widgets";
 
 // --- DTOs for API Responses ---
 //
 // `HealthCheckStrategyDto` and `CollectorDto` are the single source of truth in
 // `./schemas` (inferred from their Zod schemas) and re-exported above.
 
-import type { CollectorConfigEntry } from "./schemas";
 import { SystemHealthStatusSchema } from "./schemas";
 
-/**
- * Represents a Health Check Configuration (the check definition/template).
- * NOTE: This is derived from Zod schema but kept as interface for explicit type documentation.
- */
-export interface HealthCheckConfiguration {
-  id: string;
-  name: string;
-  strategyId: string;
-  config: Record<string, unknown>;
-  intervalSeconds: number;
-  collectors?: CollectorConfigEntry[];
-  paused: boolean;
-  /**
-   * READ-ONLY, populated only on REDACTED reads: which `x-secret` fields
-   * actually have a stored value, so the editor shows the "a secret is stored"
-   * hint / Clear only where one exists (a redacted read returns blank for both
-   * stored-inline and never-set secrets). `strategy` lists top-level strategy
-   * secret keys; `collectors` maps a collector entry id to its populated keys.
-   * Absent on writes and on non-redacted internal reads.
-   */
-  configuredSecrets?: {
-    strategy: string[];
-    collectors: Record<string, string[]>;
-  };
-  createdAt: Date;
-  updatedAt: Date;
-}
+// `HealthCheckConfiguration` is inferred from `HealthCheckConfigurationSchema`
+// in `./schemas` (re-exported above) - one source of truth for the shape.
 
 // HealthCheckRun and HealthCheckStatus types are now exported from ./schemas
 
 export * from "./rpc-contract";
-export * from "./system-signals";
+export type {
+  HealthcheckSignalStatuses,
+} from "./system-signals";
 export * from "./plugin-metadata";
 export * from "./notifications";
-export { healthcheckRoutes } from "./routes";
+export {
+  healthcheckRoutes,
+  healthcheckLegacyRedirects,
+  healthChecksIndexLegacyTarget,
+} from "./routes";
 
 // =============================================================================
 // REALTIME SIGNALS
 // =============================================================================
 
 import { createSignal } from "@checkstack/signal-common";
+import { healthCheckAccess } from "./access";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -69,8 +245,11 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend components listening to this signal can update live activity feeds.
  */
 export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
-  pluginMetadata,
-  event: "run.completed",
+  plugin: pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: healthCheckAccess.status,
+  id: "run.completed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     systemName: z.string(),
@@ -95,8 +274,11 @@ export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
  * like dashboard badges and dependency map node statuses.
  */
 export const SYSTEM_STATUS_CHANGED = createSignal({
-  pluginMetadata,
-  event: "system.status_changed",
+  plugin: pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: healthCheckAccess.status,
+  id: "system.status_changed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     /**
@@ -121,8 +303,9 @@ export const SYSTEM_STATUS_CHANGED = createSignal({
  * this tick, NOT that the check failed.
  */
 export const ENVIRONMENT_RESOLUTION_FAILED = createSignal({
-  pluginMetadata,
-  event: "environment.resolution_failed",
+  plugin: pluginMetadata,
+  id: "environment.resolution_failed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     configurationId: z.string(),
@@ -143,8 +326,9 @@ export const ENVIRONMENT_RESOLUTION_FAILED = createSignal({
  * refreshes the `[[healthcheck]]` react-query cache from it.
  */
 export const HEALTHCHECK_CONFIG_CHANGED = createSignal({
-  pluginMetadata,
-  event: "config.changed",
+  plugin: pluginMetadata,
+  id: "config.changed",
+  scope: "plugin",
   payloadSchema: z.object({
     /** What changed: a check configuration or a system assignment. */
     entity: z.enum(["configuration", "assignment"]),
@@ -155,6 +339,29 @@ export const HEALTHCHECK_CONFIG_CHANGED = createSignal({
     systemId: z.string().optional(),
   }),
 });
-export * from "./automation-options-resolvers";
-export * from "./ai-projections";
+export {
+  projectRunHistoryForModel,
+} from "./ai-projections";
 export * from "./dashboard-data-sources";
+export {
+  type HealthStatusInput,
+  buildHealthStatusFrame,
+  describeStatusQuery,
+} from "./health-status-frame";
+export {
+  type CheckBuckets,
+  type CheckRef,
+  HEALTH_METRIC_LABELS,
+  type MetricBucket,
+  buildMetricsFrame,
+  clampTargetPoints,
+  describeMetricsQuery,
+  resolveTargetChecks,
+} from "./health-metrics-frame";
+export * from "./status-kind";
+export * from "./tour";
+export * from "./ai-tools";
+export * from "./draft-issues";
+export * from "./editor-slots";
+export * from "./use-strategy-schemas";
+export * from "./collector-editor-host";

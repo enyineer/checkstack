@@ -1,64 +1,70 @@
 import * as React from "react";
 import { isEscapeOwnedByOpenCombobox } from "./escape-guard";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { X } from "lucide-react";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { PortalContainerContext } from "./portalContainer";
-import { OVERLAY_ENTER_ANIMATION } from "./overlayAnimation";
+import { ModalScrim } from "./ModalScrim";
+import { IconButton } from "./IconButton";
+import { sheetInitialFocus } from "./sheetInitialFocus";
+import type {
+  DialogDescriptionProps,
+  DialogPortalProps,
+  DialogProps,
+  DialogTitleProps,
+  LayerContentProps,
+  PrimitiveButtonProps,
+} from "./primitive-props";
 
-const Sheet = DialogPrimitive.Root;
-const SheetTrigger = DialogPrimitive.Trigger;
-const SheetClose = DialogPrimitive.Close;
-const SheetPortal = DialogPrimitive.Portal;
+const Sheet: React.FC<DialogProps> = DialogPrimitive.Root;
+const SheetTrigger: React.ForwardRefExoticComponent<
+  PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
+> = DialogPrimitive.Trigger;
+/** @public Closes the sheet from a button of your own. */
+const SheetClose: React.ForwardRefExoticComponent<
+  PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
+> = DialogPrimitive.Close;
+const SheetPortal: React.FC<DialogPortalProps> = DialogPrimitive.Portal;
 
-const SheetOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => {
-  const { isLowPower } = usePerformance();
-  return (
-    <DialogPrimitive.Overlay
-      ref={ref}
-      className={cn(
-        "fixed inset-0 z-50 bg-black/50",
-        // Enter-only animation; see `overlayAnimation.ts` for why the overlay
-        // must NOT animate out (orphaned-scrim bug). The Content animates out.
-        !isLowPower && OVERLAY_ENTER_ANIMATION,
-        className,
-      )}
-      {...props}
-    />
-  );
-});
-SheetOverlay.displayName = "SheetOverlay";
+const SheetOverlay = ModalScrim;
 
 const sheetContentVariants = cva(
-  "fixed z-50 flex flex-col bg-background shadow-lg border-l border-border",
+  // A sheet is its own scrollport: sticky children pin to ITS top, so it
+  // resets the shell top-bar offset (see shell-scroll).
+  // The sheet itself takes the first focus when it does not start with a field,
+  // so it draws no outline around the whole panel.
+  "fixed z-50 flex flex-col outline-none bg-card shadow-float border-l border-border [--page-gutter:0px] [--shell-top-offset:0px]",
   {
     variants: {
       size: {
-        default: "w-full sm:max-w-lg",
+        md: "w-full sm:max-w-lg",
         lg: "w-full sm:max-w-2xl",
         xl: "w-full sm:max-w-4xl",
         full: "w-full",
       },
     },
     defaultVariants: {
-      size: "default",
+      size: "md",
     },
   },
 );
 
-interface SheetContentProps
-  extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>,
-    VariantProps<typeof sheetContentVariants> {}
+interface SheetContentProps extends LayerContentProps {
+  size?: "md" | "lg" | "xl" | "full";
+
+  /**
+   * Which edge the sheet rises from. `right` (default) is a drawer; `bottom`
+   * is a sheet for a phone, bounded to 88% of the visible height.
+   */
+  side?: "right" | "bottom";
+}
 
 const SheetContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
+  HTMLDivElement,
   SheetContentProps
->(({ className, children, size, onEscapeKeyDown, ...props }, ref) => {
+>(({ className, children, size, side = "right", onEscapeKeyDown, onOpenAutoFocus, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   // Expose the content element so popovers/comboboxes rendered inside the
   // sheet portal INTO it — otherwise the modal scroll-lock blocks their
@@ -79,16 +85,38 @@ const SheetContent = React.forwardRef<
         ref={setRefs}
         className={cn(
           sheetContentVariants({ size }),
-          // Bound the height to the DYNAMIC viewport (not the layout viewport),
-          // so on mobile the drawer ends at the visible bottom instead of behind
-          // the browser URL bar - otherwise its trailing content (e.g. the last
-          // nav items) is unreachable. Top-anchored; `dvh` tracks the chrome.
-          "top-0 right-0 h-[100dvh] max-h-[100dvh]",
-          !isLowPower &&
-            "duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+          side === "bottom"
+            ? [
+                // A bottom sheet: full width, as tall as its content up to 88% of the
+                // visible viewport, clear of the system gesture bar.
+                "inset-x-0 bottom-[env(safe-area-inset-bottom)] top-auto h-auto max-h-[calc(88dvh-env(safe-area-inset-bottom))] rounded-t-lg border-l-0 border-t",
+                !isLowPower &&
+                  "duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+              ]
+            : [
+                // Bound the height to the DYNAMIC viewport (not the layout viewport),
+                // so on mobile the drawer ends at the visible bottom instead of behind
+                // the browser URL bar - otherwise its trailing content (e.g. the last
+                // nav items) is unreachable. Top-anchored; `dvh` tracks the chrome.
+                // The safe-area insets (0 on desktop) keep the drawer clear of a
+                // notch and the system gesture bar (viewport-fit=cover).
+                "top-[env(safe-area-inset-top)] right-[env(safe-area-inset-right)] h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))]",
+                !isLowPower &&
+                  "duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+              ],
           className,
         )}
         {...props}
+        onOpenAutoFocus={(event) => {
+          onOpenAutoFocus?.(event);
+          if (event.defaultPrevented) return;
+          // The first field, or the sheet itself; never a button, which could
+          // be "Delete" (see sheetInitialFocus.ts).
+          const sheet = event.target instanceof HTMLElement ? event.target : content;
+          if (!sheet) return;
+          event.preventDefault();
+          (sheetInitialFocus({ sheet }) ?? sheet).focus({ preventScroll: true });
+        }}
         onEscapeKeyDown={(event) => {
           // An open suggestion list inside the sheet owns this Escape.
           if (isEscapeOwnedByOpenCombobox(event.target)) {
@@ -100,9 +128,12 @@ const SheetContent = React.forwardRef<
       >
         <PortalContainerContext.Provider value={content}>
           {children}
-          <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-            <X className="h-4 w-4" />
-            <span className="sr-only">Close</span>
+          <DialogPrimitive.Close asChild>
+            <IconButton
+              label="Close"
+              icon={<X aria-hidden />}
+              className="absolute right-2 top-2"
+            />
           </DialogPrimitive.Close>
         </PortalContainerContext.Provider>
       </DialogPrimitive.Content>
@@ -126,20 +157,20 @@ const SheetHeader = ({
 SheetHeader.displayName = "SheetHeader";
 
 const SheetTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
+  HTMLHeadingElement,
+  DialogTitleProps
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold", className)}
+    className={cn("pr-6 text-lg font-semibold [overflow-wrap:anywhere]", className)}
     {...props}
   />
 ));
 SheetTitle.displayName = "SheetTitle";
 
 const SheetDescription = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
+  HTMLParagraphElement,
+  DialogDescriptionProps
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}

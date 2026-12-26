@@ -24,7 +24,7 @@ import {
   createMockSignalService,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import { evaluateAssertion, type InstanceRuntime } from "@checkstack/backend-api";
+import { type InstanceRuntime } from "@checkstack/backend-api";
 import {
   DEFAULT_LOG_STREAM_CONFIG,
   parseNativeBody,
@@ -39,6 +39,25 @@ import { createPatternOperations, computeUserPatternId } from "./patterns";
 import { loadStreamHandle, createDbReader } from "../health/reader";
 import { WindowMetricsCollector } from "../health/window-metrics-collector";
 import type { LogStreamHealthClient } from "../health/strategy";
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+/** Evaluate one rule with the v2 engine; `passed` mirrors the old helper. */
+function ruleOutcome({
+  rule,
+  result,
+}: {
+  rule: unknown;
+  result: object;
+}): { passed: boolean; actual: unknown } {
+  const evaluation = evaluateAssertionSet({
+    set: normalizeAssertionSet([rule]),
+    result: { ...result },
+  });
+  return {
+    passed: evaluation.verdict === "healthy",
+    actual: evaluation.rules[0]?.actual,
+  };
+}
+
 
 const MIGRATIONS = path.join(import.meta.dir, "..", "..", "drizzle");
 const STREAM = "pattern-mute-chain-stream";
@@ -104,14 +123,14 @@ describe.skipIf(!isIntegrationEnabled())(
       });
 
       // A user pattern gives the noisy line a stable, known id.
-      await ops.createPattern({ streamId: STREAM, template: TEMPLATE });
+      await ops.createPattern({ streamId: STREAM, template: TEMPLATE }, { emitHook: async () => {} });
       const patternId = computeUserPatternId({ streamId: STREAM, template: TEMPLATE });
       drain.upsertUserPattern({ streamId: STREAM, template: TEMPLATE });
 
       // 1) Mute it through the real API handler (durable row + result DTO).
       const muteResult = await ops.setPatternMuted(
         { streamId: STREAM, patternId, muted: true, reason: "known flaky retry" },
-        { actor: ACTOR },
+        { actor: ACTOR, emitHook: async () => {} },
       );
       expect(muteResult.mute).toMatchObject({
         mutedBy: ACTOR,
@@ -191,13 +210,13 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(whileMuted.errorCount).toBe(1);
       expect(whileMuted.totalCount).toBe(1);
       const assertion = { field: "errorCount", operator: "lessThan", value: 2 } as const;
-      expect(evaluateAssertion(assertion, whileMuted).passed).toBe(true);
+      expect(ruleOutcome({ rule: assertion, result: whileMuted }).passed).toBe(true);
 
       // 3) Unmute: counting resumes for lines ingested from now on.
       clock = UNMUTED_ROUND;
       const unmuted = await ops.setPatternMuted(
         { streamId: STREAM, patternId, muted: false },
-        { actor: ACTOR },
+        { actor: ACTOR, emitHook: async () => {} },
       );
       expect(unmuted.mute).toBeNull();
       drain.setPatternMute({ streamId: STREAM, patternId, mute: null });
@@ -213,7 +232,7 @@ describe.skipIf(!isIntegrationEnabled())(
       // Round 1 muted lines stay excluded (forward-only); round 2 counts fully.
       const afterUnmute = await collect();
       expect(afterUnmute.errorCount).toBe(1 + 4);
-      expect(evaluateAssertion(assertion, afterUnmute).passed).toBe(false);
+      expect(ruleOutcome({ rule: assertion, result: afterUnmute }).passed).toBe(false);
 
       // Every line of both rounds is stored.
       const [stored] = await db

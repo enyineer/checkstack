@@ -12,7 +12,7 @@ import {
   MAX_LABEL_ATTRIBUTES,
   type LogToMetricConfig,
 } from "./log-to-metric";
-import type { BoundTelemetrySink } from "../extension-points";
+import type { BoundTelemetrySink } from "@checkstack/telemetry-backend-api";
 
 const NOW = new Date("2026-01-01T00:00:10.000Z");
 
@@ -227,7 +227,7 @@ describe("foldLogsToMetric - per-batch series cardinality cap", () => {
     const emitted: NormalizedMetricPoint[][] = [];
     const sink: BoundTelemetrySink = {
       boundSignals: ["metrics"],
-      emit: async (_signal, records) => {
+      emit: async ({ records }) => {
         // The seam narrows to metric points; capture them for the count assert.
         emitted.push(records as NormalizedMetricPoint[]);
         return { bound: true, accepted: records.length, rejected: 0 };

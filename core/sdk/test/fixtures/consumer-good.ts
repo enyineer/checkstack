@@ -23,6 +23,6 @@ export const hc = defineHealthCheck((ctx: HealthCheckScriptContext) => ({
 }));
 
 export const intg = defineIntegration((ctx: IntegrationScriptContext) => ({
-  id: ctx.event.deliveryId,
+  id: ctx.automation.runId,
   externalId: intgResult.id,
 }));

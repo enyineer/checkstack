@@ -1,0 +1,134 @@
+import { type NotificationSendContext } from "@checkstack/notification-backend-api";
+import { describe, expect, it } from "bun:test";
+import {
+  callIdFor,
+  createVoiceStrategy,
+  VOICE_STRATEGY_QUALIFIED_ID,
+} from "./strategy";
+import type { RequestCallInput } from "./call-service";
+
+function setup({ fail }: { fail?: string } = {}) {
+  const requests: RequestCallInput[] = [];
+  const strategy = createVoiceStrategy({
+    callService: {
+      requestCall: async (input) => {
+        if (fail) throw new Error(fail);
+        requests.push(input);
+        return { callId: input.callId ?? "random" };
+      },
+    },
+    instanceName: () => "Acme",
+  });
+  const context = (
+    overrides: Partial<
+      NotificationSendContext<{ locale: string }, { phoneNumber: string }>
+    > = {},
+  ): NotificationSendContext<{ locale: string }, { phoneNumber: string }> => ({
+    user: { userId: "alice" },
+    contact: "+4915123456789",
+    notificationId: "n1",
+    notification: {
+      type: "notification",
+      title: "High error rate",
+      importance: "critical",
+      subjects: [{ kind: "catalog.system", id: "s1", name: "Checkout" }],
+      interactive: { acknowledge: { actionId: "handle-1" } },
+    },
+    strategyConfig: { locale: "en" },
+    userConfig: { phoneNumber: "+4915123456789" },
+    layoutConfig: undefined,
+    logger: console as never,
+    ...overrides,
+  });
+  return { strategy, requests, context };
+}
+
+describe("voice notification strategy", () => {
+  it("queues a call to the user's number, carrying the acknowledge handle", async () => {
+    const { strategy, requests, context } = setup();
+    const result = await strategy.send(context() as never);
+    expect(result.ok).toBe(true);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      userId: "alice",
+      to: "+4915123456789",
+      ackActionId: "handle-1",
+      strategyQualifiedId: VOICE_STRATEGY_QUALIFIED_ID,
+      notificationId: "n1",
+      variables: {
+        "system.name": "Checkout",
+        "problem.title": "High error rate",
+        "instance.name": "Acme",
+      },
+    });
+  });
+
+  it("passes the payload's callFlowId on as the requested flow, and none when absent", async () => {
+    const { strategy, requests, context } = setup();
+    const base = context();
+    await strategy.send(
+      context({
+        notification: { ...base.notification, callFlowId: "flow-escalation" },
+      }) as never,
+    );
+    await strategy.send(context() as never);
+    expect(requests[0]?.requestedFlowId).toBe("flow-escalation");
+    expect(requests[1]?.requestedFlowId).toBeUndefined();
+  });
+
+  it("uses the same call id for a retried delivery, so it never dials twice", async () => {
+    const { strategy, requests, context } = setup();
+    await strategy.send(context() as never);
+    await strategy.send(context() as never);
+    expect(requests[0]?.callId).toBe(requests[1]?.callId);
+    expect(callIdFor({ notificationId: "n1", userId: "alice" })).not.toBe(
+      callIdFor({ notificationId: "n1", userId: "bob" }),
+    );
+    expect(
+      callIdFor({ notificationId: undefined, userId: "alice" }),
+    ).toBeUndefined();
+  });
+
+  it("fails without a number and reports a placement error instead of throwing", async () => {
+    const noNumber = setup();
+    expect(
+      (
+        await noNumber.strategy.send(
+          noNumber.context({ userConfig: undefined }) as never,
+        )
+      ).ok,
+    ).toBe(false);
+    const broken = setup({ fail: "No phone provider is active" });
+    const result = await broken.strategy.send(broken.context() as never);
+    expect(result).toEqual({
+      ok: false,
+      error: "Failed to place the call: No phone provider is active",
+    });
+  });
+
+  it("declares the acknowledge handle so the platform mints one, and has no HTTP surface", async () => {
+    const { strategy } = setup();
+    expect(
+      strategy.interactions?.isEnabled({ strategyConfig: { locale: "en" } }),
+    ).toBe(true);
+    const response = await strategy.interactions!.handle({} as never);
+    expect(response).toEqual({
+      kind: "respond",
+      response: { status: 404, body: "Not found" },
+    });
+  });
+
+  it("accepts and normalizes numbers in the user config", () => {
+    const { strategy } = setup();
+    const schema = strategy.userConfig!.schema;
+    expect(schema.parse({ phoneNumber: "+49 151 234-5678" })).toEqual({
+      phoneNumber: "+491512345678",
+    });
+    expect(schema.safeParse({ phoneNumber: "0151 2345678" }).success).toBe(
+      false,
+    );
+    expect(
+      schema.safeParse({ phoneNumber: "sip:me@pbx.example.com" }).success,
+    ).toBe(true);
+  });
+});

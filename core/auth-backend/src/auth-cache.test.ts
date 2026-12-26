@@ -9,14 +9,14 @@ import { createAuthCache } from "./auth-cache";
 function createMemoryProvider(): CacheProvider {
   const store = new Map<string, unknown>();
   return {
-    get: async <T>(key: string) => store.get(key) as T | undefined,
-    set: async (key, value) => {
+    get: async <T>({ key }: { key: string }) => store.get(key) as T | undefined,
+    set: async ({ key, value }) => {
       store.set(key, value);
     },
-    delete: async (key) => {
+    delete: async ({ key }) => {
       store.delete(key);
     },
-    deleteByPrefix: async (prefix) => {
+    deleteByPrefix: async ({ prefix }) => {
       let removed = 0;
       for (const key of [...store.keys()]) {
         if (key.startsWith(prefix)) {
@@ -26,7 +26,7 @@ function createMemoryProvider(): CacheProvider {
       }
       return removed;
     },
-    has: async (key) => store.has(key),
+    has: async ({ key }) => store.has(key),
   };
 }
 
@@ -35,6 +35,7 @@ function createManager(provider: CacheProvider): CacheManager {
     getProvider: () => provider,
     getActivePlugin: () => "test",
     getActiveConfig: () => ({}),
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async () => {},
     shutdown: async () => {},
   } as unknown as CacheManager;
@@ -218,17 +219,17 @@ describe("AuthCache.invalidateAnonymousAccessRules", () => {
     const { cache } = setup(provider);
 
     // Simulate core/backend writing the anon entry under the SAME scope + key.
-    await provider.set(`${AUTH_CACHE_PLUGIN_ID}:anonymous-access-rules`, [
+    await provider.set({ key: `${AUTH_CACHE_PLUGIN_ID}:anonymous-access-rules`, value: [
       "public.read",
-    ]);
+    ] });
     expect(
-      await provider.has(`${AUTH_CACHE_PLUGIN_ID}:anonymous-access-rules`),
+      await provider.has({ key: `${AUTH_CACHE_PLUGIN_ID}:anonymous-access-rules` }),
     ).toBe(true);
 
     await cache.invalidateAnonymousAccessRules();
 
     expect(
-      await provider.has(`${AUTH_CACHE_PLUGIN_ID}:anonymous-access-rules`),
+      await provider.has({ key: `${AUTH_CACHE_PLUGIN_ID}:anonymous-access-rules` }),
     ).toBe(false);
   });
 });
@@ -254,7 +255,7 @@ describe("AuthCache private object ids", () => {
     expect(loadIds).toHaveBeenCalledTimes(1);
     expect(
       await provider.get(
-        `${AUTH_CACHE_PLUGIN_ID}:${privateObjectIdsCacheKey("catalog.system")}`,
+        { key: `${AUTH_CACHE_PLUGIN_ID}:${privateObjectIdsCacheKey("catalog.system")}` },
       ),
     ).toEqual(["sys-private"]);
   });
@@ -305,7 +306,9 @@ describe("AuthCache revoked-session markers", () => {
     const set = mock(async () => {});
     const provider = { ...createMemoryProvider(), set };
     await setup(provider).cache.markSessionsRevoked(["s1"]);
-    const ttl = (set.mock.calls[0] as unknown as [string, boolean, number])[2];
+    const ttl = (
+      set.mock.calls[0] as unknown as [{ key: string; value: boolean; ttlMs: number }]
+    )[0].ttlMs;
     expect(ttl).toBeGreaterThanOrEqual(5 * 60 * 1000);
   });
 

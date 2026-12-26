@@ -9,10 +9,7 @@ import {
   resolveBindableStreams,
   sourceBindingsEqual,
 } from "./service";
-import type {
-  RegisteredTelemetrySink,
-  TelemetrySinkRegistry,
-} from "./extension-points";
+import type { RegisteredTelemetrySink, TelemetrySinkRegistry } from "./extension-points";
 import type {
   SourceBinding,
   TelemetrySignal,
@@ -31,6 +28,7 @@ function sinkRegistry({
   const logsSink: RegisteredTelemetrySink = {
     signal: "logs",
     ownerPluginId: "logstream",
+    streamResourceType: "test.stream",
     assertBindable,
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
@@ -269,6 +267,7 @@ describe("enrichBindingStreamNames", () => {
     const build = (signal: TelemetrySignal): RegisteredTelemetrySink => ({
       signal,
       ownerPluginId: "owner",
+      streamResourceType: "test.stream",
       assertBindable: async () => {},
       describeStream: async ({ streamId }) => {
         counts.describeStream += 1;

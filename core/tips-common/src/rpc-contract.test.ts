@@ -3,6 +3,7 @@ import {
   LocalTipIdSchema,
   TipIdSchema,
   qualifyTipId,
+  tipsContract,
 } from "./rpc-contract";
 
 describe("LocalTipIdSchema", () => {
@@ -52,7 +53,7 @@ describe("qualifyTipId", () => {
   const catalog = { pluginId: "catalog" };
 
   it("prefixes the calling plugin's id", () => {
-    expect(qualifyTipId(catalog, "systems.create")).toBe(
+    expect(qualifyTipId({ plugin: catalog, id: "systems.create" })).toBe(
       "catalog.systems.create",
     );
   });
@@ -63,15 +64,34 @@ describe("qualifyTipId", () => {
     // without validation, produce `"evil..healthcheck.first-run"` (still
     // distinct, harmless) — but a leading dot is still rejected so the
     // construction is impossible regardless of intent.
-    expect(() => qualifyTipId(catalog, ".healthcheck.first-run")).toThrow();
+    expect(() => qualifyTipId({ plugin: catalog, id: ".healthcheck.first-run" })).toThrow();
   });
 
   it("rejects dangerous separators that could spoof structure", () => {
-    expect(() => qualifyTipId(catalog, "../healthcheck/first-run")).toThrow();
+    expect(() => qualifyTipId({ plugin: catalog, id: "../healthcheck/first-run" })).toThrow();
   });
 
   it("returns a value that itself parses as a fully-qualified TipId", () => {
-    const id = qualifyTipId(catalog, "systems.create");
+    const id = qualifyTipId({ plugin: catalog, id: "systems.create" });
     expect(() => TipIdSchema.parse(id)).not.toThrow();
+  });
+});
+
+describe("tipsContract.reset input", () => {
+  const procedure = tipsContract.reset as unknown as Record<string, unknown>;
+  const orpc = procedure["~orpc"] as {
+    inputSchema: { safeParse: (v: unknown) => { success: boolean } };
+  };
+
+  it("accepts no ids, which resets every tip", () => {
+    expect(orpc.inputSchema.safeParse({}).success).toBe(true);
+  });
+
+  it("caps the number of ids", () => {
+    const ids = Array.from({ length: 501 }, (_, i) => `plugin.tip-${i}`);
+    expect(orpc.inputSchema.safeParse({ tipIds: ids }).success).toBe(false);
+    expect(
+      orpc.inputSchema.safeParse({ tipIds: ids.slice(0, 500) }).success,
+    ).toBe(true);
   });
 });

@@ -1,7 +1,8 @@
 import React from "react";
-import { ChevronRight, Code2, Search } from "lucide-react";
-import { Input } from "./Input";
+import { ChevronRight, Code2 } from "lucide-react";
+import { SearchInput } from "./SearchInput";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
+import { cn, focusRing, touchTarget, touchTargetHeight, touchTargetSmall } from "../utils";
 
 /**
  * One node in the variable scope tree.
@@ -32,6 +33,17 @@ export interface VariableNode {
    * be undefined at runtime.
    */
   conditionalOnTriggers?: string[];
+  /**
+   * Example value of this entry as short text (already redacted by the
+   * caller), shown next to the name so users see what they would insert.
+   */
+  example?: string;
+  /**
+   * Where the examples come from, e.g. "from last run at 14:02" or "example
+   * built from the trigger schema". The picker shows the first one it finds
+   * once, above the tree, so example values are never mistaken for live data.
+   */
+  exampleLabel?: string;
 }
 
 export interface VariablePickerProps {
@@ -81,6 +93,7 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
     onOpenChange?.(next);
   };
 
+  const exampleLabel = React.useMemo(() => findExampleLabel(scope), [scope]);
   const filtered = React.useMemo(
     () => (query.trim() ? filterTree(scope, query.trim().toLowerCase()) : scope),
     [scope, query],
@@ -105,8 +118,12 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
         {trigger ?? (
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-1 text-xs font-mono text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-            aria-label="Insert variable"
+            className={cn(
+              "inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-1 text-xs font-mono text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+              focusRing,
+              touchTargetSmall,
+            )}
+            aria-label="fx: insert variable"
           >
             <Code2 className="h-3 w-3" />
             <span>fx</span>
@@ -114,25 +131,30 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
         )}
       </PopoverTrigger>
       <PopoverContent
-        className={`w-80 p-0 ${contentClassName ?? ""}`.trim()}
+        className={`w-96 max-w-[calc(100vw-1rem)] p-0 ${contentClassName ?? ""}`.trim()}
         align="start"
       >
         <div className="border-b border-border px-2 py-2">
-          <div className="relative">
-            <Search className="absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <SearchInput
+              controlSize="sm"
               autoFocus
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onValueChange={setQuery}
               onKeyDown={handleKeyDownOnInput}
-              placeholder="Filter variables…"
-              className="h-7 pl-7 font-mono text-xs"
+              what="variables"
             />
-          </div>
         </div>
+        {exampleLabel && (
+          <p
+            className="border-b border-border px-3 py-1 text-xs text-muted-foreground"
+            data-testid="variable-example-label"
+          >
+            Example values {exampleLabel}
+          </p>
+        )}
         <div className="max-h-80 overflow-y-auto py-1">
           {filtered.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs text-muted-foreground italic">
+            <p className="px-3 py-4 text-center text-xs text-muted-foreground">
               No matching variables.
             </p>
           ) : (
@@ -182,7 +204,7 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
               event.stopPropagation();
               setExpanded((v) => !v);
             }}
-            className="flex h-6 w-4 shrink-0 items-center justify-center rounded hover:bg-accent hover:text-accent-foreground"
+            className={cn("flex h-6 w-4 shrink-0 items-center justify-center rounded hover:bg-accent hover:text-accent-foreground", touchTarget)}
             aria-label={isExpanded ? "Collapse" : "Expand"}
             aria-expanded={isExpanded}
           >
@@ -193,23 +215,32 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
             />
           </button>
         ) : (
-          <span className="h-6 w-4 shrink-0" />
+          <span className={cn("h-6 w-4 shrink-0", touchTarget)} />
         )}
         <button
           type="button"
           onClick={() => onSelect(node.templateRef ?? node.path)}
-          className="flex flex-1 items-center gap-2 py-1 pr-2 text-left hover:bg-accent hover:text-accent-foreground"
+          className={cn("flex min-w-0 flex-1 items-center gap-2 py-1 pr-2 text-left hover:bg-accent hover:text-accent-foreground", touchTargetHeight)}
           title={`Insert {{${node.templateRef ?? node.path}}}`}
         >
-          <code className="flex-1 truncate font-mono">{leafName(node.path)}</code>
-          <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+          <code className="min-w-0 shrink-0 max-w-full truncate font-mono">{leafName(node.path)}</code>
+          {node.example !== undefined && (
+            <span
+              className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+              title={`${node.exampleLabel ?? "Example"}: ${node.example}`}
+              data-testid="variable-example"
+            >
+              {node.example}
+            </span>
+          )}
+          <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
             {node.type}
           </span>
         </button>
       </div>
       {node.conditionalOnTriggers && node.conditionalOnTriggers.length > 0 && (
         <p
-          className="px-2 text-[10px] italic text-muted-foreground"
+          className="px-2 text-xs italic text-muted-foreground"
           style={{ paddingLeft: `${depth * 12 + 24}px` }}
         >
           Only when {node.conditionalOnTriggers.join(", ")}
@@ -217,7 +248,7 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
       )}
       {node.description && (
         <p
-          className="px-2 pb-1 text-[10px] text-muted-foreground"
+          className="px-2 pb-1 text-xs text-muted-foreground"
           style={{ paddingLeft: `${depth * 12 + 24}px` }}
         >
           {node.description}
@@ -239,6 +270,16 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
     </div>
   );
 };
+
+/** The first example label found anywhere in the tree. */
+export function findExampleLabel(nodes: VariableNode[]): string | undefined {
+  for (const node of nodes) {
+    if (node.exampleLabel) return node.exampleLabel;
+    const nested = node.children ? findExampleLabel(node.children) : undefined;
+    if (nested) return nested;
+  }
+  return undefined;
+}
 
 function leafName(path: string): string {
   const idx = path.lastIndexOf(".");

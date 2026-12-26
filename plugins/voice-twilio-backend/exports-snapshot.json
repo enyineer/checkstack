@@ -1,0 +1,19 @@
+{
+  "package": "@checkstack/voice-twilio-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "TWILIO_ENTRY_ID": "const",
+      "TwilioConfig": "type",
+      "computeTwilioSignature": "function",
+      "createTwilioVoiceProvider": "function",
+      "default": "const",
+      "pluginMetadata": "const",
+      "pruneCallsJob": "const",
+      "twilioConfigSchema": "const",
+      "twilioSpeechEntry": "const",
+      "validateTwilioSignature": "function"
+    }
+  },
+  "patterns": []
+}

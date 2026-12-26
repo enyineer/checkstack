@@ -1,0 +1,35 @@
+{
+  "name": "@checkstack/updates-backend",
+  "version": "0.0.0",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "backend"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/auth-common": "workspace:*",
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/notification-backend-api": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/outbound-proxy-backend-api": "workspace:*",
+    "@checkstack/updates-backend-api": "workspace:*",
+    "@checkstack/updates-common": "workspace:*",
+    "@orpc/server": "1.15.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.2.0",
+    "typescript": "^5.0.0"
+  }
+}

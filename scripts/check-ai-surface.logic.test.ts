@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import {
+  buildToolNameSnapshot,
+  checkToolNameStability,
   checkAliases,
   checkApprovalClaims,
   checkBareToolReferences,
@@ -9,12 +11,14 @@ import {
   checkPlaceholders,
   checkProviderSafeNames,
   checkReservedNames,
+  checkSettingsAiTools,
   checkInstructionsLength,
   checkSchemaDescriptions,
   collectSchemaDescriptions,
   checkToolSchemas,
   formatProblems,
   problemsFromSyncReport,
+  checkToolTitles,
 } from "./check-ai-surface.logic";
 
 const known = new Map([
@@ -285,19 +289,19 @@ describe("problemsFromSyncReport / formatProblems", () => {
     const problems = problemsFromSyncReport({
       report: {
         invalid: [{ pluginId: "p", procedureKey: "k", reason: "clash" }],
-        danglingCoveredBy: [
-          { pluginId: "p", procedureKey: "c", coveredBy: "p.ghost" },
+        danglingHandTools: [
+          { pluginId: "p", procedureKey: "c", handTool: "p.ghost" },
         ],
         unresolvedPlaceholders: [{ toolName: "p_k", reference: "x.y" }],
       },
     });
     expect(problems.map((p) => p.kind).toSorted()).toEqual([
-      "dangling-covered-by",
+      "dangling-hand-tool",
       "invalid-exposure",
       "unresolved-placeholder",
     ]);
     const text = formatProblems({ problems });
-    expect(text).toContain("dangling-covered-by (1)");
+    expect(text).toContain("dangling-hand-tool (1)");
     expect(text).toContain("p.c:");
   });
 });
@@ -331,5 +335,122 @@ describe("checkApprovalClaims", () => {
         ],
       }),
     ).toEqual([]);
+  });
+});
+
+describe("checkSettingsAiTools", () => {
+  const pages = [
+    {
+      id: "incidents",
+      sections: [
+        { id: "list", aiTools: ["incident.list", "incident.nope"] },
+        { id: "other" },
+      ],
+    },
+  ];
+
+  test("flags an aiTools entry that resolves to no tool", () => {
+    const problems = checkSettingsAiTools({ pages, resolveName });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({
+      kind: "settings-ai-tool",
+      subject: "settings incidents/list",
+    });
+    expect(problems[0]?.message).toContain("incident.nope");
+  });
+
+  test("passes when every entry resolves, and for sections without aiTools", () => {
+    expect(
+      checkSettingsAiTools({
+        pages: [{ id: "p", sections: [{ id: "s", aiTools: ["incident_list"] }, { id: "t" }] }],
+        resolveName,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("checkToolNameStability", () => {
+  const baseline = buildToolNameSnapshot({
+    tools: [
+      { id: "incident_create", effect: "mutate" },
+      { id: "incident_list", effect: "read" },
+    ],
+    aliases: new Map([["incident.createIncident", "incident_create"]]),
+  });
+
+  test("accepts additions", () => {
+    const current = buildToolNameSnapshot({
+      tools: [
+        { id: "incident_create", effect: "mutate" },
+        { id: "incident_list", effect: "read" },
+        { id: "incident_new", effect: "read" },
+      ],
+      aliases: new Map([
+        ["incident.createIncident", "incident_create"],
+        ["incident.newThing", "incident_new"],
+      ]),
+    });
+    expect(checkToolNameStability({ baseline, current })).toEqual([]);
+  });
+
+  test("flags a removed tool, a changed effect and a re-pointed alias", () => {
+    const current = buildToolNameSnapshot({
+      tools: [{ id: "incident_create", effect: "destructive" }],
+      aliases: new Map([["incident.createIncident", "incident_other"]]),
+    });
+    const problems = checkToolNameStability({ baseline, current });
+    expect(problems.map((problem) => problem.subject).toSorted()).toEqual([
+      "incident.createIncident",
+      "incident_create",
+      "incident_list",
+    ]);
+    expect(problems.every((p) => p.kind === "tool-name-stability")).toBe(true);
+  });
+});
+
+describe("checkToolTitles", () => {
+  test("accepts distinct human titles", () => {
+    expect(
+      checkToolTitles({
+        tools: [
+          { name: "catalog_listSystems", title: "List systems" },
+          { name: "ai_searchDocs", title: "Search documentation" },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  test("rejects an empty title", () => {
+    const problems = checkToolTitles({
+      tools: [{ name: "catalog_listSystems", title: "  " }],
+    });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.kind).toBe("tool-title");
+  });
+
+  test("rejects a title that is the id or the id read as words", () => {
+    const problems = checkToolTitles({
+      tools: [
+        { name: "catalog_listSystems", title: "Catalog list systems" },
+        { name: "ai_searchDocs", title: "ai_searchDocs" },
+        { name: "ai.searchDocs", title: "Ai search docs" },
+      ],
+    });
+    expect(problems.map((p) => p.subject)).toEqual([
+      "catalog_listSystems",
+      "ai_searchDocs",
+      "ai.searchDocs",
+    ]);
+  });
+
+  test("rejects an identifier-looking title and a duplicate title", () => {
+    const problems = checkToolTitles({
+      tools: [
+        { name: "a_one", title: "listSystems" },
+        { name: "a_two", title: "List things" },
+        { name: "b_two", title: "list things" },
+      ],
+    });
+    expect(problems.map((p) => p.subject)).toEqual(["a_one", "b_two"]);
   });
 });

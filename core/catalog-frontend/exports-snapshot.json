@@ -1,0 +1,17 @@
+{
+  "package": "@checkstack/catalog-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "CatalogApi": "const",
+      "Environment": "type",
+      "EnvironmentPreviewPicker": "const",
+      "Group": "type",
+      "PreviewSystem": "interface",
+      "System": "type",
+      "SystemPreviewPicker": "const",
+      "catalogPlugin": "const"
+    }
+  },
+  "patterns": []
+}

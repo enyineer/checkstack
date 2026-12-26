@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/triage-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

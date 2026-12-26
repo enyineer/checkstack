@@ -1,13 +1,16 @@
 import { IngestBuffer } from "@checkstack/ingest-utils";
 import {
+  type TelemetryBatchMessage,
+  type TelemetryAckMessage,
+} from "@checkstack/satellite-common";
+import {
   TELEMETRY_MAX_INFLIGHT,
   TELEMETRY_BATCH_MAX_ITEMS,
   TELEMETRY_BATCH_MAX_BYTES,
   TELEMETRY_ACK_TIMEOUT_MS,
   TELEMETRY_PUMP_INTERVAL_MS,
-  type TelemetryBatchMessage,
-  type TelemetryAckMessage,
-} from "@checkstack/satellite-common";
+} from "@checkstack/satellite-common/host";
+import { capabilityPayloadVersion } from "./capability-payload-version";
 
 /**
  * Default per-kind agent buffer caps. Generous item/byte bounds so short
@@ -376,6 +379,7 @@ export class TelemetryClient {
       type: "telemetry_batch",
       batchId,
       kind,
+      version: capabilityPayloadVersion({ kind }),
       payload: items,
       ...(droppedByGroup ? { droppedByGroup } : {}),
     };

@@ -22,7 +22,7 @@ export const maintenanceStatusEnum = pgEnum("maintenance_status", [
 ]);
 
 /**
- * Audience for a maintenance update or hotlink. Filtered server-side on the
+ * Audience for a maintenance update or link. Filtered server-side on the
  * read path: anonymous / public-status-page reads see only `public`;
  * authenticated non-managers additionally see `logged_in`; managers see all.
  */
@@ -105,7 +105,7 @@ export const maintenanceUpdates = pgTable(
 );
 
 /**
- * Hotlinks attached to a maintenance — e.g. a change ticket, runbook, or
+ * Links attached to a maintenance — e.g. a change ticket, runbook, or
  * chat thread. Free-form URL + optional human label.
  */
 export const maintenanceLinks = pgTable(

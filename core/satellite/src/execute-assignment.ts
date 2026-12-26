@@ -3,13 +3,15 @@ import type {
   ResultMessage,
   SatelliteEnvironment,
 } from "@checkstack/satellite-common";
+import type { Logger } from "@checkstack/common";
 import type {
   CollectorRunContext,
   HealthCheckRegistry,
   CollectorRegistry,
-  Logger,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
+import { describeTransportFailure } from "@checkstack/backend-api";
 import { runHealthCheckCollection } from "@checkstack/healthcheck-execution";
+import { COLLECTOR_ERROR_KEY } from "@checkstack/healthcheck-common";
 import { buildRunContext } from "./run-context";
 import {
   hasUnresolvedConfigSecrets,
@@ -63,6 +65,7 @@ export async function executeAssignment(
   const { healthCheckRegistry, collectorRegistry, logger } = runtime;
   const strategy = healthCheckRegistry.getStrategy(assignment.strategyId);
   if (!strategy) {
+    const message = `This satellite does not know the check type "${assignment.strategyId}". Update the satellite to the version of Checkstack.`;
     return {
       type: "result",
       configId: assignment.configId,
@@ -74,10 +77,10 @@ export async function executeAssignment(
       result: {
         status: "unhealthy",
         latencyMs: 0,
-        message: `Strategy ${assignment.strategyId} not found in satellite`,
+        message,
         metadata: {
           connected: false,
-          error: `Strategy ${assignment.strategyId} not found in satellite`,
+          error: message,
         },
       },
     };
@@ -131,12 +134,12 @@ export async function executeAssignment(
     // run rather than probe the target with the opaque marker as a credential.
     assertConfigSecretsResolved({
       config: strategyConfig,
-      label: `Health check ${assignment.configId} strategy`,
+      label: `Health check ${assignment.configId}`,
     });
     for (const entry of assignment.collectors ?? []) {
       assertConfigSecretsResolved({
         config: collectorConfigOverrides.get(entry.id) ?? entry.config,
-        label: `Health check ${assignment.configId} collector ${entry.id}`,
+        label: `Health check ${assignment.configId}, check item ${entry.id}`,
       });
     }
 
@@ -188,7 +191,7 @@ export async function executeAssignment(
             // `_collectorError` like a local one (the core evaluates assertions
             // on ingest and sets `_assertionFailed` there). Without this the
             // satellite silently dropped the error annotation.
-            _collectorError: collectorResult.error,
+            [COLLECTOR_ERROR_KEY]: collectorResult.error,
             ...(collectorResult.result as Record<string, unknown>),
           },
         }),
@@ -223,7 +226,19 @@ export async function executeAssignment(
           status: "unhealthy",
           latencyMs,
           message,
-          metadata: { connected: false, error: message },
+          metadata: {
+            connected: false,
+            error: message,
+            transport: {
+              ...describeTransportFailure(outcome.abortError ?? message),
+              // With secrets in the config the address could hold one, and only
+              // the core can mask it: it then names the address when read.
+              ...(outcome.target && !hasUnresolvedConfigSecrets({ config: assignment.config })
+                ? { target: outcome.target }
+                : {}),
+              message,
+            },
+          },
         },
       };
     }
@@ -243,7 +258,7 @@ export async function executeAssignment(
         latencyMs,
         message: outcome.errorMessage
           ? `Check failed: ${outcome.errorMessage}`
-          : `Completed in ${latencyMs}ms`,
+          : `Completed in ${latencyMs.toLocaleString("en-US")} ms`,
         metadata: {
           connected: true,
           connectionTimeMs: outcome.connectionTimeMs,

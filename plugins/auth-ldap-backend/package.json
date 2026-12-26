@@ -15,18 +15,17 @@
     "pack": "bunx @checkstack/scripts plugin-pack"
   },
   "dependencies": {
-    "@checkstack/backend-api": "workspace:*",
-    "@checkstack/auth-backend": "workspace:*",
+    "@checkstack/auth-backend-api": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
-    "better-auth": "^1.7.7",
-    "drizzle-orm": "^0.45.0",
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "better-auth": "1.7.29",
     "ldapts": "^8.0.0",
-    "zod": "^4.0.0",
-    "@checkstack/common": "workspace:*"
+    "zod": "^4.0.0"
   },
   "devDependencies": {
-    "@checkstack/tsconfig": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
     "typescript": "^5.7.2"
   },
   "plugin": {

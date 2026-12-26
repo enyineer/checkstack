@@ -1,11 +1,8 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   DashboardsApi,
-  dashboardsAccess,
-  pluginMetadata,
-} from "@checkstack/dashboards-common";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+  dashboardsAccess } from "@checkstack/dashboards-common";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { renderLayoutPreview } from "./draft-validation";
 import {
   VISUAL_INSPECTION_STEPS,
@@ -40,13 +37,14 @@ export function createInspectDashboardTool({
   baseUrl: () => string;
 }): RegisteredAiTool<InspectDashboardInput, InspectDashboardResult> {
   return {
-    name: "dashboards.inspect",
+    id: "dashboards.inspect",
+    label: "Inspect a dashboard",
     description:
       "Look at a dashboard you built or changed: returns a text picture of its layout, the URL to open it in a browser tool (plus a sign-in link that returns to it, and a public link for public dashboards) and the steps to check it visually with a screenshot. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
     effect: "read",
     input: InspectDashboardInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, dashboardsAccess.dashboard.read),
+      dashboardsAccess.dashboard.read.qualifiedId,
     ],
     async execute({ input, rpcClient }) {
       const dashboard = await rpcClient

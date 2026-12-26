@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../ai-backend-api"
+    },
+    {
       "path": "../ai-common"
     },
     {
@@ -14,19 +17,25 @@
       "path": "../backend-api"
     },
     {
-      "path": "../catalog-common"
-    },
-    {
       "path": "../common"
     },
     {
       "path": "../drizzle-helper"
     },
     {
-      "path": "../integration-backend"
+      "path": "../integration-backend-api"
     },
     {
-      "path": "../sdk"
+      "path": "../integration-common"
+    },
+    {
+      "path": "../test-utils-backend"
+    },
+    {
+      "path": "../usage-reporting-backend-api"
+    },
+    {
+      "path": "../voice-backend-api"
     }
   ]
 }

@@ -1,18 +1,16 @@
+import { resolveActiveSandboxPolicy } from "@checkstack/backend-api/sandbox";
 import { z } from "zod";
 import { SDK_EDITOR_BUNDLE_DTS } from "@checkstack/sdk/editor-bundle";
-import { qualifyAccessRuleId } from "@checkstack/common";
-import {
-  type RpcClient,
-  resolveActiveSandboxPolicy,
-} from "@checkstack/backend-api";
+import { type RpcClient } from "@checkstack/backend-api";
 import {
   AutomationApi,
   ScriptTestInputSchema,
   automationAccess,
-  pluginMetadata as automationPluginMetadata,
+  automationAiTools,
 } from "@checkstack/automation-common";
 import {
   GetScriptContextOutputSchema,
+  type ShellEnvVar,
   TestScriptInputSchema,
   TestScriptOutputSchema,
   type GetScriptContextOutput,
@@ -21,7 +19,72 @@ import {
 import {
   resolveScriptContext,
   type RegisteredAiTool,
-} from "@checkstack/ai-backend";
+  type ScriptContextDefinition,
+} from "@checkstack/ai-backend-api";
+
+/**
+ * Reserved `CHECKSTACK_*` env vars a `run_shell` automation action exposes.
+ * The runner flattens the trigger event + scope into `CHECKSTACK_*` vars.
+ */
+export const AUTOMATION_SHELL_ENV: readonly ShellEnvVar[] = [
+  {
+    name: "CHECKSTACK_TRIGGER_EVENT",
+    description: 'Fully-qualified event id that triggered this run, e.g. "incident.created".',
+  },
+  {
+    name: "CHECKSTACK_TRIGGER_PAYLOAD_<FIELD>",
+    description:
+      "One variable per field of the event that started the run: its path uppercased with non-alphanumeric runs collapsed to '_' (e.g. incidentId -> CHECKSTACK_TRIGGER_PAYLOAD_INCIDENTID).",
+  },
+  {
+    name: "CHECKSTACK_ARTIFACT_<STEP>_<FIELD>",
+    description: "One var per field of what an earlier step produced.",
+  },
+  {
+    name: "CHECKSTACK_VAR_<NAME>",
+    description: "One var per variable set by an earlier step.",
+  },
+];
+
+/**
+ * The script contexts the automation plugin owns, contributed to the AI
+ * platform through `aiScriptContextExtensionPoint`. The ids are stable: models
+ * echo them in conversations.
+ */
+export const AUTOMATION_SCRIPT_CONTEXTS: readonly ScriptContextDefinition[] = [
+  {
+    id: "automation-action-script",
+    label: "Automation action script (TypeScript)",
+    language: "typescript",
+    sdkModule: "@checkstack/sdk/integration",
+    helper: "defineIntegration",
+    allowsManagedPackages: true,
+    starterExample: [
+      'import { defineIntegration } from "@checkstack/sdk/integration";',
+      "",
+      "export default defineIntegration(async (ctx) => {",
+      "  console.log(`event ${ctx.trigger.event}`, ctx.trigger.payload);",
+      "  return { id: ctx.automation.runId };",
+      "});",
+    ].join("\n"),
+  },
+  {
+    id: "automation-action-shell",
+    label: "Automation action shell script",
+    language: "shell",
+    allowsManagedPackages: false,
+    shellEnv: AUTOMATION_SHELL_ENV,
+    starterExample: [
+      "#!/usr/bin/env bash",
+      "set -euo pipefail",
+      'echo "handling event $CHECKSTACK_TRIGGER_EVENT"',
+    ].join("\n"),
+  },
+];
+
+const AUTOMATION_SCRIPT_CONTEXT_BY_ID = new Map(
+  AUTOMATION_SCRIPT_CONTEXTS.map((definition) => [definition.id, definition]),
+);
 
 /**
  * The single access rule that authorizes BOTH automation script-context tools:
@@ -32,10 +95,7 @@ import {
  * (unlike the former cross-plugin tools in ai-backend, which had to re-check
  * because a single tool spanned both healthcheck and automation contexts).
  */
-const AUTOMATION_MANAGE_RULE = qualifyAccessRuleId(
-  automationPluginMetadata,
-  automationAccess.manage,
-);
+const AUTOMATION_MANAGE_RULE = automationAccess.manage.qualifiedId;
 
 /** The automation-only subset of the script-context taxonomy. */
 const AutomationScriptContextSchema = z.enum([
@@ -89,7 +149,8 @@ export function createAutomationGetScriptContextTool(): RegisteredAiTool<
   GetScriptContextOutput
 > {
   return {
-    name: "automation.getScriptContext",
+    id: "automation.getScriptContext",
+    label: "Get the automation script context",
     description:
       "Return the SDK symbols, imports and type signatures available to an automation action script in a given context (automation-action-script for TypeScript, automation-action-shell for shell). This is the automation counterpart of {{tool:healthcheck.getScriptContext}}. Use it before drafting or testing a script so you import the correct module and helper and match the runtime context shape.",
     effect: "read",
@@ -97,8 +158,12 @@ export function createAutomationGetScriptContextTool(): RegisteredAiTool<
     output: GetScriptContextOutputSchema,
     requiredAccessRules: [AUTOMATION_MANAGE_RULE],
     async execute({ input }: { input: AutomationGetScriptContextInput }) {
+      const definition = AUTOMATION_SCRIPT_CONTEXT_BY_ID.get(input.context);
+      if (!definition) {
+        throw new Error(`Unknown automation script context: ${input.context}`);
+      }
       const resolved = resolveScriptContext({
-        context: input.context,
+        definition,
         bundle: SDK_EDITOR_BUNDLE_DTS,
       });
       return {
@@ -139,7 +204,8 @@ export function createAutomationTestScriptTool(): RegisteredAiTool<
   TestScriptOutput
 > {
   return {
-    name: "automation.testScript",
+    id: automationAiTools.testScript.id,
+    label: "Test an automation script",
     description:
       "Run a drafted automation action script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error without creating any automation. This is the automation counterpart of {{tool:healthcheck.testScript}}. Use it to validate a draft before proposing it with {{tool:automation.propose}}. Never pass real secret values; the sandbox injects placeholders only.",
     effect: "read",

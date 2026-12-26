@@ -1,12 +1,13 @@
-import { StatusBadge, CopyableValue, Button, cn, formatDateTime } from "@checkstack/ui";
+import { StatusBadge, CodeBlock, CopyableValue, Button, ResultValue, RowButton, cn } from "@checkstack/ui";
 import { ChevronRight, Tag, Wand2 } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
-import { LogEventDetailSlot, type LogEvent } from "@checkstack/logstream-common";
 import {
-  severityBandIcon,
-  severityBandLabel,
-  severityBandToTone,
-} from "../lib/severity-tone";
+  logSeverityToKind,
+  LogEventDetailSlot,
+  type LogEvent,
+} from "@checkstack/logstream-common";
+import { severityBandLabel } from "../lib/severity-tone";
+import { logTimeParts } from "../lib/log-time";
 import { PatternTemplate } from "./PatternTemplate";
 
 export interface LogEventRowProps {
@@ -28,8 +29,23 @@ export interface LogEventRowProps {
 }
 
 /**
+ * How high a row is before it was measured. On a phone the message has its own
+ * line under the level and the time, and up to two lines of text.
+ */
+export function estimateLogRowHeight({
+  expanded,
+  isMobile,
+}: {
+  expanded: boolean;
+  isMobile: boolean;
+}): number {
+  if (expanded) return 240;
+  return isMobile ? 64 : 34;
+}
+
+/**
  * One monospace log line in the explorer. Collapsed: severity, timestamp and a
- * one-line truncated body. Expanded: full body, attributes JSON, trace/span ids
+ * one-line truncated body (up to two full-width lines on a phone). Expanded: full body, attributes JSON, trace/span ids
  * and a pattern chip that filters the explorer. Rows are dynamically measured
  * by the surrounding `VirtualList`, so expansion re-flows cleanly.
  */
@@ -42,13 +58,13 @@ export function LogEventRow({
   canCreatePattern,
   onCreatePattern,
 }: LogEventRowProps) {
+  const time = logTimeParts({ ts: event.ts });
   return (
     <div className="border-b border-border/60 bg-card">
-      <button
-        type="button"
+      <RowButton
         onClick={onToggle}
         aria-expanded={expanded}
-        className="flex w-full items-start gap-2 px-2 py-1.5 text-left transition-colors hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex-wrap items-start gap-2 px-2 py-1.5 sm:flex-nowrap"
       >
         <ChevronRight
           className={cn(
@@ -57,39 +73,45 @@ export function LogEventRow({
           )}
           aria-hidden
         />
-        <StatusBadge
-          tone={severityBandToTone(event.band)}
-          icon={severityBandIcon(event.band)}
-          label={severityBandLabel(event.band)}
-          className="mt-px"
-        />
-        <time className="mt-0.5 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-          {formatDateTime(event.ts)}
+        {/* Fixed width: "Info" has no glyph, "Error" has one, and the
+            timestamp column must not jump between rows. */}
+        <span className="mt-px inline-flex w-20 shrink-0">
+          <StatusBadge
+            status={logSeverityToKind({ band: event.band })}
+            label={severityBandLabel(event.band)}
+          />
+        </span>
+        <time
+          dateTime={new Date(event.ts).toISOString()}
+          className="mt-0.5 shrink-0 font-mono text-xs tabular-nums text-muted-foreground"
+        >
+          {time.date}, {time.time}
         </time>
         <span
           className={cn(
-            "min-w-0 flex-1 font-mono text-xs text-foreground",
-            expanded ? "whitespace-pre-wrap break-words" : "truncate",
+            // A full-width line of its own on a phone (DEF-15).
+            "w-full min-w-0 font-mono text-xs text-foreground sm:w-auto sm:flex-1",
+            expanded
+              ? "whitespace-pre-wrap break-words"
+              : "max-sm:line-clamp-2 max-sm:break-words sm:truncate",
           )}
         >
           {event.body}
         </span>
-      </button>
+      </RowButton>
 
       {expanded && (
         <div className="space-y-3 border-t border-border/40 px-3 py-3 pl-8">
           <div className="space-y-1">
             <span className="text-xs font-medium text-muted-foreground">
-              Body
+              Message
             </span>
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-inset p-2 font-mono text-xs text-foreground">
-              {event.body}
-            </pre>
+            <CodeBlock code={event.body} ariaLabel="Message" wrap />
           </div>
 
           {canCreatePattern && onCreatePattern && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={(e) => {
                 e.stopPropagation();
@@ -109,19 +131,17 @@ export function LogEventRow({
               {patternTemplate ? (
                 <PatternTemplate template={patternTemplate} />
               ) : (
-                <code className="font-mono text-xs text-muted-foreground">
-                  {event.patternId}
-                </code>
+                <span className="text-xs text-muted-foreground">Pattern no longer available</span>
               )}
               {onFilterPattern && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onFilterPattern(event.patternId!)}
-                  className="inline-flex items-center gap-1 rounded-full border bg-card px-2 py-0.5 text-xs text-primary transition-colors hover:bg-surface-inset"
                 >
                   <Tag className="size-3" aria-hidden />
                   Filter to pattern
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -131,17 +151,17 @@ export function LogEventRow({
               {event.traceId && (
                 <div className="space-y-1">
                   <span className="text-xs font-medium text-muted-foreground">
-                    Trace id
+                    Trace ID
                   </span>
-                  <CopyableValue value={event.traceId} label="Trace id" />
+                  <CopyableValue value={event.traceId} noun="Trace ID" />
                 </div>
               )}
               {event.spanId && (
                 <div className="space-y-1">
                   <span className="text-xs font-medium text-muted-foreground">
-                    Span id
+                    Step ID
                   </span>
-                  <CopyableValue value={event.spanId} label="Span id" />
+                  <CopyableValue value={event.spanId} noun="Step ID" />
                 </div>
               )}
             </div>
@@ -152,9 +172,7 @@ export function LogEventRow({
               <span className="text-xs font-medium text-muted-foreground">
                 Attributes
               </span>
-              <pre className="max-h-64 overflow-auto rounded-md bg-surface-inset p-2 font-mono text-xs text-foreground">
-                {JSON.stringify(event.attributes, null, 2)}
-              </pre>
+              <ResultValue value={event.attributes} label="Attributes" hideLabel />
             </div>
           )}
 

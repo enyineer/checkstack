@@ -153,7 +153,7 @@ describe("parseFilterExpression", () => {
     });
   });
 
-  it("normalises bracket access to the canonical templateRef form", () => {
+  it("normalizes bracket access to the canonical templateRef form", () => {
     expect(parseOk('artifacts["jira.issue"].key == "X"').conditions[0]!.field).toBe(
       'artifacts["jira.issue"].key',
     );

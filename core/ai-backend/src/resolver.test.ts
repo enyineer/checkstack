@@ -1,15 +1,34 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { AuthUser } from "@checkstack/backend-api";
-import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
+import { type RegisteredAiTool } from "@checkstack/ai-backend-api";
+import { createAiToolRegistry } from "./tool-registry";
 import { createAiToolResolver, principalSatisfiesRules } from "./resolver";
+
+describe("principalSatisfiesRules level implication", () => {
+  test("a higher level of the same resource satisfies a lower-level requirement", () => {
+    expect(
+      principalSatisfiesRules({
+        principalAccessRules: ["incident.incident.manage"],
+        requiredAccessRules: ["incident.incident.read"],
+      }),
+    ).toBe(true);
+    expect(
+      principalSatisfiesRules({
+        principalAccessRules: ["incident.incident.read"],
+        requiredAccessRules: ["incident.incident.manage"],
+      }),
+    ).toBe(false);
+  });
+});
 
 function tool(
   name: string,
   requiredAccessRules: string[],
 ): RegisteredAiTool {
   return {
-    name,
+    id: name,
+    label: "Test tool",
     description: name,
     effect: "read",
     input: z.object({}),
@@ -32,7 +51,7 @@ describe("createAiToolResolver.resolveTools", () => {
     const resolver = createAiToolResolver({ registry });
 
     const principal = userWith(["incident.incident.read"]);
-    const names = resolver.resolveTools(principal).map((t) => t.name);
+    const names = resolver.resolveTools(principal).map((t) => t.id);
 
     expect(names).toEqual(["incident_list"]);
     expect(names).not.toContain("automation_propose");
@@ -48,7 +67,7 @@ describe("createAiToolResolver.resolveTools", () => {
 
     const names = resolver
       .resolveTools(userWith(["*"]))
-      .map((t) => t.name)
+      .map((t) => t.id)
       .sort();
 
     expect(names).toEqual(["automation_propose", "incident_list"]);
@@ -78,7 +97,7 @@ describe("createAiToolResolver.resolveTools", () => {
         .resolveTools(
           userWith(["incident.incident.read", "catalog.system.read"]),
         )
-        .map((t) => t.name),
+        .map((t) => t.id),
     ).toEqual(["multi"]);
   });
 });
@@ -143,8 +162,8 @@ describe("isAllowed mirrors autoAuthMiddleware's global-rule check", () => {
     const full = userWith(["a.read", "b.read", "c.manage"]);
     const narrowed = userWith(["a.read"]); // a narrowed token: strict subset
 
-    const fullNames = new Set(resolver.resolveTools(full).map((t) => t.name));
-    const narrowedNames = resolver.resolveTools(narrowed).map((t) => t.name);
+    const fullNames = new Set(resolver.resolveTools(full).map((t) => t.id));
+    const narrowedNames = resolver.resolveTools(narrowed).map((t) => t.id);
 
     // Every tool the narrowed principal sees is also seen by the full
     // principal — narrowing only ever removes tools.
@@ -152,5 +171,122 @@ describe("isAllowed mirrors autoAuthMiddleware's global-rule check", () => {
       expect(fullNames.has(name)).toBe(true);
     }
     expect(narrowedNames).toEqual(["t1"]);
+  });
+});
+
+describe("team-grant aware tool visibility", () => {
+  const teamTool = (): RegisteredAiTool => ({
+    ...tool("healthcheck_update", ["healthcheck.healthcheck.manage"]),
+    teamGate: {
+      ruleId: "healthcheck.healthcheck.manage",
+      objectType: "healthcheck.healthcheck",
+      action: "manage",
+    },
+  });
+
+  const build = ({ grants }: { grants: string[] }) => {
+    const registry = createAiToolRegistry();
+    registry.register(teamTool());
+    registry.register(tool("auth_getRoles", ["auth.roles.read"]));
+    const calls: string[] = [];
+    const resolver = createAiToolResolver({
+      registry,
+      getTeamGrants: () => ({
+        hasTypeGrant: ({ objectType, action }) => {
+          calls.push(`${objectType}:${action}`);
+          return Promise.resolve(grants.includes(`${objectType}:${action}`));
+        },
+      }),
+    });
+    return { resolver, calls };
+  };
+
+  test("a team-only manager (no global rule) is offered the tool", async () => {
+    const { resolver } = build({ grants: ["healthcheck.healthcheck:manage"] });
+    const names = (await resolver.resolveToolsAsync(userWith([]))).map(
+      (t) => t.id,
+    );
+    expect(names).toEqual(["healthcheck_update"]);
+  });
+
+  test("an operate-level tool follows the team's Responder verdict, not manage", async () => {
+    const registry = createAiToolRegistry();
+    registry.register({
+      ...tool("incident_resolve", ["incident.incident.operate"]),
+      teamGate: {
+        ruleId: "incident.incident.operate",
+        objectType: "incident.incident",
+        action: "operate",
+      },
+    });
+    const resolverFor = (grants: string[]) =>
+      createAiToolResolver({
+        registry,
+        getTeamGrants: () => ({
+          hasTypeGrant: ({ objectType, action }) =>
+            Promise.resolve(grants.includes(`${objectType}:${action}`)),
+        }),
+      });
+    // A Responder (operate) is offered it; a Viewer-only team (read) is not.
+    expect(
+      (await resolverFor(["incident.incident:operate"]).resolveToolsAsync(userWith([]))).map(
+        (t) => t.id,
+      ),
+    ).toEqual(["incident_resolve"]);
+    expect(
+      await resolverFor(["incident.incident:read"]).resolveToolsAsync(userWith([])),
+    ).toEqual([]);
+  });
+
+  test("a user with neither the rule nor a grant does not get it", async () => {
+    const { resolver } = build({ grants: [] });
+    expect(await resolver.resolveToolsAsync(userWith([]))).toEqual([]);
+  });
+
+  test("the global-only tool is never opened by a team grant", async () => {
+    const { resolver } = build({ grants: ["auth.roles:read"] });
+    const names = (await resolver.resolveToolsAsync(userWith([]))).map(
+      (t) => t.id,
+    );
+    expect(names).not.toContain("auth_getRoles");
+  });
+
+  test("a global rule holder needs no grant lookup", async () => {
+    const { resolver, calls } = build({ grants: [] });
+    const names = (
+      await resolver.resolveToolsAsync(
+        userWith(["healthcheck.healthcheck.manage"]),
+      )
+    ).map((t) => t.id);
+    expect(names).toEqual(["healthcheck_update"]);
+    expect(calls).toEqual([]);
+  });
+
+  test("a failing grant lookup fails closed", async () => {
+    const registry = createAiToolRegistry();
+    registry.register(teamTool());
+    const resolver = createAiToolResolver({
+      registry,
+      getTeamGrants: () => ({
+        hasTypeGrant: () => Promise.reject(new Error("db down")),
+      }),
+    });
+    expect(await resolver.resolveToolsAsync(userWith([]))).toEqual([]);
+  });
+
+  test("a service principal never gets a team-gated tool", async () => {
+    const { resolver } = build({ grants: ["healthcheck.healthcheck:manage"] });
+    const service: AuthUser = { type: "service", pluginId: "automation" };
+    expect(await resolver.resolveToolsAsync(service)).toEqual([]);
+  });
+
+  test("isAllowedAsync agrees with resolveToolsAsync", async () => {
+    const { resolver } = build({ grants: ["healthcheck.healthcheck:manage"] });
+    expect(
+      await resolver.isAllowedAsync({
+        principal: userWith([]),
+        tool: teamTool(),
+      }),
+    ).toBe(true);
   });
 });

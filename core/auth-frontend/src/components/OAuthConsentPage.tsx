@@ -1,9 +1,15 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
-import { ShieldCheck, AlertCircle } from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { Link, useSearchParams } from "react-router";
+import { CircleAlert, ShieldCheck } from "lucide-react";
+import { userFacingErrorText } from "@checkstack/common";
+import { usePluginClient } from "@checkstack/frontend-api";
+import { AuthApi } from "@checkstack/auth-common";
+import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
 import { getAuthClientLazy } from "../lib/auth-client";
 import {
+  consentGrantedScopes,
+  consentWriteLevelOptions,
+  displayScopes,
   hasSignedOAuthQuery,
   readClientName,
   readOAuthRequestDetails,
@@ -11,19 +17,20 @@ import {
 } from "../lib/oauth-flow.logic";
 import {
   Button,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   CardFooter,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
   Badge,
+  IdText,
+  RadioGroup,
+  RadioGroupItem,
+  Spinner,
 } from "@checkstack/ui";
+import { AuthCardHeader } from "./AuthCardHeader";
+import { AuthFailure, AuthLandingCard, AuthMessageCard } from "./AuthLandingCard";
+
+/** The answer to this request was not accepted, mostly because it is too old. */
+const CONNECT_AGAIN =
+  "This did not work. Go back to the app you came from and connect again.";
 
 /**
  * OAuth 2.1 consent screen for the AI platform's Authorization Server.
@@ -37,6 +44,11 @@ import {
  * decision to this exact request. The server answers `{ redirect: true, url }`
  * (the client's redirect URI with the code, or an error) which is followed.
  *
+ * The user also picks the write level for THIS connection here. The level is
+ * returned as a scope (see `MCP_WRITE_TOOLS_SCOPES`) so it is stored with the
+ * grant and the MCP server can enforce `min(choice, admin ceiling)` on every
+ * call. Options are limited to the admin ceiling, and the default is read-only.
+ *
  * The decision endpoint requires the user's session cookie, which the auth
  * client sends.
  */
@@ -44,12 +56,37 @@ export const OAuthConsentPage = () => {
   const [searchParams] = useSearchParams();
   const request = readOAuthRequestDetails(searchParams.toString());
   const isSigned = hasSignedOAuthQuery(searchParams.toString());
+  const authClient = usePluginClient(AuthApi);
 
   const [loading, setLoading] = useState<"accept" | "deny" | undefined>();
   const [error, setError] = useState<string>();
+  const [writeLevel, setWriteLevel] = useState<McpWriteToolsPolicy>();
 
-  const scopes = request?.scopes ?? [];
+  const requestedScopes = request?.scopes ?? [];
   const clientId = request?.clientId;
+  const shownScopes = displayScopes(requestedScopes);
+
+  // The admin ceiling: the most any connection may change. Read from the
+  // signed-in user's own connection info (a plain user read). While it loads we
+  // do not offer a write level; a failed read leaves the connection read-only,
+  // the safe default.
+  // false-all-clear-safe: the "names nothing in particular" line reflects the request's
+  // query string, not this read; a failed read only hides the write-level
+  // options, it never claims the account has nothing.
+  const connectionInfo = authClient.getMcpConnectionInfo.useGatedQuery({});
+  const ceiling: McpWriteToolsPolicy | undefined =
+    connectionInfo.state === "ready"
+      ? connectionInfo.data.writeToolsCeiling
+      : undefined;
+
+  const options = ceiling
+    ? consentWriteLevelOptions({ ceiling, requestedScopes })
+    : [];
+
+  // Default to the weakest level offered (read-only when the client asked for
+  // its marker). The selection is derived from state, so it stays valid while
+  // the ceiling loads and the options appear.
+  const selectedLevel = writeLevel ?? options[0]?.level;
 
   // The client's self-registered display name (DCR `client_name`), so the user
   // sees "Claude Code" rather than a random client id. It is asserted by the
@@ -77,15 +114,33 @@ export const OAuthConsentPage = () => {
   const submit = async (accept: boolean) => {
     setError(undefined);
     setLoading(accept ? "accept" : "deny");
+    // Grant the requested scopes with the chosen write-level marker. Only send
+    // `scope` when there is something to narrow: better-auth rejects a granted
+    // scope the client did not request, and an empty string would do that.
+    const grantedScopes = accept
+      ? consentGrantedScopes({
+          requestedScopes,
+          level: selectedLevel ?? "none",
+        })
+      : [];
     try {
       const res = await getAuthClientLazy().$fetch("/oauth2/consent", {
         method: "POST",
-        body: { accept },
+        body: accept
+          ? {
+              accept,
+              ...(grantedScopes.length > 0
+                ? { scope: grantedScopes.join(" ") }
+                : {}),
+            }
+          : { accept },
       });
       if (res.error) {
         setError(
-          res.error.message ||
-            "Consent could not be processed. The request may have expired.",
+          userFacingErrorText({
+            error: res.error,
+            fallback: CONNECT_AGAIN,
+          }),
         );
         return;
       }
@@ -94,9 +149,9 @@ export const OAuthConsentPage = () => {
         globalThis.location.href = url;
         return;
       }
-      setError("The authorization server did not return a redirect.");
+      setError(CONNECT_AGAIN);
     } catch (error_) {
-      setError(extractErrorMessage(error_, "Consent request failed."));
+      setError(userFacingErrorText({ error: error_, fallback: CONNECT_AGAIN }));
     } finally {
       setLoading(undefined);
     }
@@ -104,64 +159,48 @@ export const OAuthConsentPage = () => {
 
   if (!isSigned || !clientId) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mb-2">
-              <AlertCircle className="h-6 w-6 text-destructive" />
-            </div>
-            <CardTitle className="text-2xl font-bold">Invalid Request</CardTitle>
-            <CardDescription>
-              This authorization request is missing required parameters. Start
-              the connection again from your client application.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+      <AuthMessageCard
+        icon={<CircleAlert className="h-5 w-5 text-destructive" />}
+        title="This link is incomplete"
+        description="Go back to the app you came from and connect again."
+        action={
+          <Button className="w-full" asChild>
+            <Link to="/">Go to Checkstack</Link>
+          </Button>
+        }
+      />
     );
   }
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1 text-center">
-          <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-            <ShieldCheck className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle className="text-2xl font-bold">Authorize access</CardTitle>
-          <CardDescription>
-            <span className="font-medium text-foreground">
-              {clientName ?? clientId}
-            </span>{" "}
-            is requesting access to your Checkstack account.
-            {clientName && (
-              <span className="block pt-1 text-xs">
-                Client ID: <code>{clientId}</code>
-              </span>
-            )}
-          </CardDescription>
-        </CardHeader>
+      <AuthLandingCard>
+        <AuthCardHeader
+          icon={<ShieldCheck className="h-5 w-5 text-primary" />}
+          title="Allow access?"
+          description={
+            <>
+              <span className="font-medium text-foreground">
+                {clientName ?? "An unnamed application"}
+              </span>{" "}
+              wants to use your Checkstack account.
+              {clientName && (
+                <span className="block pt-1 text-xs">
+                  App ID: <IdText value={clientId} />
+                </span>
+              )}
+            </>
+          }
+        />
         <CardContent className="space-y-4">
-          {error && (
-            <Alert variant="error">
-              <AlertIcon>
-                <AlertCircle className="h-4 w-4" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>Error</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
+          {error && <AuthFailure>{error}</AuthFailure>}
 
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">
-              This application will be able to act on your behalf with the
-              following scopes:
+              It can act in your name. This is what it asks for:
             </p>
-            {scopes.length > 0 ? (
+            {shownScopes.length > 0 ? (
               <div className="flex flex-wrap gap-2">
-                {scopes.map((s) => (
+                {shownScopes.map((s) => (
                   <Badge key={s} variant="secondary">
                     {s}
                   </Badge>
@@ -169,17 +208,55 @@ export const OAuthConsentPage = () => {
               </div>
             ) : (
               <p className="text-sm text-muted-foreground italic">
-                No specific scopes requested.
+                It names nothing in particular.
               </p>
             )}
             <p className="text-xs text-muted-foreground pt-2">
-              Access is always limited to what your own account already permits.
+              It can never do more than your own account.
             </p>
           </div>
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">
+              What may this connection change?
+            </legend>
+            {ceiling === undefined ? (
+              <Spinner label="Loading options..." />
+            ) : options.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                This connection can only read: it did not ask to change anything.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <RadioGroup
+                  ariaLabel="What may this connection change?"
+                  value={selectedLevel}
+                  onValueChange={(level) => {
+                    const chosen = options.find((option) => option.level === level);
+                    if (chosen) setWriteLevel(chosen.level);
+                  }}
+                >
+                  {options.map((option) => (
+                    <RadioGroupItem
+                      key={option.level}
+                      value={option.level}
+                      label={<span className="font-medium">{option.label}</span>}
+                      description={option.description}
+                    />
+                  ))}
+                </RadioGroup>
+                <p className="text-xs text-muted-foreground">
+                  This choice applies to this connection only. You can change it
+                  by reconnecting, or revoke the connection under Sessions and
+                  connected apps.
+                </p>
+              </div>
+            )}
+          </fieldset>
         </CardContent>
         <CardFooter className="flex gap-3">
           <Button
-            variant="outline"
+            variant="secondary"
             className="flex-1"
             disabled={loading !== undefined}
             onClick={() => submit(false)}
@@ -192,10 +269,9 @@ export const OAuthConsentPage = () => {
             disabled={loading !== undefined}
             onClick={() => submit(true)}
           >
-            {loading === "accept" ? "Authorizing..." : "Allow"}
+            {loading === "accept" ? "Allowing..." : "Allow"}
           </Button>
         </CardFooter>
-      </Card>
-    </div>
+      </AuthLandingCard>
   );
 };

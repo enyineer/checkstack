@@ -1,13 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, mock } from "bun:test";
 import path from "node:path";
 import { call } from "@orpc/server";
-import {
-  withTestDb,
-  isIntegrationEnabled,
-  createMockLogger,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
-import { createMockRpcContext, type RpcContext } from "@checkstack/backend-api";
+import { withTestDb, isIntegrationEnabled, createMockLogger, type TestDb, createMockRpcContext } from "@checkstack/test-utils-backend";
+import { type RpcContext } from "@checkstack/backend-api";
 import { DEFAULT_LOG_STREAM_CONFIG } from "@checkstack/logstream-common";
 import type { EventCursor } from "@checkstack/logstream-common";
 import * as schema from "../schema";
@@ -157,7 +152,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         ...WINDOW,
         limitPerStream: 50,
       });
-      // Two streams matched; each match's `id` IS the stream id (listKey key).
+      // Two streams matched; each match's `id` IS the stream id (listFilter key).
       expect(new Set(matches.map((m) => m.id))).toEqual(
         new Set([STREAM_A, STREAM_B]),
       );
@@ -463,7 +458,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
     });
 
     it("removes every stream-scoped row for the target and leaves other streams intact", async () => {
-      await service.deleteStream({ id: TARGET });
+      await service.deleteStream({ id: TARGET }, { emitHook: async () => {} });
 
       const { db } = test;
       // Read every stream-scoped table in full, then partition by streamId in
@@ -764,20 +759,20 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
       await service.setSystemLinks({
         streamId: STREAM_A,
         systemIds: ["sys-1", "sys-2", "sys-2"],
-      });
+      }, { emitHook: async () => {} });
       expect(await sortedLinks(STREAM_A)).toEqual(["sys-1", "sys-2"]);
 
       // Replace-all: the new set fully supersedes the old (sys-1 removed).
-      await service.setSystemLinks({ streamId: STREAM_A, systemIds: ["sys-2", "sys-3"] });
+      await service.setSystemLinks({ streamId: STREAM_A, systemIds: ["sys-2", "sys-3"] }, { emitHook: async () => {} });
       expect(await sortedLinks(STREAM_A)).toEqual(["sys-2", "sys-3"]);
 
       // An empty set clears every link.
-      await service.setSystemLinks({ streamId: STREAM_A, systemIds: [] });
+      await service.setSystemLinks({ streamId: STREAM_A, systemIds: [] }, { emitHook: async () => {} });
       expect(await sortedLinks(STREAM_A)).toEqual([]);
     });
 
     it("getSystemLinksForUpdate returns persisted links; throws NOT_FOUND for an unknown stream", async () => {
-      await service.setSystemLinks({ streamId: STREAM_A, systemIds: ["sys-1"] });
+      await service.setSystemLinks({ streamId: STREAM_A, systemIds: ["sys-1"] }, { emitHook: async () => {} });
       expect(
         (await service.getSystemLinksForUpdate({ streamId: STREAM_A })).systemIds,
       ).toEqual(["sys-1"]);
@@ -820,7 +815,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         await service.setSystemLinks({
           streamId: STREAM_A,
           systemIds: ["sys-retained-unreadable", "sys-1"],
-        });
+        }, { emitHook: async () => {} });
         const authorize = mock<SystemLinkAuthorizer>(async ({ systemIds }) => {
           if (systemIds.includes("sys-retained-unreadable")) {
             throw new Error("should not be asked about a retained system");
@@ -829,6 +824,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         const router = createLogstreamRouter({
           service,
           authorizeSystemLinks: authorize,
+          findPatternAlerts: async () => [],
         });
         // Keep the unreadable retained link, keep sys-1, ADD sys-2.
         await call(
@@ -837,7 +833,15 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
             streamId: STREAM_A,
             systemIds: ["sys-retained-unreadable", "sys-1", "sys-2"],
           },
-          { context: managerContext() },
+          // The caller must also manage every system it ADDS (the
+          // stream inherits access through it); grant sys-2 so this test
+          // isolates the added-only readability gate.
+          {
+            context: createMockRpcContext({
+              user: teamUser,
+              ...grantAuth([STREAM_A, "sys-2"]),
+            }),
+          },
         );
         // The authorizer saw ONLY the genuinely-added system.
         expect(authorize).toHaveBeenCalledTimes(1);
@@ -854,11 +858,12 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         await service.setSystemLinks({
           streamId: STREAM_A,
           systemIds: ["sys-1", "sys-2"],
-        });
+        }, { emitHook: async () => {} });
         const authorize = mock<SystemLinkAuthorizer>(async () => {});
         const router = createLogstreamRouter({
           service,
           authorizeSystemLinks: authorize,
+          findPatternAlerts: async () => [],
         });
         await call(
           router.setSystemLinks,
@@ -876,6 +881,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         const router = createLogstreamRouter({
           service,
           authorizeSystemLinks: authorize,
+          findPatternAlerts: async () => [],
         });
         await expect(
           call(
@@ -889,16 +895,16 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
     });
 
     it("listStreamsForSystem returns the linked streams by name, joined to existing streams", async () => {
-      await service.setSystemLinks({ streamId: STREAM_B, systemIds: ["sys-shared"] });
-      await service.setSystemLinks({ streamId: STREAM_A, systemIds: ["sys-shared"] });
+      await service.setSystemLinks({ streamId: STREAM_B, systemIds: ["sys-shared"] }, { emitHook: async () => {} });
+      await service.setSystemLinks({ streamId: STREAM_A, systemIds: ["sys-shared"] }, { emitHook: async () => {} });
       const { streams } = await service.listStreamsForSystem({ systemId: "sys-shared" });
       expect(streams.map((s) => s.name)).toEqual(["Stream A", "Stream B"]);
     });
 
     it("listLinkedStreamStatuses reports the newest recent SPIKE, ignoring a newer non-signal event", async () => {
       const { db } = test;
-      await service.setSystemLinks({ streamId: STREAM_A, systemIds: ["sys-x"] });
-      await service.setSystemLinks({ streamId: STREAM_B, systemIds: ["sys-x"] });
+      await service.setSystemLinks({ streamId: STREAM_A, systemIds: ["sys-x"] }, { emitHook: async () => {} });
+      await service.setSystemLinks({ streamId: STREAM_B, systemIds: ["sys-x"] }, { emitHook: async () => {} });
       // STREAM_A: a spike at T, then a NEWER new_pattern at T+5min. Without the
       // type filter the newer new_pattern would MASK the spike; the status must
       // still report the spike (the only signal-worthy type).

@@ -25,8 +25,11 @@
  * HTTP endpoints do. A read of the durable log data is identical on every pod.
  */
 
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { z } from "zod";
+import { Versioned } from "@checkstack/common";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import {
   SatelliteLogBatchSchema,
   applySeverityValueMap,
@@ -42,7 +45,7 @@ import type { StreamConfigResolver } from "./stream-config";
 import type { IngestPipeline } from "./pipeline";
 
 /** The capability kind this handler owns (matches the agent-side receiver tag). */
-export const LOGSTREAM_CAPABILITY_KIND = "logstream";
+export const LOGSTREAM_CAPABILITY_KIND = "logstream.forward";
 
 /** Rehydrate one wire line into a stored {@link IngestedLine} under the core's trust. */
 function toIngestedLine({
@@ -94,7 +97,7 @@ export function createLogstreamSatelliteCapabilityHandler({
   pipeline: IngestPipeline;
   logger: Logger;
   now?: () => Date;
-}): SatelliteCapabilityHandler {
+}): SatelliteCapabilityHandler<z.infer<typeof SatelliteLogBatchSchema>> {
   /**
    * Record one stream's satellite in-transit drops (best-effort: a bookkeeping
    * write must never fail an accepted batch).
@@ -113,17 +116,33 @@ export function createLogstreamSatelliteCapabilityHandler({
   }
 
   return {
-    kind: LOGSTREAM_CAPABILITY_KIND,
+    id: LOGSTREAM_CAPABILITY_KIND,
+    preVersioningKind: "logstream",
+    advertises: [
+      {
+        id: "telemetry",
+        label: "Telemetry",
+        description:
+          "Forwards logs and metrics from inside this satellite's network zone to the core over the satellite channel.",
+        order: 0,
+      },
+      {
+        id: "log-receivers",
+        label: "Log receivers",
+        description:
+          "Runs local OTLP and native HTTP log receivers, so shippers in this zone send to the satellite instead of the core.",
+        order: 20,
+      },
+      {
+        id: "syslog",
+        label: "Syslog",
+        description:
+          "Listens for RFC 5424 syslog on this satellite and forwards the parsed lines to the core.",
+        order: 40,
+      },
+    ],
+    payload: new Versioned({ version: 1, schema: SatelliteLogBatchSchema }),
     async handleTelemetryBatch({ satelliteId, payload, droppedByGroup }) {
-      const parsed = SatelliteLogBatchSchema.safeParse(payload);
-      if (!parsed.success) {
-        // A malformed payload can never become valid on resend -> terminal.
-        logger.warn(
-          `logstream: malformed satellite log batch from ${satelliteId}; dropping`,
-        );
-        return { accepted: 0, rejected: 0, retryable: false };
-      }
-
       let accepted = 0;
       let rejected = 0;
       let sawAccept = false;
@@ -138,7 +157,7 @@ export function createLogstreamSatelliteCapabilityHandler({
         { tokenId: string; config: LogStreamConfig; lines: IngestedLine[] }
       >();
 
-      for (const item of parsed.data) {
+      for (const item of payload) {
         let verdict = verdicts.get(item.streamToken);
         if (!verdict) {
           verdict = await auth.verify(item.streamToken);

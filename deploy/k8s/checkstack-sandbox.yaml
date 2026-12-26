@@ -1,8 +1,8 @@
 # Kubernetes example: run Checkstack so the secure FAIL-CLOSED script sandbox
-# works out of the box, without setting anything to `unconfined` by hand.
+# works out of the box.
 #
 # The sandbox confines user scripts with ROOTLESS bubblewrap (unprivileged user
-# namespaces) under a NON-ROOT supervisor (uid 65532). Two runtime relaxations
+# namespaces) under a NON-ROOT supervisor (uid 65532). Three runtime relaxations
 # are required for the secure default to RUN rather than (correctly) refuse:
 #
 #  1. seccomp: the cluster default profile blocks the unprivileged
@@ -15,6 +15,11 @@
 #     safe here: the sandboxed script runs in a fresh PID+mount namespace as
 #     non-root and never sees the host /proc; the unmask only lets bwrap mount
 #     its own (verified: a script cannot read host process environ).
+#  3. appArmorProfile: Unconfined: on nodes with AppArmor (Ubuntu, Debian) the
+#     container runtime's default profile denies every mount, also the ones inside
+#     the sandbox's own namespace. It changes nothing on other nodes. The field
+#     needs Kubernetes 1.30; before that, use the annotation
+#     container.apparmor.security.beta.kubernetes.io/checkstack: unconfined
 #
 # Step 1 - install the seccomp profile on every node at
 #   <kubelet-seccomp-root>/checkstack/checkstack-userns.json
@@ -70,6 +75,9 @@ spec:
             # REQUIRED: let bwrap mount a fresh /proc inside the namespace.
             # Needs the ProcMountType feature gate. Safe in context (see header).
             procMount: Unmasked
+            # REQUIRED on nodes with AppArmor: let bwrap mount at all.
+            appArmorProfile:
+              type: Unconfined
             capabilities:
               drop: ["ALL"]
           resources:

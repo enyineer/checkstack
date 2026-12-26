@@ -3,7 +3,6 @@ import {
   buildMentionHref,
   buildMentionMarkdown,
   extractMentions,
-  isMentionHref,
   parseMentionHref,
   rewriteMentions,
 } from "./mention-links";
@@ -58,14 +57,6 @@ describe("buildMentionHref / parseMentionHref", () => {
     expect(
       parseMentionHref({ href: "checkstack:maintenance/a.b-c_d" })?.id,
     ).toBe("a.b-c_d");
-  });
-});
-
-describe("isMentionHref", () => {
-  test("agrees with parseMentionHref", () => {
-    expect(isMentionHref({ href: "checkstack:incident/abc" })).toBe(true);
-    expect(isMentionHref({ href: "https://example.com" })).toBe(false);
-    expect(isMentionHref({ href: "checkstack:bad" })).toBe(false);
   });
 });
 

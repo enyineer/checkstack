@@ -1,10 +1,11 @@
 import { describe, it, expect } from "bun:test";
+import { resolveText } from "@checkstack/common";
 import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyDtoSchema,
   CollectorDtoSchema,
-  StrategyCategorySchema,
+  describeStrategyCategory,
 } from "@checkstack/healthcheck-common";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
@@ -26,17 +27,28 @@ describe("MetricStreamHealthStrategy DTO conformance", () => {
     storage: {} as unknown as Storage,
   });
 
-  it("declares a category that is a valid StrategyCategory enum value", () => {
-    expect(() => StrategyCategorySchema.parse(strategy.category)).not.toThrow();
+  it("declares a well-known category, so it groups under the platform label", () => {
+    expect(
+      describeStrategyCategory({ category: strategy.category }).label,
+    ).toBe("Observability");
   });
 
   it("assembles into a valid HealthCheckStrategyDto (getStrategies shape)", () => {
     const dto = {
       id: `metricstream.${strategy.id}`,
-      displayName: strategy.displayName,
+      displayName: strategy.label,
       description: strategy.description,
       category: strategy.category,
-      setupInstructions: strategy.setupInstructions,
+      connectionIsTheCheck: strategy.connectionIsTheCheck,
+      example: resolveText(strategy.example),
+      categoryLabel: describeStrategyCategory({ category: strategy.category })
+        .label,
+      categoryOrder: describeStrategyCategory({ category: strategy.category })
+        .order,
+      setupInstructions:
+        strategy.setupInstructions === undefined
+          ? undefined
+          : String(strategy.setupInstructions),
       configSchema: z.toJSONSchema(strategy.config.schema) as Record<
         string,
         unknown
@@ -65,7 +77,7 @@ describe("metricstream collector DTO conformance (getCollectors shape)", () => {
   it(`${collector.id} assembles into a valid CollectorDto`, () => {
     const dto = {
       id: `metricstream.${collector.id}`,
-      displayName: collector.displayName,
+      displayName: collector.label,
       description: collector.description,
       configSchema: z.toJSONSchema(collector.config.schema) as Record<
         string,
@@ -79,6 +91,7 @@ describe("metricstream collector DTO conformance (getCollectors shape)", () => {
         collector.aggregatedResult.schema,
       ) as Record<string, unknown>,
       allowMultiple: Boolean(collector.allowMultiple),
+      result: collector.resultContract.toDto(),
     };
     expect(() => CollectorDtoSchema.parse(dto)).not.toThrow();
   });

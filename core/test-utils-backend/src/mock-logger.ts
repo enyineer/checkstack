@@ -10,7 +10,8 @@ import { mock } from "bun:test";
  * @example
  * ```typescript
  * const mockLogger = createMockLogger();
- * myService.setLogger(mockLogger);
+ * mockLogger.info("Station added");
+ * expect(mockLogger.info.mock.calls[0]).toEqual(["Station added"]);
  * ```
  */
 export function createMockLogger() {

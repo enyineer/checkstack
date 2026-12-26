@@ -1,42 +1,49 @@
+import { CHANGES_SAVED, countLabel, doneText } from "@checkstack/common";
 import React, { useState } from "react";
 import {
-  Card,
-  CardHeader,
-  CardHeaderRow,
-  CardTitle,
-  CardContent,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
   Button,
-  Checkbox,
-  RowActions,
-  RowAction,
-  Alert,
-  AlertDescription,
-  ConfirmationModal,
+  useConfirm,
+  usePageCreateAction,
   useToast,
-  toastError,
 } from "@checkstack/ui";
-import { MonitorSmartphone, Plus, Trash2 } from "lucide-react";
+import {
+  BadgeCheck,
+  MonitorSmartphone,
+  Plus,
+  ShieldCheck,
+} from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { AuthApi } from "@checkstack/auth-common";
-import type { AuthUser, Role, AuthStrategy } from "../api";
+import {
+  AuthApi,
+  isPlaceholderEmail,
+  type RoleDto,
+} from "@checkstack/auth-common";
+import { EmailVerifiedPill } from "./EmailVerifiedPill";
+import { verifiableUserIds } from "./sign-in-methods.logic";
+import type { AuthUser, AuthStrategy } from "../api";
 import { CreateUserDialog } from "./CreateUserDialog";
 import { UserSessionsDialog } from "./sessions/UserSessionsDialog";
-import { deriveInitial } from "./identity.logic";
+import { RolesCell } from "./RolesCell";
+import { UserAccessSheet } from "./access/UserAccessSheet";
+import {
+  newUserNeedsRoleUpdate,
+} from "./access/new-user-roles.logic";
+import { rolesForPeople } from "./access/role-order.logic";
 
 type UserRow = AuthUser & { roles: string[] };
 
 export interface UsersTabProps {
   users: UserRow[];
-  roles: Role[];
+  roles: RoleDto[];
   strategies: AuthStrategy[];
   currentUserId?: string;
   canReadUsers: boolean;
-  canCreateUsers: boolean;
-  canManageUsers: boolean;
-  canManageRoles: boolean;
-  onDataChange: () => Promise<void>;
+  /** `auth.roles.read`: the "what can this person do?" view lists capabilities. */
+  canReadRoles: boolean;
+  /** `auth.teams.read`: the same view lists the person's teams. */
+  canReadTeams: boolean;
 }
 
 export const UsersTab: React.FC<UsersTabProps> = ({
@@ -45,70 +52,79 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   strategies,
   currentUserId,
   canReadUsers,
-  canCreateUsers,
-  canManageUsers,
-  canManageRoles,
-  onDataChange,
+  canReadRoles,
+  canReadTeams,
 }) => {
   const authClient = usePluginClient(AuthApi);
   const toast = useToast();
 
-  const [userToDelete, setUserToDelete] = useState<string>();
+  const confirm = useConfirm();
   const [sessionsUser, setSessionsUser] = useState<UserRow>();
+  const [accessUser, setAccessUser] = useState<UserRow>();
   const [createUserDialogOpen, setCreateUserDialogOpen] = useState(false);
 
   const hasCredentialStrategy = strategies.some(
-    (s) => s.id === "credential" && s.enabled,
+    (s) => s.kind === "local-credential" && s.enabled,
   );
 
   // Mutations
-  const deleteUserMutation = authClient.deleteUser.useMutation({
-    onSuccess: () => {
-      toast.success("User deleted successfully");
-      setUserToDelete(undefined);
-      void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete user", error);
-    },
+  const deleteUserMutation = authClient.deleteUser.useGatedMutation({
+    toast: { ok: doneText({ thing: "User", done: "deleted" }), fail: "Could not delete the user" },
   });
 
-  const updateRolesMutation = authClient.updateUserRoles.useMutation({
-    onSuccess: () => {
-      void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update roles", error);
-    },
+  const updateRolesMutation = authClient.updateUserRoles.useGatedMutation({
+    // A failure shows in the dialog that is still open.
   });
 
-  const createUserMutation = authClient.createCredentialUser.useMutation({
-    onError: (error) => {
-      toastError(toast, "Failed to create user", error);
-      throw error;
+  const markVerifiedMutation = authClient.markEmailVerified.useGatedMutation({
+    toast: {
+      ok: ({ results }) => {
+        const verified = results.filter((r) => r.outcome === "verified").length;
+        return `${verified} email address${verified === 1 ? "" : "es"} marked as verified.`;
+      },
+      fail: "Could not mark the email as verified",
     },
   });
+  const canMarkVerified = markVerifiedMutation.allowed;
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const selectedVerifiable = verifiableUserIds({ users, selectedIds });
 
-  const handleDeleteUser = () => {
-    if (!userToDelete) return;
-    deleteUserMutation.mutate(userToDelete);
+  const handleMarkVerified = async (userIds: string[]) => {
+    const confirmed = await confirm.confirmAction({
+      action: "markVerified",
+      name:
+        userIds.length === 1
+          ? (users.find((entry) => entry.id === userIds[0])?.email ?? "this email address")
+          : countLabel({ count: userIds.length, singular: "email address", plural: "email addresses" }),
+      effect:
+        userIds.length === 1
+          ? "Only do this if you trust the address, for example because it comes from your company directory. It is recorded in the identity audit log."
+          : "Only do this if you trust the addresses, for example because they come from your company directory. Each change is recorded in the identity audit log.",
+    });
+    if (!confirmed) return;
+    markVerifiedMutation.mutate(
+      { userIds },
+      { onSuccess: () => setSelectedIds(new Set()) },
+    );
   };
 
-  const handleToggleRole = (
-    userId: string,
-    roleId: string,
-    currentRoles: string[],
-  ) => {
-    if (currentUserId === userId) {
-      toast.error("You cannot update your own roles");
-      return;
-    }
+  // No fail toast: CreateUserDialog shows a failed create inline, next to the
+  // form the person is still looking at.
+  const createUserMutation = authClient.createCredentialUser.useGatedMutation();
 
-    const newRoles = currentRoles.includes(roleId)
-      ? currentRoles.filter((r) => r !== roleId)
-      : [...currentRoles, roleId];
+  // Each control reads the verdict of the very call it makes.
+  const canCreateUsers = createUserMutation.allowed;
+  const canManageUsers = deleteUserMutation.allowed;
+  const canManageRoles = updateRolesMutation.allowed;
 
-    updateRolesMutation.mutate({ userId, roles: newRoles });
+  const handleDeleteUser = async (id: string) => {
+    const user = users.find((entry) => entry.id === id);
+    const confirmed = await confirm.confirmDelete({
+      type: "user",
+      name: user?.name || user?.email || "this user",
+      loses: "They are signed out and can no longer sign in with this account.",
+    });
+    if (confirmed) deleteUserMutation.mutate({ id });
   };
 
   const handleCreateUser = async (data: {
@@ -120,171 +136,158 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     const { roleIds, ...credentials } = data;
     const { userId } = await createUserMutation.mutateAsync(credentials);
 
-    if (roleIds.length > 0) {
+    if (newUserNeedsRoleUpdate({ selectedRoleIds: roleIds })) {
       try {
         await updateRolesMutation.mutateAsync({ userId, roles: roleIds });
-        toast.success("User created with roles assigned");
+        toast.success(
+          roleIds.length > 0
+            ? "User created with the roles you chose."
+            : "User created without roles.",
+        );
       } catch {
-        // updateRolesMutation.onError already surfaced a toast; the user
-        // record itself still exists, so flag the partial success.
+        // The account exists either way; say what is left to do.
         toast.warning(
-          "User created, but role assignment failed. Edit the user to retry.",
+          "User created, but the roles were not saved. Use Edit roles to try again.",
         );
       }
     } else {
-      toast.success("User created successfully");
+      toast.success("User created with the Viewer role.");
     }
 
-    await onDataChange();
   };
 
-  const columns: DataTableColumn<UserRow>[] = [
-    {
+  usePageCreateAction(
+    canCreateUsers && hasCredentialStrategy && (
+      <Button onClick={() => setCreateUserDialogOpen(true)}>
+        <Plus className="h-4 w-4" />
+        New user
+      </Button>
+    ),
+  );
+
+  const columns: ListColumns<UserRow> = {
+    name: {
       id: "user",
-      header: "User",
-      sortValue: (user) => user.name || user.email,
-      searchValue: (user) => `${user.name ?? ""} ${user.email}`,
-      cell: (user) => (
-        <div className="flex items-center gap-3">
-          <span
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-xs font-semibold text-muted-foreground"
-            aria-hidden
-          >
-            {deriveInitial(user)}
-          </span>
-          <div className="flex min-w-0 flex-col">
-            <span className="text-sm font-medium">{user.name || "N/A"}</span>
-            <span className="text-xs text-muted-foreground">{user.email}</span>
-          </div>
-        </div>
+      text: (user) => user.name || user.email,
+      description: (user) => (
+        <span className="flex flex-wrap items-center gap-x-2">
+          {user.email}
+          <EmailVerifiedPill
+            emailVerified={user.emailVerified ?? false}
+            emailIsPlaceholder={isPlaceholderEmail({ email: user.email })}
+          />
+        </span>
       ),
+      searchValue: (user) => user.email,
     },
-    {
-      id: "roles",
-      header: "Roles",
-      cell: (user) => (
-        <RoleCheckboxes
-          user={user}
-          roles={roles}
-          canManageRoles={canManageRoles}
-          isSelf={currentUserId === user.id}
-          onToggleRole={handleToggleRole}
-        />
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (user) => (
-        <UserRowActions
-          user={user}
-          canManageUsers={canManageUsers}
-          onSessions={setSessionsUser}
-          onDelete={setUserToDelete}
-        />
-      ),
-    },
-  ];
+    facts: [
+      {
+        id: "roles",
+        header: "Roles",
+        priority: "high",
+        card: true,
+        width: "20rem",
+        cell: (user) => (
+          <RolesCell
+            name={user.name || user.email}
+            roleIds={user.roles}
+            roles={rolesForPeople({ roles })}
+            emptyText="No roles. Only what their teams allow."
+            editable={canManageRoles && currentUserId !== user.id}
+            onSave={async (roleIds) => {
+              await updateRolesMutation.mutateAsync({ userId: user.id, roles: roleIds });
+              toast.success(CHANGES_SAVED);
+            }}
+          />
+        ),
+      },
+    ],
+    // Anyone who can list users may see what a person can do; sessions and
+    // deletion are account actions that need `auth.users.manage`. Nobody deletes
+    // themselves; the server also refuses to delete the last administrator.
+    actions: (user) => ({
+      primary: {
+        label: "View access",
+        icon: ShieldCheck,
+        onClick: () => setAccessUser(user),
+      },
+      more: [
+        ...(canMarkVerified &&
+        !user.emailVerified &&
+        !isPlaceholderEmail({ email: user.email })
+          ? [
+              {
+                label: "Mark email verified",
+                icon: BadgeCheck,
+                onClick: () => void handleMarkVerified([user.id]),
+              },
+            ]
+          : []),
+        ...(canManageUsers
+          ? [
+              {
+                label: "View sessions",
+                icon: MonitorSmartphone,
+                onClick: () => setSessionsUser(user),
+              },
+            ]
+          : []),
+        ...(canManageUsers && user.id !== currentUserId
+          ? [
+              {
+                kind: "delete" as const,
+                onClick: () => void handleDeleteUser(user.id),
+              },
+            ]
+          : []),
+      ],
+    }),
+  };
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardHeaderRow>
-            <CardTitle>User Management</CardTitle>
-            {canCreateUsers && hasCredentialStrategy && (
-              <Button onClick={() => setCreateUserDialogOpen(true)} size="sm">
-                <Plus className="h-4 w-4 mr-2" />
-                Create User
-              </Button>
-            )}
-          </CardHeaderRow>
-        </CardHeader>
-        <CardContent>
-          <Alert variant="info" className="mb-4">
-            <AlertDescription>
-              You cannot modify roles for your own account. This security
-              measure prevents accidental self-lockout from the system and
-              access elevation.
-            </AlertDescription>
-          </Alert>
-          {canReadUsers ? (
-            <DataTable
-              data={users}
-              columns={columns}
-              getRowId={(user) => user.id}
-              searchPlaceholder="Search users..."
-              defaultSort={{ columnId: "user", direction: "asc" }}
-              getRowProps={() => ({
-                className: "hover:bg-surface-inset transition-colors",
-              })}
-              emptyState={
-                <p className="text-muted-foreground">No users found.</p>
-              }
-              noResultsState={
-                <p className="text-muted-foreground">
-                  No users match your search.
-                </p>
-              }
-              renderMobileCard={(user) => (
-                <div className="group">
-                  <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-xs font-semibold text-muted-foreground"
-                          aria-hidden
-                        >
-                          {deriveInitial(user)}
-                        </span>
-                        <div className="flex min-w-0 flex-col">
-                          <span className="truncate text-sm font-medium">
-                            {user.name || "N/A"}
-                          </span>
-                          <span className="truncate text-xs text-muted-foreground">
-                            {user.email}
-                          </span>
-                        </div>
-                      </div>
-                      <UserRowActions
-                        user={user}
-                        canManageUsers={canManageUsers}
-                        onSessions={setSessionsUser}
-                        onDelete={setUserToDelete}
-                      />
-                    </div>
-                    <div className="mt-3 border-t border-border/60 pt-3">
-                      <p className="mb-2 text-xs font-medium text-muted-foreground">
-                        Roles
-                      </p>
-                      <RoleCheckboxes
-                        user={user}
-                        roles={roles}
-                        canManageRoles={canManageRoles}
-                        isSelf={currentUserId === user.id}
-                        onToggleRole={handleToggleRole}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-            />
-          ) : (
-            <p className="text-muted-foreground">
-              You don't have access to list users.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      <p className="mb-3 text-sm text-muted-foreground">
+        You cannot change your own roles. Ask another administrator.
+      </p>
+      {canReadUsers ? (
+        <DataTable
+          noun={{ singular: "user", plural: "users" }}
+          data={users}
+          columns={columns}
+          getRowId={(user) => user.id}
+          defaultSort={{ columnId: "user", direction: "asc" }}
+          selection={
+            canMarkVerified
+              ? { selected: selectedIds, onSelectedChange: setSelectedIds }
+              : undefined
+          }
+          toolbar={
+              canMarkVerified && selectedIds.size > 0 ? (
+                <Button
+                  variant="secondary"
+                  disabled={selectedVerifiable.length === 0}
+                  onClick={() => void handleMarkVerified(selectedVerifiable)}
+                >
+                  <BadgeCheck className="h-4 w-4 mr-2" />
+                  Mark {selectedVerifiable.length} email
+                  {selectedVerifiable.length === 1 ? "" : "s"} verified
+                </Button>
+              ) : undefined
+          }
+          emptyState={<p className="text-muted-foreground">No users yet.</p>}
+        />
+      ) : (
+        <p className="text-muted-foreground">
+          Your role does not let you see the users.
+        </p>
+      )}
 
-      <ConfirmationModal
-        isOpen={!!userToDelete}
-        onClose={() => setUserToDelete(undefined)}
-        onConfirm={handleDeleteUser}
-        title="Delete User"
-        message="Are you sure you want to delete this user? This action cannot be undone."
+      <UserAccessSheet
+        user={accessUser}
+        roles={roles}
+        canReadRoles={canReadRoles}
+        canReadTeams={canReadTeams}
+        onClose={() => setAccessUser(undefined)}
       />
 
       <UserSessionsDialog
@@ -295,89 +298,10 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       <CreateUserDialog
         open={createUserDialogOpen}
         onOpenChange={setCreateUserDialogOpen}
-        assignableRoles={roles.filter((role) => role.isAssignable !== false)}
+        assignableRoles={rolesForPeople({ roles })}
         onSubmit={handleCreateUser}
       />
     </>
   );
 };
 
-/**
- * Per-user actions, shared by the table cell and the mobile card. Both are
- * gated on `auth.users.manage` - the rule the session procedures and
- * `deleteUser` require. The built-in admin account cannot be deleted, but its
- * sessions can still be reviewed and revoked.
- */
-const UserRowActions: React.FC<{
-  user: UserRow;
-  canManageUsers: boolean;
-  onSessions: (user: UserRow) => void;
-  onDelete: (userId: string) => void;
-}> = ({ user, canManageUsers, onSessions, onDelete }) => {
-  if (!canManageUsers) return null;
-  const name = user.name || user.email;
-  return (
-    <RowActions>
-      <RowAction
-        icon={MonitorSmartphone}
-        label={`Sessions of ${name}`}
-        onClick={() => onSessions(user)}
-      />
-      {user.email !== "admin@checkstack.com" && (
-        <RowAction
-          icon={Trash2}
-          label={`Delete ${name}`}
-          tone="destructive"
-          onClick={() => onDelete(user.id)}
-        />
-      )}
-    </RowActions>
-  );
-};
-
-interface RoleCheckboxesProps {
-  user: UserRow;
-  roles: Role[];
-  canManageRoles: boolean;
-  isSelf: boolean;
-  onToggleRole: (
-    userId: string,
-    roleId: string,
-    currentRoles: string[],
-  ) => void;
-}
-
-/**
- * Shared per-user role assignment checkbox list, rendered both inside the
- * desktop table cell and the mobile card so the two layouts stay in sync.
- */
-const RoleCheckboxes: React.FC<RoleCheckboxesProps> = ({
-  user,
-  roles,
-  canManageRoles,
-  isSelf,
-  onToggleRole,
-}) => (
-  <div className="flex flex-wrap flex-col gap-2">
-    {roles
-      .filter((role) => role.isAssignable !== false)
-      .map((role) => (
-        <div key={role.id} className="flex items-center space-x-2">
-          <Checkbox
-            id={`role-${user.id}-${role.id}`}
-            checked={user.roles.includes(role.id)}
-            disabled={!canManageRoles || isSelf}
-            onCheckedChange={() =>
-              onToggleRole(user.id, role.id, user.roles)
-            }
-          />
-          <label
-            htmlFor={`role-${user.id}-${role.id}`}
-            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-          >
-            {role.name}
-          </label>
-        </div>
-      ))}
-  </div>
-);

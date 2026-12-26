@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/healthcheck-mqtt-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

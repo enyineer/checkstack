@@ -1,0 +1,40 @@
+{
+  "package": "@checkstack/ai-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "AgentTaskInput": "interface",
+      "AgentTaskResult": "interface",
+      "AgentTaskToolCall": "interface",
+      "AiAgentRunner": "type",
+      "AiGuidanceExtensionPoint": "interface",
+      "AiGuidanceSection": "interface",
+      "AiScopeRules": "interface",
+      "AiScriptContextCatalog": "interface",
+      "AiScriptContextExtensionPoint": "interface",
+      "AiSkillExtensionPoint": "interface",
+      "AiSkillResolver": "interface",
+      "AiSystemScopeExtensionPoint": "interface",
+      "AiToolCalledPayloadSchema": "const",
+      "AiToolCalledStatusSchema": "const",
+      "AiToolContribution": "type",
+      "AiToolExtensionPoint": "interface",
+      "RegisteredAiTool": "type",
+      "ResolvedScriptContext": "interface",
+      "ScriptContextDefinition": "interface",
+      "ToolValidationError": "class",
+      "ToolValidationIssue": "interface",
+      "aiAgentRunnerRef": "const",
+      "aiGuidanceExtensionPoint": "const",
+      "aiHooks": "const",
+      "aiScriptContextCatalogRef": "const",
+      "aiScriptContextExtensionPoint": "const",
+      "aiSkillExtensionPoint": "const",
+      "aiSkillResolverRef": "const",
+      "aiSystemScopeExtensionPoint": "const",
+      "aiToolExtensionPoint": "const",
+      "resolveScriptContext": "function"
+    }
+  },
+  "patterns": []
+}

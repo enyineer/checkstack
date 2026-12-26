@@ -1,4 +1,4 @@
-import { readFile, writeFile, stat } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
@@ -60,22 +60,4 @@ export async function readTreeRetiredAt({
   }
   const parsed = Number.parseInt(raw.trim(), 10);
   return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-/**
- * True when `treeDir` already carries a retirement marker. Used by tree-GC to
- * decide whether to back-fill one for a tree that is non-current but has no
- * marker yet (e.g. a tree superseded before this scheme existed).
- */
-export async function hasRetirementMarker({
-  treeDir,
-}: {
-  treeDir: string;
-}): Promise<boolean> {
-  try {
-    await stat(path.join(treeDir, RETIRED_AT_MARKER));
-    return true;
-  } catch {
-    return false;
-  }
 }

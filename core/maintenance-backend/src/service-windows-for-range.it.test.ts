@@ -12,23 +12,29 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { Pool } from "pg";
 import * as schema from "./schema";
 import { MaintenanceService } from "./service";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "maintenance_it_windowsforrange";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 // A fixed 29-day budget window used by every case below.
 const FROM = new Date("2026-06-01T00:00:00.000Z");
 const TO = new Date("2026-06-30T00:00:00.000Z");
 const at = (iso: string): Date => new Date(iso);
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let service: MaintenanceService;
 
@@ -45,14 +51,14 @@ async function insertMaintenance(row: {
   systemIds: string[];
 }): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".maintenances
+    `INSERT INTO maintenances
        (id, title, status, start_at, end_at)
      VALUES ($1, $2, $3, $4, $5)`,
     [row.id, `Maintenance ${row.id}`, row.status, row.startAt, row.endAt],
   );
   for (const systemId of row.systemIds) {
     await pool.query(
-      `INSERT INTO "${SCHEMA}".maintenance_systems (maintenance_id, system_id)
+      `INSERT INTO maintenance_systems (maintenance_id, system_id)
        VALUES ($1, $2)`,
       [row.id, systemId],
     );
@@ -67,54 +73,23 @@ function idsFor(
   return (result[systemId] ?? []).map((m) => m.id).toSorted();
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "MaintenanceService.getMaintenanceWindowsForRange (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      // Minimal DDL: only the two tables the query touches. `status` is text
-      // (see insertMaintenance) so no enum type is needed.
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".maintenances (
-          id text PRIMARY KEY,
-          title text NOT NULL,
-          description text,
-          suppress_notifications boolean NOT NULL DEFAULT false,
-          status text NOT NULL DEFAULT 'scheduled',
-          start_at timestamp NOT NULL,
-          end_at timestamp NOT NULL,
-          created_at timestamp NOT NULL DEFAULT now(),
-          updated_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".maintenance_systems (
-          maintenance_id text NOT NULL,
-          system_id text NOT NULL,
-          PRIMARY KEY (maintenance_id, system_id)
-        )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
       service = new MaintenanceService(db);
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
-      await pool.query(`TRUNCATE "${SCHEMA}".maintenance_systems`);
-      await pool.query(`TRUNCATE "${SCHEMA}".maintenances CASCADE`);
+      await pool.query(`TRUNCATE maintenance_systems`);
+      await pool.query(`TRUNCATE maintenances CASCADE`);
     });
 
     // ── Status filtering ────────────────────────────────────────────────────

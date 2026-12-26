@@ -1,3 +1,4 @@
+import type { Logger } from "@checkstack/common";
 /**
  * SSRF-guarded `fetch` for outbound requests to attacker-influenced URLs (a
  * config-derived vendor API, a metrics endpoint, a user-supplied target).
@@ -35,13 +36,14 @@
  *   stays on native `fetch` for HTTP/2 and its timing model).
  */
 
+import { isBrandedInstance } from "@checkstack/common";
 import {
   resolveAndValidateAddresses,
   DEFAULT_EGRESS_DENY_CIDRS,
 } from "./ssrf-guard";
 import { pinnedHttpRequest, type PinnedAddress } from "./pinned-http-transport";
 import { proxyEnvAppliesTo, type ProxyEnv } from "./egress-proxy-env";
-import type { Logger } from "./types";
+import { resolveOutboundCa } from "./outbound-tls-trust";
 
 /** Schemes a guarded fetch may request. */
 const ALLOWED_SCHEMES = new Set(["http:", "https:"]);
@@ -51,8 +53,22 @@ export type GuardedLookupFn = (
   hostname: string,
 ) => Promise<Array<{ address: string; family: number }>>;
 
+const GUARDED_FETCH_ERROR_BRAND = Symbol.for("checkstack.backend-api.GuardedFetchError");
+
 /** Error thrown for a request the guard refuses to issue. */
 export class GuardedFetchError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [GUARDED_FETCH_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: GuardedFetchError,
+      brand: GUARDED_FETCH_ERROR_BRAND,
+      value,
+    });
+  }
+
   constructor(message: string) {
     super(message);
     this.name = "GuardedFetchError";
@@ -96,7 +112,7 @@ export function createGuardedFetch({
    * Issue ONE hop. Pinned to the validated `addresses` unless the caller
    * injected `fetchImpl` or an env egress proxy applies (see the module note).
    */
-  const issueHop = ({
+  const issueHop = async ({
     url,
     parsed,
     init,
@@ -110,15 +126,29 @@ export function createGuardedFetch({
     if (fetchImpl !== undefined) {
       return fetchImpl(url, { ...init, redirect: "manual" });
     }
+    // The platform's extra trusted certificates (Settings > Outbound network),
+    // resolved per request so a change applies on every pod without a restart.
+    const ca =
+      parsed.protocol === "https:" ? await resolveOutboundCa() : undefined;
     if (
       proxyEnvAppliesTo({
         url: parsed,
         ...(proxyEnv === undefined ? {} : { env: proxyEnv }),
       })
     ) {
-      return fetch(url, { ...init, redirect: "manual" });
+      return fetch(url, {
+        ...init,
+        redirect: "manual",
+        ...(ca === undefined ? {} : ({ tls: { ca } } as object)),
+      });
     }
-    return pinnedHttpRequest({ url, init, addresses, denyCidrs });
+    return pinnedHttpRequest({
+      url,
+      init,
+      addresses,
+      denyCidrs,
+      ...(ca === undefined ? {} : { ca }),
+    });
   };
 
   const guarded = async (

@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/satellite-common",
   "version": "0.13.2",
+  "description": "Contract of satellites: remote agents, their capabilities and the wire protocol.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -9,14 +10,16 @@
   "exports": {
     ".": {
       "import": "./src/index.ts"
+    },
+    "./host": {
+      "import": "./src/host.ts"
     }
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
-    "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
     "zod": "^4.2.1"
   },
   "devDependencies": {
@@ -30,6 +33,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

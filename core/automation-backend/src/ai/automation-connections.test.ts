@@ -2,6 +2,7 @@ import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { AutomationApi } from "@checkstack/automation-common";
 import { createAutomationListConnectionsTool } from "./automation-connections";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /** The connections tool ignores the principal; a minimal real user suffices. */
 const testPrincipal: AuthUser = {
@@ -87,17 +88,17 @@ function fakeRpcClient({
     }),
   };
 
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: (api: unknown) =>
       api === AutomationApi ? automationSurface : integrationSurface,
-  } as unknown as RpcClient;
+  });
   return { rpcClient, calledProviderIds };
 }
 
 describe("automation.listConnections tool", () => {
   test("declares read effect gated by the automation read rule", () => {
     const tool = createAutomationListConnectionsTool();
-    expect(tool.name).toBe("automation.listConnections");
+    expect(tool.id).toBe("automation.listConnections");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.read"]);
     expect(tool.dryRun).toBeUndefined();

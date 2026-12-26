@@ -1,14 +1,13 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   createGuardedFetch,
   GuardedFetchError,
   type AuthUser,
   type GuardedLookupFn,
-  type Logger,
 } from "@checkstack/backend-api";
-import { aiAccess, pluginMetadata as aiPluginMetadata } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
+import { type Logger } from "@checkstack/common";
+import { aiAccess } from "@checkstack/ai-common";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
   parseSafeProbeUrl,
   PROBE_DENY_CIDRS,
@@ -111,14 +110,15 @@ export function createProbeUrlTool({
   fetchImpl?: typeof fetch;
 } = {}): RegisteredAiTool<ProbeUrlInput, ProbeUrlOutput> {
   return {
-    name: "probeUrl",
+    id: "probeUrl",
+    label: "Probe a URL",
     description:
       "Make one outbound HTTP GET or HEAD request to a public URL and return its status code, content type, response headers, and a sample of the body. Use this to inspect what an endpoint returns (e.g. what GET https://foo.bar/status responds with) before drafting a health check's assertions, so you assert on the real response. Redirects are not followed (a 3xx returns its Location). Cannot reach private/internal addresses.",
     effect: "read",
     input: ProbeUrlInputSchema,
     output: ProbeUrlOutputSchema,
     // Same broad chat-read surface as the docs/capability read tools.
-    requiredAccessRules: [qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse)],
+    requiredAccessRules: [aiAccess.chatUse.qualifiedId],
     async execute({ input }: { input: ProbeUrlInput; principal: AuthUser }) {
       const { url, hostname } = parseSafeProbeUrl(input.url);
 

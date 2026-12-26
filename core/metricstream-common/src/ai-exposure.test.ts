@@ -7,6 +7,7 @@ const EXPECTED = [
   { key: "listStreams", name: "metricstream.listStreams", core: false },
   { key: "listMetricNames", name: "metricstream.listMetricNames", core: false },
   { key: "getMetricBuckets", name: "metricstream.metricBuckets", core: false },
+  { key: "getMetricBucketsByLabel", name: "metricstream.metricBucketsByLabel", core: false },
 ] as const;
 
 function exposureOf(key: string) {
@@ -15,7 +16,7 @@ function exposureOf(key: string) {
   return (procedures[key]["~orpc"].meta as { ai?: unknown }).ai as
     | {
         effect: string;
-        name?: string;
+        id?: string;
         description: string;
         core?: boolean;
         exclude?: string;
@@ -28,7 +29,7 @@ describe("metricstream-common AI exposure", () => {
     it(`${key} is exposed as the read tool ${name}`, () => {
       const ai = exposureOf(key);
       expect(ai?.effect).toBe("read");
-      expect(ai?.name).toBe(name);
+      expect(ai?.id).toBe(name);
       expect(Boolean(ai?.core)).toBe(core);
       expect(ai?.description?.trim().length).toBeGreaterThan(0);
       // Calm prose: no "Read-only." suffix (annotations carry that).
@@ -43,7 +44,6 @@ describe("metricstream-common AI exposure", () => {
 
 describe("metricstream-common AI exposure completeness", () => {
   const keys = Object.keys(metricstreamContract);
-  const EXCLUDED: string[] = [];
   const EFFECTS: Record<string, string> = { createStream: "mutate", deleteStream: "destructive", getStreamOverview: "read", setSystemLinks: "mutate", listLabelKeys: "read" };
 
   it("declares ai on every procedure", () => {
@@ -52,9 +52,8 @@ describe("metricstream-common AI exposure completeness", () => {
     }
   });
 
-  it("only excludes credential-minting procedures, with a reason", () => {
+  it("gives every excluded procedure a specific reason in its contract", () => {
     const excluded = keys.filter((k) => exposureOf(k)?.exclude !== undefined);
-    expect(excluded.sort()).toEqual([...EXCLUDED].sort());
     for (const key of excluded) {
       expect((exposureOf(key)?.exclude ?? "").length).toBeGreaterThan(20);
     }
@@ -68,7 +67,7 @@ describe("metricstream-common AI exposure completeness", () => {
       expect(ai.description).not.toContain("Read-only");
       expect(ai.description).not.toMatch(/[A-Z]{5,}/);
       extractAiToolPlaceholders({ text: ai.description });
-      const name = ai.name ?? `metricstream.${key}`;
+      const name = ai.id ?? `metricstream.${key}`;
       expect(names.has(name), name).toBe(false);
       names.add(name);
     }

@@ -3,6 +3,7 @@ import { Markdown, MarkdownBlock } from "../src/components/Markdown";
 
 const meta: Meta = {
   title: "Components/Display/Markdown",
+  tags: ["autodocs"],
 };
 
 export default meta;

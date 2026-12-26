@@ -5,25 +5,79 @@
   ],
   "references": [
     {
+      "path": "../../plugins/backstage-common"
+    },
+    {
+      "path": "../../plugins/integration-webhook-backend"
+    },
+    {
       "path": "../ai-backend"
     },
     {
       "path": "../anomaly-backend"
     },
     {
+      "path": "../automation-backend"
+    },
+    {
       "path": "../common"
+    },
+    {
+      "path": "../dashboards-common"
+    },
+    {
+      "path": "../gitops-backend"
     },
     {
       "path": "../healthcheck-backend"
     },
     {
+      "path": "../healthcheck-common"
+    },
+    {
+      "path": "../logstream-backend"
+    },
+    {
+      "path": "../metricstream-backend"
+    },
+    {
       "path": "../notification-backend"
+    },
+    {
+      "path": "../oncall-backend"
+    },
+    {
+      "path": "../oncall-common"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../queue-backend"
+    },
+    {
+      "path": "../satellite-backend"
+    },
+    {
+      "path": "../script-packages-backend"
     },
     {
       "path": "../sdk"
     },
     {
       "path": "../slo-backend"
+    },
+    {
+      "path": "../telemetry-backend"
+    },
+    {
+      "path": "../tracestream-backend"
+    },
+    {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../voice-common"
     }
   ]
 }

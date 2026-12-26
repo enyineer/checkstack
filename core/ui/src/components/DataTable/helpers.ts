@@ -4,6 +4,23 @@
  * `bun test` without rendering a table.
  */
 
+import { countLabel } from "@checkstack/common";
+import type { ListNoun } from "./list-columns";
+
+/** "3 incidents", or "2 of 3 incidents" while a filter hides some. */
+export function listCount({
+  shown,
+  total,
+  noun,
+}: {
+  shown: number;
+  total: number;
+  noun: ListNoun;
+}): string {
+  const all = countLabel({ count: total, ...noun });
+  return shown === total ? all : `${shown.toLocaleString("en-US")} of ${all}`;
+}
+
 /** A value a column can be sorted by. `null`/`undefined` sort last. */
 export type SortValue = string | number | null | undefined;
 
@@ -63,25 +80,5 @@ export function rowMatchesSearch<TData>({
   if (!q) return true;
   return searchAccessors.some((accessor) =>
     accessor(row).toLowerCase().includes(q),
-  );
-}
-
-/**
- * Filter `rows` down to those matching the global search `query`. Returns the
- * same array reference when there is nothing to filter (empty query or no
- * searchable columns) so referential equality is preserved for memoisation.
- */
-export function filterRows<TData>({
-  rows,
-  searchAccessors,
-  query,
-}: {
-  rows: TData[];
-  searchAccessors: ReadonlyArray<(row: TData) => string>;
-  query: string;
-}): TData[] {
-  if (!query.trim() || searchAccessors.length === 0) return rows;
-  return rows.filter((row) =>
-    rowMatchesSearch({ row, searchAccessors, query }),
   );
 }

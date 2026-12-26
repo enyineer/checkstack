@@ -1,5 +1,5 @@
-import { toInputJsonSchema } from "@checkstack/backend-api";
-import type { RegisteredAiTool } from "../tool-registry";
+import { resolveText, toInputJsonSchema } from "@checkstack/common";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /** MCP tool annotations (spec 2025-06-18 `ToolAnnotations`). */
 export interface McpToolAnnotations {
@@ -17,19 +17,6 @@ export interface McpToolDescriptor {
   description: string;
   inputSchema: Record<string, unknown>;
   annotations: McpToolAnnotations;
-}
-
-/**
- * A human title from a tool name: `catalog_listSystems` becomes
- * `Catalog list systems`.
- */
-export function humanizeToolName({ name }: { name: string }): string {
-  const words = name
-    .replaceAll(/([a-z\d])([A-Z])/g, "$1 $2")
-    .replaceAll(/[_.-]+/g, " ")
-    .trim()
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /**
@@ -51,7 +38,7 @@ export function describeMcpTool({
 }: {
   tool: RegisteredAiTool;
 }): McpToolDescriptor {
-  const title = humanizeToolName({ name: tool.name });
+  const title = resolveText(tool.label);
   const annotations: McpToolAnnotations =
     tool.effect === "read"
       ? {
@@ -67,7 +54,7 @@ export function describeMcpTool({
           openWorldHint: false,
         };
   return {
-    name: tool.name,
+    name: tool.id,
     title,
     description: tool.description,
     inputSchema: toInputJsonSchema(tool.input),

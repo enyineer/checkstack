@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/queue-common",
   "version": "0.7.0",
+  "description": "Contract of the queue settings: the available backends, the active one, jobs and lag.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -18,8 +19,9 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
     "zod": "^4.0.0"
   },
   "devDependencies": {
@@ -28,6 +30,7 @@
     "@checkstack/scripts": "workspace:*"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

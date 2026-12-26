@@ -1,0 +1,33 @@
+import {
+  coreServices,
+  createBackendPlugin,
+  queueBackendExtensionPoint,
+} from "@checkstack/backend-api";
+import { {{localNamePascal}}QueuePlugin } from "./plugin";
+import { pluginMetadata } from "./plugin-metadata";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      // The queue manager needs the backends registered before any consumer
+      // starts: declaring the contribution makes the host initialize this plugin first.
+      contributes: [queueBackendExtensionPoint],
+      deps: { logger: coreServices.logger },
+      init: async ({ logger }) => {
+        env
+          .getExtensionPoint(queueBackendExtensionPoint)
+          .register(new {{localNamePascal}}QueuePlugin());
+        logger.debug("{{pluginTitle}} queue backend registered.");
+      },
+    });
+  },
+});
+
+export { pluginMetadata } from "./plugin-metadata";
+export {
+  {{localNamePascal}}QueuePlugin,
+  {{localNameCamel}}ConfigSchema,
+  type {{localNamePascal}}Config,
+} from "./plugin";
+export { MemoryQueue } from "./memory-queue";

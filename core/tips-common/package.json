@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/tips-common",
   "version": "0.4.0",
+  "description": "Contract of tips and the welcome tour: chapters, anchors and dismissals.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -14,8 +15,8 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
+    "@checkstack/frontend-api": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",
@@ -29,6 +30,7 @@
     "test": "bun test"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

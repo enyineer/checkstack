@@ -92,3 +92,27 @@ export function filterAutomationsByQuery({
       .includes(needle),
   );
 }
+
+/**
+ * The group sections the user folded, after the accordion reported which
+ * sections are now `open` among the currently listed `groupKeys`. Sections
+ * not listed right now keep their state (a filter that hides a group must not
+ * reopen it), and a section that was never folded is open: so the folded set
+ * depends on what the USER did, never on the data that was refetched.
+ */
+export function nextFoldedGroups({
+  folded,
+  groupKeys,
+  open,
+}: {
+  folded: ReadonlySet<string>;
+  groupKeys: readonly string[];
+  open: readonly string[];
+}): Set<string> {
+  const next = new Set(folded);
+  for (const key of groupKeys) {
+    if (open.includes(key)) next.delete(key);
+    else next.add(key);
+  }
+  return next;
+}

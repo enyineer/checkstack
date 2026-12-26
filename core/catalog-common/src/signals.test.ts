@@ -30,3 +30,18 @@ describe("CATALOG_CHANGED signal", () => {
     ).toEqual({ entity: "membership", action: "updated" });
   });
 });
+
+describe("SYSTEM_SITUATION_CHANGED signal", () => {
+  test("is keyed to the catalog plugin and carries the system id", async () => {
+    const { SYSTEM_SITUATION_CHANGED } = await import("./signals");
+    expect(SYSTEM_SITUATION_CHANGED.pluginId).toBe("catalog");
+    expect(SYSTEM_SITUATION_CHANGED.id).toBe("catalog.system.situation_changed");
+    expect(
+      SYSTEM_SITUATION_CHANGED.payloadSchema.parse({
+        systemId: "sys-1",
+        sourceId: "healthcheck",
+      }),
+    ).toEqual({ systemId: "sys-1", sourceId: "healthcheck" });
+    expect(() => SYSTEM_SITUATION_CHANGED.payloadSchema.parse({})).toThrow();
+  });
+});

@@ -3,7 +3,6 @@ import { cn } from "../utils";
 
 interface SectionHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string;
-  icon?: React.ReactNode;
   description?: string;
   /** Right-aligned actions (links, buttons) rendered with justify-between. */
   actions?: React.ReactNode;
@@ -11,7 +10,6 @@ interface SectionHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export const SectionHeader: React.FC<SectionHeaderProps> = ({
   title,
-  icon,
   description,
   actions,
   className,
@@ -28,16 +26,13 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
       )}
       {...props}
     >
-      <div className="flex min-w-0 items-center gap-2">
-        {icon && <div className="shrink-0 text-primary">{icon}</div>}
-        <div className="min-w-0">
-          <h2 className="truncate text-xl font-semibold tracking-tight text-foreground">
-            {title}
-          </h2>
-          {description && (
-            <p className="text-sm text-muted-foreground mt-1">{description}</p>
-          )}
-        </div>
+      <div className="min-w-0">
+        <h2 className="truncate text-sm font-semibold leading-5 text-foreground">
+          {title}
+        </h2>
+        {description && (
+          <p className="text-sm text-muted-foreground mt-1">{description}</p>
+        )}
       </div>
       {actions}
     </div>

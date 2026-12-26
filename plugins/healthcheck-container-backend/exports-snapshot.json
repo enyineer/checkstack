@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/healthcheck-container-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,6 +1,9 @@
 import { describe, it, expect, mock } from "bun:test";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Hook } from "@checkstack/common";
+import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import { z } from "zod";
-import { configSecret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { internalSecretName } from "@checkstack/secrets-common";
 import { backfillConfigSecrets } from "./config-secrets-backfill";
@@ -11,7 +14,7 @@ import {
 
 const collectorSchema = z.object({
   url: z.string(),
-  password: configSecret({ id: "password" }).optional(),
+  password: secret({ id: "password" }).optional(),
 });
 
 function fakeInternalSecrets(): InternalSecretsService & {
@@ -56,6 +59,19 @@ describe("backfillConfigSecrets", () => {
       ],
     };
     const updates: Record<string, unknown>[] = [];
+    const tx = {
+      update: () => ({
+        set: (set: Record<string, unknown>) => {
+          updates.push(set);
+          row = { ...row, ...set };
+          return { where: () => Promise.resolve(undefined) };
+        },
+      }),
+    };
+    const emitted: Array<{ id: string; payload: unknown; tx: unknown }> = [];
+    const emitHook: EmitHookFn = async ({ hook, payload, tx: emitTx }) => {
+      emitted.push({ id: (hook as Hook<unknown>).id, payload, tx: emitTx });
+    };
     const db = {
       // Initial scan: `db.select().from(table)` awaited directly.
       // Per-row re-read: `db.select().from(table).where(eq(...))`.
@@ -65,13 +81,8 @@ describe("backfillConfigSecrets", () => {
             where: () => Promise.resolve([row]),
           }),
       }),
-      update: () => ({
-        set: (set: Record<string, unknown>) => {
-          updates.push(set);
-          row = { ...row, ...set };
-          return { where: () => Promise.resolve(undefined) };
-        },
-      }),
+      transaction: async <T,>(callback: (t: typeof tx) => Promise<T>) =>
+        callback(tx),
     };
 
     const registry = { getStrategy: mock(() => undefined) };
@@ -94,14 +105,30 @@ describe("backfillConfigSecrets", () => {
 
     const internalSecrets = fakeInternalSecrets();
 
-    await backfillConfigSecrets({
+    const migratedIds = await backfillConfigSecrets({
       db: db as never,
       registry: registry as never,
       collectorRegistry: collectorRegistry as never,
       internalSecrets,
       advisoryLock: advisoryLock as never,
+      emitHook,
       logger: noopLogger,
     });
+
+    expect(migratedIds).toEqual(["cfg-bf"]);
+
+    // The row's update event is recorded through the SAME tx the write used.
+    expect(emitted).toEqual([
+      {
+        id: "core.resource.updated",
+        payload: {
+          resourceType: healthCheckResourceTypes.configuration,
+          ids: ["cfg-bf"],
+          changedFields: ["config", "collectors"],
+        },
+        tx,
+      },
+    ]);
 
     // Per-config lock was taken for the row.
     expect(lockKeys).toEqual([healthcheckConfigLockKey("cfg-bf")]);
@@ -129,14 +156,73 @@ describe("backfillConfigSecrets", () => {
         throw new Error("must not run when the global lock is unavailable");
       }),
     };
-    await backfillConfigSecrets({
+    const migratedIds = await backfillConfigSecrets({
       db: {} as never,
       registry: {} as never,
       collectorRegistry: {} as never,
       internalSecrets: fakeInternalSecrets(),
       advisoryLock: advisoryLock as never,
+      emitHook: async () => {},
       logger: noopLogger,
     });
     expect(advisoryLock.withXactLock).not.toHaveBeenCalled();
+    // Nothing was rewritten, so nothing is announced.
+    expect(migratedIds).toEqual([]);
+  });
+
+  it("a failing emit rolls the row's rewrite back and asks for another attempt", async () => {
+    const row = {
+      id: "cfg-rb",
+      strategyId: "gone.strategy",
+      config: {},
+      collectors: [
+        { id: "c1", collectorId: "reg.collector", config: { url: "u", password: "plain" } },
+      ],
+    };
+    const committed: unknown[] = [];
+    const db = {
+      select: () => ({
+        from: () =>
+          Object.assign(Promise.resolve([row]), {
+            where: () => Promise.resolve([row]),
+          }),
+      }),
+      // Writes are only committed when the callback resolves.
+      transaction: async <T,>(
+        callback: (t: { update: () => unknown }) => Promise<T>,
+      ) => {
+        const pending: unknown[] = [];
+        const result = await callback({
+          update: () => ({
+            set: (set: unknown) => {
+              pending.push(set);
+              return { where: () => Promise.resolve(undefined) };
+            },
+          }),
+        });
+        committed.push(...pending);
+        return result;
+      },
+    };
+    const run = backfillConfigSecrets({
+      db: db as never,
+      registry: { getStrategy: mock(() => undefined) } as never,
+      collectorRegistry: {
+        getCollector: mock(() => ({
+          collector: { config: new Versioned({ version: 1, schema: collectorSchema }) },
+        })),
+      } as never,
+      internalSecrets: fakeInternalSecrets(),
+      advisoryLock: {
+        tryAcquire: mock(async () => ({ release: mock(async () => {}) })),
+        withXactLock: async ({ fn }: { fn: () => Promise<unknown> }) => fn(),
+      } as never,
+      emitHook: async () => {
+        throw new Error("outbox down");
+      },
+      logger: noopLogger,
+    });
+    expect(committed).toEqual([]);
+    await expect(run).rejects.toThrow("1 configuration(s) are left");
   });
 });

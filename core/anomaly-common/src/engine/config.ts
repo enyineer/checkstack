@@ -1,4 +1,5 @@
 import type { AnomalySettings, AnomalyDirection } from "../schema";
+import { sensitivityMultiplier } from "../sensitivity";
 
 export interface EffectiveConfig {
   enabled: boolean;
@@ -26,8 +27,8 @@ export interface SchemaDefaults {
   minRelativeDelta?: number;
 }
 
-/** Engine fallback constants — used only when neither the user nor the schema set a value. */
-const ENGINE_DEFAULTS = {
+/** Engine fallback constants: used only when neither the user nor the schema set a value (the editor shows them as the defaults). */
+export const ANOMALY_ENGINE_DEFAULTS = {
   enabled: true,
   sensitivity: 1,
   confirmationWindow: 3,
@@ -46,7 +47,7 @@ const ENGINE_DEFAULTS = {
  * 3. Schema annotation (plugin-author default)
  * 4. Engine fallback constant
  *
- * Globals were removed in favour of per-field configuration only. Plugin
+ * Globals were removed in favor of per-field configuration only. Plugin
  * defaults are tuned per-field with awareness of each metric's unit and
  * nature, so a single global multiplier across heterogeneous fields would
  * be meaningless. Templates and assignments influence detection through
@@ -70,33 +71,37 @@ export function resolveEffectiveConfig(
   const enabled = fieldConfig?.enabled
     ?? assignmentConfig?.enabled
     ?? templateConfig?.enabled
-    ?? ENGINE_DEFAULTS.enabled;
+    ?? ANOMALY_ENGINE_DEFAULTS.enabled;
 
-  const sensitivity = fieldConfig?.sensitivity
+  // A field override is a level of the sensitivity scale; plugin defaults
+  // are already band multipliers.
+  const sensitivity = (fieldConfig?.sensitivity === undefined
+    ? undefined
+    : sensitivityMultiplier(fieldConfig.sensitivity))
     ?? schemaDefaults?.sensitivity
-    ?? ENGINE_DEFAULTS.sensitivity;
+    ?? ANOMALY_ENGINE_DEFAULTS.sensitivity;
 
   const confirmationWindow = fieldConfig?.confirmationWindow
     ?? schemaDefaults?.confirmationWindow
-    ?? ENGINE_DEFAULTS.confirmationWindow;
+    ?? ANOMALY_ENGINE_DEFAULTS.confirmationWindow;
 
   const direction = fieldConfig?.direction;
 
   const driftEnabled = fieldConfig?.driftEnabled
     ?? schemaDefaults?.driftEnabled
-    ?? ENGINE_DEFAULTS.driftEnabled;
+    ?? ANOMALY_ENGINE_DEFAULTS.driftEnabled;
 
   const driftThreshold = fieldConfig?.driftThreshold
     ?? schemaDefaults?.driftThreshold
-    ?? ENGINE_DEFAULTS.driftThreshold;
+    ?? ANOMALY_ENGINE_DEFAULTS.driftThreshold;
 
   const minAbsoluteDelta = fieldConfig?.minAbsoluteDelta
     ?? schemaDefaults?.minAbsoluteDelta
-    ?? ENGINE_DEFAULTS.minAbsoluteDelta;
+    ?? ANOMALY_ENGINE_DEFAULTS.minAbsoluteDelta;
 
   const minRelativeDelta = fieldConfig?.minRelativeDelta
     ?? schemaDefaults?.minRelativeDelta
-    ?? ENGINE_DEFAULTS.minRelativeDelta;
+    ?? ANOMALY_ENGINE_DEFAULTS.minRelativeDelta;
 
   return {
     enabled,

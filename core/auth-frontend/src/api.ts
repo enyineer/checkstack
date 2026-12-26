@@ -1,5 +1,9 @@
-import { createApiRef } from "@checkstack/frontend-api";
-import type { LucideIconName } from "@checkstack/common";
+import { pluginMetadata } from "@checkstack/auth-common";
+import { createApiRef, type AccessFailure } from "@checkstack/frontend-api";
+import type {
+  AuthStrategyDto,
+  EnabledAuthStrategyDto,
+} from "@checkstack/auth-common";
 import { useSessionContext } from "./lib/SessionProvider";
 
 // Types for better-auth entities
@@ -8,6 +12,10 @@ export interface AuthUser {
   email: string;
   name?: string;
   image?: string;
+  /** Set on admin user lists (`auth.getUsers`). */
+  emailVerified?: boolean;
+  /** Invited by an admin and not signed in yet (`auth.getUsers`). */
+  invitedPending?: boolean;
 }
 
 export interface AuthSession {
@@ -26,6 +34,8 @@ export interface Role {
   description?: string | null;
   isSystem?: boolean;
   isAssignable?: boolean; // False for anonymous role - not assignable to users
+  /** `preset` roles are built in and read-only; `custom` and `anonymous` are editable. */
+  kind?: "preset" | "custom" | "anonymous";
   accessRules?: string[];
 }
 
@@ -40,42 +50,16 @@ export interface AccessRuleEntry {
   anonymousUsable?: boolean;
 }
 
-export interface AuthStrategy {
-  id: string;
-  displayName: string;
-  description?: string;
-  icon?: LucideIconName;
-  enabled: boolean;
-  configVersion: number;
-  configSchema: Record<string, unknown>; // JSON Schema
-  config?: Record<string, unknown>;
-  adminInstructions?: string; // Markdown instructions for admins
-}
+/**
+ * A sign-in strategy as the admin pages read it. The shape is the API's own
+ * (`auth-common`), never mirrored here.
+ */
+export type AuthStrategy = AuthStrategyDto;
 
-export interface EnabledAuthStrategy {
-  id: string;
-  displayName: string;
-  description?: string;
-  type: "credential" | "social" | "ldap" | "saml";
-  icon?: LucideIconName;
-  requiresManualRegistration: boolean;
-  clientFlow?: AuthClientFlow;
-}
+/** An enabled sign-in method as the login page reads it. */
+export type EnabledAuthStrategy = EnabledAuthStrategyDto;
 
-export type AuthClientFlow =
-  | { type: "oauth" }
-  | { type: "redirect"; target: string }
-  | {
-      type: "form";
-      target: string;
-      fields: Array<{
-        name: string;
-        label: string;
-        type: "text" | "password";
-        placeholder?: string;
-      }>;
-    }
-  | { type: "credential" };
+export type { AuthClientFlow } from "@checkstack/auth-common";
 
 /**
  * AuthApi provides better-auth client methods for authentication.
@@ -91,14 +75,18 @@ export interface AuthApi {
   signInWithSocial(provider: string): Promise<void>;
   signOut(): Promise<void>;
   getSession(): Promise<{ data?: AuthSession; error?: Error }>;
+  /**
+   * Who is signed in. `isPending` stays true until the server has ANSWERED: a
+   * failed request is reported as `failure` and never as "signed out".
+   */
   useSession(): {
     data?: AuthSession;
     isPending: boolean;
-    error?: Error;
+    failure?: AccessFailure;
   };
 }
 
-export const authApiRef = createApiRef<AuthApi>("auth.api");
+export const authApiRef = createApiRef<AuthApi>({ plugin: pluginMetadata, id: "api" });
 
 /**
  * A safe, inert default implementation registered by the host BEFORE the auth

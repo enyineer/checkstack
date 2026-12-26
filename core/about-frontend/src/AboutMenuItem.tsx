@@ -2,7 +2,7 @@ import { useNavigate } from "react-router";
 import { Info } from "lucide-react";
 import { DropdownMenuItem } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
-import { aboutRoutes } from "./index";
+import { aboutRoutes } from "@checkstack/about-common";
 
 export function AboutMenuItem() {
   const navigate = useNavigate();
@@ -12,7 +12,7 @@ export function AboutMenuItem() {
       onClick={() => navigate(resolveRoute(aboutRoutes.routes.page))}
       icon={<Info className="h-4 w-4" />}
     >
-      About Checkstack
+      About this installation
     </DropdownMenuItem>
   );
 }

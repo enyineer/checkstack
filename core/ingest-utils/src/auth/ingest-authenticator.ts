@@ -223,7 +223,7 @@ export function createIngestAuthenticator({
     async clearNegative(tokenHash) {
       negativeCache.delete(tokenHash);
       try {
-        await cache.provider.delete(ingestTokenMissKey(tokenHash));
+        await cache.provider.delete({ key: ingestTokenMissKey(tokenHash) });
       } catch {
         // best-effort; the short TTL is the robust guarantee (see module doc)
       }
@@ -236,7 +236,7 @@ async function safeGet<T>(
   key: string,
 ): Promise<T | undefined> {
   try {
-    return await cache.provider.get<T>(key);
+    return await cache.provider.get<T>({ key });
   } catch {
     return undefined; // cache outage must never fail ingest
   }
@@ -249,7 +249,7 @@ async function safeSet(
   ttlMs: number,
 ): Promise<void> {
   try {
-    await cache.provider.set(key, value, ttlMs);
+    await cache.provider.set({ key, value, ttlMs });
   } catch {
     // ignore; a set failure just means the next request re-reads the DB
   }

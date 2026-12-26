@@ -1,7 +1,8 @@
 {
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
-    "src"
+    "src",
+    "stories"
   ],
   "references": [
     {
@@ -14,13 +15,7 @@
       "path": "../common"
     },
     {
-      "path": "../dashboard-frontend"
-    },
-    {
       "path": "../dashboards-common"
-    },
-    {
-      "path": "../dependency-common"
     },
     {
       "path": "../frontend-api"
@@ -29,13 +24,28 @@
       "path": "../healthcheck-common"
     },
     {
-      "path": "../signal-frontend"
+      "path": "../maintenance-common"
+    },
+    {
+      "path": "../notification-frontend"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../slo-common"
     },
     {
+      "path": "../test-utils-frontend"
+    },
+    {
+      "path": "../tips-common"
+    },
+    {
       "path": "../tips-frontend"
+    },
+    {
+      "path": "../triage-common"
     },
     {
       "path": "../ui"

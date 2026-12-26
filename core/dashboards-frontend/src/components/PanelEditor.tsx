@@ -1,4 +1,6 @@
-import React, { Suspense, useMemo, useState } from "react";
+import { resolveText } from "@checkstack/common";
+import { type ResolvedTimeRange } from "@checkstack/common";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -6,11 +8,19 @@ import {
   Eye,
   EyeOff,
   Plus,
-  Trash2,
 } from "lucide-react";
 import {
   Button,
+  CancelButton,
   Dialog,
+  DeleteIconButton,
+  FieldGroup,
+  FormError,
+  FormRow,
+  OptionCard,
+  OptionCardGroup,
+  Panel as UiPanel,
+  Subheading,
   DialogContent,
   DialogTitle,
   Input,
@@ -21,22 +31,18 @@ import {
   SelectValue,
   Skeleton,
   Textarea,
-  Tooltip,
   cn,
+  formatDateTime,
+  useConfirm,
 } from "@checkstack/ui";
-import {
-  DASHBOARD_MAX_QUERIES_PER_PANEL,
-  type Panel,
-  type PanelQuery,
-  type ResolvedTimeRange,
-} from "@checkstack/dashboards-common";
+import { DASHBOARD_MAX_QUERIES_PER_PANEL, type Panel, type PanelQuery } from "@checkstack/dashboards-common";
 import type {
   RegisteredDataSource,
   RegisteredVisualization,
 } from "../hooks/registries";
 import { nextRefId } from "../lib/layout";
 import { DashboardPanel } from "./DashboardPanel";
-import { Field, OptionGroup, PanelMessage } from "./option-fields";
+import { PanelMessage } from "./option-fields";
 
 interface PanelEditorProps {
   /** The panel being edited; null closes the editor. */
@@ -66,7 +72,7 @@ function newQuery({
     systemId === null ? panel.queries.at(-1)?.systemId : undefined;
   return {
     refId: nextRefId({ existing: panel.queries.map((q) => q.refId) }),
-    dataSourceId: dataSource.metadata.dataSourceId,
+    dataSourceId: dataSource.metadata.id,
     query: dataSource.metadata.defaultQuery({
       systemId: systemId ?? querySystemId ?? "",
     }),
@@ -76,12 +82,12 @@ function newQuery({
 }
 
 const SystemSelect: React.FC<{
-  value: string | undefined;
+  value: string | null;
   systems: ReadonlyArray<{ id: string; name: string }>;
   onChange: (systemId: string) => void;
 }> = ({ value, systems, onChange }) => (
-  <Select value={value ?? ""} onValueChange={onChange}>
-    <SelectTrigger className="h-8 w-56 text-sm" aria-label="System">
+  <Select value={value ?? null} onValueChange={onChange}>
+    <SelectTrigger className="w-full min-w-0 text-sm sm:w-56" aria-label="System">
       <SelectValue placeholder="Pick a system" />
     </SelectTrigger>
     <SelectContent>
@@ -100,17 +106,17 @@ const DataSourceSelect: React.FC<{
   onChange: (dataSourceId: string) => void;
 }> = ({ value, dataSources, onChange }) => (
   <Select value={value} onValueChange={onChange}>
-    <SelectTrigger className="h-8 w-56 text-sm">
+    <SelectTrigger className="w-full min-w-0 text-sm sm:w-56">
       <SelectValue placeholder="Data source" />
     </SelectTrigger>
     <SelectContent>
       {[...dataSources.values()].map(({ metadata }) => {
         const Icon = metadata.icon ?? Database;
         return (
-          <SelectItem key={metadata.dataSourceId} value={metadata.dataSourceId}>
+          <SelectItem key={metadata.id} value={metadata.id}>
             <span className="flex items-center gap-2">
               <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-              {metadata.label}
+              {resolveText(metadata.label)}
             </span>
           </SelectItem>
         );
@@ -119,13 +125,17 @@ const DataSourceSelect: React.FC<{
   </Select>
 );
 
-const QueryRow: React.FC<{
+/** One query of a panel: data source, system, the source's editor, legend. */
+export const QueryRow: React.FC<{
   query: PanelQuery;
   systemId: string | null;
   systems: ReadonlyArray<{ id: string; name: string }>;
   dataSources: ReadonlyMap<string, RegisteredDataSource>;
   onChange: (query: PanelQuery) => void;
-  onRemove: () => void;
+  /** Omit to hide the remove button (a single-query surface). */
+  onRemove?: () => void;
+  /** The panel's only query: its letter and "Hide" would tell nothing apart. */
+  only: boolean;
 }> = ({
   query,
   systemId: dashboardSystemId,
@@ -133,6 +143,7 @@ const QueryRow: React.FC<{
   dataSources,
   onChange,
   onRemove,
+  only,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const dataSource = dataSources.get(query.dataSourceId);
@@ -140,14 +151,24 @@ const QueryRow: React.FC<{
   // A query on a global dashboard names its own system.
   const systemId = query.systemId ?? dashboardSystemId ?? "";
   const picksSystem = dashboardSystemId === null;
+  // Without a system there is nothing to fill in yet; the chart asks for one.
+  const open = (only || !collapsed) && !(picksSystem && systemId === "");
   return (
-    <div className="rounded-lg border border-border bg-card">
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-        <button
-          type="button"
+    <UiPanel padding="none">
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-2 px-3 py-2",
+          open && "border-b border-border",
+        )}
+      >
+        {!only && <Button
+          variant="ghost"
+          size="sm"
           onClick={() => setCollapsed((c) => !c)}
-          aria-label={collapsed ? "Expand query" : "Collapse query"}
-          className="flex items-center gap-1 rounded text-sm font-semibold text-primary hover:bg-accent"
+          aria-expanded={!collapsed}
+          aria-controls={`query-body-${query.refId}`}
+          aria-label={`Query ${query.refId}`}
+          className="gap-1 px-1 font-semibold text-primary"
         >
           {collapsed ? (
             <ChevronRight className="h-4 w-4" />
@@ -155,7 +176,7 @@ const QueryRow: React.FC<{
             <ChevronDown className="h-4 w-4" />
           )}
           {query.refId}
-        </button>
+        </Button>}
         <DataSourceSelect
           value={query.dataSourceId}
           dataSources={dataSources}
@@ -171,7 +192,7 @@ const QueryRow: React.FC<{
         />
         {picksSystem && (
           <SystemSelect
-            value={query.systemId}
+            value={query.systemId ?? null}
             systems={systems}
             onChange={(next) => {
               if (next === query.systemId || !dataSource) return;
@@ -184,47 +205,39 @@ const QueryRow: React.FC<{
             }}
           />
         )}
-        {collapsed && dataSource && (
+        {!only && collapsed && dataSource && (
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {dataSource.metadata.describeQuery(query.query)}
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <Tooltip content={query.hidden ? "Show query" : "Hide query"}>
+          {(!only || query.hidden) && (
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
-              aria-label={query.hidden ? "Show query" : "Hide query"}
+              className="gap-1.5"
+              aria-label={`${query.hidden ? "Show" : "Hide"} query ${query.refId}`}
               onClick={() => onChange({ ...query, hidden: !query.hidden })}
             >
               {query.hidden ? (
-                <EyeOff className="h-4 w-4" />
+                <Eye className="h-4 w-4" aria-hidden />
               ) : (
-                <Eye className="h-4 w-4" />
+                <EyeOff className="h-4 w-4" aria-hidden />
               )}
+              {query.hidden ? "Show" : "Hide"}
             </Button>
-          </Tooltip>
-          <Tooltip content="Remove query">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
-              aria-label="Remove query"
-              onClick={onRemove}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </Tooltip>
+          )}
+          {onRemove && (
+            <DeleteIconButton label="Remove query" onClick={onRemove} />
+          )}
         </div>
       </div>
-      {!collapsed && (
-        <div className={cn("space-y-3 p-3", query.hidden && "opacity-60")}>
-          {picksSystem && systemId === "" ? (
-            <p className="text-sm text-muted-foreground">
-              Pick the system this query reads from.
-            </p>
-          ) : Editor ? (
+      {open && (
+        <div
+          id={`query-body-${query.refId}`}
+          className={cn("space-y-3 p-3", query.hidden && "opacity-60")}
+        >
+          {Editor ? (
             <Suspense fallback={<Skeleton className="h-20 w-full" />}>
               <Editor
                 systemId={systemId}
@@ -233,16 +246,17 @@ const QueryRow: React.FC<{
               />
             </Suspense>
           ) : (
-            <p className="text-sm text-destructive">
-              Data source &quot;{query.dataSourceId}&quot; is not installed.
-            </p>
+            <FormError>
+              The plugin that provides this data source is not installed.
+            </FormError>
           )}
-          <Field
+          <FormRow
+            size="sm"
             label="Legend"
-            hint="Series name override. {{name}} inserts the original name."
+            hint="A custom name for the line. Leave empty to use the original name."
           >
             <Input
-              className="h-8 text-sm"
+              className="text-sm"
               placeholder="Auto"
               value={query.legend ?? ""}
               onChange={(e) =>
@@ -252,10 +266,10 @@ const QueryRow: React.FC<{
                 })
               }
             />
-          </Field>
+          </FormRow>
         </div>
       )}
-    </div>
+    </UiPanel>
   );
 };
 
@@ -264,29 +278,20 @@ const VisualizationPicker: React.FC<{
   visualizations: ReadonlyMap<string, RegisteredVisualization>;
   onChange: (id: string) => void;
 }> = ({ value, visualizations, onChange }) => (
-  <div className="grid grid-cols-2 gap-2">
+  <OptionCardGroup ariaLabel="Visualization" columns={2} value={value} onValueChange={onChange}>
     {[...visualizations.values()].map(({ metadata }) => {
       const Icon = metadata.icon;
-      const active = metadata.visualizationId === value;
       return (
-        <Tooltip key={metadata.visualizationId} content={metadata.description}>
-          <button
-            type="button"
-            onClick={() => onChange(metadata.visualizationId)}
-            className={cn(
-              "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm",
-              active
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border bg-card hover:border-primary/50 hover:bg-accent",
-            )}
-          >
-            {Icon && <Icon className="h-4 w-4 shrink-0" />}
-            <span className="truncate">{metadata.label}</span>
-          </button>
-        </Tooltip>
+        <OptionCard
+          key={metadata.id}
+          value={metadata.id}
+          icon={Icon ? <Icon /> : undefined}
+          title={resolveText(metadata.label)}
+          description={resolveText(metadata.description)}
+        />
       );
     })}
-  </div>
+  </OptionCardGroup>
 );
 
 /** The editor body; mounted fresh for every panel opened. */
@@ -294,6 +299,7 @@ const PanelEditorBody: React.FC<
   Omit<PanelEditorProps, "panel" | "onClose"> & {
     initial: Panel;
     onClose: () => void;
+    onDirtyChange: (dirty: boolean) => void;
   }
 > = ({
   initial,
@@ -304,8 +310,11 @@ const PanelEditorBody: React.FC<
   visualizations,
   onApply,
   onClose,
+  onDirtyChange,
 }) => {
   const [draft, setDraft] = useState<Panel>(initial);
+  const dirty = draft !== initial;
+  useEffect(() => onDirtyChange(dirty), [onDirtyChange, dirty]);
   const visualization = visualizations.get(draft.type);
   const OptionsEditor = visualization?.metadata.OptionsEditor;
   const acceptsQueries = visualization?.metadata.acceptsQueries ?? true;
@@ -358,19 +367,21 @@ const PanelEditorBody: React.FC<
           {initial.title ? `Edit panel: ${initial.title}` : "Edit panel"}
         </DialogTitle>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Discard
-          </Button>
+          <CancelButton size="sm" onClick={onClose}>
+            Cancel
+          </CancelButton>
           <Button size="sm" onClick={() => onApply(draft)}>
             Apply
           </Button>
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_22rem]">
+      {/* A narrow screen scrolls once, as one column; two boxes scroll beside
+          each other only where both have the room. */}
+      <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[1fr_22rem] lg:overflow-hidden">
         {/* Left: live preview + queries */}
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto bg-surface-inset p-4">
-          <div className="h-[38vh] min-h-[220px] shrink-0">
+        <div className="flex min-h-0 flex-col gap-4 bg-surface-inset p-4 lg:overflow-y-auto">
+          <div className="h-[38dvh] min-h-[220px] shrink-0">
             <DashboardPanel
               panel={draft}
               systemId={systemId}
@@ -383,11 +394,11 @@ const PanelEditorBody: React.FC<
 
           {acceptsQueries ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Queries</h3>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <Subheading className="shrink-0">Queries</Subheading>
                 <span className="text-xs text-muted-foreground">
-                  Range: {timeRange.from.toLocaleString()} →{" "}
-                  {timeRange.to.toLocaleString()}
+                  Range: {formatDateTime(timeRange.from)} →{" "}
+                  {formatDateTime(timeRange.to)}
                 </span>
               </div>
               {dataSources.size === 0 ? (
@@ -401,6 +412,7 @@ const PanelEditorBody: React.FC<
                   {draft.queries.map((query, index) => (
                     <QueryRow
                       key={query.refId}
+                      only={draft.queries.length === 1}
                       query={query}
                       systemId={systemId}
                       systems={systems}
@@ -416,7 +428,7 @@ const PanelEditorBody: React.FC<
                     />
                   ))}
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     className="gap-1.5"
                     onClick={addQuery}
@@ -432,30 +444,31 @@ const PanelEditorBody: React.FC<
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              This visualization has no queries - configure it in the options on
-              the right.
+              This panel needs no query. Its title and options are all there is
+              to set.
             </p>
           )}
         </div>
 
         {/* Right: panel + visualization options */}
-        <div className="min-h-0 space-y-5 overflow-y-auto border-t border-border bg-card p-4 lg:border-l lg:border-t-0">
-          <OptionGroup title="Panel">
-            <Field label="Title">
+        <div className="min-h-0 space-y-5 border-t border-border bg-card p-4 lg:overflow-y-auto lg:border-l lg:border-t-0">
+          <FieldGroup title="Panel">
+            <FormRow size="sm" label="Title">
               <Input
-                className="h-8 text-sm"
+                className="text-sm"
                 value={draft.title}
                 onChange={(e) =>
                   setDraft((d) => ({ ...d, title: e.target.value }))
                 }
               />
-            </Field>
-            <Field
+            </FormRow>
+            <FormRow
+              size="sm"
               label="Description"
               hint={
                 chromeless
                   ? "Shown with the title on the dashboard."
-                  : "Shown as a tooltip in the panel header."
+                  : "Shown when you point at the info icon in the panel header."
               }
             >
               <Textarea
@@ -470,15 +483,15 @@ const PanelEditorBody: React.FC<
                   }))
                 }
               />
-            </Field>
-          </OptionGroup>
-          <OptionGroup title="Visualization">
+            </FormRow>
+          </FieldGroup>
+          <FieldGroup title="Visualization">
             <VisualizationPicker
               value={draft.type}
               visualizations={pickable}
               onChange={changeVisualization}
             />
-          </OptionGroup>
+          </FieldGroup>
           {OptionsEditor && (
             <Suspense fallback={<Skeleton className="h-40 w-full" />}>
               <OptionsEditor
@@ -498,21 +511,34 @@ export const PanelEditor: React.FC<PanelEditorProps> = ({
   panel,
   onClose,
   ...rest
-}) => (
-  <Dialog open={panel !== null} onOpenChange={(open) => !open && onClose()}>
+}) => {
+  const confirm = useConfirm();
+  const dirty = useRef(false);
+  const onDirtyChange = useCallback((next: boolean) => {
+    dirty.current = next;
+  }, []);
+  const requestClose = async () => {
+    if (dirty.current && !(await confirm.confirmDiscard())) return;
+    onClose();
+  };
+  return (
+  <Dialog open={panel !== null} onOpenChange={(open) => !open && void requestClose()}>
     <DialogContent
       size="full"
       hideCloseButton
-      className="flex h-[90dvh] max-h-[90dvh] w-[96vw] max-w-[96vw] flex-col overflow-hidden p-0"
+      flush
+      className="flex h-[90dvh] max-h-[90dvh] w-[96vw] max-w-[96vw] flex-col overflow-hidden"
     >
       {panel && (
         <PanelEditorBody
           key={panel.id}
           initial={panel}
-          onClose={onClose}
+          onClose={() => void requestClose()}
+          onDirtyChange={onDirtyChange}
           {...rest}
         />
       )}
     </DialogContent>
   </Dialog>
-);
+  );
+};

@@ -64,7 +64,9 @@ const WARN_RANK = SEVERITY_BAND_RANK.warn;
 const YIELD_EVERY_LINES = 500;
 
 /** A plain, finite decimal/float literal (no hex, `Infinity`, `NaN`, units). */
-const PLAIN_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+// `\d+(?:\.\d*)?` rather than `\d+\.?\d*`: without a dot the two digit runs
+// overlap and backtrack quadratically on a long digit string.
+const PLAIN_NUMBER_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 const SPIKE_DEDUPE_MS = 10 * 60_000;
 const SPIKE_TRAILING_MS = 30 * 60_000;
@@ -93,7 +95,6 @@ export interface FlushPlan {
   /** Epoch-minutes where an error/fatal line landed (spike candidates). */
   affectedErrorMinutes: number[];
   receivedAt: Date;
-  rateEstimate: number;
 }
 
 /**
@@ -113,7 +114,6 @@ export async function prepareFlush({
   sampler,
   config,
   now,
-  flushIntervalMs,
 }: {
   streamId: string;
   lines: IngestedLine[];
@@ -121,7 +121,6 @@ export async function prepareFlush({
   sampler: RawSampler;
   config: LogStreamConfig;
   now: Date;
-  flushIntervalMs: number;
 }): Promise<FlushPlan> {
   const severityMap = new Map<string, SeverityBucketDelta>();
   const patternMap = new Map<string, PatternBucketDelta>();
@@ -279,7 +278,6 @@ export async function prepareFlush({
     newPatternEvents,
     affectedErrorMinutes: [...affectedErrorMinutes],
     receivedAt: maxObservedMs > 0 ? new Date(maxObservedMs) : now,
-    rateEstimate: Math.round(lines.length * (60_000 / flushIntervalMs)),
   };
 }
 
@@ -315,7 +313,7 @@ export async function writeFlush({
     streamId: plan.streamId,
     receivedAt: plan.receivedAt,
     flushAt: now,
-    rateEstimate: plan.rateEstimate,
+    received: plan.linesClassified,
   });
 }
 
@@ -383,7 +381,7 @@ export async function detectSpike({
     ts: minuteStart,
     type: "spike",
     severityNumber: SEVERITY_NUMBER_FOR_BAND.error,
-    title: `Error spike: ${errorFatal} error+ lines in one minute`,
+    title: `Error spike: ${errorFatal} error lines in one minute`,
     detail: {
       errorFatalCount: errorFatal,
       threshold: Math.round(threshold),
@@ -469,7 +467,7 @@ function accumulateVariables(
 }
 
 /** Parse a string as a float iff it is a plain finite decimal literal, else null. */
-function parsePlainFiniteNumber(value: string): number | null {
+export function parsePlainFiniteNumber(value: string): number | null {
   const trimmed = value.trim();
   if (!PLAIN_NUMBER_RE.test(trimmed)) return null;
   const parsed = Number.parseFloat(trimmed);

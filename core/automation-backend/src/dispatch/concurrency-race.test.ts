@@ -159,7 +159,7 @@ describe("M2 — resume-vs-recover same-run race (shared advisory lock)", () => 
     state.states.set(runId, {
       scopeSnapshot: { trigger: { id: "t", event: EVENT, payload: {} } },
       lastActionPath: null, // crashed before the first step → from the top
-      lastHeartbeatAt: new Date(0),
+      lastHeartbeatAt: new Date(Date.now() - 10 * 60_000),
     });
 
     // Two pods sweep the same stalled run at once; the shared `locks` Set

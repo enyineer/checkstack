@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { DateTimePicker } from "../src/components/DateTimePicker";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof DateTimePicker> = {
   title: "Components/Inputs/DateTimePicker",
@@ -12,10 +13,10 @@ export default meta;
 type Story = StoryObj<typeof DateTimePicker>;
 
 const Demo = () => {
-  const [value, setValue] = useState<Date | undefined>(new Date());
+  const [value, setValue] = useState<Date | null>(new Date());
   return (
     <div className="space-y-3 max-w-md">
-      <DateTimePicker value={value} onChange={setValue} />
+      <DateTimePicker value={value} onValueChange={setValue} />
       <p className="text-xs text-muted-foreground">
         {value ? value.toISOString() : "no date"}
       </p>
@@ -23,4 +24,7 @@ const Demo = () => {
   );
 };
 
-export const Default: Story = { render: () => <Demo /> };
+export const Default: Story = {
+  render: () => <Demo />,
+  play: pressToOpen({ name: "Open calendar" }),
+};

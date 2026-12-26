@@ -1,10 +1,11 @@
 import React from "react";
+import { extensionScope } from "@checkstack/frontend-api";
 import {
   Activity,
   BarChart3,
   Gauge,
   Hash,
-  Heading,
+  LetterH,
   LineChart,
   Minus,
   ScrollText,
@@ -18,6 +19,12 @@ import {
   type DashboardVisualizationSpec,
   type VisualizationOptionsEditorProps,
 } from "@checkstack/dashboards-common";
+
+import {
+  barGaugeContentHeight,
+  gaugeContentHeight,
+  statContentHeight,
+} from "../lib/content-height";
 
 /**
  * Built-in visualizations, contributed through the SAME slot third-party
@@ -48,8 +55,22 @@ function vizMeta({
   defaultSize,
   minSize,
   chrome,
+  options,
+  defaultOptions,
 }: DashboardVisualizationSpec) {
-  return { id, label, description, acceptsQueries, accepts, defaultSize, minSize, chrome };
+  return {
+    // The scope qualifies the id again, so it takes the local part.
+    id: id.slice(pluginMetadata.pluginId.length + 1),
+    label,
+    description,
+    acceptsQueries,
+    accepts,
+    defaultSize,
+    minSize,
+    chrome,
+    options,
+    defaultOptions,
+  };
 }
 
 export const BUILTIN_VISUALIZATION_IDS = {
@@ -65,97 +86,95 @@ export const BUILTIN_VISUALIZATION_IDS = {
   divider: "dashboards.divider",
 } as const;
 
+const scope = extensionScope({ plugin: pluginMetadata });
+
 export const builtinVisualizations = [
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.timeseries),
     icon: LineChart,
-    defaultOptions: {},
     order: 0,
     OptionsEditor: lazyEditor((m) => m.TimeSeriesOptionsEditor),
     load: () =>
       import("./TimeSeriesViz").then((m) => ({ default: m.TimeSeriesViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.stat),
     icon: Hash,
-    defaultOptions: {},
     order: 1,
     OptionsEditor: lazyEditor((m) => m.StatOptionsEditor),
+    contentHeight: statContentHeight,
     load: () => import("./StatViz").then((m) => ({ default: m.StatViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.gauge),
     icon: Gauge,
-    defaultOptions: {},
     order: 2,
     OptionsEditor: lazyEditor((m) => m.GaugeOptionsEditor),
+    contentHeight: gaugeContentHeight,
     load: () => import("./GaugeViz").then((m) => ({ default: m.GaugeViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.bargauge),
     icon: BarChart3,
-    defaultOptions: {},
     order: 3,
     OptionsEditor: lazyEditor((m) => m.BarGaugeOptionsEditor),
+    contentHeight: barGaugeContentHeight,
     load: () =>
       import("./BarGaugeViz").then((m) => ({ default: m.BarGaugeViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.status),
     icon: Activity,
-    defaultOptions: {},
     order: 4,
     OptionsEditor: lazyEditor((m) => m.StatusOptionsEditor),
+    contentHeight: "auto",
     load: () => import("./StatusViz").then((m) => ({ default: m.StatusViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.table),
     icon: Table2,
-    defaultOptions: {},
     order: 5,
     OptionsEditor: lazyEditor((m) => m.TableOptionsEditor),
+    contentHeight: "auto",
     load: () => import("./TableViz").then((m) => ({ default: m.TableViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.logs),
     icon: ScrollText,
-    defaultOptions: {},
     order: 6,
     OptionsEditor: lazyEditor((m) => m.LogsOptionsEditor),
+    contentHeight: "auto",
     load: () => import("./LogsViz").then((m) => ({ default: m.LogsViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.text),
     icon: Type,
-    defaultOptions: {
-      markdown: "## Notes\n\nDescribe what this dashboard is for.",
-    },
     order: 7,
     OptionsEditor: lazyEditor((m) => m.TextOptionsEditor),
+    contentHeight: "auto",
     load: () => import("./TextViz").then((m) => ({ default: m.TextViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.section),
-    icon: Heading,
-    defaultOptions: {},
+    newPanelTitle: "New section",
+    icon: LetterH,
     order: 8,
     OptionsEditor: lazyEditor((m) => m.SectionOptionsEditor),
     load: () => import("./LayoutViz").then((m) => ({ default: m.SectionViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.divider),
     icon: Minus,
-    defaultOptions: {},
     order: 9,
     OptionsEditor: lazyEditor((m) => m.DividerOptionsEditor),
     load: () => import("./LayoutViz").then((m) => ({ default: m.DividerViz })),

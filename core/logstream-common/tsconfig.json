@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../catalog-common"
+    },
+    {
       "path": "../common"
     },
     {
@@ -14,13 +17,22 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../notification-common"
+    },
+    {
       "path": "../otlp-wire"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../signal-common"
     },
     {
       "path": "../telemetry-common"
+    },
+    {
+      "path": "../tips-common"
     }
   ]
 }

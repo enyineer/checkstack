@@ -1,0 +1,50 @@
+import { describe, expect, it } from "bun:test";
+import { secretBackendExtensionPoint } from "@checkstack/secrets-backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import { BACKEND_ID, createEnvSecretBackend } from "./env-backend";
+
+const environment = {
+  CHECKSTACK_SECRET_DB_PASSWORD: "hunter2",
+  CHECKSTACK_SECRET_API_KEY: "k-123",
+  CHECKSTACK_SECRET_EMPTY: "",
+  UNRELATED: "x",
+};
+
+describe("{{pluginBaseName}} secrets backend", () => {
+  it("registers the backend through the extension point", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    const [contribution] = t.contributionsTo(secretBackendExtensionPoint);
+    expect(contribution?.method).toBe("register");
+  });
+
+  it("is a read-only backend with a qualified id", () => {
+    const backend = createEnvSecretBackend({ env: environment });
+    expect(backend.capabilities.write).toBe(false);
+    expect(backend.set).toBeUndefined();
+    expect(BACKEND_ID).toBe("{{pluginBaseName}}.{{localName}}");
+  });
+
+  it("resolves a secret by name and answers undefined for an unknown or empty one", async () => {
+    const backend = createEnvSecretBackend({ env: environment });
+    expect(await backend.get({ name: "DB_PASSWORD" })).toEqual({ value: "hunter2" });
+    expect(await backend.get({ name: "MISSING" })).toBeUndefined();
+    expect(await backend.get({ name: "EMPTY" })).toBeUndefined();
+  });
+
+  it("lists names (never values) page by page", async () => {
+    const backend = createEnvSecretBackend({ env: environment });
+    const first = await backend.list({ limit: 2 });
+    expect(first.items.map((item) => item.name)).toEqual(["API_KEY", "DB_PASSWORD"]);
+    expect(JSON.stringify(first)).not.toContain("hunter2");
+    const second = await backend.list({ limit: 2, cursor: first.nextCursor });
+    expect(second.items.map((item) => item.name)).toEqual(["EMPTY"]);
+    expect(second.nextCursor).toBeUndefined();
+  });
+
+  it("reports how many secrets it can see", async () => {
+    const backend = createEnvSecretBackend({ env: environment });
+    expect((await backend.testConnection?.())?.ok).toBe(true);
+  });
+});

@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/integration-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

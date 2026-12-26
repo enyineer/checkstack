@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -8,36 +8,28 @@ import { pluginMetadata } from "./plugin-metadata";
  * Installing npm packages is an install-time RCE / supply-chain vector
  * (postinstall scripts, transitive deps), so management gets its own
  * dedicated, grantable permission (`script-packages.manage`) rather than
- * riding a general role. The read-only editor / runtime endpoints
- * (`getInstallState`, `getManifest`, `downloadBlob`, and the cacheable
- * package-type-closure HTTP route) are gated by the existing
- * script-authoring access so editors and reconcilers can use them; we
- * model that as `script-packages.read`.
+ * riding a general role. Everything that only reads state (the allowlist,
+ * install state and registry settings without any token, audit
+ * findings, `getManifest`, `downloadBlob`, and the cacheable
+ * package-type-closure HTTP route) is `script-packages.read`, so a viewer sees
+ * the settings page read-only and editors and reconcilers can use the
+ * manifest.
  */
 export const scriptPackagesAccess = {
   /**
-   * Read-only access for editor IntelliSense + runtime reconcilers:
-   * desired manifest, install state, blob download, package `.d.ts`.
+   * Read-only access: the allowlist and settings (no tokens), install state,
+   * and for editor IntelliSense + runtime reconcilers the desired manifest,
+   * blob download and package `.d.ts`.
    */
-  read: access(
-    "script-packages",
-    "read",
-    "Read installed script packages, manifest, and types",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  read: defineAccessRule({ plugin: pluginMetadata, resource: "script-packages", label: "Script package", labelPlural: "Script packages", level: "read", description: "See the allowed packages and whether they are installed" }),
 
   /**
-   * Management access: edit the allowlist, registry config, storage
-   * backend, trigger installs / migrations. Dedicated grantable
+   * Management access: edit the allowlist, registry config,
+   * trigger installs. Dedicated grantable
    * permission because installing packages can execute code at install
    * time.
    */
-  manage: access(
-    "script-packages",
-    "manage",
-    "Manage script packages (allowlist, registry, storage, installs)",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  manage: defineAccessRule({ plugin: pluginMetadata, resource: "script-packages", label: "Script package", labelPlural: "Script packages", level: "manage", description: "Choose the allowed packages, install them and change the npm registry" }),
 };
 
 /**
@@ -53,27 +45,14 @@ export const scriptPackagesAccess = {
  * posture, so the read endpoint is gated by the same permission as the write.
  *
  * Modeled as a single `manage` level on a dedicated `script-sandbox` resource
- * (the `access` helper supports `read` | `manage`; one admin-only level is the
- * right shape here since read and write share the same gate).
+ * (one admin-only level is the right shape here since read and write share the
+ * same gate). The resource is a noun, not a verb workaround, so the id stays.
+ * Capability: `script-packages.manageSandbox` (admin).
  */
 export const scriptSandboxAccess = {
   /**
    * View AND edit the global script-sandbox policy. Admin-only; not granted to
    * regular authenticated users by default.
    */
-  manage: access(
-    "script-sandbox",
-    "manage",
-    "View and edit the global script-sandbox policy (resource caps, filesystem, network egress, privilege)",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  manage: defineAccessRule({ plugin: pluginMetadata, resource: "script-sandbox", label: "Script safety", labelPlural: "Script safety", level: "manage", description: "See and change what scripts may do on the servers: network, files, rights and limits" }),
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const scriptPackagesAccessRules = [
-  scriptPackagesAccess.read,
-  scriptPackagesAccess.manage,
-  scriptSandboxAccess.manage,
-];

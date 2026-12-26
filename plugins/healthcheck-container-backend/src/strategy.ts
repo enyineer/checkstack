@@ -1,7 +1,9 @@
+import { z } from "zod";
+import { MAX_URL_CHARS, MAX_IDENTIFIER_CHARS } from "@checkstack/backend-api";
+import { Versioned, configString } from "@checkstack/common";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
@@ -9,14 +11,12 @@ import {
   mergeAverage,
   mergeRate,
   mergeCounter,
-  z,
-  configString,
   type ConnectedClient,
   type TransportTimings,
-  type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-} from "@checkstack/backend-api";
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -24,10 +24,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  ContainerCommand,
-  ContainerCommandResult,
-  ContainerTransportClient,
+import {
+  containerTransportPlugin,
+  type ContainerCommand,
+  type ContainerCommandResult,
+  type ContainerTransportClient,
 } from "@checkstack/healthcheck-container-common";
 import { createRuntimeApi, type ContainerFetch } from "./runtime-api";
 import { containerSetupInstructions } from "./setup-instructions";
@@ -45,18 +46,20 @@ export const containerConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.endpoint }}` so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently probe an empty endpoint).
-  endpoint: configString({ "x-templatable": true })
+  endpoint: configString({ "x-templatable": true, "x-placeholder": "http://socket-proxy:2375" })
     .min(1)
+    .max(MAX_URL_CHARS)
     .default("http://socket-proxy:2375")
     .describe(
-      "URL of your read-only socket-proxy (e.g. http://socket-proxy:2375) or a runtime socket path (e.g. unix:///run/user/1000/podman/podman.sock). Never point this at the raw Docker socket - see the setup guide. Supports templating, e.g. {{ environment.endpoint }}",
+      "URL of your read-only socket-proxy (e.g. http://socket-proxy:2375) or a runtime socket path (e.g. unix:///run/user/1000/podman/podman.sock). Never point this at the raw Docker socket - see the setup guide.",
     ),
   // Templatable: supports `{{ environment.container }}` so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient`.
   container: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_IDENTIFIER_CHARS)
     .describe(
-      "Container name or ID to monitor. Supports templating, e.g. {{ environment.container }}",
+      "Container name or ID to monitor.",
     ),
 });
 
@@ -76,7 +79,7 @@ export type ContainerConfig = z.infer<typeof containerConfigSchema>;
 const containerResultSchema = healthResultSchema({
   connected: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Runtime Reachable",
+    "x-chart-label": "Runtime reachable",
     "x-chart-true-label": "reachable",
     "x-chart-false-label": "unreachable",
     "x-anomaly-enabled": true,
@@ -85,7 +88,7 @@ const containerResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -107,7 +110,7 @@ type ContainerResult = z.infer<typeof containerResultSchema>;
 const containerAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -119,7 +122,7 @@ const containerAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Reachable Rate",
+    "x-chart-label": "Reachable rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -145,24 +148,37 @@ type ContainerAggregatedResult = InferAggregatedResult<
 // ============================================================================
 
 export class ContainerHealthCheckStrategy
-  implements
-    HealthCheckStrategy<
-      ContainerConfig,
-      ContainerTransportClient,
-      ContainerResult,
-      typeof containerAggregatedFields
-    >
+  extends HealthCheckStrategyBase<
+    ContainerConfig,
+    ContainerTransportClient,
+    ContainerResult,
+    typeof containerAggregatedFields
+  >
 {
   id = "container";
-  displayName = "Container";
+  transport = containerTransportPlugin;
+  label = "Container";
   description =
-    "Monitor a Docker or Podman container via a read-only socket-proxy (no raw socket exposure)";
+    "Check a Docker or Podman container through a read-only socket proxy (the raw socket is never exposed)";
   category = StrategyCategory.CONTAINERIZATION;
+  connectionIsTheCheck = true;
+  example = "the status of the container";
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "container",
+      label: "Container",
+      description: "Check a container's status.",
+      icon: "Container",
+      collectors: [{ collectorId: "healthcheck-container.container-status" }],
+    },
+  ];
   setupInstructions = containerSetupInstructions;
 
   private fetchImpl?: ContainerFetch;
 
   constructor(fetchImpl?: ContainerFetch) {
+    super();
     this.fetchImpl = fetchImpl;
   }
 
@@ -182,27 +198,22 @@ export class ContainerHealthCheckStrategy
   });
 
   mergeResult(
-    existing: ContainerAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<ContainerResult>,
+    { existing, run }: { existing: ContainerAggregatedResult | undefined; run: HealthCheckRunForAggregation<ContainerResult> },
   ): ContainerAggregatedResult {
     const metadata = run.metadata;
     const avgConnectionTime = mergeAverage(
-      existing?.avgConnectionTime,
-      metadata?.connectionTimeMs,
+      { existing: existing?.avgConnectionTime, value: metadata?.connectionTimeMs },
     );
     const isSuccess = metadata?.connected ?? false;
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
     return { avgConnectionTime, successRate, errorCount };
   }
 
-  async createClient(
-    config: ContainerConfig,
-    options?: HealthCheckClientOptions,
+  protected async connect(
+    { config: validated, signal }: { config: ContainerConfig; signal?: AbortSignal },
   ): Promise<ConnectedClient<ContainerTransportClient>> {
-    const validated = this.config.validate(config);
-
     // Post-render guards: `endpoint` and `container` are templatable strings, so
     // presence cannot be checked at store time. The executor has already
     // rendered `{{ environment.* }}` into them; reject a render that collapsed to
@@ -227,7 +238,7 @@ export class ContainerHealthCheckStrategy
       container: container.data,
       timeoutMs: validated.timeout,
       fetchImpl: this.fetchImpl,
-      ...(options?.signal ? { signal: options.signal } : {}),
+      ...(signal ? { signal: signal } : {}),
     });
 
     // Connectivity check: reaching the runtime API is the transport. A failure
@@ -251,7 +262,7 @@ export class ContainerHealthCheckStrategy
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         // Stateless HTTP transport: nothing to close.
       },
     };

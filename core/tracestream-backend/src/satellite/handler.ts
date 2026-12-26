@@ -33,12 +33,14 @@
  * stream to charge, so its loss is only logged.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { z } from "zod";
+import { Versioned } from "@checkstack/common";
+import type { Logger } from "@checkstack/common";
 import type {
   IngestAuthResult,
   IngestAuthenticator,
 } from "@checkstack/ingest-utils";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import {
   SatelliteTraceBatchSchema,
   fromWireSpan,
@@ -50,7 +52,7 @@ import type { StreamConfigResolver } from "../ingest/stream-config";
 import type { ActivityStore } from "../storage/ports";
 
 /** The capability kind this handler owns (matches the agent-side receiver tag). */
-export const TRACESTREAM_CAPABILITY_KIND = "tracestream";
+export const TRACESTREAM_CAPABILITY_KIND = "tracestream.forward";
 
 export function createTracestreamSatelliteCapabilityHandler({
   auth,
@@ -75,7 +77,7 @@ export function createTracestreamSatelliteCapabilityHandler({
   recordSeen?: (tokenId: string) => void;
   logger: Logger;
   now?: () => Date;
-}): SatelliteCapabilityHandler {
+}): SatelliteCapabilityHandler<z.infer<typeof SatelliteTraceBatchSchema>> {
   /**
    * Record one stream's satellite in-transit drops (best-effort: a bookkeeping
    * write must never fail an accepted batch, so its failure is caught + logged).
@@ -97,17 +99,19 @@ export function createTracestreamSatelliteCapabilityHandler({
   }
 
   return {
-    kind: TRACESTREAM_CAPABILITY_KIND,
+    id: TRACESTREAM_CAPABILITY_KIND,
+    preVersioningKind: "tracestream",
+    advertises: [
+      {
+        id: "trace-receivers",
+        label: "Trace receivers",
+        description:
+          "Runs local OTLP and native HTTP trace receivers, so span exporters in this zone send to the satellite instead of the core.",
+        order: 30,
+      },
+    ],
+    payload: new Versioned({ version: 1, schema: SatelliteTraceBatchSchema }),
     async handleTelemetryBatch({ satelliteId, payload, droppedByGroup }) {
-      const parsed = SatelliteTraceBatchSchema.safeParse(payload);
-      if (!parsed.success) {
-        // A malformed payload can never become valid on resend -> terminal.
-        logger.warn(
-          `tracestream: malformed satellite trace batch from ${satelliteId}; dropping`,
-        );
-        return { accepted: 0, rejected: 0, retryable: false };
-      }
-
       let accepted = 0;
       let rejected = 0;
       let sawAccept = false;
@@ -135,7 +139,7 @@ export function createTracestreamSatelliteCapabilityHandler({
       // last-seen once each after the batch (throttled inside the verifier).
       const seenTokenIds = new Set<string>();
 
-      for (const item of parsed.data) {
+      for (const item of payload) {
         if (item.spans.length === 0) continue;
         const verdict = await verify(item.streamToken);
         if (!verdict.ok) {

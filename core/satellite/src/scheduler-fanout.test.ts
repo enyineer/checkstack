@@ -38,7 +38,7 @@ describe("expandRuns", () => {
 
   test("an OLDER core sends no environments at all - still one env-less run", () => {
     // Version-skew safety: `environments` is optional precisely so a satellite
-    // newer than its core keeps producing exactly the old behaviour.
+    // newer than its core keeps producing exactly the old behavior.
     const runs = expandRuns([assignment()]);
     expect(runs).toHaveLength(1);
     expect(runs[0].environment).toBeNull();

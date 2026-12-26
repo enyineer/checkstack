@@ -1,0 +1,41 @@
+{
+  "name": "@checkstack/voice-common",
+  "version": "0.0.1",
+  "description": "Contract of voice calls: call flows, providers, voices, pronunciations and calls.",
+  "author": "Checkstack contributors",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts"
+    }
+  },
+  "checkstack": {
+    "type": "common",
+    "publicApi": true
+  },
+  "scripts": {
+    "pack": "checkstack-scripts plugin-pack",
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@orpc/contract": "1.15.0",
+    "zod": "^4.2.1"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.2"
+  }
+}

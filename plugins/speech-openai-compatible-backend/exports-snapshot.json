@@ -1,0 +1,28 @@
+{
+  "package": "@checkstack/speech-openai-compatible-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ConnectionSource": "type",
+      "NOT_CONFIGURED": "const",
+      "OPENAI_BASE_URL": "const",
+      "OPENAI_COMPATIBLE_ENTRIES": "const",
+      "OPENAI_ENTRY_ID": "const",
+      "RemoteEngineOptions": "interface",
+      "RemoteFetch": "type",
+      "RemoteSpeechConfig": "type",
+      "SELF_HOSTED_ENTRY_ID": "const",
+      "createRemoteSttEngine": "function",
+      "createRemoteTtsEngine": "function",
+      "default": "const",
+      "openAiEntry": "const",
+      "pluginMetadata": "const",
+      "selfHostedEntry": "const",
+      "synthesizeRemote": "function",
+      "testRemoteServer": "function",
+      "transcribeRemote": "function",
+      "wavForWhisper": "function"
+    }
+  },
+  "patterns": []
+}

@@ -1,23 +1,20 @@
 import {
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
-  createSubscriptionFactory,
+  defineAlertType,
+  defineNotificationTarget,
 } from "@checkstack/notification-common";
-import {
-  catalogSystemTarget,
-  catalogGroupTarget,
-} from "@checkstack/catalog-common";
+import { catalogGroupTarget, catalogSystemTarget } from "@checkstack/catalog-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { healthcheckRoutes } from "./routes";
+import { resolveRoute } from "@checkstack/common";
 
 /**
- * Collapse key for system-health transition notifications driven by health
- * checks. Frontend merges health-state changes (degraded → unhealthy →
- * healthy) for the same system into a single card.
+ * Collapse key of one health-check PROBLEM: every message of one problem
+ * (opened, escalated, flapping, recovered) merges into one card and one
+ * external-channel thread.
  */
-export const systemHealthCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "system-health",
-);
+export const healthProblemCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "check-problem" });
 
 /**
  * Builder for the `healthcheck.healthcheck` notification subject kind. Used to
@@ -26,30 +23,33 @@ export const systemHealthCollapseKey = createCollapseKeyBuilder(
  * alert, not just which system. The local kind matches the access-rule
  * resource noun (`resourceType(pluginMetadata, "healthcheck")`).
  */
-export const createHealthcheckSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "healthcheck",
-);
+export const createHealthcheckSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "healthcheck" });
 
-const { defineSubscription } = createSubscriptionFactory(pluginMetadata);
-
-export const healthcheckSystemSubscription = defineSubscription({
-  localId: "system",
-  target: catalogSystemTarget,
-  display: {
-    title: "Health Status",
-    description:
-      "Healthy / degraded / unhealthy transitions detected by health checks for this system.",
-    iconName: "Heart",
-  },
+/**
+ * A health check people can follow on its own page. A per-check notification
+ * names the system it ran against as the check's parent, so following the
+ * system (or its group) covers it, and following the check covers it on every
+ * system.
+ */
+export const healthCheckTarget = defineNotificationTarget({
+  plugin: pluginMetadata,
+  id: "check",
+  resourceKind: "health-check",
+  keyOf: ({ configurationId }: { configurationId: string; name: string }) => configurationId,
+  labelOf: ({ name }: { configurationId: string; name: string }) => name,
+  parents: { targetTypeId: catalogSystemTarget.id },
+  linkOf: (configId) => resolveRoute(healthcheckRoutes.routes.edit, { configId }),
 });
 
-export const healthcheckGroupSubscription = defineSubscription({
-  localId: "group",
-  target: catalogGroupTarget,
-  display: {
-    title: "Health Status",
-    description: "Health-status transitions for any system in this group.",
-    iconName: "Heart",
-  },
+export const healthStatusAlertType = defineAlertType({
+  plugin: pluginMetadata,
+  id: "health",
+  // A group is a subject only for a message to a whole group (the AI tool).
+  about: [catalogSystemTarget, catalogGroupTarget, healthCheckTarget],
+  label: "Health status",
+  things: "health checks",
+  description: "A system or health check that goes down, becomes degraded or recovers.",
+  icon: "HeartPulse",
+  replacesSpecLocalIds: ["system", "group"],
 });
+

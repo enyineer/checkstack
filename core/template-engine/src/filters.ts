@@ -220,7 +220,7 @@ function filterOlderThan(value: unknown, thresholdMs: unknown): unknown {
 }
 
 /**
- * Centralised truthiness rule. Mirrors JavaScript's notion plus: empty
+ * Centralized truthiness rule. Mirrors JavaScript's notion plus: empty
  * string is falsy, empty arrays are falsy, empty plain objects are falsy.
  * Exported so the renderer can share the same rule with filters.
  */

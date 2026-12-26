@@ -1,9 +1,24 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage } from "@checkstack/common";
-import type { SafeDatabase, RpcClient, Logger } from "@checkstack/backend-api";
 import {
+  extractErrorMessage,
+  filterIdsByReadScope,
+  resolveText,
+  toInputJsonSchema,
+  type ReadScope,
+  type Logger,
+} from "@checkstack/common";
+import {
+  emitResourceLifecycle,
+  readScopeSql,
+  type EmitHookFn,
+  type SafeDatabase,
+  type RpcClient,
+  notFound,
+} from "@checkstack/backend-api";
+import {
+  statusPageResourceTypes,
   StatusPageVisibilitySchema,
   StatusPageThemeSchema,
   customDomainTxtRecordName,
@@ -13,7 +28,9 @@ import {
   type StatusPageTheme,
   type StatusPageVisibility,
   type PublishedStatusPage,
+  type StatusPagePreview,
   type ResolvedBlock,
+  type SubscriptionCategoryDescriptor,
   type WidgetTypeDescriptor,
   deriveOverallStatus,
   type CustomDomainInfo,
@@ -22,6 +39,12 @@ import {
   MaintenanceDtoItemSchema,
   type IncidentDtoItem,
   type MaintenanceDtoItem,
+  type StatusPageSystemReferences,
+  widgetConfigDefaults,
+  deriveWidgetExampleConfig,
+  widgetResourceFields,
+  applyThemeUpdate,
+  type UpdateStatusPageTheme,
 } from "@checkstack/status-page-common";
 import * as schema from "./schema";
 import { statusPages, type StatusPageRow } from "./schema";
@@ -33,11 +56,39 @@ import {
 import type {
   BoundResource,
   WidgetResolveContext,
-  WidgetTypeRegistry,
+} from "@checkstack/status-page-backend-api";
+import { pagePublicSystemLabels } from "./public-system-labels";
+import {
+  subscriptionCategoryIdOf,
+  type WidgetTypeRegistry,
 } from "./widget-registry";
+
+/** What the public request contributes to a widget resolve. */
+export interface ResolveRequestInfo {
+  /** The visitor's preferred locale (BCP 47 tag); `en` when absent. */
+  locale?: string;
+  /** Aborted when the visitor disconnects. */
+  signal?: AbortSignal;
+}
 import { resolveSubscribableSystems } from "./scoped-systems";
+import {
+  validateLayoutConfigs,
+  type LayoutBlockInput,
+  type LayoutIssue,
+} from "./layout-validation";
+import {
+  buildSystemReferenceIndex,
+  changedSystemIds,
+  selectSystemReferences,
+  systemIdsOfPage,
+  type SystemReferenceCache,
+  type SystemReferencePage,
+} from "./system-references";
 
 type Db = SafeDatabase<typeof schema>;
+
+/** The transaction handle drizzle hands to `db.transaction(async (tx) => ...)`. */
+type StatusPageTx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 function iso(value: Date | null): string | null {
   return value ? value.toISOString() : null;
@@ -100,6 +151,18 @@ export function effectivePublishedEnvironmentIds(
   return ids && ids.length > 0 ? ids : undefined;
 }
 
+/**
+ * Whether a page offers mail updates: switched on, and open to everyone. A page
+ * for signed-in people sends none (see `notifyForSystems`), so it must not
+ * collect addresses either.
+ */
+export function acceptsEmailSubscribers(page: {
+  emailSubscriptionsEnabled: boolean;
+  visibility: string;
+}): boolean {
+  return page.emailSubscriptionsEnabled && page.visibility === "public";
+}
+
 function rowToSummary(row: StatusPageRow): StatusPageSummary {
   return {
     id: row.id,
@@ -123,13 +186,103 @@ export interface StatusPageServiceDeps {
   txtResolver: TxtResolver;
   /** The platform's own host (from BASE_URL); custom domains may not use it. */
   primaryHost: string | null;
+  /**
+   * Shared-cache index behind `listSystemReferences`. Every page write
+   * invalidates it. Optional so unit tests can omit it (then uncached).
+   */
+  systemRefsCache?: SystemReferenceCache;
+  /**
+   * Called after a page write with the systems the page showed before or shows
+   * now (the system hub refreshes exactly those). A failure is logged and never
+   * fails the write. Needs `systemRefsCache`.
+   */
+  onSystemReferencesChanged?: (args: {
+    pageId: string;
+    systemIds: string[];
+  }) => Promise<void>;
+  /**
+   * Announces that the page -> systems links (derived from widget configs)
+   * may have changed, so the team-access inheritance edge drops what it cached.
+   * Called after every page write. A failure is logged, never fails the write.
+   */
+  onLinksChanged?: () => Promise<void>;
+  /**
+   * Resolves the hook emitter (bound once plugins are ready). Every page write
+   * announces `core.resource.created|updated|deleted` through it INSIDE the
+   * write's own transaction; before it is bound a write announces nothing. The
+   * events are outbox hooks: recorded through the transaction (so they commit or
+   * roll back with the write) and relayed with retry, so a bus outage neither
+   * fails nor loses them.
+   */
+  getEmitHook?: () => EmitHookFn | undefined;
 }
 
 export class StatusPageService {
   constructor(private readonly deps: StatusPageServiceDeps) {}
 
-  async list(): Promise<StatusPageSummary[]> {
-    const rows = await this.deps.db.select().from(statusPages);
+  /**
+   * Announce a page write as a generic resource lifecycle event, recorded
+   * through the write's own `tx` (call it as the LAST statement of the
+   * transaction). The ONE emission point of this plugin: RPC, AI apply and every
+   * other write path go through the service methods below, so the paths cannot
+   * drift.
+   */
+  private async announceLifecycle({
+    tx,
+    event,
+    pageId,
+    changedFields,
+  }: {
+    tx: StatusPageTx;
+    event: "created" | "updated" | "deleted";
+    pageId: string;
+    changedFields?: readonly string[];
+  }): Promise<void> {
+    const emitHook = this.deps.getEmitHook?.();
+    if (!emitHook) return;
+    {
+      switch (event) {
+        case "created": {
+          await emitResourceLifecycle({
+            emitHook,
+            tx,
+            event: "created",
+            resourceType: statusPageResourceTypes.page,
+            ids: [pageId],
+          });
+          break;
+        }
+        case "updated": {
+          await emitResourceLifecycle({
+            emitHook,
+            tx,
+            event: "updated",
+            resourceType: statusPageResourceTypes.page,
+            ids: [pageId],
+            changedFields,
+          });
+          break;
+        }
+        case "deleted": {
+          await emitResourceLifecycle({
+            emitHook,
+            tx,
+            event: "deleted",
+            resourceType: statusPageResourceTypes.page,
+            ids: [pageId],
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  /** The status pages inside the caller's read scope (filtered in the query). */
+  async list({ scope }: { scope: ReadScope }): Promise<StatusPageSummary[]> {
+    const rows = await this.deps.db
+      .select()
+      .from(statusPages)
+      .where(readScopeSql({ scope, column: statusPages.id }));
     return rows.map((row) => rowToSummary(row));
   }
 
@@ -148,19 +301,38 @@ export class StatusPageService {
       .from(statusPages)
       .where(eq(statusPages.id, id))
       .limit(1);
-    if (!row) throw new ORPCError("NOT_FOUND", { message: "Status page not found." });
+    if (!row)
+      throw notFound({
+        what: "Status page",
+        message: "Status page not found.",
+      });
     return row;
   }
 
-  private async assertSlugFree(slug: string, exceptId?: string): Promise<void> {
+  /**
+   * Whether another page (any page but `exceptId`) already uses `slug`. The
+   * create/update conflict check and the AI dry run share it, so a draft is
+   * rejected for exactly the slugs a write would reject.
+   */
+  async isSlugTaken({
+    slug,
+    exceptId,
+  }: {
+    slug: string;
+    exceptId?: string;
+  }): Promise<boolean> {
     const [row] = await this.deps.db
       .select({ id: statusPages.id })
       .from(statusPages)
       .where(eq(statusPages.slug, slug))
       .limit(1);
-    if (row && row.id !== exceptId) {
+    return !!row && row.id !== exceptId;
+  }
+
+  private async assertSlugFree(slug: string, exceptId?: string): Promise<void> {
+    if (await this.isSlugTaken({ slug, exceptId })) {
       throw new ORPCError("CONFLICT", {
-        message: `The slug "${slug}" is already in use.`,
+        message: `The address "${slug}" is already in use.`,
       });
     }
   }
@@ -171,19 +343,28 @@ export class StatusPageService {
     publishedEnvironmentIds?: string[];
   }): Promise<StatusPage> {
     await this.assertSlugFree(input.slug);
-    const [row] = await this.deps.db
-      .insert(statusPages)
-      .values({
-        title: input.title,
-        slug: input.slug,
-        // Empty array normalizes to NULL ("all environments").
-        publishedEnvironmentIds:
-          input.publishedEnvironmentIds &&
-          input.publishedEnvironmentIds.length > 0
-            ? input.publishedEnvironmentIds
-            : null,
-      })
-      .returning();
+    const row = await this.deps.db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(statusPages)
+        .values({
+          title: input.title,
+          slug: input.slug,
+          // Empty array normalizes to NULL ("all environments").
+          publishedEnvironmentIds:
+            input.publishedEnvironmentIds &&
+            input.publishedEnvironmentIds.length > 0
+              ? input.publishedEnvironmentIds
+              : null,
+        })
+        .returning();
+      await this.announceLifecycle({
+        tx,
+        event: "created",
+        pageId: inserted.id,
+      });
+      return inserted;
+    });
+    await this.invalidateSystemReferences(row.id);
     return rowToPage(row);
   }
 
@@ -192,20 +373,25 @@ export class StatusPageService {
     title?: string;
     slug?: string;
     visibility?: StatusPageVisibility;
-    theme?: StatusPageTheme;
+    theme?: UpdateStatusPageTheme;
     draftLayout?: StatusPageLayout;
     emailSubscriptionsEnabled?: boolean;
     emailSubscribersHourlyQuota?: number | null;
     emailVerificationRequired?: boolean;
     publishedEnvironmentIds?: string[] | null;
   }): Promise<StatusPage> {
-    await this.requireRow(input.id);
+    const current = await this.requireRow(input.id);
     if (input.slug !== undefined) await this.assertSlugFree(input.slug, input.id);
     const set: Partial<StatusPageRow> = { updatedAt: new Date() };
     if (input.title !== undefined) set.title = input.title;
     if (input.slug !== undefined) set.slug = input.slug;
     if (input.visibility !== undefined) set.visibility = input.visibility;
-    if (input.theme !== undefined) set.theme = input.theme;
+    if (input.theme !== undefined) {
+      set.theme = applyThemeUpdate({
+        current: rowTheme(current),
+        update: input.theme,
+      });
+    }
     if (input.draftLayout !== undefined) set.draftLayout = input.draftLayout;
     if (input.emailSubscriptionsEnabled !== undefined) {
       set.emailSubscriptionsEnabled = input.emailSubscriptionsEnabled;
@@ -226,11 +412,27 @@ export class StatusPageService {
           ? input.publishedEnvironmentIds
           : null;
     }
-    const [row] = await this.deps.db
-      .update(statusPages)
-      .set(set)
-      .where(eq(statusPages.id, input.id))
-      .returning();
+    const { id: _id, ...changes } = input;
+    const changedFields = Object.entries(changes)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+    const row = await this.deps.db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(statusPages)
+        .set(set)
+        .where(eq(statusPages.id, input.id))
+        .returning();
+      if (changedFields.length > 0) {
+        await this.announceLifecycle({
+          tx,
+          event: "updated",
+          pageId: input.id,
+          changedFields,
+        });
+      }
+      return updated;
+    });
+    await this.invalidateSystemReferences(input.id);
     return rowToPage(row);
   }
 
@@ -273,21 +475,49 @@ export class StatusPageService {
     await this.assertEditorCanAccess(input.userClient, row.draftLayout);
     const bound = this.collectBoundResources(row.draftLayout);
     const now = new Date();
-    const [updated] = await this.deps.db
-      .update(statusPages)
-      .set({ publishedLayout: row.draftLayout, publishedAt: now, updatedAt: now })
-      .where(eq(statusPages.id, input.id))
-      .returning();
+    const updated = await this.deps.db.transaction(async (tx) => {
+      const [written] = await tx
+        .update(statusPages)
+        .set({
+          publishedLayout: row.draftLayout,
+          publishedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(statusPages.id, input.id))
+        .returning();
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        pageId: input.id,
+        changedFields: ["publishedLayout", "publishedAt"],
+      });
+      return written;
+    });
+    await this.invalidateSystemReferences(input.id);
     return { page: rowToPage(updated), exposed: bound };
   }
 
   async unpublish(id: string): Promise<StatusPage> {
     await this.requireRow(id);
-    const [row] = await this.deps.db
-      .update(statusPages)
-      .set({ publishedLayout: null, publishedAt: null, updatedAt: new Date() })
-      .where(eq(statusPages.id, id))
-      .returning();
+    const row = await this.deps.db.transaction(async (tx) => {
+      const [written] = await tx
+        .update(statusPages)
+        .set({
+          publishedLayout: null,
+          publishedAt: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(statusPages.id, id))
+        .returning();
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        pageId: id,
+        changedFields: ["publishedLayout", "publishedAt"],
+      });
+      return written;
+    });
+    await this.invalidateSystemReferences(id);
     return rowToPage(row);
   }
 
@@ -385,11 +615,20 @@ export class StatusPageService {
     if (domainChanged) {
       set.customDomainVerifiedAt = null;
     }
-    const [row] = await this.deps.db
-      .update(statusPages)
-      .set(set)
-      .where(eq(statusPages.id, input.id))
-      .returning();
+    const row = await this.deps.db.transaction(async (tx) => {
+      const [written] = await tx
+        .update(statusPages)
+        .set(set)
+        .where(eq(statusPages.id, input.id))
+        .returning();
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        pageId: input.id,
+        changedFields: ["customDomain"],
+      });
+      return written;
+    });
     return rowToPage(row);
   }
 
@@ -414,45 +653,244 @@ export class StatusPageService {
       });
     }
     const now = new Date();
-    const [updated] = await this.deps.db
-      .update(statusPages)
-      .set({ customDomainVerifiedAt: now, updatedAt: now })
-      .where(eq(statusPages.id, input.id))
-      .returning();
+    const updated = await this.deps.db.transaction(async (tx) => {
+      const [written] = await tx
+        .update(statusPages)
+        .set({ customDomainVerifiedAt: now, updatedAt: now })
+        .where(eq(statusPages.id, input.id))
+        .returning();
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        pageId: input.id,
+        changedFields: ["customDomain"],
+      });
+      return written;
+    });
     return rowToPage(updated);
   }
 
   async removeCustomDomain(input: { id: string }): Promise<StatusPage> {
     await this.requireRow(input.id);
-    const [row] = await this.deps.db
-      .update(statusPages)
-      .set({
-        customDomain: null,
-        customDomainToken: null,
-        customDomainVerifiedAt: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(statusPages.id, input.id))
-      .returning();
+    const row = await this.deps.db.transaction(async (tx) => {
+      const [written] = await tx
+        .update(statusPages)
+        .set({
+          customDomain: null,
+          customDomainToken: null,
+          customDomainVerifiedAt: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(statusPages.id, input.id))
+        .returning();
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        pageId: input.id,
+        changedFields: ["customDomain"],
+      });
+      return written;
+    });
     return rowToPage(row);
   }
 
   async remove(id: string): Promise<boolean> {
-    const deleted = await this.deps.db
-      .delete(statusPages)
-      .where(eq(statusPages.id, id))
-      .returning({ id: statusPages.id });
+    const deleted = await this.deps.db.transaction(async (tx) => {
+      const rows = await tx
+        .delete(statusPages)
+        .where(eq(statusPages.id, id))
+        .returning({ id: statusPages.id });
+      if (rows.length > 0) {
+        await this.announceLifecycle({ tx, event: "deleted", pageId: id });
+      }
+      return rows;
+    });
+    await this.invalidateSystemReferences(id);
     return deleted.length > 0;
   }
 
+  /** Build the page -> component -> systems index (uncached). */
+  private async loadSystemReferenceIndex(): Promise<SystemReferencePage[]> {
+    const rows = await this.deps.db
+      .select({
+        id: statusPages.id,
+        title: statusPages.title,
+        slug: statusPages.slug,
+        draftLayout: statusPages.draftLayout,
+        publishedLayout: statusPages.publishedLayout,
+        publishedEnvironmentIds: statusPages.publishedEnvironmentIds,
+      })
+      .from(statusPages);
+    const envByPage = new Map(
+      rows.map((row) => [row.id, row.publishedEnvironmentIds]),
+    );
+    return buildSystemReferenceIndex({
+      rows,
+      registry: this.deps.registry,
+      contextFor: (row) =>
+        this.loadPublishedForResolve({
+          publishedEnvironmentIds: envByPage.get(row.id) ?? null,
+        }).ctx,
+      logger: this.deps.logger,
+    });
+  }
+
+  /** Drop the cached system-references index after any page write. */
+  private async invalidateSystemReferences(pageId: string): Promise<void> {
+    try {
+      await this.invalidateSystemReferenceIndex(pageId);
+    } finally {
+      await this.announceLinksChanged();
+    }
+  }
+
+  private async announceLinksChanged(): Promise<void> {
+    try {
+      await this.deps.onLinksChanged?.();
+    } catch (error) {
+      this.deps.logger.warn(
+        `status-page: could not announce link change: ${extractErrorMessage(error)}`,
+      );
+    }
+  }
+
+  private async invalidateSystemReferenceIndex(pageId: string): Promise<void> {
+    const { systemRefsCache, onSystemReferencesChanged } = this.deps;
+    if (!systemRefsCache) return;
+    if (!onSystemReferencesChanged) {
+      await systemRefsCache.invalidate();
+      return;
+    }
+    try {
+      // The cached index still holds the page's OLD systems until it is
+      // invalidated; the reload afterwards holds the NEW ones.
+      const before = await systemRefsCache.wrapIndex(() =>
+        this.loadSystemReferenceIndex(),
+      );
+      await systemRefsCache.invalidate();
+      const after = await systemRefsCache.wrapIndex(() =>
+        this.loadSystemReferenceIndex(),
+      );
+      const systemIds = changedSystemIds({ before, after, pageId });
+      if (systemIds.length > 0) {
+        await onSystemReferencesChanged({ pageId, systemIds });
+      }
+    } catch (error) {
+      this.deps.logger.warn(
+        `status-page: could not announce system reference change for ${pageId}: ${extractErrorMessage(error)}`,
+      );
+      await systemRefsCache.invalidate();
+    }
+  }
+
+  /**
+   * Status pages that show `systemId` (published layout for a published
+   * page, draft otherwise), with the label each component shows it under.
+   * Per-page read access is the caller's read `scope` (the shared index is
+   * small and cached, so the narrowing runs over it in memory).
+   */
+  async listSystemReferences({
+    systemId,
+    scope,
+  }: {
+    systemId: string;
+    scope: ReadScope;
+  }): Promise<StatusPageSystemReferences> {
+    const index = this.deps.systemRefsCache
+      ? await this.deps.systemRefsCache.wrapIndex(() =>
+          this.loadSystemReferenceIndex(),
+        )
+      : await this.loadSystemReferenceIndex();
+    const readable = new Set(
+      filterIdsByReadScope({ scope, ids: index.map((page) => page.id) }),
+    );
+    return selectSystemReferences({
+      index: index.filter((page) => readable.has(page.id)),
+      systemId,
+    });
+  }
+
+  private async loadIndex(): Promise<SystemReferencePage[]> {
+    return this.deps.systemRefsCache
+      ? this.deps.systemRefsCache.wrapIndex(() =>
+          this.loadSystemReferenceIndex(),
+        )
+      : this.loadSystemReferenceIndex();
+  }
+
+  /**
+   * The systems each page shows (ONE read of the shared-cache index): the
+   * `parentsOf` half of the team-access inheritance edge. A page that shows no
+   * system is absent, so it keeps direct grants only.
+   */
+  async listSystemIdsByPages(input: {
+    pageIds: string[];
+  }): Promise<Map<string, string[]>> {
+    const wanted = new Set(input.pageIds);
+    const result = new Map<string, string[]>();
+    for (const page of await this.loadIndex()) {
+      if (!wanted.has(page.id)) continue;
+      result.set(page.id, systemIdsOfPage({ index: [page], pageId: page.id }));
+    }
+    return result;
+  }
+
+  /** The pages that show each system: the `childrenOf` half of the edge. */
+  async listPageIdsBySystems(input: {
+    systemIds: string[];
+  }): Promise<Map<string, string[]>> {
+    const wanted = new Set(input.systemIds);
+    const result = new Map<string, string[]>();
+    for (const page of await this.loadIndex()) {
+      for (const systemId of systemIdsOfPage({ index: [page], pageId: page.id })) {
+        if (!wanted.has(systemId)) continue;
+        const list = result.get(systemId);
+        if (list) list.push(page.id);
+        else result.set(systemId, [page.id]);
+      }
+    }
+    return result;
+  }
+
+  /** Every problem of a layout's block configs (empty when it is valid). */
+  validateLayout({
+    layout,
+    stored,
+  }: {
+    layout: readonly LayoutBlockInput[];
+    stored?: readonly LayoutBlockInput[];
+  }): LayoutIssue[] {
+    return validateLayoutConfigs({ layout, stored, registry: this.deps.registry });
+  }
+
   listWidgetTypes(): WidgetTypeDescriptor[] {
-    return this.deps.registry.list().map((w) => ({
-      id: w.qualifiedId,
-      displayName: w.displayName,
-      description: w.description,
-      category: w.category,
-      binding: w.binding,
-    }));
+    return this.deps.registry.list().map((w) => {
+      const configSchema = toInputJsonSchema(w.config.schema);
+      return {
+        id: w.qualifiedId,
+        displayName: resolveText(w.label),
+        description: resolveText(w.description),
+        category: w.category,
+        binding: w.binding,
+        ...(w.subscriptionCategory
+          ? {
+              subscriptionCategory: {
+                id: `${w.ownerPluginId}.${w.subscriptionCategory.id}`,
+                label: resolveText(w.subscriptionCategory.label),
+                defaultEnabled: w.subscriptionCategory.defaultEnabled ?? true,
+              },
+            }
+          : {}),
+        configSchema,
+        defaultConfig: widgetConfigDefaults(w.config.schema),
+        exampleConfig: deriveWidgetExampleConfig({
+          configSchema,
+          example: w.example,
+        }),
+        resourceFields: widgetResourceFields(configSchema),
+        previewFromConfig: w.previewFromConfig ?? false,
+      };
+    });
   }
 
   /**
@@ -479,7 +917,7 @@ export class StatusPageService {
       if (!widget.assertBindingsReadable) {
         throw new ORPCError("FORBIDDEN", {
           message:
-            `The "${widget.displayName}" widget binds resources but provides ` +
+            `The "${resolveText(widget.label)}" widget binds resources but provides ` +
             "no access check, so it cannot be published.",
         });
       }
@@ -513,26 +951,70 @@ export class StatusPageService {
    * visibility excludes the caller.
    */
   private loadPublishedForResolve(
-    row: StatusPageRow,
+    row: Pick<StatusPageRow, "publishedEnvironmentIds">,
+    request: ResolveRequestInfo = {},
+    layout?: StatusPageLayout,
   ): { ctx: WidgetResolveContext } {
     // Per-resolve memo so a page with many widgets shares expensive reads (e.g.
     // the full catalog) instead of re-fetching per widget on every public hit.
     const memo = new Map<string, Promise<unknown>>();
     const ctx: WidgetResolveContext = {
       rpcClient: this.deps.rpcClient,
-      cache: <T,>(key: string, loader: () => Promise<T>): Promise<T> => {
+      cache: <T,>({
+        key,
+        loader,
+      }: {
+        key: string;
+        loader: () => Promise<T>;
+      }): Promise<T> => {
         const existing = memo.get(key);
         if (existing) return existing as Promise<T>;
         const created = loader();
         memo.set(key, created);
         return created;
       },
+      locale: request.locale ?? "en",
+      now: new Date(),
+      ...(request.signal === undefined ? {} : { signal: request.signal }),
       // Per-page environment scope (undefined = all envs). Threaded into every
       // widget resolve AND the subscribableSystems resolution below, so what the
       // page shows and what it offers for subscription agree by construction.
       publishedEnvironmentIds: effectivePublishedEnvironmentIds(row),
+      // One public name per system for the WHOLE page (see the context doc).
+      ...(layout === undefined
+        ? {}
+        : { publicSystemLabels: pagePublicSystemLabels({ layout, registry: this.deps.registry }) }),
     };
     return { ctx };
+  }
+
+  /**
+   * The subscriber categories a page offers: those its own blocks' widgets
+   * declare (deduped, in block order). Drives the public subscribe form.
+   */
+  private pageSubscriptionCategories({
+    layout,
+  }: {
+    layout: StatusPageLayout;
+  }): SubscriptionCategoryDescriptor[] {
+    const all = new Map(
+      this.deps.registry.listSubscriptionCategories().map((c) => [c.id, c]),
+    );
+    const out = new Map<string, SubscriptionCategoryDescriptor>();
+    for (const block of layout) {
+      const widget = this.deps.registry.get(block.type);
+      if (!widget) continue;
+      const id = subscriptionCategoryIdOf({ widget });
+      const category = id === undefined ? undefined : all.get(id);
+      if (category && !out.has(category.id)) {
+        out.set(category.id, {
+          id: category.id,
+          label: category.label,
+          defaultEnabled: category.defaultEnabled,
+        });
+      }
+    }
+    return [...out.values()];
   }
 
   private async loadPublishedRow(input: {
@@ -550,36 +1032,35 @@ export class StatusPageService {
     return row;
   }
 
-  async resolvePublished(input: {
+  /**
+   * Resolve each block through its widget's `resolvePublic` and re-validate it
+   * against the widget's DTO schema. A resolver error degrades that block to
+   * `data: null`, never the page. Shared by the public page and the builder
+   * preview so both show exactly the same data.
+   */
+  private async resolveBlocks(input: {
+    layout: StatusPageLayout;
+    ctx: WidgetResolveContext;
     slug: string;
-    isAuthenticated: boolean;
-  }): Promise<PublishedStatusPage | null> {
-    const row = await this.loadPublishedRow(input);
-    if (!row || row.publishedLayout === null) return null;
-
-    const { ctx } = this.loadPublishedForResolve(row);
-
-    // Renderer remotes this page needs (third-party widgets only; built-ins are
-    // bundled). Deduped by widget type so the public bundle loads each once.
-    const remoteByType = new Map<string, string>();
-
+    onRemote?: (widgetTypeId: string, packageName: string) => void;
+  }): Promise<ResolvedBlock[]> {
     const blocks: ResolvedBlock[] = [];
-    for (const block of row.publishedLayout) {
+    for (const block of input.layout) {
       const widget = this.deps.registry.get(block.type);
       if (!widget) continue;
       if (widget.rendererRemote) {
-        remoteByType.set(block.type, widget.rendererRemote);
+        input.onRemote?.(block.type, widget.rendererRemote);
       }
       let data: unknown = null;
       try {
         const raw = await widget.resolvePublic({
           config: block.config,
-          ctx,
+          ctx: input.ctx,
         });
         data = widget.dtoSchema.parse(raw);
       } catch (error) {
         this.deps.logger.warn("Status page widget failed to resolve", {
-          slug: row.slug,
+          slug: input.slug,
           blockType: block.type,
           error: extractErrorMessage(error),
         });
@@ -588,16 +1069,74 @@ export class StatusPageService {
       blocks.push({
         id: block.id,
         type: block.type,
+        dtoVersion: widget.dtoVersion,
         ...(block.label === undefined ? {} : { label: block.label }),
         data,
       });
     }
+    return blocks;
+  }
+
+  /**
+   * The saved draft resolved with real data for the builder preview (UX critic
+   * M8: the preview showed "(live on published page)" boxes). Uses the same
+   * resolver and environment scope as the published page; null when the page
+   * does not exist. Access is the page read rule (checked by the contract).
+   */
+  async resolveDraftPreview(input: {
+    id: string;
+    request?: ResolveRequestInfo;
+  }): Promise<StatusPagePreview | null> {
+    const [row] = await this.deps.db
+      .select()
+      .from(statusPages)
+      .where(eq(statusPages.id, input.id))
+      .limit(1);
+    if (!row) return null;
+    const { ctx } = this.loadPublishedForResolve(
+      row,
+      input.request,
+      row.draftLayout,
+    );
+    const blocks = await this.resolveBlocks({
+      layout: row.draftLayout,
+      ctx,
+      slug: row.slug,
+    });
+    return { blocks, generatedAt: new Date().toISOString() };
+  }
+
+  async resolvePublished(input: {
+    slug: string;
+    isAuthenticated: boolean;
+    request?: ResolveRequestInfo;
+  }): Promise<PublishedStatusPage | null> {
+    const row = await this.loadPublishedRow(input);
+    if (!row || row.publishedLayout === null) return null;
+
+    const { ctx } = this.loadPublishedForResolve(
+      row,
+      input.request,
+      row.publishedLayout,
+    );
+
+    // Renderer remotes this page needs (third-party widgets only; built-ins are
+    // bundled). Deduped by widget type so the public bundle loads each once.
+    const remoteByType = new Map<string, string>();
+
+    const blocks = await this.resolveBlocks({
+      layout: row.publishedLayout,
+      ctx,
+      slug: row.slug,
+      onRemote: (type, packageName) => remoteByType.set(type, packageName),
+    });
 
     // The systems the subscribe form can offer a per-system scope for, resolved
     // from the SAME live scope source the fan-out uses (so the picker can never
     // offer a system the page does not surface). Only needed when the page
     // accepts subscriptions; skip the extra catalog reads otherwise.
-    const subscribableSystems = row.emailSubscriptionsEnabled
+    const emailSubscriptions = acceptsEmailSubscribers(row);
+    const subscribableSystems = emailSubscriptions
       ? await resolveSubscribableSystems({
           layout: row.publishedLayout,
           registry: this.deps.registry,
@@ -612,7 +1151,8 @@ export class StatusPageService {
       title: row.title,
       theme: rowTheme(row),
       blocks,
-      // Worst-status-wins rollup over the blocks we just resolved. Derived from
+      // One rollup over the blocks we just resolved (partial while only some
+      // systems are down, else the worst). Derived from
       // their public DTOs only (no domain reach-in), so the banner reflects
       // exactly what the page already shows.
       overallStatus: deriveOverallStatus({ blocks }),
@@ -620,8 +1160,12 @@ export class StatusPageService {
         widgetTypeId,
         packageName,
       })),
-      emailSubscriptionsEnabled: row.emailSubscriptionsEnabled,
+      emailSubscriptionsEnabled: emailSubscriptions,
+      emailConfirmationRequired: row.emailVerificationRequired,
       subscribableSystems,
+      subscriptionCategories: this.pageSubscriptionCategories({
+        layout: row.publishedLayout,
+      }),
       generatedAt: new Date().toISOString(),
     };
   }
@@ -647,13 +1191,18 @@ export class StatusPageService {
     isAuthenticated: boolean;
     widgetTypeId: string;
     itemSchema: z.ZodType<T>;
+    request?: ResolveRequestInfo;
   }): Promise<T | null> {
     const row = await this.loadPublishedRow({
       slug: input.slug,
       isAuthenticated: input.isAuthenticated,
     });
     if (!row || row.publishedLayout === null) return null;
-    const { ctx } = this.loadPublishedForResolve(row);
+    const { ctx } = this.loadPublishedForResolve(
+      row,
+      input.request,
+      row.publishedLayout,
+    );
     for (const block of row.publishedLayout) {
       if (block.type !== input.widgetTypeId) continue;
       const widget = this.deps.registry.get(block.type);
@@ -687,6 +1236,7 @@ export class StatusPageService {
     slug: string;
     id: string;
     isAuthenticated: boolean;
+    request?: ResolveRequestInfo;
   }): Promise<IncidentDtoItem | null> {
     return this.resolvePublishedDetail({
       ...input,
@@ -700,6 +1250,7 @@ export class StatusPageService {
     slug: string;
     id: string;
     isAuthenticated: boolean;
+    request?: ResolveRequestInfo;
   }): Promise<MaintenanceDtoItem | null> {
     return this.resolvePublishedDetail({
       ...input,
@@ -729,7 +1280,8 @@ export class StatusPageService {
     slug: string;
     refs: Array<{ type: string; id: string }>;
     isAuthenticated: boolean;
-  }): Promise<Array<{ type: string; id: string }>> {
+    request?: ResolveRequestInfo;
+  }): Promise<Array<{ type: string; id: string; detailKind: string }>> {
     if (input.refs.length === 0) return [];
 
     const row = await this.loadPublishedRow({
@@ -738,7 +1290,11 @@ export class StatusPageService {
     });
     if (!row || row.publishedLayout === null) return [];
 
-    const { ctx } = this.loadPublishedForResolve(row);
+    const { ctx } = this.loadPublishedForResolve(
+      row,
+      input.request,
+      row.publishedLayout,
+    );
 
     // De-duplicate first: one page can reference the same item from several
     // updates, and each distinct ref should cost at most one resolve.
@@ -756,6 +1312,7 @@ export class StatusPageService {
           const widget = this.deps.registry.get(block.type);
           if (!widget?.resolveDetail) continue;
           if (widget.mentionType !== ref.type) continue;
+          if (widget.detailKind === undefined) continue;
 
           try {
             const item = await widget.resolveDetail({
@@ -763,7 +1320,9 @@ export class StatusPageService {
               config: block.config,
               ctx,
             });
-            if (item !== null) return ref;
+            if (item !== null) {
+              return { ...ref, detailKind: widget.detailKind };
+            }
           } catch (error) {
             // Same posture as `resolvePublishedDetail`: a failing widget makes
             // its references unlinkable, never accidentally linkable.

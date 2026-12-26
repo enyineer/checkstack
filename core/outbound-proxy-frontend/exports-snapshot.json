@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/outbound-proxy-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "outboundProxyPlugin": "const"
+    }
+  },
+  "patterns": []
+}

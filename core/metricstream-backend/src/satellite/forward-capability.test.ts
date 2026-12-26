@@ -151,16 +151,11 @@ describe("metricstream forward capability handler", () => {
     expect(seen).toEqual(["ckms_good-id"]);
   });
 
-  it("drops a malformed payload non-retryably without touching the sink", async () => {
-    const { sink, calls } = recordingSink();
+  it("declares the batch shape, so the platform refuses a malformed one", async () => {
+    const { sink } = recordingSink();
     const handler = build(sink, fakeAuth({ ckms_good: { streamId: "stream-1" } }));
 
-    const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-a",
-      payload: { nonsense: true },
-    });
-
-    expect(outcome).toEqual({ accepted: 0, rejected: 0, retryable: false });
-    expect(calls).toEqual([]);
+    const read = await handler.payload.safeParse({ version: 1, data: { nonsense: true } });
+    expect(read.ok).toBe(false);
   });
 });

@@ -1,43 +1,65 @@
+import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
+import { storageRoutes } from "@checkstack/storage-common";
+import { legacyApi } from "./legacy-api";
+import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import path from "node:path";
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { internalSecretsRef } from "@checkstack/secrets-backend";
+import {
+  runUpgradeStep, createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { AuthApi } from "@checkstack/auth-common";
+import { SatelliteApi } from "@checkstack/satellite-common";
+import { createScriptPackagesNotificationAccessResolver } from "./notification-access";
 import {
   createRegistryTokenStore,
   migrateRegistryTokenToPlatform,
-  type RegistryTokenStore,
 } from "./registry-token";
 import {
   pluginMetadata,
   scriptPackagesAccess,
-  scriptPackagesAccessRules,
+  scriptPackagesCapabilities,
   scriptSandboxAccess,
   scriptPackagesRoutes,
   scriptPackagesContract,
   SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
-  type AuditRunSummary,
-  type BlobGcSummary,
+  scriptPackagesSettingsPage,
 } from "@checkstack/script-packages-common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { resolveRoute } from "@checkstack/common";
 import type { SandboxPolicy } from "@checkstack/common";
-import { AuthApi } from "@checkstack/auth-common";
-import { NotificationApi } from "@checkstack/notification-common";
-import type { PluginMetadata } from "@checkstack/common";
+import {
+  alertTypeToRecord,
+  NotificationApi,
+  targetToRegistration,
+} from "@checkstack/notification-common";
+import type { InferClient } from "@checkstack/common";
+import { deferProblemKind, problemKindExtensionPoint } from "@checkstack/problems-backend-api";
+import {
+  scriptPackagesTarget,
+  scriptPackageVulnerabilityAlertType,
+  scriptPackageVulnerabilityProblem,
+} from "@checkstack/script-packages-common";
+import { buildVulnerabilityProblemDispatch, reportVulnerabilityProblems } from "./problems";
 import { extractErrorMessage } from "@checkstack/common";
-import { blobStoreExtensionPoint, type BlobStore } from "./blob-store";
-import { createBlobStoreRegistry } from "./blob-store-registry";
+import { auditJob } from "./jobs";
+import { storageServiceRef } from "@checkstack/storage-backend-api";
+import {
+  createArchiveStorage,
+  SCRIPT_PACKAGES_NAMESPACE,
+} from "./blob-storage";
+import {
+  createLegacyPostgresReader,
+  createLegacyS3Reader,
+  importLegacyBlobs,
+  importLegacyBlobsOnce,
+} from "./legacy-blob-import";
 import { resolveScriptPackagesDir, storePaths } from "./data-dir";
 import {
   createPackageStore,
   createRegistryConfigStore,
   createSizeCapStore,
-  createStorageConfigStore,
   createBlobIndexStore,
-  createBlobGcStateStore,
   createLockfileHistoryStore,
   createAuditStore,
 } from "./stores";
-import { createBlobGcTrigger } from "./blob-gc-runner";
 import { createAuditRunner } from "./audit-runner";
 import { createAuditScanner } from "./audit-scanner";
 import {
@@ -45,15 +67,20 @@ import {
   createInstallerLock,
 } from "./install-state-store";
 import { runInstallNow } from "./install-controller";
-import {
-  runStorageMigration,
-  resumeCrashedMigration,
-} from "./storage-migration";
 import { createCentralResolver } from "./resolver";
 import { resolveRegistryRequestConfig } from "./registry-request-config";
 import { createReconcileFsDeps } from "./reconcile-fs";
+import { packageSync } from "./package-sync";
 import { reconcileToHash } from "./reconciler";
-import { scriptPackagesChangedHook, sandboxPolicyChangedHook } from "./hooks";
+import { createScriptPackageRootService } from "./resolution-root";
+import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
+import { serializeCalls } from "./serialize";
+import { convergeOnStartup } from "./reconcile-self-heal";
+import {
+  DEFAULT_BLOB_GC_RETAIN_PREVIOUS,
+  scriptPackagesChangedHook,
+  sandboxPolicyChangedHook,
+} from "@checkstack/script-packages-common";
 import {
   createSandboxPolicyService,
   registerScriptPackagesSandboxProvider,
@@ -72,9 +99,10 @@ import {
 } from "@checkstack/sdk/editor-bundle";
 import * as schema from "./schema";
 
-// Module-scoped holders bridge register() -> init() -> afterPluginsReady().
-// They hold pod-local setup closures/handles, never queryable current state, so
-// they are scale-safe (mirrors healthcheck-backend's `storedEmitHook`).
+// Late-bound hook emitters. `emitHook` only exists from afterPluginsReady on,
+// while the installer / policy handler are wired earlier in init. Pod-local
+// closures, never queryable current state, so they are scale-safe (mirrors
+// healthcheck-backend's `storedEmitHook`).
 //
 // Set in `afterPluginsReady` (the only phase where `emitHook` exists) and
 // called by the installer (wired in `init`) after a successful install.
@@ -86,112 +114,137 @@ let storedEmitChanged: ((lockfileHash: string) => Promise<void>) | undefined;
 let storedEmitSandboxPolicyChanged:
   | ((policy: SandboxPolicy) => Promise<void>)
   | undefined;
-// Registry token store (internal secrets), set in `init`.
-let storedRegistryToken: RegistryTokenStore | undefined;
-// Blob-GC trigger built in `init` (wires stores + the installer lock). Reused
-// by the scheduled recurring job registered in `afterPluginsReady`.
-let storedTriggerBlobGc: (() => Promise<BlobGcSummary>) | undefined;
-// Vulnerability-audit trigger built in `init` (wires the scanner, stores,
-// installer lock, and notification path). Reused by the scheduled recurring job
-// registered in `afterPluginsReady`.
-let storedTriggerAudit: (() => Promise<AuditRunSummary>) | undefined;
+
+// Scripts wait for the packages from init until the sync below has ended.
+let finishStartupSync: (() => void) | undefined;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    const blobStores = createBlobStoreRegistry();
+    // ─── Problems: "Script package vulnerability" ───────────────────────────
+    // Every audit pass reports its findings; the problems platform owns the
+    // lifecycle and the de-dup, and calls `notify` from its outbox (managers
+    // hear about it without a follow). notification-backend depends on this
+    // plugin, so the follow target and alert type are registered over RPC.
+    let problemNotifications: InferClient<typeof NotificationApi> | undefined;
+    const vulnerabilityProblems = deferProblemKind({ kind: scriptPackageVulnerabilityProblem,
+        notify: async (context) => {
+          if (!problemNotifications) {
+            throw new Error("Notification client not ready yet; the outbox retries");
+          }
+          await problemNotifications.notifyFollowers(
+            buildVulnerabilityProblemDispatch({ context }),
+          );
+        },
+      });
 
-    env.registerAccessRules(scriptPackagesAccessRules);
-
-    env.registerExtensionPoint(blobStoreExtensionPoint, {
-      registerBlobStore: (store: BlobStore, _metadata: PluginMetadata) => {
-        blobStores.register(store);
-      },
-    });
+    env.registerCapabilities(Object.values(scriptPackagesCapabilities));
 
     env.registerInit({
+      clients: {
+        notification: NotificationApi,
+        auth: AuthApi,
+        satellite: SatelliteApi,
+      },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
         auth: coreServices.auth,
         advisoryLock: coreServices.advisoryLock,
-        queueManager: coreServices.queueManager,
-        config: coreServices.config,
-        internalSecrets: internalSecretsRef,
+        settings: coreServices.settings,
+        secrets: coreServices.secrets,
+        storage: storageServiceRef,
       },
       init: async ({
+        clients: { auth: authClient, satellite: satelliteClient },
         logger,
         database,
         rpc,
-        rpcClient,
         signalService,
         auth,
         advisoryLock,
-        config,
-        internalSecrets,
+        settings,
+        secrets,
+        storage,
       }) => {
+        finishStartupSync = packageSync.begin();
+        // Problem kinds are contributed from init (register() only declares).
+        vulnerabilityProblems.registerOn({ extensionPoint: env.getExtensionPoint(problemKindExtensionPoint), logger });
+        // The installed tree is one resource with no per-object grants: a
+        // person hears about it with the script-packages read rule (audit
+        // findings are read-level), a team channel while a current manager of
+        // the team holds it.
+        env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+          createScriptPackagesNotificationAccessResolver({ authClient }),
+        );
+        env.getExtensionPoint(upgradeNoticeExtensionPoint).register({
+          id: "s3-variables-unused",
+          since: "1.0.0",
+          kind: "changed",
+          label: "Script package archives moved out of your S3 bucket",
+          body:
+            "The archives were copied into Checkstack's own file storage, and the CHECKSTACK_SCRIPT_PACKAGES_S3_* variables are only read to do that. You can remove them. To keep files in S3, connect the bucket under Storage and move them there.",
+          link: { label: "Storage", href: resolveRoute(storageRoutes.routes.home) },
+          applies: async () => createLegacyS3Reader() !== undefined,
+        });
+        const { internal: internalSecrets } = secrets;
         logger.debug("📦 Initializing Script Packages Backend...");
 
         const storeRoot = resolveScriptPackagesDir();
         const packages = createPackageStore(database);
         const registry = createRegistryConfigStore(database);
-        const storage = createStorageConfigStore(database);
         const registryToken = createRegistryTokenStore({ internalSecrets });
-        storedRegistryToken = registryToken;
         const sizeCap = createSizeCapStore(database);
         const blobIndex = createBlobIndexStore(database);
         const lockfileHistory = createLockfileHistoryStore(database);
-        const blobGcState = createBlobGcStateStore(database);
         const installState = createInstallStateStore(database);
         const installerLock = createInstallerLock(advisoryLock);
 
-        // Whether an install OR storage migration is in flight — the guard
-        // both `triggerInstall` (migration check) and the blob GC use.
-        const isBusy = async () => {
-          const [cfg, state] = await Promise.all([
-            storage.get(),
-            installState.load(),
-          ]);
-          return (
-            cfg.migrationStatus === "migrating" || state.status === "installing"
-          );
-        };
-
-        // Blob GC trigger: shared by the admin `gcBlobs` RPC and the
-        // scheduled recurring job. Holds the installer lock for the pass.
-        const triggerBlobGc = createBlobGcTrigger({
-          installerLock,
-          blobStores,
-          loadCurrent: async () => {
-            const state = await installState.load();
-            return {
-              lockfileHash: state.lockfileHash,
-              manifest: state.manifest,
-            };
-          },
-          recentHistory: (limit) => lockfileHistory.recent(limit),
-          pruneHistory: (keep) => lockfileHistory.pruneOlderThan(keep),
-          listBlobs: () => blobIndex.listWithMeta(),
-          removeBlobRow: (integrity) => blobIndex.remove(integrity),
-          isBusy,
-          recordRun: (r) => blobGcState.recordRun(r),
-          logger,
+        env.registerService({
+          ref: scriptPackageRootRef,
+          impl: createScriptPackageRootService({
+            storeRoot,
+            hostLabel: "central backend",
+            configuredHash: async () => {
+              const state = await installState.load();
+              return state.lockfileHash;
+            },
+          }),
         });
-        storedTriggerBlobGc = triggerBlobGc;
+
+        // Package archives live in the Storage platform (namespace
+        // `script-packages`, small class). The platform's clean-up asks which
+        // archives are still referenced: those of the current install and the
+        // previous N (kept for rollback). When in doubt it retains.
+        const archives = createArchiveStorage({ storage, blobIndex });
+        storage.registerNamespace({
+          id: SCRIPT_PACKAGES_NAMESPACE,
+          sizeClass: "small",
+          label: "Script packages",
+          description: "Package archives that scripts import (one per package version).",
+          listReferenced: async () => {
+            const current = await installState.load();
+            const history = await lockfileHistory.recent(
+              DEFAULT_BLOB_GC_RETAIN_PREVIOUS + 1,
+            );
+            const manifests = [...history];
+            if (current.lockfileHash && current.manifest.length > 0) {
+              manifests.push(current.manifest);
+            }
+            return archives.referencedSha256({ manifests });
+          },
+        });
 
         // Vulnerability-audit trigger: shared by the admin `auditNow` RPC and
         // the scheduled recurring job. Holds the installer lock for the pass
-        // (mutually exclusive with installs / migrations / GC). Reuses the
+        // (mutually exclusive with installs). Reuses the
         // installer's registry/`.npmrc` resolution so audit + install never
         // drift, and records advisories to the plugin's own Postgres tables
         // (cluster-wide source of truth; the on-disk tree is pod-local).
         const auditStore = createAuditStore(database);
-        const authClient = rpcClient.forPlugin(AuthApi);
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
         const triggerAudit = createAuditRunner({
           installerLock,
           auditStore,
@@ -236,35 +289,16 @@ export default createBackendPlugin({
               ignoreScripts,
             });
           },
-          getUserIds: async () => {
-            const users = await authClient.getUsers();
-            return users.map((u) => u.id);
-          },
-          filterManagers: (userIds) =>
-            authClient.filterUsersByAccessRule({
-              userIds,
-              accessRule: scriptPackagesAccess.manage.id,
-            }),
-          notifyUser: async ({ userId, title, body, importance, action }) => {
-            // sendTransactional's importance vocabulary is info|warning|critical.
-            const notification: {
-              title: string;
-              body: string;
-              importance: "info" | "warning" | "critical";
-              action?: { label: string; url: string };
-            } = { title, body, importance };
-            if (action) notification.action = action;
-            await notificationClient.sendTransactional({ userId, notification });
-          },
+          reportFindings: (input) =>
+            reportVulnerabilityProblems({ handle: vulnerabilityProblems, ...input }),
           emitCompleted: async ({ lockfileHash, total }) => {
-            await signalService.broadcast(
-              SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
-              { lockfileHash, total },
-            );
+            await signalService.broadcast({
+              signal: SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
+              payload: { lockfileHash, total },
+            });
           },
           logger,
         });
-        storedTriggerAudit = triggerAudit;
 
         // Build the install orchestration. The resolver + active blob store
         // are resolved lazily at install time so config/registry changes
@@ -279,15 +313,6 @@ export default createBackendPlugin({
             logger,
           });
           const reg = await registry.get();
-          const storageConfig = await storage.get();
-          const activeBackend = storageConfig.activeBackend;
-          if (!blobStores.has(activeBackend)) {
-            return {
-              started: false,
-              reason: `Active blob store "${activeBackend}" is not registered.`,
-            };
-          }
-          const store = blobStores.get(activeBackend);
           const paths = storePaths(storeRoot);
           const resolver = createCentralResolver({
             scratchDir: path.join(paths.root, ".install-scratch"),
@@ -302,23 +327,18 @@ export default createBackendPlugin({
             installState,
             installerLock,
             resolver,
-            blobStore: {
-              id: store.id,
-              has: (i) => store.has(i),
-              put: (i) => store.put(i),
-            },
+            blobStore: archives.publisher,
             blobIndex,
             loadInstallInputs: async () => ({
               packages: await packages.list(),
               ignoreScripts: reg.ignoreScripts,
             }),
             sizeCap: () => sizeCap.get(),
-            isMigrationInFlight: async () => {
-              const cfg = await storage.get();
-              return cfg.migrationStatus === "migrating";
+            recordHistory: async ({ lockfileHash, manifest }) => {
+              await lockfileHistory.record({ lockfileHash, manifest });
+              // Keep only the window the clean-up retains (current + previous N).
+              await lockfileHistory.pruneOlderThan(DEFAULT_BLOB_GC_RETAIN_PREVIOUS + 1);
             },
-            recordHistory: ({ lockfileHash, manifest }) =>
-              lockfileHistory.record({ lockfileHash, manifest }),
             emitChanged: async ({ lockfileHash }) => {
               await storedEmitChanged?.(lockfileHash);
             },
@@ -326,61 +346,15 @@ export default createBackendPlugin({
           });
         };
 
-        // Kick a storage migration in the background. Mutually exclusive
-        // with installs via the installer advisory lock (an install refuses
-        // while a migration is in flight via `isMigrationInFlight`; this
-        // refuses while an install holds the lock). Returns immediately;
-        // progress is polled via `getStorageMigrationState`.
-        const triggerMigration = async ({ target }: { target: string }) => {
-          const current = await storage.get();
-          if (current.migrationStatus === "migrating") {
-            return {
-              started: false,
-              reason: "A storage migration is already in progress.",
-            };
-          }
-          if (current.activeBackend === target) {
-            return {
-              started: false,
-              reason: `"${target}" is already the active backend.`,
-            };
-          }
-          if (!blobStores.has(target)) {
-            return {
-              started: false,
-              reason: `Target blob store "${target}" is not registered.`,
-            };
-          }
-          const lock = await installerLock.tryInstallerLock();
-          if (!lock) {
-            return {
-              started: false,
-              reason: "An install is in progress; try again once it completes.",
-            };
-          }
-          // Run in the background; release the lock when done.
-          void runStorageMigration({
-            blobIndex,
-            storage,
-            getStore: (id) => blobStores.get(id),
-            activeBackend: current.activeBackend,
-            target,
-            logger,
-          }).finally(() => {
-            void lock.release();
-          });
-          return { started: true };
-        };
-
         // GLOBAL sandbox policy: the single owning row lives in THIS plugin's
-        // ConfigService (shared Postgres, NOT pod-local). script-packages is
+        // settings store (shared Postgres, NOT pod-local). script-packages is
         // the single source of truth — it registers the one process-wide policy
         // provider that every script runner on this pod resolves through, so
         // both script plugins read the identical value (no more last-writer-wins
         // across two plugin-scoped rows). The runners FAIL CLOSED if this read
         // throws, so a transient DB error never widens the sandbox.
         const sandboxPolicy = createSandboxPolicyService({
-          configService: config,
+          settings,
         });
         registerScriptPackagesSandboxProvider({ service: sandboxPolicy });
 
@@ -399,11 +373,9 @@ export default createBackendPlugin({
 
         const router = createScriptPackagesRouter({
           db: database,
-          blobStores,
+          archives,
           logger,
           triggerInstall,
-          triggerMigration,
-          triggerBlobGc,
           triggerAudit,
           registryToken,
           sandboxPolicy,
@@ -414,15 +386,20 @@ export default createBackendPlugin({
           onSandboxPolicyChanged: async (policy) => {
             await storedEmitSandboxPolicyChanged?.(policy);
           },
+          // One list call resolves every row's name (no per-row lookup).
+          listSatelliteNames: async () => {
+            const { satellites } = await satelliteClient.listSatellites();
+            return new Map(satellites.map((s) => [s.id, s.name]));
+          },
         });
-        rpc.registerRouter(router, scriptPackagesContract);
+        rpc.registerRouter({ router, contract: scriptPackagesContract, legacyApi });
 
         // Raw, HTTP-cacheable route for editor lazy ATA (package `.d.ts`
         // closures). Served outside oRPC so the response can carry
         // `Cache-Control` (oRPC procedures here can't set response headers).
         // Mounted at `/api/script-packages/types/:hash/:specifier`.
-        rpc.registerHttpHandler(
-          createTypeClosureHttpHandler({
+        rpc.registerHttpHandler({
+          handler: createTypeClosureHttpHandler({
             auth,
             getLockfileHash: async () => {
               const state = await installState.load();
@@ -431,7 +408,8 @@ export default createBackendPlugin({
             storeRoot,
             logger,
           }),
-          TYPE_ACQUISITION_PATH_PREFIX,
+          path: TYPE_ACQUISITION_PATH_PREFIX,
+        }
         );
 
         // Raw, HTTP-cacheable route serving the running release's generated
@@ -439,56 +417,73 @@ export default createBackendPlugin({
         // the running release version so a deployment upgrade refreshes the
         // editor's SDK types (never stale); mismatched version -> 409.
         // Mounted at `/api/script-packages/sdk-types/:releaseVersion`.
-        rpc.registerHttpHandler(
-          createSdkTypesHttpHandler({
+        rpc.registerHttpHandler({
+          handler: createSdkTypesHttpHandler({
             auth,
             getReleaseVersion: () => SDK_RELEASE_VERSION,
             getSdkBundle: () => SDK_EDITOR_BUNDLE_DTS,
             logger,
           }),
-          SDK_TYPES_PATH_PREFIX,
+          path: SDK_TYPES_PATH_PREFIX,
+        }
         );
 
-        // Register the "Script Packages" and "Script Sandbox" navigation
+        // Register the "Script packages" and "Script safety" navigation
         // commands in the command palette so both sidebar destinations are
         // reachable from Cmd+K.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
+          settings: { pages: [scriptPackagesSettingsPage] },
           commands: [
             {
               id: "settings",
-              title: "Script Packages",
-              subtitle: "Manage the package allowlist, registry, and storage",
-              iconName: "Package",
+              label: "Script packages",
+              subtitle: "Choose the npm packages scripts may import and install them",
+              icon: "Package",
               route: resolveRoute(scriptPackagesRoutes.routes.settings),
-              requiredAccessRules: [scriptPackagesAccess.manage],
+              gate: { anyRule: [scriptPackagesAccess.manage] },
             },
             {
               id: "sandbox",
-              title: "Script Sandbox",
-              subtitle: "Edit the global script-sandbox policy",
-              iconName: "ShieldCheck",
+              label: "Script safety",
+              subtitle: "What scripts may reach, see and use on the server",
+              icon: "ShieldCheck",
               route: resolveRoute(scriptPackagesRoutes.routes.sandbox),
-              requiredAccessRules: [scriptSandboxAccess.manage],
+              gate: { anyRule: [scriptSandboxAccess.manage] },
             },
           ],
         });
 
         logger.debug("✅ Script Packages Backend initialized.");
+        return { registryToken, archives, storage, triggerInstall, triggerAudit };
       },
 
       afterPluginsReady: async ({
+        clients: { notification },
         logger,
         database,
         onHook,
         emitHook,
         advisoryLock,
-        queueManager,
+        initResult,
       }) => {
+        const { registryToken, archives, triggerInstall, triggerAudit } =
+          initResult;
+        problemNotifications = notification;
+        try {
+          await notification.registerNotificationTarget(
+            targetToRegistration(scriptPackagesTarget),
+          );
+          await notification.registerAlertType(
+            alertTypeToRecord(scriptPackageVulnerabilityAlertType),
+          );
+        } catch (error) {
+          logger.warn(
+            `Script packages: registering the vulnerability alert type failed: ${extractErrorMessage(error)}`,
+          );
+        }
         const storeRoot = resolveScriptPackagesDir();
         const installState = createInstallStateStore(database);
         const installerLock = createInstallerLock(advisoryLock);
-        const storage = createStorageConfigStore(database);
         const blobIndex = createBlobIndexStore(database);
 
         // One-time, idempotent, parity-verified migration of a legacy
@@ -496,188 +491,153 @@ export default createBackendPlugin({
         // internal secrets. No-op once migrated (column holds the marker)
         // or when no token is set. Never drops the legacy value until the
         // platform copy reads back identically.
-        const registryToken = storedRegistryToken;
         if (registryToken) {
-          try {
-            const registry = createRegistryConfigStore(database);
-            const currentRef = await registry.authSecretRef();
-            const reg = await registry.get();
-            const outcome = await migrateRegistryTokenToPlatform({
-              currentRef,
-              tokenStore: registryToken,
-              rewrite: async (marker) => {
-                await registry.set({
-                  registryUrl: reg.registryUrl,
-                  scopedRegistries: reg.scopedRegistries,
-                  ignoreScripts: reg.ignoreScripts,
-                  authSecretRef: marker,
-                });
-              },
-            });
-            if (outcome === "migrated") {
-              logger.debug(
-                "🔐 Migrated script-package registry token onto the secrets platform.",
-              );
-            }
-          } catch (error) {
-            logger.error(
-              `Registry-token migration failed: ${extractErrorMessage(error)}`,
-            );
-          }
+          await runUpgradeStep({
+            name: "Moving the script package registry token into the secret store",
+            logger,
+            run: async () => {
+              const registry = createRegistryConfigStore(database);
+              const currentRef = await registry.authSecretRef();
+              const reg = await registry.get();
+              const outcome = await migrateRegistryTokenToPlatform({
+                currentRef,
+                tokenStore: registryToken,
+                rewrite: async (marker) => {
+                  await registry.set({
+                    registryUrl: reg.registryUrl,
+                    scopedRegistries: reg.scopedRegistries,
+                    ignoreScripts: reg.ignoreScripts,
+                    authSecretRef: marker,
+                  });
+                },
+              });
+              if (outcome === "migrated") {
+                logger.debug(
+                  "🔐 Migrated script-package registry token onto the secrets platform.",
+                );
+              }
+            },
+          });
         }
 
-        // Startup backstop: resume a storage migration that crashed
-        // mid-flight. A migration that died leaves `migrationStatus` stuck
-        // at "migrating" — which blocks `installNow` AND makes
-        // `triggerMigration` refuse to restart it — so nothing would ever
-        // unwedge it without operator intervention. `runStorageMigration`
-        // is idempotent + resumable (it re-derives its work set from the
-        // index, skipping blobs already on the target), so we relaunch it
-        // toward the recorded target under the installer-election lock so
-        // exactly one pod resumes (and an in-flight install on another pod
-        // is mutually excluded). Fire-and-forget; progress is polled.
-        try {
-          await resumeCrashedMigration({
-            loadState: async () => {
-              const cfg = await storage.get();
-              return {
-                migrationStatus: cfg.migrationStatus,
-                migrationTarget: cfg.migrationTarget,
-                activeBackend: cfg.activeBackend,
-              };
-            },
-            tryLock: () => installerLock.tryInstallerLock(),
-            runMigration: ({ target, activeBackend }) =>
-              runStorageMigration({
-                blobIndex,
-                storage,
-                getStore: (id) => blobStores.get(id),
-                activeBackend,
-                target,
-                logger,
-              }),
-            logger,
-          });
-        } catch (error) {
-          logger.error(
-            `Storage-migration resume check failed: ${extractErrorMessage(error)}`,
-          );
-        }
+        // One-time import of package archives stored before the Storage
+        // platform (Postgres or env-configured S3). Elected under the installer
+        // lock so one pod does it while the others wait; idempotent, never deletes the old data. It
+        // runs BEFORE the startup converge below so an imported archive is
+        // used instead of a needless reinstall.
+        await runUpgradeStep({
+          name: "Moving script package archives into Storage",
+          logger,
+          run: async ({ isRetry }) => {
+            await importLegacyBlobsOnce({
+              listLegacy: () => blobIndex.listLegacy(),
+              tryLock: () => installerLock.tryInstallerLock(),
+              importRows: ({ rows }) =>
+                importLegacyBlobs({
+                  rows,
+                  readers: {
+                    postgres: createLegacyPostgresReader({ db: database }),
+                    s3: createLegacyS3Reader(),
+                  },
+                  storage: initResult.storage,
+                  markImported: (args) => blobIndex.markImported(args),
+                  logger: {
+                    debug: (message) => logger.debug(message),
+                    warn: (message) => logger.warn(message),
+                  },
+                }),
+            });
+            // The start below has gone on without them: converge again.
+            if (!isRetry) return;
+            const { lockfileHash, manifest } = await installState.load();
+            if (lockfileHash) await reconcileLocal({ lockfileHash, manifest });
+          },
+        });
 
         // Let the installer (in init's triggerInstall) emit the hook.
         storedEmitChanged = async (lockfileHash: string) => {
-          await emitHook(scriptPackagesChangedHook, { lockfileHash });
+          await emitHook({
+            hook: scriptPackagesChangedHook,
+            payload: { lockfileHash },
+          });
         };
 
         // Let the `setSandboxPolicy` handler (in init's router) broadcast the
         // new global policy cluster-wide; each core pod's broadcast subscriber
         // (in satellite-backend) pushes it to its own connected satellites.
         storedEmitSandboxPolicyChanged = async (policy) => {
-          await emitHook(sandboxPolicyChangedHook, { policy });
+          await emitHook({
+            hook: sandboxPolicyChangedHook,
+            payload: { policy },
+          });
         };
 
         // Reconcile this instance to a desired hash using the shared blob
         // store (delta pull from whichever backend holds each blob).
-        const reconcileLocal = async (input: {
+        const reconcileLocal = serializeCalls(async (input: {
           lockfileHash: string;
           manifest: Awaited<ReturnType<typeof installState.load>>["manifest"];
         }) => {
           const deps = createReconcileFsDeps({
             storeRoot,
             logger,
-            fetchBlob: async ({ integrity }) => {
-              const cfg = await storage.get();
-              const active = cfg.activeBackend;
-              const res = await blobStores.readWithFallback({
-                integrity,
-                activeBackendId: active,
-              });
-              if (!res) {
-                throw new Error(
-                  `Blob ${integrity} not available in any backend.`,
-                );
-              }
-              return res.bytes;
-            },
+            fetchBlob: (input) => archives.fetchBlob(input),
           });
-          await reconcileToHash({
-            lockfileHash: input.lockfileHash,
-            manifest: input.manifest,
-            deps,
+          await packageSync.track({
+            work: reconcileToHash({
+              lockfileHash: input.lockfileHash,
+              manifest: input.manifest,
+              deps,
+            }),
           });
-        };
+        });
 
         // Broadcast subscription: EVERY core instance reconciles on change
         // (the deliberate inverse of installer-election). Best-effort
         // liveness; the startup backstop below guarantees convergence.
-        onHook(
-          scriptPackagesChangedHook,
-          async ({ lockfileHash }) => {
+        onHook({
+          hook: scriptPackagesChangedHook,
+          listener: async ({ lockfileHash }) => {
             const state = await installState.load();
             if (state.lockfileHash === lockfileHash) {
               await reconcileLocal({ lockfileHash, manifest: state.manifest });
             }
           },
-          { mode: "broadcast" },
-        );
+          options: { mode: "broadcast" },
+        });
 
         // Startup backstop: converge to the durable desired hash regardless
         // of whether this pod ever saw the broadcast. Idempotent (no-op when
         // already at the hash).
         try {
-          const state = await installState.load();
-          if (state.lockfileHash && state.status === "ready") {
-            await reconcileLocal({
-              lockfileHash: state.lockfileHash,
-              manifest: state.manifest,
-            });
-          }
+          const reconcileFromState = async () => {
+            const state = await installState.load();
+            if (state.lockfileHash && state.status === "ready") {
+              await reconcileLocal({
+                lockfileHash: state.lockfileHash,
+                manifest: state.manifest,
+              });
+            }
+          };
+          await convergeOnStartup({
+            loadStatus: async () => {
+              const state = await installState.load();
+              return {
+                status: state.status,
+                hasLockfile: Boolean(state.lockfileHash),
+              };
+            },
+            reconcile: reconcileFromState,
+            reinstall: async () =>
+              await triggerInstall(),
+            logger,
+          });
         } catch (error) {
           logger.error(
             `Startup script-package reconcile failed: ${extractErrorMessage(error)}`,
           );
-        }
-
-        // Scheduled recurring blob GC: prune unreferenced, past-grace blobs
-        // from the active/recorded backends so Postgres/S3 storage is
-        // reclaimed. The trigger (built in `init`) holds the installer
-        // advisory lock for the pass, so exactly one pod GCs at a time and it
-        // is mutually exclusive with installs / migrations. Runs daily; the
-        // grace window (default 24h) makes a once-a-day cadence safe.
-        const triggerBlobGc = storedTriggerBlobGc;
-        if (triggerBlobGc) {
-          try {
-            const gcQueue = queueManager.getQueue<Record<string, never>>(
-              "script-packages-blob-gc",
-            );
-            await gcQueue.consume(
-              async () => {
-                const summary = await triggerBlobGc();
-                if (summary.ran) {
-                  logger.debug(
-                    `Scheduled blob GC: ${summary.deleted} deleted (${summary.bytesReclaimed} bytes), ${summary.keptWithinGrace} kept within grace.`,
-                  );
-                } else {
-                  logger.debug(
-                    `Scheduled blob GC skipped: ${summary.reason ?? "unknown"}.`,
-                  );
-                }
-              },
-              { consumerGroup: "script-packages-blob-gc-worker", maxRetries: 0 },
-            );
-            await gcQueue.scheduleRecurring(
-              {},
-              {
-                jobId: "script-packages-blob-gc-daily",
-                intervalSeconds: 24 * 60 * 60,
-              },
-            );
-            logger.debug("🧹 Script-packages blob GC scheduled (daily).");
-          } catch (error) {
-            logger.error(
-              `Failed to schedule blob GC: ${extractErrorMessage(error)}`,
-            );
-          }
+        } finally {
+          finishStartupSync?.();
         }
 
         // Scheduled recurring vulnerability audit: run `bun audit` against the
@@ -685,42 +645,24 @@ export default createBackendPlugin({
         // and notify `script-packages.manage` holders about newly-appeared /
         // escalated advisories. The trigger (built in `init`) holds the
         // installer advisory lock for the pass, so exactly one pod audits at a
-        // time and it is mutually exclusive with installs / migrations / GC.
+        // time and it is mutually exclusive with installs.
         // Runs daily (an admin-configurable interval is a follow-up).
-        const triggerAudit = storedTriggerAudit;
         if (triggerAudit) {
-          try {
-            const auditQueue = queueManager.getQueue<Record<string, never>>(
-              "script-packages-audit",
-            );
-            await auditQueue.consume(
-              async () => {
-                const summary = await triggerAudit();
-                if (summary.ran) {
-                  logger.debug(
-                    `Scheduled audit: ${summary.total} advisor(ies), ${summary.notified} notified.`,
-                  );
-                } else {
-                  logger.debug(
-                    `Scheduled audit skipped: ${summary.reason ?? "unknown"}.`,
-                  );
-                }
-              },
-              { consumerGroup: "script-packages-audit-worker", maxRetries: 0 },
-            );
-            await auditQueue.scheduleRecurring(
-              {},
-              {
-                jobId: "script-packages-audit-daily",
-                intervalSeconds: 24 * 60 * 60,
-              },
-            );
-            logger.debug("🛡️ Script-packages vulnerability audit scheduled (daily).");
-          } catch (error) {
-            logger.error(
-              `Failed to schedule vulnerability audit: ${extractErrorMessage(error)}`,
-            );
-          }
+          env.registerJob({
+            ...auditJob,
+            run: async ({ logger: jobLogger }) => {
+              const summary = await triggerAudit();
+              if (summary.ran) {
+                jobLogger.debug(
+                  `Scheduled audit: ${summary.total} advisor(ies), ${summary.notified} notified.`,
+                );
+              } else {
+                jobLogger.debug(
+                  `Scheduled audit skipped: ${summary.reason ?? "unknown"}.`,
+                );
+              }
+            },
+          });
         }
 
         logger.debug("✅ Script Packages Backend afterPluginsReady complete.");
@@ -731,15 +673,6 @@ export default createBackendPlugin({
 
 // ─── Public surface ──────────────────────────────────────────────────────
 
-export {
-  blobStoreExtensionPoint,
-  type BlobStore,
-  type BlobStoreExtensionPoint,
-} from "./blob-store";
-export {
-  createBlobStoreRegistry,
-  type BlobStoreRegistry,
-} from "./blob-store-registry";
 export {
   resolveDataDir,
   resolveScriptPackagesDir,
@@ -780,7 +713,13 @@ export {
 } from "./install-service";
 export { evaluateSizeCap, type SizeCapVerdict } from "./size-cap";
 export { packDir, unpackInto } from "./cache-archive";
-export { blobSha256, verifyBlobSha256 } from "./blob-hash";
+export {
+  blobSha256,
+  verifyBlobSha256,
+  BlobIntegrityError,
+  BlobUnavailableError,
+} from "./blob-hash";
+export { packageSync } from "./package-sync";
 export { computeMissingBlobs } from "./reconcile-diff";
 export { atomicSymlinkSwap, readCurrentTarget } from "./atomic-symlink";
 export {
@@ -788,7 +727,6 @@ export {
   type ReconcileDeps,
   type ReconcileResult,
 } from "./reconciler";
-export { scriptPackagesChangedHook, sandboxPolicyChangedHook } from "./hooks";
 export {
   createSandboxPolicyService,
   registerScriptPackagesSandboxProvider,
@@ -816,33 +754,17 @@ export {
 } from "./sdk-types-route";
 export {
   resolveResolutionRoot,
-  resolveResolutionRootForHost,
   resolveResolutionRootFromStore,
-  type ResolutionRootStatus,
+  createScriptPackageRootService,
 } from "./resolution-root";
 export {
   runInstallNow,
   type InstallControllerDeps,
   type InstallOutcome,
 } from "./install-controller";
-export {
-  runStorageMigration,
-  resumeCrashedMigration,
-  type StorageMigrationDeps,
-  type StorageMigrationResult,
-  type ResumeCrashedMigrationDeps,
-  type ResumeCrashedMigrationResult,
-  type MigrationStateSnapshot,
-} from "./storage-migration";
-export { runBlobGc, type BlobGcDeps, type GcBlob } from "./blob-gc";
-export {
-  createBlobGcTrigger,
-  type BlobGcRunnerDeps,
-} from "./blob-gc-runner";
 export { sweepTreeGc, type TreeGcResult } from "./tree-gc";
 export {
   createLockfileHistoryStore,
-  createBlobGcStateStore,
   createAuditStore,
   type AuditStore,
 } from "./stores";
@@ -853,11 +775,10 @@ export {
   type ParseAuditResult,
 } from "./audit-parse";
 export {
-  computeAuditDelta,
   advisoryKey,
-  type AuditDeltaInput,
-  type AuditDeltaResult,
-} from "./audit-delta";
+  reportVulnerabilityProblems,
+  type VulnerabilityReportSummary,
+} from "./problems";
 export {
   createAuditScanner,
   type AuditScanner,

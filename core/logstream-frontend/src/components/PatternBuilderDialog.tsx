@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
+  QueryErrorState,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -11,17 +12,21 @@ import {
   Textarea,
   Label,
   FormError,
-  cn,
-  useToast,
+  Chip,
+  Panel,
+  Spinner,
+  ResultViewer,
+  DialogCancel,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText, doneText } from "@checkstack/common";
 import { LogstreamApi } from "@checkstack/logstream-common";
-import { Sparkles, Wand2 } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useDebouncedValue } from "@checkstack/ui";
 import {
   WILDCARD,
   canSavePattern,
   chipsToTemplate,
+  patternPreviewEnvelope,
   templateToChips,
   toggleChip,
   type PatternChip,
@@ -49,7 +54,7 @@ export interface PatternBuilderDialogProps {
    * Convert a raw pasted log line into a masked template, server-side (the
    * `maskLine` proc). Masking MUST run on the backend so the builder can never
    * drift from the ingest matcher, so when this is omitted the paste box is
-   * hidden and the operator authors a raw template in advanced mode instead.
+   * hidden and the pattern is typed by hand instead.
    */
   maskLine?: (body: string) => Promise<string>;
   /** Called with the new pattern id so the Patterns tab can highlight it. */
@@ -73,7 +78,6 @@ export function PatternBuilderDialog({
   onCreated,
 }: PatternBuilderDialogProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
 
   // Chips are the canonical state: they carry each token's original literal even
   // while it is toggled to a wildcard, so toggling back restores it (a template
@@ -85,6 +89,8 @@ export function PatternBuilderDialog({
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
+  // Why Create did nothing (no pattern yet, or only wildcards), shown inline.
+  const [blockedReason, setBlockedReason] = useState<string | null>(null);
 
   // Seed (and re-seed) the builder whenever it opens or its seed template
   // changes. Chips carry the masked tokens; advanced mode is the fallback when
@@ -103,6 +109,7 @@ export function PatternBuilderDialog({
     setPasteError(null);
     setPasting(false);
     setConflictError(null);
+    setBlockedReason(null);
   }, [open, initialTemplate, canMask]);
 
   const template = advanced ? rawTemplate : chipsToTemplate(chips);
@@ -112,20 +119,23 @@ export function PatternBuilderDialog({
 
   const createMutation = client.createPattern.useGatedMutation({
     gateInput: { streamId },
+    toast: { ok: doneText({ thing: "Pattern", done: "created" }) },
     onSuccess: (pattern) => {
-      toast.success("Pattern created");
       onCreated?.(pattern.id);
       onOpenChange(false);
     },
     onError: (error) => {
-      // A duplicate template is a friendly 409 - surface the server's message
-      // inline rather than as a toast, right under the Save button.
-      setConflictError(extractErrorMessage(error));
+      // A failure (a duplicate template is a friendly 409) shows the server's
+      // message inline rather than as a toast, right above the buttons.
+      setConflictError(
+        userFacingErrorText({ error, fallback: "Could not create the pattern." }),
+      );
     },
   });
 
   const handleToggleChip = (index: number) => {
     setConflictError(null);
+    setBlockedReason(null);
     setChips((current) => toggleChip(current, index));
   };
 
@@ -143,7 +153,7 @@ export function PatternBuilderDialog({
       setChips(templateToChips(masked));
       setPasteInput("");
     } catch (error) {
-      setPasteError(extractErrorMessage(error));
+      setPasteError(userFacingErrorText({ error }));
     } finally {
       setPasting(false);
     }
@@ -158,58 +168,85 @@ export function PatternBuilderDialog({
     setAdvanced(false);
   };
 
+  const showPasteBox = !advanced && chips.length === 0 && Boolean(maskLine);
+
   const handleSave = () => {
-    if (!canSave) return;
+    if (createMutation.isPending) return;
+    if (!canSave) {
+      // Create stays enabled; pressing it says what is missing.
+      setBlockedReason(
+        template.trim() === ""
+          ? "Enter a pattern first."
+          : "Keep at least one fixed word: a pattern without one matches every line.",
+      );
+      return;
+    }
+    setBlockedReason(null);
     setConflictError(null);
     createMutation.mutate({ streamId, template: template.trim() });
   };
 
-  const showPasteBox = !advanced && chips.length === 0 && Boolean(maskLine);
+  /** Enter submits a single-line entry; Shift+Enter still adds a new line. */
+  const submitOnEnter =
+    (action: () => void) => (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        action();
+      }
+    };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg">
+      {/* Top-anchored: the chips, the live preview and inline errors change
+          the height while the dialog is open. */}
+      <DialogContent size="lg" anchor="top">
         <DialogHeader>
           <DialogTitle>New pattern</DialogTitle>
           <DialogDescription>
-            Click the parts of the line that vary between log lines - each one
-            becomes a wildcard that matches any value. Saving classifies new
-            lines from now on; existing lines are not reclassified.
+            {showPasteBox
+              ? "Start from a log line you want to find again."
+              : advanced
+                ? "Type the words that stay the same. New lines that match belong to this pattern."
+                : "Click the parts that change from line to line. New lines that match belong to this pattern."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           {advanced ? (
             <div className="space-y-1.5">
-              <Label htmlFor="pattern-raw-template">Template</Label>
+              <Label htmlFor="pattern-raw-template">Pattern</Label>
               <Textarea
                 id="pattern-raw-template"
                 value={rawTemplate}
                 onChange={(e) => {
                   setRawTemplate(e.target.value);
                   setConflictError(null);
+                  setBlockedReason(null);
                 }}
+                onKeyDown={submitOnEnter(handleSave)}
                 rows={3}
                 placeholder="user <*> logged in from <*>"
                 className="font-mono text-xs"
                 autoFocus
               />
               <p className="text-xs text-muted-foreground">
-                Type the fixed skeleton and use{" "}
+                Write{" "}
                 <code className="rounded bg-surface-inset px-1">{WILDCARD}</code>{" "}
-                for each part that varies.
+                for each part that changes.
               </p>
             </div>
           ) : showPasteBox ? (
             <div className="space-y-1.5">
-              <Label htmlFor="pattern-paste">Paste a sample log line</Label>
+              <Label htmlFor="pattern-paste">Log line</Label>
               <Textarea
                 id="pattern-paste"
                 value={pasteInput}
                 onChange={(e) => {
                   setPasteInput(e.target.value);
                   if (pasteError) setPasteError(null);
+                  setBlockedReason(null);
                 }}
+                onKeyDown={submitOnEnter(() => void handlePaste())}
                 rows={2}
                 maxLength={MAX_PASTE_CHARS}
                 placeholder="user 42 logged in from 10.0.0.1"
@@ -217,23 +254,12 @@ export function PatternBuilderDialog({
                 autoFocus
               />
               {pasteError && <FormError>{pasteError}</FormError>}
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => void handlePaste()}
-                  disabled={pasting || pasteInput.trim().length === 0}
-                >
-                  <Wand2 className="size-4" />
-                  {pasting ? "Reading line..." : "Turn into a pattern"}
-                </Button>
-              </div>
             </div>
           ) : chips.length > 0 ? (
             <ChipEditor chips={chips} onToggle={handleToggleChip} />
           ) : (
             <p className="rounded-md border bg-surface-inset p-3 text-sm text-muted-foreground">
-              Switch to advanced mode below to author a template by hand.
+              Choose "Type it by hand" below to write the pattern.
             </p>
           )}
 
@@ -245,7 +271,7 @@ export function PatternBuilderDialog({
             />
           )}
 
-          {conflictError && <FormError>{conflictError}</FormError>}
+          <FormError>{blockedReason ?? conflictError}</FormError>
         </div>
 
         <DialogFooter className="sm:justify-between">
@@ -255,24 +281,33 @@ export function PatternBuilderDialog({
             size="sm"
             onClick={advanced ? exitAdvanced : enterAdvanced}
           >
-            {advanced ? "Back to guided" : "Advanced: edit the raw template"}
+            {advanced ? "Back to clicking" : "Type it by hand"}
           </Button>
           <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
+            <DialogCancel
               onClick={() => onOpenChange(false)}
               disabled={createMutation.isPending}
             >
               Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={handleSave}
-              disabled={!canSave || createMutation.isPending}
-            >
-              {createMutation.isPending ? "Saving..." : "Save pattern"}
-            </Button>
+            </DialogCancel>
+            {/* One main button per step (DEF-60). */}
+            {showPasteBox ? (
+              <Button
+                type="button"
+                onClick={() => void handlePaste()}
+                disabled={pasting}
+              >
+                {pasting ? "Reading the line..." : "Next"}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={handleSave}
+                disabled={createMutation.isPending}
+              >
+                {createMutation.isPending ? "Creating..." : "Create pattern"}
+              </Button>
+            )}
           </div>
         </DialogFooter>
       </DialogContent>
@@ -290,49 +325,42 @@ function ChipEditor({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5 rounded-md border bg-surface-inset p-3">
+      <Panel surface="inset" className="flex flex-wrap gap-1.5">
         {chips.map((chip, index) => {
           const key = `${index}:${chip.text}`;
           if (chip.isVariable) {
             return (
-              <button
+              <Chip
                 key={key}
-                type="button"
+                selected
                 disabled={!chip.toggleable}
                 onClick={() => onToggle(index)}
                 title={
                   chip.toggleable
-                    ? "Wildcard - click to make this a fixed word"
-                    : "Detected as a value - always a wildcard"
+                    ? "Can be anything. Click to make it a fixed word."
+                    : "Found as a value, so it can always be anything."
                 }
-                className={cn(
-                  "inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/15 px-2 py-1 font-mono text-xs text-primary transition-colors",
-                  chip.toggleable
-                    ? "cursor-pointer hover:bg-primary/25"
-                    : "cursor-default",
-                )}
+                icon={<Sparkles aria-hidden />}
+                className="font-mono"
               >
-                <Sparkles className="size-3" aria-hidden />
                 {chip.toggleable ? chip.text : "any value"}
-              </button>
+              </Chip>
             );
           }
           return (
-            <button
+            <Chip
               key={key}
-              type="button"
               onClick={() => onToggle(index)}
-              title="Click to make this a wildcard"
-              className="inline-flex items-center rounded border bg-card px-2 py-1 font-mono text-xs text-foreground transition-colors hover:border-primary/40 hover:bg-surface-inset"
+              title="Click if this part changes from line to line"
+              className="font-mono"
             >
               {chip.text}
-            </button>
+            </Chip>
           );
         })}
-      </div>
+      </Panel>
       <p className="text-xs text-muted-foreground">
-        Highlighted parts are wildcards. Click any word to switch it between
-        fixed and wildcard.
+        Highlighted parts can be anything. Click a word to switch it.
       </p>
     </div>
   );
@@ -352,52 +380,53 @@ function LivePreview({
   const debounced = useDebouncedValue(template.trim(), PREVIEW_DEBOUNCE_MS);
   const active = enabled && debounced.length > 0;
 
-  const { data, isFetching, isError } = client.testPattern.useQuery(
+  const preview = client.testPattern.useGatedQuery(
     { streamId, template: debounced, sampleLimit: PREVIEW_SAMPLE_LIMIT },
-    { enabled: active, placeholderData: (prev) => prev },
+    { enabled: active, keepPrevious: true },
   );
+  const data = readyData(preview);
 
   if (!active) {
     return (
-      <div className="rounded-md border bg-surface-inset p-3 text-xs text-muted-foreground">
-        Mark at least one fixed word to preview matches.
-      </div>
+      <Panel surface="inset" className="text-xs text-muted-foreground">
+        Keep at least one fixed word to see which lines match.
+      </Panel>
     );
   }
 
   return (
-    <div className="space-y-2 rounded-md border bg-surface-inset p-3">
-      {isError ? (
+    <Panel surface="inset" className="space-y-2">
+      {/* A failed or denied preview says so; it never reads as "0 matches". */}
+      {preview.state === "error" ? (
+        <QueryErrorState
+          compact
+          className="text-xs"
+          error={preview.error}
+          resource="the matching lines"
+          hint="You can still create the pattern."
+          onRetry={() => void preview.refetch()}
+        />
+      ) : preview.state === "denied" ? (
         <p className="text-xs text-muted-foreground">
-          Preview is unavailable right now. You can still save the pattern.
+          You do not have access to the lines. You can still create the pattern.
         </p>
       ) : (
         <>
-          <p className="text-xs font-medium text-foreground">
-            {isFetching && !data
-              ? "Checking recent lines..."
-              : `Matches ${data?.matchCount ?? 0} of the last ${PREVIEW_SAMPLE_LIMIT} lines`}
-          </p>
-          {data && data.matchCount === 0 && (
-            <p className="text-xs text-warning">
-              Nothing recent matches yet. That is fine for a brand-new pattern -
-              it starts classifying lines as they arrive.
-            </p>
+          {preview.state === "loading" && (
+            <Spinner label="Checking recent lines..." />
           )}
-          {data && data.samples.length > 0 && (
-            <div className="space-y-1">
-              {data.samples.map((sample) => (
-                <pre
-                  key={sample.id}
-                  className="overflow-x-auto whitespace-pre-wrap break-words rounded bg-card p-2 font-mono text-[11px] leading-relaxed text-muted-foreground"
-                >
-                  {sample.body}
-                </pre>
-              ))}
-            </div>
+          {data && (
+            <ResultViewer
+              density="compact"
+              result={patternPreviewEnvelope({
+                matchCount: data.matchCount,
+                sampleLimit: PREVIEW_SAMPLE_LIMIT,
+                samples: data.samples,
+              })}
+            />
           )}
         </>
       )}
-    </div>
+    </Panel>
   );
 }

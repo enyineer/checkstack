@@ -1,0 +1,1184 @@
+{
+  "pluginId": "outbound-proxy",
+  "procedures": {
+    "describeTrustedCertificates": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "info": {
+              "additionalProperties": false,
+              "properties": {
+                "daysRemaining": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "fingerprint256": {
+                  "type": "string"
+                },
+                "isCa": {
+                  "type": "boolean"
+                },
+                "issuer": {
+                  "type": "string"
+                },
+                "notAfter": {
+                  "type": "string"
+                },
+                "notBefore": {
+                  "type": "string"
+                },
+                "selfSigned": {
+                  "type": "boolean"
+                },
+                "serialNumber": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "validity": {
+                  "enum": [
+                    "valid",
+                    "expiring-soon",
+                    "expired",
+                    "not-yet-valid"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "subject",
+                "issuer",
+                "fingerprint256",
+                "serialNumber",
+                "notBefore",
+                "notAfter",
+                "validity",
+                "daysRemaining",
+                "isCa",
+                "selfSigned"
+              ],
+              "type": "object"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "exportOfflineBundle": {
+      "input": null,
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "artifactCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "manifest": {
+            "type": "string"
+          },
+          "script": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "manifest",
+          "script",
+          "artifactCount"
+        ],
+        "type": "object"
+      }
+    },
+    "getOutboundProxySettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowDirectFallback": {
+            "type": "boolean"
+          },
+          "mirrorRules": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "credentialsScheme": {
+                  "enum": [
+                    "basic",
+                    "bearer"
+                  ],
+                  "type": "string"
+                },
+                "credentialsSecretName": {
+                  "maxLength": 200,
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "match": {
+                  "maxLength": 2048,
+                  "pattern": "^https?:\\/\\/[^\\s?#]+$",
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "replaceWith": {
+                  "maxLength": 2048,
+                  "pattern": "^https?:\\/\\/[^\\s?#]+$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "enabled",
+                "match",
+                "replaceWith",
+                "credentialsScheme"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "noProxy": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "trustedCertificates": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "pem": {
+                  "maxLength": 200000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "pem"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "trustedCertificates",
+          "mirrorRules",
+          "allowDirectFallback"
+        ],
+        "type": "object"
+      }
+    },
+    "inspectCertificates": {
+      "input": {
+        "properties": {
+          "pem": {
+            "maxLength": 400000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pem"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "certificates": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "info": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "daysRemaining": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "fingerprint256": {
+                          "type": "string"
+                        },
+                        "isCa": {
+                          "type": "boolean"
+                        },
+                        "issuer": {
+                          "type": "string"
+                        },
+                        "notAfter": {
+                          "type": "string"
+                        },
+                        "notBefore": {
+                          "type": "string"
+                        },
+                        "selfSigned": {
+                          "type": "boolean"
+                        },
+                        "serialNumber": {
+                          "type": "string"
+                        },
+                        "subject": {
+                          "type": "string"
+                        },
+                        "validity": {
+                          "enum": [
+                            "valid",
+                            "expiring-soon",
+                            "expired",
+                            "not-yet-valid"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "issuer",
+                        "fingerprint256",
+                        "serialNumber",
+                        "notBefore",
+                        "notAfter",
+                        "validity",
+                        "daysRemaining",
+                        "isCa",
+                        "selfSigned"
+                      ],
+                      "type": "object"
+                    },
+                    "pem": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "pem",
+                    "info"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ok": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ok",
+              "certificates"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "ok": {
+                "const": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ok",
+              "message"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "listOfflineArtifacts": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "archive": {
+              "additionalProperties": false,
+              "properties": {
+                "extractPath": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "format": {
+                  "enum": [
+                    "tar",
+                    "tar.gz",
+                    "zip"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "format"
+              ],
+              "type": "object"
+            },
+            "effectiveUrl": {
+              "type": "string"
+            },
+            "filename": {
+              "type": "string"
+            },
+            "group": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "id": {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9._-]+$",
+              "type": "string"
+            },
+            "license": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "ownerLabel": {
+              "type": "string"
+            },
+            "platform": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "signatureUrl": {
+              "maxLength": 2048,
+              "pattern": "^https?:\\/\\/\\S+$",
+              "type": "string"
+            },
+            "size": {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "title": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "url": {
+              "maxLength": 2048,
+              "pattern": "^https?:\\/\\/\\S+$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "url",
+            "sha256",
+            "size",
+            "license",
+            "title",
+            "owner",
+            "ownerLabel",
+            "filename",
+            "effectiveUrl"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "planDownload": {
+      "input": {
+        "properties": {
+          "url": {
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowDirectFallback": {
+            "type": "boolean"
+          },
+          "candidates": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "direct": {
+                  "type": "boolean"
+                },
+                "mirrorRuleId": {
+                  "type": "string"
+                },
+                "mirrorRuleName": {
+                  "type": "string"
+                },
+                "sendsCredentials": {
+                  "type": "boolean"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url",
+                "direct",
+                "sendsCredentials"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "original": {
+            "type": "string"
+          },
+          "proxy": {
+            "additionalProperties": false,
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "source": {
+                "enum": [
+                  "settings",
+                  "environment",
+                  "none"
+                ],
+                "type": "string"
+              },
+              "used": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "used",
+              "source"
+            ],
+            "type": "object"
+          },
+          "trustedCertificateCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "original",
+          "candidates",
+          "proxy",
+          "trustedCertificateCount",
+          "allowDirectFallback"
+        ],
+        "type": "object"
+      }
+    },
+    "testDownload": {
+      "input": {
+        "properties": {
+          "url": {
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "additionalProperties": false,
+            "properties": {
+              "allowDirectFallback": {
+                "type": "boolean"
+              },
+              "candidates": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "direct": {
+                      "type": "boolean"
+                    },
+                    "mirrorRuleId": {
+                      "type": "string"
+                    },
+                    "mirrorRuleName": {
+                      "type": "string"
+                    },
+                    "sendsCredentials": {
+                      "type": "boolean"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "direct",
+                    "sendsCredentials"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "original": {
+                "type": "string"
+              },
+              "proxy": {
+                "additionalProperties": false,
+                "properties": {
+                  "host": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "settings",
+                      "environment",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "used": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "used",
+                  "source"
+                ],
+                "type": "object"
+              },
+              "trustedCertificateCount": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "original",
+              "candidates",
+              "proxy",
+              "trustedCertificateCount",
+              "allowDirectFallback"
+            ],
+            "type": "object"
+          },
+          "probes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "direct": {
+                  "type": "boolean"
+                },
+                "durationMs": {
+                  "type": "number"
+                },
+                "hint": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "config",
+                    "dns",
+                    "connect",
+                    "timeout",
+                    "tls-untrusted",
+                    "tls-other",
+                    "proxy-auth",
+                    "proxy",
+                    "unauthorized",
+                    "forbidden",
+                    "not-found",
+                    "http",
+                    "size-mismatch",
+                    "checksum-mismatch",
+                    "aborted"
+                  ],
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "mirrorRuleId": {
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url",
+                "direct",
+                "ok",
+                "durationMs"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan",
+          "probes"
+        ],
+        "type": "object"
+      }
+    },
+    "testMirrorRule": {
+      "input": {
+        "properties": {
+          "ruleId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "sampleUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruleId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "additionalProperties": false,
+            "properties": {
+              "allowDirectFallback": {
+                "type": "boolean"
+              },
+              "candidates": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "direct": {
+                      "type": "boolean"
+                    },
+                    "mirrorRuleId": {
+                      "type": "string"
+                    },
+                    "mirrorRuleName": {
+                      "type": "string"
+                    },
+                    "sendsCredentials": {
+                      "type": "boolean"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "direct",
+                    "sendsCredentials"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "original": {
+                "type": "string"
+              },
+              "proxy": {
+                "additionalProperties": false,
+                "properties": {
+                  "host": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "settings",
+                      "environment",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "used": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "used",
+                  "source"
+                ],
+                "type": "object"
+              },
+              "trustedCertificateCount": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "original",
+              "candidates",
+              "proxy",
+              "trustedCertificateCount",
+              "allowDirectFallback"
+            ],
+            "type": "object"
+          },
+          "probes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "direct": {
+                  "type": "boolean"
+                },
+                "durationMs": {
+                  "type": "number"
+                },
+                "hint": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "config",
+                    "dns",
+                    "connect",
+                    "timeout",
+                    "tls-untrusted",
+                    "tls-other",
+                    "proxy-auth",
+                    "proxy",
+                    "unauthorized",
+                    "forbidden",
+                    "not-found",
+                    "http",
+                    "size-mismatch",
+                    "checksum-mismatch",
+                    "aborted"
+                  ],
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "mirrorRuleId": {
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url",
+                "direct",
+                "ok",
+                "durationMs"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan",
+          "probes"
+        ],
+        "type": "object"
+      }
+    },
+    "testTlsHost": {
+      "input": {
+        "properties": {
+          "host": {
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "chain": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "daysRemaining": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "fingerprint256": {
+                  "type": "string"
+                },
+                "isCa": {
+                  "type": "boolean"
+                },
+                "issuer": {
+                  "type": "string"
+                },
+                "notAfter": {
+                  "type": "string"
+                },
+                "notBefore": {
+                  "type": "string"
+                },
+                "selfSigned": {
+                  "type": "boolean"
+                },
+                "serialNumber": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "validity": {
+                  "enum": [
+                    "valid",
+                    "expiring-soon",
+                    "expired",
+                    "not-yet-valid"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "subject",
+                "issuer",
+                "fingerprint256",
+                "serialNumber",
+                "notBefore",
+                "notAfter",
+                "validity",
+                "daysRemaining",
+                "isCa",
+                "selfSigned"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "validates": {
+            "type": "boolean"
+          },
+          "viaProxy": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "host",
+          "port",
+          "validates",
+          "chain",
+          "viaProxy"
+        ],
+        "type": "object"
+      }
+    },
+    "updateOutboundProxySettings": {
+      "input": {
+        "properties": {
+          "allowDirectFallback": {
+            "type": "boolean"
+          },
+          "mirrorRules": {
+            "items": {
+              "properties": {
+                "credentialsScheme": {
+                  "enum": [
+                    "basic",
+                    "bearer"
+                  ],
+                  "type": "string"
+                },
+                "credentialsSecretName": {
+                  "maxLength": 200,
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "match": {
+                  "maxLength": 2048,
+                  "pattern": "^https?:\\/\\/[^\\s?#]+$",
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "replaceWith": {
+                  "maxLength": 2048,
+                  "pattern": "^https?:\\/\\/[^\\s?#]+$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "match",
+                "replaceWith"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "noProxy": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "proxyUrl": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "pattern": "^https?:\\/\\/\\S+$",
+                "type": "string"
+              },
+              {
+                "const": "",
+                "type": "string"
+              },
+              {
+                "const": "\u0000__checkstack_clear_secret__",
+                "type": "string"
+              }
+            ]
+          },
+          "trustedCertificates": {
+            "items": {
+              "properties": {
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "pem": {
+                  "maxLength": 200000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "pem"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowDirectFallback": {
+            "type": "boolean"
+          },
+          "mirrorRules": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "credentialsScheme": {
+                  "enum": [
+                    "basic",
+                    "bearer"
+                  ],
+                  "type": "string"
+                },
+                "credentialsSecretName": {
+                  "maxLength": 200,
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "match": {
+                  "maxLength": 2048,
+                  "pattern": "^https?:\\/\\/[^\\s?#]+$",
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "replaceWith": {
+                  "maxLength": 2048,
+                  "pattern": "^https?:\\/\\/[^\\s?#]+$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "enabled",
+                "match",
+                "replaceWith",
+                "credentialsScheme"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "noProxy": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "trustedCertificates": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "pem": {
+                  "maxLength": 200000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "pem"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "trustedCertificates",
+          "mirrorRules",
+          "allowDirectFallback"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

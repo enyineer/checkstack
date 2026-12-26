@@ -2,6 +2,7 @@ import type {
   PushEndpointDescriptor,
   TelemetrySignal,
 } from "@checkstack/telemetry-common";
+import { trimTrailingSlashes } from "@checkstack/common";
 
 /**
  * Setup-snippet builders for PUSH source instances. Pure string builders so the
@@ -59,7 +60,7 @@ const NATIVE_EXAMPLE_BODY: Record<TelemetrySignal, string> = {
 
 /** Strip trailing slashes so `${origin}${path}` never doubles a separator. */
 function trimOrigin(origin: string): string {
-  return origin.replace(/\/+$/, "");
+  return trimTrailingSlashes(origin);
 }
 
 /**
@@ -95,10 +96,10 @@ export function buildPushSnippets({
     ]);
     snippets.push({
       id: "otel-collector",
-      label: "OTel Collector",
+      label: "OpenTelemetry Collector",
       language: "yaml",
       description:
-        "Add an otlphttp exporter and wire it into your pipeline(s).",
+        "Add this to the settings file of your OpenTelemetry Collector.",
       code: [
         "exporters:",
         "  otlphttp/checkstack:",
@@ -118,9 +119,9 @@ export function buildPushSnippets({
     const body = NATIVE_EXAMPLE_BODY[emitted[0]];
     snippets.push({
       id: "curl",
-      label: "curl (native)",
+      label: "curl",
       language: "bash",
-      description: "Post directly to the native endpoint for a quick test.",
+      description: "Send one example from a terminal to try it out.",
       code: [
         `curl -X POST "${nativeUrl}" \\`,
         `  -H "Authorization: Bearer ${secret}" \\`,

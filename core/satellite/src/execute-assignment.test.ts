@@ -1,10 +1,10 @@
 import { describe, expect, test, mock } from "bun:test";
 import { z } from "zod";
-import { configString } from "@checkstack/backend-api";
+import { configString } from "@checkstack/common";
 import type {
   HealthCheckRegistry,
   CollectorRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import type { SatelliteAssignment } from "@checkstack/satellite-common";
 import { executeAssignment } from "./execute-assignment";
 
@@ -41,11 +41,11 @@ function makeRegistries(props?: {
       config: {
         schema: z.object({ url: configString({ "x-templatable": true }) }),
       },
-      createClient: mock(async (config: unknown) => {
+      createClient: mock(async ({ config }: { config: unknown }) => {
         connectedWith.value = config;
         return {
           client: { kind: "fake" },
-          close: () => {},
+          close: async () => {},
           ...(props?.timings ? { timings: props.timings } : {}),
         };
       }),
@@ -158,6 +158,6 @@ describe("executeAssignment (satellite)", () => {
     });
 
     expect(result.status).toBe("unhealthy");
-    expect(result.result?.message).toContain("not found");
+    expect(result.result?.message).toContain('does not know the check type "http"');
   });
 });

@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import type { SystemHealthStatus } from "@checkstack/healthcheck-common";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { InferClient, Logger } from "@checkstack/common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { healthCheckAggregates, healthCheckRuns } from "./schema";
 import * as schema from "./schema";

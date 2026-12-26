@@ -10,6 +10,7 @@ import {
   resolveResolutionRootFromStore,
   blobSha256,
   type BlobIndex,
+  type BlobPublisher,
 } from "@checkstack/script-packages-backend";
 import type { ManifestEntry } from "@checkstack/script-packages-common";
 import { createScriptRunAction, type ScriptRunConfig } from "./automations";
@@ -130,8 +131,8 @@ describe("run_script + npm packages (hermetic, real action path)", () => {
         }),
       );
 
-      expect(result.success).toBe(true);
-      if (result.success) {
+      expect(result.ok).toBe(true);
+      if (result.ok) {
         expect(result.artifact?.result).toEqual({ id: "007" });
       }
     },
@@ -162,12 +163,22 @@ describe.skipIf(!E2E_ENABLED)("run_script + npm packages (real action path)", ()
           scopedRegistries: [],
         },
       });
-      const index: BlobIndex = { record: async () => {} };
-      const blobStore = {
-        id: "memory",
-        has: async ({ integrity }: { integrity: string }) => blobs.has(integrity),
-        put: async ({ integrity, bytes }: { integrity: string; bytes: Uint8Array }) => {
-          blobs.set(integrity, bytes);
+      // The index maps integrity -> SHA-256; archives are keyed by SHA-256
+      // (the in-memory pair stands in for the Storage platform).
+      const published = new Map<string, string>();
+      const index: BlobIndex = {
+        record: async ({ integrity, sha256 }) => {
+          published.set(integrity, sha256);
+        },
+      };
+      const blobStore: BlobPublisher = {
+        find: async ({ integrity }) => {
+          const sha256 = published.get(integrity);
+          const bytes = sha256 ? blobs.get(sha256) : undefined;
+          return sha256 && bytes ? { sha256, sizeBytes: bytes.byteLength } : undefined;
+        },
+        put: async ({ sha256, bytes }) => {
+          blobs.set(sha256, bytes);
         },
       };
       const install = await performInstall({
@@ -186,7 +197,8 @@ describe.skipIf(!E2E_ENABLED)("run_script + npm packages (real action path)", ()
         deps: createReconcileFsDeps({
           storeRoot,
           fetchBlob: async ({ integrity }) => {
-            const bytes = blobs.get(integrity);
+            const sha256 = published.get(integrity);
+            const bytes = sha256 ? blobs.get(sha256) : undefined;
             if (!bytes) throw new Error(`missing blob ${integrity}`);
             return bytes;
           },
@@ -205,8 +217,8 @@ describe.skipIf(!E2E_ENABLED)("run_script + npm packages (real action path)", ()
         }),
       );
 
-      expect(result.success).toBe(true);
-      if (result.success) {
+      expect(result.ok).toBe(true);
+      if (result.ok) {
         expect(result.artifact?.result).toEqual({ id: "007" });
       }
     },
@@ -226,8 +238,8 @@ describe("run_script degradation (no network)", () => {
     const result = await action.execute(
       execCtx({ script: `export default { id: "x" };`, timeout: 5_000 }),
     );
-    expect(result.success).toBe(false);
-    if (!result.success) {
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
       expect(result.error).toContain("not ready");
     }
   });
@@ -239,8 +251,8 @@ describe("run_script degradation (no network)", () => {
     const result = await action.execute(
       execCtx({ script: `export default { id: "plain" };`, timeout: 10_000 }),
     );
-    expect(result.success).toBe(true);
-    if (result.success) {
+    expect(result.ok).toBe(true);
+    if (result.ok) {
       expect(result.artifact?.result).toEqual({ id: "plain" });
     }
   });

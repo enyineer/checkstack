@@ -1,38 +1,71 @@
 import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "../utils";
+import { cva } from "class-variance-authority";
+import { cn, focusRing } from "../utils";
 
+/**
+ * Porcelain badge: a 4px-radius 12px label. `default`/`secondary` are an inset
+ * fill with ink text, `outline` a hairline box and `destructive` a hairline
+ * box with the down text color. For anything that is a status use
+ * `StatusBadge` (glyph + word), which never reads by color alone.
+ * It is a `span`, so it fits into a sentence and a `<p>`.
+ */
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  ["inline-flex items-center rounded border font-medium transition-colors", focusRing],
   {
     variants: {
+      size: {
+        md: "px-1.5 py-0.5 text-xs",
+        sm: "px-1 py-0 text-xs leading-4",
+      },
+      mono: { true: "font-mono", false: "" },
+      truncate: { true: "max-w-full min-w-0 [&>*]:truncate", false: "" },
       variant: {
-        default:
-          "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive:
-          "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-foreground",
-        success:
-          "border-transparent bg-success/10 text-success hover:bg-success/20",
-        warning:
-          "border-transparent bg-warning/10 text-warning hover:bg-warning/20",
-        info: "border-transparent bg-info/10 text-info hover:bg-info/20",
+        default: "border-transparent bg-inset text-foreground",
+        secondary: "border-transparent bg-inset text-foreground",
+        destructive: "border-border bg-card text-status-down-text",
+        outline: "border-border bg-card text-foreground",
       },
     },
     defaultVariants: {
       variant: "default",
+      size: "md",
+      mono: false,
+      truncate: false,
     },
   }
 );
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof badgeVariants> {}
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  variant?: "default" | "secondary" | "destructive" | "outline";
+  children?: React.ReactNode;
+  /** `md` (default); `sm` has the same 12px text in a tighter box, for tables and tight rows. */
+  size?: "md" | "sm";
+  /** Set the label in the mono face (ids, versions, hosts, methods). */
+  mono?: boolean;
+  /**
+   * Shrink and ellipsize a long label (the full text becomes the tooltip when
+   * `children` is a string and no `title` is given).
+   */
+  truncate?: boolean;
+}
 
-export function Badge({ className, variant, ...props }: BadgeProps) {
+export function Badge({
+  className,
+  variant,
+  size,
+  mono,
+  truncate,
+  title,
+  children,
+  ...props
+}: BadgeProps) {
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    <span
+      className={cn(badgeVariants({ variant, size, mono, truncate }), className)}
+      title={title ?? (truncate && typeof children === "string" ? children : undefined)}
+      {...props}
+    >
+      {truncate ? <span>{children}</span> : children}
+    </span>
   );
 }

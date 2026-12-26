@@ -1,16 +1,29 @@
 import React from "react";
-import { Badge, Button, LoadingSpinner } from "@checkstack/ui";
+import {
+  Badge,
+  Button,
+  formatRelativeTime,
+  LoadingSpinner,
+  QueryBoundary,
+  Subheading,
+} from "@checkstack/ui";
+import type { GatedRead } from "@checkstack/frontend-api";
 import { Monitor, Plug } from "lucide-react";
 import type { AccountSession } from "@checkstack/auth-common";
 import {
+  describeScopes,
   describeSessionExpiry,
-  formatRelativeTime,
   groupAccountSessions,
+  SESSION_PREVIEW_LIMIT,
+  visibleSessions,
 } from "./sessions.logic";
 
 export interface SessionListProps {
-  sessions: AccountSession[] | undefined;
-  isLoading: boolean;
+  /**
+   * The sessions read. A failed read shows the error, never "not signed in to
+   * any browser"; a denied one renders nothing.
+   */
+  read: GatedRead<{ sessions: AccountSession[] }>;
   /** Ask to revoke one sign-in (the caller shows the confirmation). */
   onRevoke: (session: AccountSession) => void;
   /** The sign-in whose revocation is in flight, if any. */
@@ -27,7 +40,7 @@ const SessionRow: React.FC<{
   const Icon = session.kind === "browser" ? Monitor : Plug;
   const details = [
     session.ipAddress,
-    `Active ${formatRelativeTime({ date: session.lastActiveAt })}`,
+    `Active ${formatRelativeTime(session.lastActiveAt)}`,
     describeSessionExpiry({ session }),
   ].filter(Boolean);
 
@@ -35,7 +48,7 @@ const SessionRow: React.FC<{
     <li className="flex items-start justify-between gap-3 p-3">
       <div className="flex min-w-0 items-start gap-3">
         <span
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-muted-foreground"
+          className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-inset text-muted-foreground"
           aria-hidden
         >
           <Icon className="h-4 w-4" />
@@ -45,27 +58,29 @@ const SessionRow: React.FC<{
             <span className="truncate text-sm font-medium">
               {session.label}
             </span>
-            {session.current && <Badge variant="success">This browser</Badge>}
+            {session.current && <Badge variant="secondary">This browser</Badge>}
             {session.offlineAccess && (
-              <Badge variant="info">Offline access</Badge>
+              <Badge variant="outline">Stays connected</Badge>
             )}
           </div>
           <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>
           {session.kind === "oauth-client" && session.scopes.length > 0 && (
             <p className="break-words text-xs text-muted-foreground">
-              Scopes: {session.scopes.join(", ")}
+              {describeScopes({ scopes: session.scopes })}
             </p>
           )}
         </div>
       </div>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={() => onRevoke(session)}
         disabled={revoking}
-        aria-label={`Revoke ${session.label}`}
+        aria-label={session.kind === "oauth-client" ? `Disconnect ${session.label}` : `Sign out ${session.label}`}
       >
-        {revoking ? "Revoking..." : session.current ? "Sign out" : "Revoke"}
+        {session.kind === "oauth-client"
+          ? revoking ? "Disconnecting..." : "Disconnect"
+          : revoking ? "Signing out..." : "Sign out"}
       </Button>
     </li>
   );
@@ -77,46 +92,77 @@ const SessionGroup: React.FC<{
   sessions: AccountSession[];
   onRevoke: (session: AccountSession) => void;
   revokingId?: string;
-}> = ({ title, empty, sessions, onRevoke, revokingId }) => (
-  <section className="space-y-2">
-    <h3 className="text-sm font-semibold">{title}</h3>
-    {sessions.length === 0 ? (
-      <p className="text-sm text-muted-foreground">{empty}</p>
-    ) : (
-      <ul className="divide-y divide-border/60 rounded-md border border-border/70 bg-card">
-        {sessions.map((session) => (
-          <SessionRow
-            key={`${session.kind}:${session.id}`}
-            session={session}
-            onRevoke={onRevoke}
-            revoking={revokingId === session.id}
-          />
-        ))}
-      </ul>
-    )}
-  </section>
-);
+}> = ({ title, empty, sessions, onRevoke, revokingId }) => {
+  const [expanded, setExpanded] = React.useState(false);
+  const { shown, hiddenCount } = visibleSessions({ sessions, expanded });
+  return (
+    <section className="space-y-2">
+      <Subheading count={sessions.length}>{title}</Subheading>
+      {sessions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <>
+          <ul className="divide-y divide-border/60 rounded-md border border-border/70 bg-card">
+            {shown.map((session) => (
+              <SessionRow
+                key={`${session.kind}:${session.id}`}
+                session={session}
+                onRevoke={onRevoke}
+                revoking={revokingId === session.id}
+              />
+            ))}
+          </ul>
+          {(hiddenCount > 0 || expanded) && sessions.length > SESSION_PREVIEW_LIMIT && (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto px-0"
+              onClick={() => setExpanded((open) => !open)}
+            >
+              {expanded ? "Show fewer" : `Show all (${sessions.length})`}
+            </Button>
+          )}
+        </>
+      )}
+    </section>
+  );
+};
 
 /**
- * Browser sessions and connected OAuth / MCP apps of one account, each with a
- * Revoke action. Shared by the profile page and the admin user view.
+ * Browser sessions and connected apps of one account, each with a
+ * button that ends it. Shared by the profile page and the admin user view.
  */
 export const SessionList: React.FC<SessionListProps> = ({
-  sessions,
-  isLoading,
+  read,
   onRevoke,
   revokingId,
   subject = "self",
-}) => {
-  if (isLoading || !sessions) {
-    return (
+}) => (
+  <QueryBoundary
+    query={read}
+    resource="sessions"
+    loading={
       <div className="flex justify-center py-6">
         <LoadingSpinner />
       </div>
-    );
-  }
+    }
+  >
+    {({ sessions }) => (
+      <SessionGroups
+        sessions={sessions}
+        onRevoke={onRevoke}
+        revokingId={revokingId}
+        subject={subject}
+      />
+    )}
+  </QueryBoundary>
+);
+
+const SessionGroups: React.FC<
+  Omit<SessionListProps, "read"> & { sessions: AccountSession[] }
+> = ({ sessions, onRevoke, revokingId, subject = "self" }) => {
   const { browser, oauthClients } = groupAccountSessions({ sessions });
-  const who = subject === "self" ? "You are" : "This user is";
+  const who = subject === "self" ? "You are" : "This person is";
   return (
     <div className="space-y-6">
       <SessionGroup
@@ -128,7 +174,7 @@ export const SessionList: React.FC<SessionListProps> = ({
       />
       <SessionGroup
         title="Connected apps"
-        empty="No OAuth or MCP clients are connected."
+        empty="No apps are connected."
         sessions={oauthClients}
         onRevoke={onRevoke}
         revokingId={revokingId}

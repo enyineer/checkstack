@@ -1,6 +1,5 @@
 import React from "react";
-import { cn } from "@checkstack/ui";
-import { format } from "date-fns";
+import { cn, formatDateTime } from "@checkstack/ui";
 import { formatWindowDuration, windowLengthMs } from "../utils/duration";
 
 /**
@@ -28,7 +27,7 @@ export const MaintenanceScheduleHero: React.FC<{
         {duration}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        {format(new Date(startAt), "MMM d, HH:mm")}
+        {formatDateTime(startAt)}
       </p>
     </div>
   );

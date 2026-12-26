@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { BUILTIN_PLUGIN_IDS } from "../generated/builtin-plugin-ids";
 
 const RESERVED_NAMES = new Set(["checkstack", "core", "api", "common"]);
 
@@ -32,6 +33,11 @@ export function validatePluginName(name: string): {
     };
   }
 
+  // The name becomes identifiers in the generated code (`123Resource` is none)
+  if (/^\d/.test(name)) {
+    return { valid: false, error: "Plugin name must start with a letter" };
+  }
+
   // Cannot start or end with hyphen
   if (name.startsWith("-") || name.endsWith("-")) {
     return {
@@ -56,6 +62,25 @@ export function validatePluginName(name: string): {
     };
   }
 
+  return { valid: true };
+}
+
+/**
+ * Validate the plugin id of a NEW third-party plugin: a valid name that no
+ * built-in plugin uses.
+ */
+export function validateNewPluginId({ pluginId }: { pluginId: string }): {
+  valid: boolean;
+  error?: string;
+} {
+  const name = validatePluginName(pluginId);
+  if (!name.valid) return name;
+  if (BUILTIN_PLUGIN_IDS.includes(pluginId)) {
+    return {
+      valid: false,
+      error: `The id '${pluginId}' belongs to a built-in Checkstack plugin; yours would answer in its place. Choose another name`,
+    };
+  }
   return { valid: true };
 }
 

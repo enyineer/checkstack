@@ -1,7 +1,12 @@
-import { usePluginClient } from "@checkstack/frontend-api";
-import { useToast, toastError } from "@checkstack/ui";
-import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
-import { MetricstreamApi, type MetricStream } from "@checkstack/metricstream-common";
+import { useMemo } from "react";
+import {
+  usePluginClient,
+  useApi,
+  accessApiRef,
+  readyData,
+} from "@checkstack/frontend-api";
+import { StreamLinkedSystems } from "@checkstack/telemetry-frontend";
+import { metricstreamAccess, metricstreamResourceTypes, MetricstreamApi, type MetricStream } from "@checkstack/metricstream-common";
 import { useServiceNameSuggestions } from "../hooks/useServiceNameSuggestions";
 
 export interface LinkedSystemsSectionProps {
@@ -9,42 +14,52 @@ export interface LinkedSystemsSectionProps {
 }
 
 /**
- * Data wiring for the "Linked systems" settings section. The shared
- * {@link StreamSystemLinksSettingsCard} owns the draft + dirty + save-button
- * shell (identical across the three stream plugins); this component only wires
- * the metricstream RPCs: the links loader (seed-once, `gcTime: 0`), the gated
- * `setSystemLinks` mutation (its `allowed` verdict drives manageability), and
- * the observed `service.name` suggestions (sampled from metric label values).
+ * Data wiring for the "Linked systems" settings section: the metricstream links
+ * loader (seed-once, `gcTime: 0`), the gated `setSystemLinks` mutation and the
+ * observed `service.name` suggestions (sampled from metric label values). The
+ * shared card and read-state handling live in `StreamLinkedSystems`.
  */
 export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
+  const streamId = stream.id;
   const client = usePluginClient(MetricstreamApi);
-  const toast = useToast();
+  const accessApi = useApi(accessApiRef);
+  // The global stream manage rule may link any readable system; a team editor
+  // may only add systems they can manage (the stream inherits through each).
+  const { allowed: allowAnyReadable } = accessApi.useAccess(metricstreamAccess.manage);
 
   // `gcTime: 0` so a stale-while-revalidate entry cannot race the card's
   // one-shot seed (see query-invalidation.md).
-  const { data: links } = client.listSystemLinks.useQuery(
-    { streamId: stream.id },
+  const links = client.listSystemLinks.useGatedQuery(
+    { streamId },
     { gcTime: 0 },
   );
 
   const { serviceNames, loading: serviceNamesLoading } =
-    useServiceNameSuggestions(stream.id);
+    useServiceNameSuggestions(streamId);
 
   const saveMutation = client.setSystemLinks.useGatedMutation({
-    gateInput: { streamId: stream.id },
-    onSuccess: () => toast.success("Linked systems saved"),
-    onError: (error) => toastError(toast, "Failed to save linked systems", error),
+    toast: { fail: "Could not save the linked systems" },
+    gateInput: { streamId },
   });
 
+  const { mutateAsync: save, allowed: canManage } = saveMutation;
+  const onSave = useMemo(
+    () => (systemIds: string[]) => save({ streamId, systemIds }),
+    [save, streamId],
+  );
+
   return (
-    <StreamSystemLinksSettingsCard
-      streamKey={stream.id}
-      savedSystemIds={links?.systemIds}
-      onSave={(systemIds) => saveMutation.mutate({ streamId: stream.id, systemIds })}
-      saving={saveMutation.isPending}
-      canManage={saveMutation.allowed}
-      suggestions={{ serviceNames, loading: serviceNamesLoading }}
-      description="Link this stream to the catalog systems it reports metrics for. Linked systems surface this stream on their detail page and turn its scrape failures and cardinality overflows into dashboard signals. Suggestions from observed service names are never applied automatically - click a chip to link that system."
+    <StreamLinkedSystems
+      streamId={streamId}
+      accessResourceType={metricstreamResourceTypes.stream}
+      links={links}
+      savedSystemIds={readyData(links)?.systemIds}
+      onSave={onSave}
+      canManage={canManage}
+      allowAnyReadable={allowAnyReadable}
+      serviceNames={serviceNames}
+      serviceNamesLoading={serviceNamesLoading}
+      description="Choose the systems these metrics belong to. Their pages then show this stream, and its problems count as theirs."
     />
   );
 }

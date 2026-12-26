@@ -15,6 +15,12 @@ declare module "net-snmp" {
       oids: string[],
       callback: (error: Error | null, varbinds: Varbind[]) => void,
     ): void;
+    subtree(
+      oid: string,
+      maxRepetitions: number,
+      feedCallback: (varbinds: Varbind[]) => boolean | void,
+      doneCallback: (error: Error | null) => void,
+    ): void;
     close(): void;
     on(event: "error", listener: (error: Error) => void): void;
     removeListener(event: "error", listener: (error: Error) => void): void;

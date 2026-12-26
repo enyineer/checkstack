@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-import type { JsonSchema, JsonSchemaProperty } from "./types";
+import type { JsonSchema } from "./types";
+import { secretAtPath } from "./storedSecrets.logic";
 import { fieldLabel, isValueEmpty, isFieldHiddenByCondition } from "./utils";
+import { emptyFieldMessage, problemFromIssue } from "./fieldMessages.logic";
 
 /**
  * A map from a field path to a human-readable validation message. The path
@@ -17,11 +19,18 @@ export type FieldErrorMap = Record<string, string>;
  * backend attaches the original `ZodError.issues` array to the
  * `ORPCError.data` payload; oRPC serializes it to JSON and the client
  * deserializes it, so we re-parse it here rather than trusting its shape.
- * Only the fields we actually consume are required.
+ * Only the fields we actually consume are required; the rest say what kind of
+ * problem it is, so the form words it itself (`problemFromIssue`).
  */
 const serverZodIssueSchema = z.object({
   path: z.array(z.union([z.string(), z.number()])),
   message: z.string(),
+  code: z.string().optional(),
+  origin: z.string().optional(),
+  format: z.string().optional(),
+  expected: z.string().optional(),
+  minimum: z.number().optional(),
+  maximum: z.number().optional(),
 });
 
 /**
@@ -41,7 +50,7 @@ export type ServerValidationData = z.infer<typeof serverValidationDataSchema>;
  * Parse an unknown error payload (typically `error.data` from an oRPC
  * `ORPCError`) into the structured connection-config validation shape.
  * Returns `undefined` when the payload is not structured config-validation
- * data, signalling the caller to fall back to a toast/banner.
+ * data, signaling the caller to fall back to a toast/banner.
  */
 export function parseServerValidationData(
   data: unknown,
@@ -85,7 +94,7 @@ export function deriveServerFieldErrors({
     const fieldPath = issue.path.map(String).join(".");
 
     if (mapped[fieldPath] === undefined) {
-      mapped[fieldPath] = issue.message;
+      mapped[fieldPath] = problemFromIssue({ schema, path: fieldPath, issue }).message;
     }
   }
 
@@ -119,18 +128,43 @@ export function deriveClientFieldErrors({
 }: {
   schema: JsonSchema;
   value: Record<string, unknown>;
-  keepExistingSecretFields?: string[];
+  keepExistingSecretFields?: readonly string[];
 }): FieldErrorMap {
   const errors: FieldErrorMap = {};
-  const properties = schema.properties;
-  if (!properties) return errors;
+  collectEmptyFields({
+    schema,
+    value,
+    root: value,
+    keepExisting: new Set(keepExistingSecretFields),
+    prefix: "",
+    errors,
+  });
+  return errors;
+}
 
-  const keepExisting = new Set(keepExistingSecretFields);
-  const requiredKeys = schema.required ?? [];
-
-  for (const key of requiredKeys) {
-    const propSchema: JsonSchemaProperty | undefined = properties[key];
-    if (!propSchema) continue;
+/** Walk the required fields of an object, and of the required objects inside it. */
+function collectEmptyFields({
+  schema,
+  value,
+  root,
+  keepExisting,
+  prefix,
+  errors,
+}: {
+  schema: Pick<JsonSchema, "properties" | "required">;
+  value: Record<string, unknown>;
+  /** The whole form value: conditions name top-level fields. */
+  root: Record<string, unknown>;
+  keepExisting: ReadonlySet<string>;
+  prefix: string;
+  errors: FieldErrorMap;
+}): void {
+  const properties = schema.properties ?? {};
+  // In the order the form shows them.
+  const required = new Set(schema.required);
+  for (const [key, propSchema] of Object.entries(properties)) {
+    if (!required.has(key)) continue;
+    const path = `${prefix}${key}`;
 
     // Hidden fields are auto-populated; the user cannot act on them.
     if (propSchema["x-hidden"]) continue;
@@ -139,26 +173,43 @@ export function deriveClientFieldErrors({
     if (propSchema.default !== undefined) continue;
 
     const hiddenWhen = propSchema["x-hidden-when"];
-    if (hiddenWhen && isFieldHiddenByCondition(hiddenWhen, value)) continue;
+    if (hiddenWhen && isFieldHiddenByCondition(hiddenWhen, root)) continue;
+
+    // A fixed key is filled in by the form, never by the person.
+    if (propSchema.const !== undefined) continue;
+
+    // Name the empty field INSIDE a group, so the message stands at it.
+    if (propSchema.type === "object" && propSchema.properties && !propSchema["x-field-kind"]) {
+      const nested = value[key];
+      collectEmptyFields({
+        schema: propSchema,
+        value:
+          typeof nested === "object" && nested !== null && !Array.isArray(nested)
+            ? (nested as Record<string, unknown>)
+            : {},
+        root,
+        keepExisting,
+        prefix: `${path}.`,
+        errors,
+      });
+      continue;
+    }
 
     if (!isValueEmpty(value[key], propSchema)) continue;
 
     // A blank secret that already has a stored value is "keep existing",
     // not missing-required.
-    if (propSchema["x-secret"] === true && keepExisting.has(key)) continue;
+    if (propSchema["x-secret"] === true && keepExisting.has(path)) continue;
 
-    errors[key] = `${fieldLabel({ key, propSchema })} is required.`;
+    errors[path] = emptyFieldMessage({ label: fieldLabel({ key, propSchema }), propSchema });
   }
-
-  return errors;
 }
 
 /**
- * Strip blank `x-secret` fields that are flagged keep-existing from a config
- * object before submit, so an empty input does not overwrite (clear) the
- * stored secret. The update path treats an absent secret key as "leave the
- * stored value untouched"; sending `""` would clear it. CREATE mode passes an
- * empty `keepExistingSecretFields`, so nothing is stripped there.
+ * Leave blank stored secrets out of a config before submit. The update path
+ * treats an absent secret as "keep the stored value", at any depth. CREATE mode
+ * passes an empty `keepExistingSecretFields`, so nothing is stripped there. A
+ * list item or record entry stays (blank), because its place matters.
  */
 export function omitKeepExistingSecrets({
   schema,
@@ -167,25 +218,35 @@ export function omitKeepExistingSecrets({
 }: {
   schema: JsonSchema;
   value: Record<string, unknown>;
-  keepExistingSecretFields: string[];
+  keepExistingSecretFields: readonly string[];
 }): Record<string, unknown> {
-  const properties = schema.properties;
-  if (!properties || keepExistingSecretFields.length === 0) return value;
-
-  const keepExisting = new Set(keepExistingSecretFields);
-  const result: Record<string, unknown> = {};
-
-  for (const [key, fieldValue] of Object.entries(value)) {
-    const propSchema = properties[key];
-    const isBlankKeepExistingSecret =
-      propSchema?.["x-secret"] === true &&
-      keepExisting.has(key) &&
-      isValueEmpty(fieldValue, propSchema);
-    if (isBlankKeepExistingSecret) continue;
-    result[key] = fieldValue;
+  const omit = (node: unknown, segments: string[]): unknown => {
+    const [segment, ...rest] = segments;
+    if (segment === undefined) return node;
+    if (Array.isArray(node)) {
+      return rest.length === 0
+        ? node
+        : node.map((item, index) =>
+            String(index) === segment ? omit(item, rest) : item,
+          );
+    }
+    if (typeof node !== "object" || node === null) return node;
+    const record = node as Record<string, unknown>;
+    if (!(segment in record)) return node;
+    if (rest.length > 0) {
+      return { ...record, [segment]: omit(record[segment], rest) };
+    }
+    const current = record[segment];
+    if (current !== undefined && current !== null && current !== "") return node;
+    const { [segment]: _blank, ...others } = record;
+    return others;
+  };
+  let result: unknown = value;
+  for (const path of keepExistingSecretFields) {
+    if (secretAtPath({ schema, value, path }) !== "field") continue;
+    result = omit(result, path.split("."));
   }
-
-  return result;
+  return result as Record<string, unknown>;
 }
 
 /**

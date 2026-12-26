@@ -5,25 +5,25 @@
   ],
   "references": [
     {
-      "path": "../auth-common"
+      "path": "../ai-backend"
     },
     {
-      "path": "../backend"
+      "path": "../ai-backend-api"
+    },
+    {
+      "path": "../auth-common"
     },
     {
       "path": "../backend-api"
     },
     {
-      "path": "../cache-api"
-    },
-    {
       "path": "../cache-utils"
     },
     {
-      "path": "../common"
+      "path": "../command-backend-api"
     },
     {
-      "path": "../dev-server"
+      "path": "../common"
     },
     {
       "path": "../drizzle-helper"
@@ -32,10 +32,25 @@
       "path": "../ingest-utils"
     },
     {
+      "path": "../notification-backend-api"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-backend-api"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
       "path": "../queue-api"
     },
     {
-      "path": "../satellite-backend"
+      "path": "../satellite-backend-api"
     },
     {
       "path": "../satellite-common"
@@ -44,16 +59,25 @@
       "path": "../secrets-backend"
     },
     {
+      "path": "../secrets-backend-api"
+    },
+    {
       "path": "../secrets-common"
     },
     {
       "path": "../signal-common"
     },
     {
+      "path": "../telemetry-backend-api"
+    },
+    {
       "path": "../telemetry-common"
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend-api"
     }
   ]
 }

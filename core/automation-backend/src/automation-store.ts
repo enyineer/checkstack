@@ -5,8 +5,14 @@
  * Returns are typed against the public `Automation` shape from
  * `@checkstack/automation-common`, with parsed `definition`.
  */
-import { and, eq, ilike, isNotNull, or, sql } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { and, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
+import {
+  readScopeSql,
+  type OutboxExecutor,
+  type SafeDatabase,
+  type ScopedQueryRunner,
+} from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   type Automation,
@@ -21,17 +27,74 @@ import type { LoadedAutomation } from "./dispatch/types";
 
 type Schema = { automations: typeof automations };
 
+/**
+ * A row to create: the contract's create input (without the middleware-only
+ * `teamId`), widened for trusted writers that go through the write service
+ * (`automation-writes.ts`): GitOps may leave the service account unset and
+ * stamps its origin marker.
+ */
+export type AutomationCreateRecord = Omit<CreateAutomationInput, "teamId" | "runAs"> & {
+  runAs: string | null;
+  /** Origin marker of a declaratively-managed automation (e.g. "gitops"). */
+  managedBy?: string;
+};
+
+/**
+ * A partial row update. `undefined` leaves a field unchanged; `null` clears a
+ * nullable field (description, group, run-as, origin marker).
+ */
+export type AutomationUpdateRecord = Omit<UpdateAutomationInput, "runAs" | "description"> & {
+  runAs?: string | null;
+  description?: string | null;
+  managedBy?: string | null;
+};
+
+/**
+ * Runs INSIDE the write's transaction, after the write statement and as the
+ * last thing in it. The caller records its `core.resource.*` outbox event
+ * through `tx`, so the event commits or rolls back with the row. The store
+ * decorators (secrets, latch cleanup) pass it through to the base store, which
+ * owns the transaction.
+ */
+export type AutomationWrittenHook = (input: {
+  tx: OutboxExecutor;
+  automation: Automation;
+}) => Promise<void>;
+
+/** Like {@link AutomationWrittenHook} for a delete (no row remains). */
+export type AutomationRemovedHook = (input: { tx: OutboxExecutor }) => Promise<void>;
+
 export interface AutomationStore {
-  create(input: CreateAutomationInput): Promise<Automation>;
-  update(input: UpdateAutomationInput): Promise<Automation>;
-  delete(id: string): Promise<void>;
-  toggle(id: string, enabled: boolean): Promise<Automation>;
+  /**
+   * `options.id` lets a caller choose the row id up front (the action-config
+   * secret channel keys extracted secrets by it before the row exists).
+   * `options.onWritten` runs in the write's transaction (see
+   * {@link AutomationWrittenHook}).
+   */
+  create(
+    input: AutomationCreateRecord,
+    options?: { id?: string; onWritten?: AutomationWrittenHook },
+  ): Promise<Automation>;
+  update(
+    input: AutomationUpdateRecord,
+    options?: { onWritten?: AutomationWrittenHook },
+  ): Promise<Automation>;
+  delete(id: string, options?: { onRemoved?: AutomationRemovedHook }): Promise<void>;
+  toggle(
+    id: string,
+    enabled: boolean,
+    options?: { onWritten?: AutomationWrittenHook },
+  ): Promise<Automation>;
   getById(id: string): Promise<Automation | undefined>;
   list(filter?: {
     status?: AutomationStatus;
     group?: string;
     /** Case-insensitive substring match on name or description. */
     query?: string;
+    /** Restrict to these automation ids (an empty array matches nothing). */
+    ids?: readonly string[];
+    /** The caller's read scope, applied in the query (before limit/offset). */
+    scope?: ReadScope;
     limit?: number;
     offset?: number;
   }): Promise<{ items: Automation[]; total: number }>;
@@ -89,27 +152,48 @@ function mapToLoaded(
 export function createAutomationStore(
   db: SafeDatabase<Schema>,
 ): AutomationStore {
+  /**
+   * Run `write` on `db`, or - when a hook must record an outbox event with
+   * the write - on one transaction that also runs the hook last.
+   */
+  const withHook = async <T>({
+    hooked,
+    write,
+  }: {
+    hooked: boolean;
+    write: (runner: ScopedQueryRunner<Schema>) => Promise<T>;
+  }): Promise<T> => (hooked ? db.transaction((tx) => write(tx)) : write(db));
+
   return {
-    async create(input) {
+    async create(input, options) {
       const parsedDefinition = AutomationDefinitionSchema.parse(
         input.definition,
       );
-      const [row] = await db
-        .insert(automations)
-        .values({
-          name: input.name,
-          description: input.description ?? null,
-          group: input.group ?? null,
-          status: input.status,
-          definition: parsedDefinition as unknown as Record<string, unknown>,
-          runAsApplicationId: input.runAs,
-        })
-        .returning();
-      if (!row) throw new Error("create: insert returned no rows");
-      return mapToAutomation(row);
+      return withHook({
+        hooked: options?.onWritten !== undefined,
+        write: async (runner) => {
+          const [row] = await runner
+            .insert(automations)
+            .values({
+              ...(options?.id === undefined ? {} : { id: options.id }),
+              name: input.name,
+              description: input.description ?? null,
+              group: input.group ?? null,
+              status: input.status,
+              definition: parsedDefinition,
+              runAsApplicationId: input.runAs,
+              managedBy: input.managedBy ?? null,
+            })
+            .returning();
+          if (!row) throw new Error("create: insert returned no rows");
+          const automation = mapToAutomation(row);
+          await options?.onWritten?.({ tx: runner as OutboxExecutor, automation });
+          return automation;
+        },
+      });
     },
 
-    async update(input) {
+    async update(input, options) {
       const existing = await this.getById(input.id);
       if (!existing) throw new Error(`Automation ${input.id} not found`);
 
@@ -121,33 +205,54 @@ export function createAutomationStore(
       if (input.group !== undefined) set.group = input.group ?? null;
       if (input.status !== undefined) set.status = input.status;
       if (input.runAs !== undefined) set.runAsApplicationId = input.runAs;
+      if (input.managedBy !== undefined) set.managedBy = input.managedBy;
       if (input.definition !== undefined) {
         const parsed = AutomationDefinitionSchema.parse(input.definition);
-        set.definition = parsed as unknown as Record<string, unknown>;
+        set.definition = parsed;
       }
 
-      const [row] = await db
-        .update(automations)
-        .set(set)
-        .where(eq(automations.id, input.id))
-        .returning();
-      if (!row) throw new Error(`update: row ${input.id} not found after update`);
-      return mapToAutomation(row);
+      return withHook({
+        hooked: options?.onWritten !== undefined,
+        write: async (runner) => {
+          const [row] = await runner
+            .update(automations)
+            .set(set)
+            .where(eq(automations.id, input.id))
+            .returning();
+          if (!row) throw new Error(`update: row ${input.id} not found after update`);
+          const automation = mapToAutomation(row);
+          await options?.onWritten?.({ tx: runner as OutboxExecutor, automation });
+          return automation;
+        },
+      });
     },
 
-    async delete(id) {
-      await db.delete(automations).where(eq(automations.id, id));
+    async delete(id, options) {
+      await withHook({
+        hooked: options?.onRemoved !== undefined,
+        write: async (runner) => {
+          await runner.delete(automations).where(eq(automations.id, id));
+          await options?.onRemoved?.({ tx: runner as OutboxExecutor });
+        },
+      });
     },
 
-    async toggle(id, enabled) {
+    async toggle(id, enabled, options) {
       const status: AutomationStatus = enabled ? "enabled" : "disabled";
-      const [row] = await db
-        .update(automations)
-        .set({ status, updatedAt: new Date() })
-        .where(eq(automations.id, id))
-        .returning();
-      if (!row) throw new Error(`Automation ${id} not found`);
-      return mapToAutomation(row);
+      return withHook({
+        hooked: options?.onWritten !== undefined,
+        write: async (runner) => {
+          const [row] = await runner
+            .update(automations)
+            .set({ status, updatedAt: new Date() })
+            .where(eq(automations.id, id))
+            .returning();
+          if (!row) throw new Error(`Automation ${id} not found`);
+          const automation = mapToAutomation(row);
+          await options?.onWritten?.({ tx: runner as OutboxExecutor, automation });
+          return automation;
+        },
+      });
     },
 
     async getById(id) {
@@ -167,6 +272,20 @@ export function createAutomationStore(
       const conditions = [];
       if (filter.status) conditions.push(eq(automations.status, filter.status));
       if (filter.group) conditions.push(eq(automations.group, filter.group));
+      if (filter.ids) {
+        conditions.push(
+          filter.ids.length > 0
+            ? inArray(automations.id, [...filter.ids])
+            : sql`false`,
+        );
+      }
+      if (filter.scope) {
+        const scoped = readScopeSql({
+          scope: filter.scope,
+          column: automations.id,
+        });
+        if (scoped) conditions.push(scoped);
+      }
       if (filter.query) {
         // Escape LIKE wildcards so the user's text matches literally.
         const pattern = `%${filter.query.replaceAll(/[\\%_]/g, String.raw`\$&`)}%`;
@@ -257,7 +376,7 @@ export function createAutomationStore(
       for (const row of rows) {
         const parsed = AutomationDefinitionSchema.safeParse(row.definition);
         if (parsed.success) {
-          result.push(mapToLoaded({ ...row, definition: parsed.data as unknown as Record<string, unknown> }));
+          result.push(mapToLoaded({ ...row, definition: parsed.data }));
         }
       }
       return result;

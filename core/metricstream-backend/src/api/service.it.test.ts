@@ -4,8 +4,7 @@ import {
   withTestDb,
   isIntegrationEnabled,
   createMockLogger,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
+  type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
 import type { RpcClient } from "@checkstack/backend-api";
 import { DEFAULT_METRIC_STREAM_CONFIG } from "@checkstack/metricstream-common";
 import { eq } from "drizzle-orm";
@@ -161,7 +160,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
     });
 
     let grantCleanup: { objectType: string; objectId: string } | undefined;
-    const rpcClient = {
+    const rpcClient = stubRpcClient({
       forPlugin: () => ({
         deleteObjectRelations: async (arg: {
           objectType: string;
@@ -170,11 +169,11 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
           grantCleanup = arg;
         },
       }),
-    } as unknown as RpcClient;
+    });
 
     const service = buildService({ rpcClient });
 
-    await service.deleteStream({ id: STREAM });
+    await service.deleteStream({ id: STREAM }, { emitHook: async () => {} });
 
     // Every stream-scoped table is empty.
     for (const table of [
@@ -273,7 +272,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       name,
       type: "gauge",
       counterKind: null,
-      unit: null,
+      unit: "ms",
       help: null,
       seriesCount: 1,
       lastSeenAt: NOW,
@@ -305,7 +304,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
     await db.insert(schema.metricMinuteBuckets).values(mk(fineMinute, 22));
 
     const service = buildService({ now: () => NOW });
-    const { grain, points } = await service.getMetricBuckets({
+    const { grain, points, unit } = await service.getMetricBuckets({
       streamId: STREAM,
       metricName: name,
       from: new Date(NOW.getTime() - 24 * HOUR),
@@ -313,6 +312,8 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
     });
     // A 24h window auto-selects hour grain and merges both tiers.
     expect(grain).toBe("hour");
+    // The registered metric unit rides along so charts can format values.
+    expect(unit).toBe("ms");
     const byHour = new Map(points.map((p) => [p.bucketStart.getTime(), p.sum]));
     // The coarse hourly point AND the fine minute point (folded to its hour) both appear.
     expect(byHour.get(coarseHour.getTime())).toBe(11);
@@ -397,13 +398,136 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
     ]);
   });
 
+  it("listMetricNames finds the exact name behind more matches than the limit", async () => {
+    const now = new Date("2026-06-01T12:00:00.000Z");
+    await test.db.insert(schema.metricNames).values(
+      ["requests", ...Array.from({ length: 60 }, (_, i) => `a${i}.requests`)].map((name) => ({
+        streamId: STREAM,
+        name,
+        type: "gauge" as const,
+        lastSeenAt: now,
+      })),
+    );
+    const { names } = await buildService().listMetricNames({
+      streamId: STREAM,
+      query: "requests",
+      limit: 50,
+    });
+    expect(names).toHaveLength(50);
+    expect(names[0]?.name).toBe("requests");
+  });
+
+  /** 14 regions (the later ones larger), one series without the label. */
+  async function seedRegions({ now }: { now: Date }) {
+    const { db } = test;
+    const name = "requests";
+    const HOUR = 3_600_000;
+    const labelSets = [
+      ...Array.from({ length: 14 }, (_, i) => ({
+        region: `region-${String(i).padStart(2, "0")}`,
+      })),
+      {},
+    ];
+    for (const [i, labels] of labelSets.entries()) {
+      const seriesId = computeSeriesId({ streamId: STREAM, name, labels });
+      await db.insert(schema.metricSeries).values({
+        id: seriesId,
+        streamId: STREAM,
+        name,
+        labels,
+        counterKind: null,
+        firstSeenAt: new Date(now.getTime() - 24 * HOUR),
+        lastSeenAt: now,
+      });
+      const mk = (bucketStart: Date) => ({
+        seriesId,
+        bucketStart,
+        count: 1,
+        sum: i + 1,
+        min: i + 1,
+        max: i + 1,
+        last: i + 1,
+        lastTs: new Date(bucketStart.getTime() + 30_000),
+        deltaSum: i + 1,
+      });
+      await db
+        .insert(schema.metricHourlyBuckets)
+        .values(mk(floorToHour(new Date(now.getTime() - 20 * HOUR))));
+      for (const minutesAgo of [5, 10, 15]) {
+        await db
+          .insert(schema.metricMinuteBuckets)
+          .values(mk(floorToMinute(new Date(now.getTime() - minutesAgo * 60_000))));
+      }
+    }
+    return name;
+  }
+
+  for (const [grain, hours] of [["minute", 1], ["hour", 24]] as const) {
+    it(`getMetricBucketsByLabel: the series add up to the metric at ${grain} grain`, async () => {
+      const now = new Date("2026-06-01T12:30:00.000Z");
+      await test.db
+        .update(schema.metricStreams)
+        .set({ config: { ...DEFAULT_METRIC_STREAM_CONFIG, minuteRetentionHours: 6 } })
+        .where(eq(schema.metricStreams.id, STREAM));
+      const metricName = await seedRegions({ now });
+      const service = buildService({ now: () => now });
+      const window = {
+        streamId: STREAM,
+        metricName,
+        from: new Date(now.getTime() - hours * 3_600_000),
+        to: now,
+        grain,
+      };
+      const whole = await service.getMetricBuckets(window);
+      const split = await service.getMetricBucketsByLabel({
+        ...window,
+        groupBy: "region",
+        aggregation: "sum",
+      });
+
+      // The nine largest (the series without the label is the largest), by name.
+      expect(split.groups.map((g) => g.value)).toEqual([
+        ...["06", "07", "08", "09", "10", "11", "12", "13"].map((n) => `region-${n}`),
+        null,
+      ]);
+      expect(split.other?.valueCount).toBe(6);
+
+      const added = new Map<number, number>();
+      for (const { points } of [...split.groups, split.other ?? { points: [] }]) {
+        for (const p of points) {
+          const key = p.bucketStart.getTime();
+          added.set(key, (added.get(key) ?? 0) + p.sum);
+        }
+      }
+      expect(whole.points.length).toBeGreaterThan(1);
+      expect([...added].toSorted(([a], [b]) => a - b)).toEqual(
+        whole.points.map((p) => [p.bucketStart.getTime(), p.sum]),
+      );
+    });
+  }
+
+  it("getMetricBucketsByLabel keeps every value when they fit", async () => {
+    const now = new Date("2026-06-01T12:30:00.000Z");
+    const metricName = await seedRegions({ now });
+    const split = await buildService({ now: () => now }).getMetricBucketsByLabel({
+      streamId: STREAM,
+      metricName,
+      from: new Date(now.getTime() - 3_600_000),
+      to: now,
+      groupBy: "missing-label",
+      aggregation: "avg",
+    });
+    expect(split.groups.map((g) => g.value)).toEqual([null]);
+    expect(split.other).toBeNull();
+  });
+
   it("setSystemLinks replaces the whole set (picker semantics, not a patch)", async () => {
     const service = buildService();
     await service.setSystemLinks({
       streamId: STREAM,
       systemIds: ["sys-a", "sys-b"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([
       "sys-a",
       "sys-b",
@@ -414,7 +538,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-b", "sys-c"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([
       "sys-b",
       "sys-c",
@@ -425,7 +549,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-b", "sys-b"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([
       "sys-b",
     ]);
@@ -433,7 +557,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: [],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([]);
   });
 
@@ -444,7 +568,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-existing"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
 
     const seen: string[][] = [];
     const spy: AssertAddedSystemsReadable = async (added) => {
@@ -457,7 +581,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-existing", "sys-new"],
       assertAddedReadable: spy,
-    });
+    }, { emitHook: async () => {} });
     expect(seen).toEqual([["sys-new"]]);
 
     // A pure REMOVE (drop sys-new, keep sys-existing) adds nothing -> gate over [].
@@ -465,7 +589,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-existing"],
       assertAddedReadable: spy,
-    });
+    }, { emitHook: async () => {} });
     expect(seen[1]).toEqual([]);
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([
       "sys-existing",
@@ -478,7 +602,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     const deny: AssertAddedSystemsReadable = async () => {
       throw new Error("forbidden: cannot read sys-secret");
     };
@@ -487,7 +611,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
         streamId: STREAM,
         systemIds: ["sys-a", "sys-secret"],
         assertAddedReadable: deny,
-      }),
+      }, { emitHook: async () => {} }),
     ).rejects.toThrow(/forbidden/i);
     // The prior set is untouched (delete+insert happens AFTER the gate).
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([
@@ -503,7 +627,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
         streamId: "ghost-stream",
         systemIds: ["sys-a"],
         assertAddedReadable: spy,
-      }),
+      }, { emitHook: async () => {} }),
     ).rejects.toThrow(/not found/i);
     expect(spy).not.toHaveBeenCalled();
   });
@@ -522,12 +646,12 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     await service.setSystemLinks({
       streamId: "stream-2",
       systemIds: ["sys-a"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
 
     const result = await service.listStreamsForSystem({ systemId: "sys-a" });
     // Ordered by name: "Second stream" < "Service IT".
@@ -549,7 +673,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a", "sys-b"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
 
     // Two events: a stale one (>24h old, must be ignored) and a recent newest one.
     await db.insert(schema.metricImportantEvents).values([
@@ -599,7 +723,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     await db.insert(schema.metricImportantEvents).values({
       id: "evt-stale-only",
       streamId: STREAM,
@@ -624,7 +748,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     // A scrape_failing, then a NEWER silence_recovered. Without the type filter
     // the recovery (newest of ANY type) would win and the deriver would emit no
     // signal - hiding the active failure. The filter constrains the lookup to

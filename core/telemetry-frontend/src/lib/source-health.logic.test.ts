@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { TelemetrySource } from "@checkstack/telemetry-common";
-import { derivePushLiveness, deriveSourceHealth } from "./source-health.logic";
+import { derivePushLiveness, deriveSourceHealth, deriveSourceStatus } from "./source-health.logic";
 
 const runAt = new Date("2026-07-14T10:00:00Z");
 const updatedAt = new Date("2026-07-14T09:00:00Z");
@@ -60,5 +60,32 @@ describe("derivePushLiveness", () => {
     const liveness = derivePushLiveness(source({ lastRunAt: null }));
     expect(liveness.received).toBe(false);
     expect(liveness.receivedAt).toBeNull();
+  });
+});
+
+describe("deriveSourceStatus", () => {
+  it("says Working only for a source that is on and brought data", () => {
+    expect(deriveSourceStatus(source({ lastRunAt: runAt }))).toMatchObject({
+      status: "up",
+      label: "Working",
+    });
+    expect(deriveSourceStatus(source({ lastRunAt: null }))).toMatchObject({
+      status: "neutral",
+      label: "No data yet",
+    });
+    expect(deriveSourceStatus(source({ lastRunAt: runAt, enabled: false }))).toMatchObject({
+      status: "neutral",
+      label: "Off",
+    });
+  });
+
+  it("keeps the whole error of a source that does not work", () => {
+    const lastError = "connect ECONNREFUSED ".repeat(20);
+    expect(deriveSourceStatus(source({ consecutiveFailures: 3, lastError }))).toEqual({
+      status: "down",
+      label: "Not working",
+      failures: 3,
+      error: lastError,
+    });
   });
 });

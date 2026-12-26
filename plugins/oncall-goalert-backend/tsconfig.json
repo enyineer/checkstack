@@ -1,0 +1,23 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../core/backend-api"
+    },
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/integration-backend-api"
+    },
+    {
+      "path": "../../core/oncall-backend-api"
+    },
+    {
+      "path": "../../core/test-utils-backend"
+    }
+  ]
+}

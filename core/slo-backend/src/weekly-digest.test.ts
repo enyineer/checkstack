@@ -1,14 +1,15 @@
 import { describe, test, expect } from "bun:test";
-import type { Logger, EmitHookFn, Hook } from "@checkstack/backend-api";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Logger, Hook } from "@checkstack/common";
 import type { SloObjective, SloStatus, SloStreak } from "@checkstack/slo-common";
 import { runWeeklyDigest } from "./weekly-digest";
-import { sloHooks } from "./hooks";
+import { sloHooks } from "@checkstack/slo-common";
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 
 /** The hook's payload shape, derived from the `Hook<T>` it carries. */
 type DigestPayload =
-  typeof sloHooks.sloWeeklyDigest extends Hook<infer T> ? T : never;
+  typeof sloHooks.weeklyDigestGenerated extends Hook<infer T> ? T : never;
 
 const noopLogger: Logger = {
   debug: () => {},
@@ -88,8 +89,8 @@ function makeDeps(args: {
   emitted: DigestPayload[];
 } {
   const emitted: DigestPayload[] = [];
-  const emitHook: EmitHookFn = async (hook, payload) => {
-    if (hook === (sloHooks.sloWeeklyDigest as Hook<unknown>)) {
+  const emitHook: EmitHookFn = async ({ hook, payload }) => {
+    if (hook === (sloHooks.weeklyDigestGenerated as Hook<unknown>)) {
       emitted.push(payload as DigestPayload);
     }
   };
@@ -222,5 +223,51 @@ describe("runWeeklyDigest", () => {
       availability: 95,
       budgetRemainingPercent: 0,
     });
+  });
+});
+
+describe("runWeeklyDigest delivery", () => {
+  test("hands the emitted digest to deliver", async () => {
+    const { deps, emitted } = makeDeps({
+      objectives: [objective({ id: "a" })],
+      statusFor: () => status({ systemId: "sys-a" }),
+    });
+    const delivered: DigestPayload[] = [];
+    await runWeeklyDigest({
+      ...deps,
+      deliver: async (digest) => {
+        delivered.push(digest);
+      },
+    });
+    expect(delivered).toEqual(emitted);
+  });
+
+  test("a delivery failure never fails the job (the hook is already out)", async () => {
+    const { deps, emitted } = makeDeps({
+      objectives: [objective({ id: "a" })],
+      statusFor: () => status({ systemId: "sys-a" }),
+    });
+    await runWeeklyDigest({
+      ...deps,
+      deliver: async () => {
+        throw new Error("notification service down");
+      },
+    });
+    expect(emitted).toHaveLength(1);
+  });
+
+  test("no objectives: nothing is delivered", async () => {
+    const { deps } = makeDeps({
+      objectives: [],
+      statusFor: () => status({ systemId: "x" }),
+    });
+    let calls = 0;
+    await runWeeklyDigest({
+      ...deps,
+      deliver: async () => {
+        calls += 1;
+      },
+    });
+    expect(calls).toBe(0);
   });
 });

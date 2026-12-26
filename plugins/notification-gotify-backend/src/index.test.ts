@@ -1,8 +1,6 @@
+import { type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect, spyOn, mock } from "bun:test";
-import type {
-  Logger,
-  NotificationSendContext,
-} from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   gotifyConfigSchemaV1,
   gotifyUserConfigSchema,
@@ -227,7 +225,7 @@ describe("Gotify Notification Strategy", () => {
         const result = await gotifyStrategy.send(
           makeContext("http://169.254.169.254"),
         );
-        expect(result.success).toBe(false);
+        expect(result.ok).toBe(false);
         expect(fetchSpy).not.toHaveBeenCalled();
       } finally {
         fetchSpy.mockRestore();
@@ -249,7 +247,7 @@ describe("Gotify Notification Strategy", () => {
       });
       // A public IP literal passes the pre-flight (no DNS, not in a denied range).
       const result = await strategy.send(makeContext("https://93.184.216.34"));
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("redirect");
       // Only the original target was requested; the Location was never followed.
       expect(requested).toHaveLength(1);
@@ -276,7 +274,7 @@ describe("Gotify Notification Strategy", () => {
       const result = await strategy.send(
         makeContext("https://rebind.example"),
       );
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(delivered).toBe(false);
       expect(lookups).toBe(2);
     });
@@ -295,8 +293,65 @@ describe("Gotify Notification Strategy", () => {
       const result = await strategy.send(
         makeContext("https://hooks.example.com"),
       );
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(method).toBe("POST");
+    });
+  });
+
+  describe("rich rendering", () => {
+    it("sends the structured text, a click action and the image through the guarded egress", async () => {
+      let sent: Record<string, unknown> | undefined;
+      const strategy = createGotifyStrategy({
+        egress: {
+          lookupFn: async () => [{ address: "93.184.216.34", family: 4 }],
+          fetchImpl: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+            sent = JSON.parse(init?.body as string) as Record<string, unknown>;
+            return new Response(JSON.stringify({ id: 9 }), { status: 200 });
+          }) as unknown as typeof fetch,
+        },
+      });
+      const context = makeContext("https://gotify.example.com");
+      const result = await strategy.send({
+        ...context,
+        notification: {
+          title: "Incident opened: Checkout",
+          body: "Checkout is **down**.",
+          importance: "critical",
+          action: { label: "View incident", url: "https://app.test/incidents/1" },
+          subjects: [
+            {
+              kind: "catalog.system",
+              id: "s1",
+              name: "Checkout API",
+              url: "https://app.test/systems/s1",
+              status: "unhealthy",
+            },
+          ],
+          fields: [{ name: "Status", value: "Investigating" }],
+          source: "Incidents",
+          timestamp: "2026-05-01T09:48:00.000Z",
+          imageUrl: "https://app.test/chart.png",
+          type: "notification",
+        },
+      });
+      expect(result).toEqual({ ok: true, externalId: "9" });
+      expect(sent).toEqual({
+        title: "Incident opened: Checkout",
+        message: [
+          "Checkout is down.",
+          "Status: Investigating",
+          "Affected:\n🔴 Checkout API (https://app.test/systems/s1)",
+          "View incident: https://app.test/incidents/1",
+          "Critical · Incidents · 2026-05-01 09:48 UTC",
+        ].join("\n\n"),
+        priority: 10,
+        extras: {
+          "client::notification": {
+            click: { url: "https://app.test/incidents/1" },
+            bigImageUrl: "https://app.test/chart.png",
+          },
+        },
+      });
     });
   });
 });

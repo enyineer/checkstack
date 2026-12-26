@@ -17,7 +17,7 @@ type Story = StoryObj<typeof Accordion>;
 
 export const Single: Story = {
   render: () => (
-    <Accordion type="single" collapsible className="max-w-md">
+    <Accordion mode="optional" className="max-w-md">
       <AccordionItem value="a">
         <AccordionTrigger>What is a health check?</AccordionTrigger>
         <AccordionContent>
@@ -42,7 +42,7 @@ export const Single: Story = {
 
 export const Multiple: Story = {
   render: () => (
-    <Accordion type="multiple" className="max-w-md">
+    <Accordion mode="multiple" className="max-w-md">
       <AccordionItem value="a">
         <AccordionTrigger>Section one</AccordionTrigger>
         <AccordionContent>Content one.</AccordionContent>

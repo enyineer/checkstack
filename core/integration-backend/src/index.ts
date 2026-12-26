@@ -1,76 +1,44 @@
+import { legacyApi } from "./legacy-api";
 import {
+  runUpgradeStep,
   createBackendPlugin,
   coreServices,
-  createExtensionPoint,
-  createServiceRef,
+  configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
 import {
-  integrationAccessRules,
+  integrationCapabilities,
   integrationAccess,
   pluginMetadata,
   integrationContract,
   integrationRoutes,
+  integrationSettingsPage,
 } from "@checkstack/integration-common";
-import { resolveRoute } from "@checkstack/common";
-import type { PluginMetadata } from "@checkstack/common";
-import type { IntegrationProvider } from "./provider-types";
+import { countLabel, resolveRoute } from "@checkstack/common";
+import { encryptCredentialBackups } from "./connection-credentials-migration";
+import {
+  connectionStoreRef,
+  connectionUsageExtensionPoint,
+  integrationProviderExtensionPoint,
+} from "@checkstack/integration-backend-api";
+import { eraseIntegrationProvider } from "./erase-provider";
 
 import * as schema from "./schema";
 import { createIntegrationProviderRegistry } from "./provider-registry";
-import {
-  createConnectionStore,
-  type ConnectionStore,
-} from "./connection-store";
+import { createConnectionStore } from "./connection-store";
 import { createIntegrationRouter } from "./router";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { createConnectionUsageRegistry } from "./connection-usage";
+import { createIntegrationConfigValidator } from "./config-registry-validator";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
-  secretResolverRef,
-  internalSecretsRef,
-} from "@checkstack/secrets-backend";
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Service References
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Service reference for the connection store. Provider plugins inject
- * this to look up credentials when an automation action runs.
- */
-export const connectionStoreRef = createServiceRef<ConnectionStore>(
-  "integration.connectionStore",
-);
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Extension Points
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Extension point for registering integration providers. After the
- * migration to the Automation Platform a provider is just the
- * connection metadata + dropdown resolvers + a test endpoint — the
- * per-event delivery work moved onto automation actions.
- */
-export interface IntegrationProviderExtensionPoint {
-  addProvider<TConnection = undefined>(
-    provider: IntegrationProvider<TConnection>,
-    pluginMetadata: PluginMetadata,
-  ): void;
-}
-
-export const integrationProviderExtensionPoint =
-  createExtensionPoint<IntegrationProviderExtensionPoint>(
-    "integration.providerExtensionPoint",
-  );
+  secretReferenceExtensionPoint,
+} from "@checkstack/secrets-backend-api";
+import {
+  createIntegrationSecretReferenceContributor,
+} from "./secret-usage-contributor";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-// Set in `init`, called by `afterPluginsReady` for the credential migration.
-// Module-scoped holder bridges init() -> afterPluginsReady() (mirrors
-// healthcheck-backend's `storedEmitHook`). Pod-local setup closure, not
-// queryable current state, so it is scale-safe.
-let runCredentialMigration: (() => Promise<void>) | undefined;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -78,34 +46,44 @@ export default createBackendPlugin({
   register(env) {
     const providerRegistry = createIntegrationProviderRegistry();
 
-    env.registerAccessRules(integrationAccessRules);
+    env.registerCapabilities(Object.values(integrationCapabilities));
 
-    env.registerExtensionPoint(integrationProviderExtensionPoint, {
-      addProvider: (provider, metadata) => {
-        providerRegistry.register(
-          provider as IntegrationProvider<unknown>,
-          metadata,
-        );
+    env.registerExtensionPoint({
+      ref: integrationProviderExtensionPoint,
+      create: ({ plugin }) => ({
+      // Erased at the registry boundary through the typed helper (no cast).
+      register: (provider) => {
+        providerRegistry.register(eraseIntegrationProvider(provider), plugin);
       },
+    }),
+    });
+
+    // Buffered behind the extension point, so load order does not matter.
+    const usageRegistry = createConnectionUsageRegistry();
+    env.registerExtensionPoint({
+      ref: connectionUsageExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (contributor) => usageRegistry.register({ contributor, owner: plugin }),
+      }),
     });
 
     env.registerInit({
       schema,
       deps: {
         logger: coreServices.logger,
+        advisoryLock: coreServices.advisoryLock,
         rpc: coreServices.rpc,
         config: coreServices.config,
-        secretResolver: secretResolverRef,
-        internalSecrets: internalSecretsRef,
+        secrets: coreServices.secrets,
       },
       init: async ({
         logger,
         rpc,
         config,
         database,
-        secretResolver,
-        internalSecrets,
+        secrets,
       }) => {
+        const { resolver: secretResolver, internal: internalSecrets } = secrets;
         logger.debug("🔌 Initializing Integration Backend...");
 
         const connectionStore = createConnectionStore({
@@ -115,67 +93,87 @@ export default createBackendPlugin({
           // Unified credential resolution through the ONE secrets channel.
           credentials: { secretResolver, internalSecrets },
         });
-        env.registerService(connectionStoreRef, connectionStore);
-        // Stash the migration for afterPluginsReady (all providers + their
-        // connectionSchemas are registered only by then).
-        runCredentialMigration = () =>
-          connectionStore.runCredentialMigration();
+        env.registerService({ ref: connectionStoreRef, impl: connectionStore });
+
+        // The AI dry run checks connection configs against the provider schema.
+        env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(
+          createIntegrationConfigValidator({
+            providerRegistry,
+            connectionProviderId: async (connectionId) => {
+              const connection = await connectionStore.getConnection(connectionId);
+              return connection?.providerId;
+            },
+          }),
+        );
+
+        // Report `${{ secrets.NAME }}` references to the secrets platform.
+        env.getExtensionPoint(secretReferenceExtensionPoint).register(
+          createIntegrationSecretReferenceContributor({
+            listRawConnectionConfigs: () =>
+              connectionStore.listRawConnectionConfigs(),
+          }),
+        );
 
         const router = createIntegrationRouter({
           db: database,
           providerRegistry,
           connectionStore,
           logger,
+          listUsageContributors: () => usageRegistry.list(),
         });
-        rpc.registerRouter(router, integrationContract);
+        rpc.registerRouter({ router, contract: integrationContract, legacyApi });
 
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
+          settings: { pages: [integrationSettingsPage] },
           commands: [
             {
               id: "connections",
-              title: "Manage Integration Connections",
+              label: "Manage integration connections",
               subtitle: "Configure credentials for Jira, Teams, Webex, etc.",
-              iconName: "Webhook",
+              icon: "Webhook",
               shortcuts: ["meta+shift+g", "ctrl+shift+g"],
               route: resolveRoute(integrationRoutes.routes.list),
-              requiredAccessRules: [integrationAccess.manage],
+              gate: { anyRule: [integrationAccess.manage] },
             },
           ],
         });
 
         logger.debug(
-          `📡 Integration Backend init complete with ${providerRegistry.getProviders().length} providers`,
+          `📡 Integration Backend init complete with ${countLabel({ count: providerRegistry.getProviders().length, singular: "provider" })}`,
         );
+
+        // Handed to afterPluginsReady: all providers + their connectionSchemas
+        // are registered only by then.
+        return {
+          runCredentialMigration: () => connectionStore.runCredentialMigration(),
+        };
       },
 
       // Consolidate legacy inline connection credentials onto the secrets
       // platform once every provider (and its connectionSchema) is
       // registered. Idempotent + parity-verified + reversible (backup).
-      afterPluginsReady: async ({ logger }) => {
-        try {
-          await runCredentialMigration?.();
-        } catch (error) {
-          logger.error(
-            `Connection credential migration failed: ${String(error)}`,
-          );
-        }
+      afterPluginsReady: async ({
+        logger,
+        config,
+        advisoryLock,
+        initResult,
+      }) => {
+        await runUpgradeStep({
+          name: "Encrypting the backups of connection credentials",
+          logger,
+          run: () =>
+            encryptCredentialBackups({
+              configService: config,
+              advisoryLock,
+              logger,
+            }),
+        });
+        await runUpgradeStep({
+          name: "Moving connection credentials into the secret store",
+          logger,
+          run: () => initResult.runCredentialMigration(),
+        });
       },
     });
   },
 });
-
-// ─── Re-exports ─────────────────────────────────────────────────────────
-
-export { integrationProviderExtensionPoint as providerExtensionPoint };
-
-export type {
-  TestConnectionResult,
-  ProviderDocumentation,
-  ConnectionOption,
-  GetConnectionOptionsParams,
-  IntegrationProvider,
-  RegisteredIntegrationProvider,
-} from "./provider-types";
-
-export type { ConnectionStore } from "./connection-store";

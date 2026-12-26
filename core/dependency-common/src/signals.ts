@@ -1,11 +1,9 @@
-import { resolveRoute } from "@checkstack/common";
-import type {
-  SystemSignal,
-  SystemSignalsMap,
-} from "@checkstack/catalog-common";
+import { resolveRoute, statusKindOrUndefined } from "@checkstack/common";
+import type { SystemSignal, SystemSignalsMap } from "@checkstack/triage-common";
 import { dependencyAccess } from "./access";
 import { dependencyRoutes } from "./routes";
 import type { DependencyWarning, DerivedState } from "./schemas";
+import { dependencyStateToKind } from "./status-kind";
 
 /**
  * Stable source id for dependency system signals. Surfaced as `source` on each
@@ -26,8 +24,8 @@ const stateToTone: Record<DerivedState, SystemSignal["tone"]> = {
  * Maps a derived dependency warning state to a {@link SystemSignal} label.
  */
 const stateToLabel: Record<DerivedState, string> = {
-  down: "Upstream down",
-  degraded: "Upstream degraded",
+  down: "Dependency down",
+  degraded: "Dependency degraded",
   info: "Dependency info",
 };
 
@@ -54,15 +52,18 @@ export function deriveDependencySignals({
     const signal: SystemSignal = {
       source: DEPENDENCY_SIGNAL_SOURCE_ID,
       tone: stateToTone[warning.derivedState],
+      status: statusKindOrUndefined(
+        dependencyStateToKind({ state: warning.derivedState }),
+      ),
       label: stateToLabel[warning.derivedState],
       detail:
         upstreamCount > 0
-          ? `${upstreamCount} upstream ${upstreamCount === 1 ? "system" : "systems"} affected`
+          ? `${upstreamCount} ${upstreamCount === 1 ? "dependency has" : "dependencies have"} a problem`
           : undefined,
       href: resolveRoute(dependencyRoutes.routes.map),
-      // The dependency map is gated by its own rule; users who can see the
-      // warning (dependency.read) but not the map get plain text, not a link.
-      accessRule: dependencyAccess.map,
+      // The map needs the same rule as the warning (dependency.read), so the
+      // link is shown to everyone who can see the warning.
+      accessRule: dependencyAccess.dependency.read,
       iconName: "GitBranch",
     };
     result[systemId] = [signal];

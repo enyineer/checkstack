@@ -1,20 +1,27 @@
+import { z } from "zod";
 import {
+  defineCollectorResult,
   Versioned,
-  z,
   configString,
+} from "@checkstack/common";
+import { MAX_PATH_CHARS } from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
-} from "@checkstack/backend-api";
-import { pluginMetadata } from "./plugin-metadata";
+} from "@checkstack/healthcheck-backend-api";
 import {
   snmpResultSchema,
   createSnmpAggregatedResult,
+  snmpAggregatedFields,
   mergeSnmpAggregated,
   type SnmpResult,
   type SnmpAggregatedResult,
 } from "./schemas";
-import type { SnmpTransportClient } from "./transport-client";
+import {
+  snmpTransportPlugin,
+  type SnmpTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -31,9 +38,11 @@ const snmpCollectorConfigSchema = z.object({
   // in `execute` because an empty render must not run as a successful GET.
   oid: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_PATH_CHARS)
     .describe(
-      "Object identifier (OID) to query, e.g. 1.3.6.1.2.1.1.3.0. Supports templating, e.g. {{ environment.oid }}",
-    ),
+      "Object identifier (OID) to query, e.g. 1.3.6.1.2.1.1.3.0.",
+    )
+    .meta({ title: "OID" }),
 });
 
 export type SnmpCollectorConfig = z.infer<typeof snmpCollectorConfigSchema>;
@@ -49,6 +58,18 @@ const renderedOidSchema = z.string().trim().min(1);
 // SNMP COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const snmpResultContract = defineCollectorResult({
+  schema: snmpResultSchema,
+  assertable: {
+    value: { label: "OID value", symptom: "returned an unexpected value", kind: "number" },
+    valueString: { label: "OID value (text)", symptom: "had an unexpected text value", kind: "string" },
+    valueType: { label: "SNMP type", symptom: "returned an unexpected value type", kind: "string" },
+    responseTimeMs: { label: "Response time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
+    error: { label: "Error", symptom: "reported an error", kind: "string" },
+  },
+});
+
 /**
  * Built-in SNMP collector. Reads a single OID and exposes the returned value,
  * its SNMP type, and the round-trip time as assertable metrics. Only a genuine
@@ -60,18 +81,30 @@ export class SnmpCollector implements CollectorStrategy<
   SnmpTransportClient,
   SnmpCollectorConfig,
   SnmpResult,
-  SnmpAggregatedResult
+  typeof snmpAggregatedFields
 > {
   id = "snmp";
-  displayName = "SNMP GET";
+  label = "SNMP value";
+  instanceNoun = { singular: "OID", plural: "OIDs" };
   description = "Read an SNMP OID and check its value";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [snmpTransportPlugin];
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: SnmpCollectorConfig | undefined;
+    result: SnmpResult | undefined;
+  }): string | undefined {
+    return config?.oid ? `OID ${config.oid}` : undefined;
+  }
+
   config = new Versioned({ version: 1, schema: snmpCollectorConfigSchema });
   result = new Versioned({ version: 1, schema: snmpResultSchema });
+  resultContract = snmpResultContract;
   aggregatedResult = createSnmpAggregatedResult();
 
   async execute({
@@ -112,10 +145,13 @@ export class SnmpCollector implements CollectorStrategy<
     };
   }
 
-  mergeResult(
-    existing: SnmpAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<SnmpResult>,
-  ): SnmpAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: SnmpAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<SnmpResult>;
+  }): SnmpAggregatedResult {
     return mergeSnmpAggregated(existing, run);
   }
 }

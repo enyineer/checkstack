@@ -12,14 +12,18 @@ import { useState } from "react";
 import {
   CategoryRibbon,
   DistributionBar,
-  RadialGauge,
+  GraduatedScale,
+  HeartbeatStrip,
+  KpiValue,
+  DefinitionName,
+  QueryErrorState,
   Skeleton,
   StackedTimeline,
   StatTile,
+  Subheading,
   TimeSeriesChart,
-  UptimeRibbon,
   cn,
-  type SparklineTone,
+  useDefinitionName,
 } from "@checkstack/ui";
 import { AnomalyApi } from "@checkstack/anomaly-common";
 import type { AnomalyBaselineDto } from "@checkstack/anomaly-common";
@@ -28,20 +32,29 @@ import {
   computeAssertionKey,
   type CollectorConfigEntry,
 } from "@checkstack/healthcheck-common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import {
+  RESULT_VERDICT_WORD,
+  flattenAssertionSet,
+  readAssertionSet,
+} from "@checkstack/common";
 import type { ChartField } from "./schema-parser";
 import { extractChartFields } from "./schema-parser";
-import { useStrategySchemas } from "./useStrategySchemas";
-import type { HealthCheckDiagramSlotContext } from "../slots";
+import { useStrategySchemas } from "@checkstack/healthcheck-common";
+import type { HealthCheckDiagramSlotContext } from "@checkstack/healthcheck-common";
 import {
   buildAssertionTileModels,
   buildTileModels,
   formatMetricValue,
+  ribbonCellsToBuckets,
+  tileToneToKind,
   type AssertionTileModel,
   type TileModel,
 } from "./tile-model.logic";
 import { BaselineChipStack } from "./BaselineChips";
 import { labelForAssertionKey } from "../components/assertion-display.logic";
+
+const EMPTY_BASELINES: AnomalyBaselineDto[] = [];
 
 interface AutoChartGridProps {
   context: HealthCheckDiagramSlotContext;
@@ -52,19 +65,30 @@ interface AutoChartGridProps {
  * first, then one group per discovered collector instance.
  */
 export function AutoChartGrid({ context }: AutoChartGridProps) {
-  const { schemas, loading } = useStrategySchemas(context.strategyId);
+  const {
+    schemas,
+    loading,
+    error: schemasError,
+    refetch: refetchSchemas,
+  } = useStrategySchemas(context.strategyId);
   const anomalyClient = usePluginClient(AnomalyApi);
   const healthCheckClient = usePluginClient(HealthCheckApi);
-  const { data: baselines = [] } = anomalyClient.getAnomalyBaselines.useQuery({
-    systemId: context.systemId,
-    configurationId: context.configurationId,
-  });
+  // `readyData`: the Expected band is an overlay; tiles render without it.
+  const baselines =
+    readyData(
+      anomalyClient.getAnomalyBaselines.useGatedQuery({
+        systemId: context.systemId,
+        configurationId: context.configurationId,
+      }),
+    ) ?? EMPTY_BASELINES;
   // The configuration's CURRENT assertions seed the assertion tiles so a
   // freshly-added assertion shows up before any data exists. Readers without
   // configuration access simply get the historical series (retry: false —
   // a 403 is a valid answer, not a transient failure).
-  const { data: configurationsData } =
-    healthCheckClient.getConfigurations.useQuery({}, { retry: false });
+  // `readyData`: the seed is optional; the historical series render without it.
+  const configurationsData = readyData(
+    healthCheckClient.getConfigurations.useGatedQuery({}, { retry: false }),
+  );
   const configEntries: CollectorConfigEntry[] =
     configurationsData?.configurations.find(
       (c) => c.id === context.configurationId,
@@ -77,6 +101,16 @@ export function AutoChartGrid({ context }: AutoChartGridProps) {
         <Skeleton variant="card" />
         <Skeleton variant="card" />
       </div>
+    );
+  }
+
+  if (schemasError) {
+    return (
+      <QueryErrorState
+        error={schemasError}
+        onRetry={refetchSchemas}
+        resource="chart schemas"
+      />
     );
   }
 
@@ -145,7 +179,6 @@ export function AutoChartGrid({ context }: AutoChartGridProps) {
 interface CollectorGroupData {
   instanceKey: string;
   collectorId: string;
-  displayName: string;
   instanceLabel?: string;
   fields: ChartField[];
 }
@@ -169,14 +202,12 @@ function buildCollectorGroups(
 
     // Create a group for each instance
     for (const [index, instanceKey] of instanceKeys.entries()) {
-      const displayName = collectorId.split(".").pop() || collectorId;
       const instanceLabel =
         instanceKeys.length > 1 ? `#${index + 1}` : undefined;
 
       groups.push({
         instanceKey,
         collectorId,
-        displayName,
         instanceLabel,
         fields: collectorFields,
       });
@@ -187,8 +218,7 @@ function buildCollectorGroups(
 }
 
 /**
- * A collector-instance section: a soft header (qualified collector id demoted
- * to a hover title) over the instance's tile grid.
+ * A collector-instance section: a soft header (the collector's display name) over the instance's tile grid.
  */
 function CollectorGroup({
   group,
@@ -205,6 +235,11 @@ function CollectorGroup({
   configEntry?: CollectorConfigEntry;
   configLoaded: boolean;
 }) {
+  // The collector's display name (never its id), also for the tile hover titles.
+  const collectorName = useDefinitionName({
+    namespace: "collector",
+    id: group.collectorId,
+  });
   const tiles = buildTileModels({
     fields: group.fields,
     buckets: context.buckets,
@@ -219,20 +254,25 @@ function CollectorGroup({
     buckets: context.buckets,
     instanceKey: group.instanceKey,
     configuredKeys: configLoaded
-      ? (configEntry?.assertions ?? []).map((assertion) =>
-          computeAssertionKey({ assertion }),
+      ? flattenAssertionSet(readAssertionSet(configEntry?.assertions ?? [])).map(
+          ({ rule }) => computeAssertionKey({ assertion: rule }),
         )
       : undefined,
-    labelForKey: labelForAssertionKey,
+    labelForKey: ({ key }) =>
+      labelForAssertionKey({
+        key,
+        fields: rawFields
+          .filter((field) => field.collectorId === group.collectorId)
+          .map((field) => ({ field: field.name, label: field.label, unit: field.unit })),
+      }),
   });
 
   return (
     <div className="space-y-3">
-      <div
-        className="flex flex-wrap items-baseline gap-2 border-b border-border/60 pb-2"
-        title={`${group.collectorId} · ${group.instanceKey}`}
-      >
-        <h3 className="text-sm font-medium capitalize">{group.displayName}</h3>
+      <div className="flex flex-wrap items-baseline gap-2 border-b border-border/60 pb-2">
+        <Subheading>
+          <DefinitionName namespace="collector" id={group.collectorId} />
+        </Subheading>
         {group.instanceLabel && (
           <span className="text-xs text-muted-foreground">
             {group.instanceLabel}
@@ -242,7 +282,11 @@ function CollectorGroup({
       <TileGrid
         tiles={tiles}
         assertionTiles={assertionTiles}
-        hoverTitlePrefix={`${group.collectorId} · ${group.instanceKey}`}
+        hoverTitlePrefix={
+          collectorName.loading
+            ? undefined
+            : `${collectorName.label}${group.instanceLabel ? ` ${group.instanceLabel}` : ""}`
+        }
       />
     </div>
   );
@@ -250,9 +294,11 @@ function CollectorGroup({
 
 /**
  * The 2-up (desktop) / 1-up (mobile) tile grid with single-tile expansion; an
- * expanded tile spans the full row.
+ * expanded tile spans the full row. Purely presentational (tile models in, no
+ * data fetching), which is why Storybook renders it directly for every chart
+ * kind - see `core/healthcheck-frontend/stories`.
  */
-function TileGrid({
+export function TileGrid({
   tiles,
   assertionTiles = [],
   hoverTitlePrefix,
@@ -275,9 +321,9 @@ function TileGrid({
             key={tile.key}
             tile={tile}
             expanded={expanded}
-            onToggleExpand={
+            onExpandedChange={
               hasData
-                ? () => setExpandedKey(expanded ? undefined : tile.key)
+                ? (next) => setExpandedKey(next ? tile.key : undefined)
                 : undefined
             }
             className={cn(expanded && "sm:col-span-2")}
@@ -296,9 +342,9 @@ function TileGrid({
                 : `${hoverTitlePrefix} · ${tile.fieldName}`
             }
             expanded={expanded}
-            onToggleExpand={
+            onExpandedChange={
               tile.expandable
-                ? () => setExpandedKey(expanded ? undefined : tile.key)
+                ? (next) => setExpandedKey(next ? tile.key : undefined)
                 : undefined
             }
             className={cn(expanded && "sm:col-span-2")}
@@ -309,24 +355,16 @@ function TileGrid({
   );
 }
 
-const assertionSparkTone: Record<string, SparklineTone> = {
-  ok: "ok",
-  warn: "warn",
-  down: "down",
-  default: "muted",
-  unknown: "muted",
-};
-
 /** One assertion series: pass-rate summary, expandable to pass/fail bars. */
 function AssertionTile({
   tile,
   expanded,
-  onToggleExpand,
+  onExpandedChange,
   className,
 }: {
   tile: AssertionTileModel;
   expanded: boolean;
-  onToggleExpand?: () => void;
+  onExpandedChange?: (expanded: boolean) => void;
   className?: string;
 }) {
   const hasSpark = tile.sparkValues.some((v) => v !== null);
@@ -339,30 +377,31 @@ function AssertionTile({
         hasSpark
           ? {
               values: tile.sparkValues,
-              tone: assertionSparkTone[tile.tone] ?? "muted",
+              tone: tile.tone === "neutral" ? "muted" : tile.tone,
               ariaLabel: `Pass rate of ${tile.label} over the loaded window`,
             }
           : undefined
       }
       hoverTitle={
         tile.configured === false
-          ? `${tile.label} — no longer configured`
+          ? `${tile.label}, no longer configured`
           : tile.label
       }
       expanded={expanded}
-      onToggleExpand={onToggleExpand}
+      onExpandedChange={onExpandedChange}
       className={className}
     >
       <div className="space-y-2">
         <StackedTimeline
+          unit="run"
           buckets={tile.stacked}
           height={72}
-          toneLabels={{ ok: "Passed", down: "Failed" }}
+          toneLabels={{ success: RESULT_VERDICT_WORD.passed, warning: RESULT_VERDICT_WORD.degraded, danger: RESULT_VERDICT_WORD.failed }}
           ariaLabel={`Pass/fail counts of ${tile.label} over the loaded window`}
         />
         {tile.configured === false && (
           <p className="text-xs text-muted-foreground">
-            No longer configured — historical data only.
+            No longer configured. You see its old data.
           </p>
         )}
       </div>
@@ -375,13 +414,13 @@ function AutoTile({
   tile,
   hoverTitle,
   expanded,
-  onToggleExpand,
+  onExpandedChange,
   className,
 }: {
   tile: TileModel;
   hoverTitle: string;
   expanded: boolean;
-  onToggleExpand?: () => void;
+  onExpandedChange?: (expanded: boolean) => void;
   className?: string;
 }) {
   const sparkline =
@@ -395,10 +434,20 @@ function AutoTile({
   let footer: React.ReactNode;
   if (tile.kind === "boolean" && tile.boolCells !== undefined) {
     footer = (
-      <UptimeRibbon
-        cells={tile.boolCells}
+      <HeartbeatStrip
+        buckets={ribbonCellsToBuckets(tile.boolCells)}
         height={10}
-        gap={1}
+        ariaLabel={tile.label}
+        className="w-full"
+      />
+    );
+  } else if (tile.kind === "distribution" && tile.slices !== undefined) {
+    footer = (
+      <DistributionBar
+        slices={tile.slices}
+        showLegend={false}
+        height={10}
+        ariaLabel={`${tile.label} distribution over the loaded window`}
         className="w-full"
       />
     );
@@ -416,13 +465,13 @@ function AutoTile({
     <StatTile
       label={tile.label}
       value={tile.latestText}
-      tone={tile.tone === "default" ? "default" : tile.tone}
+      tone={tile.tone}
       delta={tile.delta}
       sparkline={footer === undefined ? sparkline : undefined}
       footer={footer}
       hoverTitle={hoverTitle}
       expanded={expanded}
-      onToggleExpand={onToggleExpand}
+      onExpandedChange={onExpandedChange}
       className={className}
     >
       <ExpandedTileBody tile={tile} />
@@ -459,10 +508,12 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
                 : {
                     value: tile.expectedBand.to,
                     label: "Expected max",
-                    tone: "warn",
+                    tone: "warning",
                   }
             }
             height={160}
+            maxValue={tile.unit === "%" ? 100 : undefined}
+            unit={tile.unit}
             formatY={(v) => formatMetricValue({ value: v, unit: tile.unit })}
             ariaLabel={`${tile.label} over the loaded window`}
           />
@@ -474,17 +525,17 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
       // a long chip ("Usually successful (98%)") collides with the arc feet
       // in the caption slot, which is sized for short hero captions.
       const gaugeToneClass: Record<string, string> = {
-        ok: "text-[hsl(var(--status-ok))]",
-        warn: "text-[hsl(var(--status-warn))]",
-        down: "text-[hsl(var(--status-down))]",
+        success: "text-status-up-text",
+        warning: "text-status-degraded-text",
+        danger: "text-status-down-text",
       };
       return (
-        <div className="flex flex-col items-center gap-1.5">
-          <RadialGauge
-            value={tile.gaugeFraction ?? 0}
-            displayValue={tile.latestText}
-            variant="quiet"
-            width={180}
+        <div className="flex flex-col gap-1.5">
+          <KpiValue value={tile.latestText} size="card" />
+          <GraduatedScale
+            percent={(tile.gaugeFraction ?? 0) * 100}
+            status={tileToneToKind(tile.tone)}
+            ariaLabel={`${tile.label}: ${tile.latestText}`}
           />
           {tile.baselineChips?.expected && (
             <span
@@ -500,7 +551,7 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
             <span
               className={
                 tile.baselineChips.trend.drifting
-                  ? "text-xs font-medium text-[hsl(var(--status-warn))]"
+                  ? "text-xs font-medium text-status-degraded-text"
                   : "text-xs text-muted-foreground"
               }
             >
@@ -523,7 +574,10 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
       if (tile.boolCells === undefined) return <></>;
       return (
         <div className="space-y-2">
-          <UptimeRibbon cells={tile.boolCells} height={20} gap={2} />
+          <HeartbeatStrip
+            buckets={ribbonCellsToBuckets(tile.boolCells)}
+            ariaLabel={tile.label}
+          />
           {tile.dominantChip && (
             <p className="text-xs text-muted-foreground">{tile.dominantChip}</p>
           )}

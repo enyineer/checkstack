@@ -1,9 +1,9 @@
-import type {
-  PluginInstaller,
-  PluginSource,
-  FetchedTarball,
-  InstalledArtifact,
-} from "@checkstack/backend-api";
+
+import { type PluginSource } from "@checkstack/common";
+import { githubPluginSourceSchema } from "@checkstack/common/host";
+import { parseInstallerSource } from "./parse-source";
+import { type PluginInstaller, type FetchedTarball, type InstalledArtifact } from "@checkstack/backend-api";
+import { createExternalFetch } from "@checkstack/backend-api/host";
 import {
   extractPackageJson,
   tryExtractBundle,
@@ -20,6 +20,13 @@ import {
 } from "./integrity";
 import type { z } from "zod";
 
+/**
+ * Plugin tarballs and registry metadata come from the public internet, so they
+ * go through the outbound network settings (proxy, trusted certificates) like
+ * every other download. Large tarballs get a generous timeout.
+ */
+const downloadFetch = createExternalFetch({ timeoutMs: 600_000 });
+
 type GithubReleaseAsset = z.infer<typeof githubReleaseAssetSchema>;
 
 /**
@@ -33,14 +40,19 @@ type GithubReleaseAsset = z.infer<typeof githubReleaseAssetSchema>;
  * Building never happens at install time — the CLI runs at release time.
  */
 export class GithubPluginInstaller implements PluginInstaller {
+  readonly id = "github";
+  readonly label = "GitHub release";
+  readonly description = "Install the plugin file attached to a GitHub release.";
+  readonly input = "form" as const;
+  readonly fields = githubPluginSourceSchema.omit({ type: true });
   constructor(private readonly runtimeDir: string) {}
 
-  async fetchTarball(source: PluginSource): Promise<FetchedTarball> {
-    if (source.type !== "github") {
-      throw new Error(
-        `GithubPluginInstaller cannot handle source type '${source.type}'`,
-      );
-    }
+  async fetchTarball(raw: PluginSource): Promise<FetchedTarball> {
+    const source = parseInstallerSource({
+      source: raw,
+      type: this.id,
+      schema: githubPluginSourceSchema,
+    });
 
     // Determine API base. Defaults to public github.com; for GitHub
     // Enterprise the source carries an explicit `apiBaseUrl` like
@@ -71,7 +83,7 @@ export class GithubPluginInstaller implements PluginInstaller {
 
     let meta: Response;
     try {
-      meta = await fetch(releaseUrl, { headers });
+      meta = await downloadFetch(releaseUrl, { headers });
     } catch (error) {
       throw new PluginInstallError(
         "BAD_GATEWAY",
@@ -158,7 +170,7 @@ export class GithubPluginInstaller implements PluginInstaller {
     rootLogger.info(`📦 Downloading: ${asset.browser_download_url}`);
     let tarResp: Response;
     try {
-      tarResp = await fetch(asset.browser_download_url, {
+      tarResp = await downloadFetch(asset.browser_download_url, {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
     } catch (error) {

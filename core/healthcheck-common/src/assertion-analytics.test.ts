@@ -81,8 +81,9 @@ describe("computeAssertionKey / parseAssertionKey", () => {
 });
 
 describe("truncateActual", () => {
-  test("keeps short values verbatim and stringifies non-strings", () => {
-    expect(truncateActual({ value: "ok" })).toBe("ok");
+  test("JSON-quotes strings so text and numbers stay distinguishable", () => {
+    expect(truncateActual({ value: "ok" })).toBe('"ok"');
+    expect(truncateActual({ value: "200" })).toBe('"200"');
     expect(truncateActual({ value: 200 })).toBe("200");
     expect(truncateActual({ value: { a: 1 } })).toBe('{"a":1}');
   });

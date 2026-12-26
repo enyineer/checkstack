@@ -9,6 +9,9 @@
     },
     {
       "path": "../frontend-api"
+    },
+    {
+      "path": "../tips-common"
     }
   ]
 }

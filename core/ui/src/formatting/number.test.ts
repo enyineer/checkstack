@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { formatBytes, formatNumber, formatPercent } from "./number";
+import { formatBytes, formatNumber, formatPercent, formatShare } from "./number";
 
 describe("formatNumber", () => {
   test("adds thousands separators for large numbers", () => {
@@ -39,36 +39,26 @@ describe("formatBytes", () => {
     expect(formatBytes(0)).toBe("0 B");
   });
 
-  test("formats sub-KiB values as bytes (no fraction)", () => {
+  test("writes plain bytes without a fraction", () => {
     expect(formatBytes(512)).toBe("512 B");
+    expect(formatBytes(1023)).toBe("1,023 B");
   });
 
-  test("defaults to binary (1024-based) units", () => {
-    expect(formatBytes(1024)).toBe("1 KiB");
-    expect(formatBytes(1024 * 1024)).toBe("1 MiB");
-    expect(formatBytes(1024 * 1024 * 1024)).toBe("1 GiB");
+  test("uses the units people know, in steps of 1024", () => {
+    expect(formatBytes(1024)).toBe("1 KB");
+    expect(formatBytes(24 * 1024)).toBe("24 KB");
+    expect(formatBytes(1024 ** 2)).toBe("1 MB");
+    expect(formatBytes(1024 ** 3)).toBe("1 GB");
+    expect(formatBytes(1024 ** 4)).toBe("1 TB");
   });
 
-  test("scales with one fraction digit by default", () => {
-    expect(formatBytes(1536)).toBe("1.5 KiB");
-  });
-
-  test("supports decimal (1000-based) units via { binary: false }", () => {
-    expect(formatBytes(1000, { binary: false })).toBe("1 kB");
-    expect(formatBytes(1_000_000, { binary: false })).toBe("1 MB");
-  });
-
-  test("respects fractionDigits", () => {
-    expect(formatBytes(1500, { binary: false, fractionDigits: 2 })).toBe("1.5 kB");
-    expect(formatBytes(1126, { fractionDigits: 2 })).toBe("1.1 KiB");
-  });
-
-  test("handles very large values (TiB)", () => {
-    expect(formatBytes(1024 ** 4)).toBe("1 TiB");
+  test("keeps one decimal, or as many as asked", () => {
+    expect(formatBytes(1536)).toBe("1.5 KB");
+    expect(formatBytes(1500, { fractionDigits: 2 })).toBe("1.46 KB");
   });
 
   test("keeps the sign for negative byte counts", () => {
-    expect(formatBytes(-1024)).toBe("-1 KiB");
+    expect(formatBytes(-1024)).toBe("-1 KB");
     expect(formatBytes(-512)).toBe("-512 B");
   });
 
@@ -99,5 +89,32 @@ describe("formatPercent", () => {
   test("returns empty string for non-finite input", () => {
     expect(formatPercent(Number.NaN)).toBe("");
     expect(formatPercent(Number.POSITIVE_INFINITY)).toBe("");
+  });
+});
+
+describe("formatShare", () => {
+  test("never shows 0% for a non-zero share", () => {
+    expect(formatShare({ fraction: 132 / 262_000 })).toBe("<0.1%");
+    expect(formatShare({ fraction: 0.00001 })).toBe("<0.1%");
+    expect(formatShare({ fraction: 0 })).toBe("0%");
+  });
+
+  test("keeps one decimal for small shares and whole numbers above 10%", () => {
+    expect(formatShare({ fraction: 0.004 })).toBe("0.4%");
+    expect(formatShare({ fraction: 0.053 })).toBe("5.3%");
+    expect(formatShare({ fraction: 0.05 })).toBe("5%");
+    expect(formatShare({ fraction: 0.5 })).toBe("50%");
+    expect(formatShare({ fraction: 0.987 })).toBe("99%");
+  });
+
+  test("never rounds a partial share up to 100%", () => {
+    expect(formatShare({ fraction: 0.99996 })).toBe(">99.9%");
+    expect(formatShare({ fraction: 1 })).toBe("100%");
+  });
+
+  test("clamps and handles non-finite input", () => {
+    expect(formatShare({ fraction: 1.4 })).toBe("100%");
+    expect(formatShare({ fraction: -1 })).toBe("0%");
+    expect(formatShare({ fraction: Number.NaN })).toBe("");
   });
 });

@@ -1,32 +1,37 @@
 {
   "name": "{{scoped pluginName}}",
-  "version": "0.0.1",
+  "version": "{{version}}",
   "description": "{{pluginDescription}}",
-  "author": "Checkstack contributors",
-  "license": "Elastic-2.0",
+  "author": {{{json author}}},
+  "license": {{{json license}}},{{#if repository}}
+  "repository": {{{json repository}}},{{/if}}
   "type": "module",
   "main": "src/index.ts",
   "exports": {
     ".": { "import": "./src/index.ts" }
   },
+  "files": ["src", "!src/**/*.test.ts"],
   "checkstack": {
-    "type": "common",
-    "pluginId": "{{pluginBaseName}}"
+    "type": "common"{{#unless monorepo}},
+    "engines": "{{hostEngines}}",
+    "apiVersion": {{apiVersion}}{{/unless}}{{#if monorepo}},
+    "publicApi": true{{/if}}
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
-    "lint:code": "eslint . --max-warnings 0"
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
-    "@orpc/contract": "^1.13.2",
-    "zod": "^3.23.0"
+    "zod": "{{{range "zod"}}}"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "typescript": "^5.7.2"
+    "@types/bun": "{{{range "@types/bun"}}}",
+    "typescript": "{{{range "typescript"}}}"
   }
 }

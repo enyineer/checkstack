@@ -11,9 +11,12 @@
  * return resets the failure counter and stamps `lastRunAt`.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import { createBoundSink } from "./bound-sink";
-import { createGuardedFetch, type GuardedLookupFn } from "@checkstack/backend-api";
+import {
+  createGuardedFetch,
+  type GuardedLookupFn,
+} from "@checkstack/backend-api";
 import type {
   TelemetrySinkRegistry,
   TelemetrySourceRegistry,
@@ -140,9 +143,15 @@ export function createPullRunner({
           config: row.config,
           sourceId: row.id,
         });
-        config = type.configSchema.parse(resolved);
+        config = await type.config.parseStoredAssumingV1({
+          rawData: resolved,
+          onBoundViolation: ({ paths }) =>
+            logger.debug(
+              `telemetry: source ${row.id} config is above a newer limit at: ${paths.join(", ")}. Its values keep working as stored.`,
+            ),
+        });
       } catch (error) {
-        await recordFailure(`config resolution failed: ${String(error)}`);
+        await recordFailure(`config resolution failed: ${extractErrorMessage(error)}`);
         return;
       }
 
@@ -160,13 +169,16 @@ export function createPullRunner({
       const timer = setTimeout(() => controller.abort(), timeoutMs);
 
       try {
-        await pull.execute({
+        const outcome = await pull.execute({
           config,
           sink,
           fetch: fetchImpl,
           logger,
           abortSignal: controller.signal,
         });
+        if (outcome?.summary) {
+          logger.debug(`telemetry: pull run ${sourceId}: ${outcome.summary}`);
+        }
         const { recovered } = await store.markSuccess({ sourceId, at: now() });
         // A success that cleared a non-zero failure count is the FIRST success
         // after failures - fire the recovery hook (best-effort) exactly once.
@@ -187,7 +199,7 @@ export function createPullRunner({
       } catch (error) {
         const message = controller.signal.aborted
           ? `pull run timed out after ${timeoutMs}ms`
-          : String(error);
+          : extractErrorMessage(error);
         await recordFailure(message);
       } finally {
         clearTimeout(timer);

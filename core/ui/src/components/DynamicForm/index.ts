@@ -1,5 +1,31 @@
-// Main component
+// Main components
 export { DynamicForm } from "./DynamicForm";
+// Ajv loads lazily; forms prime it on mount. Exposed so logic tests that call
+// `prepareConfigSubmit` synchronously can await it first; `useAjvReady` is for
+// components that derive validation problems during render.
+export { loadAjv, useAjvReady } from "./ajv-loader";
+export { applySchemaDefaults } from "./utils";
+export { SchemaForm, type SchemaFormProps } from "./SchemaForm";
+export {
+  FormHostProvider,
+  useFormHost,
+  useFormOptionsResolvers,
+  type FormHostValue,
+} from "./FormHost";
+export {
+  mergeOptionPages,
+  normalizeOptionsResult,
+  searchesOnServer,
+  waitForResolver,
+} from "./optionsResolvers.logic";
+export { describeFormPart, type FormPart } from "./formLayout.logic";
+export {
+  validateAgainstJsonSchema,
+  validateWithZod,
+  visibleProblems,
+  type FieldProblem,
+  type FieldProblemKind,
+} from "./schemaValidation.logic";
 
 // Sub-components for advanced usage
 export { MultiTypeEditorField } from "./MultiTypeEditorField";
@@ -14,7 +40,9 @@ export type {
   JsonSchema,
   JsonSchemaProperty,
   DynamicFormProps,
+  OptionsRequest,
   OptionsResolver,
+  OptionsResult,
   ResolverOption,
   EditorType,
   ShellEnvVar,
@@ -45,3 +73,4 @@ export {
   type FieldErrorMap,
   type ServerValidationData,
 } from "./validation.logic";
+export { prepareConfigSubmit, configSaveErrors } from "./configSubmit.logic";

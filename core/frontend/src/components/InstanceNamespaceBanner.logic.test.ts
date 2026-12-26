@@ -9,15 +9,15 @@ describe("describeInstanceBanner", () => {
     expect(describeInstanceBanner({ namespace: "   " })).toBeNull();
   });
 
-  it("returns a labelled view for a secondary instance", () => {
+  it("returns a labeled view for a secondary instance", () => {
     const view = describeInstanceBanner({ namespace: "preview" });
     expect(view).not.toBeNull();
-    expect(view?.label).toBe("Preview instance: preview");
+    expect(view?.label).toBe("Preview copy: preview");
     expect(view?.title).toContain("preview");
   });
 
   it("trims surrounding whitespace in the namespace", () => {
     const view = describeInstanceBanner({ namespace: "  pr-380  " });
-    expect(view?.label).toBe("Preview instance: pr-380");
+    expect(view?.label).toBe("Preview copy: pr-380");
   });
 });

@@ -1,10 +1,14 @@
 import { User } from "better-auth/types";
 import { SafeDatabase } from "@checkstack/backend-api";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { RealUser, ScopedQueryRunner } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import * as schema from "../schema";
 import type { AuthCache } from "../auth-cache";
+import {
+  loadEffectiveRoleRules,
+  type CapabilityRegistryProvider,
+} from "../role-rules";
 
 /**
  * Resolve a better-auth User's roles, access rules, and team memberships into a
@@ -32,10 +36,13 @@ export const readEnrichedUser = async ({
   user,
   runner,
   authCache,
+  getCapabilities,
 }: {
   user: User;
   runner: ScopedQueryRunner<typeof schema>;
   authCache: AuthCache;
+  /** The capability registry (presets and capability-based roles resolve against it). */
+  getCapabilities: CapabilityRegistryProvider;
 }): Promise<RealUser> => {
   // 1. Get the user's role ids, served cache-first (membership changes only on
   //    rare admin edits, but this join ran on EVERY authenticated request). The
@@ -64,26 +71,12 @@ export const readEnrichedUser = async ({
   const nonAdminRoleIds = roles.filter((roleId) => roleId !== "admin");
   const rulesByRole = await authCache.resolveRoleAccessRules({
     nonAdminRoleIds,
-    loadMisses: async (missRoleIds) => {
-      const roleAccessRules = await runner
-        .select({
-          roleId: schema.roleAccessRule.roleId,
-          accessRuleId: schema.roleAccessRule.accessRuleId,
-        })
-        .from(schema.roleAccessRule)
-        .innerJoin(
-          schema.accessRule,
-          eq(schema.accessRule.id, schema.roleAccessRule.accessRuleId)
-        )
-        .where(inArray(schema.roleAccessRule.roleId, missRoleIds));
-      const loaded = new Map<string, string[]>();
-      for (const p of roleAccessRules) {
-        const existing = loaded.get(p.roleId);
-        if (existing) existing.push(p.accessRuleId);
-        else loaded.set(p.roleId, [p.accessRuleId]);
-      }
-      return loaded;
-    },
+    loadMisses: (missRoleIds) =>
+      loadEffectiveRoleRules({
+        runner,
+        roleIds: missRoleIds,
+        registry: getCapabilities(),
+      }),
   });
 
   // Merge in role order so `accessRules` matches the old per-role loop output.
@@ -106,9 +99,6 @@ export const readEnrichedUser = async ({
   const teamIds = userTeams.map((t) => t.teamId);
 
   return {
-    // Spread user first to preserve additional properties
-    ...user,
-    // Override with required RealUser fields
     type: "user",
     id: user.id,
     email: user.email,
@@ -134,11 +124,14 @@ export const enrichUser = async ({
   user,
   db,
   authCache,
+  getCapabilities,
 }: {
   user: User;
   db: SafeDatabase<typeof schema>;
   authCache: AuthCache;
-}): Promise<RealUser> => readEnrichedUser({ user, runner: db, authCache });
+  getCapabilities: CapabilityRegistryProvider;
+}): Promise<RealUser> =>
+  readEnrichedUser({ user, runner: db, authCache, getCapabilities });
 
 /**
  * The fields of an `ApplicationUser` resolved from the database.
@@ -164,47 +157,51 @@ export interface ApplicationPrincipalEnrichment {
 export const enrichApplicationPrincipal = async (
   applicationId: string,
   db: SafeDatabase<typeof schema>,
+  getCapabilities: CapabilityRegistryProvider,
 ): Promise<ApplicationPrincipalEnrichment | undefined> =>
   // The four reads are pure DB work, so batch them under a single
   // `SET LOCAL search_path` instead of paying the proxy's per-query cycle.
-  withScopedTransaction(db, async (tx) => {
-    const apps = await tx
-      .select()
-      .from(schema.application)
-      .where(eq(schema.application.id, applicationId))
-      .limit(1);
-    const app = apps[0];
-    if (!app) return;
+  withScopedTransaction({
+    db,
+    run: async (tx) => {
+      const apps = await tx
+        .select()
+        .from(schema.application)
+        .where(eq(schema.application.id, applicationId))
+        .limit(1);
+      const app = apps[0];
+      if (!app) return;
 
-    const appRoles = await tx
-      .select({ roleId: schema.applicationRole.roleId })
-      .from(schema.applicationRole)
-      .where(eq(schema.applicationRole.applicationId, applicationId));
-    const roleIds = appRoles.map((r) => r.roleId);
+      const appRoles = await tx
+        .select({ roleId: schema.applicationRole.roleId })
+        .from(schema.applicationRole)
+        .where(eq(schema.applicationRole.applicationId, applicationId));
+      const roleIds = appRoles.map((r) => r.roleId);
 
-    const accessRulesSet = new Set<string>();
-    if (roleIds.includes("admin")) accessRulesSet.add("*");
-    const nonAdminRoleIds = roleIds.filter((r) => r !== "admin");
-    if (nonAdminRoleIds.length > 0) {
-      const rolePerms = await tx
-        .select({ accessRuleId: schema.roleAccessRule.accessRuleId })
-        .from(schema.roleAccessRule)
-        .where(inArray(schema.roleAccessRule.roleId, nonAdminRoleIds));
-      for (const rp of rolePerms) accessRulesSet.add(rp.accessRuleId);
-    }
+      const accessRulesSet = new Set<string>();
+      const rulesByRole = await loadEffectiveRoleRules({
+        runner: tx,
+        roleIds,
+        registry: getCapabilities(),
+      });
+      for (const roleId of roleIds) {
+        for (const rule of rulesByRole.get(roleId) ?? [])
+          accessRulesSet.add(rule);
+      }
 
-    const appTeams = await tx
-      .select({ teamId: schema.applicationTeam.teamId })
-      .from(schema.applicationTeam)
-      .where(eq(schema.applicationTeam.applicationId, applicationId));
+      const appTeams = await tx
+        .select({ teamId: schema.applicationTeam.teamId })
+        .from(schema.applicationTeam)
+        .where(eq(schema.applicationTeam.applicationId, applicationId));
 
-    return {
-      id: app.id,
-      name: app.name,
-      roles: roleIds,
-      accessRules: [...accessRulesSet],
-      teamIds: appTeams.map((t) => t.teamId),
-    };
+      return {
+        id: app.id,
+        name: app.name,
+        roles: roleIds,
+        accessRules: [...accessRulesSet],
+        teamIds: appTeams.map((t) => t.teamId),
+      };
+    },
   });
 
 /**
@@ -226,6 +223,7 @@ export const enrichApplicationPrincipal = async (
  */
 export const resolveAllApplicationAccessRules = async (
   db: SafeDatabase<typeof schema>,
+  getCapabilities: CapabilityRegistryProvider,
 ): Promise<Map<string, string[]>> => {
   const appRoleLinks = await db
     .select({
@@ -234,27 +232,11 @@ export const resolveAllApplicationAccessRules = async (
     })
     .from(schema.applicationRole);
 
-  const nonAdminRoleIds = [
-    ...new Set(
-      appRoleLinks.map((l) => l.roleId).filter((roleId) => roleId !== "admin"),
-    ),
-  ];
-
-  const rulesByRole = new Map<string, string[]>();
-  if (nonAdminRoleIds.length > 0) {
-    const rolePerms = await db
-      .select({
-        roleId: schema.roleAccessRule.roleId,
-        accessRuleId: schema.roleAccessRule.accessRuleId,
-      })
-      .from(schema.roleAccessRule)
-      .where(inArray(schema.roleAccessRule.roleId, nonAdminRoleIds));
-    for (const rp of rolePerms) {
-      const existing = rulesByRole.get(rp.roleId);
-      if (existing) existing.push(rp.accessRuleId);
-      else rulesByRole.set(rp.roleId, [rp.accessRuleId]);
-    }
-  }
+  const rulesByRole = await loadEffectiveRoleRules({
+    runner: db,
+    roleIds: [...new Set(appRoleLinks.map((l) => l.roleId))],
+    registry: getCapabilities(),
+  });
 
   const rulesByApp = new Map<string, Set<string>>();
   for (const link of appRoleLinks) {
@@ -262,10 +244,6 @@ export const resolveAllApplicationAccessRules = async (
     if (!set) {
       set = new Set<string>();
       rulesByApp.set(link.applicationId, set);
-    }
-    if (link.roleId === "admin") {
-      set.add("*");
-      continue;
     }
     for (const rule of rulesByRole.get(link.roleId) ?? []) set.add(rule);
   }

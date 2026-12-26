@@ -1,5 +1,5 @@
-import React, { useState, useCallback } from "react";
-import { ExternalLink, Server } from "lucide-react";
+import React, { useState, useCallback, useMemo } from "react";
+import { ChevronRight, Server } from "lucide-react";
 import { Satellite as SatelliteIcon } from "lucide-react";
 import {
   catalogAccess,
@@ -7,12 +7,15 @@ import {
 } from "@checkstack/catalog-common";
 import {
   ExtensionSlot,
+  readyData,
   usePluginClient,
   useApi,
   accessApiRef,
 } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
+  checkTypeLabel,
+  scheduleLabel,
   healthCheckAccess,
   healthCheckResourceTypes,
   healthcheckRoutes,
@@ -22,6 +25,7 @@ import { AnomalyApi } from "@checkstack/anomaly-common";
 import { resolveRoute } from "@checkstack/common";
 import {
   LoadingSpinner,
+  QueryErrorState,
   usePagination,
   usePaginationSync,
   DateRangeFilter,
@@ -34,8 +38,8 @@ import {
   DataTableFilterBar,
   EMPTY_TABLE_FILTERS,
   type DataTableFilterState,
+  SectionCardAction,
   StackedTimeline,
-  usePerformance,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -43,19 +47,25 @@ import {
   SheetDescription,
   SheetBody,
   Badge,
+  Button,
   Accordion,
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
   Spinner,
   cn,
-  pillToneStyles,
+  statusKindStyles,
+  useDateFormatters,
+  standaloneLinkClass,
+  formatNumber,
+  NO_VALUE,
 } from "@checkstack/ui";
-import { format, formatDistanceToNow } from "date-fns";
 import { Link } from "react-router";
 import { HealthCheckLatencyChart } from "./HealthCheckLatencyChart";
 import { HealthCheckSparkline } from "./HealthCheckSparkline";
-import { HealthCheckRunsTable } from "./HealthCheckRunsTable";
+import { HealthCheckRunsTable, type HealthCheckRunDetailed } from "./HealthCheckRunsTable";
+import { runOutcome } from "./run-viewer.logic";
+import { runTitle } from "./run-subjects.logic";
 import { RunDetailPanel } from "./RunDetailPanel";
 import {
   deriveExpectedBand,
@@ -66,7 +76,7 @@ import { BaselineChipStack } from "../auto-charts/BaselineChips";
 import { useHealthCheckData } from "../hooks/useHealthCheckData";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
 import { AggregatedDataBanner } from "./AggregatedDataBanner";
-import { HealthCheckDiagramSlot } from "../slots";
+import { HealthCheckDiagramSlot } from "@checkstack/healthcheck-common";
 import {
   runSourceControl,
   runSourceFilterInput,
@@ -80,8 +90,8 @@ import {
   bucketAvgLatencyMs,
   bucketHealthyPercent,
   bucketsToStacked,
-  statusToLabel,
-  statusToTone,
+  checkStatusWord,
+  statusToKind,
 } from "./healthcheckDisplay.logic";
 import { Clock } from "lucide-react";
 
@@ -140,15 +150,15 @@ const BannerStat: React.FC<{
     <span
       className={cn(
         "block text-lg font-bold leading-none tracking-tight tabular-nums",
-        warn ? pillToneStyles.warn.text : "text-foreground",
+        warn ? statusKindStyles.degraded.text : "text-foreground",
       )}
     >
       {value}
     </span>
     <span
       className={cn(
-        "mt-0.5 block text-[11px]",
-        warn ? pillToneStyles.warn.text : "text-muted-foreground",
+        "mt-0.5 block text-xs",
+        warn ? statusKindStyles.degraded.text : "text-muted-foreground",
       )}
     >
       {label}
@@ -163,10 +173,28 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   open,
   onOpenChange,
 }) => {
+  const formatters = useDateFormatters();
+  const healthCheckClient = usePluginClient(HealthCheckApi);
+  const satelliteClient = usePluginClient(SatelliteApi);
+  // The type's display name, not its raw strategy id (final UX critique L4).
+  // `readyData`: a type badge only (no badge while unknown).
+  const strategies = readyData(healthCheckClient.getStrategies.useGatedQuery({}));
+  const typeLabel = checkTypeLabel({
+    strategy: strategies?.find((strategy) => strategy.id === item.strategyId),
+    collectorIds: [],
+  });
+
+  // A push check has no timer: its runs arrive when the job calls, which can be
+  // days apart. Its own missed-call detection records a missed run, so silence
+  // is never "stale" here (the check interval means nothing for it).
+  const isPushCheck =
+    strategies?.find((strategy) => strategy.id === item.strategyId)?.capabilities
+      ?.execution === "push";
+
   // Computed once per render rather than on a timer: the drawer already
   // re-renders on every realtime run signal, which is exactly when staleness
   // can change.
-  const runIsStale = isRunStale({
+  const runIsStale = !isPushCheck && isRunStale({
     ...(item.lastRunAt ? { lastRunAt: item.lastRunAt } : {}),
     intervalSeconds: item.intervalSeconds,
     ...(item.paused === undefined ? {} : { paused: item.paused }),
@@ -174,8 +202,6 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     now: new Date(),
   });
 
-  const healthCheckClient = usePluginClient(HealthCheckApi);
-  const satelliteClient = usePluginClient(SatelliteApi);
 
   // Resolve run.environmentId to a human-readable name in the run-history
   // table. Uses ALL environments (not just those still assigned to the system)
@@ -211,9 +237,9 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   );
 
   // Fetch satellites for source filter
-  const { data: satellitesData } = satelliteClient.listSatellites.useQuery(
-    {},
-    { enabled: canReadSatellites },
+  // `readyData`: the source filter's options only.
+  const satellitesData = readyData(
+    satelliteClient.listSatellites.useGatedQuery({}, { enabled: canReadSatellites }),
   );
   const satellites = satellitesData?.satellites ?? [];
 
@@ -278,6 +304,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     loading: chartLoading,
     isFetching: chartFetching,
     bucketIntervalSeconds,
+    error: chartError,
+    refetch: refetchChart,
   } = useHealthCheckData({
     systemId,
     configurationId: item.configurationId,
@@ -292,7 +320,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   });
 
   const anomalyClient = usePluginClient(AnomalyApi);
-  const { data: baselines = [] } = anomalyClient.getAnomalyBaselines.useQuery(
+  // `readyData`: the Expected band is an overlay; charts render without it.
+  const baselinesRead = anomalyClient.getAnomalyBaselines.useGatedQuery(
     // Server-side env scoping: thread the drawer's `item.environmentId`
     // through so baselines resolve to the clicked env only. `undefined`
     // (single-env rollup row) returns all envs; `null` → env-less slice; a
@@ -300,12 +329,14 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     { systemId, configurationId: item.configurationId, environmentId: item.environmentId },
     { enabled: !!systemId && !!item.configurationId }
   );
+  const baselines = useMemo(() => readyData(baselinesRead) ?? [], [baselinesRead]);
 
   // Pagination for history table
   const pagination = usePagination({ defaultLimit: 10 });
 
-  const { data: historyData, isLoading: historyLoading } =
-    healthCheckClient.getHistory.useQuery({
+  // Who may open a run also reads in its row why it failed; everybody else
+  // gets the public history, which carries the status alone.
+  const historyInput = {
     systemId,
     configurationId: item.configurationId,
     limit: pagination.limit,
@@ -317,19 +348,39 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     // the run-history table shows only that env's runs; `null` selects the
     // env-less slice; `undefined` (single-env rollup row) queries all runs.
     environmentId: item.environmentId,
-    sortOrder: "desc",
+    sortOrder: "desc" as const,
+  };
+  // Both reads go through `historyRead` below, which shows its error.
+  // false-all-clear-safe: historyRead renders QueryErrorState
+  const publicHistory = healthCheckClient.getHistory.useGatedQuery(historyInput, {
+    enabled: !canViewDetails,
   });
+  // false-all-clear-safe: historyRead renders QueryErrorState
+  const detailedHistory = healthCheckClient.getDetailedHistory.useGatedQuery(historyInput, {
+    enabled: canViewDetails,
+  });
+  const historyRead = canViewDetails ? detailedHistory : publicHistory;
 
+  const historyData = readyData(historyRead);
+  const historyLoading = historyRead.state === "loading";
   usePaginationSync(pagination, historyData?.total);
 
   // The runs table keeps the previous page rendered during refetches itself
   // (useKeptPrevious inside HealthCheckRunsTable).
-  const runs = historyData?.runs ?? [];
+  const runs: HealthCheckRunDetailed[] = historyData?.runs ?? [];
 
   // Selected run for the nested detail sheet.
   const [detailRunId, setDetailRunId] = useState<string | undefined>();
 
-  const { isLowPower } = usePerformance();
+  const detailRun = runs.find((run) => run.id === detailRunId);
+  const detailTitle = detailRun
+    ? runTitle({
+        checkName: item.name,
+        verdict: runOutcome(detailRun).verdict,
+        at: formatters.dateTime(detailRun.timestamp),
+      })
+    : item.name;
+
   const chartBuckets = chartContext?.buckets ?? [];
   const healthyPercent = bucketHealthyPercent({ buckets: chartBuckets });
   const avgLatency = bucketAvgLatencyMs({ buckets: chartBuckets });
@@ -353,21 +404,23 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
           <div className="flex items-center justify-between pr-8 gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <SheetTitle className="truncate">{item.name}</SheetTitle>
-              <Badge variant="secondary" className="hidden sm:inline-flex shrink-0">
-                {item.strategyId}
-              </Badge>
+              {typeLabel && (
+                <Badge variant="secondary" className="hidden sm:inline-flex shrink-0">
+                  {typeLabel}
+                </Badge>
+              )}
             </div>
             {canViewDetails && (
               <Link
                 to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                   systemId,
-                  configurationId: item.configurationId,
+                  configId: item.configurationId,
                 })}
-                className="text-sm text-primary hover:underline flex items-center gap-1 shrink-0"
+                className={cn(standaloneLinkClass, "text-sm flex items-center gap-1 shrink-0")}
               >
-                <span className="hidden sm:inline">Open Full Detail</span>
+                <span className="hidden sm:inline">Open full detail</span>
                 <span className="sm:hidden">Details</span>
-                <ExternalLink className="h-3.5 w-3.5" />
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden />
               </Link>
             )}
           </div>
@@ -380,42 +433,42 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
           {/* Zone 1 — Hero status banner */}
           <div
             className={cn(
-              chartCardChromeClass({ isLowPower }),
+              chartCardChromeClass(),
               "space-y-3 p-[var(--d-pad)]",
             )}
           >
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <HealthStatusPill
-                tone={statusToTone({ status: item.state })}
-                label={statusToLabel({ status: item.state })}
+                status={statusToKind({ status: item.state })}
+                label={checkStatusWord({ status: item.state })}
               />
               <div className="flex flex-wrap items-end justify-end gap-x-5 gap-y-2">
                 <BannerStat
-                  value={healthyPercent === null ? "—" : `${healthyPercent}%`}
-                  label="healthy"
+                  value={healthyPercent === null ? NO_VALUE : `${healthyPercent}%`}
+                  label="passed"
                 />
                 <BannerStat
-                  value={avgLatency === null ? "—" : `${avgLatency}ms`}
+                  value={avgLatency === null ? NO_VALUE : `${formatNumber(avgLatency)} ms`}
                   label="avg latency"
                 />
                 <BannerStat
-                  value={`${item.intervalSeconds}s`}
-                  label="interval"
+                  value={scheduleLabel({ intervalSeconds: item.intervalSeconds })}
+                  label="schedule"
                 />
                 {/* A check that has gone quiet is showing a status nobody is
-                    verifying any more, so the age is warned rather than stated
+                    verifying anymore, so the age is warned rather than stated
                     flatly - otherwise a dead probe reads like a passing one. */}
                 <BannerStat
                   value={
                     item.lastRunAt
-                      ? formatDistanceToNow(item.lastRunAt, { addSuffix: true })
+                      ? formatters.relative(item.lastRunAt)
                       : "Never"
                   }
                   label={runIsStale ? "last run (stale)" : "last run"}
                   warn={runIsStale}
                   title={
                     item.lastRunAt
-                      ? format(item.lastRunAt, "PPpp")
+                      ? formatters.dateTimeSeconds(item.lastRunAt)
                       : undefined
                   }
                 />
@@ -430,7 +483,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
           {/* Zone 2 — Timeline Charts */}
           <div className="space-y-6">
             {/* Filters */}
-            <Accordion type="single" collapsible className="w-full">
+            <Accordion mode="optional" className="w-full">
               <AccordionItem value="filters" className="border-none">
                 <AccordionTrigger className="py-2 text-sm text-muted-foreground hover:no-underline hover:text-foreground">
                   <div className="flex items-center gap-3 text-xs">
@@ -442,7 +495,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                     {canReadSatellites && satellites.length > 0 && (
                       <div className="flex items-center gap-1.5 bg-muted/50 text-muted-foreground px-2 py-0.5 rounded-md border border-border/50">
                         {sourceFilter && sourceFilter !== "local" ? (
-                          <SatelliteIcon className="h-3.5 w-3.5 text-status-warn" />
+                          <SatelliteIcon className="h-3.5 w-3.5 text-status-degraded-text" />
                         ) : (
                           <Server className="h-3.5 w-3.5" />
                         )}
@@ -456,21 +509,21 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                     <div className="flex items-center gap-3 flex-wrap">
                       <DateRangeFilter
                         value={pendingCustomRange ?? dateRange}
-                        onChange={handleDateRangeChange}
-                        onCustomChange={handleCustomDateChange}
+                        onValueChange={handleDateRangeChange}
+                        onCustomValueChange={handleCustomDateChange}
                         disabled={chartFetching}
                       />
                       {pendingCustomRange && (
-                        <button
+                        <Button
+                          size="sm"
                           onClick={handleApplyCustomRange}
                           disabled={
                             chartFetching ||
                             pendingCustomRange.startDate >= pendingCustomRange.endDate
                           }
-                          className="px-3 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
                         >
                           Apply
-                        </button>
+                        </Button>
                       )}
                       {chartFetching && (
                         <Spinner
@@ -490,6 +543,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                         filters={runFilters}
                         onFiltersChange={setRunFilters}
                         facets={[runSourceControl({ satellites })]}
+                        noun={{ singular: "run", plural: "runs" }}
                         searchable={false}
                       />
                     )}
@@ -501,6 +555,12 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
             {/* Charts */}
             {chartLoading ? (
               <LoadingSpinner />
+            ) : chartError ? (
+              <QueryErrorState
+                error={chartError}
+                onRetry={refetchChart}
+                resource="chart data"
+              />
             ) : chartContext && chartContext.buckets.length > 0 ? (
               <div className="space-y-4">
                 {bucketIntervalSeconds && (
@@ -510,12 +570,13 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   />
                 )}
                 <ChartCard
-                  title="Status Timeline"
+                  title="Status timeline"
                   heroValue={
-                    healthyPercent === null ? "—" : `${healthyPercent}%`
+                    healthyPercent === null ? NO_VALUE : `${healthyPercent}%`
                   }
                 >
                   <StackedTimeline
+                    unit="run"
                     buckets={bucketsToStacked({
                       buckets: chartContext.buckets,
                     })}
@@ -524,8 +585,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   />
                 </ChartCard>
                 <ChartCard
-                  title="Average Execution Duration"
-                  heroValue={avgLatency === null ? "—" : `${avgLatency}ms`}
+                  title="Average run time"
+                  heroValue={avgLatency === null ? NO_VALUE : `${formatNumber(avgLatency)} ms`}
                   actions={<BaselineChipStack chips={latencyChips} />}
                 >
                   <HealthCheckLatencyChart
@@ -547,13 +608,20 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
             )}
           </div>
 
-          {/* Zone 3 — Recent Runs */}
-          {(runs.length > 0 || runsStatusFilter !== undefined) && (
+          {/* Zone 3: recent runs. A failed read is an error, never "No runs". */}
+          {historyRead.state === "error" && (
+            <QueryErrorState
+              error={historyRead.error}
+              onRetry={() => void historyRead.refetch()}
+              resource="runs"
+            />
+          )}
+          {historyRead.state !== "error" && (runs.length > 0 || runsStatusFilter !== undefined) && (
             <div className="space-y-3">
               <div className="flex items-center gap-4">
                 <div className="flex-1 h-px bg-border" />
                 <span className="text-sm text-muted-foreground flex items-center gap-2">
-                  Recent Runs
+                  Recent runs
                   {historyLoading && (
                     <Spinner size="sm" className="h-3 w-3" />
                   )}
@@ -576,11 +644,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 }}
                 facets={[runStatusControl]}
                 loading={historyLoading || environmentLabelsLoading}
-                emptyMessage={
-                  runsStatusFilter === undefined
-                    ? "No runs found."
-                    : `No runs match the ${runsStatusFilter} filter.`
-                }
+                filtered={runsStatusFilter !== undefined || sourceFilter !== undefined}
                 environmentLabels={environmentLabels}
                 pagination={pagination}
                 selectedRunId={detailRunId}
@@ -590,15 +654,14 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
               />
               <div className="text-center">
                 {canViewDetails && (
-                  <Link
+                  <SectionCardAction
                     to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                       systemId,
-                      configurationId: item.configurationId,
+                      configId: item.configurationId,
                     })}
-                    className="text-sm text-primary hover:underline"
                   >
-                    View all runs →
-                  </Link>
+                    View all runs
+                  </SectionCardAction>
                 )}
               </div>
             </div>
@@ -617,23 +680,23 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
         <SheetContent size="lg">
           <SheetHeader>
             <div className="flex items-center justify-between gap-4 pr-8">
-              <SheetTitle>Run detail</SheetTitle>
+              <SheetTitle>{detailTitle}</SheetTitle>
               {detailRunId && (
                 <Link
                   to={resolveRoute(healthcheckRoutes.routes.historyRun, {
                     systemId,
-                    configurationId: item.configurationId,
+                    configId: item.configurationId,
                     runId: detailRunId,
                   })}
-                  className="flex shrink-0 items-center gap-1 text-sm text-primary hover:underline"
+                  className={cn(standaloneLinkClass, "flex shrink-0 items-center gap-1 text-sm")}
                 >
                   Open in full history
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden />
                 </Link>
               )}
             </div>
             <SheetDescription className="sr-only">
-              Details for the selected health check run
+              Details for the selected health check run.
             </SheetDescription>
           </SheetHeader>
           <SheetBody>

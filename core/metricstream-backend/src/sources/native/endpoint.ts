@@ -17,7 +17,7 @@ import {
   methodNotAllowed,
   payloadTooLarge,
   rateLimited,
-} from "../http/respond";
+} from "@checkstack/ingest-utils";
 import { parseNativeMetricsBody } from "@checkstack/metricstream-common";
 
 export function createNativeMetricsHandler({

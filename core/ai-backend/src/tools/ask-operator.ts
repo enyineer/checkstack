@@ -1,10 +1,7 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
-  aiAccess,
-  pluginMetadata as aiPluginMetadata,
-} from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
+  aiAccess } from "@checkstack/ai-common";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /** One selectable answer to an {@link createAskOperatorTool} question. */
 export const AskOperatorOptionSchema = z.object({
@@ -63,7 +60,8 @@ export function createAskOperatorTool(): RegisteredAiTool<
   AskOperatorCard
 > {
   return {
-    name: "askOperator",
+    id: "askOperator",
+    label: "Ask the operator",
     description:
       "Ask the operator a question with clickable answer options instead of a plaintext list. Provide a short question and 1-6 options (each a label, plus an optional value that is sent when clicked). Use this for any clarifying question that has discrete choices - which system, which protocol, how often, which environment - rather than asking in prose. Calling this ends your turn: the operator's choice arrives as their next message, so do not add more text or call other tools after it. For a genuinely free-form answer (e.g. a URL), either ask in prose or set allowFreeText so they can type one alongside the chips.",
     effect: "read",
@@ -72,7 +70,7 @@ export function createAskOperatorTool(): RegisteredAiTool<
     transports: ["chat"],
     input: AskOperatorInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse),
+      aiAccess.chatUse.qualifiedId,
     ],
     async execute({ input }) {
       return {

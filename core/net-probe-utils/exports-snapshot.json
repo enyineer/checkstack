@@ -1,0 +1,20 @@
+{
+  "package": "@checkstack/net-probe-utils",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ConnectedTcp": "interface",
+      "ConnectedTls": "interface",
+      "EgressPolicy": "interface",
+      "SocketLineReader": "class",
+      "TlsPeerInfo": "interface",
+      "TlsTrust": "interface",
+      "connectGuardedTcp": "function",
+      "connectGuardedTls": "function",
+      "describeTlsPeer": "function",
+      "resolveGuardedTarget": "function",
+      "upgradeToTls": "function"
+    }
+  },
+  "patterns": []
+}

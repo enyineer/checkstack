@@ -11,7 +11,7 @@ interface PaletteEmptyStateProps {
 /**
  * Centered empty / loading state for the command palette.
  *
- * Frames a Search glyph in a soft inset circle above the message so an empty
+ * Frames a Search glyph in an inset tile above the message so an empty
  * result list still reads as a deliberate, premium surface rather than a lone
  * line of muted text.
  */
@@ -23,7 +23,7 @@ export const PaletteEmptyState: React.FC<PaletteEmptyStateProps> = ({
     <div className="flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
       <span
         className={cn(
-          "grid place-items-center size-10 rounded-full bg-surface-inset",
+          "grid place-items-center size-10 rounded-lg border border-border bg-surface-inset",
           !isLowPower && "animate-pulse",
         )}
       >

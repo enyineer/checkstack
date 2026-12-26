@@ -43,13 +43,26 @@ describe("CIDR matching", () => {
 
   it("findBlockingCidr returns the first matching denied range", () => {
     expect(
-      findBlockingCidr("169.254.169.254", DEFAULT_EGRESS_DENY_CIDRS),
+      findBlockingCidr({
+        ip: "169.254.169.254",
+        denyCidrs: DEFAULT_EGRESS_DENY_CIDRS,
+      }),
     ).toBe("169.254.0.0/16");
-    expect(findBlockingCidr("8.8.8.8", DEFAULT_EGRESS_DENY_CIDRS)).toBeNull();
-    // RFC1918 is NOT in the default denylist (internal probing stays allowed).
-    expect(findBlockingCidr("10.1.2.3", DEFAULT_EGRESS_DENY_CIDRS)).toBeNull();
     expect(
-      findBlockingCidr("192.168.1.1", DEFAULT_EGRESS_DENY_CIDRS),
+      findBlockingCidr({ ip: "8.8.8.8", denyCidrs: DEFAULT_EGRESS_DENY_CIDRS }),
+    ).toBeNull();
+    // RFC1918 is NOT in the default denylist (internal probing stays allowed).
+    expect(
+      findBlockingCidr({
+        ip: "10.1.2.3",
+        denyCidrs: DEFAULT_EGRESS_DENY_CIDRS,
+      }),
+    ).toBeNull();
+    expect(
+      findBlockingCidr({
+        ip: "192.168.1.1",
+        denyCidrs: DEFAULT_EGRESS_DENY_CIDRS,
+      }),
     ).toBeNull();
   });
 });
@@ -79,33 +92,52 @@ describe("IPv6 addresses embedding a denied IPv4", () => {
 
   for (const [ip, expected] of smuggled) {
     it(`blocks ${ip} via its embedded IPv4 (${expected})`, () => {
-      expect(findBlockingCidr(ip, v4Deny)).toBe(expected);
+      expect(findBlockingCidr({ ip, denyCidrs: v4Deny })).toBe(expected);
     });
   }
 
   it("blocks the hex-mapped metadata IP with the DEFAULT denylist", () => {
     expect(
-      findBlockingCidr("::ffff:a9fe:a9fe", DEFAULT_EGRESS_DENY_CIDRS),
+      findBlockingCidr({
+        ip: "::ffff:a9fe:a9fe",
+        denyCidrs: DEFAULT_EGRESS_DENY_CIDRS,
+      }),
     ).toBe("169.254.0.0/16");
     expect(
-      findBlockingCidr("64:ff9b::a9fe:a9fe", DEFAULT_EGRESS_DENY_CIDRS),
+      findBlockingCidr({
+        ip: "64:ff9b::a9fe:a9fe",
+        denyCidrs: DEFAULT_EGRESS_DENY_CIDRS,
+      }),
     ).toBe("169.254.0.0/16");
   });
 
   it("still matches the IPv6 form against v6 ranges", () => {
-    expect(findBlockingCidr("::ffff:a9fe:a9fe", ["::ffff:0:0/96"])).toBe(
-      "::ffff:0:0/96",
-    );
+    expect(
+      findBlockingCidr({
+        ip: "::ffff:a9fe:a9fe",
+        denyCidrs: ["::ffff:0:0/96"],
+      }),
+    ).toBe("::ffff:0:0/96");
   });
 
   it("does not over-block: embedded public IPv4 and plain IPv6 stay allowed", () => {
-    expect(findBlockingCidr("::ffff:8.8.8.8", v4Deny)).toBeNull();
-    expect(findBlockingCidr("64:ff9b::808:808", v4Deny)).toBeNull();
-    expect(findBlockingCidr("2002:808:808::1", v4Deny)).toBeNull();
-    expect(findBlockingCidr("2001:4860:4860::8888", v4Deny)).toBeNull();
+    expect(
+      findBlockingCidr({ ip: "::ffff:8.8.8.8", denyCidrs: v4Deny }),
+    ).toBeNull();
+    expect(
+      findBlockingCidr({ ip: "64:ff9b::808:808", denyCidrs: v4Deny }),
+    ).toBeNull();
+    expect(
+      findBlockingCidr({ ip: "2002:808:808::1", denyCidrs: v4Deny }),
+    ).toBeNull();
+    expect(
+      findBlockingCidr({ ip: "2001:4860:4860::8888", denyCidrs: v4Deny }),
+    ).toBeNull();
     // `::` and `::1` are IPv6 special addresses, not embedded IPv4.
-    expect(findBlockingCidr("::1", ["0.0.0.0/8"])).toBeNull();
-    expect(findBlockingCidr("::", ["0.0.0.0/8"])).toBeNull();
+    expect(
+      findBlockingCidr({ ip: "::1", denyCidrs: ["0.0.0.0/8"] }),
+    ).toBeNull();
+    expect(findBlockingCidr({ ip: "::", denyCidrs: ["0.0.0.0/8"] })).toBeNull();
   });
 
   it("rejects a hostname that resolves to a hex-mapped metadata IP", async () => {

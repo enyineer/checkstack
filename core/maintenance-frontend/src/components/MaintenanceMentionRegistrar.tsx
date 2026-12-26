@@ -1,12 +1,14 @@
+import { useAllMaintenances } from "../use-all-maintenances";
 import { useEffect } from "react";
 import {
   filterMentionCandidates,
+  readyData,
   setMentionResolve,
   setMentionSearch,
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { MaintenanceApi } from "../api";
-import { MAINTENANCE_MENTION_TYPE } from "../utils/mentions";
+import { maintenanceMention } from "../utils/mentions";
 
 /**
  * Headless component that installs maintenance search for the `#` mention
@@ -25,12 +27,12 @@ export const MaintenanceMentionRegistrar = () => {
   // incidents are (see `IncidentMentionRegistrar`): a finished window is a
   // perfectly normal thing to reference afterwards.
   // `filterMentionCandidates` sorts them behind everything still live.
-  const { data } = maintenanceClient.listMaintenances.useQuery({
-    includeCompleted: true,
-  });
+  const read = useAllMaintenances({ filters: { includeCompleted: true } });
+  // Picker options have a neutral fallback (no suggestions), not an empty state.
+  const data = readyData(read);
 
   useEffect(() => {
-    const candidates = (data?.maintenances ?? []).map((maintenance) => ({
+    const candidates = (data?.items ?? []).map((maintenance) => ({
       id: maintenance.id,
       label: maintenance.title,
       description: `Maintenance - ${maintenance.status}`,
@@ -42,7 +44,7 @@ export const MaintenanceMentionRegistrar = () => {
     }));
 
     setMentionSearch({
-      type: MAINTENANCE_MENTION_TYPE,
+      mention: maintenanceMention,
       search: async ({ query }) => filterMentionCandidates({ candidates, query }),
     });
   }, [data]);
@@ -51,7 +53,7 @@ export const MaintenanceMentionRegistrar = () => {
   // eslint-disable-next-line checkstack/no-state-seed-in-effect -- this registers a global mention resolver, not editable component state; keep the client dependency so a changed client gets a current resolver.
   useEffect(() => {
     setMentionResolve({
-      type: MAINTENANCE_MENTION_TYPE,
+      mention: maintenanceMention,
       resolveRefs: async ({ ids }) => {
         const result = await maintenanceClient.resolveMaintenanceRefs.call({
           ids,

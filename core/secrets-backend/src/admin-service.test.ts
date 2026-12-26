@@ -1,33 +1,11 @@
 import { describe, it, expect, mock } from "bun:test";
 import { MIN_MASKABLE_LENGTH } from "@checkstack/secrets-common";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createSecretAdminService } from "./admin-service";
-import type { SecretBackend } from "./secret-backend";
+import { createFakeSecretBackend } from "./testing/fake-backend";
 
-function fakeBackend(): SecretBackend {
-  const store: Record<string, string> = {};
-  const backend: SecretBackend = {
-    id: "local",
-    get: async ({ name }: { name: string }) => store[name],
-    set: async ({ name, value }: { name: string; value: string }) => {
-      store[name] = value;
-    },
-    delete: async ({ name }: { name: string }) => {
-      delete store[name];
-    },
-    list: async () =>
-      Object.keys(store).map((name) => ({
-        id: name,
-        name,
-        description: null,
-        hasValue: true,
-        backend: "local",
-        createdBy: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })),
-  };
-  return backend;
+function fakeBackend() {
+  return createFakeSecretBackend({ localId: "local", isDefault: true });
 }
 
 function makeService(logger?: Logger) {
@@ -35,6 +13,7 @@ function makeService(logger?: Logger) {
   return createSecretAdminService({
     getActiveBackend: async () => backend,
     onChanged: async () => {},
+      recordLifecycle: async () => {},
     logger,
   });
 }

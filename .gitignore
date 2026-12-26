@@ -4,10 +4,10 @@ node_modules/
 dist/
 *.tsbuildinfo
 .tsbuild/
-packages/frontend/public/vendor/
 runtime_plugins/
 .dev/
 plugins/_test-scaffolds/
+core/scripts/.scaffold-fixtures/
 reports/
 storybook-static/
 docs/.astro/
@@ -28,3 +28,16 @@ backups/
 .cache/
 
 .screenshots/
+
+# checkstack-dev's embedded database and plugin-pack output (per plugin package)
+.checkstack/
+
+# Local dev tooling, never committed
+.claude/launch.json
+.email-preview/
+
+# Backstage plugin docs are pulled from enyineer/checkstack-backstage at the sha
+# pinned in docs/backstage-docs.lock.json (scripts/sync-backstage-docs.ts).
+# Generated on every docs build/dev run; never commit them.
+docs/src/content/docs/developer-guide/integrations/backstage-plugin/
+docs/.cache/

@@ -1,7 +1,5 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   aiAccess,
-  pluginMetadata as aiPluginMetadata,
   SearchDocsInputSchema,
   SearchDocsOutputSchema,
   GetDocInputSchema,
@@ -13,11 +11,11 @@ import {
   type GetDocInput,
   type GetDocOutput,
   type ListDocsInput,
-  type ListDocsOutput,
-} from "@checkstack/ai-common";
+  type ListDocsOutput } from "@checkstack/ai-common";
+import { countLabel } from "@checkstack/common";
 import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
 import { rankDocs, isStrongTopHit, type RankedDocHit } from "./rank-docs";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { MAX_TOOL_RESULT_CHARS } from "../chat/result-clamp.logic";
 
 /**
@@ -113,7 +111,7 @@ function searchNote(hits: RankedDocHit[]): string {
  */
 
 /** The qualified access rule both docs tools require: `ai.chat.read`. */
-const AI_CHAT_READ = qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse);
+const AI_CHAT_READ = aiAccess.chatUse.qualifiedId;
 
 /**
  * Builds `ai.searchDocs`: keyword/BM25-ish ranking over the bundled index. The
@@ -128,7 +126,8 @@ export function createSearchDocsTool({
   index?: readonly DocsIndexEntry[];
 } = {}): RegisteredAiTool<SearchDocsInput, SearchDocsOutput> {
   return {
-    name: "searchDocs",
+    id: "searchDocs",
+    label: "Search documentation",
     description:
       "Search Checkstack's own documentation by keyword and return the most " +
       "relevant pages with a short snippet and a relevance score from each, plus " +
@@ -162,7 +161,8 @@ export function createListDocsTool({
   index?: readonly DocsIndexEntry[];
 } = {}): RegisteredAiTool<ListDocsInput, ListDocsOutput> {
   return {
-    name: "listDocs",
+    id: "listDocs",
+    label: "Browse documentation",
     description:
       "List the Checkstack documentation sitemap - every page's slug, title, and " +
       "description (pass an optional `section` like \"user-guide\" or " +
@@ -207,7 +207,8 @@ export function createGetDocTool({
   index?: readonly DocsIndexEntry[];
 } = {}): RegisteredAiTool<GetDocInput, GetDocOutput> {
   return {
-    name: "getDoc",
+    id: "getDoc",
+    label: "Read a documentation page",
     description:
       "Read one Checkstack documentation page in full by its slug. Copy the " +
       "slug verbatim from a {{tool:ai.searchDocs}} or {{tool:ai.listDocs}} " +
@@ -250,7 +251,7 @@ export function createGetDocTool({
       if (offset > entry.content.length) {
         throw new Error(
           `Offset ${offset} is past the end of "${entry.slug}" ` +
-            `(${entry.content.length} characters). Use a nextOffset from a ` +
+            `(${countLabel({ count: entry.content.length, singular: "character" })}). Use a nextOffset from a ` +
             "previous getDoc result, or omit offset to read from the start.",
         );
       }

@@ -43,7 +43,7 @@ export const ScriptServicesBooter: React.FC = () => {
         id="automation-script-services-booter"
         language="typescript"
         value=""
-        onChange={() => {}}
+        onValueChange={() => {}}
         minHeight="1px"
         allowPopout={false}
         readOnly

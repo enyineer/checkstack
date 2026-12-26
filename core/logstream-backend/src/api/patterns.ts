@@ -13,15 +13,19 @@ import { createHash } from "node:crypto";
 import { ORPCError } from "@orpc/server";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import {
+  emitResourceLifecycle,
   withScopedTransaction,
+  type EmitHookFn,
   type EventBus,
-  type Logger,
   type SafeDatabase,
   type ScopedTransaction,
+  notFound,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import {
   bandFromSeverityNumber,
   LogStreamConfigSchema,
+  logstreamResourceTypes,
   type CreatePattern,
   type DeletePattern,
   type SetPatternHidden,
@@ -130,14 +134,52 @@ async function assertUnderUserPatternCap({
   }
 }
 
+/**
+ * A pattern is a sub-entity of its stream: authoring or changing one is an
+ * `updated` of the stream (`changedFields: ["patterns"]`). Recorded THROUGH
+ * `tx`, the transaction doing the pattern write, so it commits or rolls back
+ * with it.
+ */
+function announcePatternsChanged({
+  emitHook,
+  tx,
+  streamId,
+}: {
+  emitHook: EmitHookFn;
+  tx: Tx;
+  streamId: string;
+}): Promise<void> {
+  return emitResourceLifecycle({
+    emitHook,
+    event: "updated",
+    resourceType: logstreamResourceTypes.stream,
+    ids: [streamId],
+    changedFields: ["patterns"],
+    tx,
+  });
+}
+
 // ============================================================================
 // OPERATIONS
 // ============================================================================
 
+/**
+ * Every pattern write takes the `emitHook` that records the stream's
+ * `core.resource.updated` event in the SAME transaction as the write.
+ */
 export interface PatternOperations {
-  createPattern(input: CreatePattern): Promise<LogPattern>;
-  deletePattern(input: DeletePattern): Promise<void>;
-  setPatternHidden(input: SetPatternHidden): Promise<LogPattern>;
+  createPattern(
+    input: CreatePattern,
+    options: { emitHook: EmitHookFn },
+  ): Promise<LogPattern>;
+  deletePattern(
+    input: DeletePattern,
+    options: { emitHook: EmitHookFn },
+  ): Promise<void>;
+  setPatternHidden(
+    input: SetPatternHidden,
+    options: { emitHook: EmitHookFn },
+  ): Promise<LogPattern>;
   /**
    * Mute/unmute a pattern for alerting, recording `actor` as who muted it.
    * Reports the health checks that watch this exact pattern: they keep
@@ -145,7 +187,7 @@ export interface PatternOperations {
    */
   setPatternMuted(
     input: SetPatternMuted,
-    ctx: { actor: Actor },
+    ctx: { actor: Actor; emitHook: EmitHookFn },
   ): Promise<SetPatternMutedResult>;
   testPattern(input: TestPattern): Promise<TestPatternResult>;
   maskLine(input: MaskLine): Promise<MaskLineResult>;
@@ -173,7 +215,7 @@ export function createPatternOperations({
   ): Promise<void> {
     if (!eventBus) return;
     try {
-      await eventBus.emit(logstreamPatternsChangedHook, payload);
+      await eventBus.emit({ hook: logstreamPatternsChangedHook, payload });
     } catch (error) {
       logger.warn(
         `logstream: failed to broadcast pattern change (${payload.action}): ${String(error)}`,
@@ -195,7 +237,7 @@ export function createPatternOperations({
   }
 
   return {
-    async createPattern({ streamId, template }) {
+    async createPattern({ streamId, template }, { emitHook }) {
       const tokens = templateToTokens(template);
       // Validate in the MASKED-token space the builder authors in.
       if (tokens.length === 0 || tokens.length > MAX_TOKENS) {
@@ -215,66 +257,73 @@ export function createPatternOperations({
 
       // The cap check and the insert/promote must be one atomic unit, or two
       // concurrent creates could both pass the count and breach the cap.
-      const row = await withScopedTransaction(db, async (tx) => {
-        const [existing] = await tx
-          .select({ origin: logPatterns.origin })
-          .from(logPatterns)
-          .where(and(eq(logPatterns.id, id), eq(logPatterns.streamId, streamId)))
-          .limit(1);
+      const row = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const [existing] = await tx
+            .select({ origin: logPatterns.origin })
+            .from(logPatterns)
+            .where(
+              and(eq(logPatterns.id, id), eq(logPatterns.streamId, streamId)),
+            )
+            .limit(1);
 
-        if (existing) {
-          // A user pattern with this exact template already exists: a real
-          // duplicate, reported as a 409 (never a silent overwrite).
-          if (existing.origin === "user") {
+          if (existing) {
+            // A user pattern with this exact template already exists: a real
+            // duplicate, reported as a 409 (never a silent overwrite).
+            if (existing.origin === "user") {
+              throw new ORPCError("CONFLICT", {
+                message:
+                  "A pattern with this template already exists on this stream.",
+              });
+            }
+            // The template was already MINED under this same id. "Create pattern
+            // from this line" should not dead-end - PROMOTE the mined row to a
+            // protected user pattern in place (keeping its counts, first/last-seen
+            // and mined sample) rather than 409. Promotion joins the protected
+            // set, so it is subject to the same per-stream cap.
+            await assertUnderUserPatternCap({ tx, streamId });
+            const [promoted] = await tx
+              .update(logPatterns)
+              .set({ origin: "user" })
+              .where(
+                and(eq(logPatterns.id, id), eq(logPatterns.streamId, streamId)),
+              )
+              .returning();
+            await announcePatternsChanged({ emitHook, tx, streamId });
+            return promoted!;
+          }
+
+          await assertUnderUserPatternCap({ tx, streamId });
+          const [inserted] = await tx
+            .insert(logPatterns)
+            .values({
+              id,
+              streamId,
+              template,
+              tokenCount: tokens.length,
+              firstSeenAt: at,
+              lastSeenAt: at,
+              // The template itself is the display sample for a user pattern.
+              sampleBody: template,
+              totalCount: 0,
+              severityMax: 0,
+              origin: "user",
+            })
+            // A row can still appear between the SELECT and here (e.g. ingest
+            // mined it, or a racing create): fall through to a 409 rather than
+            // overwrite. The user can retry, and the retry then promotes it.
+            .onConflictDoNothing()
+            .returning();
+          if (!inserted) {
             throw new ORPCError("CONFLICT", {
               message:
                 "A pattern with this template already exists on this stream.",
             });
           }
-          // The template was already MINED under this same id. "Create pattern
-          // from this line" should not dead-end - PROMOTE the mined row to a
-          // protected user pattern in place (keeping its counts, first/last-seen
-          // and mined sample) rather than 409. Promotion joins the protected
-          // set, so it is subject to the same per-stream cap.
-          await assertUnderUserPatternCap({ tx, streamId });
-          const [promoted] = await tx
-            .update(logPatterns)
-            .set({ origin: "user" })
-            .where(
-              and(eq(logPatterns.id, id), eq(logPatterns.streamId, streamId)),
-            )
-            .returning();
-          return promoted!;
-        }
-
-        await assertUnderUserPatternCap({ tx, streamId });
-        const [inserted] = await tx
-          .insert(logPatterns)
-          .values({
-            id,
-            streamId,
-            template,
-            tokenCount: tokens.length,
-            firstSeenAt: at,
-            lastSeenAt: at,
-            // The template itself is the display sample for a user pattern.
-            sampleBody: template,
-            totalCount: 0,
-            severityMax: 0,
-            origin: "user",
-          })
-          // A row can still appear between the SELECT and here (e.g. ingest
-          // mined it, or a racing create): fall through to a 409 rather than
-          // overwrite. The user can retry, and the retry then promotes it.
-          .onConflictDoNothing()
-          .returning();
-        if (!inserted) {
-          throw new ORPCError("CONFLICT", {
-            message:
-              "A pattern with this template already exists on this stream.",
-          });
-        }
-        return inserted;
+          await announcePatternsChanged({ emitHook, tx, streamId });
+          return inserted;
+        },
       });
 
       // Post-commit: tell every pod to install (or re-pin as protected, on a
@@ -290,7 +339,7 @@ export function createPatternOperations({
       return mapPatternRow(row, now());
     },
 
-    async deletePattern({ streamId, patternId }) {
+    async deletePattern({ streamId, patternId }, { emitHook }) {
       const [existing] = await db
         .select({ origin: logPatterns.origin })
         .from(logPatterns)
@@ -302,7 +351,7 @@ export function createPatternOperations({
         )
         .limit(1);
       if (!existing) {
-        throw new ORPCError("NOT_FOUND", { message: "Pattern not found" });
+        throw notFound({ what: "Pattern" });
       }
       if (existing.origin !== "user") {
         // Mined patterns are owned by the Drain engine (learned from lines), not
@@ -337,14 +386,20 @@ export function createPatternOperations({
         });
       }
 
-      await db
-        .delete(logPatterns)
-        .where(
-          and(
-            eq(logPatterns.id, patternId),
-            eq(logPatterns.streamId, streamId),
-          ),
-        );
+      await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          await tx
+            .delete(logPatterns)
+            .where(
+              and(
+                eq(logPatterns.id, patternId),
+                eq(logPatterns.streamId, streamId),
+              ),
+            );
+          await announcePatternsChanged({ emitHook, tx, streamId });
+        },
+      });
 
       await emitPatternsChanged({
         streamId,
@@ -355,22 +410,29 @@ export function createPatternOperations({
       });
     },
 
-    async setPatternHidden({ streamId, patternId, hidden }) {
+    async setPatternHidden({ streamId, patternId, hidden }, { emitHook }) {
       // Both mined and user patterns can be hidden: hiding is a per-identity
       // display + raw-persistence toggle, not ownership (unlike delete).
-      const [row] = await db
-        .update(logPatterns)
-        .set({ hidden })
-        .where(
-          and(
-            eq(logPatterns.id, patternId),
-            eq(logPatterns.streamId, streamId),
-          ),
-        )
-        .returning();
-      if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Pattern not found" });
-      }
+      const row = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const [updated] = await tx
+            .update(logPatterns)
+            .set({ hidden })
+            .where(
+              and(
+                eq(logPatterns.id, patternId),
+                eq(logPatterns.streamId, streamId),
+              ),
+            )
+            .returning();
+          if (!updated) {
+            throw notFound({ what: "Pattern" });
+          }
+          await announcePatternsChanged({ emitHook, tx, streamId });
+          return updated;
+        },
+      });
 
       // Post-commit: tell every pod's engine (in-process or worker tree) so
       // raw-line persistence flips immediately instead of waiting for the
@@ -386,7 +448,10 @@ export function createPatternOperations({
       return mapPatternRow(row, now());
     },
 
-    async setPatternMuted({ streamId, patternId, muted, reason, until }, { actor }) {
+    async setPatternMuted(
+      { streamId, patternId, muted, reason, until },
+      { actor, emitHook },
+    ) {
       const plan = planPatternMute({
         input: { muted, reason, until },
         actor,
@@ -398,19 +463,26 @@ export function createPatternOperations({
       // Both mined and user patterns can be muted (like hiding). Forward-only:
       // only the row's mute record changes - no already-recorded bucket count is
       // rewritten, so muting affects lines ingested from now on.
-      const [row] = await db
-        .update(logPatterns)
-        .set(plan.columns)
-        .where(
-          and(
-            eq(logPatterns.id, patternId),
-            eq(logPatterns.streamId, streamId),
-          ),
-        )
-        .returning();
-      if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Pattern not found" });
-      }
+      const row = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const [updated] = await tx
+            .update(logPatterns)
+            .set(plan.columns)
+            .where(
+              and(
+                eq(logPatterns.id, patternId),
+                eq(logPatterns.streamId, streamId),
+              ),
+            )
+            .returning();
+          if (!updated) {
+            throw notFound({ what: "Pattern" });
+          }
+          await announcePatternsChanged({ emitHook, tx, streamId });
+          return updated;
+        },
+      });
 
       // Post-commit: tell every pod's engine (in-process or worker tree) so
       // classification flips immediately; hydration is the convergence backstop.

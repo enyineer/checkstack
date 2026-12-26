@@ -5,14 +5,14 @@ import { createCachedScope } from "./cached-scope";
 function createMemoryProvider(): CacheProvider {
   const store = new Map<string, unknown>();
   return {
-    get: async <T>(key: string) => store.get(key) as T | undefined,
-    set: async (key, value) => {
+    get: async <T>({ key }: { key: string }) => store.get(key) as T | undefined,
+    set: async ({ key, value }) => {
       store.set(key, value);
     },
-    delete: async (key) => {
+    delete: async ({ key }) => {
       store.delete(key);
     },
-    deleteByPrefix: async (prefix) => {
+    deleteByPrefix: async ({ prefix }) => {
       let removed = 0;
       for (const key of [...store.keys()]) {
         if (key.startsWith(prefix)) {
@@ -22,7 +22,7 @@ function createMemoryProvider(): CacheProvider {
       }
       return removed;
     },
-    has: async (key) => store.has(key),
+    has: async ({ key }) => store.has(key),
   };
 }
 
@@ -30,8 +30,13 @@ function createManager(provider: CacheProvider): CacheManager {
   return {
     getProvider: () => provider,
     getActivePlugin: () => "test",
+    getPlugins: () => [],
+    getPlugin: () => undefined,
     getActiveConfig: () => ({}),
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async () => {},
+    testBackend: async () => ({ ok: true, message: "ready" }),
+    getActiveState: () => ({ status: "active", pluginId: "test" }),
     shutdown: async () => {},
   };
 }
@@ -56,11 +61,11 @@ describe("createCachedScope", () => {
       });
 
       const loader = mock(async () => "hello");
-      const value = await scope.wrap("k", loader);
+      const value = await scope.wrap({ key: "k", loader });
 
       expect(value).toBe("hello");
       expect(loader).toHaveBeenCalledTimes(1);
-      expect(await provider.get<string>("test:k")).toBe("hello");
+      expect(await provider.get<string>({ key: "test:k" })).toBe("hello");
     });
 
     it("returns the cached value on subsequent calls without invoking the loader", async () => {
@@ -71,8 +76,8 @@ describe("createCachedScope", () => {
       });
 
       const loader = mock(async () => "hello");
-      await scope.wrap("k", loader);
-      const second = await scope.wrap("k", loader);
+      await scope.wrap({ key: "k", loader });
+      const second = await scope.wrap({ key: "k", loader });
 
       expect(second).toBe("hello");
       expect(loader).toHaveBeenCalledTimes(1);
@@ -88,9 +93,9 @@ describe("createCachedScope", () => {
       const gate = deferred<string>();
       const loader = mock(() => gate.promise);
 
-      const a = scope.wrap("k", loader);
-      const b = scope.wrap("k", loader);
-      const c = scope.wrap("k", loader);
+      const a = scope.wrap({ key: "k", loader });
+      const b = scope.wrap({ key: "k", loader });
+      const c = scope.wrap({ key: "k", loader });
 
       gate.resolve("once");
       const results = await Promise.all([a, b, c]);
@@ -108,8 +113,8 @@ describe("createCachedScope", () => {
 
       const loader = mock(async (key: string) => `v:${key}`);
       const [a, b] = await Promise.all([
-        scope.wrap("a", () => loader("a")),
-        scope.wrap("b", () => loader("b")),
+        scope.wrap({ key: "a", loader: () => loader("a") }),
+        scope.wrap({ key: "b", loader: () => loader("b") }),
       ]);
 
       expect(a).toBe("v:a");
@@ -128,11 +133,11 @@ describe("createCachedScope", () => {
         throw new Error("boom");
       });
 
-      await expect(scope.wrap("k", loader)).rejects.toThrow("boom");
+      await expect(scope.wrap({ key: "k", loader })).rejects.toThrow("boom");
       // Second call must re-run the loader (no negative caching, no stuck in-flight).
-      await expect(scope.wrap("k", loader)).rejects.toThrow("boom");
+      await expect(scope.wrap({ key: "k", loader })).rejects.toThrow("boom");
       expect(loader).toHaveBeenCalledTimes(2);
-      expect(await provider.has("test:k")).toBe(false);
+      expect(await provider.has({ key: "test:k" })).toBe(false);
     });
 
     it("falls through to the loader if the cache get throws", async () => {
@@ -149,7 +154,7 @@ describe("createCachedScope", () => {
       });
 
       const loader = mock(async () => "ok");
-      const value = await scope.wrap("k", loader);
+      const value = await scope.wrap({ key: "k", loader });
       expect(value).toBe("ok");
       expect(loader).toHaveBeenCalledTimes(1);
     });
@@ -165,8 +170,12 @@ describe("createCachedScope", () => {
         defaultTtlMs: 1000,
       });
 
-      await scope.wrap("k", async () => "v", { ttlMs: 9999 });
-      expect(setSpy).toHaveBeenCalledWith("test:k", "v", 9999);
+      await scope.wrap({ key: "k", loader: async () => "v", ttlMs: 9999 });
+      expect(setSpy).toHaveBeenCalledWith({
+        key: "test:k",
+        value: "v",
+        ttlMs: 9999,
+      });
     });
   });
 
@@ -179,15 +188,20 @@ describe("createCachedScope", () => {
       });
 
       const loader = mock(async (id: string) => `status:${id}`);
-      const result = await scope.wrapMany(["s1", "s2", "s3"], {
+      const result = await scope.wrapMany({
+        ids: ["s1", "s2", "s3"],
         keyFor: (id) => `status:${id}`,
         loader,
       });
 
       expect(result).toEqual(["status:s1", "status:s2", "status:s3"]);
       expect(loader).toHaveBeenCalledTimes(3);
-      expect(await provider.get<string>("hc:status:s1")).toBe("status:s1");
-      expect(await provider.get<string>("hc:status:s2")).toBe("status:s2");
+      expect(await provider.get<string>({ key: "hc:status:s1" })).toBe(
+        "status:s1",
+      );
+      expect(await provider.get<string>({ key: "hc:status:s2" })).toBe(
+        "status:s2",
+      );
     });
 
     it("only calls the loader for missing ids on subsequent calls", async () => {
@@ -198,13 +212,15 @@ describe("createCachedScope", () => {
       });
 
       const loader = mock(async (id: string) => `v:${id}`);
-      await scope.wrapMany(["a", "b"], {
+      await scope.wrapMany({
+        ids: ["a", "b"],
         keyFor: (id) => `e:${id}`,
         loader,
       });
       loader.mockClear();
 
-      const result = await scope.wrapMany(["a", "b", "c"], {
+      const result = await scope.wrapMany({
+        ids: ["a", "b", "c"],
         keyFor: (id) => `e:${id}`,
         loader,
       });
@@ -223,7 +239,8 @@ describe("createCachedScope", () => {
         pluginId: "hc",
       });
 
-      const result = await scope.wrapMany<string, string>([], {
+      const result = await scope.wrapMany<string, string>({
+        ids: [],
         keyFor: (id) => id,
         loader: async () => "x",
       });
@@ -241,14 +258,8 @@ describe("createCachedScope", () => {
       const loader = mock(async (id: string) => `v:${id}`);
 
       const [first, second] = await Promise.all([
-        scope.wrapMany(["a", "b"], {
-          keyFor: (id) => `e:${id}`,
-          loader,
-        }),
-        scope.wrapMany(["a", "c"], {
-          keyFor: (id) => `e:${id}`,
-          loader,
-        }),
+        scope.wrapMany({ ids: ["a", "b"], keyFor: (id) => `e:${id}`, loader }),
+        scope.wrapMany({ ids: ["a", "c"], keyFor: (id) => `e:${id}`, loader }),
       ]);
 
       expect(first).toEqual(["v:a", "v:b"]);
@@ -267,10 +278,11 @@ describe("createCachedScope", () => {
       });
 
       // Warm 'a' only.
-      await provider.set("hc:e:a", "cached:a");
+      await provider.set({ key: "hc:e:a", value: "cached:a" });
 
       const load = mock(async (miss: string[]) => miss.map((id) => `db:${id}`));
-      const result = await scope.wrapManyBatched(["a", "b", "c"], {
+      const result = await scope.wrapManyBatched({
+        ids: ["a", "b", "c"],
         keyFor: (id) => `e:${id}`,
         load,
       });
@@ -280,8 +292,8 @@ describe("createCachedScope", () => {
       expect(load).toHaveBeenCalledTimes(1);
       expect(load.mock.calls[0]![0]).toEqual(["b", "c"]);
       // Misses were written back.
-      expect(await provider.get<string>("hc:e:b")).toBe("db:b");
-      expect(await provider.get<string>("hc:e:c")).toBe("db:c");
+      expect(await provider.get<string>({ key: "hc:e:b" })).toBe("db:b");
+      expect(await provider.get<string>({ key: "hc:e:c" })).toBe("db:c");
     });
 
     it("returns [] for an empty id list without loading", async () => {
@@ -291,7 +303,8 @@ describe("createCachedScope", () => {
         pluginId: "hc",
       });
       const load = mock(async () => []);
-      const result = await scope.wrapManyBatched<string, string>([], {
+      const result = await scope.wrapManyBatched<string, string>({
+        ids: [],
         keyFor: (id) => id,
         load,
       });
@@ -310,7 +323,8 @@ describe("createCachedScope", () => {
       });
 
       const load = mock(async (miss: string[]) => miss.map((id) => `db:${id}`));
-      const result = await scope.wrapManyBatched(["a", "b"], {
+      const result = await scope.wrapManyBatched({
+        ids: ["a", "b"],
         keyFor: (id) => `e:${id}`,
         load,
       });
@@ -328,14 +342,15 @@ describe("createCachedScope", () => {
       const gate = deferred<string[]>();
       const load = mock(() => gate.promise);
 
-      const reading = scope.wrapManyBatched(["k1", "k2"], {
+      const reading = scope.wrapManyBatched({
+        ids: ["k1", "k2"],
         keyFor: (id) => id,
         load,
       });
       // Wait until the batched load has actually started (its epochs are now
       // captured), THEN invalidate ONE of the two keys mid-load.
       while (load.mock.calls.length === 0) await Promise.resolve();
-      await scope.invalidate("k1");
+      await scope.invalidate({ key: "k1" });
       gate.resolve(["stale:k1", "fresh:k2"]);
       const result = await reading;
 
@@ -343,8 +358,8 @@ describe("createCachedScope", () => {
       expect(result).toEqual(["stale:k1", "fresh:k2"]);
       // ...but the invalidated key must NOT be repopulated with the stale value,
       // while the untouched key IS written back.
-      expect(await provider.has("p:k1")).toBe(false);
-      expect(await provider.get<string>("p:k2")).toBe("fresh:k2");
+      expect(await provider.has({ key: "p:k1" })).toBe(false);
+      expect(await provider.get<string>({ key: "p:k2" })).toBe("fresh:k2");
     });
   });
 
@@ -357,10 +372,10 @@ describe("createCachedScope", () => {
       });
 
       const loader = mock(async () => "v1");
-      await scope.wrap("k", loader);
-      await scope.invalidate("k");
+      await scope.wrap({ key: "k", loader });
+      await scope.invalidate({ key: "k" });
 
-      const second = await scope.wrap("k", async () => "v2");
+      const second = await scope.wrap({ key: "k", loader: async () => "v2" });
       expect(second).toBe("v2");
     });
 
@@ -371,15 +386,15 @@ describe("createCachedScope", () => {
         pluginId: "p",
       });
 
-      await scope.wrap("list:active", async () => "a");
-      await scope.wrap("list:resolved", async () => "b");
-      await scope.wrap("get:1", async () => "c");
+      await scope.wrap({ key: "list:active", loader: async () => "a" });
+      await scope.wrap({ key: "list:resolved", loader: async () => "b" });
+      await scope.wrap({ key: "get:1", loader: async () => "c" });
 
-      const removed = await scope.invalidatePrefix("list:");
+      const removed = await scope.invalidatePrefix({ prefix: "list:" });
       expect(removed).toBe(2);
-      expect(await provider.has("p:list:active")).toBe(false);
-      expect(await provider.has("p:list:resolved")).toBe(false);
-      expect(await provider.has("p:get:1")).toBe(true);
+      expect(await provider.has({ key: "p:list:active" })).toBe(false);
+      expect(await provider.has({ key: "p:list:resolved" })).toBe(false);
+      expect(await provider.has({ key: "p:get:1" })).toBe(true);
     });
 
     it("invalidatePrefix cannot reach keys in other plugin scopes", async () => {
@@ -393,11 +408,11 @@ describe("createCachedScope", () => {
         pluginId: "b",
       });
 
-      await scopeA.wrap("x", async () => "1");
-      await scopeB.wrap("x", async () => "2");
+      await scopeA.wrap({ key: "x", loader: async () => "1" });
+      await scopeB.wrap({ key: "x", loader: async () => "2" });
 
-      await scopeA.invalidatePrefix("");
-      expect(await scopeB.provider.get<string>("x")).toBe("2");
+      await scopeA.invalidatePrefix({ prefix: "" });
+      expect(await scopeB.provider.get<string>({ key: "x" })).toBe("2");
     });
 
     it("epoch check prevents an in-flight loader from writing stale data after invalidation", async () => {
@@ -416,17 +431,17 @@ describe("createCachedScope", () => {
       // body runs lazily inside wrap, which captures epoch before issuing it.
       const loader = mock(() => gate.promise);
 
-      const reading = scope.wrap("k", loader);
+      const reading = scope.wrap({ key: "k", loader });
       // Let wrap progress past its initial cache-miss check and start the
       // loader. Once the loader is running, simulate the mutation:
       await Promise.resolve();
       await Promise.resolve();
-      await scope.invalidate("k");
+      await scope.invalidate({ key: "k" });
       gate.resolve("pre-mutation-value");
       await reading;
 
       // Cache must not contain the stale value the in-flight loader returned.
-      expect(await provider.has("p:k")).toBe(false);
+      expect(await provider.has({ key: "p:k" })).toBe(false);
     });
   });
 });

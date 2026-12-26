@@ -1,0 +1,519 @@
+import React, { useMemo, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  NotFound,
+  Alert,
+  AlertContent,
+  AlertDescription,
+  Button,
+  EditorBody,
+  EditorSaveBar,
+  EditorSection,
+  FormRow,
+  Input,
+  OptionCard,
+  OptionCardGroup,
+  LoadingSpinner,
+  QueryErrorState,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SettingsPageLayout,
+  useEditorSections,
+  useSaveShortcut,
+  useUnsavedChangesGuard,
+  DefinitionName,
+  Panel,
+  RowAction,
+} from "@checkstack/ui";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  useBreadcrumbLabel,
+  usePluginClient,
+  type GatedRead,
+} from "@checkstack/frontend-api";
+import { countLabel, resolveRoute, editorTitle } from "@checkstack/common";
+import {
+  authAccess,
+  AuthApi,
+  authRoutes,
+  holdsCapability,
+  type CapabilityCatalog,
+  type RoleDto,
+} from "@checkstack/auth-common";
+import { authApiRef, type AccessRuleEntry } from "../api";
+import { useAccessRules } from "../hooks/useAccessRules";
+import { useCapabilityCatalog } from "../hooks/useCapabilityCatalog";
+import { catalogToRegistry } from "../lib/capability-registry";
+import {
+  DUPLICATE_ROLE_PARAM,
+  duplicateRolePath,
+  rolesListPath,
+} from "./role-editor-routes";
+import { CapabilityMatrix } from "./access/CapabilityMatrix";
+import { RoleChangeDiffDialog } from "./access/RoleChangeDiffDialog";
+import { useRoleReviewFlow } from "./access/useRoleReviewFlow";
+import { buildCapabilityMatrix, selectionText } from "./access/capability-matrix.logic";
+import {
+  applyBasePreset,
+  basePresetIds,
+  seedRoleEditorState,
+  toCapabilityDraft,
+  type RoleEditorMode,
+  type RoleEditorState,
+} from "./access/role-draft.logic";
+import {
+  isRoleDraftDirty,
+  resolveRoleEditorTarget,
+  roleCapabilityCounts,
+  roleEditorIssues,
+  roleEditorSummary,
+  ROLE_EDITOR_SECTIONS,
+  ROLE_NAME_FIELD_ID,
+  type RoleSectionId,
+} from "./access/role-editor.logic";
+
+/**
+ * Settings > Teams and access > Roles > New role / Edit role
+ * (`/settings/access/role/new`, `?from=<roleId>` to duplicate, and
+ * `/settings/access/role/:roleId`). Loads the roles, the capability catalog
+ * and the access rules, resolves which role the URL opens, then mounts the
+ * editor once everything is ready (never an empty form for a failed read).
+ */
+export const RoleEditorPage: React.FC = () => {
+  const { roleId } = useParams<{ roleId?: string }>();
+  const [searchParams] = useSearchParams();
+  const fromRoleId = searchParams.get(DUPLICATE_ROLE_PARAM);
+  const authClient = usePluginClient(AuthApi);
+  const authApi = useApi(authApiRef);
+  const accessApi = useApi(accessApiRef);
+  const session = authApi.useSession();
+  const { accessRules, loading: rulesLoading } = useAccessRules();
+  const canReadUsers = accessApi.useAccess(authAccess.users.read);
+  const isEdit = roleId !== undefined;
+
+  // The editor seeds its draft once from this read: no stale cache entry may
+  // race that seed after a save (gcTime 0).
+  const rolesRead = authClient.getRoles.useGatedQuery({}, { gcTime: 0 });
+  const catalogRead = useCapabilityCatalog();
+  const accessRulesRead = authClient.getAccessRules.useGatedQuery({});
+  // The admin's own roles lock editing one of them (no self-escalation).
+  const usersRead = authClient.getUsers.useGatedQuery(
+    {},
+    { enabled: canReadUsers.allowed && isEdit },
+  );
+
+  const reads: GatedRead<unknown>[] = [
+    rolesRead,
+    catalogRead,
+    accessRulesRead,
+    ...(isEdit && canReadUsers.allowed ? [usersRead] : []),
+  ];
+  const failed = reads.find((read) => read.state === "error");
+  const loading = reads.some((read) => read.state === "loading");
+
+  const roles = readyData(rolesRead);
+  const catalog = readyData(catalogRead);
+  const accessRulesList = (readyData(accessRulesRead) ?? []) as AccessRuleEntry[];
+  const users = (readyData(usersRead) ?? []) as { id: string; roles: string[] }[];
+  const myRoleIds =
+    users.find((user) => user.id === session.data?.user?.id)?.roles ?? [];
+
+  useBreadcrumbLabel({
+    routeId: authRoutes.routes.roleEdit.id,
+    label: roles?.find((role) => role.id === roleId)?.name,
+  });
+
+  const title = !isEdit && fromRoleId ? "Duplicate role" : editorTitle({ kind: "role", mode: isEdit ? "edit" : "create" });
+
+  if (failed?.state === "error") {
+    return (
+      <SettingsPageLayout title={title}>
+        <QueryErrorState
+          error={failed.error}
+          onRetry={() => void failed.refetch()}
+          resource="role"
+        />
+      </SettingsPageLayout>
+    );
+  }
+  if (loading || !roles || !catalog) {
+    return (
+      <SettingsPageLayout title={title}>
+        <div className="flex justify-center py-8">
+          <LoadingSpinner />
+        </div>
+      </SettingsPageLayout>
+    );
+  }
+
+  const target = resolveRoleEditorTarget({ roleId, fromRoleId, roles });
+  if (target.kind === "not-found") {
+    return (
+      <NotFound
+        subject="role"
+        backTo={{ label: "roles", to: rolesListPath() }}
+      />
+    );
+  }
+  if (target.kind !== "ready") {
+    return (
+      <SettingsPageLayout title={title}>
+        <RoleNotEditable target={target} />
+      </SettingsPageLayout>
+    );
+  }
+
+  return (
+    <RoleEditor
+      // A new URL (another role, or create after edit) opens a fresh draft.
+      key={`${target.mode}:${target.role?.id ?? ""}`}
+      mode={target.mode}
+      role={target.role}
+      catalog={catalog}
+      accessRulesList={accessRulesList}
+      heldRules={rulesLoading ? undefined : accessRules}
+      isUserRole={
+        target.mode === "edit" && target.role !== undefined && myRoleIds.includes(target.role.id)
+      }
+    />
+  );
+};
+
+/** A role the URL names but this page does not edit, with where to go instead. */
+function RoleNotEditable({
+  target,
+}: {
+  target: Exclude<ReturnType<typeof resolveRoleEditorTarget>, { kind: "ready" | "not-found" }>;
+}): React.ReactElement {
+  const guest = target.role.kind === "anonymous";
+  return (
+    <Panel padding="lg" className="flex flex-col items-start gap-3">
+      <p className="text-sm text-foreground">
+        {guest
+          ? "What visitors who are not signed in can see has a page of its own."
+          : "Built-in roles cannot be changed. Duplicate this one and change the copy."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {guest ? (
+          <Button asChild size="sm">
+            <Link to={resolveRoute(authRoutes.routes.accessSection, { section: "guests" })}>
+              Choose what visitors can see
+            </Link>
+          </Button>
+        ) : (
+          <Button asChild size="sm">
+            <Link to={duplicateRolePath({ roleId: target.role.id })}>
+              Duplicate {target.role.name}
+            </Link>
+          </Button>
+        )}
+        <Button asChild variant="secondary" size="sm">
+          <Link to={rolesListPath()}>Back to roles</Link>
+        </Button>
+      </div>
+    </Panel>
+  );
+}
+
+export interface RoleEditorProps {
+  mode: RoleEditorMode;
+  /** The role being edited, or the role a duplicate is seeded from. */
+  role?: RoleDto;
+  catalog: CapabilityCatalog;
+  /** Every access rule, for the extra rules section. */
+  accessRulesList: AccessRuleEntry[];
+  /** The signed-in admin's effective rules; `undefined` while they load. */
+  heldRules: readonly string[] | undefined;
+  /** The admin holds this role themselves: a non-wildcard admin may not change it. */
+  isUserRole: boolean;
+}
+
+/**
+ * The custom role editor: what the role is called, where it starts from, the
+ * permissions it gives and (rarely) detailed ones. Saving never writes
+ * directly: it opens the diff review (`previewRoleChange`) first, and the
+ * page returns to the roles list once the reviewed change is saved.
+ */
+export const RoleEditor: React.FC<RoleEditorProps> = ({
+  mode,
+  role,
+  catalog,
+  accessRulesList,
+  heldRules,
+  isUserRole,
+}) => {
+  const navigate = useNavigate();
+  const [initial] = useState<RoleEditorState>(() => seedRoleEditorState({ role, catalog, mode }));
+  const [state, setState] = useState<RoleEditorState>(initial);
+  // Editing keeps what the role already holds (never blocked by the
+  // escalation guard); a new or duplicated role starts from nothing held.
+  const [initialEffective] = useState<ReadonlySet<string>>(() =>
+    mode === "edit" && role ? new Set(role.capabilities.effective) : new Set(),
+  );
+  const [showErrors, setShowErrors] = useState(false);
+  const flow = useRoleReviewFlow({ catalog });
+
+  const isWildcardAdmin = heldRules?.includes("*") ?? false;
+  const lockedByOwnRole = mode === "edit" && isUserRole && !isWildcardAdmin;
+
+  const issues = roleEditorIssues({ state });
+  const dirty = isRoleDraftDirty({ state, initial });
+  const editor = useEditorSections<RoleSectionId>({
+    prefix: "role",
+    sections: ROLE_EDITOR_SECTIONS,
+    issues,
+    // Extra rules are the rare escape hatch: open only when the role has some.
+    initialExpanded: [
+      "basics",
+      "start",
+      "capabilities",
+      ...(initial.extraRules.length > 0 ? (["advanced"] as const) : []),
+    ],
+  });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && !lockedByOwnRole });
+
+  const sections = useMemo(
+    () =>
+      buildCapabilityMatrix({
+        catalog,
+        selected: state.selected,
+        initialEffective,
+        held: heldRules,
+        readOnly: lockedByOwnRole,
+      }),
+    [catalog, state.selected, initialEffective, heldRules, lockedByOwnRole],
+  );
+  const registry = useMemo(() => catalogToRegistry({ catalog }), [catalog]);
+
+  const startOptions = [
+    { value: "none" as const, title: "From scratch", description: "Only what you tick yourself." },
+    ...catalog.presets.flatMap(({ id, title: name, description }) =>
+      // Admin is everything, not a starting point.
+      id === "admin" ? [] : [{ value: id, title: name, description }],
+    ),
+  ];
+  const presetBlockedReason = (presetId: RoleEditorState["basePreset"]): string | undefined => {
+    if (heldRules === undefined || presetId === "none") return undefined;
+    if (state.basePreset === presetId) return undefined;
+    const missing = basePresetIds({ catalog, basePreset: presetId }).some(
+      (capabilityId) =>
+        !initialEffective.has(capabilityId) &&
+        !holdsCapability({ held: heldRules, capabilityId, registry }),
+    );
+    return missing
+      ? "It allows more than you may do yourself, so you cannot give it to others."
+      : undefined;
+  };
+
+  const leave = () => void navigate(rolesListPath());
+  const save = () => {
+    if (lockedByOwnRole || !flow.allowed) return;
+    if (issues.length > 0) {
+      setShowErrors(true);
+      editor.jumpTo(issues[0]!.anchor);
+      return;
+    }
+    const name = state.name.trim();
+    void flow.review({
+      roleId: mode === "edit" ? role?.id : undefined,
+      name,
+      description: state.description.trim(),
+      draft: toCapabilityDraft({ state, catalog }),
+      title: mode === "edit" ? `Save changes to "${name}"?` : `Create "${name}"?`,
+      confirmLabel: mode === "edit" ? "Save changes" : "Create role",
+      onSaved: () => {
+        guard.markSaved();
+        leave();
+      },
+    });
+  };
+  useSaveShortcut({ onSave: save });
+
+  const nameError = showErrors ? issues.find((issue) => issue.anchor === ROLE_NAME_FIELD_ID) : undefined;
+  const availableRules = accessRulesList
+    .filter((rule) => !state.extraRules.includes(rule.id))
+    .toSorted((a, b) =>
+      (a.description ?? "").localeCompare(b.description ?? ""),
+    );
+
+  const title =
+    mode === "clone"
+      ? `Duplicate ${role?.name ?? "role"}`
+      : editorTitle({ kind: "role", mode, name: role?.name });
+  const subtitle =
+    mode === "clone"
+      ? "The original stays as it is."
+      : "A role decides what the people who have it can see and change.";
+
+  return (
+    <SettingsPageLayout
+      title={title}
+      description={subtitle}
+      loading={flow.accessLoading}
+      allowed={flow.allowed}
+    >
+      {lockedByOwnRole && (
+        <Alert tone="info" className="mb-4">
+          <AlertContent>
+            <AlertDescription>
+              You have this role yourself, so you cannot change it. Ask another
+              administrator.
+            </AlertDescription>
+          </AlertContent>
+        </Alert>
+      )}
+      <EditorBody index={editor.indexProps}>
+        <EditorSection
+          {...editor.sectionProps("basics")}
+          description="People see this when they give somebody a role."
+          summary={state.name.trim() || "No name yet"}
+        >
+          <FormRow label="Name" htmlFor={ROLE_NAME_FIELD_ID} required error={nameError?.message}>
+            <Input
+              id={ROLE_NAME_FIELD_ID}
+              value={state.name}
+              disabled={lockedByOwnRole}
+              aria-invalid={nameError !== undefined}
+              onChange={(event) => setState((s) => ({ ...s, name: event.target.value }))}
+              placeholder="On-call responder"
+            />
+          </FormRow>
+          <FormRow label="Description" htmlFor="role-description" optional>
+            <Input
+              id="role-description"
+              value={state.description}
+              disabled={lockedByOwnRole}
+              onChange={(event) => setState((s) => ({ ...s, description: event.target.value }))}
+              placeholder="What is this role for?"
+            />
+          </FormRow>
+        </EditorSection>
+
+        <EditorSection
+          {...editor.sectionProps("start")}
+          description="Begin with what a built-in role allows. What you added yourself stays when you switch."
+          summary={
+            startOptions.find((option) => option.value === state.basePreset)?.title ?? ""
+          }
+        >
+          <OptionCardGroup
+            ariaLabel="Start from"
+            columns={2}
+            value={state.basePreset}
+            onValueChange={(next) =>
+              setState((s) => applyBasePreset({ state: s, basePreset: next, catalog }))
+            }
+          >
+            {startOptions.map((option) => (
+              <OptionCard
+                key={option.value}
+                value={option.value}
+                title={option.title}
+                description={option.description}
+                descriptionAs="description"
+                disabled={lockedByOwnRole || presetBlockedReason(option.value) !== undefined}
+                disabledReason={presetBlockedReason(option.value)}
+              />
+            ))}
+          </OptionCardGroup>
+        </EditorSection>
+
+        <EditorSection
+          {...editor.sectionProps("capabilities")}
+          description="Tick what people with this role can do. What a permission needs is included for you."
+          summary={selectionText(roleCapabilityCounts({ state, catalog }))}
+        >
+          <CapabilityMatrix
+            idPrefix="role-cap"
+            sections={sections}
+            selected={state.selected}
+            onSelectedChange={(selected) => setState((s) => ({ ...s, selected }))}
+          />
+        </EditorSection>
+
+        <EditorSection
+          {...editor.sectionProps("advanced")}
+          description="Single technical permissions for rare cases. They do not include what they need, so prefer the list above."
+          summary={
+            state.extraRules.length === 0 ? "None" : countLabel({ count: state.extraRules.length, singular: "permission" })
+          }
+        >
+          {state.extraRules.length > 0 && (
+            <ul className="flex flex-col gap-1">
+              {state.extraRules.map((ruleId) => (
+                <li
+                  key={ruleId}
+                  className="flex items-center justify-between gap-2 text-sm"
+                >
+                  <DefinitionName namespace="accessRule" id={ruleId} />
+                  <RowAction
+                    kind="remove"
+                    name="this permission"
+                    disabled={lockedByOwnRole}
+                    onClick={() =>
+                      setState((s) => ({
+                        ...s,
+                        extraRules: s.extraRules.filter((id) => id !== ruleId),
+                      }))
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          <FormRow label="Add a detailed permission" htmlFor="role-extra-rule">
+            <Select
+              value=""
+              disabled={lockedByOwnRole}
+              onValueChange={(ruleId) =>
+                setState((s) => ({ ...s, extraRules: [...s.extraRules, ruleId] }))
+              }
+            >
+              <SelectTrigger id="role-extra-rule">
+                <SelectValue placeholder="Choose a permission" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableRules.map((rule) => (
+                  <SelectItem key={rule.id} value={rule.id}>
+                    <DefinitionName namespace="accessRule" id={rule.id} />
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormRow>
+        </EditorSection>
+
+        <EditorSaveBar
+          mode={mode === "edit" ? "edit" : "create"}
+          createLabel="Review and create"
+          nextStepLabel="Review changes"
+          summary={roleEditorSummary({ state, catalog })}
+          issues={issues}
+          dirty={dirty}
+          pending={flow.saving}
+          readOnlyReason={lockedByOwnRole ? "You have this role yourself. Ask another administrator to change it." : undefined}
+          onSave={save}
+          onDiscard={() => {
+            setState(initial);
+            setShowErrors(false);
+          }}
+          onCancel={() =>
+            void guard.confirmDiscard().then((confirmed) => {
+              if (!confirmed) return;
+              // Already confirmed: the navigation must not ask again.
+              guard.markSaved();
+              leave();
+            })
+          }
+          onJump={editor.jumpTo}
+        />
+      </EditorBody>
+      <RoleChangeDiffDialog {...flow.dialogProps} />
+    </SettingsPageLayout>
+  );
+};

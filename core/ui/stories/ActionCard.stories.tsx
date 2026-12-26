@@ -22,10 +22,10 @@ type Story = StoryObj<typeof ActionCard>;
 const FullFeaturedDemo = () => {
   const [enabled, setEnabled] = useState(true);
   return (
-    <div className="w-[680px] p-4">
+    <div className="w-full max-w-[680px] p-4">
       <ActionCard
         id="notify-1"
-        title="Notify User"
+        title="Notify user"
         description="Send a transactional notification to a specific operator."
         category="Notification"
         icon="Bell"
@@ -51,7 +51,7 @@ export const FullFeatured: Story = {
 
 export const MinimalNoToggle: Story = {
   render: () => (
-    <div className="w-[680px] p-4">
+    <div className="w-full max-w-[680px] p-4">
       <ActionCard id="log-1" title="Log" icon="FileText">
         <p className="text-sm text-muted-foreground">
           Write a single line to the run logger.
@@ -71,10 +71,10 @@ export const MinimalNoToggle: Story = {
 const CollapsedSummaryDemo = () => {
   const [enabled, setEnabled] = useState(true);
   return (
-    <div className="w-[680px] space-y-2 p-4">
+    <div className="w-full max-w-[680px] space-y-2 p-4">
       <ActionCard
         id="notify-1"
-        title="Notify User"
+        title="Notify user"
         category="Notification"
         icon="Bell"
         summary="notify_user → on-call engineer"
@@ -89,7 +89,7 @@ const CollapsedSummaryDemo = () => {
           { label: "Duplicate", icon: "Copy", onClick: () => alert("Duplicate") },
           {
             label: "Delete",
-            icon: "Trash2",
+            icon: "Trash",
             onClick: () => alert("Delete"),
             variant: "destructive",
           },
@@ -102,12 +102,13 @@ const CollapsedSummaryDemo = () => {
         icon="GitBranch"
         summary="2 branches + else"
         onOpenSheet={() => alert("Open config sheet")}
-        errors={["choose.0.when: condition is required"]}
+        defaultExpanded={false}
+        errors={["Path 1: write its condition"]}
         actions={[
           { label: "Duplicate", icon: "Copy", onClick: () => alert("Duplicate") },
           {
             label: "Delete",
-            icon: "Trash2",
+            icon: "Trash",
             onClick: () => alert("Delete"),
             variant: "destructive",
           },
@@ -119,4 +120,14 @@ const CollapsedSummaryDemo = () => {
 
 export const CollapsedSummary: Story = {
   render: () => <CollapsedSummaryDemo />,
+};
+
+/** On a phone the name keeps its own line; the badge sits under it, beside the summary. */
+export const CollapsedSummaryPhone: Story = {
+  render: () => (
+    <div className="max-w-[320px]">
+      <CollapsedSummaryDemo />
+    </div>
+  ),
+  globals: { viewport: { value: "phone" } },
 };

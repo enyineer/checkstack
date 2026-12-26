@@ -1,10 +1,39 @@
 import React, { useMemo } from "react";
-import { useParams } from "react-router";
-import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
+import { Link, useNavigate, useParams } from "react-router";
+import {
+  isObjectMissing,
+  readyData,
+  useApi,
+  useBreadcrumbLabel,
+  usePluginClient,
+  wrapInSuspense,
+  accessApiRef,
+  type GatedRead,
+} from "@checkstack/frontend-api";
+import {
+  MissingAccessNotice,
+  ResourceManagedBy,
+} from "@checkstack/auth-frontend";
+import {
+  formatAvailability,
+  sloAccess,
+  sloDowntimeLeftPercent,
+  sloResourceTypes,
+  sloRoutes,
+} from "@checkstack/slo-common";
+import { countLabel, resolveRoute } from "@checkstack/common";
+import { healthcheckRoutes } from "@checkstack/healthcheck-common";
+import { sloRowView } from "./sloIndex.logic";
 import { SloApi } from "../api";
-import { CatalogApi } from "@checkstack/catalog-common";
-import { ErrorBudgetBar } from "../components/ErrorBudgetBar";
-import { BurnRateIndicator } from "../components/BurnRateIndicator";
+import {
+  describeMeasures,
+  downtimeLeftStatus,
+  formatDowntimeMinutes,
+  paceTone,
+  sloIdentity,
+} from "../components/sloDisplay.logic";
+import { useCheckNames } from "../useCheckNames";
+import { CatalogApi, catalogResourceTypes, catalogRoutes } from "@checkstack/catalog-common";
 import { StreakCounter } from "../components/StreakCounter";
 import { AttributionChart } from "../components/AttributionChart";
 import { DowntimeTimeline } from "../components/DowntimeTimeline";
@@ -14,22 +43,25 @@ import {
   NoAchievements,
 } from "../components/AchievementBadge";
 import {
+  NotFound,
+  Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   PageLayout,
-  LoadingSpinner,
-  Badge,
-  ListEmptyState,
+  QueryBoundary,
   QueryErrorState,
-  formatPercent,
+  Skeleton,
+  HIDDEN_SYSTEM_LABEL,
+  NO_VALUE,
+  SloScale,
+  StatTile,
+  linkClass,
+  ActionIcon,
 } from "@checkstack/ui";
 import {
-  Target,
   Clock,
-  Shield,
-  TrendingUp,
   Flame,
   Award,
   BarChart3,
@@ -37,32 +69,80 @@ import {
 } from "lucide-react";
 import { subDays } from "date-fns";
 
+/**
+ * A card fed by one read: hidden when the caller may not read it, the error
+ * (with retry) when it failed, and the body (which owns its own empty text)
+ * only for ready data, so a failed read never reads as "nothing yet".
+ */
+function ReadCard<TData>({
+  read,
+  resource,
+  title,
+  icon,
+  children,
+}: {
+  read: GatedRead<TData>;
+  resource: string;
+  title: string;
+  icon: React.ReactNode;
+  children: (data: TData) => React.ReactNode;
+}): React.ReactElement {
+  if (read.state === "denied") return <></>;
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
+          {icon}
+          {title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <QueryBoundary
+          query={read}
+          resource={resource}
+          loading={<Skeleton className="h-16 w-full" />}
+        >
+          {children}
+        </QueryBoundary>
+      </CardContent>
+    </Card>
+  );
+}
+
 const SloDetailPageContent: React.FC = () => {
   const { sloId } = useParams<{ sloId: string }>();
   const sloClient = usePluginClient(SloApi);
   const catalogClient = usePluginClient(CatalogApi);
+  const accessApi = useApi(accessApiRef);
+  const navigate = useNavigate();
 
-  const objectiveQuery = sloClient.getObjective.useQuery(
+  const objectiveQuery = sloClient.getObjective.useGatedQuery(
     { id: sloId ?? "" },
     { enabled: !!sloId },
   );
-  const { data, isLoading, isError } = objectiveQuery;
+  const data = readyData(objectiveQuery);
+  const systemId = data?.objective?.systemId ?? "";
 
-  const { data: eventsData } = sloClient.getDowntimeEvents.useQuery(
+  const eventsQuery = sloClient.getDowntimeEvents.useGatedQuery(
     { objectiveId: sloId ?? "", limit: 20 },
     { enabled: !!sloId },
   );
 
-  const { data: streaksData } = sloClient.getStreaks.useQuery({});
+  const streaksQuery = sloClient.getStreaks.useGatedQuery({});
 
-  const { data: systemData } = catalogClient.getSystem.useQuery(
-    { systemId: data?.objective?.systemId ?? "" },
-    { enabled: !!data?.objective?.systemId },
+  // Gate derived from `getSystem`'s own contract: a viewer who may read the
+  // SLO but not its system never fires the guaranteed-403 lookup. The name
+  // only labels the page (hidden-system label without it).
+  const systemData = readyData(
+    catalogClient.getSystem.useGatedQuery(
+      { systemId },
+      { enabled: systemId !== "" },
+    ),
   );
 
-  const { data: achievementsData } = sloClient.getAchievements.useQuery(
-    { systemId: data?.objective?.systemId ?? "" },
-    { enabled: !!data?.objective?.systemId },
+  const achievementsQuery = sloClient.getAchievements.useGatedQuery(
+    { systemId },
+    { enabled: systemId !== "" },
   );
 
   const snapshotWindowDays = data?.objective?.windowDays ?? 30;
@@ -71,7 +151,7 @@ const SloDetailPageContent: React.FC = () => {
     endDate: new Date(),
   }), [snapshotWindowDays]);
 
-  const { data: snapshotsData } = sloClient.getDailySnapshots.useQuery(
+  const snapshotsQuery = sloClient.getDailySnapshots.useGatedQuery(
     {
       objectiveId: sloId ?? "",
       ...snapshotRange,
@@ -79,21 +159,55 @@ const SloDetailPageContent: React.FC = () => {
     { enabled: !!sloId },
   );
 
-  const events = eventsData?.events;
+  // May the caller edit THIS SLO (global rule, or a role on its system)? Asked
+  // for the one id so the page can say why Edit is missing.
+  const { canAccess: canManageSlo, loading: manageLoading } =
+    accessApi.useResourceAccess({
+      accessRule: sloAccess.slo.manage,
+      objectType: sloResourceTypes.slo,
+      resourceIds: data?.objective ? [data.objective.id] : [],
+    });
 
-  if (isLoading) {
+  // Names of the dependencies that took the system down (the events know ids).
+  const systemsData = readyData(catalogClient.listSystems.useGatedQuery({}));
+  const systemNames = useMemo(
+    () => new Map((systemsData?.systems ?? []).map((system) => [system.id, system.name])),
+    [systemsData],
+  );
+
+  const checkNames = useCheckNames();
+  const checkId = data?.objective?.healthCheckConfigurationId ?? null;
+  const checkName =
+    data?.status?.healthCheckConfigurationName ?? checkNames.get(checkId ?? "");
+  const measures = describeMeasures({ healthCheckConfigurationId: checkId, checkName });
+  const identity = data?.objective
+    ? sloIdentity({
+        systemName: systemData?.name ?? HIDDEN_SYSTEM_LABEL,
+        measures,
+        target: data.objective.target,
+        windowDays: data.objective.windowDays,
+      })
+    : undefined;
+  useBreadcrumbLabel({ routeId: sloRoutes.routes.detail.id, label: identity });
+
+  if (objectiveQuery.state === "loading") {
     return (
-      <PageLayout title="SLO Detail" icon={Target}>
-        <div className="p-12 flex justify-center">
-          <LoadingSpinner />
-        </div>
+      <PageLayout title="SLO" loading loadingKind="detail">
+        <></>
       </PageLayout>
     );
   }
 
-  if (isError) {
+  const notFound = (
+    <NotFound
+      subject="SLO"
+      backTo={{ label: "SLOs", to: resolveRoute(sloRoutes.routes.overview) }}
+    />
+  );
+  if (isObjectMissing(objectiveQuery)) return notFound;
+  if (objectiveQuery.state === "error") {
     return (
-      <PageLayout title="SLO Detail" icon={Target}>
+      <PageLayout title="SLO">
         <QueryErrorState
           error={objectiveQuery.error}
           onRetry={() => void objectiveQuery.refetch()}
@@ -103,140 +217,163 @@ const SloDetailPageContent: React.FC = () => {
     );
   }
 
-  if (!data) {
-    return (
-      <PageLayout title="SLO Detail" icon={Target}>
-        <ListEmptyState
-          resource="SLO"
-          description="This SLO does not exist or has been deleted. It may have been removed by another user or via GitOps."
-          icon={<Target className="h-10 w-10" />}
-        />
-      </PageLayout>
-    );
+  if (objectiveQuery.state !== "ready" || !objectiveQuery.data) {
+    return notFound;
   }
 
-  const { objective, status } = data;
-  const systemName = systemData?.name ?? objective.systemId;
-
-  // Find streak for this objective
-  const streak = streaksData?.streaks.find(
-    (s) => s.objectiveId === objective.id,
-  );
-
-  // Filter achievements for this system
-  const achievements = achievementsData?.achievements ?? [];
+  const { objective, status } = objectiveQuery.data;
+  const view = sloRowView({ status });
+  const { warningPercent, criticalPercent, fastBurnMultiplier } =
+    objective.burnRateThresholds;
+  const days = countLabel({ count: objective.windowDays, singular: "day" });
 
   return (
     <PageLayout
-      title={`${objective.target}% / ${objective.windowDays}d SLO`}
-      subtitle={`System: ${systemName}`}
-      icon={Target}
+      title={identity ?? "SLO"}
+      status={{ kind: view.kind, label: view.word }}
+      meta={
+        <span>
+          Target for{" "}
+          {systemData ? (
+            <Link
+              to={resolveRoute(catalogRoutes.routes.systemDetail, {
+                systemId: objective.systemId,
+              })}
+              className={linkClass}
+            >
+              {systemData.name}
+            </Link>
+          ) : (
+            HIDDEN_SYSTEM_LABEL
+          )}
+          , measured by{" "}
+          {checkId && checkNames.has(checkId) ? (
+            <Link
+              to={resolveRoute(healthcheckRoutes.routes.edit, { configId: checkId })}
+              className={linkClass}
+            >
+              {measures}
+            </Link>
+          ) : checkId ? (
+            (checkName ?? "one health check")
+          ) : (
+            "all its health checks"
+          )}
+        </span>
+      }
+      actions={
+        !manageLoading && canManageSlo(objective.id) ? (
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void navigate(
+                resolveRoute(sloRoutes.routes.edit, { sloId: objective.id }),
+              )
+            }
+          >
+            <ActionIcon kind="edit" />
+            Edit SLO
+          </Button>
+        ) : undefined
+      }
     >
+      {!manageLoading && !canManageSlo(objective.id) && (
+        <div className="mb-4">
+          <MissingAccessNotice
+            subject="this SLO"
+            action="edit"
+            resourceType={sloResourceTypes.slo}
+            resourceId={objective.id}
+            inheritedFrom={{
+              parentType: catalogResourceTypes.system,
+              parentIds: [objective.systemId],
+              kind: "configuration",
+            }}
+          />
+        </div>
+      )}
       {/* Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-              <Shield className="w-4 h-4" />
-              Current Availability
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">
-              {status.currentAvailability === null
-                ? "—"
-                : formatPercent(status.currentAvailability, {
-                    alreadyPercent: true,
-                    fractionDigits: 3,
-                  })}
-            </div>
-            <div className="text-sm text-muted-foreground mt-1">
-              Target: {objective.target}%
-            </div>
-          </CardContent>
-        </Card>
+        <StatTile
+          label={`Up over ${days}`}
+          value={
+            status.currentAvailability === null
+              ? NO_VALUE
+              : `${formatAvailability({ value: status.currentAvailability, target: objective.target })}%`
+          }
+          note={`Target: ${objective.target}%`}
+        />
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-              <Clock className="w-4 h-4" />
-              Error Budget
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">
-              {status.errorBudgetRemainingMinutes.toFixed(1)}
-              <span className="text-lg text-muted-foreground"> min</span>
-            </div>
-            <ErrorBudgetBar
-              consumedPercent={100 - status.errorBudgetRemainingPercent}
-              warningThreshold={
-                objective.burnRateThresholds.warningPercent
-              }
-              criticalThreshold={
-                objective.burnRateThresholds.criticalPercent
-              }
-              label="Budget consumption"
+        <StatTile
+          label="Downtime left"
+          value={
+            view.remainingPercent === null
+              ? NO_VALUE
+              : `${sloDowntimeLeftPercent({ remainingPercent: view.remainingPercent })}%`
+          }
+          note={
+            view.remainingPercent === null
+              ? undefined
+              : `${formatDowntimeMinutes({ minutes: status.errorBudgetRemainingMinutes })} of the ${formatDowntimeMinutes({ minutes: status.errorBudgetTotalMinutes })} allowed over ${days}`
+          }
+          footer={
+            <SloScale
+              remainingPercent={view.remainingPercent}
+              status={downtimeLeftStatus({
+                kind: view.kind,
+                remainingPercent: view.remainingPercent,
+                warningPercent,
+                criticalPercent,
+              })}
             />
-          </CardContent>
-        </Card>
+          }
+        />
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-              <TrendingUp className="w-4 h-4" />
-              Burn Rate
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">
-              <BurnRateIndicator burnRate={status.burnRate} />
-            </div>
-            <div className="text-sm text-muted-foreground mt-1">
-              {status.isBreaching ? (
-                <Badge variant="destructive">Breaching</Badge>
-              ) : status.hasOpenDowntime ? (
-                <Badge variant="warning">Degraded</Badge>
-              ) : (
-                <Badge variant="success">Within Budget</Badge>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        <StatTile
+          label="Pace"
+          value={view.paceText ?? NO_VALUE}
+          tone={
+            view.paceText === null
+              ? "neutral"
+              : paceTone({ burnRate: status.burnRate, fastBurnMultiplier })
+          }
+          note={`How fast the allowed downtime is used. Within pace, it lasts for the ${days}.`}
+        />
       </div>
 
       {/* Streak & Achievements Row */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-              <Flame className="w-4 h-4" />
-              Compliance Streak
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {streak ? (
+        <ReadCard
+          read={streaksQuery}
+          resource="streaks"
+          title="Days on target"
+          icon={<Flame className="w-4 h-4" />}
+        >
+          {(streaks) => {
+            const streak = streaks.streaks.find(
+              (s) => s.objectiveId === objective.id,
+            );
+            return streak ? (
               <StreakCounter
                 currentStreak={streak.currentStreak}
                 bestStreak={streak.bestStreak}
               />
             ) : (
               <div className="text-sm text-muted-foreground">
-                Streaks will be calculated after the first daily snapshot
+                Counted once a day, starting tomorrow.
               </div>
-            )}
-          </CardContent>
-        </Card>
+            );
+          }}
+        </ReadCard>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-              <Award className="w-4 h-4" />
-              Achievements
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {achievements.length > 0 ? (
+        <ReadCard
+          read={achievementsQuery}
+          resource="achievements"
+          title="Achievements"
+          icon={<Award className="w-4 h-4" />}
+        >
+          {({ achievements }) =>
+            achievements.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {achievements.map((a) => (
                   <AchievementBadge
@@ -248,9 +385,9 @@ const SloDetailPageContent: React.FC = () => {
               </div>
             ) : (
               <NoAchievements />
-            )}
-          </CardContent>
-        </Card>
+            )
+          }
+        </ReadCard>
       </div>
 
       {/* Attribution Chart */}
@@ -259,46 +396,51 @@ const SloDetailPageContent: React.FC = () => {
           <CardHeader>
             <CardTitle className="text-sm flex items-center gap-2">
               <BarChart3 className="w-4 h-4" />
-              Budget Attribution
+              What used up the allowed downtime
             </CardTitle>
           </CardHeader>
           <CardContent>
             <AttributionChart
               attribution={status.attribution}
-              totalBudgetMinutes={status.errorBudgetTotalMinutes}
+              allowedMinutes={status.errorBudgetTotalMinutes}
+              countsDependencies={objective.dependencyExclusion === "strict"}
+              systemNames={systemNames}
             />
           </CardContent>
         </Card>
       )}
 
       {/* Availability Trend Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm flex items-center gap-2">
-            <LineChart className="w-4 h-4" />
-            Availability Trend
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <SloTrendChart
-            snapshots={snapshotsData?.snapshots ?? []}
-            target={objective.target}
-          />
-        </CardContent>
-      </Card>
+      <ReadCard
+        read={snapshotsQuery}
+        resource="the availability trend"
+        title="Up per day"
+        icon={<LineChart className="w-4 h-4" />}
+      >
+        {({ snapshots }) => (
+          <SloTrendChart snapshots={snapshots} target={objective.target} />
+        )}
+      </ReadCard>
+
+      <ResourceManagedBy
+        resourceType={sloResourceTypes.slo}
+        resourceId={objective.id}
+        inheritedFrom={{
+          parentType: catalogResourceTypes.system,
+          parentIds: [objective.systemId],
+          kind: "configuration",
+        }}
+      />
 
       {/* Downtime Events Timeline */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Clock className="w-4 h-4" />
-            Recent Downtime Events
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DowntimeTimeline events={events ?? []} />
-        </CardContent>
-      </Card>
+      <ReadCard
+        read={eventsQuery}
+        resource="recent downtime"
+        title="Recent downtime"
+        icon={<Clock className="w-4 h-4" />}
+      >
+        {({ events }) => <DowntimeTimeline events={events} systemNames={systemNames} />}
+      </ReadCard>
     </PageLayout>
   );
 };

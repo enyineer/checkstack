@@ -10,8 +10,8 @@ import { ImportantEventTypeSchema } from "./schemas";
  * a high-volume stream from flooding the signal bus.
  */
 export const LOGSTREAM_ACTIVITY = createSignal({
-  pluginMetadata,
-  event: "activity",
+  plugin: pluginMetadata,
+  id: "activity",
   payloadSchema: z.object({
     streamId: z.string(),
     /** Approximate lines committed since the last broadcast (per pod). */
@@ -21,8 +21,8 @@ export const LOGSTREAM_ACTIVITY = createSignal({
   }),
   // Scope invalidation to the ingesting stream: a viewer on stream A's detail
   // page must not refetch when stream B ingests. The list page opts its
-  // resource-agnostic summaries back in with `meta: { signalScope: "plugin" }`.
-  resourceKey: (payload) => payload.streamId,
+  // resource-agnostic summaries back in with `signalScope: "plugin"`.
+  scope: { resourceKey: (payload) => payload.streamId },
 });
 
 /**
@@ -31,8 +31,8 @@ export const LOGSTREAM_ACTIVITY = createSignal({
  * timeline and any live badges.
  */
 export const LOGSTREAM_IMPORTANT_EVENT = createSignal({
-  pluginMetadata,
-  event: "important_event",
+  plugin: pluginMetadata,
+  id: "important_event",
   payloadSchema: z.object({
     streamId: z.string(),
     type: ImportantEventTypeSchema,
@@ -40,5 +40,5 @@ export const LOGSTREAM_IMPORTANT_EVENT = createSignal({
     patternId: z.string().optional(),
   }),
   // Same per-stream scoping as LOGSTREAM_ACTIVITY.
-  resourceKey: (payload) => payload.streamId,
+  scope: { resourceKey: (payload) => payload.streamId },
 });

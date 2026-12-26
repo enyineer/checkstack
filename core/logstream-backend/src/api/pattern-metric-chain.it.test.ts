@@ -1,5 +1,5 @@
 /**
- * PATTERN-METRIC E2E CHAIN (integration): the full path a "Pattern Metric"
+ * PATTERN-METRIC E2E CHAIN (integration): the full path a "Pattern metric"
  * health check depends on, which no other test exercises end to end.
  *
  *   createPattern (a USER template with a numeric `<*>`)
@@ -104,7 +104,7 @@ describe.skipIf(!isIntegrationEnabled())(
         findReferencingChecks: async () => [],
         now: () => INGEST_NOW,
       });
-      const created = await ops.createPattern({ streamId: STREAM, template: TEMPLATE });
+      const created = await ops.createPattern({ streamId: STREAM, template: TEMPLATE }, { emitHook: async () => {} });
       const userId = computeUserPatternId({ streamId: STREAM, template: TEMPLATE });
       expect(created.id).toBe(userId);
       expect(created.origin).toBe("user");
@@ -194,6 +194,8 @@ describe.skipIf(!isIntegrationEnabled())(
         minValue: 100,
         maxValue: 300,
         sampleCount: 3,
+        // The template, so a failed run can name what it measured.
+        pattern: "response time <*> ms",
       });
     });
   },

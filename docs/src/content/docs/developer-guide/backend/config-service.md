@@ -1,390 +1,238 @@
 ---
-title: "Plugin Configuration Storage"
-description: "When to use ConfigService for plugin-level settings versus custom Drizzle schemas for user data and entities."
+title: "Stored configs with ConfigService"
+description: "Store config rows whose ids you do not know in advance (per strategy, user or connection), with encrypted secrets, versions and migrations."
 ---
 
-## Overview
+`ConfigService` stores one versioned config per id, encrypts its secrets and migrates old rows when they are read. Use it only for rows with an id you do not know in advance: one config per strategy, per user or per connection.
 
-Plugins need to store two types of data:
-1. **Plugin-level configuration** - Settings that control how the plugin behaves
-2. **User data/entities** - Content created and managed by users
+| You store | Use |
+| --- | --- |
+| Your plugin's own settings, toggles or an "active provider" choice | [`defineSettings`](/checkstack/developer-guide/backend/settings/) |
+| One config per strategy, per user or per connection | `ConfigService` (this page) |
+| Things people create, list and search (checks, pages, tickets) | [Your own tables](/checkstack/developer-guide/backend/drizzle-schema/) |
+| A credential inside one of your own tables | [The extraction channel](/checkstack/developer-guide/backend/secrets/#config-secret-extraction-channel-secret-id-), never a plain column |
 
-This guide explains when to use ConfigService (for config) vs custom Drizzle schemas (for data).
+## Declare and store a config
 
-## Quick Decision Tree
+Every call names the row by `id` and passes the `Versioned` that owns its schema, version and migrations:
 
-```text
-Is this data used to configure/control plugin behavior?
-  ├─ YES → Use ConfigService
-  │   Examples: Active queue provider, enabled auth strategies, plugin settings
-  │
-  └─ NO → Is this user-created content?
-      └─ YES → Use custom Drizzle schema
-          Examples: Health check instances, catalog systems, user-created items
-```
-
-## ConfigService: For Plugin Configuration
-
-### What is ConfigService?
-
-`ConfigService` provides centralized, type-safe storage for **plugin-level configuration** with automatic secret encryption and schema migration support.
-
-### When to Use ConfigService
-
-Use ConfigService when storing:
-- ✅ Plugin behavior settings (e.g., which queue provider to use)
-- ✅ Strategy/provider selections (e.g., active auth strategies)
-- ✅ Plugin-level toggles and preferences
-- ✅ **Especially**: Any config containing secrets (API keys, tokens, passwords)
-
-**Key indicator:** The data controls **how the plugin operates**, not what content it manages.
-
-### Example: Queue Configuration
-
-```typescript
-import { coreServices, type ConfigService } from "@checkstack/backend-api";
+```ts
+import { coreServices } from "@checkstack/backend-api";
+import { Versioned, secret } from "@checkstack/common";
 import { z } from "zod";
 
-// Schema for queue config
-const queueConfigSchema = z.object({
-  pluginId: z.string(), // "memory", "bullmq", etc.
-  config: z.record(z.string(), z.unknown()),
+const githubConfig = new Versioned({
+  version: 1,
+  schema: z.object({
+    clientId: z.string().max(200).describe("OAuth client id"),
+    clientSecret: secret().max(1024).describe("OAuth client secret"),
+  }),
 });
 
-export default createBackendPlugin({
-  pluginId: "backend",
-  register(env) {
-    env.registerInit({
-      deps: {
-        config: coreServices.config, // Inject ConfigService
-        queueManager: coreServices.queueManager,
-      },
-      init: async ({ config, queueManager }) => {
-        // Load active queue provider configuration
-        const queueConfig = await config.get(
-          "active",
-          queueConfigSchema,
-          1
-        );
-
-        if (queueConfig) {
-          await queueManager.setActiveBackend(
-            queueConfig.pluginId,
-            queueConfig.config
-          );
-        }
-      },
+env.registerInit({
+  deps: { config: coreServices.config },
+  init: async ({ config }) => {
+    await config.set({
+      id: "github",
+      config: githubConfig,
+      data: { clientId: "abc123", clientSecret: "s3cret" },
     });
+    const stored = await config.get({ id: "github", config: githubConfig });
+    const forBrowser = await config.getRedacted({ id: "github", config: githubConfig });
+    // forBrowser is { clientId: "abc123" }
   },
 });
 ```
 
-### ConfigService API
+The ids are scoped to your plugin, and they are persisted: a row is found by its id, so an id that shipped never changes.
 
-**`config.get(configId, schema, version, migrations?)`**
+## API
 
-Load a configuration:
-```typescript
-const strategy = await config.get(
-  "github",
-  githubStrategySchema,
-  1,
-  migrations
-);
-
-if (strategy?.enabled) {
-  // Use the strategy
+```ts
+interface ConfigService {
+  get<T>(args: { id: string; config: Versioned<T> }): Promise<T | undefined>;
+  getRedacted<T>(args: { id: string; config: Versioned<T> }): Promise<Partial<T> | undefined>;
+  /** Many rows of one shape in ONE database read; an id without a row is absent. */
+  getMany<T>(args: {
+    entries: ReadonlyArray<{ id: string; config: Versioned<T> }>;
+  }): Promise<Map<string, T>>;
+  set<T>(args: {
+    id: string;
+    config: Versioned<T>;
+    data: T;
+    complete?: boolean;
+  }): Promise<void>;
+  delete(args: { id: string }): Promise<void>;
+  /** The config ids of your plugin. */
+  list(): Promise<string[]>;
 }
 ```
 
-**`config.getRedacted(configId, schema, version, migrations?)`**
+## Read a whole list at once
 
-Load configuration with secrets removed (safe for frontend):
-```typescript
-const redacted = await config.getRedacted(
-  "github",
-  githubStrategySchema,
-  1
-);
-// redacted.clientSecret is undefined
+A page that needs the same kind of row for every item of a list (one per channel, per person) must not call `get` once per item: that is one database query per item. `getMany` reads all the rows in one query and answers exactly what `get` answers for each of them (migrated, decrypted, validated):
+
+```ts
+const stored = await config.getMany({
+  entries: strategies.map((strategy) => ({ id: `strategy.${strategy.id}.meta`, config: metaConfig })),
+});
+const enabled = strategies.filter((strategy) => stored.get(`strategy.${strategy.id}.meta`)?.enabled);
 ```
 
-**`config.set(configId, schema, version, data)`**
+## Secrets
 
-Save a configuration:
-```typescript
-await config.set(
-  "github",
-  githubStrategySchema,
-  1,
-  {
-    clientId: "abc123",
-    clientSecret: "secret", // Automatically encrypted!
-    enabled: true,
-  }
-);
-```
+Mark every credential with `secret()`. It may sit anywhere in the schema: in a nested object, an array item, a record value or a union branch, also behind `.optional()` or `.default()`.
 
-**`config.delete(configId)`**
+- `set` encrypts it in place, and the row never holds the plaintext.
+- `get` returns the plaintext. If a value cannot be decrypted (a wrong key, a tampered row), the whole read throws a `DecryptionError`; ciphertext is never returned as if it were the secret.
+- `getRedacted` removes it, so the result is safe for a browser, an API client or an AI tool. The value of a secret record entry or array item becomes `""`, because its key or position is needed to save it again. It decrypts first, so it throws the same `DecryptionError`.
 
-Delete a configuration:
-```typescript
-await config.delete("github");
-```
+### Saving a form that leaves secrets blank
 
-**`config.list()`**
+A form only ever sees the redacted config. `set` therefore keeps the stored secret where the field is blank or missing:
 
-List all configurations for this plugin:
-```typescript
-const configs = await config.list();
-// Returns: [{ configId: "github", updatedAt: Date }, ...]
-```
+```ts
+import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
 
-### Secret Handling
-
-ConfigService automatically encrypts/decrypts secrets marked with `configString({ "x-secret": true })`:
-
-```typescript
-import { configString, configBoolean, configNumber } from "@checkstack/backend-api";
-
-const githubStrategySchema = z.object({
-  clientId: configString({}),
-  clientSecret: configString({ "x-secret": true }), // Marked as secret
-  enabled: configBoolean({}),
+await config.set({
+  id: "github",
+  config: githubConfig,
+  data: { clientId: "new-id", clientSecret: "" }, // keeps "s3cret"
 });
 
-// When you save:
-await config.set("github", schema, 1, {
-  clientId: "abc123",
-  clientSecret: "my-secret", // Stored encrypted in database
-  enabled: true,
+// To remove an optional secret, send the clear sentinel (the form's "Clear" button does):
+await config.set({
+  id: "github",
+  config: optionalSecretConfig,
+  data: { clientId: "new-id", clientSecret: SECRET_CLEAR_SENTINEL },
 });
-
-// When you load:
-const strategy = await config.get("github", schema, 1);
-// strategy.clientSecret = "my-secret" (decrypted automatically)
-
-// When frontend loads:
-const redacted = await config.getRedacted("github", schema, 1);
-// redacted.clientSecret is undefined (removed)
 ```
 
-> [!IMPORTANT]
-> If a secret field cannot be decrypted (wrong or missing key after rotation, or tampered ciphertext), `get()` fails closed: it throws a typed `DecryptionError` and logs the failure with the config key and plugin id (never the secret or ciphertext). It does NOT silently return the ciphertext in place of the plaintext. See [Setting up secret encryption](/checkstack/user-guide/reference/secret-encryption/) for key rotation and the re-encrypt command.
+A secret is only kept for the exact entry it belongs to. An array item is recognized by its `id` field, or by being unchanged. When you edit an item without an `id`, or switch a union to another branch, `set` throws a `SecretReentryError` (`BAD_REQUEST`) that names the field, and the form asks for the value again.
 
-### Schema Versioning
+> [!TIP]
+> Give array items that hold a secret an `id` field (a UUID). People can then edit and reorder them without entering their secrets again.
 
-ConfigService supports schema migrations (see [Versioned Configurations](/checkstack/developer-guide/backend/versioned-configs/)):
+### Validate before you store
 
-```typescript
-const migrations = [
-  {
-    fromVersion: 1,
-    toVersion: 2,
-    migrate: (data: V1) => ({ ...data, newField: "default" }),
+`set` does not validate. When you validate a merged value yourself, for example to answer with every problem at once, merge first and then store it as complete:
+
+```ts
+import { mergeConfigSecrets } from "@checkstack/backend-api";
+
+const stored = await config.get({ id: "github", config: githubConfig });
+const data = githubConfig.validateUpdate({
+  data: mergeConfigSecrets({ schema: githubConfig.schema, incoming: input, stored }),
+  stored,
+});
+await config.set({ id: "github", config: githubConfig, data, complete: true });
+```
+
+With `complete: true` nothing is taken from the stored row: a secret that is missing from `data` is removed.
+
+### Show which secrets are stored
+
+An edit form has to know which secrets are stored, because the redacted config cannot tell a kept secret from one that was never set. `readConfigView` returns both, and `DynamicForm` takes the list as `keepExistingSecretFields`:
+
+```ts
+import { readConfigView } from "@checkstack/backend-api";
+
+const { config: values, storedSecretFields } = await readConfigView({
+  configService,
+  id: "github",
+  config: githubConfig,
+});
+// storedSecretFields: ["clientSecret"], or dotted paths such as "auth.password" and "hooks.0.token"
+```
+
+### Do not hide a secret in an open object
+
+A schema such as `z.record(z.string(), z.unknown())` tells nobody what is inside, so a secret in it is stored in the clear and returned. When you store another plugin's config inside your own, put that plugin's schema into yours: `z.union([z.record(z.string(), z.unknown()), theirSchema])`.
+
+## Versions and migrations
+
+The `Versioned` carries the migrations (see [Versioned configs](/checkstack/developer-guide/backend/versioned-configs/)). A row at an older version is migrated each time it is read, and it keeps its version until somebody saves it. Pods of the previous release can so keep reading it while an upgrade is rolled out. A migration must therefore be a pure function: give it an id or a date and every read returns another one.
+
+A value that was stored in the clear, for example before its field became a `secret()`, is encrypted ten minutes after a read, when a rolling upgrade is over. If your plugin knows all its configs, read them once at the start, so a rarely used one does not stay in the clear:
+
+```ts
+import { healStoredConfigs, runUpgradeStep } from "@checkstack/backend-api";
+
+afterPluginsReady: async ({ config, advisoryLock, logger }) => {
+  await runUpgradeStep({
+    name: "Encrypting the stored strategy settings",
+    logger,
+    run: () =>
+      healStoredConfigs({
+        owner: pluginMetadata.pluginId,
+        configService: config,
+        configs: strategies.list().map(({ id, config }) => ({ id, config })),
+        advisoryLock,
+        logger,
+      }),
+  });
+},
+```
+
+## Tightened limits and stored configs
+
+A new release may tighten a limit (`.max`, `.min`, a format). Limits apply to new values. A stored value keeps working and can be saved again unchanged, so nobody has to edit a setting because of an upgrade:
+
+- When every problem of a stored row is a limit, `get` returns the stored value, fills the other defaults and logs the config and the fields at debug level.
+- Any other problem (a wrong type, a missing required field) throws.
+- A save judges the edit only. `Versioned.validateUpdate({ data, stored })` accepts a field that still holds its stored value, also when a list item moved, and rejects a new value above the limit. Forms apply the same rule when you pass them the saved config (`prepareConfigSubmit({ schema, value, stored })`).
+- A plugin that validates a config right before it uses it (a client, a connection) calls `Versioned.validateStored({ data })`, never `validate`. `HealthCheckStrategyBase` does this for you.
+- `getRedacted` does not validate.
+
+Code that reads a stored config without `ConfigService` uses `Versioned.parseStoredAssumingV1` for the same behavior:
+
+```ts
+const config = await strategy.config.parseStoredAssumingV1({
+  rawData: row.config,
+  onBoundViolation: ({ paths }) =>
+    logger.debug(`Config ${row.id} is above a newer limit at: ${paths.join(", ")}.`),
+});
+```
+
+## Move a config table to ConfigService
+
+All plugin migrations run before any `init`, so a `DROP TABLE` in the same release deletes the rows before your code can copy them. Do it in two releases:
+
+1. Copy the rows in `afterPluginsReady`, under a lock, and only where the target does not exist yet:
+
+```ts
+await advisoryLock.withXactLock({
+  key: "acme:move-provider-configs",
+  fn: async () => {
+    const existing = new Set(await config.list());
+    for (const row of await database.select().from(legacyProviderConfigs)) {
+      if (existing.has(row.id)) continue;
+      await config.set({ id: row.id, config: providerConfig, data: row.config });
+    }
   },
-];
-
-// Old configs are automatically migrated when loaded
-const config = await configService.get("github", schemaV2, 2, migrations);
-```
-
-## Custom Drizzle Schemas: For User Data
-
-### When to Use Custom Schemas
-
-Use custom Drizzle schemas when storing:
-- ✅ User-created entities (health checks, catalog systems, etc.)
-- ✅ User content (incidents, maintenance windows, etc.)
-- ✅ Relational data with foreign keys
-- ✅ Data that users CRUD via the UI
-- ✅ Historical data (health check runs, audit logs)
-
-**Key indicator:** The data is **content managed by users**, not settings that control the plugin.
-
-### Example: Health Check Instances
-
-```typescript
-// src/schema.ts
-export const healthCheckConfigurations = pgTable("health_check_configurations", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  strategyId: text("strategy_id").notNull(), // "http", "ping", etc.
-  config: jsonb("config").notNull(),
-  intervalSeconds: integer("interval_seconds").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-// These are USER-CREATED health check instances
-// Examples: "Check example.com homepage", "Ping database server"
-// NOT plugin configuration
-```
-
-### Why Not ConfigService for Entities?
-
-ConfigService is optimized for:
-- Plugin-level settings (one active config per plugin)
-- Automatic secret encryption
-- Schema migrations
-
-But entities need:
-- Many instances per plugin (hundreds of health checks)
-- Complex foreign key relationships
-- Efficient querying and pagination
-- User-friendly CRUD operations
-
-**Custom schemas are the right choice for user data.**
-
-## Comparison Table
-
-| Aspect | ConfigService | Custom Drizzle Schema |
-|--------|---------------|----------------------|
-| **Purpose** | Plugin behavior settings | User-created content |
-| **Scope** | Plugin-level | User-level |
-| **Cardinality** | One or few per plugin | Many instances |
-| **Secrets** | Automatic encryption | Manual if needed |
-| **Migrations** | Built-in versioning | Drizzle migrations |
-| **Queries** | Simple get/set by ID | Complex SQL queries |
-| **UI** | Settings pages | CRUD interfaces |
-| **Examples** | Queue provider, auth strategies | Health checks, systems, users |
-
-## Real-World Examples
-
-### ✅ ConfigService Examples
-
-**Auth Backend** - Strategy configurations:
-```typescript
-import { configString } from "@checkstack/backend-api";
-
-// Stores: "Which auth strategies are enabled?"
-await config.set("github", githubSchema, 1, {
-  clientId: "...",
-  clientSecret: "...", // Auto-encrypted via configString({ "x-secret": true })
-  enabled: true,
 });
 ```
 
-**Queue Backend** - Active provider:
-```typescript
-// Stores: "Which queue provider is active?"
-await config.set("active", queueSchema, 1, {
-  pluginId: "bullmq",
-  config: { redis: { host: "localhost" } },
-});
+2. Drop the old table in a later release, when every install has run the copy.
+
+## Test it
+
+`createTestPlugin` gives your plugin an in-memory config store with the same secret behavior as production (nothing is encrypted):
+
+```ts
+import { createMemoryConfig } from "@checkstack/test-utils-backend";
+
+const config = createMemoryConfig();
+await config.set({ id: "github", config: githubConfig, data: { clientId: "a", clientSecret: "s" } });
+await config.set({ id: "github", config: githubConfig, data: { clientId: "b", clientSecret: "" } });
+expect(await config.get({ id: "github", config: githubConfig })).toEqual({ clientId: "b", clientSecret: "s" });
+expect(await config.getRedacted({ id: "github", config: githubConfig })).toEqual({ clientId: "b" });
 ```
 
-**Auth Backend** - Platform Registration Settings:
-```typescript
-// Controls whether new user registration is allowed platform-wide.
-// When disabled, only existing users can sign in - useful for private deployments.
-const platformRegistrationConfigV1 = z.object({
-  allowRegistration: z
-    .boolean()
-    .default(true)
-    .describe(
-      "When enabled, new users can create accounts. When disabled, only existing users can sign in."
-    ),
-});
+See [Backend test utilities](/checkstack/developer-guide/testing/backend-utilities/).
 
-// The schema's describe() is automatically shown in DynamicForm settings UI
-await config.set("platform.registration", platformRegistrationConfigV1, 1, {
-  allowRegistration: false, // Lock down registration
-});
-```
+## Next steps
 
-### ✅ Custom Schema Examples
-
-**Health Check Backend** - Check instances:
-```typescript
-// Many user-created health checks
-export const healthCheckConfigurations = pgTable(/* ... */);
-// Examples: "API health", "DB ping", "Homepage check"
-```
-
-**Catalog Backend** - Systems and groups:
-```typescript
-// User-managed catalog entities
-export const systems = pgTable(/* ... */);
-export const groups = pgTable(/* ... */);
-```
-
-## Migration Guide
-
-If you're currently using custom tables for plugin config, migrate to ConfigService:
-
-### Before (Custom Table):
-```typescript
-// ❌ Old: Custom table for plugin config
-export const authStrategy = pgTable("auth_strategy", {
-  id: text("id").primaryKey(),
-  enabled: boolean("enabled"),
-  config: jsonb("config"),
-});
-
-// Manual encryption/decryption required
-```
-
-### After (ConfigService):
-```typescript
-import { configString } from "@checkstack/backend-api";
-
-// ✅ New: Use ConfigService
-await config.set("github", schema, 1, {
-  clientId: "...",
-  clientSecret: "...", // Auto-encrypted via configString({ "x-secret": true })
-  enabled: true,
-});
-
-// Drop old table in migration
-DROP TABLE IF EXISTS "auth_strategy";
-```
-
-## Best Practices
-
-### 1. Use ConfigService for Plugin Settings
-```typescript
-// ✅ Good: Plugin behavior config
-await config.set("active-theme", themeSchema, 1, { theme: "dark" });
-```
-
-### 2. Use Custom Schema for User Content
-```typescript
-// ✅ Good: User-created entities
-await db.insert(healthChecks).values({
-  name: "API Health Check",
-  url: "https://api.example.com",
-});
-```
-
-### 3. Mark Secrets in Schemas
-```typescript
-import { configString } from "@checkstack/backend-api";
-
-// ✅ Good: Explicit secret marking
-const schema = z.object({
-  apiKey: configString({ "x-secret": true }),
-  apiUrl: configString({}).url(),
-});
-```
-
-### 4. Don't Store Secrets in Custom Schemas
-```typescript
-// ❌ Bad: Storing secrets without encryption
-export const integrations = pgTable("integrations", {
-  apiKey: text("api_key"), // Not encrypted!
-});
-
-// ✅ Good: Use ConfigService for secrets
-const schema = z.object({
-  webhookUrl: configString({ "x-secret": true }),
-});
-await config.set("slack-integration", schema, 1, {
-  webhookUrl: "https://...", // Auto-encrypted
-});
-```
-
-## Next Steps
-
-- [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/)
-- [Versioned Configurations](/checkstack/developer-guide/backend/versioned-configs/)
-- [Extension Points](/checkstack/developer-guide/frontend/extension-points/)
+- [Plugin settings (defineSettings)](/checkstack/developer-guide/backend/settings/)
+- [Versioned configs](/checkstack/developer-guide/backend/versioned-configs/)
+- [Secrets platform](/checkstack/developer-guide/backend/secrets/)

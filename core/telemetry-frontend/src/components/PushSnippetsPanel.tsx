@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
-import { Tabs, Button, useToast } from "@checkstack/ui";
-import { Copy } from "lucide-react";
+import { CodeBlock, CopyButton, Panel, Tabs } from "@checkstack/ui";
 import type {
   PushEndpointDescriptor,
   TelemetrySignal,
@@ -21,12 +20,16 @@ export interface PushSnippetsPanelProps {
    * snippets carry a visible placeholder instead.
    */
   token?: string;
+  /** The source does not exist yet, so nobody has its token. */
+  isNew?: boolean;
+  /** Runs when a snippet was copied. With `token` that copies the token as well. */
+  onCopied?: () => void;
 }
 
 /**
  * Ready-to-paste setup snippets for a PUSH source, templated with this
  * instance's real endpoints (origin-prefixed from `window.location.origin`).
- * Renders an "OTel Collector" tab for the type's OTLP endpoint and a "curl
+ * Renders an "OpenTelemetry Collector" tab for the type's OTLP endpoint and a "curl
  * (native)" tab for its native endpoint. Shown both on the create/rotate reveal
  * (with the live token) and when viewing an existing push source (placeholder
  * token, since the real one is never retrievable again). Self-contained opaque
@@ -36,9 +39,9 @@ export function PushSnippetsPanel({
   endpoints,
   signals,
   token,
+  isNew = false,
+  onCopied,
 }: PushSnippetsPanelProps) {
-  const toast = useToast();
-
   const origin =
     globalThis.window === undefined
       ? "https://checkstack"
@@ -54,61 +57,62 @@ export function PushSnippetsPanel({
   );
   const active = snippets.find((s) => s.id === activeTab) ?? snippets[0];
 
-  const copy = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code);
-      toast.success("Copied to clipboard");
-    } catch {
-      toast.error("Couldn't copy to clipboard");
-    }
-  };
-
   if (!active) return null;
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-surface-inset p-4">
+    <Panel surface="inset" padding="lg" className="space-y-3">
       <div className="space-y-1">
-        <p className="text-sm font-medium text-foreground">Ship telemetry</p>
+        <p className="text-sm font-medium text-foreground">
+          Send data to this source
+        </p>
         <p className="text-xs text-muted-foreground">
-          Point a shipper at{" "}
-          {endpoints.map((endpoint, i) => (
-            <span key={endpoint.path}>
-              {i > 0 ? " or " : ""}
-              <code className="font-mono text-xs">
+          Point your tool at:
+        </p>
+        <ul className="space-y-1">
+          {endpoints.map((endpoint) => (
+            <li
+              key={endpoint.path}
+              className="flex flex-wrap items-center gap-2 text-xs"
+            >
+              <code className="[overflow-wrap:anywhere] rounded bg-card px-1.5 py-0.5 font-mono">
                 {origin}
                 {endpoint.path}
-              </code>{" "}
-              ({endpoint.label})
-            </span>
+              </code>
+              <span className="text-muted-foreground">({endpoint.label})</span>
+              <CopyButton
+                variant="ghost"
+                noun={`${endpoint.label} address`}
+                value={`${origin}${endpoint.path}`}
+              />
+            </li>
           ))}
-          , authenticated with the source token below.
-        </p>
+        </ul>
+        {token === undefined && (
+          <p className="text-xs text-muted-foreground">
+            {isNew
+              ? "Your tool needs the token of this source. You get it once the source is created."
+              : 'Your tool needs the token of this source. If you lost it, replace it from the "..." menu of the source in the list.'}
+          </p>
+        )}
       </div>
 
       {snippets.length > 1 && (
         <Tabs
           items={snippets.map((s) => ({ id: s.id, label: s.label }))}
-          activeTab={activeTab}
-          onTabChange={(id) => setActiveTab(id as PushSnippetId)}
+          value={activeTab}
+          onValueChange={(id) => setActiveTab(id as PushSnippetId)}
         />
       )}
 
       <p className="text-sm text-muted-foreground">{active.description}</p>
 
-      <div className="relative">
-        <Button
-          variant="outline"
-          size="sm"
-          className="absolute right-2 top-2 z-10"
-          onClick={() => void copy(active.code)}
-        >
-          <Copy className="size-3.5" />
-          Copy
-        </Button>
-        <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-card p-3 pr-20 font-mono text-xs leading-relaxed text-foreground">
-          {active.code}
-        </pre>
-      </div>
-    </div>
+      <CodeBlock
+        code={active.code}
+        ariaLabel={`${active.label} snippet`}
+        maxHeight="lg"
+        copyNoun={`${active.label} snippet`}
+        onCopied={onCopied}
+      />
+    </Panel>
   );
 }

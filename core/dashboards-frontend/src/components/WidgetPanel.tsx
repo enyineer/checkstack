@@ -6,12 +6,12 @@ import {
   MoveVertical,
   PackageX,
 } from "lucide-react";
-import { ExtensionComponent } from "@checkstack/frontend-api";
+import { DashboardSlot, ExtensionComponent, pluginRegistry } from "@checkstack/frontend-api";
 import {
   WidgetPanelOptionsSchema,
   type Panel,
 } from "@checkstack/dashboards-common";
-import { Badge, Tooltip, cn } from "@checkstack/ui";
+import { Badge, Button, Subheading, Tooltip, cn } from "@checkstack/ui";
 import type { DashboardWidget } from "../hooks/widgets";
 import {
   PANEL_DRAG_HANDLE,
@@ -19,7 +19,7 @@ import {
   type PanelActions,
 } from "./DashboardPanel";
 import { PanelMessage } from "./option-fields";
-import { widgetHeightMode } from "../lib/home";
+import { widgetHeightMode } from "../lib/widget-panels";
 
 /** Resolve a widget panel's `DashboardSlot` section, if installed. */
 export function widgetForPanel({
@@ -31,6 +31,17 @@ export function widgetForPanel({
 }): DashboardWidget | undefined {
   const { widgetId } = WidgetPanelOptionsSchema.parse(panel.options);
   return widgets.get(widgetId);
+}
+
+/**
+ * Whether a plugin contributes the panel at all. The `widgets` map leaves out
+ * what the viewer may not read, which is no reason to say "not installed".
+ */
+function isInstalled({ panel }: { panel: Panel }): boolean {
+  const { widgetId } = WidgetPanelOptionsSchema.parse(panel.options);
+  return pluginRegistry
+    .getExtensions(DashboardSlot.id)
+    .some(({ id }) => id === widgetId);
 }
 
 interface WidgetPanelProps extends PanelActions {
@@ -90,12 +101,20 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
 
   const body = widget ? (
     <ExtensionComponent extension={widget.extension} />
+  ) : isInstalled({ panel }) ? (
+    <div className="h-40 rounded-lg border border-border bg-card">
+      <PanelMessage
+        icon={<Lock className="h-6 w-6" />}
+        title="No access"
+        description="You do not have access to the data of this panel."
+      />
+    </div>
   ) : (
-    <div className="h-40">
+    <div className="h-40 rounded-lg border border-border bg-card">
       <PanelMessage
         icon={<PackageX className="h-6 w-6" />}
-        title="Widget not installed"
-        description="The plugin that provided this widget is not installed."
+        title="Panel not installed"
+        description="The plugin that provides this panel is not installed."
       />
     </div>
   );
@@ -107,8 +126,11 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
           ref={contentRef}
           className={cn(
             "flow-root space-y-6",
-            heightMode === "fixed" &&
-              "h-full overflow-y-auto overscroll-contain",
+            // Wide content (a table) scrolls sideways instead of being cut off
+            // at the panel edge.
+            heightMode === "fixed"
+              ? "h-full overflow-auto overscroll-contain"
+              : "overflow-x-auto",
           )}
         >
           {body}
@@ -131,14 +153,14 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
       >
         <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
         <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
-        <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-          {widget?.title ?? panel.title ?? "Widget"}
-        </h3>
+        <Subheading className="flex-1">
+          <span className="block truncate">{widget?.title ?? panel.title ?? "Ready-made panel"}</span>
+        </Subheading>
         <Badge
           variant="secondary"
-          className="hidden px-1.5 py-0 text-[10px] @[16rem]:inline-flex"
+          className="hidden px-1.5 py-0 text-xs @[16rem]:inline-flex"
         >
-          Widget
+          Ready-made
         </Badge>
         {onHeightModeChange && (
           <Tooltip
@@ -148,8 +170,9 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
                 : "Fixed height (scrolls inside). Click to fit the content."
             }
           >
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               aria-label={
                 heightMode === "auto"
                   ? "Use a fixed height"
@@ -159,7 +182,7 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
                 onHeightModeChange(heightMode === "auto" ? "fixed" : "auto")
               }
               onMouseDown={(e) => e.stopPropagation()}
-              className="flex h-6 items-center gap-1 rounded px-1.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="h-6 px-1.5 text-xs text-muted-foreground hover:text-foreground"
             >
               {heightMode === "auto" ? (
                 <MoveVertical className="h-3.5 w-3.5" />
@@ -169,7 +192,7 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
               <span className="hidden @[20rem]:inline">
                 {heightMode === "auto" ? "Fit" : "Fixed"}
               </span>
-            </button>
+            </Button>
           </Tooltip>
         )}
         <PanelMenu {...actions} />

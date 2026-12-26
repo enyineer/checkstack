@@ -1,3 +1,11 @@
+import { z } from "zod";
+import {
+  defineCollectorResult,
+  Versioned,
+  configString,
+  configNumber,
+  withConfigMeta,
+} from "@checkstack/common";
 /**
  * `metric-window` collector: the way to assert on a metric stream. It resolves
  * the series matching a `(metricName, labelFilters)` selection, reads their
@@ -20,23 +28,19 @@
  * one aggregate of each side (see `computeRatio`).
  */
 
+import { field } from "@checkstack/common";
 import {
-  Versioned,
-  z,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
   mergeAverage,
   mergeMinMax,
-  configString,
-  configNumber,
-  withConfigMeta,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
   type CollectorRunContext,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultBoolean,
@@ -46,16 +50,16 @@ import {
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata,
   MAX_LABEL_FILTERS,
   MAX_LABEL_CHARS,
   MAX_METRIC_NAME_CHARS,
   METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
+  RATIO_OPERAND_FIELDS,
+  RATIO_OPERAND_FIELD_LABELS,
   METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER,
   METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER,
   METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER,
   METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER,
-  RatioOperandFieldSchema,
   collectRatioConfigIssues,
   collectRatioTypeIssues,
   isRatioEnabled,
@@ -64,8 +68,11 @@ import {
   type MetricWindowCollectorConfig,
   type MetricWindowResult,
 } from "@checkstack/metricstream-common";
-import type { CollectorConfigIssue } from "@checkstack/backend-api";
-import type { MetricStreamHealthClient } from "./strategy";
+import type { CollectorConfigIssue } from "@checkstack/healthcheck-backend-api";
+import {
+  metricstreamTransportPlugin,
+  type MetricStreamHealthClient,
+} from "./strategy";
 import type { MetricStreamHealthReader } from "./reader";
 import {
   buildMetricWindowResult,
@@ -78,7 +85,7 @@ import { combineWindowAggregates } from "../storage/buckets";
 import { METRIC_WINDOW_COLLECTOR_ID } from "./constants";
 
 // ============================================================================
-// CONFIG (annotated equivalent of the frozen MetricWindowCollectorConfigSchema)
+// CONFIG (annotated equivalent of MetricWindowCollectorConfigSchema)
 // ============================================================================
 
 /**
@@ -90,14 +97,14 @@ import { METRIC_WINDOW_COLLECTOR_ID } from "./constants";
  */
 const labelFilterConfigSchema = z.object({
   key: configString({
-    "x-options-resolver": METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER.id,
     "x-depends-on": ["metricName"],
   })
     .min(1)
     .max(MAX_LABEL_CHARS)
     .describe("Label key to match exactly."),
   value: configString({
-    "x-options-resolver": METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER.id,
     "x-depends-on": ["metricName", "key"],
   })
     .max(MAX_LABEL_CHARS)
@@ -110,14 +117,14 @@ const labelFilterConfigSchema = z.object({
  */
 const denominatorLabelFilterConfigSchema = z.object({
   key: configString({
-    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER.id,
     "x-depends-on": ["denominatorMetricName"],
   })
     .min(1)
     .max(MAX_LABEL_CHARS)
     .describe("Label key to match exactly."),
   value: configString({
-    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER.id,
     "x-depends-on": ["denominatorMetricName", "key"],
   })
     .max(MAX_LABEL_CHARS)
@@ -133,7 +140,7 @@ const operandDescription =
 
 const metricWindowConfigSchema = z.object({
   metricName: configString({
-    "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER.id,
     "x-searchable": true,
   })
     .min(1)
@@ -151,51 +158,62 @@ const metricWindowConfigSchema = z.object({
         "key=value pair; extra labels on the series are ignored. Leave empty to " +
         "aggregate across all series of the metric.",
     ),
-  windowSeconds: configNumber({})
+  // Stored in seconds (unchanged); edited as a duration. The 1m minimum is
+  // MIN_WINDOW_SECONDS and the 24h maximum the window cap.
+  windowSeconds: field
+    .duration({
+      label: "Window",
+      description:
+        "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
+      storedAs: "s",
+      presets: ["5m", "15m", "1h", "24h"],
+      min: "1m",
+      max: "24h",
+    })
     .int()
-    .min(MIN_WINDOW_SECONDS)
-    .max(86_400)
-    .optional()
-    .describe(
-      "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
-    ),
+    .optional(),
   denominatorMetricName: configString({
-    "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER.id,
     "x-searchable": true,
   })
     .max(MAX_METRIC_NAME_CHARS)
     .optional()
     .describe(
-      "Optional. Set it to turn this into a RATIO check: `ratio` = numerator " +
+      "Set it to turn this into a RATIO check: `ratio` = numerator " +
         "field / denominator field over the same window (e.g. 5xx requests / " +
         "all requests). May be the same metric as above with different label " +
         "filters. Leave empty for a plain value check.",
     ),
   denominatorLabelFilters: withConfigMeta(
-    z.array(denominatorLabelFilterConfigSchema).max(MAX_LABEL_FILTERS),
-    { "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR },
+    {
+      schema: z.array(denominatorLabelFilterConfigSchema).max(MAX_LABEL_FILTERS),
+      meta: { "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR },
+    },
   )
     .default([])
     .describe(
       "Exact-match label filters for the denominator selection. Leave empty to " +
         "divide by all series of the denominator metric.",
     ),
-  numeratorField: withConfigMeta(RatioOperandFieldSchema, {
-    "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR,
-  })
-    .optional()
-    .describe(
-      `Which aggregate of the numerator selection to divide. Required for a ratio. ${operandDescription}`,
-    ),
-  denominatorField: withConfigMeta(RatioOperandFieldSchema, {
-    "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR,
-  })
-    .optional()
-    .describe(
-      `Which aggregate of the denominator selection to divide by. Required for a ratio. ${operandDescription}`,
-    ),
+  numeratorField: field
+    .enum(RATIO_OPERAND_FIELDS, {
+      label: "Numerator aggregate",
+      description: `Which aggregate of the numerator selection to divide. Required for a ratio. ${operandDescription}`,
+      labels: RATIO_OPERAND_FIELD_LABELS,
+      hiddenWhen: HIDDEN_WITHOUT_DENOMINATOR,
+    })
+    .optional(),
+  denominatorField: field
+    .enum(RATIO_OPERAND_FIELDS, {
+      label: "Denominator aggregate",
+      description: `Which aggregate of the denominator selection to divide by. Required for a ratio. ${operandDescription}`,
+      labels: RATIO_OPERAND_FIELD_LABELS,
+      hiddenWhen: HIDDEN_WITHOUT_DENOMINATOR,
+    })
+    .optional(),
   minDenominator: configNumber({ "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR })
     .min(0)
+    .max(1_000_000_000_000)
     .optional()
     .describe(
       "Skip the ratio while the denominator is below this value (e.g. 20 " +
@@ -203,14 +221,14 @@ const metricWindowConfigSchema = z.object({
         "rate. A skipped ratio reports ratio 0 and ratioEvaluated false.",
     ),
   groupBy: configString({
-    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER.id,
     "x-depends-on": ["denominatorMetricName"],
     "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR,
   })
     .max(MAX_LABEL_CHARS)
     .optional()
     .describe(
-      "Optional label key (e.g. `procedure`): also compute the ratio per value " +
+      "Label key (e.g. `procedure`): also compute the ratio per value " +
         "of this label and report the worst one in `worstGroup` / " +
         "`worstGroupRatio`, so one check covers \"any procedure above 5% " +
         "errors\". `minDenominator` applies per group. Series without the " +
@@ -641,27 +659,67 @@ function readStreamId(
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
+/** What this result means to a user: assertable fields, default rules. */
+export const metricWindowResultContract = defineCollectorResult({
+  schema: metricWindowResultSchema,
+  assertable: {
+    lastValue: { label: "Last value", symptom: "had an unexpected value", kind: "number" },
+    avgValue: { label: "Average value", symptom: "had an unexpected average value", kind: "number" },
+    minValue: { label: "Minimum value", symptom: "had an unexpected minimum value", kind: "number" },
+    maxValue: { label: "Maximum value", symptom: "had an unexpected maximum value", kind: "number" },
+    sampleCount: { label: "Sample count", symptom: "had an unexpected number of samples", kind: "number" },
+    seriesCount: { label: "Series count", symptom: "matched an unexpected number of series", kind: "number" },
+    ratePerSecond: { label: "Rate", symptom: "had an unexpected rate", kind: "number", unit: "/s" },
+    increase: { label: "Increase", symptom: "had an unexpected increase", kind: "number" },
+    secondsSinceLastSample: { label: "Time since last sample", symptom: "stopped receiving samples", kind: "duration", unit: "s" },
+    ratio: { label: "Ratio", symptom: "had an unexpected ratio", kind: "number" },
+    ratioEvaluated: { label: "Ratio evaluated", symptom: "could not compute its ratio", kind: "boolean" },
+    denominatorValue: { label: "Denominator", symptom: "had an unexpected denominator", kind: "number" },
+    worstGroup: { label: "Worst group", symptom: "had an unexpected worst group", kind: "string" },
+    worstGroupRatio: { label: "Worst group ratio", symptom: "had a group with an unexpected ratio", kind: "number" },
+    groupsEvaluated: { label: "Groups evaluated", symptom: "evaluated an unexpected number of groups", kind: "number" },
+    denominatorSampleCount: { label: "Denominator samples", symptom: "had too few denominator samples", kind: "number" },
+  },
+});
+
 export class MetricWindowCollector
   implements
     CollectorStrategy<
       MetricStreamHealthClient,
       MetricWindowConfig,
       MetricWindowResultShape,
-      MetricWindowAggregatedResult
+      typeof metricWindowAggregatedFields
     >
 {
   id = METRIC_WINDOW_COLLECTOR_ID;
-  displayName = "Metric Window";
+  label = "Metric window";
+  instanceNoun = { singular: "metric", plural: "metrics" };
   description =
-    "Windowed metric values for a stream selection, aggregated and assertable. " +
+    "Windowed metric values for a stream selection, aggregated. " +
     "Optionally divides by a second (denominator) selection for error rates, " +
     "saturation and mean latency from histogram _sum/_count";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [metricstreamTransportPlugin];
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: MetricWindowConfig | undefined;
+    result: MetricWindowResultShape | undefined;
+  }): string | undefined {
+    if (!config?.metricName) return undefined;
+    const filters = (config.labelFilters ?? [])
+      .map((filter) => `${filter.key}="${filter.value}"`)
+      .join(", ");
+    const metric = filters ? `${config.metricName}{${filters}}` : config.metricName;
+    return config.denominatorMetricName ? `${metric} / ${config.denominatorMetricName}` : metric;
+  }
 
   config = new Versioned({ version: 1, schema: metricWindowConfigSchema });
   result = new Versioned({ version: 1, schema: metricWindowResultSchema });
+  resultContract = metricWindowResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: metricWindowAggregatedFields,
@@ -819,27 +877,23 @@ export class MetricWindowCollector
   }
 
   mergeResult(
-    existing: MetricWindowAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<MetricWindowResultShape>,
+    { existing, run: newRun }: { existing: MetricWindowAggregatedResult | undefined; run: HealthCheckRunForAggregation<MetricWindowResultShape> },
   ): MetricWindowAggregatedResult {
     const m = newRun.metadata;
     return {
-      avgLastValue: mergeAverage(existing?.avgLastValue, m?.lastValue),
-      avgValue: mergeAverage(existing?.avgValue, m?.avgValue),
-      minValue: mergeMinMax(existing?.minValue, m?.minValue),
-      maxValue: mergeMinMax(existing?.maxValue, m?.maxValue),
+      avgLastValue: mergeAverage({ existing: existing?.avgLastValue, value: m?.lastValue }),
+      avgValue: mergeAverage({ existing: existing?.avgValue, value: m?.avgValue }),
+      minValue: mergeMinMax({ existing: existing?.minValue, value: m?.minValue }),
+      maxValue: mergeMinMax({ existing: existing?.maxValue, value: m?.maxValue }),
       avgRatePerSecond: mergeAverage(
-        existing?.avgRatePerSecond,
-        m?.ratePerSecond,
+        { existing: existing?.avgRatePerSecond, value: m?.ratePerSecond },
       ),
-      avgSampleCount: mergeAverage(existing?.avgSampleCount, m?.sampleCount),
+      avgSampleCount: mergeAverage({ existing: existing?.avgSampleCount, value: m?.sampleCount }),
       secondsSinceLastSample: mergeMinMax(
-        existing?.secondsSinceLastSample,
-        m?.secondsSinceLastSample,
+        { existing: existing?.secondsSinceLastSample, value: m?.secondsSinceLastSample },
       ),
       avgRatio: mergeAverage(
-        existing?.avgRatio,
-        m?.ratioEvaluated ? m.ratio : undefined,
+        { existing: existing?.avgRatio, value: m?.ratioEvaluated ? m.ratio : undefined },
       ),
     };
   }

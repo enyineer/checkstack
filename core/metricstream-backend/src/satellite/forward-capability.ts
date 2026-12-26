@@ -14,14 +14,17 @@
  * the HTTP push + scrape paths use.
  */
 
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { z } from "zod";
+import { Versioned } from "@checkstack/common";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { IngestAuthenticator } from "@checkstack/ingest-utils";
 import {
   MetricstreamForwardBatchSchema,
   METRICSTREAM_TELEMETRY_KIND,
   wireDatapointToNormalized,
 } from "@checkstack/metricstream-common";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import * as schema from "../schema";
 import type { MetricIngestSink } from "../sources/ingest-sink";
 import { addInTransitDrops } from "../storage/activity";
@@ -48,24 +51,16 @@ export function createMetricstreamForwardHandler({
   recordPushSeen?: (tokenId: string) => void;
   logger: Logger;
   now?: () => Date;
-}): SatelliteCapabilityHandler {
+}): SatelliteCapabilityHandler<z.infer<typeof MetricstreamForwardBatchSchema>> {
   async function handleTelemetryBatch({
     satelliteId,
     payload,
     droppedByGroup,
   }: {
     satelliteId: string;
-    payload: unknown;
+    payload: z.infer<typeof MetricstreamForwardBatchSchema>;
     droppedByGroup?: Record<string, number>;
   }): Promise<{ accepted: number; rejected: number; retryable?: boolean }> {
-    const parsed = MetricstreamForwardBatchSchema.safeParse(payload);
-    if (!parsed.success) {
-      logger.warn(
-        `metricstream: dropping malformed forwarded batch from satellite ${satelliteId}: ${parsed.error.message}`,
-      );
-      return { accepted: 0, rejected: 0, retryable: false };
-    }
-
     const observedAt = now();
     // Cache each token's verdict so a token that also appears in droppedByGroup
     // (but not necessarily in the payload) is verified at most once.
@@ -83,7 +78,7 @@ export function createMetricstreamForwardHandler({
     };
     let accepted = 0;
     let rejected = 0;
-    for (const group of parsed.data) {
+    for (const group of payload) {
       if (group.datapoints.length === 0) continue;
       const verdict = await verify(group.streamToken);
       if (!verdict.ok) {
@@ -144,7 +139,9 @@ export function createMetricstreamForwardHandler({
   }
 
   return {
-    kind: METRICSTREAM_TELEMETRY_KIND,
+    id: METRICSTREAM_TELEMETRY_KIND,
+    preVersioningKind: "metricstream",
+    payload: new Versioned({ version: 1, schema: MetricstreamForwardBatchSchema }),
     handleTelemetryBatch,
   };
 }

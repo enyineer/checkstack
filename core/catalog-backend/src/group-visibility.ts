@@ -8,7 +8,7 @@ import {
  * Handler-enforced catalog visibility that the contract modes cannot express
  * (pinned by `group-visibility.test.ts`):
  *
- * - Groups are a shared browse facet (`getGroups` is `global: true`), but their
+ * - Groups are a shared browse facet (`listGroups` is `global: true`), but their
  *   `systemIds` must not disclose systems the caller cannot read. Unreadable
  *   member ids are stripped and counted in `hiddenSystemCount` so callers that
  *   must reason about the WHOLE group (e.g. the status-page publish gate in

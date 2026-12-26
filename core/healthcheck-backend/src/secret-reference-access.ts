@@ -1,10 +1,8 @@
 import { ORPCError } from "@orpc/server";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
 import {
-  healthCheckAccess,
-  pluginMetadata,
-} from "@checkstack/healthcheck-common";
+  healthCheckAccess } from "@checkstack/healthcheck-common";
 import {
   authorizeSecretReferences,
   type SecretReferenceAuthorization,
@@ -22,10 +20,7 @@ import {
  * create/update/createAndAssign procedures.
  */
 
-const QUALIFIED_MANAGE_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  healthCheckAccess.configuration.manage,
-);
+const QUALIFIED_MANAGE_RULE = healthCheckAccess.configuration.manage.qualifiedId;
 
 /**
  * Does the caller hold the GLOBAL configuration manage rule? Wildcard admins
@@ -37,7 +32,7 @@ export function hasGlobalConfigurationManage(
   if (!user) return false;
   if (user.type === "service") return true;
   const rules = user.accessRules ?? [];
-  return rules.includes("*") || rules.includes(QUALIFIED_MANAGE_RULE);
+  return isRuleGranted({ granted: rules, rule: QUALIFIED_MANAGE_RULE });
 }
 
 /** The reference-bearing parts of a configuration (stored or incoming). */

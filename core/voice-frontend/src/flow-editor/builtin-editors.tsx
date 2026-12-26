@@ -1,0 +1,651 @@
+import { extensionScope } from "@checkstack/frontend-api";
+import React from "react";
+import { Plus } from "lucide-react";
+import {
+  DEFAULT_ASSISTANT_BUDGET_SECONDS,
+  DEFAULT_COMPOSE_BUDGET_SECONDS,
+  DEFAULT_COMPOSE_MAX_WORDS,
+  DEFAULT_TRANSCRIBE_BUDGET_SECONDS,
+  DTMF_KEYS,
+  FALLBACK_LOCALE,
+  MAX_ASSISTANT_BUDGET_SECONDS,
+  MAX_COMPOSE_BUDGET_SECONDS,
+  MAX_COMPOSE_WORDS,
+  MAX_TRANSCRIBE_BUDGET_SECONDS,
+  defineFlowNodeEditor,
+  pluginMetadata,
+  type ActionConfig,
+  type FlowNode,
+  type FlowNodeEditorProps,
+  type Intent,
+  type KeypressConfig,
+  type ListenConfig,
+  type PauseConfig,
+  type HangupConfig,
+  type SayConfig,
+} from "@checkstack/voice-common";
+import {
+  ActionIcon,
+  Button,
+  Input,
+  Label,
+  NumberInput,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Toggle,
+  FormGrid,
+  FormRow,
+  Panel,
+  SegmentedControl,
+  Subheading,
+} from "@checkstack/ui";
+import { AssistantPreview } from "../components/AssistantPreview";
+import { ListenAssistantControls } from "../components/ListenAssistantControls";
+import { LocalizedTextField } from "../components/LocalizedTextField";
+
+/**
+ * The editors of the six node types the voice plugin contributes. They are
+ * registered in `FlowNodeEditorSlot` through `defineFlowNodeEditor`, exactly
+ * like the editor of any other plugin's node type: the flow editor looks them
+ * up by node type id and knows none of these by name.
+ */
+
+/** The dial-pad keys as toggle buttons: pressed = the node offers (and has an output for) that key. */
+export function KeyPicker({
+  keys,
+  onChange,
+  min,
+}: {
+  keys: readonly string[];
+  onChange: (next: string[]) => void;
+  /** Fewest keys the node must offer. */
+  min: number;
+}): React.ReactElement {
+  return (
+    <SegmentedControl
+      mode="multiple"
+      wrap
+      size="sm"
+      ariaLabel="Keys this step offers"
+      options={DTMF_KEYS.map((key) => ({
+        value: key,
+        label: `Key ${key}`,
+        disabled: keys.includes(key) && keys.length <= min,
+      }))}
+      value={keys}
+      onValueChange={(next) =>
+        onChange(DTMF_KEYS.filter((key) => next.includes(key)))
+      }
+    />
+  );
+}
+
+function slug({ text }: { text: string }): string {
+  return text
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .slice(0, 32)
+    .split("-")
+    .filter((part) => part !== "")
+    .join("-");
+}
+
+/** An intent id that is free on the node: `answer`, `answer-2`, ... */
+export function uniqueIntentId({
+  intents,
+  base,
+}: {
+  intents: readonly Intent[];
+  base: string;
+}): string {
+  const root = slug({ text: base }) || "answer";
+  const taken = new Set(intents.map((intent) => intent.id));
+  if (!taken.has(root)) return root;
+  for (let n = 2; ; n++) {
+    if (!taken.has(`${root}-${n}`)) return `${root}-${n}`;
+  }
+}
+
+function IntentsEditor({
+  idPrefix,
+  intents,
+  locale,
+  onChange,
+}: {
+  idPrefix: string;
+  intents: Intent[];
+  locale: string;
+  onChange: (next: Intent[]) => void;
+}): React.ReactElement {
+  const set = (index: number, intent: Intent) =>
+    onChange(intents.map((existing, i) => (i === index ? intent : existing)));
+  return (
+    <div className="space-y-3">
+      <div>
+        <Subheading>Spoken answers</Subheading>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Each answer has its own next step. Write the words people may say.
+          They can also press a key instead.
+        </p>
+      </div>
+      <ul className="space-y-3">
+        {intents.map((intent, index) => (
+          <Panel
+            as="li"
+            key={intent.id}
+            surface="inset"
+            className="grid gap-2"
+          >
+            <div className="grid gap-1">
+              <Label htmlFor={`${idPrefix}-intent-${index}-label`}>
+                Answer name
+              </Label>
+              <Input
+                id={`${idPrefix}-intent-${index}-label`}
+                value={intent.label}
+                onChange={(event) =>
+                  set(index, { ...intent, label: event.target.value })
+                }
+              />
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor={`${idPrefix}-intent-${index}-phrases`}>
+                Phrases (comma separated)
+              </Label>
+              <Input
+                id={`${idPrefix}-intent-${index}-phrases`}
+                value={(
+                  intent.phrases[locale] ??
+                  intent.phrases[FALLBACK_LOCALE] ??
+                  []
+                ).join(", ")}
+                placeholder="yes, acknowledge, I'm on it"
+                onChange={(event) =>
+                  set(index, {
+                    ...intent,
+                    phrases: {
+                      ...intent.phrases,
+                      [locale]: event.target.value
+                        .split(",")
+                        .map((phrase) => phrase.trim())
+                        .filter((phrase) => phrase !== ""),
+                    },
+                  })
+                }
+              />
+            </div>
+            <div>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Remove spoken answer ${intent.label || index + 1}`}
+                onClick={() => onChange(intents.filter((_, i) => i !== index))}
+              >
+                <ActionIcon kind="remove" className="mr-1 h-4 w-4" />
+                Remove
+              </Button>
+            </div>
+          </Panel>
+        ))}
+      </ul>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={intents.length >= 10}
+        onClick={() =>
+          onChange([
+            ...intents,
+            {
+              id: uniqueIntentId({ intents, base: "answer" }),
+              label: "New answer",
+              phrases: { [locale]: [] },
+            },
+          ])
+        }
+      >
+        <Plus className="mr-1 h-4 w-4" aria-hidden />
+        Add spoken answer
+      </Button>
+    </div>
+  );
+}
+
+function SayForm({
+  node,
+  idPrefix,
+  locale,
+  onChange,
+}: FlowNodeEditorProps<FlowNode & SayConfig>): React.ReactElement {
+  return (
+    <>
+      <div className="flex items-start gap-3">
+        <Toggle
+          id={`${idPrefix}-assistant`}
+          checked={node.source === "assistant"}
+          onCheckedChange={(on) =>
+            onChange(
+              on
+                ? {
+                    ...node,
+                    source: "assistant",
+                    instruction: node.instruction ?? { [FALLBACK_LOCALE]: "" },
+                    fallback: node.fallback ?? { ...node.text },
+                  }
+                : {
+                    ...node,
+                    source: "fixed",
+                    text: node.text[FALLBACK_LOCALE]
+                      ? node.text
+                      : { ...node.fallback },
+                  },
+            )
+          }
+        />
+        <div>
+          <Label htmlFor={`${idPrefix}-assistant`}>
+            Written by the assistant
+          </Label>
+          <p className="mt-1 text-xs text-muted-foreground">
+            The assistant writes this sentence from the problem just before the
+            call. If it is not available, the fallback text is spoken instead.
+          </p>
+        </div>
+      </div>
+      {node.source === "assistant" ? (
+        <>
+          <LocalizedTextField
+            id={`${idPrefix}-instruction`}
+            label="Instruction"
+            required
+            value={node.instruction}
+            locale={locale}
+            onChange={(instruction) => onChange({ ...node, instruction })}
+            placeholder="Briefly describe what happened and what is affected."
+          />
+          <FormGrid>
+            <FormRow label="Longest message" htmlFor={`${idPrefix}-max-words`}>
+              <NumberInput
+                unit="words"
+                id={`${idPrefix}-max-words`}
+                value={node.maxWords ?? DEFAULT_COMPOSE_MAX_WORDS}
+                min={5}
+                max={MAX_COMPOSE_WORDS}
+                integer
+                onValueChange={(maxWords) =>
+                  maxWords !== null && onChange({ ...node, maxWords })
+                }
+              />
+            </FormRow>
+            <FormRow label="Time to write" htmlFor={`${idPrefix}-compose-budget`} hint="Past this the fallback text is spoken. The call waits at most this long before it dials.">
+              <NumberInput
+                unit="seconds"
+                id={`${idPrefix}-compose-budget`}
+                value={node.budgetSeconds ?? DEFAULT_COMPOSE_BUDGET_SECONDS}
+                min={1}
+                max={MAX_COMPOSE_BUDGET_SECONDS}
+                integer
+                onValueChange={(budgetSeconds) =>
+                  budgetSeconds !== null &&
+                  onChange({ ...node, budgetSeconds })
+                }
+              />
+            </FormRow>
+          </FormGrid>
+          <LocalizedTextField
+            id={`${idPrefix}-fallback`}
+            label="Fallback text"
+            required
+            value={node.fallback}
+            locale={locale}
+            onChange={(fallback) => onChange({ ...node, fallback })}
+            hint="Spoken when the assistant is unavailable or too slow. Required."
+          />
+          <AssistantPreview
+            instruction={
+              node.instruction?.[locale] ||
+              node.instruction?.[FALLBACK_LOCALE] ||
+              ""
+            }
+            fallback={
+              node.fallback?.[locale] || node.fallback?.[FALLBACK_LOCALE] || ""
+            }
+            maxWords={node.maxWords ?? DEFAULT_COMPOSE_MAX_WORDS}
+            budgetSeconds={node.budgetSeconds ?? DEFAULT_COMPOSE_BUDGET_SECONDS}
+          />
+        </>
+      ) : (
+        <LocalizedTextField
+          id={`${idPrefix}-text`}
+          label="Text"
+          required
+          value={node.text}
+          locale={locale}
+          onChange={(text) => onChange({ ...node, text })}
+        />
+      )}
+    </>
+  );
+}
+
+function AskingFields<
+  TNode extends FlowNode & (KeypressConfig | ListenConfig),
+>({
+  node,
+  idPrefix,
+  locale,
+  onChange,
+  listens = false,
+}: Pick<
+  FlowNodeEditorProps<TNode>,
+  "node" | "idPrefix" | "locale" | "onChange"
+> & {
+  /** The node listens for a spoken answer too (it has a recording time). */
+  listens?: boolean;
+}): React.ReactElement {
+  return (
+    <>
+      <LocalizedTextField
+        id={`${idPrefix}-prompt`}
+        label="Prompt"
+        required
+        value={node.prompt}
+        locale={locale}
+        onChange={(prompt) => onChange({ ...node, prompt })}
+        hint='Say what the keys do, for example "Press 1 to acknowledge, press 2 to escalate."'
+      />
+      <FormGrid columns={3}>
+        <FormRow label="Wait" htmlFor={`${idPrefix}-timeout`}>
+          <NumberInput
+            unit="seconds"
+            id={`${idPrefix}-timeout`}
+            value={node.timeoutSeconds}
+            min={1}
+            max={60}
+            integer
+            onValueChange={(value) =>
+              value !== undefined &&
+              onChange({ ...node, timeoutSeconds: value })
+            }
+          />
+        </FormRow>
+        <FormRow label="Ask again at most" htmlFor={`${idPrefix}-retries`} hint="Counts every time the call comes back to this question. After that many times the call ends.">
+          <NumberInput
+            id={`${idPrefix}-retries`}
+            value={node.maxRetries}
+            min={0}
+            max={5}
+            integer
+            unit="times"
+            onValueChange={(value) =>
+              value !== undefined && onChange({ ...node, maxRetries: value })
+            }
+          />
+        </FormRow>
+        {listens &&
+          "maxSeconds" in node &&
+          typeof node.maxSeconds === "number" && (
+        <FormRow label="Listen up to" htmlFor={`${idPrefix}-max-seconds`}>
+          <NumberInput
+            unit="seconds"
+                id={`${idPrefix}-max-seconds`}
+                value={node.maxSeconds}
+                min={1}
+                max={30}
+                integer
+                onValueChange={(value) =>
+                  value !== undefined &&
+                  onChange({ ...node, maxSeconds: value })
+                }
+              />
+        </FormRow>
+          )}
+
+      </FormGrid>
+    </>
+  );
+}
+
+function ListenForm({
+  node,
+  idPrefix,
+  locale,
+  onChange,
+}: FlowNodeEditorProps<FlowNode & ListenConfig>): React.ReactElement {
+  return (
+    <>
+      <AskingFields
+        listens
+        node={node}
+        idPrefix={idPrefix}
+        locale={locale}
+        onChange={onChange}
+      />
+      <IntentsEditor
+        idPrefix={idPrefix}
+        intents={node.intents}
+        locale={locale}
+        onChange={(intents) => onChange({ ...node, intents })}
+      />
+      <div className="space-y-2">
+        <Subheading>Keys</Subheading>
+        <KeyPicker
+          keys={node.keys}
+          min={0}
+          onChange={(keys) => onChange({ ...node, keys })}
+        />
+      </div>
+      <ListenAssistantControls
+        idPrefix={idPrefix}
+        mode={node.mode}
+        onModeChange={(mode) => onChange({ ...node, mode })}
+      />
+      <FormGrid>
+        <FormRow label="Time to hear the answer" htmlFor={`${idPrefix}-transcribe-budget`} hint="How long the person called waits for the speech engine. Raise it on a slow server.">
+          <NumberInput
+            unit="seconds"
+            id={`${idPrefix}-transcribe-budget`}
+            value={node.transcribeSeconds ?? DEFAULT_TRANSCRIBE_BUDGET_SECONDS}
+            min={1}
+            max={MAX_TRANSCRIBE_BUDGET_SECONDS}
+            integer
+            onValueChange={(transcribeSeconds) =>
+              transcribeSeconds !== null &&
+              onChange({ ...node, transcribeSeconds })
+            }
+          />
+        </FormRow>
+        {node.mode === "assistant" && (
+        <FormRow label="Time for the assistant" htmlFor={`${idPrefix}-assistant-budget`} hint="After this the step simply asks again.">
+          <NumberInput
+            unit="seconds"
+              id={`${idPrefix}-assistant-budget`}
+              value={node.assistantSeconds ?? DEFAULT_ASSISTANT_BUDGET_SECONDS}
+              min={1}
+              max={MAX_ASSISTANT_BUDGET_SECONDS}
+              integer
+              onValueChange={(assistantSeconds) =>
+                assistantSeconds !== null &&
+                onChange({ ...node, assistantSeconds })
+              }
+            />
+        </FormRow>
+        )}
+
+      </FormGrid>
+    </>
+  );
+}
+
+const ACTION_SUMMARIES: Record<ActionConfig["action"], string> = {
+  acknowledge: "Acknowledges the on-call alert and ends the call",
+  escalate: "Sends the on-call alert to the next escalation step and ends the call",
+  decline: "Records the decline and ends the call",
+};
+
+export function ActionForm({
+  node,
+  idPrefix,
+  locale,
+  onChange,
+}: FlowNodeEditorProps<FlowNode & ActionConfig>): React.ReactElement {
+  return (
+    <>
+      <div className="grid gap-1">
+        <Label id={`${idPrefix}-action-label`}>Records</Label>
+        <Select
+          value={node.action}
+          onValueChange={(action) =>
+            onChange({ ...node, action: action as ActionConfig["action"] })
+          }
+        >
+          <SelectTrigger aria-labelledby={`${idPrefix}-action-label`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="acknowledge">Acknowledge</SelectItem>
+            <SelectItem value="escalate">Escalate</SelectItem>
+            <SelectItem value="decline">Decline</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <LocalizedTextField
+        id={`${idPrefix}-confirm`}
+        label="Then says"
+        optional
+        value={node.confirm}
+        locale={locale}
+        rows={2}
+        onChange={(confirm) => onChange({ ...node, confirm })}
+        hint="Spoken right after the decision is recorded. The call ends after it."
+      />
+    </>
+  );
+}
+
+function PauseEditor({
+  node,
+  idPrefix,
+  onChange,
+}: FlowNodeEditorProps<FlowNode & PauseConfig>): React.ReactElement {
+  return (
+    <div className="grid gap-1">
+      <Label htmlFor={`${idPrefix}-seconds`}>Pause for</Label>
+      <NumberInput
+        unit="seconds"
+        id={`${idPrefix}-seconds`}
+        value={node.seconds}
+        min={1}
+        max={10}
+        integer
+        onValueChange={(seconds) =>
+          seconds !== null && onChange({ ...node, seconds })
+        }
+      />
+    </div>
+  );
+}
+
+function HangupEditor({
+  node,
+  idPrefix,
+  locale,
+  onChange,
+}: FlowNodeEditorProps<FlowNode & HangupConfig>): React.ReactElement {
+  return (
+    <LocalizedTextField
+      id={`${idPrefix}-text`}
+      label="Goodbye text"
+      optional
+      value={node.text}
+      locale={locale}
+      onChange={(text) => onChange({ ...node, text })}
+    />
+  );
+}
+
+function KeypressEditor({
+  node,
+  idPrefix,
+  locale,
+  onChange,
+}: FlowNodeEditorProps<FlowNode & KeypressConfig>): React.ReactElement {
+  return (
+    <>
+      <AskingFields
+        node={node}
+        idPrefix={idPrefix}
+        locale={locale}
+        onChange={onChange}
+      />
+      <div className="space-y-2">
+        <Subheading>Keys</Subheading>
+        <KeyPicker
+          keys={node.keys}
+          min={1}
+          onChange={(keys) => onChange({ ...node, keys })}
+        />
+      </div>
+    </>
+  );
+}
+
+const pick = ({
+  text,
+  locale,
+}: {
+  text: Record<string, string> | undefined;
+  locale: string;
+}) => (text?.[locale] ?? text?.[FALLBACK_LOCALE] ?? "").trim();
+
+const scope = extensionScope({ plugin: pluginMetadata });
+
+/** The editors of the voice plugin's node types, to put in its frontend plugin's `extensions`. */
+export const builtInFlowNodeEditors = [
+  defineFlowNodeEditor<SayConfig>({
+    scope,
+    id: "say",
+    component: SayForm,
+    summary: ({ node, locale }) =>
+      node.source === "assistant"
+        ? `Assistant: ${pick({ text: node.instruction, locale }) || "no instruction yet"}`
+        : pick({ text: node.text, locale }) || "No text yet",
+  }),
+  defineFlowNodeEditor<KeypressConfig>({
+    scope,
+    id: "keypress",
+    component: KeypressEditor,
+    summary: ({ node, locale }) =>
+      pick({ text: node.prompt, locale }) || "No prompt yet",
+  }),
+  defineFlowNodeEditor<ListenConfig>({
+    scope,
+    id: "listen",
+    component: ListenForm,
+    summary: ({ node, locale }) =>
+      pick({ text: node.prompt, locale }) || "No prompt yet",
+  }),
+  defineFlowNodeEditor<PauseConfig>({
+    scope,
+    id: "pause",
+    component: PauseEditor,
+    summary: ({ node }) =>
+      `${node.seconds} second${node.seconds === 1 ? "" : "s"}`,
+  }),
+  defineFlowNodeEditor<ActionConfig>({
+    scope,
+    id: "action",
+    component: ActionForm,
+    summary: ({ node, locale }) =>
+      pick({ text: node.confirm, locale }) || ACTION_SUMMARIES[node.action],
+  }),
+  defineFlowNodeEditor<HangupConfig>({
+    scope,
+    id: "hangup",
+    component: HangupEditor,
+    summary: ({ node, locale }) =>
+      pick({ text: node.text, locale }) || "End the call",
+  }),
+];

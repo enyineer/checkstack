@@ -1,22 +1,15 @@
 import React from "react";
 import { cn } from "../../utils";
+import type { Tone } from "../tone";
+import { SeriesSwatch } from "./SeriesSwatch";
 
-/** Tone of a tooltip row's leading dot. */
-export type ChartTooltipTone =
-  | "ok"
-  | "warn"
-  | "down"
-  | "unknown"
-  | "primary"
-  | "muted";
-
-const toneDotClass: Record<ChartTooltipTone, string> = {
-  ok: "bg-[hsl(var(--status-ok))]",
-  warn: "bg-[hsl(var(--status-warn))]",
-  down: "bg-[hsl(var(--status-down))]",
-  unknown: "bg-[hsl(var(--status-unknown))]",
-  primary: "bg-primary",
-  muted: "bg-muted-foreground",
+const toneDotClass: Record<Tone, string> = {
+  neutral: "bg-primary",
+  muted: "bg-[hsl(var(--status-unknown))]",
+  info: "bg-[hsl(var(--status-info))]",
+  success: "bg-[hsl(var(--status-ok))]",
+  warning: "bg-[hsl(var(--status-warn))]",
+  danger: "bg-[hsl(var(--status-down))]",
 };
 
 /** One label/value line of a chart tooltip. */
@@ -27,7 +20,13 @@ export interface ChartTooltipRow {
   /** Preformatted value, unit included. */
   value: string;
   /** Optional tone dot in front of the label. */
-  tone?: ChartTooltipTone;
+  tone?: Tone;
+  /** A CSS color for the leading swatch (series color); wins over `tone`. */
+  color?: string;
+  /** The dash of the series line, so the swatch matches the drawn line. */
+  dash?: string;
+  /** The series is drawn as bars or slices: a filled square, not a line. */
+  filled?: boolean;
 }
 
 export interface ChartTooltipProps {
@@ -53,7 +52,7 @@ export const ChartTooltip: React.FC<ChartTooltipProps> = ({
   return (
     <div
       className={cn(
-        "min-w-32 rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-md",
+        "min-w-32 rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-float",
         className,
       )}
     >
@@ -61,16 +60,24 @@ export const ChartTooltip: React.FC<ChartTooltipProps> = ({
       <div className="space-y-0.5">
         {rows.map((row) => (
           <div key={row.id} className="flex items-center gap-1.5">
-            {row.tone && (
+            {row.color ? (
+              <SeriesSwatch
+                color={row.color}
+                dash={row.dash}
+                filled={row.filled}
+              />
+            ) : (
+              row.tone && (
               <span
                 className={cn(
-                  "h-1.5 w-1.5 shrink-0 rounded-full",
+                  "h-1.5 w-1.5 shrink-0 rounded-sm",
                   toneDotClass[row.tone],
                 )}
                 aria-hidden
               />
+              )
             )}
-            <span>{row.label}</span>
+            <span className="min-w-0 max-w-56 truncate">{row.label}</span>
             <span className="ml-auto pl-3 font-medium tabular-nums">
               {row.value}
             </span>

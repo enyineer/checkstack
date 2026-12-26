@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { shouldStartManual } from "./system-entity-picker.logic";
+import {
+  shouldStartManual,
+  toEntityPickerItems,
+} from "./system-entity-picker.logic";
 
 describe("shouldStartManual", () => {
   const known = new Set(["payments-api", "billing"]);
@@ -33,5 +36,25 @@ describe("shouldStartManual", () => {
     expect(
       shouldStartManual({ value: "{{ x }}", knownSystemIds: new Set() }),
     ).toBe(true);
+  });
+});
+
+describe("toEntityPickerItems", () => {
+  it("maps resolver options to picker rows in order", () => {
+    expect(
+      toEntityPickerItems({
+        options: [
+          { value: "b", label: "Billing", description: "b" },
+          { value: "a", label: "API" },
+        ],
+      }),
+    ).toEqual([
+      { id: "b", label: "Billing", description: "b" },
+      { id: "a", label: "API", description: "a" },
+    ]);
+  });
+
+  it("returns no rows when nothing is contributed", () => {
+    expect(toEntityPickerItems({ options: [] })).toEqual([]);
   });
 });

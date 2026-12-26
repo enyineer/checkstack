@@ -19,9 +19,9 @@ import {
   DEFAULT_LOG_STREAM_CONFIG,
   SyslogFramer,
   parseSyslog5424,
-  syslogToIngestedLine,
   type IngestedLine,
 } from "@checkstack/logstream-common";
+import { syslogToIngestedLine } from "@checkstack/logstream-common/host";
 import {
   buildLogBatchItems,
   estimateLogItemBytes,

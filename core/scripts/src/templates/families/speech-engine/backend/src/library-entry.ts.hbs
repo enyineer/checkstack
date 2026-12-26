@@ -1,0 +1,47 @@
+import { qualifyId } from "@checkstack/common";
+import type { SpeechLibraryRegisterArgs } from "@checkstack/voice-backend-api";
+import { pluginMetadata } from "./plugin-metadata";
+
+/** The entry's persisted id: never rename it. The engines name it as their entry. */
+export const ENTRY_ID = qualifyId({
+  pluginId: pluginMetadata.pluginId,
+  localId: "{{localName}}",
+});
+
+/**
+ * What an administrator sees and chooses by, in the "Voices" section of
+ * Settings > Voice calls. This one connects to a server you run; an engine that
+ * runs on the Checkstack server itself is `setup: "install"` and lists the files
+ * to download as `artifacts` (URL, SHA-256, size and license of each).
+ */
+export const libraryEntry: SpeechLibraryRegisterArgs = {
+  entry: {
+    meta: {
+      id: ENTRY_ID,
+      label: "{{localTitle}}",
+      kind: "both",
+      setup: "self-hosted",
+      summary: "Speaks in tones until you replace the example with your engine.",
+      quality: "Tones, not speech",
+      requirements: { cpuCores: 0, ramMb: 0, diskMb: 0, gpu: "none", arches: [] },
+      latency: "Instant",
+      languages: { kind: "depends" },
+      cost: "Free",
+      privacy: "Nothing leaves your server.",
+      pros: ["Works without a server"],
+      cons: ["Not speech yet"],
+      licenses: [{ spdx: "MIT", scope: "Replace with the license of your engine and of every voice" }],
+      installOnRequest: false,
+    },
+    artifacts: [],
+    connection: {
+      defaults: { baseUrl: "", model: "", voice: "" },
+      placeholders: { baseUrl: "http://speech.example:8000" },
+    },
+  },
+  // The "Test" button of the connection form.
+  testConnection: async ({ connection }) =>
+    connection.baseUrl
+      ? { ok: true, message: "The address is set. Call your server here to check it." }
+      : { ok: false, message: "Enter the address of your server." },
+};

@@ -1,8 +1,12 @@
-import { describe, expect, it, mock } from "bun:test";
+import { setOutboundTrustProvider } from "@checkstack/backend-api/host";
+import { afterEach, describe, expect, it, mock } from "bun:test";
+import tls from "node:tls";
+
 import {
   GrpcHealthCheckStrategy,
   GrpcHealthClient,
   GrpcHealthStatusType,
+  buildGrpcCredentials,
 } from "./strategy";
 
 describe("GrpcHealthCheckStrategy", () => {
@@ -20,14 +24,103 @@ describe("GrpcHealthCheckStrategy", () => {
     ),
   });
 
+  describe("Trust Checkstack's certificates", () => {
+    const EXTRA =
+      "-----BEGIN CERTIFICATE-----\nextra\n-----END CERTIFICATE-----";
+    afterEach(() => setOutboundTrustProvider(undefined));
+
+    const checkCa = async (
+      extra: Record<string, unknown>,
+    ): Promise<unknown> => {
+      const mockClient = createMockClient();
+      const strategy = new GrpcHealthCheckStrategy(mockClient);
+      const connected = await strategy.createClient({
+        config: {
+          host: "grpc.example.com",
+          port: 443,
+          timeout: 5000,
+          useTls: true,
+          ...extra,
+        },
+      });
+      await connected.client.exec({ service: "" });
+      connected.close();
+      const arg = (mockClient.check as ReturnType<typeof mock>).mock
+        .calls[0]?.[0] as { ca?: unknown };
+      return arg.ca;
+    };
+
+    it("on: includes the extra CA and the system roots", async () => {
+      setOutboundTrustProvider(async () => [EXTRA]);
+      expect(await checkCa({ trustCheckstackCertificates: true })).toEqual([
+        ...tls.rootCertificates,
+        EXTRA,
+      ]);
+    });
+
+    it("on by default when the field is absent", async () => {
+      setOutboundTrustProvider(async () => [EXTRA]);
+      expect(await checkCa({})).toContain(EXTRA);
+    });
+
+    it("off: does not include the extra CA", async () => {
+      setOutboundTrustProvider(async () => [EXTRA]);
+      expect(
+        await checkCa({ trustCheckstackCertificates: false }),
+      ).toBeUndefined();
+    });
+
+    it("TLS off: no CA is resolved", async () => {
+      setOutboundTrustProvider(async () => [EXTRA]);
+      expect(await checkCa({ useTls: false })).toBeUndefined();
+    });
+
+    it("falls back to system roots when the provider fails", async () => {
+      setOutboundTrustProvider(async () => {
+        throw new Error("boom");
+      });
+      expect(await checkCa({})).toBeUndefined();
+    });
+
+    it("builds channel credentials for each mode", () => {
+      expect(buildGrpcCredentials({ useTls: false })._isSecure()).toBe(false);
+      expect(buildGrpcCredentials({ useTls: true })._isSecure()).toBe(true);
+      expect(
+        buildGrpcCredentials({
+          useTls: true,
+          ca: [...tls.rootCertificates],
+        })._isSecure(),
+      ).toBe(true);
+    });
+
+    it("migrates v2 configs to trust Checkstack's certificates", async () => {
+      const strategy = new GrpcHealthCheckStrategy(createMockClient());
+      const migrated = await strategy.config.migrateRecord({
+        version: 2,
+        data: { host: "h", port: 1 },
+      });
+      expect(migrated.version).toBe(3);
+      expect(migrated.data).toMatchObject({
+        trustCheckstackCertificates: true,
+      });
+      const kept = await strategy.config.migrateRecord({
+        version: 2,
+        data: { trustCheckstackCertificates: false },
+      });
+      expect(kept.data).toMatchObject({ trustCheckstackCertificates: false });
+    });
+  });
+
   describe("createClient", () => {
     it("should return a connected client", async () => {
       const strategy = new GrpcHealthCheckStrategy(createMockClient());
 
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 50051,
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 50051,
+          timeout: 5000,
+        },
       });
 
       expect(connectedClient.client).toBeDefined();
@@ -44,9 +137,11 @@ describe("GrpcHealthCheckStrategy", () => {
       const strategy = new GrpcHealthCheckStrategy(mockClient);
 
       const connectedClient = await strategy.createClient({
-        host: "rendered.example.com",
-        port: 50051,
-        timeout: 5000,
+        config: {
+          host: "rendered.example.com",
+          port: 50051,
+          timeout: 5000,
+        },
       });
 
       await connectedClient.client.exec({ service: "" });
@@ -65,7 +160,9 @@ describe("GrpcHealthCheckStrategy", () => {
       const strategy = new GrpcHealthCheckStrategy(mockClient);
 
       await expect(
-        strategy.createClient({ host: "", port: 50051, timeout: 5000 }),
+        strategy.createClient({
+          config: { host: "", port: 50051, timeout: 5000 },
+        }),
       ).rejects.toThrow("Rendered host is empty");
 
       expect(mockClient.check).not.toHaveBeenCalled();
@@ -76,7 +173,9 @@ describe("GrpcHealthCheckStrategy", () => {
       const strategy = new GrpcHealthCheckStrategy(mockClient);
 
       await expect(
-        strategy.createClient({ host: "   ", port: 50051, timeout: 5000 }),
+        strategy.createClient({
+          config: { host: "   ", port: 50051, timeout: 5000 },
+        }),
       ).rejects.toThrow("Rendered host is empty");
 
       expect(mockClient.check).not.toHaveBeenCalled();
@@ -88,9 +187,11 @@ describe("GrpcHealthCheckStrategy", () => {
       const strategy = new GrpcHealthCheckStrategy(createMockClient());
 
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 50051,
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 50051,
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({ service: "" });
@@ -108,9 +209,11 @@ describe("GrpcHealthCheckStrategy", () => {
       );
 
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 50051,
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 50051,
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({ service: "" });
@@ -126,9 +229,11 @@ describe("GrpcHealthCheckStrategy", () => {
       );
 
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 50051,
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 50051,
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({ service: "" });
@@ -145,9 +250,11 @@ describe("GrpcHealthCheckStrategy", () => {
       const strategy = new GrpcHealthCheckStrategy(mockClient);
 
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 50051,
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 50051,
+          timeout: 5000,
+        },
       });
 
       await connectedClient.client.exec({ service: "my.custom.Service" });
@@ -190,8 +297,11 @@ describe("GrpcHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgResponseTime.avg).toBe(10);
       expect(aggregated.successRate.rate).toBe(100);
@@ -229,8 +339,11 @@ describe("GrpcHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.errorCount.count).toBe(1);
       expect(aggregated.servingCount.count).toBe(0);

@@ -1,13 +1,11 @@
 import { useState, useEffect } from "react";
 import {
-  cn,
-  usePerformance,
+  RowButton,
   SearchShortcutHint,
   SEARCH_TRIGGER_LABEL,
 } from "@checkstack/ui";
 import { Search } from "lucide-react";
 import { SearchDialog } from "./SearchDialog";
-import { PALETTE_TRIGGER_SHADOW } from "./paletteChrome";
 
 /**
  * NavbarSearch - Compact command palette trigger for the navbar.
@@ -23,7 +21,6 @@ import { PALETTE_TRIGGER_SHADOW } from "./paletteChrome";
  */
 export const NavbarSearch = () => {
   const [searchOpen, setSearchOpen] = useState(false);
-  const { isLowPower } = usePerformance();
 
   // Global keyboard shortcut for search (⌘K / Ctrl+K)
   useEffect(() => {
@@ -44,21 +41,10 @@ export const NavbarSearch = () => {
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
 
       {/* Compact trigger button */}
-      <button
+      <RowButton
         onClick={() => setSearchOpen(true)}
-        className={cn(
-          // Base footprint. Hidden below `md` - see the component doc comment.
-          "hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg cursor-pointer",
-          // Quiet premium depth: gradient surface + soft layered shadow
-          "bg-gradient-to-b from-surface-2 to-surface border border-border/70",
-          PALETTE_TRIGGER_SHADOW,
-          // Hover: lift instead of glow (color-only fallback on low power)
-          isLowPower
-            ? "transition-colors hover:bg-surface-inset hover:border-primary/40"
-            : "transition-all duration-200 hover:-translate-y-px hover:bg-surface-2 hover:border-primary/40 hover:shadow-md",
-          // Focus ring
-          "focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background"
-        )}
+        // Hidden below `md` - see the component doc comment.
+        className="hidden h-8 gap-2 rounded-md border border-border-strong bg-surface px-3 py-0 md:flex"
         aria-label="Open search"
       >
         <Search className="w-4 h-4 text-muted-foreground" />
@@ -68,7 +54,7 @@ export const NavbarSearch = () => {
         </span>
         {/* Keyboard shortcut badge - hidden on small screens */}
         <SearchShortcutHint className="hidden sm:flex gap-0.5 px-1.5 py-0.5 bg-surface-inset border border-border/70" />
-      </button>
+      </RowButton>
     </>
   );
 };

@@ -27,7 +27,6 @@
 import type { TelemetryEnqueuer } from "../enqueuer";
 import {
   countWireRecords,
-  filterWireRecordsToSignals,
   TELEMETRY_PULL_CAPABILITY_KIND,
   TelemetryPullConfigSchema,
   TelemetryPullSecretResponseSchema,
@@ -37,6 +36,7 @@ import {
   type TelemetryPullStatus,
   type WirePullRecords,
 } from "@checkstack/telemetry-common";
+import { filterWireRecordsToSignals } from "@checkstack/telemetry-common/host";
 import {
   CapabilityIntervalScheduler,
   type FetchSecretFn,
@@ -49,6 +49,7 @@ import {
   telemetryPullExecutorRegistry,
 } from "./executor-registry";
 
+import { extractErrorMessage } from "@checkstack/common";
 export { TELEMETRY_PULL_CAPABILITY_KIND } from "@checkstack/telemetry-common";
 export type { FetchSecretFn, StatusEmitter } from "../interval-scheduler";
 
@@ -207,7 +208,7 @@ export class TelemetryPullScheduler {
     } catch (error) {
       const message = controller.signal.aborted
         ? `pull run timed out after ${config.timeoutMs}ms`
-        : String(error);
+        : extractErrorMessage(error);
       return { ok: false, error: message };
     } finally {
       clearTimeout(timer);

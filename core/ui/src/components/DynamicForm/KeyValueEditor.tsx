@@ -1,9 +1,12 @@
 import React from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "../Button";
+import { DeleteIconButton } from "../IconButton";
 import { Input } from "../Input";
 import type { TemplateProperty } from "../CodeEditor";
 import { TemplateValueInput } from "../TemplateValueInput";
+import { FormError } from "../FormError";
+import { duplicateKeyIndexes, duplicateKeyMessage } from "./KeyValueEditor.logic";
 
 export interface KeyValuePair {
   key: string;
@@ -16,11 +19,19 @@ export interface KeyValueEditorProps {
   /** Current key-value pairs */
   value: KeyValuePair[];
   /** Callback when pairs change */
-  onChange: (pairs: KeyValuePair[]) => void;
+  onValueChange: (pairs: KeyValuePair[]) => void;
   /** Placeholder for key input */
   keyPlaceholder?: string;
   /** Placeholder for value input */
   valuePlaceholder?: string;
+  /** Accessible name of each key input, and the noun in its errors. Defaults to "Key". */
+  keyLabel?: string;
+  /** Accessible name of each value input. Defaults to "Value". */
+  valueLabel?: string;
+  /** Label of the add button. Defaults to "Add item". */
+  addLabel?: string;
+  /** Shown when there are no rows. Defaults to "None yet." */
+  emptyText?: string;
   /**
    * Optional template properties for autocomplete in value fields.
    * Note: Template autocomplete in value fields uses simple detection
@@ -39,9 +50,13 @@ export interface KeyValueEditorProps {
 export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
   id,
   value: externalValue,
-  onChange,
+  onValueChange,
   keyPlaceholder = "Key",
   valuePlaceholder = "Value",
+  keyLabel = "Key",
+  valueLabel = "Value",
+  addLabel = "Add item",
+  emptyText = "No items added yet.",
   templateProperties,
 }) => {
   // Use internal state that allows empty keys (for new items)
@@ -72,7 +87,7 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
     isInternalChangeRef.current = true;
     setInternalPairs(pairs);
     // Notify parent - they will filter empty keys when serializing
-    onChange(pairs);
+    onValueChange(pairs);
   };
 
   const handleAdd = () => {
@@ -97,50 +112,61 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
     notifyChange(next);
   };
 
+  // A record cannot hold a key twice: flag repeats inline instead of
+  // silently keeping only the last value on save.
+  const duplicates = new Set(duplicateKeyIndexes(internalPairs));
+
   return (
     <div className="space-y-2">
       {internalPairs.length === 0 && (
-        <p className="text-xs text-muted-foreground italic">
-          No items added yet.
-        </p>
+        <p className="text-xs text-muted-foreground">{emptyText}</p>
       )}
       {internalPairs.map((pair, index) => (
-        <div key={index} className="flex items-center gap-2">
+        <div key={index} className="space-y-1">
+        {/* Key and value sit side by side from `sm`; on a phone they stack
+            (a key and a value each truncated to half a line were unreadable). */}
+        <div className="flex items-start gap-2 sm:items-center">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
           <Input
             id={`${id}-key-${index}`}
+            aria-label={`${keyLabel} ${index + 1}`}
             value={pair.key}
             onChange={(e) => handleKeyChange(index, e.target.value)}
             placeholder={keyPlaceholder}
-            className="flex-1 font-mono text-sm"
+            className="font-mono text-sm sm:flex-1"
+            invalid={duplicates.has(index)}
+            aria-describedby={duplicates.has(index) ? `${id}-key-${index}-error` : undefined}
           />
-          <span className="text-muted-foreground">=</span>
+          <span className="hidden text-muted-foreground sm:inline">=</span>
           <TemplateValueInput
             id={`${id}-value-${index}`}
+            ariaLabel={`${valueLabel} ${index + 1}`}
             value={pair.value}
-            onChange={(newValue) => handleValueChange(index, newValue)}
+            onValueChange={(newValue) => handleValueChange(index, newValue)}
             placeholder={valuePlaceholder}
             templateProperties={templateProperties}
           />
-          <Button
+          </div>
+          <DeleteIconButton
             type="button"
-            variant="ghost"
-            size="icon"
             onClick={() => handleRemove(index)}
-            className="h-8 w-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10 shrink-0"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+            label={`Remove item ${index + 1}`}
+          />
+        </div>
+          <FormError id={`${id}-key-${index}-error`} className="text-xs">
+            {duplicates.has(index) ? duplicateKeyMessage({ keyLabel }) : undefined}
+          </FormError>
         </div>
       ))}
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={handleAdd}
-        className="h-8 gap-1"
+        className="gap-1"
       >
         <Plus className="h-4 w-4" />
-        Add Item
+        {addLabel}
       </Button>
     </div>
   );

@@ -1,13 +1,12 @@
 import { describe, it, expect } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
-import {
-  EMPTY_MASKING_CONTEXT,
-  type SecretResolverService,
-} from "@checkstack/secrets-backend";
+import { toJsonSchema } from "@checkstack/common";
+import { EMPTY_MASKING_CONTEXT } from "@checkstack/backend-api";
+import { type SecretResolverService } from "@checkstack/secrets-backend";
 import type {
   BoundTelemetrySink,
   TelemetryPullContext,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type {
   NormalizedMetricPoint,
   SourceBinding,
@@ -34,7 +33,7 @@ function recordingSink(): {
   const emitted: NormalizedMetricPoint[] = [];
   const sink: BoundTelemetrySink = {
     boundSignals: ["metrics"],
-    emit: async (signal, records) => {
+    emit: async ({ signal, records }) => {
       if (signal === "metrics") {
         emitted.push(...(records as NormalizedMetricPoint[]));
       }
@@ -187,7 +186,7 @@ describe("executePrometheusPull", () => {
         }),
         secretResolver: echoResolver,
       }),
-    ).rejects.toThrow(/scrape request failed/);
+    ).rejects.toThrow("scrape request failed: ECONNREFUSED");
   });
 
   it("rejects a non-http(s) URL scheme at the run guard", async () => {
@@ -260,10 +259,15 @@ describe("executePrometheusPull", () => {
 
 describe("PrometheusScrapeConfigSchema", () => {
   it("describes every config field for the editor", () => {
-    const { shape } = PrometheusScrapeConfigSchema;
-    expect(shape.url.description).toBeTruthy();
-    expect(shape.timeoutMs.description).toBeTruthy();
-    expect(shape.bearerToken.description).toBeTruthy();
+    // The editor and agents read the JSON Schema (a `.default()` wrapper keeps
+    // the description on the inner node there).
+    const { properties } = toJsonSchema(PrometheusScrapeConfigSchema) as {
+      properties: Record<string, { description?: string; "x-duration"?: unknown }>;
+    };
+    expect(properties.url?.description).toBeTruthy();
+    expect(properties.timeoutMs?.description).toBeTruthy();
+    expect(properties.timeoutMs?.["x-duration"]).toMatchObject({ storedAs: "ms" });
+    expect(properties.bearerToken?.description).toBeTruthy();
   });
 });
 
@@ -316,7 +320,7 @@ describe("prometheus-scrape onRunFailure (scrape_failing event)", () => {
     expect(records[0]).toMatchObject({
       streamId: "stream-9",
       type: "scrape_failing",
-      title: 'Scrape target "prod" is failing',
+      title: "Scrape target failing: prod",
       detail: {
         sourceId: "src-1",
         consecutiveFailures: SCRAPE_FAILING_THRESHOLD,
@@ -363,12 +367,59 @@ describe("prometheus-scrape onRunFailure (scrape_failing event)", () => {
     expect(records).toHaveLength(0);
   });
 
-  it("does not implement onRunRecovery (parity with the old reconciler)", () => {
+  it("reports scrape health for the problem: every failure past the threshold, then the recovery", async () => {
     const { recorder } = fakeRecorder();
+    const health: Array<{ condition: string; consecutiveFailures: number; streamId: string }> = [];
     const sourceType = createPrometheusScrapeSourceType({
       secretResolver: echoResolver,
       recorder,
+      onScrapeHealth: async (event) => void health.push(event),
     });
-    expect(sourceType.pull!.onRunRecovery).toBeUndefined();
+    for (const consecutiveFailures of [
+      SCRAPE_FAILING_THRESHOLD - 1,
+      SCRAPE_FAILING_THRESHOLD,
+      SCRAPE_FAILING_THRESHOLD + 1,
+    ]) {
+      await sourceType.pull!.onRunFailure!({
+        ...failArgs,
+        consecutiveFailures,
+        bindings: metricsBinding,
+      });
+    }
+    await sourceType.pull!.onRunRecovery!({
+      sourceId: "src-1",
+      sourceName: "prod",
+      config: failArgs.config,
+      bindings: metricsBinding,
+    });
+    expect(
+      health.map(({ condition, consecutiveFailures, streamId }) => ({
+        condition,
+        consecutiveFailures,
+        streamId,
+      })),
+    ).toEqual([
+      { condition: "failing", consecutiveFailures: 3, streamId: "stream-9" },
+      { condition: "failing", consecutiveFailures: 4, streamId: "stream-9" },
+      { condition: "recovered", consecutiveFailures: 0, streamId: "stream-9" },
+    ]);
+  });
+
+  it("reports no scrape health for a source without a metrics binding", async () => {
+    const { recorder } = fakeRecorder();
+    const health: unknown[] = [];
+    const sourceType = createPrometheusScrapeSourceType({
+      secretResolver: echoResolver,
+      recorder,
+      onScrapeHealth: async (event) => void health.push(event),
+    });
+    await sourceType.pull!.onRunFailure!({ ...failArgs, consecutiveFailures: 5, bindings: [] });
+    await sourceType.pull!.onRunRecovery!({
+      sourceId: "src-1",
+      sourceName: "prod",
+      config: failArgs.config,
+      bindings: [],
+    });
+    expect(health).toHaveLength(0);
   });
 });

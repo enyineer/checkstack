@@ -1,5 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type {
   HealthCheckApi,
@@ -55,7 +54,7 @@ function toSlice(source: {
  * names are joined in. On any failure every requested system defaults to
  * operational (fail-safe: a health read outage must not manufacture warnings).
  *
- * Shared by the RPC router (`getWarnings`) and the notification sidecar so both
+ * Shared by the RPC router (`getBulkWarnings`) and the notification sidecar so both
  * see identical per-environment data.
  */
 export async function buildSystemStatuses({
@@ -71,7 +70,7 @@ export async function buildSystemStatuses({
 }): Promise<Map<string, SystemStatus>> {
   const statuses = new Map<string, SystemStatus>();
 
-  const { systems } = await catalogClient.getSystems();
+  const { systems } = await catalogClient.listSystems();
   const systemMap = new Map(systems.map((s) => [s.id, s]));
 
   const setOperational = (systemId: string) => {

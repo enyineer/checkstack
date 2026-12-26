@@ -1,0 +1,52 @@
+import { describe, expect, it } from "bun:test";
+import {
+  auditConfigBounds,
+  cacheBackendExtensionPoint,
+} from "@checkstack/backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import { {{localNamePascal}}CachePlugin } from "./plugin";
+import { createMemoryCache } from "./memory-cache";
+
+describe("{{pluginBaseName}} cache backend", () => {
+  it("registers the backend and declares the contribution so the host starts it first", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    expect(t.initDeclaration?.contributes).toContain("cache.backend");
+    const [contribution] = t.contributionsTo(cacheBackendExtensionPoint);
+    expect(contribution?.args[0]).toBeInstanceOf({{localNamePascal}}CachePlugin);
+  });
+
+  it("states what it can and cannot do", () => {
+    const backend = new {{localNamePascal}}CachePlugin();
+    expect(backend.capabilities.distributed).toBe(false);
+    expect(auditConfigBounds({ schema: backend.config.schema })).toEqual([]);
+  });
+
+  it("stores and removes values, honoring the TTL", async () => {
+    let clock = 1000;
+    const cache = createMemoryCache({ maxEntries: 10, now: () => clock });
+
+    await cache.set({ key: "a", value: { n: 1 }, ttlMs: 50 });
+    await cache.set({ key: "b", value: 2 });
+    expect(await cache.get({ key: "a" })).toEqual({ n: 1 });
+
+    clock += 51;
+    expect(await cache.get({ key: "a" })).toBeUndefined();
+    expect(await cache.has({ key: "b" })).toBe(true);
+
+    await cache.delete({ key: "b" });
+    expect(await cache.has({ key: "b" })).toBe(false);
+  });
+
+  it("deletes by prefix and evicts the oldest entry when full", async () => {
+    const cache = createMemoryCache({ maxEntries: 2 });
+    await cache.set({ key: "user:1", value: 1 });
+    await cache.set({ key: "user:2", value: 2 });
+    await cache.set({ key: "other", value: 3 });
+    expect(await cache.has({ key: "user:1" })).toBe(false);
+
+    expect(await cache.deleteByPrefix({ prefix: "user:" })).toBe(1);
+    expect(await cache.has({ key: "other" })).toBe(true);
+  });
+});

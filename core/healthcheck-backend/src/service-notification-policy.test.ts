@@ -23,7 +23,7 @@ function buildServiceWithRows(
   const selectChain = mock(() => ({ from: fromChain }));
   (mockDb as { select: unknown }).select = selectChain;
 
-  const configService =
+  const settings =
     platformDefault === undefined
       ? undefined
       : ({
@@ -35,7 +35,7 @@ function buildServiceWithRows(
     mockDb as never,
     {} as never,
     {} as never,
-    configService,
+    settings,
   );
 }
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React, { useState } from "react";
+import { useState } from "react";
 import { ChartCard, Sparkline } from "../../src/components/charts";
 import { Badge } from "../../src/components/Badge";
 import { Input } from "../../src/components/Input";
@@ -8,6 +8,7 @@ import {
   type DateRange,
 } from "../../src/components/DateRangeFilter";
 import { sparkValues } from "./sample-data";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const meta: Meta<typeof ChartCard> = {
   title: "Charts/ChartCard",
@@ -23,7 +24,7 @@ const values = sparkValues({ points: 40, base: 130, jitter: 18 });
 export const HeroValue: Story = {
   render: () => (
     <div className="max-w-xl">
-      <ChartCard title="Average Execution Duration" heroValue="142ms">
+      <ChartCard title="Average execution duration" heroValue="142ms">
         <Sparkline values={values} ariaLabel="Latency over the last 40 buckets" />
       </ChartCard>
     </div>
@@ -33,7 +34,7 @@ export const HeroValue: Story = {
 export const TitleOnly: Story = {
   render: () => (
     <div className="max-w-xl">
-      <ChartCard title="Status Timeline">
+      <ChartCard title="Status timeline">
         <Sparkline values={values} ariaLabel="Latency over the last 40 buckets" />
       </ChartCard>
     </div>
@@ -44,7 +45,7 @@ export const WithActions: Story = {
   render: () => (
     <div className="max-w-xl">
       <ChartCard
-        title="Average Execution Duration"
+        title="Average execution duration"
         heroValue="142ms"
         actions={<Badge variant="secondary">Expected: 120–160ms</Badge>}
       >
@@ -80,10 +81,10 @@ export const WideActionsWrap: Story = {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Input
                   placeholder="Search metrics..."
-                  className="h-9 w-44"
+                  className="w-44"
                   readOnly
                 />
-                <DateRangeFilter value={range} onChange={setRange} />
+                <DateRangeFilter value={range} onValueChange={setRange} />
               </div>
             }
           >
@@ -101,23 +102,13 @@ export const WideActionsWrap: Story = {
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-background p-4 text-foreground`}
-        >
-          <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <ChartCard title="Average Execution Duration" heroValue="142ms">
-            <Sparkline
-              values={values}
-              ariaLabel="Latency over the last 40 buckets"
-            />
-          </ChartCard>
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes>
+      <ChartCard title="Average execution duration" heroValue="142ms">
+        <Sparkline
+          values={values}
+          ariaLabel="Latency over the last 40 buckets"
+        />
+      </ChartCard>
+    </LightAndDarkPanes>
   ),
 };

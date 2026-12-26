@@ -18,11 +18,11 @@ export function createActiveBackendStore({
   return {
     resolve: async (name: string): Promise<string> => {
       const backend = backends.get(await getActiveBackendId());
-      const value = await backend.get({ name });
-      if (value === undefined) {
+      const secret = await backend.get({ name });
+      if (secret === undefined) {
         throw new Error(`Secret not found: ${name}`);
       }
-      return value;
+      return secret.value;
     },
 
     resolveMany: async (names: string[]): Promise<Map<string, string>> => {
@@ -37,11 +37,11 @@ export function createActiveBackendStore({
       // removes. The per-name `backend.get` fetch is inherent.
       const backend = backends.get(await getActiveBackendId());
       for (const name of distinct) {
-        const value = await backend.get({ name });
-        if (value === undefined) {
+        const secret = await backend.get({ name });
+        if (secret === undefined) {
           throw new Error(`Secret not found: ${name}`);
         }
-        resolved.set(name, value);
+        resolved.set(name, secret.value);
       }
       return resolved;
     },

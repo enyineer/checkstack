@@ -1,0 +1,13 @@
+{
+  "package": "@checkstack/secrets-backend-local",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "LOCAL_SECRET_BACKEND_ID": "const",
+      "createLocalSecretBackend": "function",
+      "default": "const",
+      "schema": "namespace"
+    }
+  },
+  "patterns": []
+}

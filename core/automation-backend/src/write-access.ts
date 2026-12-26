@@ -1,9 +1,7 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
 import {
-  automationAccess,
-  pluginMetadata,
-} from "@checkstack/automation-common";
+  automationAccess } from "@checkstack/automation-common";
 import {
   authorizeSecretReferences,
   type SecretReferenceAuthorization,
@@ -15,10 +13,7 @@ import {
  * surfaced through `accessNote` on `createAutomation` / `updateAutomation`.
  */
 
-const QUALIFIED_MANAGE_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  automationAccess.manage,
-);
+const QUALIFIED_MANAGE_RULE = automationAccess.manage.qualifiedId;
 
 /**
  * Does the caller hold the GLOBAL automation manage rule? Wildcard admins and
@@ -28,7 +23,7 @@ export function hasGlobalAutomationManage(user: AuthUser | undefined): boolean {
   if (!user) return false;
   if (user.type === "service") return true;
   const rules = user.accessRules ?? [];
-  return rules.includes("*") || rules.includes(QUALIFIED_MANAGE_RULE);
+  return isRuleGranted({ granted: rules, rule: QUALIFIED_MANAGE_RULE });
 }
 
 /**

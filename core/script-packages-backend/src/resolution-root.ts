@@ -1,31 +1,12 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import type { SafeDatabase } from "@checkstack/backend-api";
-import { storePaths, resolveScriptPackagesDir } from "./data-dir";
+import type {
+  ScriptPackageRoot,
+  ScriptPackageRootService,
+} from "@checkstack/script-packages-backend-api";
+import { storePaths } from "./data-dir";
 import { readCurrentTarget } from "./atomic-symlink";
-import { createInstallStateStore } from "./install-state-store";
-import { scriptPackageInstallState } from "./schema";
-
-/**
- * What a script-execution call site should do about package resolution.
- *
- *  - `none`     — no packages are configured (desired hash is null). The
- *                 caller leaves `resolutionRoot` UNSET so the runner uses
- *                 `os.tmpdir()` exactly as before: non-package scripts are
- *                 completely unaffected.
- *  - `ready`    — packages are configured AND this host has materialized
- *                 the desired tree. The caller passes `root` as the runner's
- *                 `resolutionRoot` so `import "<pkg>"` resolves.
- *  - `notReady` — packages ARE configured but this host hasn't materialized
- *                 the desired hash yet (cold start, mid-reconcile, or a
- *                 failed reconcile). The caller MUST surface a clear error
- *                 on any package import rather than running against a stale
- *                 or empty tree. `reason` is a ready-to-surface message.
- */
-export type ResolutionRootStatus =
-  | { mode: "none" }
-  | { mode: "ready"; root: string }
-  | { mode: "notReady"; reason: string };
+import { packageSync, type PackageSync } from "./package-sync";
 
 async function symlinkResolvesToTree(currentPath: string): Promise<boolean> {
   // `current` is a symlink to `trees/<hash>`; require it to resolve to a
@@ -58,11 +39,29 @@ export async function resolveResolutionRoot({
   desiredLockfileHash,
   storeRoot,
   hostLabel = "central backend",
+  sync = packageSync,
 }: {
   desiredLockfileHash: string | null;
   storeRoot: string;
   hostLabel?: string;
-}): Promise<ResolutionRootStatus> {
+  sync?: Pick<PackageSync, "settled">;
+}): Promise<ScriptPackageRoot> {
+  const args = { desiredLockfileHash, storeRoot, hostLabel };
+  const status = await readResolutionRoot(args);
+  if (status.mode !== "notReady") return status;
+  await sync.settled();
+  return readResolutionRoot(args);
+}
+
+async function readResolutionRoot({
+  desiredLockfileHash,
+  storeRoot,
+  hostLabel,
+}: {
+  desiredLockfileHash: string | null;
+  storeRoot: string;
+  hostLabel: string;
+}): Promise<ScriptPackageRoot> {
   if (desiredLockfileHash === null) {
     return { mode: "none" };
   }
@@ -91,12 +90,15 @@ export async function resolveResolutionRoot({
  * packages RPC) as well as core. Execution safety does NOT depend on the
  * `notReady` distinction: the runner always disables Bun auto-install, so a
  * missing package errors regardless. This resolver simply points the runner
- * at the synced tree when one exists.
+ * at the synced tree when one exists. Without one it waits for a sync in
+ * progress first, so a check that is due right after a start finds its packages.
  */
 export async function resolveResolutionRootFromStore(
   storeRoot: string,
-): Promise<ResolutionRootStatus> {
+  sync: Pick<PackageSync, "settled"> = packageSync,
+): Promise<ScriptPackageRoot> {
   const paths = storePaths(storeRoot);
+  if (!(await symlinkResolvesToTree(paths.current))) await sync.settled();
   if (await symlinkResolvesToTree(paths.current)) {
     return { mode: "ready", root: paths.current };
   }
@@ -104,24 +106,33 @@ export async function resolveResolutionRootFromStore(
 }
 
 /**
- * Convenience for central-backend call sites: read the desired hash from the
- * install state and resolve the local resolution-root status against the
- * default `<dataDir>/script-packages` store. Plugins that execute user
- * scripts call this per run.
+ * The {@link ScriptPackageRootService} of one host. `configuredHash` answers
+ * with the lockfile hash an admin configured, `null` for "no packages" and
+ * `undefined` when this host has not been told yet (a satellite before its
+ * first sync message), which falls back to the installed tree.
  */
-export async function resolveResolutionRootForHost({
-  db,
-  hostLabel = "central backend",
+export function createScriptPackageRootService({
+  storeRoot,
+  hostLabel,
+  configuredHash,
+  sync = packageSync,
 }: {
-  db: SafeDatabase<{
-    scriptPackageInstallState: typeof scriptPackageInstallState;
-  }>;
-  hostLabel?: string;
-}): Promise<ResolutionRootStatus> {
-  const state = await createInstallStateStore(db).load();
-  return resolveResolutionRoot({
-    desiredLockfileHash: state.lockfileHash,
-    storeRoot: resolveScriptPackagesDir(),
-    hostLabel,
-  });
+  storeRoot: string;
+  hostLabel: string;
+  configuredHash: () => Promise<string | null | undefined>;
+  sync?: Pick<PackageSync, "settled">;
+}): ScriptPackageRootService {
+  return {
+    async resolve({ set }) {
+      const hash = set === "configured" ? await configuredHash() : undefined;
+      return hash === undefined
+        ? resolveResolutionRootFromStore(storeRoot, sync)
+        : resolveResolutionRoot({
+            desiredLockfileHash: hash,
+            storeRoot,
+            hostLabel,
+            sync,
+          });
+    },
+  };
 }

@@ -5,6 +5,7 @@ import {
   ContextSampleEditor,
   type ScriptTestPanelResult,
 } from "../src/components/ScriptTestPanel";
+import { press } from "./support/play";
 
 const meta: Meta<typeof ScriptTestPanel> = {
   title: "Components/Editors/ScriptTestPanel",
@@ -57,6 +58,7 @@ export const TypeScriptSuccess: Story = {
       <ScriptTestPanel onRun={() => delay(successResult)} defaultOpen />
     </div>
   ),
+  play: press({ name: "Run", shows: /Script ran in/ }),
 };
 
 export const ShellSuccess: Story = {
@@ -65,6 +67,7 @@ export const ShellSuccess: Story = {
       <ScriptTestPanel onRun={() => delay(shellSuccessResult)} defaultOpen />
     </div>
   ),
+  play: press({ name: "Run", shows: /Script ran in/ }),
 };
 
 export const Failure: Story = {
@@ -73,6 +76,7 @@ export const Failure: Story = {
       <ScriptTestPanel onRun={() => delay(failureResult)} defaultOpen />
     </div>
   ),
+  play: press({ name: "Run", shows: /Cannot read properties/ }),
 };
 
 export const WithSampleContextEditor: Story = {
@@ -87,7 +91,7 @@ export const WithSampleContextEditor: Story = {
             onRun={() => delay(successResult)}
             defaultOpen
             contextEditor={
-              <ContextSampleEditor value={context} onChange={setContext} />
+              <ContextSampleEditor value={context} onValueChange={setContext} />
             }
           />
         </div>
@@ -101,6 +105,68 @@ export const Disabled: Story = {
   render: () => (
     <div className="max-w-xl">
       <ScriptTestPanel onRun={() => delay(successResult)} defaultOpen disabled />
+    </div>
+  ),
+};
+
+/** The server says so, too: `error` carries the exit code of a shell script. */
+const exitThreeResult: ScriptTestPanelResult = {
+  stdout: "disk usage 91%",
+  stderr: "warning: /var is almost full",
+  exitCode: 3,
+  durationMs: 64,
+  timedOut: false,
+  error: "Shell script exited with code 3",
+};
+
+const timedOutResult: ScriptTestPanelResult = {
+  stdout: "waiting for lock...",
+  stderr: "",
+  exitCode: -1,
+  durationMs: 30_000,
+  timedOut: true,
+  error: "Script execution timed out",
+};
+
+/** An exit code other than 0 fails the run, here and in the automation. */
+export const ShellExitCodeFailed: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <ScriptTestPanel onRun={() => delay(exitThreeResult)} defaultOpen />
+    </div>
+  ),
+  play: press({ name: "Run", shows: /exited with code 3/ }),
+};
+
+/** The script took too long and was stopped. */
+export const ShellTimeoutFailed: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <ScriptTestPanel onRun={() => delay(timedOutResult)} defaultOpen />
+    </div>
+  ),
+  play: press({ name: "Run", shows: /timed out after/ }),
+};
+
+/** While the script runs, the button waits. */
+export const Running: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <ScriptTestPanel onRun={() => new Promise<ScriptTestPanelResult>(() => {})} defaultOpen />
+    </div>
+  ),
+  play: press({ name: "Run", shows: /Running/ }),
+};
+
+/** Declared secrets get optional test overrides (never the real secret). */
+export const WithSecretOverrides: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <ScriptTestPanel
+        onRun={() => delay(shellSuccessResult)}
+        defaultOpen
+        secretEnv={{ API_TOKEN: "${{ secrets.api_token }}" }}
+      />
     </div>
   ),
 };

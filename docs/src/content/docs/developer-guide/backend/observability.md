@@ -1,6 +1,6 @@
 ---
-title: "Observability: Correlation IDs and Structured Logging"
-description: "How every request through a Checkstack backend router is automatically tagged with a correlation ID, plugin ID, and user ID via the correlationMiddleware, and how plugin authors can extend the bound metadata in their handlers."
+title: "Observability: correlation ids and structured logging"
+description: How every backend request gets a correlation id, plugin id and user id in its logs, and how your handler adds fields and metrics.
 ---
 
 Every request that flows through a Checkstack oRPC router is tagged
@@ -14,11 +14,12 @@ plugin router that uses the standard middleware chain.
 
 The HTTP header `x-correlation-id` is the single source of truth.
 
-- **If the inbound request carries `x-correlation-id`**, the platform
-  uses that value verbatim. Callers (the React frontend, external
+- **If the inbound request carries `x-correlation-id`** with a plain token
+  (letters, digits, `.`, `_`, `-`, at most 128 characters), the platform uses
+  it. Callers (the React frontend, external
   scripts, peer services) own the trace and can hand the same ID into
   their own client-side logs to correlate the round trip.
-- **If the header is absent or empty**, the platform generates a fresh
+- **If the header is absent, empty or anything else**, the platform generates a fresh
   UUID v4 via `crypto.randomUUID()`. Handlers MUST NOT mint their
   own IDs - the middleware is the only generation site.
 - **The chosen ID is echoed back on the response** under the same
@@ -26,13 +27,13 @@ The HTTP header `x-correlation-id` is the single source of truth.
   even if they did not supply one upstream.
 
 The header name is exported as a constant from
-`@checkstack/backend-api` so dev tools, integration tests, and fetch
+`@checkstack/common` so dev tools, integration tests, and fetch
 wrappers do not hard-code the string:
 
 ```ts
-import { CORRELATION_ID_HEADER } from "@checkstack/backend-api";
+import { CORRELATION_ID_HEADER } from "@checkstack/common";
 
-// frontend example
+// a script or an integration test
 const res = await fetch("/api/...", {
   headers: { [CORRELATION_ID_HEADER]: crypto.randomUUID() },
 });
@@ -40,23 +41,15 @@ const res = await fetch("/api/...", {
 
 ## The middleware
 
-`correlationMiddleware` is exported from `@checkstack/backend-api` and
-must be applied to every plugin router BEFORE `autoAuthMiddleware`.
+`implementContract` from `@checkstack/backend-api` applies
+`correlationMiddleware` and then the auth middleware to every plugin router.
 The order matters: correlation runs first so that auth failures still
-log with the correlation ID attached.
+log with the correlation ID attached. You do not apply either one yourself.
 
 ```ts
-import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
-} from "@checkstack/backend-api";
-import { implement } from "@orpc/server";
+import { implementContract } from "@checkstack/backend-api";
 
-const os = implement(myContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(myContract);
 ```
 
 The scaffolding template at `core/scripts/src/templates/backend/`
@@ -92,33 +85,26 @@ async function importBatch({ context }) {
 }
 ```
 
-`Logger.child` is optional on the interface so minimal test mocks do
-not have to implement it; production Winston loggers always do.
-Handlers that depend on it should branch on presence and fall back to
-the base logger when the method is absent.
+`Logger.child` is optional in the interface, so fall back to the base logger
+when it is absent. The platform's own logger always has it.
 
 ## Structured metadata vs. varargs
 
-The `Logger` methods accept a trailing argument list (`...args: unknown[]`)
-so the long-standing varargs callsites - `logger.error("…", err)` where
-`err` is an `Error`, or `logger.info("…", value1, value2)` - keep
-working unchanged. Winston's `splat` handling treats:
+The `Logger` methods accept a trailing argument list (`...args: unknown[]`).
+The logger treats:
 
 - a single trailing **`Error` instance** as a special-cased error
   payload (with `stack` and `message`), and
 - a single trailing **plain object** as structured metadata that gets
   merged into the log entry.
 
-For NEW code, prefer the structured-metadata shape:
+Prefer the structured-metadata shape:
 
 ```ts
 logger.info("imported items", { count, durationMs, source });
 ```
 
-Both shapes flow through the same vararg slot in the interface, so no
-overload churn is needed; the choice is purely stylistic and
-operational (structured metadata is far easier to grep in a log
-aggregator).
+Structured metadata is far easier to search in a log aggregator.
 
 > [!CAUTION]
 > The structured-metadata object is forwarded verbatim to the log
@@ -131,8 +117,9 @@ Once the platform logger ingests the metadata, every entry produced by
 the request thread carries `{ correlationId, pluginId, userId? }` - 
 including framework-level lines (auth failures, validation errors,
 queue dispatch). Grepping a log aggregator by `correlationId=…`
-reconstructs the request end-to-end across plugins and back-to-back
-S2S hops.
+reconstructs the request end-to-end: a call a handler makes to another
+plugin through `rpcClient` (or `fetch.forPlugin`) carries the same id. Work
+that runs outside a request (a job, a hook) starts an id of its own.
 
 For correlation across HTTP boundaries (e.g. the frontend that
 triggered the request), the response echo lets the caller log the ID
@@ -184,9 +171,10 @@ CHECKSTACK_METRICS_ENABLED=1 bun run --filter '@checkstack/backend' start
 
 ### What is exported
 
-The instruments live in `@checkstack/backend-api`'s `instrumentation`
-module (lazy accessors that any plugin can record through) plus a few
-host-owned observable instruments:
+The scoped-database instruments live in `@checkstack/backend-api`'s
+`instrumentation` module (recorded by the scoped-db proxy), the health-check and
+queue instruments in their own packages, plus a few host-owned observable
+instruments:
 
 | Metric                                 | Kind      | Labels                | What it tells you                                             |
 | -------------------------------------- | --------- | --------------------- | ------------------------------------------------------------- |
@@ -383,15 +371,48 @@ an untrusted snapshot from an issue. Flags: `--top <n>` (rows per table),
 
 ### Recording from a plugin
 
-Plugins do not wire anything up: import the accessor and record. It is a
-no-op until the host enables the exporter, so it is always safe to call:
+Plugins do not wire anything up: create the instrument from the platform
+meter and record. It is a no-op until the host enables the exporter, so it is
+always safe to call. Create it lazily, once, in the plugin's own module:
 
 ```ts
-import { queueEnqueuedCounter } from "@checkstack/backend-api";
+import { getPlatformMeter, type MetricCounter } from "@checkstack/backend-api";
 
-queueEnqueuedCounter().add(1, { queue: myQueue.name });
+let enqueued: MetricCounter | undefined;
+export function jobsEnqueuedCounter(): MetricCounter {
+  enqueued ??= getPlatformMeter().createCounter({
+    name: "checkstack.myplugin.enqueued",
+    description: "Jobs my plugin enqueued.",
+    unit: "{job}",
+  });
+  return enqueued;
+}
+
+jobsEnqueuedCounter().add({ value: 1, attributes: { queue: myQueue.name } });
 ```
 
-The scoped-DB proxy, the health-check queue executor, and the in-memory
-queue already record through these accessors, so DB, health-check, and
-queue metrics populate with no per-plugin work.
+The scoped-DB proxy records its instruments through the host entry point
+(`@checkstack/backend-api/host`), and the health-check queue executor and the
+in-memory queue define their own instruments in their own packages
+(`core/healthcheck-backend/src/metrics.ts`,
+`plugins/queue-memory-backend/src/metrics.ts`), so DB, health-check, and queue
+metrics populate with no per-plugin work. The platform keeps no domain metric
+names in `@checkstack/backend-api`.
+
+### Test what you log
+
+`createTestPlugin` gives your plugin a mock logger. Read it back and assert the call:
+
+```ts
+import { coreServices } from "@checkstack/backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+
+const t = createTestPlugin({ plugin });
+await t.boot();
+expect(t.services.get(coreServices.logger).info).toHaveBeenCalledWith(
+  "imported items",
+  expect.objectContaining({ count: 3 }),
+);
+```
+
+Instruments need no mock: they do nothing until the host turns the exporter on.

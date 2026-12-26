@@ -1,0 +1,44 @@
+{
+  "name": "@checkstack/secrets-backend-local",
+  "version": "0.1.38",
+  "description": "Default local secret backend: AES-256-GCM values in Postgres",
+  "author": "Checkstack contributors",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts"
+    }
+  },
+  "checkstack": {
+    "type": "backend",
+    "pluginId": "secrets-backend-local"
+  },
+  "scripts": {
+    "pack": "bunx @checkstack/scripts plugin-pack",
+    "typecheck": "tsgo -b",
+    "generate": "checkstack-migrate-generate",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/secrets-backend-api": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
+    "drizzle-orm": "^0.45.0",
+    "uuid": "^14.0.0",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@checkstack/drizzle-helper": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.2.0",
+    "drizzle-kit": "^0.31.10",
+    "typescript": "^5.7.2"
+  }
+}

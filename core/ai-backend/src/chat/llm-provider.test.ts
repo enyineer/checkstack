@@ -26,7 +26,7 @@ describe("resolveModelId (§14.6 per-integration model UX)", () => {
     );
   });
 
-  test("honours a requested model that is in the allowlist", () => {
+  test("honors a requested model that is in the allowlist", () => {
     const c = conn({ availableModels: ["gpt-4o-mini", "gpt-4o"] });
     expect(resolveModelId({ connection: c, requested: "gpt-4o" })).toBe("gpt-4o");
   });
@@ -48,13 +48,13 @@ describe("buildLanguageModel coerces the model in the live path (P4 review item 
 
   test("an out-of-allowlist model id is coerced to defaultModel, not passed through", () => {
     const c = conn({ availableModels: ["gpt-4o-mini"] });
-    // This is the LIVE path the chat service uses; it must not honour an
+    // This is the LIVE path the chat service uses; it must not honor an
     // arbitrary wire-supplied model id.
     const model = buildLanguageModel({ connection: c, model: "evil-model" });
     expect(modelIdOf(model)).toBe("gpt-4o-mini");
   });
 
-  test("an allowlisted model id is honoured", () => {
+  test("an allowlisted model id is honored", () => {
     const c = conn({ availableModels: ["gpt-4o-mini", "gpt-4o"] });
     const model = buildLanguageModel({ connection: c, model: "gpt-4o" });
     expect(modelIdOf(model)).toBe("gpt-4o");
