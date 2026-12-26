@@ -140,7 +140,12 @@ describeItService("dns", "dns", () => {
     expect(await dns.resolve6(records.aaaa.name)).toEqual(records.aaaa.addresses);
     expect(await dns.resolveCname(records.cname.name)).toEqual([records.cname.target]);
     const mx = await dns.resolveMx(records.mx.name);
-    expect(mx.toSorted((a, b) => a.priority - b.priority)).toEqual(records.mx.exchanges);
+    // Bun 1.5 adds `type: "MX"` to each record; only the zone's data matters here.
+    expect(
+      mx
+        .toSorted((a, b) => a.priority - b.priority)
+        .map(({ exchange, priority }) => ({ exchange, priority })),
+    ).toEqual(records.mx.exchanges);
     expect((await dns.resolveTxt(records.txt.name)).map((chunks) => chunks.join(""))).toEqual([
       records.txt.value,
     ]);
