@@ -445,7 +445,7 @@ describe("autoAuthMiddleware", () => {
         .use(autoAuthMiddleware)
         .handler(() => ({ message: "success" }));
 
-      expect(
+      await expect(
         call(procedure, undefined, { context: contextWithNoAccess }),
       ).rejects.toThrow();
     });
@@ -497,7 +497,7 @@ describe("autoAuthMiddleware", () => {
         .use(autoAuthMiddleware)
         .handler(() => ({ message: "success" }));
 
-      expect(
+      await expect(
         call(procedure, undefined, {
           context: { ...mockContext, user: undefined },
         }),
@@ -527,7 +527,7 @@ describe("autoAuthMiddleware", () => {
         .use(autoAuthMiddleware)
         .handler(() => ({ message: "success" }));
 
-      expect(
+      await expect(
         call(procedure, undefined, {
           context: {
             ...mockContext,
@@ -565,7 +565,7 @@ describe("autoAuthMiddleware", () => {
         .use(autoAuthMiddleware)
         .handler(() => ({ message: "success" }));
 
-      expect(
+      await expect(
         call(procedure, undefined, { context: mockContext }),
       ).rejects.toThrow("This endpoint is for services only");
     });
@@ -607,7 +607,7 @@ describe("autoAuthMiddleware", () => {
         .use(autoAuthMiddleware)
         .handler(({ input }) => ({ system: { id: input.systemId } }));
 
-      expect(
+      await expect(
         call(
           procedure,
           { systemId: "forbidden-id" },
@@ -659,7 +659,7 @@ describe("autoAuthMiddleware", () => {
         .use(autoAuthMiddleware)
         .handler(({ input }) => ({ system: { id: input.systemId } }));
 
-      expect(
+      await expect(
         call(
           procedure,
           { systemId: "system-123" },
@@ -733,7 +733,7 @@ describe("autoAuthMiddleware", () => {
         .use(autoAuthMiddleware)
         .handler(() => ({ items: ["a"] }));
 
-      expect(call(procedure, {}, { context: ctx })).rejects.toThrow(
+      await expect(call(procedure, {}, { context: ctx })).rejects.toThrow(
         "Missing access",
       );
     });
@@ -893,7 +893,7 @@ describe("autoAuthMiddleware", () => {
         .use(autoAuthMiddleware)
         .handler(() => ({ incidents: [] }));
 
-      expect(
+      await expect(
         call(procedure, { systemId: "sys-x" }, { context: ctx }),
       ).rejects.toThrow("Access denied to catalog.system:sys-x");
     });

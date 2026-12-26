@@ -29,7 +29,7 @@
 #   CHECKSTACK_SATELLITE_TOKEN     — Satellite auth token (shown once on creation)
 
 # Stage 1: Production dependencies only (same pattern as main Dockerfile)
-FROM oven/bun:1-debian AS production-deps
+FROM oven/bun:1.5.0-debian AS production-deps
 WORKDIR /app
 
 COPY package.json bun.lock ./
@@ -76,7 +76,7 @@ RUN bun scripts/verify-installed-dependencies.ts
 RUN bun run scripts/prune-for-satellite.ts
 
 # Stage 2: Production runtime
-FROM oven/bun:1-debian AS runtime
+FROM oven/bun:1.5.0-debian AS runtime
 WORKDIR /app
 
 # Sandbox runtime packages (scripts can run ON a satellite, so it needs the

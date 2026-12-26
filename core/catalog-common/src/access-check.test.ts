@@ -54,8 +54,8 @@ describe("assertCatalogResourcesReadable", () => {
     });
   });
 
-  it("refuses a group with members hidden from the caller", () => {
-    expect(
+  it("refuses a group with members hidden from the caller", async () => {
+    await expect(
       assertCatalogResourcesReadable({
         client: fakeClient({
           groups: [{ id: "g", systemIds: ["s"], hiddenSystemCount: 1 }],
@@ -65,8 +65,8 @@ describe("assertCatalogResourcesReadable", () => {
     ).rejects.toThrow("groups you can access");
   });
 
-  it("refuses a system outside the caller's read scope", () => {
-    expect(
+  it("refuses a system outside the caller's read scope", async () => {
+    await expect(
       assertCatalogResourcesReadable({
         client: fakeClient({ groups: [] }),
         systemIds: ["s", "other"],

@@ -25,7 +25,7 @@
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/voice-backend": "workspace:*",
-    "@types/bun": "^1.0.0",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.0.0"
   },
   "description": "Direct SIP voice provider: dials over a SIP trunk, plays TTS audio over RTP and decodes RFC 4733 DTMF",

@@ -684,7 +684,7 @@ describe("tests and plan", () => {
     expect(result.probes[0]).toMatchObject({ ok: true });
     expect(mirror.requests[0]!.path).toBe("/q/file");
     expect(mirror.requests[0]!.method).toBe("HEAD");
-    expect(service.testMirrorRule({ ruleId: "nope" })).rejects.toThrow(
+    await expect(service.testMirrorRule({ ruleId: "nope" })).rejects.toThrow(
       "not saved",
     );
   });

@@ -58,7 +58,7 @@ describe("getSandboxPolicy / setSandboxPolicy permission gating", () => {
       pluginMetadata: testPluginMetadata({ pluginId: "script-packages" }),
       user: { type: "user", id: "u1", accessRules: [] },
     });
-    expect(
+    await expect(
       call(router.getSandboxPolicy, undefined, { context: ctx }),
     ).rejects.toThrow();
   });
@@ -74,7 +74,7 @@ describe("getSandboxPolicy / setSandboxPolicy permission gating", () => {
         accessRules: ["script-packages.script-packages.manage"],
       },
     });
-    expect(
+    await expect(
       call(router.setSandboxPolicy, { enabled: false }, { context: ctx }),
     ).rejects.toThrow();
   });

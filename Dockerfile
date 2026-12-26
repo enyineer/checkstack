@@ -1,5 +1,5 @@
 # Stage 1: Install Dependencies and Build Frontend
-FROM oven/bun:1-alpine AS builder
+FROM oven/bun:1.5.0-alpine AS builder
 WORKDIR /app
 
 COPY package.json bun.lock bunfig.toml ./
@@ -63,7 +63,7 @@ RUN bun run build:public-remotes
 RUN bun run --filter '@checkstack/docs' build
 
 # Stage 2: Prune devDependencies for Production
-FROM oven/bun:1-alpine AS production-deps
+FROM oven/bun:1.5.0-alpine AS production-deps
 WORKDIR /app
 
 COPY package.json bun.lock bunfig.toml ./
@@ -134,7 +134,7 @@ RUN apk add --no-cache build-base cmake linux-headers && \
   find build \( -name 'libwhisper.so*' -o -name 'libggml*.so*' \) \( -type f -o -type l \) -exec cp -P {} /whisper/ \; && \
   strip /whisper/whisper-cli /whisper/*.so* && ls -la /whisper
 
-FROM oven/bun:1-alpine AS runtime
+FROM oven/bun:1.5.0-alpine AS runtime
 WORKDIR /app
 
 # Runtime packages:

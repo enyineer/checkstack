@@ -36,7 +36,7 @@
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.7.2"
   }
 }

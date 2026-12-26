@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, vi } from "bun:test";
 import { coreServices } from "@checkstack/backend-api";
 import { ServiceRegistry } from "../services/service-registry";
 import { PluginHttpHandlers } from "./plugin-http-handlers";
@@ -10,9 +10,8 @@ import { PluginHttpHandlers } from "./plugin-http-handlers";
  */
 describe("team access while the auth plugin is unreachable", () => {
   it("hasAnyTypeGrant rejects instead of reporting a grant", async () => {
-    // The test preload replaces this module; the query loads the real one.
-    const realModule = `${import.meta.dir}/core-services.ts?real`;
-    const { registerCoreServices } = (await import(realModule)) as typeof import("./core-services");
+    // The test preload replaces this module; this loads the real one.
+    const { registerCoreServices } = await vi.importActual<typeof import("./core-services")>("./core-services");
     const registry = new ServiceRegistry();
     registerCoreServices({
       registry,

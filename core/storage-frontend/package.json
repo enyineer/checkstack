@@ -42,7 +42,7 @@
     "@checkstack/tsconfig": "workspace:*",
     "@storybook/react": "^10.5.9",
     "@testing-library/react": "^16.3.2",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.0.0",
     "typescript": "^5.7.2"
   }

@@ -82,7 +82,7 @@ describe("triage.getIssues for an anonymous visitor", () => {
 
   it("is denied when the Anonymous role lacks the issues rule", async () => {
     const { router, context, getIssues } = build({ anonymousRules: [] });
-    expect(call(router.getIssues, {}, { context })).rejects.toThrow();
+    await expect(call(router.getIssues, {}, { context })).rejects.toThrow();
     expect(getIssues).not.toHaveBeenCalled();
   });
 
@@ -93,7 +93,7 @@ describe("triage.getIssues for an anonymous visitor", () => {
     expect(principal && isGuestPrincipal(principal)).toBe(true);
 
     const denied = build({ anonymousRules: [] });
-    expect(
+    await expect(
       call(denied.router.getIssueCount, {}, { context: denied.context }),
     ).rejects.toThrow();
     expect(denied.getIssueCount).not.toHaveBeenCalled();
@@ -114,7 +114,7 @@ describe("triage.getIssues for an anonymous visitor", () => {
     const { router, context, getMyTasks } = build({
       anonymousRules: ["triage.issues.read"],
     });
-    expect(call(router.getMyTasks, {}, { context })).rejects.toThrow();
+    await expect(call(router.getMyTasks, {}, { context })).rejects.toThrow();
     expect(getMyTasks).not.toHaveBeenCalled();
   });
 });

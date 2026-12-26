@@ -39,7 +39,7 @@
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "latest",
+    "@types/bun": "^1.5.0",
     "@types/nodemailer": "^8.0.0",
     "ioredis": "^5.3.0",
     "ldapts": "^8.0.0",

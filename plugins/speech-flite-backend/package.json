@@ -22,7 +22,7 @@
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "^1.0.0",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.0.0"
   },
   "description": "Flite (CMU) text to speech for voice calls: a small, permissively licensed fallback voice installed from the speech library",

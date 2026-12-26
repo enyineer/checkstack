@@ -30,7 +30,7 @@
     "@checkstack/healthcheck-execution": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "^1.0.0",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.0.0"
   },
   "description": "Checkstack healthcheck-browser-backend plugin: runs browser checks with Chromium",

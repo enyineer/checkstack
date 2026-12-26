@@ -22,7 +22,7 @@
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "^1.0.0",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.0.0"
   },
   "description": "espeak-ng text to speech for voice calls (GPL-3.0, installed from the speech library on request as a separate program)",

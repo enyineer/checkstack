@@ -23,7 +23,7 @@
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "^1.0.0",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.0.0"
   },
   "description": "OpenAI-compatible speech servers for voice calls: the OpenAI audio API and a self-hosted server (text to speech and speech to text) as speech library connections",

@@ -99,7 +99,7 @@ describe("Kind delete reconciler wiring", () => {
       kind: "FailingKind",
     });
 
-    expect(
+    await expect(
       kindDef!.delete!({
         entityName: "broken-entity",
         entityId: "broken-id",

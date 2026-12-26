@@ -36,7 +36,7 @@
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
-    "@types/bun": "^1.3.5",
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.2.0",
     "drizzle-kit": "^0.31.10",
     "typescript": "^5.7.2"

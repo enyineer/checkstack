@@ -289,7 +289,7 @@ describe("Auth Router", () => {
   it("updateUserRoles prevents updating own roles", async () => {
     const context = createMockRpcContext({ user: mockUser });
 
-    expect(
+    await expect(
       call(
         router.updateUserRoles,
         { userId: "test-user", roles: ["admin"] },
@@ -1059,7 +1059,7 @@ describe("Auth Router", () => {
     const context = createMockRpcContext({ user: mockUser });
 
     // Weak password - no uppercase
-    expect(
+    await expect(
       call(
         router.createCredentialUser,
         {
@@ -1083,7 +1083,7 @@ describe("Auth Router", () => {
       from: mock(() => createChain([{ id: "existing-user" }])),
     }));
 
-    expect(
+    await expect(
       call(
         router.createCredentialUser,
         {
@@ -1102,7 +1102,7 @@ describe("Auth Router", () => {
     // Mock credential strategy disabled
     mockConfigService.get.mockResolvedValueOnce({ enabled: false });
 
-    expect(
+    await expect(
       call(
         router.createCredentialUser,
         {
@@ -1193,7 +1193,7 @@ describe("Auth Router", () => {
       from: mock(() => createChain([{ id: "existing-user" }])),
     }));
 
-    expect(
+    await expect(
       call(
         router.completeOnboarding,
         {
@@ -1406,7 +1406,7 @@ describe("Auth Router", () => {
       from: mock(() => createChain([])),
     }));
 
-    expect(
+    await expect(
       call(router.updateCurrentUser, { email: "new@example.com" }, { context }),
     ).rejects.toThrow("credential-based accounts");
   });
@@ -1448,7 +1448,7 @@ describe("Auth Router", () => {
       from: mock(() => createChain([{ id: ADMIN_ROLE_ID, isSystem: true }])),
     }));
 
-    expect(call(router.deleteRole, { id: ADMIN_ROLE_ID }, { context })).rejects.toThrow(
+    await expect(call(router.deleteRole, { id: ADMIN_ROLE_ID }, { context })).rejects.toThrow(
       "system role",
     );
   });
@@ -1464,7 +1464,7 @@ describe("Auth Router", () => {
     } as ReturnType<typeof createMockRpcContext>["user"];
     const context = createMockRpcContext({ user: nonAdminWithRole });
 
-    expect(call(router.deleteRole, { id: "custom-role" }, { context })).rejects.toThrow(
+    await expect(call(router.deleteRole, { id: "custom-role" }, { context })).rejects.toThrow(
       "currently have",
     );
   });
@@ -1495,7 +1495,7 @@ describe("Auth Router", () => {
   it("updateUserRoles prevents assigning anonymous role", async () => {
     const context = createMockRpcContext({ user: mockUser });
 
-    expect(
+    await expect(
       call(
         router.updateUserRoles,
         { userId: "other-user", roles: [ANONYMOUS_ROLE_ID] },

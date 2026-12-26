@@ -157,7 +157,7 @@ describe("assertAnomalySystemReadable", () => {
   });
 
   it("denies a team-private system to a non-member", async () => {
-    expect(
+    await expect(
       assertAnomalySystemReadable({
         user: globalReader,
         auth: fakeAuth(),

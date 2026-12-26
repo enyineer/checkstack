@@ -54,7 +54,7 @@
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "latest",
+    "@types/bun": "^1.5.0",
     "@types/pg": "^8.20.0",
     "pg": "^8.21.0"
   },

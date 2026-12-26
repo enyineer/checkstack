@@ -61,8 +61,8 @@ describe("platform-wide trusted certificates", () => {
     const guarded = createGuardedFetch(allowLoopback);
     const external = createExternalFetch({ timeoutMs: 5000 });
 
-    expect(guarded(url)).rejects.toThrow();
-    expect(external(url)).rejects.toThrow();
+    await expect(guarded(url)).rejects.toThrow();
+    await expect(external(url)).rejects.toThrow();
 
     // An admin adds the certificate on instance A (saves settings + invalidates).
     store.config.trustedPem = [material.ca];
@@ -89,7 +89,7 @@ describe("platform-wide trusted certificates", () => {
 
     store.config.trustedPem = [];
     await trust.invalidate();
-    expect(guarded(url)).rejects.toThrow();
+    await expect(guarded(url)).rejects.toThrow();
   });
 
   it("does not trust the server because of an unrelated certificate", async () => {
@@ -102,7 +102,7 @@ describe("platform-wide trusted certificates", () => {
       logger,
     });
     setOutboundTrustProvider(trust.provider);
-    expect(createGuardedFetch(allowLoopback)(url)).rejects.toThrow();
+    await expect(createGuardedFetch(allowLoopback)(url)).rejects.toThrow();
   });
 
   it("falls back to the default roots when the provider fails (never more trust)", async () => {
@@ -110,7 +110,7 @@ describe("platform-wide trusted certificates", () => {
     setOutboundTrustProvider(async () => {
       throw new Error("settings database down");
     });
-    expect(createGuardedFetch(allowLoopback)(url)).rejects.toThrow();
+    await expect(createGuardedFetch(allowLoopback)(url)).rejects.toThrow();
   });
 
   it("keeps plain HTTP and the system roots untouched when no extras are configured", async () => {
@@ -144,7 +144,7 @@ describe("platform-wide trusted certificates", () => {
     setOutboundTrustProvider(trust.provider);
     const restore = installGlobalFetchTrust();
     try {
-      expect(fetch(url)).rejects.toThrow();
+      await expect(fetch(url)).rejects.toThrow();
 
       store.config.trustedPem = [material.ca];
       await trust.invalidate();
@@ -152,7 +152,7 @@ describe("platform-wide trusted certificates", () => {
 
       // An explicit tls option wins (here: a CA that does not match).
       const other = selfSignedTls({ commonName: "Other" });
-      expect(
+      await expect(
         fetch(url, { tls: { ca: other.ca } } as RequestInit),
       ).rejects.toThrow();
 

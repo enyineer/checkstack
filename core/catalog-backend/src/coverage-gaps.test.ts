@@ -52,6 +52,6 @@ describe("no-owner coverage gap", () => {
         },
       },
     });
-    expect(gap.describe({ systemIds: ["s1"], principal })).rejects.toThrow("auth down");
+    await expect(gap.describe({ systemIds: ["s1"], principal })).rejects.toThrow("auth down");
   });
 });

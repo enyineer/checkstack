@@ -607,7 +607,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
       [fixtureAnomalyKind.id],
     );
     const [readerWithoutAnomaly] = leakMatrixCallers;
-    expect(
+    await expect(
       env.service.getProblem({
         user: callerToUser({ caller: readerWithoutAnomaly?.caller ?? { name: "x", rules: [] } }),
         auth: fakeAuth,

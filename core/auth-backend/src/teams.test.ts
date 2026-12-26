@@ -2766,7 +2766,7 @@ describe("Teams and Resource Access Control", () => {
       (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
         from: mock(() => createChain([])), // no creator tuples
       }));
-      expect(
+      await expect(
         call(
           makeRouter(mockDb).authorizeCreate,
           {
@@ -2792,7 +2792,7 @@ describe("Teams and Resource Access Control", () => {
           createChain([{ subjectId: "team-1" }, { subjectId: "team-2" }])
         ),
       }));
-      expect(
+      await expect(
         call(
           makeRouter(mockDb).authorizeCreate,
           {
@@ -2877,7 +2877,7 @@ describe("Teams and Resource Access Control", () => {
           createChain([{ teamId: "team-1" }, { teamId: "team-2" }])
         ),
       }));
-      expect(
+      await expect(
         call(
           makeRouter(mockDb).authorizeCreate,
           {

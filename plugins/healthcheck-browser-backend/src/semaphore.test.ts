@@ -32,7 +32,7 @@ describe("Semaphore", () => {
     first.release();
     // The slot already belongs to the waiter: a newcomer has to wait.
     const newcomer = semaphore.acquire({ maxWaitMs: 20 });
-    expect(newcomer).rejects.toBeInstanceOf(BrowserCapacityError);
+    await expect(newcomer).rejects.toBeInstanceOf(BrowserCapacityError);
     const held = await waiter;
     expect(semaphore.active).toBe(1);
     held.release();

@@ -24,7 +24,7 @@ export interface SpeechArtifact {
 }
 
 export const HF_COMMIT = "5359861c739e955e79d9a303bcbc70fb988958b1";
-/** Alpine release the runtime image is based on (`oven/bun:1-alpine`). */
+/** Alpine release the runtime image is based on (`oven/bun:1.5.0-alpine`). */
 export const ALPINE_VERSION = "v3.24";
 /** The Alpine architecture of the amd64 release image. */
 export const ALPINE_ARCH = "x86_64";

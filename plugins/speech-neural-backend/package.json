@@ -24,7 +24,7 @@
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "^1.0.0",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.0.0"
   },
   "description": "Natural text to speech voices on the CPU (Kokoro, Kitten TTS) for voice calls, added to the speech library through the voice extension points",

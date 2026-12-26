@@ -245,7 +245,7 @@ describe("defineWidgetType", () => {
 
   test("a malformed stored config throws before the handler runs", async () => {
     expect(() => typed.boundResources({ days: 1 })).toThrow();
-    expect(typed.resolvePublic({ config: { days: 1 }, ctx })).rejects.toThrow();
+    await expect(typed.resolvePublic({ config: { days: 1 }, ctx })).rejects.toThrow();
   });
 
   test("optional handlers stay absent when the spec omits them", () => {

@@ -99,7 +99,7 @@ describe.skipIf(!enabled)(`speech round trip (${PLATFORM})`, () => {
         "VOICE_DIR=/tmp/data/voice",
         "-w",
         "/app",
-        "oven/bun:1-alpine",
+        "oven/bun:1.5.0-alpine",
         "sh",
         "-c",
         "THREADS=4 TRANSCRIBE=1 bun run scripts/speech-roundtrip-inner.ts && THREADS=2 bun run scripts/speech-roundtrip-inner.ts",

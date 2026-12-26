@@ -71,7 +71,7 @@ describe("anomaly feed read scope", () => {
 
   it("getAnomalies for a private system is denied to a non-member", async () => {
     const { router, context, getAnomalies } = build({ readable: ["sys-a"] });
-    expect(
+    await expect(
       call(router.getAnomalies, { systemId: "sys-private" }, { context }),
     ).rejects.toThrow("Access denied");
     expect(getAnomalies).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe("anomaly feed read scope", () => {
     const { router, context, getAnomalyBaselines } = build({
       readable: ["sys-a"],
     });
-    expect(
+    await expect(
       call(
         router.getAnomalyBaselines,
         { systemId: "sys-private", configurationId: "cfg" },
@@ -137,7 +137,7 @@ describe("anomaly feed read scope", () => {
       ...context,
       user: { type: "user" as const, id: "u1", accessRules: ["catalog.system.read"] },
     };
-    expect(call(router.getAnomalies, {}, { context: noRule })).rejects.toThrow(
+    await expect(call(router.getAnomalies, {}, { context: noRule })).rejects.toThrow(
       "Missing access",
     );
   });
@@ -197,7 +197,7 @@ describe("anomaly suppression is system-scoped", () => {
 
   it("a caller with neither a global rule nor a grant on the system is denied", async () => {
     const { router, context, suppressAnomaly } = buildWrite({ granted: false });
-    expect(
+    await expect(
       call(
         router.suppressAnomaly,
         { systemId: "sys-1", anomalyId: "a-1" },
