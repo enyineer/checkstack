@@ -372,6 +372,7 @@ function measureControls(): MeasuredControl[] {
     "[role=menuitemradio]",
   ].join(",");
   const reach = 21;
+  const invisible = /^transparent$|[,/] ?0\)$/;
   // One line of small text in a border or fill of its own; not a row, a field or an icon.
   const isSmallBox = ({ element, style }: { element: HTMLElement; style: CSSStyleDeclaration }) => {
     if (!element.matches("button,a[href]") || element.matches("[role=combobox],[role=menuitem],[role=option]")) {
@@ -381,9 +382,8 @@ function measureControls(): MeasuredControl[] {
     const range = document.createRange();
     range.selectNodeContents(element);
     if (range.getBoundingClientRect().height > 24) return false;
-    const invisible = (color: string) => color === "transparent" || /[,/] ?0\)$/.test(color);
-    const bordered = [style.borderTopWidth, style.borderLeftWidth].every((w) => w !== "0px") && !invisible(style.borderTopColor);
-    return bordered || !invisible(style.backgroundColor);
+    const bordered = [style.borderTopWidth, style.borderLeftWidth].every((w) => w !== "0px") && !invisible.test(style.borderTopColor);
+    return bordered || !invisible.test(style.backgroundColor);
   };
   const controls: MeasuredControl[] = [];
   for (const element of document.querySelectorAll<HTMLElement>(selector)) {
