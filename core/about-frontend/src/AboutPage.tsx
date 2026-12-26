@@ -9,7 +9,7 @@ import {
   StatTile,
   StatusGlyph,
   Subheading,
-  linkClass,
+  linkClass, standaloneLinkClass,
   cn,
   SettingsSection,
 } from "@checkstack/ui";
@@ -151,7 +151,7 @@ export function AboutPage() {
                     href={`${RELEASE_TAG_URL}${aboutInfo.releaseVersion}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={cn(linkClass, "text-xs")}
+                    className={cn(standaloneLinkClass, "text-xs")}
                   >
                     Release notes and Docker tag
                   </a>

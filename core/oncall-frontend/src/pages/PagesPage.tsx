@@ -16,7 +16,7 @@ import {
   DataTable,
   DateTimeText,
   EmptyState,
-  linkClass,
+  standaloneLinkClass,
   PageLayout,
   QueryBoundary,
   type ListColumns,
@@ -101,7 +101,7 @@ const PagesPageContent: React.FC = () => {
           p.systemName ? (
             <Link
               to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId: p.systemId })}
-              className={linkClass}
+              className={standaloneLinkClass}
             >
               {p.systemName}
             </Link>

@@ -18,7 +18,7 @@ import {
   Card,
   Panel,
   Subheading,
-  linkClass,
+  standaloneLinkClass,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { groupTemplatesByCategory, needsLabel, templateGalleryRows } from "./templates.logic";
@@ -190,7 +190,7 @@ const TemplateCard: React.FC<{
                   <Link
                     to={requirement.setupPath}
                     aria-label={`Set up the ${requirement.label}`}
-                    className={cn(linkClass, "font-medium", focusRing)}
+                    className={cn(standaloneLinkClass, "font-medium", focusRing)}
                   >
                     Set it up
                   </Link>

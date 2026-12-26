@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
   formatDateTime,
-  linkClass,
+  standaloneLinkClass,
   parseServerValidationData,
   useAjvReady,
   useConfirm,
@@ -463,7 +463,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                   href={publicPath}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`${linkClass} [overflow-wrap:anywhere]`}
+                  className={`${standaloneLinkClass} [overflow-wrap:anywhere]`}
                 >
                   {publicAddress}
                 </a>

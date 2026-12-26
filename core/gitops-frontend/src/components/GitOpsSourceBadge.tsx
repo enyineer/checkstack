@@ -5,7 +5,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   IconButton,
-  linkClass,
+  standaloneLinkClass,
   cn,
 } from "@checkstack/ui";
 import type { Provenance } from "@checkstack/gitops-common";
@@ -63,7 +63,7 @@ export const GitOpsSourceBadge: React.FC<GitOpsSourceBadgeProps> = ({
             href={sourceUrl}
             target="_blank"
             rel="noreferrer noopener"
-            className={cn(linkClass, "inline-flex items-center gap-1.5 text-xs font-medium")}
+            className={cn(standaloneLinkClass, "inline-flex items-center gap-1.5 text-xs font-medium")}
           >
             <ExternalLink className="w-3.5 h-3.5" />
             {linkText}

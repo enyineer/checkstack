@@ -19,7 +19,7 @@ import {
   useConfirm,
   Panel,
   DeleteIconButton,
-  linkClass,
+  standaloneLinkClass,
   cn,
 } from "@checkstack/ui";
 import {
@@ -552,7 +552,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
             is the "take me to the team" affordance. */}
         <Link
           to={`${resolveRoute(authRoutes.routes.teams)}?team=${access.teamId}`}
-          className={cn(linkClass, "font-medium text-sm truncate inline-flex items-center gap-1")}
+          className={cn(standaloneLinkClass, "font-medium text-sm truncate inline-flex items-center gap-1")}
           title={`Open ${access.teamName} to manage its members`}
         >
           <span className="truncate">{access.teamName}</span>

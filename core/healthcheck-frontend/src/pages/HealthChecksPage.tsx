@@ -72,6 +72,7 @@ const DOCS_HEALTH_CHECKS = docsPath({ slug: APP_DOC_SLUGS.healthChecks });
 
 /** Inline "Learn more" link to the health-checks concept docs. */
 const HealthCheckLearnMore = () => (
+  // sentence-link: ends the page description
   <a
     href={DOCS_HEALTH_CHECKS}
     target="_blank"

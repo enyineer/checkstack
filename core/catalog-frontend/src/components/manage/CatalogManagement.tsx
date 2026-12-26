@@ -47,6 +47,7 @@ const DOCS_SYSTEMS_AND_GROUPS = docsPath({ slug: APP_DOC_SLUGS.systemsAndGroups 
 
 /** Inline "Learn more" link to the systems-and-groups concept docs. */
 const CatalogLearnMore = () => (
+  // sentence-link: ends the page description
   <a
     href={DOCS_SYSTEMS_AND_GROUPS}
     target="_blank"

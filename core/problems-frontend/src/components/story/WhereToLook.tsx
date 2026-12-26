@@ -6,7 +6,7 @@ import {
   Skeleton,
   Panel,
   Subheading,
-  linkClass,
+  standaloneLinkClass,
   cn,
 } from "@checkstack/ui";
 import type { ResolvedStoryLink } from "@checkstack/problems-common";
@@ -41,7 +41,7 @@ export const WhereToLook: React.FC<{
           {links.map(({ link, name, href }) => (
             <li key={`${link.namespace}:${link.kindId}:${link.resourceId}`} className="flex flex-wrap gap-x-2">
               <span className="text-muted-foreground">{t(link.label)}</span>
-              <Link className={cn(linkClass, "[overflow-wrap:anywhere]")} to={href}>
+              <Link className={cn(standaloneLinkClass, "[overflow-wrap:anywhere]")} to={href}>
                 {name}
               </Link>
             </li>

@@ -56,7 +56,7 @@ import {
   cn,
   statusKindStyles,
   useDateFormatters,
-  linkClass,
+  standaloneLinkClass,
   formatNumber,
   NO_VALUE,
 } from "@checkstack/ui";
@@ -416,7 +416,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   systemId,
                   configId: item.configurationId,
                 })}
-                className={cn(linkClass, "text-sm flex items-center gap-1 shrink-0")}
+                className={cn(standaloneLinkClass, "text-sm flex items-center gap-1 shrink-0")}
               >
                 <span className="hidden sm:inline">Open full detail</span>
                 <span className="sm:hidden">Details</span>
@@ -688,7 +688,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                     configId: item.configurationId,
                     runId: detailRunId,
                   })}
-                  className={cn(linkClass, "flex shrink-0 items-center gap-1 text-sm")}
+                  className={cn(standaloneLinkClass, "flex shrink-0 items-center gap-1 text-sm")}
                 >
                   Open in full history
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden />

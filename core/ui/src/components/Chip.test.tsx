@@ -63,6 +63,15 @@ describe("Chip", () => {
   });
 });
 
+describe("Chip on a touch screen", () => {
+  it("grows its target, never its visible box", () => {
+    const { getByRole } = render(<Chip onClick={() => {}}>+2 updates</Chip>);
+    const chip = getByRole("button").className;
+    expect(chip).toContain("[@media(pointer:coarse)]:after:min-h-11");
+    expect(chip).not.toContain("[@media(pointer:coarse)]:min-h-11");
+  });
+});
+
 describe("ListboxOption", () => {
   it("is an option that selects on click and never takes focus on mouse down", () => {
     const onSelect = mock(() => {});

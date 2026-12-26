@@ -13,6 +13,7 @@ import {
   SheetHeader,
   SheetTitle,
   Button,
+  Chip,
   stripMarkdown,
   useToast,
   withToast,
@@ -22,7 +23,7 @@ import {
   StatusGlyph,
   QueryErrorState,
   Spinner,
-  linkClass,
+  standaloneLinkClass,
   SectionCardAction,
 } from "@checkstack/ui";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
@@ -209,7 +210,7 @@ export const NotificationBell = () => {
             {notification.action && (
               <Link
                 to={notification.action.url}
-                className={cn(linkClass, "text-xs")}
+                className={cn(standaloneLinkClass, "text-xs")}
                 onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                 }}
@@ -217,27 +218,17 @@ export const NotificationBell = () => {
                 {notification.action.label}
               </Link>
             )}
-        {collapsed && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="h-5 shrink-0 gap-0.5 px-1.5 text-xs"
-              onClick={(e: React.MouseEvent) => {
-                e.stopPropagation();
-                toggleExpanded(group.key);
-              }}
-              aria-expanded={isExpanded}
-              aria-controls={`bell-thread-history-${group.key}`}
-              aria-label="Update history"
-            >
-              +{countLabel({ count: group.count - 1, singular: "update" })}
-              {isExpanded ? (
-                <ChevronUp className="h-3 w-3" />
-              ) : (
-                <ChevronDown className="h-3 w-3" />
-              )}
-            </Button>
-          )}
+            {collapsed && (
+              <Chip
+                className="shrink-0"
+                onClick={() => toggleExpanded(group.key)}
+                aria-expanded={isExpanded}
+                aria-controls={`bell-thread-history-${group.key}`}
+                trailingIcon={isExpanded ? <ChevronUp /> : <ChevronDown />}
+              >
+                {`+${countLabel({ count: group.count - 1, singular: "update" })}`}
+              </Chip>
+            )}
           </div>
         )}
         {collapsed && isExpanded && (

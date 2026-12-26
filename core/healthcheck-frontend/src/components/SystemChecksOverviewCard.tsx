@@ -17,7 +17,7 @@ import {
   QueryErrorState,
   StatusGlyph,
   useNow,
-  linkClass,
+  standaloneLinkClass,
   cn,
   NoValue,
 } from "@checkstack/ui";
@@ -190,7 +190,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
                   configId: row.id,
                 })}
                 title={row.name}
-                className={cn(linkClass, "truncate text-sm")}
+                className={cn(standaloneLinkClass, "truncate text-sm")}
               >
                 {row.name}
               </Link>

@@ -1,5 +1,5 @@
 import React from "react";
-import { cn, focusRing, touchTarget } from "../utils";
+import { cn, focusRing, touchTargetTiny } from "../utils";
 
 export interface VariableChip {
   /** The variable name without braces, e.g. `system.name`. */
@@ -48,7 +48,7 @@ export function VariableChips({
           onClick={() => onInsert(variable.name)}
           className={cn(
             focusRing,
-            touchTarget, "rounded border border-border bg-card px-2 py-0.5 text-xs text-muted-foreground",
+            touchTargetTiny, "rounded border border-border bg-card px-2 py-0.5 text-xs text-muted-foreground",
             variable.label === undefined && "font-mono",
             "hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50",
           )}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Chip } from "../src/components/Chip";
 import { ListboxOption } from "../src/components/ListboxOption";
 import { Popover, PopoverContent, PopoverTrigger } from "../src/components/Popover";
+import { standaloneLinkClass } from "../src/utils";
 import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof Chip> = {
@@ -78,6 +79,20 @@ export const PopoverTriggerChip: Story = {
     </Popover>
   ),
   play: pressToOpen({ name: "3 systems" }),
+};
+
+/** Beside a link in a line of small text. On a phone the target grows, the box does not. */
+export const BesideALink: Story = {
+  render: () => (
+    <div className="flex w-72 flex-col gap-1 text-xs text-foreground">
+      <p>checkout-api passes again.</p>
+      <div className="flex items-center gap-2">
+        <a href="#problem" className={standaloneLinkClass}>View problem</a>
+        <Chip onClick={() => {}} trailingIcon={<ChevronDown />}>+2 updates</Chip>
+      </div>
+      <Chip variant="dashed" className="self-start" onClick={() => {}}>Add team</Chip>
+    </div>
+  ),
 };
 
 /** A long label is cut, the chevron stays. */

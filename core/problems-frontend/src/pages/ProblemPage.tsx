@@ -19,7 +19,7 @@ import {
   MetaLine,
   Panel,
   Subheading,
-  linkClass,
+  standaloneLinkClass,
 } from "@checkstack/ui";
 import { isObjectMissing, readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import { ProblemsApi } from "@checkstack/problems-common";
@@ -330,7 +330,7 @@ function LinksCard({ problem }: { problem: ProblemDetail }) {
           <li key={`${link.linkTypeId}:${link.objectId}`}>
             <span className="text-muted-foreground">{link.linkTypeLabel}: </span>
             {link.href ? (
-              <Link className={linkClass} to={link.href}>
+              <Link className={standaloneLinkClass} to={link.href}>
                 {link.label ?? "Unknown item"}
               </Link>
             ) : (
@@ -350,7 +350,7 @@ function PreviousCard({ problem }: { problem: ProblemDetail }) {
         <ul className="mt-2 space-y-1 text-sm">
           {problem.previousOccurrences.map((previous) => (
             <li key={previous.id}>
-              <Link className={linkClass} to={previous.href}>
+              <Link className={standaloneLinkClass} to={previous.href}>
                 {formatDateTime(previous.openedAt)}
               </Link>
               {previous.backfilled === true && (

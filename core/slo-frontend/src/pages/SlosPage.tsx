@@ -40,7 +40,7 @@ import {
   HIDDEN_SYSTEM_LABEL,
   resolveSystemLabel,
   QueryBoundary,
-  linkClass,
+  linkClass, standaloneLinkClass,
   NoValue,
 } from "@checkstack/ui";
 import { ExternalLink, Plus, Target } from "lucide-react";
@@ -203,7 +203,7 @@ const SlosPageContent: React.FC = () => {
             to={resolveRoute(catalogRoutes.routes.systemDetail, {
               systemId: row.objective.systemId,
             })}
-            className={linkClass}
+            className={standaloneLinkClass}
           >
             {row.systemName}
           </Link>

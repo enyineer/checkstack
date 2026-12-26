@@ -3835,6 +3835,11 @@ function shortSystemNames({ names }: { names: readonly string[]; }): string
 function splitSchemaSections({ schema }: { schema: JsonSchema; }): SchemaFormSection[]
 ```
 
+### standaloneLinkClass
+```ts
+const standaloneLinkClass: "text-link underline underline-offset-2 hover:decoration-2 inline-block [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:content-center"
+```
+
 ### startOfZonedDay
 ```ts
 function startOfZonedDay({ t, zone, }: { t: number; zone: string | undefined; }): number
@@ -3928,6 +3933,16 @@ const touchTarget: "[@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:m
 ### touchTargetHeight
 ```ts
 const touchTargetHeight: "[@media(pointer:coarse)]:min-h-11"
+```
+
+### touchTargetSmall
+```ts
+const touchTargetSmall: "relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-x-0 [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:h-full [@media(pointer:coarse)]:after:min-h-11 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-[''] [@media(pointer:coarse)]:my-1.5 [@media(pointer:coarse)]:min-h-8 [@media(pointer:coarse)]:min-w-11"
+```
+
+### touchTargetTiny
+```ts
+const touchTargetTiny: "relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-x-0 [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:h-full [@media(pointer:coarse)]:after:min-h-11 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-[''] [@media(pointer:coarse)]:my-2.5 [@media(pointer:coarse)]:min-h-6 [@media(pointer:coarse)]:min-w-11"
 ```
 
 ### useActiveSection

@@ -11,7 +11,7 @@ import {
   Tooltip,
   cn,
   Label,
-  linkClass,
+  standaloneLinkClass,
 } from "@checkstack/ui";
 import { accessApiRef, readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute, resolveText } from "@checkstack/common";
@@ -370,7 +370,7 @@ function FollowButtonInner(props: FollowButtonProps) {
       <div className="border-t border-border px-4 py-2">
         <Link
           to={resolveRoute(notificationRoutes.routes.subscriptions)}
-          className={cn(linkClass, "text-xs")}
+          className={cn(standaloneLinkClass, "text-xs")}
           onClick={() => setOpen(false)}
         >
           All my notification settings

@@ -5,7 +5,7 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
-import { Button, Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading, linkClass, cn, useDisclosure } from "@checkstack/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading, linkClass, standaloneLinkClass, cn, useDisclosure } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
 import { EnvironmentPill } from "./EnvironmentPill";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
@@ -83,7 +83,7 @@ export function CheckStatusPanel({
             </p>
           )}
         </div>
-        <Link to={allRunsHref} className={cn(linkClass, "inline-flex items-center gap-1 text-sm font-medium")}>
+        <Link to={allRunsHref} className={cn(standaloneLinkClass, "inline-flex items-center gap-1 text-sm font-medium")}>
           <History className="h-4 w-4" aria-hidden />
           All runs
         </Link>
@@ -111,7 +111,7 @@ export function CheckStatusPanel({
                   <StatusBadge status={row.kind} size="sm" />
                   <Link
                     to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId: row.systemId })}
-                    className={cn(linkClass, "min-w-0 truncate font-medium")}
+                    className={cn(standaloneLinkClass, "min-w-0 truncate font-medium")}
                   >
                     {row.systemName}
                   </Link>

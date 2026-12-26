@@ -45,7 +45,7 @@ import {
   Tabs,
   useNow,
   formatClockTime,
-  linkClass,
+  standaloneLinkClass,
   cn,
 } from "@checkstack/ui";
 import { resolveActiveTab, tabIntentFromSearch } from "./systemHubTabs.logic";
@@ -466,7 +466,7 @@ const ContributedTab: React.FC<{
         // cancels the stack gap), not floating alone between tabs and card.
         <p className="-mb-3 flex justify-end text-sm">
           {linkAccess.allowed ? (
-            <Link to={link.href} className={cn(linkClass, "inline-flex items-center gap-1")}>
+            <Link to={link.href} className={cn(standaloneLinkClass, "inline-flex items-center gap-1")}>
               {resolveText(link.label)}
               <ArrowRight className="size-3.5" aria-hidden />
             </Link>

@@ -46,6 +46,30 @@ export const touchTarget =
 /** Like {@link touchTarget}, for a control that is as wide as its text or its row: height only. */
 export const touchTargetHeight = "[@media(pointer:coarse)]:min-h-11";
 
+/** An invisible 44px tall area over a control, as wide as the control. */
+export const touchHitHeight =
+  "relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-x-0 [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:h-full [@media(pointer:coarse)]:after:min-h-11 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-['']";
+
+/**
+ * For a small control with a VISIBLE box (a border or a fill): a `sm` button, a
+ * preset, a small switch. A 28px box blown up to 44px around 12px text looks
+ * clumsy, so for a finger the box is 32px and the rest of the 44px is an
+ * invisible area above and below it. Its margins keep that area free, so it
+ * never reaches over a neighbor.
+ *
+ * @public Gives a small bordered or filled control of your own a finger-sized target.
+ */
+export const touchTargetSmall =
+  `${touchHitHeight} [@media(pointer:coarse)]:my-1.5 [@media(pointer:coarse)]:min-h-8 [@media(pointer:coarse)]:min-w-11`;
+
+/**
+ * Like {@link touchTargetSmall} for a chip in a line of text: the box stays 24px.
+ *
+ * @public Gives a chip of your own a finger-sized target.
+ */
+export const touchTargetTiny =
+  `${touchHitHeight} [@media(pointer:coarse)]:my-2.5 [@media(pointer:coarse)]:min-h-6 [@media(pointer:coarse)]:min-w-11`;
+
 /**
  * An invisible 44 by 44 px area around a control that must not change its
  * looks (a switch). The area may reach over a close neighbor, so use it only
@@ -64,6 +88,15 @@ export const touchHitArea =
  */
 export const linkClass =
   "text-link underline underline-offset-2 hover:decoration-2";
+
+/**
+ * The look of a text link that stands ALONE: a list entry, a table cell, "Open
+ * run" at the end of a row. The same as {@link linkClass}, and with 44 by 44 px
+ * for a finger. Inside a sentence use {@link linkClass}, which keeps the line
+ * height. Guarded by `scripts/standalone-links.test.ts`.
+ */
+export const standaloneLinkClass =
+  `${linkClass} inline-block [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:content-center`;
 
 /**
  * The ONE height of every single-line form control (Input, Select trigger,

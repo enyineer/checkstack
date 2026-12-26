@@ -4,7 +4,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  Button,
+  Chip,
   usePerformance,
   StatusGlyph,
 } from "@checkstack/ui";
@@ -55,14 +55,7 @@ export function NotificationSubjects({
       {overflow.length > 0 && (
         <Popover open={overflowOpen} onOpenChange={setOverflowOpen}>
           <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="h-6 px-2 text-xs"
-            >
-              +{overflow.length} more
-            </Button>
+            <Chip>{`+${overflow.length} more`}</Chip>
           </PopoverTrigger>
           <PopoverContent
             className="w-72 p-2"

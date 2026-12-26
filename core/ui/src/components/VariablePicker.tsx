@@ -2,7 +2,7 @@ import React from "react";
 import { ChevronRight, Code2 } from "lucide-react";
 import { SearchInput } from "./SearchInput";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
-import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
+import { cn, focusRing, touchTarget, touchTargetHeight, touchTargetSmall } from "../utils";
 
 /**
  * One node in the variable scope tree.
@@ -121,7 +121,7 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
             className={cn(
               "inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-1 text-xs font-mono text-muted-foreground hover:bg-accent hover:text-accent-foreground",
               focusRing,
-              touchTarget,
+              touchTargetSmall,
             )}
             aria-label="fx: insert variable"
           >

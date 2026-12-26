@@ -20,7 +20,7 @@ import {
   formatRelativeTime,
   MetaLine,
   Panel,
-  linkClass,
+  standaloneLinkClass,
   cn,
 } from "@checkstack/ui";
 import { IncidentApi } from "../api";
@@ -94,7 +94,7 @@ function LinkedProblemRow({
     <Panel padding="sm" className="flex flex-wrap items-center gap-3 px-3">
       <StatusBadge status={problemStateStatus({ state: problem.state, severity: problem.severity })} size="sm" label={problemStateLabel({ state: problem.state })} />
       <div className="min-w-0 flex-1">
-        <Link to={problem.href} className={cn(linkClass, "font-medium")}>
+        <Link to={problem.href} className={cn(standaloneLinkClass, "font-medium")}>
           {problem.title}
         </Link>
         <MetaLine

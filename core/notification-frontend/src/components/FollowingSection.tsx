@@ -6,7 +6,7 @@ import {
   QueryBoundary,
   SettingsSection,
   Subheading,
-  linkClass,
+  standaloneLinkClass,
   cn,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -119,7 +119,7 @@ function FollowRow({ follow, titleOf }: { follow: MyFollow; titleOf: Map<string,
     <li className="flex items-center justify-between gap-4 px-3 py-2">
       <div className="min-w-0">
         {follow.href ? (
-          <Link to={follow.href} className={cn(linkClass, "block text-sm font-medium [overflow-wrap:anywhere]")}>
+          <Link to={follow.href} className={cn(standaloneLinkClass, "block text-sm font-medium [overflow-wrap:anywhere]")}>
             {follow.label}
           </Link>
         ) : (

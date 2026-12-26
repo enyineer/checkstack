@@ -12,7 +12,7 @@ import {
   DataTable,
   EmptyState,
   FormError,
-  linkClass,
+  standaloneLinkClass,
   LoadingSkeleton,
   QueryErrorState,
   timeColumn,
@@ -90,7 +90,7 @@ const SourceFile = ({ entry }: { entry: Provenance }) => {
       href={entry.sourceUrl}
       target="_blank"
       rel="noreferrer noopener"
-      className={`${linkClass} [overflow-wrap:anywhere]`}
+      className={`${standaloneLinkClass} [overflow-wrap:anywhere]`}
     >
       {text}
     </a>

@@ -11,7 +11,7 @@ import {
   DataTable,
   EmptyState,
   FormError,
-  linkClass,
+  standaloneLinkClass,
   NoValue,
   QueryBoundary,
   type ListColumns,
@@ -62,7 +62,7 @@ const columns: ListColumns<ImportRow> = {
             href={entry.sourceUrl}
             target="_blank"
             rel="noreferrer"
-            className={linkClass}
+            className={standaloneLinkClass}
             title={entry.entityRef}
           >
             {name}

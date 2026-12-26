@@ -7,7 +7,7 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
-import { DateTimeText, LoadingSpinner, QueryBoundary, cn, linkClass } from "@checkstack/ui";
+import { DateTimeText, LoadingSpinner, QueryBoundary, cn, linkClass, standaloneLinkClass } from "@checkstack/ui";
 import { RunStatusPill, runElapsed } from "@checkstack/automation-frontend";
 import {
   summarizeSystemRuns,
@@ -54,7 +54,7 @@ export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {
               to={resolveRoute(automationRoutes.routes.edit, {
                 automationId: group.id,
               })}
-              className={cn(linkClass, "text-sm font-semibold")}
+              className={cn(standaloneLinkClass, "text-sm font-semibold")}
             >
               {group.name}
             </Link>

@@ -8,7 +8,7 @@ import {
   type TriageGroupContext,
   type TriageIssue,
 } from "@checkstack/triage-common";
-import { cn, focusRing, linkClass } from "@checkstack/ui";
+import { cn, focusRing, standaloneLinkClass } from "@checkstack/ui";
 import {
   ageText,
   downstreamText,
@@ -26,7 +26,7 @@ const IssueTitle: React.FC<{ issue: TriageIssue; canOpen: boolean }> = ({
     return (
       <Link
         to={issue.href}
-        className={cn("rounded-sm", linkClass, focusRing)}
+        className={cn("rounded-sm", standaloneLinkClass, focusRing)}
       >
         {issue.title}
       </Link>

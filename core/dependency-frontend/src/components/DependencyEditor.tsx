@@ -47,7 +47,7 @@ import {
   QueryErrorState,
   Panel,
   Subheading,
-  linkClass,
+  standaloneLinkClass,
   CancelButton,
   RowAction,
   RowActions,
@@ -592,7 +592,7 @@ function DependencyRow({
                   ? dependency.targetSystemId
                   : dependency.sourceSystemId,
             })}
-            className={cn("truncate text-sm font-medium", linkClass)}
+            className={cn("truncate text-sm font-medium", standaloneLinkClass)}
           >
             {systemName}
           </Link>

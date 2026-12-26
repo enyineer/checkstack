@@ -6,7 +6,7 @@ import {
 } from "@checkstack/common";
 import { DURATION_UNIT_LABELS } from "@checkstack/common/host";
 
-import { cn, focusRing, touchTarget, controlHeightSm } from "../utils";
+import { cn, focusRing, touchTargetSmall } from "../utils";
 import { Input } from "./Input";
 import {
   Select,
@@ -163,8 +163,8 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
                 }}
                 className={cn(
                   focusRing,
-                  touchTarget,
-                  controlHeightSm,
+                  touchTargetSmall,
+                  "h-7",
                   "whitespace-nowrap rounded border px-2.5 text-xs font-medium disabled:pointer-events-none disabled:opacity-50",
                   selected
                     ? "border-primary bg-primary text-primary-foreground"

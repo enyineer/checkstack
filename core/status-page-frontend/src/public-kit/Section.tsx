@@ -1,5 +1,5 @@
 import React from "react";
-import { linkClass, SectionCard, StatusGlyph, Subheading } from "@checkstack/ui";
+import { standaloneLinkClass, SectionCard, StatusGlyph, Subheading } from "@checkstack/ui";
 import { shortDate } from "./format-at";
 
 /**
@@ -72,7 +72,7 @@ export const EventHeading: React.FC<{
   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
     <Subheading headingLevel={3} className="max-w-full text-base">
       <span className="min-w-0 [overflow-wrap:anywhere]">
-        <MaybeLink href={href} className={linkClass}>
+        <MaybeLink href={href} className={standaloneLinkClass}>
           {title}
         </MaybeLink>
       </span>
@@ -99,7 +99,7 @@ export const PastRow: React.FC<{
     <span className="flex min-w-0 items-baseline gap-2">
       <StatusGlyph status="up" size={10} />
       <span className="min-w-0 [overflow-wrap:anywhere]">
-        <MaybeLink href={href} className={linkClass}>
+        <MaybeLink href={href} className={standaloneLinkClass}>
           {title}
         </MaybeLink>
       </span>

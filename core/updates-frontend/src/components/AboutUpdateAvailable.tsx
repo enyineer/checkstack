@@ -1,6 +1,6 @@
 import React from "react";
 import { CircleArrowUp } from "lucide-react";
-import { SettingsSection, linkClass } from "@checkstack/ui";
+import { SettingsSection, standaloneLinkClass } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { UpdatesApi } from "@checkstack/updates-common";
 import { describeUpdateStatus } from "../logic/status-text";
@@ -32,7 +32,7 @@ export function AboutUpdateAvailable(): React.ReactElement | null {
             href={view.url}
             target="_blank"
             rel="noopener noreferrer"
-            className={linkClass}
+            className={standaloneLinkClass}
           >
             Release notes
           </a>

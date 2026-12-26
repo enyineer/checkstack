@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { countLabel, resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
-import { Button, Disclosure, linkClass } from "@checkstack/ui";
+import { Button, Disclosure, standaloneLinkClass } from "@checkstack/ui";
 import { addDependencyHref } from "../system-hub.logic";
 
 /**
@@ -36,7 +36,7 @@ export const UnconnectedSystems: React.FC<{
                 to={resolveRoute(catalogRoutes.routes.systemDetail, {
                   systemId: system.id,
                 })}
-                className={`truncate ${linkClass}`}
+                className={`truncate ${standaloneLinkClass}`}
               >
                 {system.name}
               </Link>

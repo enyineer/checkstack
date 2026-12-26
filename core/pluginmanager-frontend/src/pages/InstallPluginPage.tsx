@@ -12,7 +12,7 @@ import {
   CodeBlock,
   Disclosure,
   FactList,
-  linkClass,
+  standaloneLinkClass,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -234,7 +234,7 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
                 href={primary.homepage}
                 target="_blank"
                 rel="noreferrer"
-                className={`${linkClass} [overflow-wrap:anywhere]`}
+                className={`${standaloneLinkClass} [overflow-wrap:anywhere]`}
               >
                 {primary.homepage}
               </a>

@@ -3,14 +3,15 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import {
   Button,
   Card,
+  Chip,
   cn,
   DeleteIconButton,
   formatRelativeTime,
-  linkClass,
   Markdown,
   RowActionMenu,
   StatusBadge,
   Subheading,
+  standaloneLinkClass,
   useIsMobile,
   usePerformance,
 } from "@checkstack/ui";
@@ -63,22 +64,14 @@ export function InboxCard({
             <div className="flex items-center gap-2 mb-1.5">
               <StatusBadge size="sm" status={importance.status} label={importance.label} />
               {collapsed && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="h-5 gap-0.5 whitespace-nowrap px-1.5 text-xs"
+                <Chip
                   onClick={onToggleExpanded}
                   aria-expanded={expanded}
                   aria-controls={`thread-history-${thread.key}`}
-                  aria-label="Update history"
+                  trailingIcon={expanded ? <ChevronUp /> : <ChevronDown />}
                 >
-                  +{countLabel({ count: thread.count - 1, singular: "update" })}
-                  {expanded ? (
-                    <ChevronUp className="h-3 w-3" />
-                  ) : (
-                    <ChevronDown className="h-3 w-3" />
-                  )}
-                </Button>
+                  {`+${countLabel({ count: thread.count - 1, singular: "update" })}`}
+                </Chip>
               )}
             </div>
             <Subheading className={cn("leading-snug", !unread && "text-muted-foreground")}>
@@ -98,7 +91,7 @@ export function InboxCard({
               <div className="flex gap-2 mt-2">
                 <Link
                   to={notification.action.url}
-                  className={cn(linkClass, "text-sm font-medium")}
+                  className={cn(standaloneLinkClass, "text-sm font-medium")}
                   onClick={() => {
                     if (unread) onMarkRead();
                   }}

@@ -143,15 +143,23 @@ A link that is a whole row, card or navigation item needs no underline: its shap
 
 ### Touch size
 
-Every control of the kit gives a finger at least 44 by 44 px. It grows only where the pointer is a finger (`pointer: coarse`), so the desktop layout stays dense. A control you have to write by hand takes one of these classes:
+Every control of the kit gives a finger at least 44 by 44 px. This applies only where the pointer is a finger (`pointer: coarse`), so the desktop layout stays dense. A control you have to write by hand takes one of these classes:
 
 | Class | Use |
 |---|---|
 | `touchTarget` | the box grows to 44 by 44 px; the default choice |
+| `touchTargetSmall` | a small control with a border or fill: the box is 32 px, an invisible area fills the 44 px |
+| `touchTargetTiny` | the same for a chip in a line of text, with a box of 24 px |
 | `touchTargetHeight` | height only, for a control as wide as its text or its row |
 | `touchHitArea` | an invisible area around a control that must keep its size; only where it stands alone, because the area may cover a close neighbor |
 
-Links and buttons inside a sentence keep the height of the line.
+Links and buttons inside a sentence keep the height of the line. A text link that stands alone (a list entry, a table cell, "Open run" at the end of a row) takes `standaloneLinkClass` instead of `linkClass`:
+
+```tsx
+<li>
+  <Link to={runHref} className={standaloneLinkClass}>Open run</Link>
+</li>
+```
 
 ## Choices
 

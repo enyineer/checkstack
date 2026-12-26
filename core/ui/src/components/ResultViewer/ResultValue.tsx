@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { cn } from "../../utils";
-import { Button } from "../Button";
+import { Chip } from "../Chip";
 import { ValueSectionView } from "./SectionViews";
 import type { ResultPick, ResultViewerMode } from "./types";
 import { PickDescribeContext, type DescribePick } from "./PickPopover";
@@ -45,15 +45,9 @@ export function ResultValue({
       <div className={cn("rounded-md border border-border bg-card p-2", className)} data-result-value="">
         <div className="mb-1 flex items-center gap-2">
           {!hideLabel && <span className="text-xs font-medium text-muted-foreground">{label}</span>}
-          <Button
-            size="sm"
-            variant={raw ? "secondary" : "ghost"}
-            className="ml-auto h-6 px-2 text-xs"
-            aria-pressed={raw}
-            onClick={() => setRaw((current) => !current)}
-          >
+          <Chip className="ml-auto" selected={raw} onClick={() => setRaw((current) => !current)}>
             Raw
-          </Button>
+          </Chip>
         </div>
         <ValueSectionView
           section={{ kind: "value", id: "value", label, value }}

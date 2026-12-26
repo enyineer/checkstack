@@ -2,7 +2,7 @@ import React from "react";
 import {
   DataTable,
   IdText,
-  linkClass,
+  standaloneLinkClass,
   type ListColumns,
   StatusBadge,
 } from "@checkstack/ui";
@@ -49,7 +49,7 @@ export function AuditAdvisoriesTable({
             href={advisory.url}
             target="_blank"
             rel="noreferrer"
-            className={linkClass}
+            className={standaloneLinkClass}
           >
             {title}
           </a>

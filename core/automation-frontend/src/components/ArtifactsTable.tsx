@@ -13,7 +13,7 @@ import {
   DialogTitle,
   NoValue,
   StatusBadge,
-  linkClass,
+  standaloneLinkClass,
   timeColumn,
   type ListColumns,
 } from "@checkstack/ui";
@@ -23,7 +23,7 @@ import { ArtifactDataView } from "./ArtifactDataView";
 const KeyCell: React.FC<{ display: ArtifactKeyDisplay }> = ({ display }) => {
   if (display.kind === "link") {
     return (
-      <Link to={display.href} className={linkClass}>
+      <Link to={display.href} className={standaloneLinkClass}>
         {display.label}
       </Link>
     );
@@ -73,7 +73,7 @@ export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
     actions: (row) => ({
       primary: { label: "Show details", icon: Info, onClick: () => setOpenId(row.id) },
       controls: (
-        <Link to={row.runHref} className={`${linkClass} whitespace-nowrap`}>
+        <Link to={row.runHref} className={`${standaloneLinkClass} whitespace-nowrap`}>
           Open run
         </Link>
       ),

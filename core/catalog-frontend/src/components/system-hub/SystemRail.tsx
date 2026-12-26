@@ -26,7 +26,7 @@ import {
   formatRelativeTime,
   statusMetaText,
   formatDateTime,
-  linkClass,
+  standaloneLinkClass,
 } from "@checkstack/ui";
 import { ownerLineState, railContacts } from "./systemRail.logic";
 
@@ -97,7 +97,7 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
               {person.email ? (
                 <a
                   href={`mailto:${person.email}`}
-                  className={cn(linkClass, "truncate")}
+                  className={cn(standaloneLinkClass, "truncate")}
                 >
                   {person.name}
                 </a>
@@ -169,7 +169,7 @@ const DownstreamSection: React.FC<{
                   to={resolveRoute(catalogRoutes.routes.systemDetail, {
                     systemId: item.systemId,
                   })}
-                  className={linkClass}
+                  className={standaloneLinkClass}
                 >
                   {item.name}
                 </Link>
@@ -234,7 +234,7 @@ const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
               title={`${item.title}${item.actor ? ` · ${item.actor}` : ""} · ${formatDateTime(item.at)}`}
               label={
                 item.href ? (
-                  <Link to={item.href} className={linkClass}>
+                  <Link to={item.href} className={standaloneLinkClass}>
                     {item.title}
                   </Link>
                 ) : (
@@ -275,7 +275,7 @@ const ContributedSections: React.FC<{
                 title={item.detail ? `${item.label} · ${item.detail}` : item.label}
                 label={
                   item.href ? (
-                    <Link to={item.href} className={linkClass}>
+                    <Link to={item.href} className={standaloneLinkClass}>
                       {item.label}
                     </Link>
                   ) : (

@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, AlertContent, Disclosure, linkClass } from "@checkstack/ui";
+import { Alert, AlertContent, Disclosure, standaloneLinkClass } from "@checkstack/ui";
 import { PLUGIN_ERRORS_DOC_PATH } from "@checkstack/common";
 import type {
   InstalledPlugin,
@@ -20,7 +20,7 @@ export const ProblemReport: React.FC<{
         ) : undefined}
         {code ? (
           <a
-            className={linkClass}
+            className={standaloneLinkClass}
             href={`${PLUGIN_ERRORS_DOC_PATH}#${code.toLowerCase()}`}
             target="_blank"
             rel="noreferrer"

@@ -20,7 +20,7 @@ import {
   TableRow,
   cn,
   focusRing,
-  linkClass,
+  standaloneLinkClass,
   tableMinWidth,
   useIsMobile,
   usePerformance,
@@ -133,9 +133,9 @@ const RowName: React.FC<{
   return href ? (
     <Link
       to={href}
-      className={cn("rounded-sm font-semibold", shape, linkClass, focusRing)}
+      className={cn("max-w-full rounded-sm font-semibold", standaloneLinkClass, focusRing)}
     >
-      {rowName({ row })}
+      <span className={cn("block", shape)}>{rowName({ row })}</span>
     </Link>
   ) : (
     <span className={cn("font-semibold", shape)}>{rowName({ row })}</span>

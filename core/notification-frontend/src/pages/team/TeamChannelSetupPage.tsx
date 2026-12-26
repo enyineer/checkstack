@@ -87,6 +87,7 @@ export const TeamChannelSetupPage: React.FC = () => {
   }
 
   const backLink = (
+    // sentence-link: ends the explanation
     <Link to={teamPagePath({ teamId })} className={linkClass}>
       Back to the team
     </Link>

@@ -14,7 +14,7 @@ import {
   SettingsPageLayout,
   SettingsSection,
   formatDateTime,
-  linkClass,
+  linkClass, standaloneLinkClass,
   cn,
 } from "@checkstack/ui";
 import {
@@ -130,7 +130,7 @@ function UpdateCheckSection({
               href={view.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn(linkClass, "inline-flex items-center gap-1")}
+              className={cn(standaloneLinkClass, "inline-flex items-center gap-1")}
             >
               Release notes
               <ExternalLink className="h-3 w-3" aria-hidden />

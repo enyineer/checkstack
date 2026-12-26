@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
   cn,
-  linkClass,
+  standaloneLinkClass,
 } from "@checkstack/ui";
 import { useSlotExtensions, useText } from "@checkstack/frontend-api";
 import {
@@ -168,7 +168,7 @@ export const BlocksEditor: React.FC<{
                   hasManageLink={manageLink !== undefined}
                 />
                 {manageLink && (
-                  <Link to={manageLink.href} className={cn(linkClass, "inline-flex text-sm")}>
+                  <Link to={manageLink.href} className={cn(standaloneLinkClass, "inline-flex text-sm")}>
                     {t(manageLink.label)}
                   </Link>
                 )}

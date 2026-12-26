@@ -15,7 +15,7 @@ import {
   Badge,
   DataTable,
   EmptyState,
-  linkClass,
+  standaloneLinkClass,
   QueryBoundary,
   SettingsSection,
   type ListColumns,
@@ -124,7 +124,7 @@ function Review({
           width: "16rem",
           cell: ({ location, sourceUrl }) =>
             sourceUrl && isAllowedLinkSourceUrl({ url: sourceUrl }) ? (
-              <a href={sourceUrl} target="_blank" rel="noreferrer" className={linkClass}>
+              <a href={sourceUrl} target="_blank" rel="noreferrer" className={standaloneLinkClass}>
                 {location}
               </a>
             ) : (

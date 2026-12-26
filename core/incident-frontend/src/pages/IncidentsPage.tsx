@@ -92,6 +92,7 @@ const DOCS_INCIDENTS = docsPath({ slug: APP_DOC_SLUGS.incidents });
 
 /** Inline "Learn more" link to the incidents concept docs. */
 const IncidentLearnMore = () => (
+  // sentence-link: ends the page description
   <a
     href={DOCS_INCIDENTS}
     target="_blank"

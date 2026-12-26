@@ -1,4 +1,4 @@
-import { cn, linkClass } from "@checkstack/ui";
+import { cn, standaloneLinkClass } from "@checkstack/ui";
 import React from "react";
 import { Link } from "react-router";
 import { accessApiRef, useApi } from "@checkstack/frontend-api";
@@ -31,7 +31,7 @@ export const OwnerAssignLink: React.FC<TriageOwnerAssignContext> = ({
     <Link
       to={catalogEditSystemHref({ systemId })}
       aria-label={`Assign an owning team to ${systemName}`}
-      className={cn(linkClass, "rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+      className={cn(standaloneLinkClass, "rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
     >
       Assign
     </Link>

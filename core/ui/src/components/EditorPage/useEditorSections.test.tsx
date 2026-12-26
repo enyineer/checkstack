@@ -7,7 +7,7 @@ const env = import.meta.env as Record<string, string | undefined>;
 
 afterEach(() => {
   cleanup();
-  delete env.DEV;
+  env.DEV = "";
 });
 
 const sectionProps = (id: string) =>
@@ -22,6 +22,8 @@ describe("useEditorSections titles", () => {
   });
 
   it("keeps the page up in production", () => {
+    // Emptied, not deleted: newer Bun versions report DEV as true in tests.
+    env.DEV = "";
     expect(sectionProps("when").title).toBe("when");
   });
 });

@@ -22,7 +22,7 @@ import {
   DetailCard,
   LoadingSpinner,
   QueryErrorState,
-  linkClass,
+  standaloneLinkClass,
   StatusGlyph,
 } from "@checkstack/ui";
 import { ArrowUpRight, ArrowDownLeft, Network } from "lucide-react";
@@ -68,7 +68,7 @@ function DependencyRow({
           to={resolveRoute(catalogRoutes.routes.systemDetail, {
             systemId: row.systemId,
           })}
-          className={cn("truncate text-sm font-medium", linkClass)}
+          className={cn("truncate text-sm font-medium", standaloneLinkClass)}
         >
           {name}
         </Link>

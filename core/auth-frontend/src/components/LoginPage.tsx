@@ -35,7 +35,7 @@ import {
   usePerformance,
   cn,
   Subheading,
-  linkClass,
+  linkClass, standaloneLinkClass,
   useFormErrors,
 } from "@checkstack/ui";
 import { authApiRef, EnabledAuthStrategy } from "../api";
@@ -294,7 +294,7 @@ export const LoginPage = () => {
                   <div className="text-right">
                     <Link
                       to={resolveRoute(authRoutes.routes.forgotPassword)}
-                      className={cn(linkClass, "text-sm")}
+                      className={cn(standaloneLinkClass, "text-sm")}
                     >
                       Forgot password?
                     </Link>

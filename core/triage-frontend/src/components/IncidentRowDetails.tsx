@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import type { TriageGroup, TriageSpanningIssue } from "@checkstack/triage-common";
-import { cn, focusRing, linkClass } from "@checkstack/ui";
+import { cn, focusRing, standaloneLinkClass } from "@checkstack/ui";
 import { affectedText } from "../logic/attention-rows.logic";
 import { issueFoldText } from "../logic/group.logic";
 import { handlingText } from "../logic/home-table.logic";
@@ -52,7 +52,7 @@ export const IncidentRowDetails: React.FC<{
                   {group.systemHref ? (
                     <Link
                       to={group.systemHref}
-                      className={cn("rounded-sm font-medium", linkClass, focusRing)}
+                      className={cn("rounded-sm font-medium", standaloneLinkClass, focusRing)}
                     >
                       {group.systemName}
                     </Link>

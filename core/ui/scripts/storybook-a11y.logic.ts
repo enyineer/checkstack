@@ -158,12 +158,31 @@ export interface MeasuredControl {
   name: string;
   width: number;
   height: number;
+  /** The height of the control's own box, without its label. */
+  boxHeight: number;
   /**
    * A finger 22px beside the center still lands on this control. True for a
    * small control with an invisible hit area around it, false when nothing is
    * there or when a neighbor lies on top.
    */
   reachable: boolean;
+  /**
+   * A bordered or filled button around small text (12px or less). Its box must
+   * stay compact: the kit's `touchTargetSmall` and `touchTargetTiny`.
+   */
+  smallText: boolean;
+}
+
+/** The tallest visible box around small text on a phone. */
+export const SMALL_BOX_MAX_PX = 40;
+
+/** Buttons whose small box was blown up to finger size around one line of small text. */
+export function stretchedBoxes({
+  controls,
+}: {
+  controls: readonly MeasuredControl[];
+}): MeasuredControl[] {
+  return controls.filter((control) => control.smallText && control.boxHeight > SMALL_BOX_MAX_PX);
 }
 
 /**

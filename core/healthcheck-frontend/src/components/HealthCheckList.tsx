@@ -23,8 +23,7 @@ import {
   type DataTableFacetControl,
   type DataTableFilterState,
   type RowActionSet,
-  cn,
-  linkClass,
+  standaloneLinkClass,
   timeColumn,
   withFacetValue,
 } from "@checkstack/ui";
@@ -181,10 +180,10 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
           return systemId ? (
             <Link
               to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId })}
-              className={cn(linkClass, "line-clamp-2")}
+              className={standaloneLinkClass}
               title={text}
             >
-              {text}
+              <span className="line-clamp-2">{text}</span>
             </Link>
           ) : (
             <span className="text-muted-foreground">{text}</span>

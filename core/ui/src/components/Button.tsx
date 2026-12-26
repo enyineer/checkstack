@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
-import { cn, focusRing, linkClass, touchTarget } from "../utils";
+import { cn, focusRing, linkClass, touchTarget, touchTargetSmall } from "../utils";
 
 /**
  * Porcelain buttons. `primary` is the ink-filled button and there should be
@@ -9,7 +9,8 @@ import { cn, focusRing, linkClass, touchTarget } from "../utils";
  * is a bordered `secondary` or a borderless `ghost`. `destructive` is an
  * outlined red button; the filled red `destructiveSolid` belongs only inside a
  * confirmation dialog. 4px radius, 32px default height, cobalt focus ring.
- * Every size but `inline` is at least 44 by 44 px where the pointer is a finger.
+ * Every size but `inline` gives a finger at least 44 by 44 px; the box of `sm`
+ * is 32px of it, the rest is an invisible area around it.
  */
 const buttonClasses = cva(
   [
@@ -33,7 +34,7 @@ const buttonClasses = cva(
         link: linkClass,
       },
       size: {
-        sm: `h-7 px-2.5 text-xs ${touchTarget}`,
+        sm: `h-7 px-2.5 text-xs ${touchTargetSmall}`,
         md: `h-8 px-3 ${touchTarget}`,
         lg: `h-9 px-4 ${touchTarget}`,
         icon: `size-8 ${touchTarget}`,

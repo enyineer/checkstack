@@ -26,22 +26,24 @@ afterEach(cleanup);
 const noop = () => {};
 
 /**
- * Every control grows to 44px where the pointer is a finger. The REAL boxes are
+ * Every control gives 44px where the pointer is a finger. The REAL boxes are
  * measured in a browser by the touch pass of `bun run storybook:test`; this is
  * its fast version, so a lost class fails in the unit suite too.
  */
 const COARSE_44 = "[@media(pointer:coarse)]:min-h-11";
+/** A small boxed control: its box stays compact inside an invisible 44px area. */
+const COMPACT_44 = "[@media(pointer:coarse)]:after:min-h-11";
 
 const CASES: Array<{ name: string; element: ReactElement; expected?: string }> = [
   { name: "Button", element: <Button>Save</Button> },
-  { name: "Button sm", element: <Button size="sm">Save</Button> },
+  { name: "Button sm", element: <Button size="sm">Save</Button>, expected: COMPACT_44 },
   { name: "Button link", element: <Button variant="link">Open</Button> },
   { name: "Button with a caller's height", element: <Button className="h-6 min-h-0">Save</Button> },
   { name: "IconButton xs", element: <IconButton label="Close" icon={<X />} size="xs" /> },
   { name: "DeleteIconButton", element: <DeleteIconButton label="Delete" size="sm" /> },
-  { name: "RowAction", element: <RowAction kind="edit" name="api" /> },
-  { name: "Chip (button)", element: <Chip onClick={noop}>errors</Chip> },
-  { name: "Chip (remove)", element: <Chip onRemove={noop}>Platform</Chip> },
+  { name: "RowAction", element: <RowAction kind="edit" name="api" />, expected: COMPACT_44 },
+  { name: "Chip (button)", element: <Chip onClick={noop}>errors</Chip>, expected: COMPACT_44 },
+  { name: "Chip (remove)", element: <Chip onRemove={noop}>Platform</Chip>, expected: COMPACT_44 },
   { name: "Tabs", element: <Tabs items={[{ id: "a", label: "A" }]} value="a" onValueChange={noop} /> },
   { name: "Disclosure", element: <Disclosure label="More" /> },
   { name: "Disclosure row", element: <Disclosure label="More" variant="row" /> },
@@ -60,6 +62,7 @@ const CASES: Array<{ name: string; element: ReactElement; expected?: string }> =
         onValueChange={noop}
       />
     ),
+    expected: COMPACT_44,
   },
   {
     name: "AccordionTrigger",

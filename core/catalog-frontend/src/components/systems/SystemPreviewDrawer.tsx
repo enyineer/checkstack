@@ -34,7 +34,7 @@ import {
   StatusBadge,
   Subheading,
   StatusGlyph,
-  linkClass,
+  standaloneLinkClass,
   useNow,
 } from "@checkstack/ui";
 import {
@@ -191,7 +191,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
                     {failingKindLabel({ kind: item.kind })}:{" "}
                   </span>
                   {item.href ? (
-                    <Link to={item.href} className={linkClass}>
+                    <Link to={item.href} className={standaloneLinkClass}>
                       {item.name}
                     </Link>
                   ) : (

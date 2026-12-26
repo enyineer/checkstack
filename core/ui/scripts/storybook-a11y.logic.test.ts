@@ -4,6 +4,7 @@ import path from "node:path";
 
 import {
   smallTouchTargets,
+  stretchedBoxes,
   stalePendingEntries,
   touchPendingEntry,
   evaluateStory,
@@ -152,12 +153,18 @@ describe("formAlignmentViolations", () => {
 });
 
 describe("touch pass", () => {
-  const control = { name: "button Close", width: 44, height: 44, reachable: false };
+  const control = { name: "button Close", width: 44, height: 44, boxHeight: 44, reachable: false, smallText: false };
 
   it("fails a control under 44px on either side", () => {
     expect(smallTouchTargets({ controls: [control] })).toEqual([]);
     expect(smallTouchTargets({ controls: [{ ...control, width: 28 }] })).toHaveLength(1);
     expect(smallTouchTargets({ controls: [{ ...control, height: 20, width: 300 }] })).toHaveLength(1);
+  });
+
+  it("reports a box blown up around small text, not a compact or a normal one", () => {
+    const small = { ...control, smallText: true };
+    expect(stretchedBoxes({ controls: [small] })).toEqual([small]);
+    expect(stretchedBoxes({ controls: [control, { ...small, boxHeight: 32 }] })).toEqual([]);
   });
 
   it("accepts a small control with a reachable area around it", () => {

@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
-import { Panel, StatusBadge, linkClass } from "@checkstack/ui";
+import { Panel, StatusBadge, standaloneLinkClass } from "@checkstack/ui";
 import type { DependencyListRow } from "./dependencyMap.logic";
 
 /**
@@ -42,7 +42,7 @@ function SystemLink({
   return (
     <Link
       to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId: id })}
-      className={`break-words ${linkClass} ${className}`}
+      className={`break-words ${standaloneLinkClass} ${className}`}
     >
       {name}
     </Link>

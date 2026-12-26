@@ -172,6 +172,9 @@ export {
   touchHitArea,
   touchTarget,
   touchTargetHeight,
+  touchTargetSmall,
+  touchTargetTiny,
+  standaloneLinkClass,
 } from "./utils";
 export {
   Select,

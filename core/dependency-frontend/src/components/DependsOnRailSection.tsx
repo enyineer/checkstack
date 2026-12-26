@@ -20,7 +20,7 @@ import {
   verdictsFromGroups,
 } from "@checkstack/triage-common";
 import {
-  QueryErrorState, StatusRow, linkClass, statusMetaText } from "@checkstack/ui";
+  QueryErrorState, StatusRow, standaloneLinkClass, statusMetaText } from "@checkstack/ui";
 import { resolveUpstreamStatus } from "./upstreamStatus.logic";
 
 type Props = SlotContext<typeof SystemRailSectionsSlot>;
@@ -114,7 +114,7 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
                 to={resolveRoute(catalogRoutes.routes.systemDetail, {
                   systemId: dep.targetSystemId,
                 })}
-                className={linkClass}
+                className={standaloneLinkClass}
               >
                 {name}
               </Link>

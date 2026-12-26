@@ -1,7 +1,7 @@
 import { extensionScope } from "@checkstack/frontend-api";
 import { pluginMetadata } from "@checkstack/script-packages-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { FactList, IdText, linkClass } from "@checkstack/ui";
+import { FactList, IdText, standaloneLinkClass } from "@checkstack/ui";
 import { scriptPackageVulnerabilityProblem } from "@checkstack/script-packages-common";
 import { AUDIT_SEVERITY_LABELS } from "@checkstack/script-packages-common";
 
@@ -28,7 +28,7 @@ export const scriptPackageVulnerabilityEvidence = defineProblemEvidenceRenderer(
                 href={evidence.url}
                 target="_blank"
                 rel="noreferrer"
-                className={linkClass}
+                className={standaloneLinkClass}
               >
                 {evidence.title || <IdText value={evidence.advisoryId} />}
               </a>

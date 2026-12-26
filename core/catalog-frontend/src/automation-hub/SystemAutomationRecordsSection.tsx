@@ -13,7 +13,7 @@ import {
   Disclosure,
   LoadingSpinner,
   QueryBoundary,
-  linkClass,
+  standaloneLinkClass,
   cn,
 } from "@checkstack/ui";
 import {
@@ -55,13 +55,13 @@ const RecordGroup: React.FC<{
     <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-3">
       <Link
         to={group.editHref}
-        className={cn(linkClass, "text-sm font-semibold")}
+        className={cn(standaloneLinkClass, "text-sm font-semibold")}
       >
         {group.automationName}
       </Link>
       <Link
         to={automationArtifactsHref({ automationId: group.automationId, systemId })}
-        className={cn(linkClass, "ml-auto text-xs")}
+        className={cn(standaloneLinkClass, "ml-auto text-xs")}
       >
         Show all
       </Link>
@@ -92,7 +92,7 @@ const RecordGroup: React.FC<{
               the disclosure's own control); it sits beside the details. */}
           <Link
             to={record.runHref}
-            className={cn(linkClass, "shrink-0 text-xs leading-5")}
+            className={cn(standaloneLinkClass, "shrink-0 text-xs leading-5")}
           >
             Open run
           </Link>

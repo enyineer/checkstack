@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { MarkdownBlock, Skeleton, Subheading, linkClass, cn } from "@checkstack/ui";
+import { MarkdownBlock, Skeleton, Subheading, standaloneLinkClass, cn } from "@checkstack/ui";
 import { useSlotExtensions } from "@checkstack/frontend-api";
 import {
   BUILTIN_WIDGET_IDS,
@@ -107,7 +107,7 @@ const LinksRenderer: React.FC<RendererProps<LinksDto>> = ({ data, label }) => {
             href={l.url}
             target="_blank"
             rel="noopener noreferrer"
-            className={cn(linkClass, "py-1 text-sm font-medium [overflow-wrap:anywhere]")}
+            className={cn(standaloneLinkClass, "py-1 text-sm font-medium [overflow-wrap:anywhere]")}
           >
             {l.label}
           </a>

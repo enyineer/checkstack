@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { Button, DropdownMenuItem, EmptyHint, MenuList, Popover, PopoverTrigger, PopoverContent, cn } from "@checkstack/ui";
+import { Chip, DropdownMenuItem, EmptyHint, MenuList, Popover, PopoverTrigger, PopoverContent } from "@checkstack/ui";
 
 export interface AssignMenuItem {
   id: string;
@@ -40,17 +40,16 @@ export function AssignMenu({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="secondary"
-          size="sm"
+        <Chip
+          variant="dashed"
           disabled={disabled}
           aria-label={triggerLabel}
           title={triggerLabel}
-          className={cn("h-6 border-dashed px-2 py-0.5 font-normal text-muted-foreground", className)}
+          trailingIcon={<ChevronDown />}
+          className={className}
         >
           {trigger}
-          <ChevronDown aria-hidden className="size-3 shrink-0" />
-        </Button>
+        </Chip>
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-64 w-56 overflow-y-auto p-1">
         {items.length === 0 ? (

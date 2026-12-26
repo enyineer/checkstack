@@ -9,7 +9,7 @@ import {
   QueryBoundary,
   useConfirm,
   useCopyToClipboard,
-  linkClass,
+  standaloneLinkClass,
   cn,
 } from "@checkstack/ui";
 import { Globe, Plus, ExternalLink, Copy } from "lucide-react";
@@ -122,7 +122,7 @@ export const StatusPagesListPage: React.FC = () => {
               href={publicHref(page)}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn(linkClass, "[overflow-wrap:anywhere]")}
+              className={cn(standaloneLinkClass, "[overflow-wrap:anywhere]")}
             >
               {fullAddress(page)}
               <ExternalLink aria-hidden className="ml-1 inline size-3.5 align-text-bottom" />

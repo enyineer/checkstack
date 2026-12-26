@@ -22,7 +22,7 @@ import {
   SectionCard,
   formatRelativeTime,
   useDateFormatters,
-  linkClass,
+  standaloneLinkClass,
   useNow,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
@@ -52,7 +52,7 @@ const NamedLink: React.FC<{
   fallback: string;
 }> = ({ canOpen, to, name, fallback }) =>
   canOpen ? (
-    <Link to={to} className={linkClass}>
+    <Link to={to} className={standaloneLinkClass}>
       {name ?? fallback}
     </Link>
   ) : (
@@ -105,7 +105,7 @@ const Facts: React.FC<{
                 to={resolveRoute(catalogRoutes.routes.systemDetail, {
                   systemId: page.systemId,
                 })}
-                className={linkClass}
+                className={standaloneLinkClass}
               >
                 {page.systemName ?? "Unknown system"}
               </Link>
@@ -145,7 +145,7 @@ const Facts: React.FC<{
                   to={resolveRoute(oncallRoutes.routes.policyEdit, {
                     policyId: page.policyId,
                   })}
-                  className={linkClass}
+                  className={standaloneLinkClass}
                 >
                   {page.policyName ?? "Unknown policy"}
                 </Link>
@@ -268,7 +268,7 @@ const PageDetailPageContent: React.FC = () => {
                             href={link.url}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className={linkClass}
+                            className={standaloneLinkClass}
                           >
                             Open in {link.providerLabel}
                           </a>

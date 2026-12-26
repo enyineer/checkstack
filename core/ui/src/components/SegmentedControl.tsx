@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn, controlHeight, controlHeightSm, focusRing, touchTarget } from "../utils";
+import { cn, controlHeight, focusRing, touchTarget, touchTargetSmall } from "../utils";
 import { nextOptionIndex } from "./OptionCard";
 import {
   Select,
@@ -149,8 +149,14 @@ function segmentClasses({
     focusRing,
     // Never narrower than its words: that is how the control notices that it does not fit.
     "shrink-0 whitespace-nowrap font-medium transition-colors focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
-    touchTarget,
-    size === "sm" ? cn(controlHeightSm, "px-2.5 text-xs") : cn(controlHeight, "px-3 text-sm"),
+    size === "sm"
+      ? cn(
+          "h-7 px-2.5 text-xs",
+          touchTargetSmall,
+          // Inside the group, the group carries the free space and the border.
+          !wrap && "[@media(pointer:coarse)]:my-0 [@media(pointer:coarse)]:min-h-[30px] [@media(pointer:coarse)]:first:rounded-l-[3px] [@media(pointer:coarse)]:last:rounded-r-[3px]",
+        )
+      : cn(controlHeight, touchTarget, "px-3 text-sm"),
     wrap
       ? "rounded border border-border-strong bg-card"
       : !first && "border-l border-border-strong",
@@ -171,6 +177,9 @@ const GROUP_CLASSES = cn(
   ROOM_CLASSES,
   "inline-flex overflow-hidden rounded border border-border-strong bg-card",
 );
+
+/** For a finger the tap area of a small group reaches above and below its 32px box. */
+const SMALL_GROUP_TOUCH = "[@media(pointer:coarse)]:my-1.5 [@media(pointer:coarse)]:overflow-visible";
 
 /**
  * A small set of mutually exclusive choices shown side by side (Porcelain:
@@ -319,7 +328,7 @@ export function SegmentedControl<TValue extends string>(
         segments[next]?.click();
       }}
       className={cn(
-        wrap ? "flex flex-wrap gap-1" : GROUP_CLASSES,
+        wrap ? "flex flex-wrap gap-1" : cn(GROUP_CLASSES, size === "sm" && SMALL_GROUP_TOUCH),
         className,
       )}
     >

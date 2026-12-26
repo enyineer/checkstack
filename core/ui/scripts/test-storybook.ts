@@ -13,7 +13,8 @@
  * the picked theme, and the state it is named after (story-state.logic.ts).
  *
  * Then every story opens once more on an emulated phone, where every control
- * must give a finger 44 by 44 px (`touch-target`) and nothing may be wider than
+ * must give a finger 44 by 44 px (`touch-target`), no small
+ * box may be blown up to that size (`stretched-box`), and nothing may be wider than
  * a 320px window (`story-too-wide`).
  *
  * Usage (from core/ui; build first with `bun run storybook:build`, Chromium from
@@ -45,6 +46,7 @@ import {
   selectStories,
   storybookIndexSchema,
   smallTouchTargets,
+  stretchedBoxes,
   stalePendingEntries,
   storyKey,
   TOUCH_TARGET_RULE_ID,
@@ -370,6 +372,19 @@ function measureControls(): MeasuredControl[] {
     "[role=menuitemradio]",
   ].join(",");
   const reach = 21;
+  // One line of small text in a border or fill of its own; not a row, a field or an icon.
+  const isSmallBox = ({ element, style }: { element: HTMLElement; style: CSSStyleDeclaration }) => {
+    if (!element.matches("button,a[href]") || element.matches("[role=combobox],[role=menuitem],[role=option]")) {
+      return false;
+    }
+    if (!element.textContent?.trim() || Number.parseFloat(style.fontSize) > 12) return false;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    if (range.getBoundingClientRect().height > 24) return false;
+    const invisible = (color: string) => color === "transparent" || /[,/] ?0\)$/.test(color);
+    const bordered = [style.borderTopWidth, style.borderLeftWidth].every((w) => w !== "0px") && !invisible(style.borderTopColor);
+    return bordered || !invisible(style.backgroundColor);
+  };
   const controls: MeasuredControl[] = [];
   for (const element of document.querySelectorAll<HTMLElement>(selector)) {
     if (element.closest("[inert],[aria-hidden=true],.monaco-editor,.sb-wrapper")) continue;
@@ -395,6 +410,9 @@ function measureControls(): MeasuredControl[] {
     const y = box.top + box.height / 2;
     const hits = (dx: number, dy: number) => {
       const target = document.elementFromPoint(x + dx, y + dy);
+      // Its own open menu or popover may lie over a control.
+      const popup = "[data-radix-popper-content-wrapper]";
+      if (target?.closest(popup) && !element.closest(popup)) return true;
       return (
         target !== null &&
         (element.contains(target) || labels.some((label) => label.contains(target)))
@@ -410,6 +428,8 @@ function measureControls(): MeasuredControl[] {
         .slice(0, 40)}`.trim(),
       width,
       height,
+      boxHeight: box.height,
+      smallText: isSmallBox({ element, style }),
       reachable:
         (width >= 44 || (hits(-reach, 0) && hits(reach, 0))) &&
         (height >= 44 || (hits(0, -reach) && hits(0, reach))),
@@ -427,7 +447,12 @@ async function checkTouch({
   context: BrowserContext;
   baseUrl: string;
   storyId: string;
-}): Promise<{ small: MeasuredControl[]; tooWide: number; error?: string }> {
+}): Promise<{
+  small: MeasuredControl[];
+  stretched: MeasuredControl[];
+  tooWide: number;
+  error?: string;
+}> {
   const page = await context.newPage();
   try {
     await page.goto(
@@ -435,20 +460,22 @@ async function checkTouch({
       { waitUntil: "load" },
     );
     const render = await waitForRender({ page });
-    if (!render.ok) return { small: [], tooWide: 0, error: render.error ?? "unknown render error" };
+    if (!render.ok) return { small: [], stretched: [], tooWide: 0, error: render.error ?? "unknown render error" };
     await page.waitForLoadState("networkidle");
     await waitForAnimations({ page });
-    const small = smallTouchTargets({ controls: await page.evaluate(measureControls) });
+    const controls = await page.evaluate(measureControls);
+    const small = smallTouchTargets({ controls });
+    const stretched = stretchedBoxes({ controls });
     await page.setViewportSize({ width: NARROW_WIDTH, height: TOUCH_VIEWPORT.height });
     await page.waitForTimeout(100);
     const { scrollWidth, onPurpose } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       onPurpose: document.querySelector("[data-wider-than-phone]") !== null,
     }));
-    if (onPurpose) return { small, tooWide: 0 };
-    return { small, tooWide: overflowPx({ scrollWidth, windowWidth: NARROW_WIDTH }) };
+    if (onPurpose) return { small, stretched, tooWide: 0 };
+    return { small, stretched, tooWide: overflowPx({ scrollWidth, windowWidth: NARROW_WIDTH }) };
   } catch (error) {
-    return { small: [], tooWide: 0, error: String(error) };
+    return { small: [], stretched: [], tooWide: 0, error: String(error) };
   } finally {
     await page.close();
   }
@@ -477,7 +504,7 @@ async function touchPass({
       if (storyId === undefined) break;
       let result = await checkTouch({ context, baseUrl, storyId });
       // One retry, like the axe pass: a page can fail or shift under load.
-      if (result.error || result.small.length > 0 || result.tooWide > 0) {
+      if (result.error || result.small.length > 0 || result.stretched.length > 0 || result.tooWide > 0) {
         result = await checkTouch({ context, baseUrl, storyId });
       }
       if (result.error) problems.push(`✗ ${storyId}: ${result.error}`);
@@ -486,6 +513,10 @@ async function touchPass({
         if (touchPendingEntry({ storyId, pending: NARROW_PENDING }) === undefined) {
           problems.push(`✗ ${storyId}: story-too-wide: ${result.tooWide}px wider than a ${NARROW_WIDTH}px window`);
         }
+      }
+      if (result.stretched.length > 0) {
+        const names = result.stretched.map((control) => `${control.name} (${Math.round(control.boxHeight)}px)`);
+        problems.push(`✗ ${storyId}: stretched-box: ${[...new Set(names)].join(", ")}`);
       }
       if (result.small.length === 0) continue;
       tooSmall.push(storyId);

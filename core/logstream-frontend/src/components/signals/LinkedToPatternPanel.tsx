@@ -22,7 +22,7 @@ import {
   StatusBadge,
   Subheading,
   formatNumber,
-  linkClass,
+  standaloneLinkClass,
   cn,
 } from "@checkstack/ui";
 import {
@@ -49,7 +49,7 @@ function PanelSection({
   );
 }
 
-const smallLinkClass = cn(linkClass, "text-sm");
+const smallLinkClass = cn(standaloneLinkClass, "text-sm");
 
 /**
  * How many log lines share the sample trace (a link label, never an empty

@@ -28,6 +28,7 @@ export interface SatelliteCredentials {
 }
 
 const DocLink: React.FC<{ slug: AppDocSlug; children: React.ReactNode }> = ({ slug, children }) => (
+  // sentence-link: follows an explanation
   <a href={docsPath({ slug })} target="_blank" rel="noreferrer" className={linkClass}>
     {children}
   </a>

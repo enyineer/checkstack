@@ -11,7 +11,7 @@ import {
   DataTable,
   EmptyState,
   type ListColumns,
-  linkClass,
+  standaloneLinkClass,
   cn,
   NoValue,
   NO_VALUE,
@@ -119,7 +119,7 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
           ) : (
             <Link
               to={`${resolveRoute(anomalyRoutes.routes.index)}?view=open`}
-              className={cn(linkClass, "text-sm")}
+              className={cn(standaloneLinkClass, "text-sm")}
             >
               {rule.activeAnomalyCount} open
             </Link>

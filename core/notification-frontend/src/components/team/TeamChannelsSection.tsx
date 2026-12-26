@@ -12,7 +12,7 @@ import {
   LoadingSpinner,
   QueryErrorState,
   StatusBadge,
-  linkClass,
+  standaloneLinkClass,
   cn,
   SettingsSection,
 } from "@checkstack/ui";
@@ -256,7 +256,7 @@ function TeamFollowsCard({ teamId, readOnly }: { teamId: string; readOnly: boole
                 )}
                 <div className="min-w-0 flex-1">
                   {follow.href ? (
-                    <Link to={follow.href} className={cn(linkClass, "truncate text-sm")}>
+                    <Link to={follow.href} className={cn(standaloneLinkClass, "truncate text-sm")}>
                       {follow.label}
                     </Link>
                   ) : (

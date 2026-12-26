@@ -64,7 +64,7 @@ export const ArrayItemRow: React.FC<{
       ) : (
         <div className="relative rounded-lg border border-border bg-card p-4">
           {/* Inside the card, on the label's line - never hanging off a corner. */}
-          <div className="absolute right-2 top-2">{removeButton}</div>
+          <div className="absolute right-2 top-2 [@media(pointer:coarse)]:top-0">{removeButton}</div>
           {children}
         </div>
       )}

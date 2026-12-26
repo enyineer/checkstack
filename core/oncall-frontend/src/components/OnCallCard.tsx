@@ -16,7 +16,7 @@ import {
   type QueryBoundaryProps,
   formatWeekdayDateTime,
   SectionCard,
-  linkClass,
+  linkClass, standaloneLinkClass,
   cn,
   NoValue,
 } from "@checkstack/ui";
@@ -50,7 +50,7 @@ const OnCallBody: React.FC<{
     return (
       <div className="space-y-1 text-sm" data-testid="oncall-card">
         <p className="text-muted-foreground">{summary.headline}.</p>
-        <Link to={setupHref} className={linkClass}>
+        <Link to={setupHref} className={standaloneLinkClass}>
           Set up on-call
         </Link>
       </div>
@@ -153,7 +153,7 @@ const ActivePagesLine: React.FC<{ systemId: string }> = ({ systemId }) => {
           ? resolveRoute(oncallRoutes.routes.pageDetail, { pageId: only.id })
           : resolveRoute(oncallRoutes.routes.pages)
       }
-      className={cn(linkClass, "flex items-center gap-1.5 text-sm")}
+      className={cn(standaloneLinkClass, "flex items-center gap-1.5 text-sm")}
       data-testid="active-pages-line"
     >
       <BellRing className="h-3.5 w-3.5" aria-hidden />

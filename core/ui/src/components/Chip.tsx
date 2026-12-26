@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Plus, X } from "lucide-react";
-import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
+import { cn, focusRing, touchHitArea, touchHitHeight, touchTargetTiny } from "../utils";
 import type { Tone } from "./tone";
 import { statusKindStyles } from "./status/status-styles";
 
@@ -131,7 +131,7 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
           surface,
           "h-6 px-2 hover:bg-hover disabled:pointer-events-none disabled:opacity-50",
           focusRing,
-          touchTarget,
+          touchTargetTiny,
           className,
         )}
       >
@@ -144,7 +144,7 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
     <span className={cn(
         surface,
         "h-6 pl-2",
-        onRemove ? cn("pr-0.5", touchTargetHeight) : "pr-2",
+        onRemove ? "pr-0.5 [@media(pointer:coarse)]:my-2.5" : "pr-2",
         className,
       )} title={title}>
       {onClick ? (
@@ -153,7 +153,7 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
           onClick={onClick}
           disabled={disabled}
           aria-pressed={selected}
-          className={cn("inline-flex min-w-0 items-center gap-1 rounded-sm", focusRing, touchTarget)}
+          className={cn("inline-flex min-w-0 items-center gap-1 rounded-sm", focusRing, touchHitHeight)}
         >
           {body}
         </button>
@@ -170,7 +170,8 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
           className={cn(
             "flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50",
             focusRing,
-            touchTarget,
+            touchHitArea,
+            "[@media(pointer:coarse)]:w-11",
           )}
         >
           <X aria-hidden className="size-3" />

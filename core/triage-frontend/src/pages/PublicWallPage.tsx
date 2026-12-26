@@ -7,7 +7,7 @@ import {
   WallLinkViewSlot,
   type WallLinkViewProps,
 } from "@checkstack/triage-common";
-import { Skeleton, ThemeProvider, useNow, linkClass } from "@checkstack/ui";
+import { Skeleton, ThemeProvider, useNow, standaloneLinkClass } from "@checkstack/ui";
 import {
   WALL_DEFAULT_REFRESH_SECONDS,
   wallPausedAt,
@@ -74,12 +74,12 @@ const PublicWallBody: React.FC = () => {
       >
         {/* Plain anchors: this page also renders outside the signed-in shell. */}
         <p className="flex flex-wrap justify-center gap-4 text-base">
-          <a href="/?kiosk" className={linkClass}>
+          <a href="/?kiosk" className={standaloneLinkClass}>
             Open the wall for my systems
           </a>
           <a
             href={resolveRoute(triageRoutes.routes.wallLinks)}
-            className={linkClass}
+            className={standaloneLinkClass}
           >
             Manage wall links
           </a>
