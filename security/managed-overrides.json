@@ -18,7 +18,7 @@
       "removeWhen": "No dependency resolves minimatch below 11.0.8 without this override."
     },
     "postcss-selector-parser": {
-      "safeFloor": "7.1.4",
+      "safeFloor": "7.1.8",
       "severity": "MEDIUM",
       "advisory": "Trivy fs scan 2026-06: postcss-selector-parser 6.1.2 (MEDIUM)",
       "reason": "Transitive build-tooling dependency (postcss) pulled 6.1.2; 7.1.4 is the fixed release. Build-time only (not in the production runtime image).",
@@ -80,6 +80,14 @@
       "reason": "archiver-utils (^10) and vite-plugin-react-docgen-typescript (^13) pull vulnerable glob lines; the glob()/globSync API they use is unchanged in 14.x.",
       "addedAt": "2026-12-03",
       "removeWhen": "No dependency resolves glob below 14.0.6 without this override."
+    },
+    "es-toolkit": {
+      "safeFloor": "1.53.1",
+      "severity": "HIGH",
+      "advisory": "CVE-2026-144776",
+      "reason": "Auto-remediated by Security Maintenance: es-toolkit 1.52.0 had fixable advisories; pinned to the fixed 1.x line.",
+      "addedAt": "2026-12-26",
+      "removeWhen": "No dependency resolves below 1.53.1 without this override."
     }
   },
   "intentional": {
