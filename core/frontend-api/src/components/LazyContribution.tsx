@@ -52,7 +52,7 @@ function DefaultContributionFallback() {
       <button
         type="button"
         onClick={() => globalThis.location.reload()}
-        className="font-medium underline underline-offset-2 hover:no-underline"
+        className="font-medium underline underline-offset-2 hover:no-underline [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
       >
         Reload
       </button>

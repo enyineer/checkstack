@@ -48,6 +48,7 @@ import {
   usePerformance,
   useDisclosure,
   Button,
+  touchTargetHeight,
 } from "@checkstack/ui";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { IaNodeIcon } from "../shell/IaNodeIcon";
@@ -161,6 +162,7 @@ function persistExpanded(next: GroupCollapseOverrides): void {
 const rowClass = (active: boolean): string =>
   cn(
     "flex min-h-[34px] items-center gap-2.5 rounded px-2 text-sm",
+    touchTargetHeight,
     focusRing,
     active
       ? "bg-inset font-bold text-link"
@@ -170,6 +172,7 @@ const rowClass = (active: boolean): string =>
 const childClass = (active: boolean): string =>
   cn(
     "flex min-h-[30px] items-center rounded py-1 pl-9 pr-2 text-sm",
+    touchTargetHeight,
     focusRing,
     active
       ? "bg-selection font-bold text-foreground"
@@ -490,6 +493,7 @@ function RailNavList(): React.ReactElement {
                 aria-current={child.id === activeChildId ? "page" : undefined}
                 className={cn(
                   "flex min-h-[30px] items-center rounded px-2 text-sm",
+                  touchTargetHeight,
                   focusRing,
                   child.id === activeChildId
                     ? "bg-selection font-bold"

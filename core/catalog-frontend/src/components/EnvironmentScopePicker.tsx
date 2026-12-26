@@ -87,6 +87,7 @@ export function EnvironmentScopePicker() {
       <PopoverTrigger asChild>
         <Button
           variant="secondary"
+          size="sm"
           aria-label={`Environment: ${label}`}
           className="max-w-[12rem] shrink-0 px-2"
         >

@@ -9,6 +9,8 @@ import {
   QueryErrorState,
   SectionCard,
   SectionCardAction,
+  cn,
+  touchTargetHeight,
 } from "@checkstack/ui";
 import { getIncidentSeverityBadge, getIncidentStatusBadge } from "../utils/badges";
 
@@ -58,7 +60,7 @@ export const SystemOpenIncidentsCard: React.FC<Props> = ({
           <li key={incident.id}>
             <Link
               to={resolveRoute(incidentRoutes.routes.detail, { incidentId: incident.id })}
-              className="flex items-center gap-2 px-4 py-2 no-underline hover:bg-hover"
+              className={cn("flex items-center gap-2 px-4 py-2 no-underline hover:bg-hover", touchTargetHeight)}
             >
               <span className="min-w-0 flex-1 line-clamp-2 text-sm text-foreground [overflow-wrap:anywhere]">
                 {incident.title}

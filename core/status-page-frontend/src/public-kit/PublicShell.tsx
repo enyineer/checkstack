@@ -8,6 +8,7 @@ import {
   focusRing,
   linkClass,
   useTheme,
+  touchTargetHeight,
 } from "@checkstack/ui";
 import { isRefusal, useRuntimeConfig, type ReadState } from "@checkstack/frontend-api";
 import { signInPathReturningTo } from "@checkstack/auth-common";
@@ -114,6 +115,7 @@ const HomeLink: React.FC<{ identity: PublicPageIdentity; href: string }> = ({
       href={href}
       className={cn(
         focusRing,
+        touchTargetHeight,
         "inline-flex max-w-full items-center gap-3 rounded-sm text-foreground hover:underline",
       )}
     >

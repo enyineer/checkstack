@@ -7,6 +7,8 @@ import {
   Chip,
   usePerformance,
   StatusGlyph,
+  cn,
+  touchTargetTiny,
 } from "@checkstack/ui";
 import {
   subjectStatusToKind,
@@ -107,7 +109,7 @@ function SubjectChip({
   const baseClass = [
     "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md",
     "border border-border bg-card text-foreground",
-    "text-xs font-medium max-w-[14rem] truncate",
+    "text-xs font-medium max-w-[14rem] whitespace-nowrap",
     isLowPower ? "" : "transition-colors hover:bg-hover",
     fullWidth ? "w-full" : "",
   ]
@@ -132,7 +134,7 @@ function SubjectChip({
 
   if (subject.url) {
     return (
-      <Link to={subject.url} className={baseClass} onClick={onClick}>
+      <Link to={subject.url} className={cn(baseClass, touchTargetTiny)} onClick={onClick}>
         {content}
       </Link>
     );

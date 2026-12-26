@@ -46,6 +46,8 @@ import {
   SectionCard,
   useNow,
   formatRelativeTime,
+  cn,
+  touchTargetTiny,
 } from "@checkstack/ui";
 import {
   incidentDuration,
@@ -310,7 +312,7 @@ const IncidentDetailPageContent: React.FC = () => {
                 renderLink={(reference) => (
                   <Link
                     to={reference.url}
-                    className="inline-flex items-center rounded-sm border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
+                    className={cn("inline-flex items-center rounded-sm border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40", touchTargetTiny)}
                   >
                     {reference.label}
                   </Link>

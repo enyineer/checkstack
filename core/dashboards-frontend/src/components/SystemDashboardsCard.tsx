@@ -84,7 +84,7 @@ export const SystemDashboardsCard: React.FC<Props> = ({ system }) => {
             <Link
               key={d.id}
               to={resolveRoute(dashboardsRoutes.routes.view, { dashboardId: d.id })}
-              className="flex items-center justify-between gap-3 px-[var(--d-pad)] py-2.5 no-underline hover:bg-hover"
+              className="flex items-center justify-between gap-3 px-[var(--d-pad)] py-2.5 no-underline hover:bg-hover [@media(pointer:coarse)]:min-h-11"
             >
               <span className="min-w-0 truncate text-sm font-medium text-foreground">{d.title}</span>
               <span className="shrink-0 text-xs text-muted-foreground">

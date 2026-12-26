@@ -21,6 +21,13 @@
 "@checkstack/status-page-frontend": patch
 "@checkstack/triage-frontend": patch
 "@checkstack/secrets-frontend": patch
+"@checkstack/frontend": patch
+"@checkstack/frontend-api": patch
+"@checkstack/maintenance-frontend": patch
+"@checkstack/metricstream-frontend": patch
+"@checkstack/navigation-frontend": patch
+"@checkstack/settings-frontend": patch
+"@checkstack/dashboards-frontend": patch
 "@checkstack/ui": patch
 "@checkstack/updates-frontend": patch
 "@checkstack/usage-reporting-frontend": patch

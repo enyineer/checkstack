@@ -49,7 +49,7 @@ const AXIS_TICKS = [
  * strip drops under the name and uptime instead of being squeezed to nothing.
  */
 const ROW_GRID =
-  "grid grid-cols-[16px_minmax(0,1fr)_3.5rem] items-end gap-x-2.5 @xl:grid-cols-[16px_minmax(0,14rem)_minmax(0,1fr)_3.5rem]";
+  "grid grid-cols-[16px_minmax(0,1fr)_3.5rem] items-end gap-x-2.5 [@media(pointer:coarse)]:items-center @xl:grid-cols-[16px_minmax(0,14rem)_minmax(0,1fr)_3.5rem]";
 const STRIP_CELL = "col-span-3 row-start-2 min-w-0 @xl:col-span-1 @xl:col-start-3 @xl:row-start-1";
 const UPTIME_CELL = "col-start-3 row-start-1 @xl:col-start-4";
 
@@ -181,7 +181,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
           const strip = strips.get(row.id);
           return (
             <li key={row.id} className={`${ROW_GRID} py-1`}>
-              <span className="mb-1 flex" aria-hidden="true">
+              <span className="mb-1 flex [@media(pointer:coarse)]:mb-0" aria-hidden="true">
                 <StatusGlyph status={row.status} />
               </span>
               <Link

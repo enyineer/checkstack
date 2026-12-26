@@ -10,7 +10,7 @@ import {
 } from "@checkstack/catalog-common";
 import { FollowButton } from "@checkstack/notification-frontend";
 import type { StatusKind } from "@checkstack/common";
-import { StatusBadge, cn } from "@checkstack/ui";
+import { StatusBadge, cn, touchTargetHeight } from "@checkstack/ui";
 import { ChevronRight } from "lucide-react";
 import type { Density } from "./browseState.logic";
 
@@ -63,6 +63,7 @@ export const CatalogSystemRow: React.FC<CatalogSystemRowProps> = ({
         })}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-3 px-3",
+          touchTargetHeight,
           isCompact ? "py-1.5" : "py-2.5",
         )}
         title={isCompact && description ? description : undefined}

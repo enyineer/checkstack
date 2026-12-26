@@ -7,7 +7,7 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
-import { DateTimeText, LoadingSpinner, QueryBoundary, cn, linkClass, standaloneLinkClass } from "@checkstack/ui";
+import { DateTimeText, LoadingSpinner, QueryBoundary, cn, linkClass, standaloneLinkClass, touchTargetHeight } from "@checkstack/ui";
 import { RunStatusPill, runElapsed } from "@checkstack/automation-frontend";
 import {
   summarizeSystemRuns,
@@ -75,7 +75,7 @@ export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {
                     automationId: group.id,
                     runId: run.id,
                   })}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm hover:bg-hover"
+                  className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm hover:bg-hover", touchTargetHeight)}
                 >
                   <RunStatusPill run={run} />
                   <span className="text-muted-foreground numeric">

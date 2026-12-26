@@ -36,6 +36,8 @@ import {
   StatusGlyph,
   standaloneLinkClass,
   useNow,
+  cn,
+  touchTargetSmall,
 } from "@checkstack/ui";
 import {
   bannerFactLine,
@@ -218,7 +220,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
             <Link
               key={item.id}
               to={tabHref(item.id)}
-              className="inline-flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-sm text-foreground hover:bg-hover"
+              className={cn("inline-flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-sm text-foreground hover:bg-hover", touchTargetSmall)}
             >
               {item.label}
               {item.count && (

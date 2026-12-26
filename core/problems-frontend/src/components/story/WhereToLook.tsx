@@ -39,7 +39,7 @@ export const WhereToLook: React.FC<{
       {hasAny && (
         <ul className="space-y-1.5 text-sm">
           {links.map(({ link, name, href }) => (
-            <li key={`${link.namespace}:${link.kindId}:${link.resourceId}`} className="flex flex-wrap gap-x-2">
+            <li key={`${link.namespace}:${link.kindId}:${link.resourceId}`} className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-muted-foreground">{t(link.label)}</span>
               <Link className={cn(standaloneLinkClass, "[overflow-wrap:anywhere]")} to={href}>
                 {name}

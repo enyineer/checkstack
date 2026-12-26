@@ -12,6 +12,7 @@ import {
   formatMetricUnitValue,
   usePerformance,
   type TimeSeries,
+  touchTargetHeight,
 } from "@checkstack/ui";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { countLabel } from "@checkstack/common";
@@ -275,7 +276,8 @@ export function MetricsSignalsTab({
                     })}
                     replace
                     className={cn(
-                      "block border-b border-border px-3 py-2 text-sm hover:bg-hover",
+                      "block content-center border-b border-border px-3 py-2 text-sm hover:bg-hover",
+                  touchTargetHeight,
                       group.name === filters.metric && "bg-surface-inset",
                       focusRing,
                     )}

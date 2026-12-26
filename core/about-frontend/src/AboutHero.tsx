@@ -1,5 +1,5 @@
 import { Mail, ExternalLink } from "lucide-react";
-import { AppMark, GithubIcon as Github } from "@checkstack/ui";
+import { AppMark, GithubIcon as Github, cn, touchTargetHeight } from "@checkstack/ui";
 
 /**
  * The page's masthead: a flat Porcelain panel (border, opaque surface, no
@@ -33,7 +33,7 @@ export function AboutHero() {
             href="https://github.com/enyineer/checkstack"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-8 items-center gap-2 rounded-md border border-border-strong bg-card px-3 text-sm font-medium text-foreground hover:bg-hover"
+            className={cn("inline-flex h-8 items-center gap-2 rounded-md border border-border-strong bg-card px-3 text-sm font-medium text-foreground hover:bg-hover", touchTargetHeight)}
           >
             <Github className="size-4" />
             GitHub repository
@@ -41,7 +41,7 @@ export function AboutHero() {
           </a>
           <a
             href="mailto:hi@enking.dev"
-            className="inline-flex h-8 items-center gap-2 rounded-md border border-border-strong bg-card px-3 text-sm font-medium text-foreground hover:bg-hover"
+            className={cn("inline-flex h-8 items-center gap-2 rounded-md border border-border-strong bg-card px-3 text-sm font-medium text-foreground hover:bg-hover", touchTargetHeight)}
           >
             <Mail className="size-4" />
             hi@enking.dev

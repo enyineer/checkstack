@@ -29,7 +29,6 @@ export function StarToggle() {
   return (
     <Button
       variant="secondary"
-      size="sm"
       aria-pressed={starred}
       disabled={pending}
       onClick={() =>

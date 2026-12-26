@@ -4,7 +4,7 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import type { System } from "@checkstack/catalog-common";
 import { sloDowntimeLeftPercent, sloRoutes } from "@checkstack/slo-common";
 import { resolveRoute } from "@checkstack/common";
-import { KpiValue, NO_VALUE, Panel, QueryBoundary, SloScale, StatusGlyph } from "@checkstack/ui";
+import { KpiValue, NO_VALUE, Panel, QueryBoundary, SloScale, StatusGlyph, cn, touchTargetHeight } from "@checkstack/ui";
 import { SloApi } from "../api";
 import { buildSloCards, type SloCardModel } from "./sloCards.logic";
 
@@ -28,7 +28,7 @@ const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
   >
     <Link
       to={resolveRoute(sloRoutes.routes.detail, { sloId: card.id })}
-      className="flex min-w-0 items-baseline gap-2 text-sm text-muted-foreground no-underline hover:text-foreground"
+      className={cn("flex min-w-0 items-baseline gap-2 text-sm text-muted-foreground no-underline hover:text-foreground [@media(pointer:coarse)]:items-center", touchTargetHeight)}
     >
       <StatusGlyph status={card.status} />
       <span className="min-w-0 break-words">

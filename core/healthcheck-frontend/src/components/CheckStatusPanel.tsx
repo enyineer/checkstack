@@ -5,7 +5,7 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
-import { Button, Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading, linkClass, standaloneLinkClass, cn, useDisclosure } from "@checkstack/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading, linkClass, standaloneLinkClass, cn, useDisclosure, touchTargetHeight } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
 import { EnvironmentPill } from "./EnvironmentPill";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
@@ -166,7 +166,7 @@ export function CheckStatusPanel({
                       configId: configurationId,
                       runId: run.id,
                     })}
-                    className="block px-3 py-2 text-sm hover:bg-surface-inset"
+                    className={cn("block content-center px-3 py-2 text-sm hover:bg-surface-inset", touchTargetHeight)}
                   >
                     <RunRow
                       run={run}

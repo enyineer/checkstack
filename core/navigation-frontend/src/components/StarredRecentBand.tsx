@@ -33,6 +33,7 @@ import {
   RowButton,
   usePerformance,
   useToast,
+  touchTargetHeight,
 } from "@checkstack/ui";
 import { userFacingErrorText } from "@checkstack/common";
 import { useRecent, useRoutes, useStarred } from "../hooks";
@@ -100,6 +101,7 @@ function ItemLink({
       className={({ isActive }) =>
         cn(
           "flex min-h-[30px] items-center gap-2 rounded px-2 text-sm",
+          touchTargetHeight,
           compact ? "" : "pl-9",
           focusRing,
           isActive

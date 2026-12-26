@@ -20,6 +20,8 @@ import {
   Panel,
   Subheading,
   standaloneLinkClass,
+  cn,
+  touchTargetTiny,
 } from "@checkstack/ui";
 import { isObjectMissing, readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import { ProblemsApi } from "@checkstack/problems-common";
@@ -137,7 +139,7 @@ function ProblemView({ problem }: { problem: ProblemDetail }) {
             <li key={`${link.namespace}:${link.resourceId}`}>
               <Link
                 to={href}
-                className="inline-flex max-w-full items-center rounded border border-border bg-card px-2 py-0.5 text-xs text-foreground [overflow-wrap:anywhere] hover:bg-hover"
+                className={cn("inline-flex max-w-full items-center rounded border border-border bg-card px-2 py-0.5 text-xs text-foreground [overflow-wrap:anywhere] hover:bg-hover", touchTargetTiny)}
               >
                 {name}
               </Link>

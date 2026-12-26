@@ -9,6 +9,7 @@ import {
   DynamicIcon,
   cn,
   focusRing,
+  touchTargetHeight,
 } from "@checkstack/ui";
 import { groupSettingsPages } from "../settings-route.logic";
 
@@ -82,6 +83,7 @@ export function SettingsNav({
                       aria-current={current ? "page" : undefined}
                       className={cn(
                         "flex h-[30px] items-center gap-2 rounded px-2 text-sm",
+        touchTargetHeight,
                         current
                           ? "bg-inset font-bold text-link"
                           : "text-foreground hover:bg-hover",

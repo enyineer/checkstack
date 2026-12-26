@@ -40,7 +40,7 @@ const BucketMark: React.FC<{ status: StatusOrNeutral }> = ({ status }) =>
   );
 
 const ITEM_CLASSES =
-  "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm text-muted-foreground [@media(pointer:coarse)]:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const HEADLINE_TEXT: Readonly<Record<VerdictTone, string>> = {
   red: "text-foreground",
