@@ -31,7 +31,7 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import { healthEntityTriggers } from "./automations";
+import { healthEntityTriggers, systemDegradedTrigger } from "./automations";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 import {
   createEnvironmentDeletedListener,
@@ -398,6 +398,22 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
           ).map((row) => [row.system_id, row.environment_ids]),
         );
 
+      const leftProd = { id: `${SYSTEM}::prod`, from: "unhealthy", to: "unknown" };
+      /**
+       * Whether a `for:` wait of the degraded trigger still holds: one is armed
+       * for the system and one for the environment, each read by its own id.
+       */
+      const waitHolds = async () => {
+        const ids = [SYSTEM, `${SYSTEM}::prod`];
+        const states = await createHealthEntityRead({ service })(ids);
+        return Object.fromEntries(
+          ids.map((id) => {
+            const state = states[id];
+            return [id, state ? systemDegradedTrigger.stillHolds?.({ state, payload: {} as never }) : false];
+          }),
+        );
+      };
+
       /** The check fails in prod (and passes in staging when it runs there). */
       async function failingInProd({ selection }: { selection: string[] | null }) {
         await assign();
@@ -432,9 +448,39 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
           changedFields: ["environments"],
         });
         expect(await status()).toBe(to);
-        expect(events).toEqual([{ id: SYSTEM, from: "unhealthy", to }]);
+        expect(await waitHolds()).toEqual({ [SYSTEM]: false, [`${SYSTEM}::prod`]: false });
+        expect(events).toEqual([leftProd, { id: SYSTEM, from: "unhealthy", to }]);
         await reconcile();
         expect(changed).toEqual([SYSTEM]);
+        // Told once.
+        await recompute(true);
+        expect(events).toHaveLength(2);
+      });
+
+      it("back in the environment, its last result counts and is told again", async () => {
+        await failingInProd({ selection: null });
+        const inBoth = environments;
+        environments = [env("staging", [SYSTEM])];
+        await reconcile();
+        events = [];
+        environments = inBoth;
+        await reconcile();
+        expect(await waitHolds()).toEqual({ [SYSTEM]: true, [`${SYSTEM}::prod`]: true });
+        await run({ environmentId: "prod", status: "unhealthy" });
+        expect(events).toContainEqual({ id: `${SYSTEM}::prod`, from: "unknown", to: "unhealthy" });
+      });
+
+      it("an environment change that could not be sent is sent by the retry", async () => {
+        await failingInProd({ selection: null });
+        await query("UPDATE health_check_system_environments SET environment_ids = $1", [
+          JSON.stringify(["staging"]),
+        ]);
+        sendFails = true;
+        await expect(recompute(true)).rejects.toThrow("queue unavailable");
+        expect(events).toEqual([]);
+        sendFails = false;
+        await recompute(true);
+        expect(events).toEqual([leftProd, { id: SYSTEM, from: "unhealthy", to: "healthy" }]);
       });
 
       it("a deleted environment no longer counts, also as the only one of the system", async () => {
@@ -443,7 +489,8 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
         environments = [env("staging", [SYSTEM])];
         await deleted({ resourceType: catalogResourceTypes.environment, ids: ["prod"] });
         expect(await status()).toBe("healthy");
-        expect(events).toEqual([{ id: SYSTEM, from: "unhealthy", to: "healthy" }]);
+        expect(events).toEqual([leftProd, { id: SYSTEM, from: "unhealthy", to: "healthy" }]);
+        expect(await waitHolds()).toEqual({ [SYSTEM]: false, [`${SYSTEM}::prod`]: false });
         environments = [];
         await deleted({ resourceType: catalogResourceTypes.environment, ids: ["staging"] });
         expect(await remembered()).toEqual({ [SYSTEM]: [] });
@@ -454,7 +501,7 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
         await failingInProd({ selection: null });
         environments = [env("staging", [SYSTEM])];
         await reconcile();
-        expect(events).toEqual([{ id: SYSTEM, from: "unhealthy", to: "healthy" }]);
+        expect(events).toEqual([leftProd, { id: SYSTEM, from: "unhealthy", to: "healthy" }]);
       });
 
       it("a failed or a partial read records nothing", async () => {
@@ -468,6 +515,12 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
         expect(await remembered()).toEqual({ [SYSTEM]: ["prod", "staging"] });
         expect(await status()).toBe("unhealthy");
         expect(changed).toEqual([]);
+        expect(await waitHolds()).toEqual({ [SYSTEM]: true, [`${SYSTEM}::prod`]: true });
+        // Nor does it end when the environments are not known at all.
+        await query("TRUNCATE health_check_system_environments");
+        await recompute(true);
+        expect(await waitHolds()).toEqual({ [SYSTEM]: true, [`${SYSTEM}::prod`]: true });
+        expect(events).toEqual([]);
       });
 
       it("an answer that was overtaken by a later one does not replace it", async () => {

@@ -80,7 +80,11 @@ import { inflateConfigSecrets } from "./config-secrets";
 import { HealthCheckService } from "./service";
 import { healthCheckHooks, isPushStrategy } from "@checkstack/healthcheck-backend-api";
 import { incrementHourlyAggregate } from "./realtime-aggregation";
-import { createHealthAnnouncement, toHealthEntityView } from "./announced-health";
+import {
+  createHealthAnnouncement,
+  findLeftAnnouncedEnvironments,
+  toHealthEntityView,
+} from "./announced-health";
 import { settleFutureRuns } from "./future-runs";
 import type { HealthCheckCache } from "./cache";
 import {
@@ -456,7 +460,9 @@ export async function scheduleHealthCheck(props: {
  * Mirrors the rollup write inside `executeHealthCheckJob` (no durable
  * insert; just recompute + emit), serialized on the same per-entity
  * `health:<systemId>` advisory lock so it can't race a concurrent run's
- * rollup write. Best-effort: a reactivity failure is routed to `onError`
+ * rollup write. An environment the system has left is written the same way
+ * first: no run will do it, and an automation may wait on that environment
+ * alone. Best-effort: a reactivity failure is routed to `onError`
  * and swallowed (the durable tables already hold the source-of-truth runs).
  */
 export async function recomputeSystemRollupHealth(args: {
@@ -495,41 +501,44 @@ export async function recomputeSystemRollupHealth(args: {
     db,
     throwOnFailure = false,
   } = args;
-  const rollupEntityId = encodeHealthEntityId({ systemId });
+  const handle = getHealthEntity?.();
   const makeHealthSerializer = createHealthEntitySerializer({ advisoryLock });
-  try {
-    let newState!: AggregatedHealth;
-    const announcement = createHealthAnnouncement({
-      db,
-      entityId: rollupEntityId,
-      next: () => newState,
-      logger,
-    });
-    let sendError: unknown;
+  let sendError: unknown;
+  /** Computes one entity of the system from the stored runs and sends its change. */
+  const recompute = async (environmentId?: string) => {
+    let state!: AggregatedHealth;
+    const entityId = encodeHealthEntityId({ systemId, environmentId });
+    const announcement = createHealthAnnouncement({ db, entityId, next: () => state, logger });
     await writeHealthEntity({
-      handle: getHealthEntity?.(),
-      entityId: rollupEntityId,
+      handle,
+      entityId,
       apply: async () => {
-        newState = await service.getSystemHealthStatus(systemId);
-        return toHealthEntityView(newState);
+        state = await service.getSystemHealthStatus(systemId, environmentId);
+        return toHealthEntityView(state);
       },
-      serialize: makeHealthSerializer(rollupEntityId),
+      serialize: makeHealthSerializer(entityId),
       announcement,
       onError: (error) => {
-        sendError = error;
-        logger.warn(
-          `Failed to mirror rollup health entity for ${systemId} (recompute)`,
-          error,
-        );
+        sendError ??= error;
+        logger.warn(`Failed to mirror health entity ${entityId} (recompute)`, error);
       },
     });
+    return { newState: state, lastAnnounced: announcement.lastAnnounced() };
+  };
+  try {
+    if (handle) {
+      for (const environmentId of await findLeftAnnouncedEnvironments({ db, systemId })) {
+        await recompute(environmentId);
+      }
+    }
+    const { newState, lastAnnounced } = await recompute();
     if (throwOnFailure && sendError !== undefined) throw sendError;
 
     // The runs behind this recompute are already stored, so the change shows
     // against what was last announced, not against a second computation. A
     // system never announced has no known change; from now on it has one.
-    const previousState = announcement.lastAnnounced() ?? newState;
-    if (!announcement.lastAnnounced()) await cache?.invalidateSystem(systemId);
+    const previousState = lastAnnounced ?? newState;
+    if (!lastAnnounced) await cache?.invalidateSystem(systemId);
     if (statusVectorChanged(previousState, newState)) {
       // Cache: evict the rollup key + broadcast to the cluster on ANY per-check
       // vector change — a check that flips while the rollup enum stays put still
