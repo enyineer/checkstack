@@ -96,6 +96,8 @@ export class QueueManagerImpl implements QueueManager {
   private pollingInterval: ReturnType<typeof setInterval> | undefined =
     undefined;
   private scheduleWatch: ReturnType<typeof setInterval> | undefined;
+  /** How often in a row the schedules of a queue could not be checked. */
+  private failedScheduleChecks = new Map<string, number>();
 
   /** Typed reads of the pointer over the same config store. */
   private readonly settings: SettingsService;
@@ -672,15 +674,19 @@ export class QueueManagerImpl implements QueueManager {
     for (const [name, proxy] of this.queueProxies) {
       try {
         const restored = await proxy.watchSchedules();
+        this.failedScheduleChecks.delete(name);
         if (restored === 0) continue;
         this.logger.error(
           `The queue storage lost its data. Queue '${name}': ${countLabel({ count: restored, singular: "schedule" })} created again. Jobs that waited there are lost: check that the storage keeps its data when it restarts.`,
         );
       } catch (error) {
-        // The backend is away, which the queue itself reports. Tried again.
-        this.logger.debug(
-          `Could not check the schedules of queue '${name}': ${extractErrorMessage(error)}`,
-        );
+        // Tried again. One failure is a short interruption; the second in a row
+        // is said once, because lost schedules are not restored meanwhile.
+        const failures = (this.failedScheduleChecks.get(name) ?? 0) + 1;
+        this.failedScheduleChecks.set(name, failures);
+        const message = `Could not check the schedules of queue '${name}': ${extractErrorMessage(error)}`;
+        if (failures === 2) this.logger.warn(message);
+        else this.logger.debug(message);
       }
     }
   }

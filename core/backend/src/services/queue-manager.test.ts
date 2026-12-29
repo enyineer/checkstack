@@ -839,18 +839,69 @@ describe("QueueManagerImpl — shutdown", () => {
   });
 });
 
-function capturingLogger(): { logger: Logger; errors: string[] } {
+function capturingLogger(): {
+  logger: Logger;
+  errors: string[];
+  warnings: string[];
+} {
   const errors: string[] = [];
+  const warnings: string[] = [];
   const logger = {
     debug: () => {},
     info: () => {},
-    warn: () => {},
+    warn: (message: string) => {
+      warnings.push(message);
+    },
     error: (message: string) => {
       errors.push(message);
     },
   } as unknown as Logger;
-  return { logger, errors };
+  return { logger, errors, warnings };
 }
+
+describe("QueueManagerImpl — watching the schedules", () => {
+  test("says once that they cannot be checked, and again after it worked", async () => {
+    let refuses = true;
+    let checks = 0;
+    const registry = new QueuePluginRegistryImpl();
+    registry.register({
+      plugin: fakePlugin("memory", {
+        queueFactory: () =>
+          Object.assign(new FakeQueue(), {
+            storageId: async () => {
+              checks++;
+              if (refuses) throw new Error("unknown command");
+              return "store-1";
+            },
+          }),
+      }),
+      owner: { pluginId: "queue-memory", firstParty: true },
+    });
+    const { logger, warnings } = capturingLogger();
+    const manager = new QueueManagerImpl(registry, memoryConfigService(), logger, skippedJobs());
+    await manager.loadConfiguration();
+    manager.getQueue("emails");
+    const afterChecks = async (count: number) => {
+      const until = checks + count;
+      while (checks < until) await new Promise((resolve) => setTimeout(resolve, 1));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+
+    manager.startScheduleWatch(1);
+    try {
+      await afterChecks(5);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("Could not check the schedules of queue 'emails'");
+      refuses = false;
+      await afterChecks(2);
+      refuses = true;
+      await afterChecks(5);
+      expect(warnings).toHaveLength(2);
+    } finally {
+      await manager.shutdown();
+    }
+  });
+});
 
 describe("QueueManagerImpl — uninstalling the active backend's plugin", () => {
   function setup() {

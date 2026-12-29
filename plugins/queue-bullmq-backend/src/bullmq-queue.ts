@@ -930,9 +930,11 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     await this.ready();
     const { producer } = this.redis;
     const key = storageIdKey({ keyPrefix: this.config.keyPrefix });
-    const candidate = crypto.randomUUID();
-    const existing = await producer.set(key, candidate, "NX", "GET");
-    return existing ?? candidate;
+    // Two commands: `SET` takes `NX` and `GET` together only from Redis 7 on.
+    await producer.set(key, crypto.randomUUID(), "NX");
+    const id = await producer.get(key);
+    if (!id) throw new Error("Redis did not keep the id of its data.");
+    return id;
   }
 
   // ─── Switching to another backend ───────────────────────────────────────
