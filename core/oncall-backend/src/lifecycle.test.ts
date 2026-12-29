@@ -43,7 +43,9 @@ function build({
   failWrites = false,
   deleteResult = { deleted: true, affectedPolicyIds: ["p9"] },
   removed = [{ scheduleId: "s1", policyId: "p1" }],
+  usersWithoutAlertChannel = async () => [],
 }: {
+  usersWithoutAlertChannel?: (args: { userIds: string[] }) => Promise<string[]>;
   failWrites?: boolean;
   deleteResult?: { deleted: boolean; affectedPolicyIds: string[] };
   removed?: Array<{ scheduleId: string; policyId: string | null }>;
@@ -174,7 +176,7 @@ function build({
     secretNames: async () => [],
     usersWithOperate: async ({ userIds }: { userIds: string[] }) => userIds,
     usersWithTeamOperate: async () => [],
-    usersWithoutAlertChannel: async () => [],
+    usersWithoutAlertChannel,
     teamAccess: {
       managesAnyTeam: async () => true,
       membership: async () => ({ isManager: true, isMember: true, teamExists: true }),
@@ -411,5 +413,55 @@ describe("cleanup helpers", () => {
     const none = spy();
     await emitUserRemoved({ emitHook: none.emitHook, scheduleIds: [], policyIds: [], tx: TX });
     expect(none.emitted).toEqual([]);
+  });
+});
+
+describe("the people check of a policy", () => {
+  const down = async () => {
+    throw new Error("notifications are down");
+  };
+  const levels = [
+    { timeoutMinutes: 5, targets: [{ kind: "user" as const, id: "u1" }], callFlowId: null },
+  ];
+
+  test("a check that fails never reports a stored policy as failed", async () => {
+    const router = build({ usersWithoutAlertChannel: down });
+    const { emitHook } = spy();
+    expect(
+      await callRouter({
+        procedure: router.createPolicy,
+        input: { name: "P", repeatCount: 0, levels },
+        as: admin,
+        context: { emitHook },
+      }),
+    ).toEqual({ id: "p1", warnings: [] });
+    expect(
+      await callRouter({
+        procedure: router.updatePolicy,
+        input: { id: "p1", levels },
+        as: admin,
+        context: { emitHook },
+      }),
+    ).toMatchObject({ warnings: [] });
+  });
+
+  test("the preview still reports the failure, and a rotation is checked the same way", async () => {
+    await expect(
+      callRouter({
+        procedure: build({ usersWithoutAlertChannel: down }).previewPolicyWarnings,
+        input: { levels },
+        as: admin,
+      }),
+    ).rejects.toThrow();
+    expect(
+      await callRouter({
+        procedure: build({
+          usersWithoutAlertChannel: async ({ userIds }) =>
+            userIds.filter((id) => id === "u2"),
+        }).previewScheduleWarnings,
+        input: { userIds: ["u1", "u2", "u2"] },
+        as: admin,
+      }),
+    ).toMatchObject([{ kind: "no-alert-channel", userId: "u2", name: "u2" }]);
   });
 });

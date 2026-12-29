@@ -81,7 +81,7 @@ If you cannot see the list (a guest, or a team member whose team looks after no 
 
 ## Coverage gaps
 
-A line near the bottom of Home counts the systems in your scope that lack something a system should have, for example "2 without owning team · 1 without checks · 3 without alert route". It counts only systems you can see, and a gap with no systems is left out; when every gap is empty the line is hidden.
+A line near the bottom of Home counts the systems in your scope that lack something a system should have, for example "2 without owning team · 1 without checks · 3 without alert route". It counts only systems you can see, and a gap with no systems is left out; when every gap is empty the line is hidden. "With on-call people no channel reaches" counts the systems whose alerts go, right now, to somebody without a working notification channel outside Checkstack.
 
 Each item opens the Systems list filtered to exactly the systems it counted (for example `/systems?coverage=no-owner`), with a removable filter chip and a line on how to fix the gap. The list keeps the scope and environment Home used, so it never disagrees with the count.
 

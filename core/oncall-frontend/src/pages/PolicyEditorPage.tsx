@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { AlertTriangle, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import {
   isObjectMissing,
   accessApiRef,
@@ -10,7 +10,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { countLabel, userFacingErrorText, resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
+import { userFacingErrorText, resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   oncallAccess,
   oncallRoutes,
@@ -22,11 +22,6 @@ import { AuthApi } from "@checkstack/auth-common";
 import { VoiceApi } from "@checkstack/voice-common";
 import {
   NotFound,
-  Alert,
-  AlertContent,
-  AlertDescription,
-  AlertIcon,
-  AlertTitle,
   Button,
   EditorBody,
   EditorSaveBar,
@@ -56,6 +51,7 @@ import {
   teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
 import { OncallApi } from "../api";
+import { PeopleWarnings, UnreachablePeople } from "../components/PeopleWarnings";
 import { UserPicker } from "../components/UserPicker";
 import {
   TARGET_KIND_LABELS,
@@ -122,34 +118,6 @@ const PolicyEditorPageContent: React.FC = () => {
   }
   return <PolicyEditorForm key={policy.id} mode="edit" policy={policy} />;
 };
-
-/** The people one kind of warning is about, by name. */
-const PolicyWarnings: React.FC<{
-  warnings: PolicyWarning[];
-  /** Follows the number of people. */
-  title: string;
-  description: string;
-}> = ({ warnings, title, description }) =>
-  warnings.length > 0 ? (
-    <Alert tone="warning" role="status">
-      <AlertIcon>
-        <AlertTriangle />
-      </AlertIcon>
-      <AlertContent>
-        <AlertTitle>
-          {`${countLabel({ count: warnings.length, singular: "person", plural: "people" })} ${title}`}
-        </AlertTitle>
-        <AlertDescription>{description}</AlertDescription>
-        <ul className="mt-1 list-disc pl-5 text-sm">
-          {warnings.map((warning) => (
-            <li key={warning.userId} className="break-words">
-              {warning.name ?? "Unknown person"}
-            </li>
-          ))}
-        </ul>
-      </AlertContent>
-    </Alert>
-  ) : null;
 
 function PolicyEditorForm({
   mode,
@@ -459,12 +427,8 @@ function PolicyEditorForm({
               />
             ))}
             <FormError>{show(errors.levels)}</FormError>
-            <PolicyWarnings
-              warnings={shownWarnings.filter((w) => w.kind === "no-alert-channel")}
-              title="can only be reached in the app"
-              description="They have no working notification channel outside Checkstack, so an alert at night goes unnoticed. Ask them to set one up in their notification settings."
-            />
-            <PolicyWarnings
+            <UnreachablePeople warnings={shownWarnings} />
+            <PeopleWarnings
               warnings={shownWarnings.filter((w) => w.kind === "cannot-operate-pages")}
               title="can only acknowledge alerts sent to them"
               description="They are alerted and can acknowledge the alerts sent to them, but not others from Home, and they cannot resolve any. Give them the right to respond to on-call alerts to change that."

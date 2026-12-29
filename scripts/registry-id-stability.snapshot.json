@@ -164,6 +164,7 @@
    "native",
    "on_call_changed",
    "oncall.acknowledge-page",
+   "oncall.unreachable-people",
    "page_acknowledged",
    "page_escalated",
    "page_expired",

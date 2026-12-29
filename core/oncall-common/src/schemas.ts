@@ -406,6 +406,13 @@ export const PreviewPolicyWarningsInputSchema = z.object({
   ),
 });
 
+export const PreviewScheduleWarningsInputSchema = z.object({
+  userIds: z
+    .array(ResourceIdSchema)
+    .max(ONCALL_LIMITS.layers * ONCALL_LIMITS.participants)
+    .describe("The people of every layer of the rotation."),
+});
+
 export const UpdateEscalationPolicyInputSchema = z.object({
   id: ResourceIdSchema,
   name: z.string().trim().min(1).max(100).optional(),

@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
+import {
+  IN_APP_DELIVERY_ID,
+  NO_CHANNEL_DELIVERY_ID,
+} from "@checkstack/notification-common";
 import type { AcknowledgeSource } from "@checkstack/triage-common";
 import type { Hook } from "@checkstack/common";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
@@ -92,6 +96,64 @@ export interface PageDelivery {
   strategyLabel: string;
   success: boolean;
   error?: string;
+  /** The outcome is not known yet. */
+  pending?: boolean;
+}
+
+/**
+ * Whether a level surely reached nobody outside the app: every channel of every
+ * person failed, or nobody has one. A delivery that is still on its way counts
+ * as reached, and so does an answer that names nobody.
+ */
+export function reachedNobodyOutside({
+  notified,
+}: {
+  notified: ReadonlyArray<{ deliveries: readonly PageDelivery[] }>;
+}): boolean {
+  return (
+    notified.length > 0 &&
+    notified.every(({ deliveries }) =>
+      deliveries.every(
+        ({ strategyQualifiedId, success, pending }) =>
+          strategyQualifiedId === IN_APP_DELIVERY_ID || (!success && !pending),
+      ),
+    )
+  );
+}
+
+/**
+ * Whether the next step follows early, because waiting for an answer of people
+ * who were not told would only cost time. The last step keeps its time: after it
+ * nobody else would be alerted. A new pass comes early only when the people have
+ * no channel at all: during an outage of a channel, passes that follow quickly
+ * would be used up before it is over.
+ */
+function followsEarly({
+  plan,
+  chain,
+  notified,
+}: {
+  plan: PagePlan & { kind: "notify" };
+  chain: PagingChain;
+  notified: ReadonlyArray<{ deliveries: readonly PageDelivery[] }>;
+}): boolean {
+  if (plan.timeoutMinutes <= UNREACHED_TIMEOUT_MINUTES) return false;
+  if (!reachedNobodyOutside({ notified })) return false;
+  const next = planFrom({
+    chain,
+    from: { level: plan.level + 1, cycle: plan.cycle },
+  });
+  if (next.kind !== "notify") return false;
+  return (
+    next.cycle === plan.cycle ||
+    notified.every(({ deliveries }) =>
+      deliveries.every(({ strategyQualifiedId }) =>
+        [IN_APP_DELIVERY_ID, NO_CHANNEL_DELIVERY_ID].includes(
+          strategyQualifiedId,
+        ),
+      ),
+    )
+  );
 }
 
 /**
@@ -296,6 +358,12 @@ export class StepStillSendingError extends Error {
     this.name = "StepStillSendingError";
   }
 }
+/**
+ * How long a level that reached nobody outside the app is waited for, when
+ * somebody else can be alerted. Long enough for the first retries of a channel
+ * that failed for a moment.
+ */
+const UNREACHED_TIMEOUT_MINUTES = 2;
 /** For a late page whose policy no longer has the level it is at. */
 const LATE_PAGE_TIMEOUT_MINUTES = 5;
 
@@ -525,6 +593,7 @@ export class PagingService {
     const entered = await this.sendLevel({
       page,
       plan,
+      chain: resolved.chain,
       skipped,
       reason,
       requestedBy,
@@ -558,12 +627,14 @@ export class PagingService {
   private async sendLevel({
     page,
     plan,
+    chain,
     skipped,
     reason,
     requestedBy,
   }: {
     page: PageRow;
     plan: PagePlan & { kind: "notify" };
+    chain: PagingChain;
     skipped: NewPageEvent[];
     reason: EscalationReason;
     requestedBy: string | null;
@@ -635,19 +706,26 @@ export class PagingService {
         ...(entry.notificationId === notificationIds[entry.userId]
           ? []
           : [notifiedEvent(entry)]),
-        ...entry.deliveries.map(
-          (delivery): NewPageEvent => ({
-            type: delivery.success ? "delivered" : "delivery_failed",
-            ...target,
-            userId: entry.userId,
-            channel: delivery.strategyLabel,
-            detail: delivery.success
-              ? null
-              : (delivery.error ?? "Delivery failed"),
-          }),
-        ),
+        ...entry.deliveries
+          // Accepted, but nobody knows yet whether it arrives.
+          .filter((delivery) => !(delivery.success && delivery.pending))
+          .map(
+            (delivery): NewPageEvent => ({
+              type: delivery.success ? "delivered" : "delivery_failed",
+              ...target,
+              userId: entry.userId,
+              channel: delivery.strategyLabel,
+              detail: delivery.success
+                ? null
+                : (delivery.error ?? "Delivery failed"),
+            }),
+          ),
       ]),
     });
+    const hurry = followsEarly({ plan, chain, notified });
+    const timeoutMinutes = hurry
+      ? UNREACHED_TIMEOUT_MINUTES
+      : plan.timeoutMinutes;
 
     const out = this.goingOut(
       isEscalation
@@ -674,7 +752,7 @@ export class PagingService {
       id: page.id,
       ...target,
       nextEscalationAt: new Date(
-        this.now().getTime() + plan.timeoutMinutes * 60_000,
+        this.now().getTime() + timeoutMinutes * 60_000,
       ),
       events: [
         ...skipped.map((event) => ({ ...event, at: startedAt })),
@@ -691,6 +769,15 @@ export class PagingService {
                     : plan.cycle > 0 && plan.level === 0
                       ? `Nobody answered; the chain starts again (pass ${plan.cycle + 1})`
                       : `Nobody answered; escalated to level ${plan.level + 1}`,
+              },
+            ]
+          : []),
+        ...(hurry
+          ? [
+              {
+                type: "note" as const,
+                ...target,
+                detail: `Nobody at this level was reached outside the app, so the next step follows after ${timeoutMinutes} minutes instead of ${plan.timeoutMinutes}`,
               },
             ]
           : []),

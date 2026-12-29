@@ -33,6 +33,7 @@ import {
   OnCallResultSchema,
   PolicySaveResultSchema,
   PreviewPolicyWarningsInputSchema,
+  PreviewScheduleWarningsInputSchema,
   PolicyWarningSchema,
   OverrideSchema,
   ScheduleDetailSchema,
@@ -648,6 +649,25 @@ export const oncallContract = {
     },
   })
     .input(PreviewPolicyWarningsInputSchema)
+    .output(z.array(PolicyWarningSchema).max(500)),
+
+  previewScheduleWarnings: proc({
+    userType: "authenticated",
+    access: [oncallAccess.schedule.manage],
+    instanceAccess: { by: "type" },
+    docs: {
+      summary:
+        "Which people of a rotation no notification channel outside Checkstack reaches.",
+    },
+    ai: {
+      label: "Preview schedule warnings",
+      effect: "read",
+      callAssistant: true,
+      description:
+        "Check the people of an on-call schedule rotation (before saving) and list those who have no channel outside Checkstack an alert could arrive on.",
+    },
+  })
+    .input(PreviewScheduleWarningsInputSchema)
     .output(z.array(PolicyWarningSchema).max(500)),
 
   deletePolicy: proc({

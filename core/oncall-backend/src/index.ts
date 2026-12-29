@@ -49,6 +49,7 @@ import {
 import {
   createSystemAccessResolver,
   triageAcknowledgeExtensionPoint,
+  triageCoverageGapExtensionPoint,
   triageTaskSourceExtensionPoint,
 } from "@checkstack/triage-backend-api";
 import { entityExtensionPoint } from "@checkstack/automation-backend-api";
@@ -110,6 +111,7 @@ import * as schema from "./schema";
 import { SecretsApi } from "@checkstack/secrets-common";
 import { OncallService, type OncallTransaction } from "./service";
 import { createOncallConnectionUsages } from "./connection-usage";
+import { createUnreachableOnCallCoverageGap } from "./coverage-gap";
 import { createOnCallTaskSource } from "./triage-source";
 
 /**
@@ -555,6 +557,22 @@ export default createBackendPlugin({
           .getExtensionPoint(notificationAcknowledgeActionExtensionPoint)
           .register(createAcknowledgePageAction());
 
+        /** Of these people, the ones nothing outside the app reaches. */
+        const usersWithoutAlertChannel = async ({
+          userIds,
+        }: {
+          userIds: string[];
+        }) => {
+          const found = await Promise.all(
+            chunked({ items: userIds, size: ACCESS_CHECK_BATCH }).map(
+              (batch) =>
+                rpcClient
+                  .forPlugin(NotificationApi)
+                  .listUsersWithoutAlertChannel({ userIds: batch }),
+            ),
+          );
+          return found.flatMap((batch) => batch.userIds);
+        };
         rpc.registerRouter({
           router: createOncallRouter({
             service,
@@ -569,17 +587,7 @@ export default createBackendPlugin({
             systemAccess: createSystemAccessResolver(rpcClient),
             secretNames: () =>
               rpcClient.forPlugin(SecretsApi).listSecretNames(),
-            usersWithoutAlertChannel: async ({ userIds }) => {
-              const found = await Promise.all(
-                chunked({ items: userIds, size: ACCESS_CHECK_BATCH }).map(
-                  (batch) =>
-                    rpcClient
-                      .forPlugin(NotificationApi)
-                      .listUsersWithoutAlertChannel({ userIds: batch }),
-                ),
-              );
-              return found.flatMap((batch) => batch.userIds);
-            },
+            usersWithoutAlertChannel,
             usersWithOperate,
             usersWithTeamOperate: async ({ userIds, systemIds }) => {
               const holdsGrant = async (userId: string): Promise<boolean> => {
@@ -703,6 +711,13 @@ export default createBackendPlugin({
             },
           },
         });
+
+        env.getExtensionPoint(triageCoverageGapExtensionPoint).register(
+          createUnreachableOnCallCoverageGap({
+            resolver,
+            usersWithoutAlertChannel,
+          }),
+        );
 
         // "My tasks": the systems the signed-in user is on call for NOW,
         // resolved from schedules (replaces the catalog's contact-label guess).

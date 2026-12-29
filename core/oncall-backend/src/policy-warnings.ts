@@ -4,6 +4,33 @@ import { policyTargetsOf } from "./validation";
 /** The contract returns no more than this many. */
 const MAX_WARNINGS = 500;
 
+/** A warning for each of these people no channel outside the app can reach. */
+export async function unreachableWarnings({
+  userIds,
+  usersWithoutAlertChannel,
+  userNames,
+}: {
+  userIds: string[];
+  usersWithoutAlertChannel(args: { userIds: string[] }): Promise<string[]>;
+  userNames(args: { ids: string[] }): Promise<Map<string, string | null>>;
+}): Promise<PolicyWarning[]> {
+  const people = [...new Set(userIds)];
+  if (people.length === 0) return [];
+  const found = await usersWithoutAlertChannel({ userIds: people });
+  const unreachable = found.slice(0, MAX_WARNINGS);
+  if (unreachable.length === 0) return [];
+  const names = await userNames({ ids: unreachable });
+  return unreachable.map((userId) => {
+    const name = names.get(userId) ?? null;
+    return {
+      kind: "no-alert-channel",
+      userId,
+      name,
+      message: `${name ?? "This person"} has no working notification channel outside Checkstack, so an alert only appears in the app. Ask them to set up a channel in their notification settings.`,
+    };
+  });
+}
+
 /**
  * The people a policy reaches directly (a person target) or through a NATIVE
  * schedule it names (its layer participants) who do not hold the page operate
@@ -66,7 +93,11 @@ export async function computePolicyWarnings({
     ]),
   ];
   if (everyone.length === 0) return [];
-  const unreachable = await usersWithoutAlertChannel({ userIds: everyone });
+  const unreachable = await unreachableWarnings({
+    userIds: everyone,
+    usersWithoutAlertChannel,
+    userNames,
+  });
   const operators = new Set(await usersWithOperate({ userIds: everyone }));
   const withoutRule = everyone.filter((id) => !operators.has(id));
   const responders = new Set(
@@ -78,18 +109,12 @@ export async function computePolicyWarnings({
         }),
   );
   const lacking = withoutRule.filter((id) => !responders.has(id));
-  const concerned = [...new Set([...unreachable, ...lacking])];
-  if (concerned.length === 0) return [];
-  const names = await userNames({ ids: concerned });
+  if (lacking.length === 0) return unreachable;
+  const names = await userNames({ ids: lacking });
   const nameOf = (userId: string) => names.get(userId) ?? null;
   // Nobody hears an alert that arrives nowhere, so that comes first.
   return [
-    ...unreachable.map((userId) => ({
-      kind: "no-alert-channel" as const,
-      userId,
-      name: nameOf(userId),
-      message: `${nameOf(userId) ?? "This person"} has no working notification channel outside Checkstack, so an alert only appears in the app. Ask them to set up a channel in their notification settings.`,
-    })),
+    ...unreachable,
     ...lacking.map((userId) => ({
       kind: "cannot-operate-pages" as const,
       userId,
