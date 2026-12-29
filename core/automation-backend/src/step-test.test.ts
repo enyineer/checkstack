@@ -1,4 +1,4 @@
-import { fakeRunAsAccess } from "./dispatch/test-fixtures";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/common";

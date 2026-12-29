@@ -11,7 +11,8 @@ import {
   testPluginMetadata,
   Versioned,
 } from "@checkstack/common";
-import { fakeRunAsAccess, makeDispatchDeps, testPlugin } from "./test-fixtures";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
+import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 

@@ -5,7 +5,8 @@ import { testPluginMetadata, Versioned } from "@checkstack/common";
  * Provides minimal implementations of `RunStore`, `ArtifactStore`, and
  * registries so engine tests can run without a real database or queue.
  */
-import { createRunAsAccess, defineAction, defineArtifactType, type DefinedActionOf, type RunAsAccess } from "@checkstack/automation-backend-api";
+import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
@@ -802,30 +803,6 @@ function createFakeQueueManager(opts?: {
       }
     },
   };
-}
-
-/**
- * A service account for tests: the real access decision over global rules
- * (every rule by default) and the object ids its teams have a role on.
- */
-export function fakeRunAsAccess({
-  id = "app-1",
-  accessRules = ["*"],
-  teamObjectIds = [],
-}: {
-  id?: string;
-  accessRules?: string[];
-  teamObjectIds?: string[];
-} = {}): RunAsAccess {
-  return createRunAsAccess({
-    principal: { type: "application", id, name: "Runner", accessRules },
-    auth: {
-      listAccessibleObjectIds: async ({ objectIds, hasGlobalAccess }) =>
-        objectIds.filter(
-          (objectId) => hasGlobalAccess || teamObjectIds.includes(objectId),
-        ),
-    },
-  });
 }
 
 /**

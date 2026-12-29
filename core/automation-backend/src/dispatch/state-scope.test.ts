@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { Logger } from "@checkstack/common";
-import { fakeRunAsAccess } from "./test-fixtures";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import {
   enrichScopeWithState,
   MAX_RESOLVED_SYSTEMS,
@@ -222,7 +222,7 @@ describe("enrichScopeWithState", () => {
       return calls;
     };
     expect(
-      await read(fakeRunAsAccess({ accessRules: [], teamObjectIds: ["sys-1"] })),
+      await read(fakeRunAsAccess({ accessRules: [], roles: { "catalog.system:sys-1": "manage" } })),
     ).toEqual([["sys-1::prod", "sys-1"]]);
     expect(await read(fakeRunAsAccess({ accessRules: [] }))).toEqual([]);
     expect(await read(undefined)).toEqual([]);

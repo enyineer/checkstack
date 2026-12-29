@@ -32,8 +32,8 @@ import {
   systemRule,
   triggerReadRequirements,
 } from "./run-as";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import {
-  fakeRunAsAccess,
   makeDispatchDeps,
   makeRecordingAction,
   testPlugin,
@@ -145,11 +145,11 @@ describe("an event reaches a run only when the service account may read it", () 
   const reader = fakeRunAsAccess({ accessRules: ["catalog.system.read"] });
   const teamReader = fakeRunAsAccess({
     accessRules: [],
-    teamObjectIds: ["sys-1"],
+    roles: { "catalog.system:sys-1": "manage" },
   });
   const stranger = fakeRunAsAccess({
     accessRules: [],
-    teamObjectIds: ["sys-2"],
+    roles: { "catalog.system:sys-2": "manage" },
   });
 
   it("starts a run for a rule holder and for a team role", async () => {
@@ -249,7 +249,7 @@ describe("an event reaches a run only when the service account may read it", () 
     expect(await starts(reader)).toBe(0);
     expect(
       await starts(
-        fakeRunAsAccess({ accessRules: ["catalog.system.read"], teamObjectIds: ["t-1"] }),
+        fakeRunAsAccess({ accessRules: ["catalog.system.read"], roles: { "tickets.ticket:t-1": "read" } }),
       ),
     ).toBe(1);
   });

@@ -14,6 +14,10 @@
       "types": "./src/host.ts",
       "import": "./src/host.ts"
     },
+    "./testing": {
+      "types": "./src/testing.ts",
+      "import": "./src/testing.ts"
+    },
     "./package.json": "./package.json"
   },
   "checkstack": {

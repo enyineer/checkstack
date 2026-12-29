@@ -7,7 +7,6 @@ import { ORPCError } from "@orpc/server";
 import {
   incidentAccess,
   incidentContract,
-  INCIDENT_UPDATED,
   parseIncidentReference,
   ListIncidentsInputSchema } from "@checkstack/incident-common";
 import {
@@ -20,8 +19,6 @@ import type { SignalService } from "@checkstack/signal-common";
 import {
   emitHookOf,
   announceInTransaction,
-  incidentChangedFields,
-  type IncidentChange,
 } from "./hooks";
 import type { IncidentService } from "./service";
 import {
@@ -35,11 +32,8 @@ import {
   type InferClient,
   Logger,
 } from "@checkstack/common";
-import {
-  notifyAffectedSystems,
-  removeIncidentFollowResource,
-  upsertIncidentFollowResource,
-} from "./notifications";
+import { createIncidentAftermath, timelineVerb } from "./aftermath";
+import { removeIncidentFollowResource } from "./notifications";
 import type {
   IncidentUpdate,
   IncidentWithSystems,
@@ -103,27 +97,13 @@ export function createRouter({
   problemLinks,
 }: IncidentRouterDeps) {
   const emitHook = emitHookOf({ eventBus });
-  /**
-   * Broadcast the realtime `INCIDENT_UPDATED` signal (frontend refetch) for a
-   * COMMITTED incident change. The distributed lifecycle hooks
-   * (`core.resource.*` + `incident.incident.*`) are NOT sent here: every write
-   * records them through its own transaction (`announceInTransaction`, passed
-   * to the service write), so they commit or roll back with it. A no-op
-   * `updated` (no changed field) still refreshes open pages.
-   */
-  const broadcastIncidentChanged = async ({ change }: { change: IncidentChange }) => {
-    const { incident } = change;
-    const action =
-      change.event === "updated"
-        ? incident.status === "resolved" && change.changedFields.includes("status")
-          ? "resolved"
-          : "updated"
-        : change.event;
-    await signalService.broadcast({
-      signal: INCIDENT_UPDATED,
-      payload: { incidentId: incident.id, systemIds: incident.systemIds, action },
-    });
-  };
+  const aftermath = createIncidentAftermath({
+    signalService,
+    catalogClient,
+    notificationClient,
+    logger,
+    cache,
+  });
   /**
    * Resolve user IDs to profile names for a list of updates.
    * Falls back to "Unknown User" if the user cannot be found.
@@ -156,30 +136,6 @@ export function createRouter({
         ? (userMap.get(update.createdBy) ?? undefined)
         : undefined,
     }));
-  }
-
-  /**
-   * Fetch system names for a list of system IDs.
-   */
-  async function resolveSystemNames(
-    systemIds: string[],
-  ): Promise<Map<string, string>> {
-    const systemNames = new Map<string, string>();
-    if (systemIds.length === 0) return systemNames;
-
-    await Promise.all(
-      [...new Set(systemIds)].map(async (systemId) => {
-        try {
-          const system = await catalogClient.getSystem({ systemId });
-          if (system?.name) {
-            systemNames.set(systemId, system.name);
-          }
-        } catch {
-          // System not found, skip
-        }
-      }),
-    );
-    return systemNames;
   }
 
   /**
@@ -225,34 +181,13 @@ export function createRouter({
     });
     if (!resolved) return { status: "notFound" };
 
-    await cache.invalidateForMutation({
-      incidentId: resolved.id,
-      systemIds: resolved.systemIds,
-    });
-    await broadcastIncidentChanged({
-      change: {
-        event: "updated",
-        incident: resolved,
-        // A resolve always writes a resolution timeline entry.
-        changedFields: incidentChangedFields({
-          before: existing,
-          after: resolved,
-          extra: ["updates"],
-        }),
-      },
-    });
-    const systemNames = await resolveSystemNames(resolved.systemIds);
-    await notifyAffectedSystems({
-      catalogClient,
-      notificationClient,
-      logger,
-      incidentId: resolved.id,
-      incidentTitle: resolved.title,
-      systemIds: resolved.systemIds,
-      systemNames,
-      action: "resolved",
-      severity: resolved.severity,
-      updateMessage: message,
+    await aftermath.changed({
+      before: existing,
+      incident: resolved,
+      // A resolve always writes a resolution timeline entry.
+      extra: ["updates"],
+      verb: "resolved",
+      message,
     });
     return { status: "resolved", incident: resolved };
   }
@@ -280,11 +215,7 @@ export function createRouter({
     });
     if (!success) return "notFound";
 
-    await cache.invalidateForMutation({
-      incidentId: id,
-      systemIds: incident.systemIds,
-    });
-    await broadcastIncidentChanged({ change: { event: "deleted", incident } });
+    await aftermath.refresh({ change: { event: "deleted", incident } });
     // Everyone's follows and mutes of the deleted incident go with it.
     await removeIncidentFollowResource({
       notificationClient,
@@ -503,40 +434,9 @@ export function createRouter({
         },
       });
 
-      // Invalidate before signal so any frontend that refetches in response
-      // sees fresh data. The mutation invariant for every handler in this
-      // file is: db.write → cache.invalidate (await) → signals.emit.
-      await cache.invalidateForMutation({
-        incidentId: result.id,
-        systemIds: result.systemIds,
-      });
-
-      // Broadcast signal for realtime updates
-      await broadcastIncidentChanged({
-        change: { event: "created", incident: result },
-      });
-
-      // Keep the follow resource's label current (follow lists show it).
-      await upsertIncidentFollowResource({
-        notificationClient,
-        logger,
-        incidentId: result.id,
-        title: result.title,
-      });
-
-      // Notify followers of the incident, its systems and their groups
-      const systemNames = await resolveSystemNames(result.systemIds);
-      await notifyAffectedSystems({
-        catalogClient,
-        notificationClient,
-        logger,
-        incidentId: result.id,
-        incidentTitle: result.title,
-        systemIds: result.systemIds,
-        systemNames,
-        action: "created",
-        severity: result.severity,
-        updateMessage: input.initialMessage,
+      await aftermath.created({
+        incident: result,
+        message: input.initialMessage,
       });
 
       // Link the problems it was opened from. The problem details go only into
@@ -587,17 +487,11 @@ export function createRouter({
         }),
       });
       if (linked > 0) {
-        await cache.invalidateForMutation({
-          incidentId: incident.id,
-          systemIds: incident.systemIds,
-        });
-        await broadcastIncidentChanged({
-          change: {
-            event: "updated",
-            incident,
-            // Linking problems posts an internal timeline entry.
-            changedFields: ["updates"],
-          },
+        await aftermath.changed({
+          before: undefined,
+          incident,
+          // Linking problems posts an internal timeline entry.
+          extra: ["updates"],
         });
       }
       return { linked };
@@ -665,41 +559,10 @@ export function createRouter({
         },
       });
 
-      await cache.invalidateForMutation({
-        incidentId: result.id,
-        systemIds: result.systemIds,
-      });
-
-      // Broadcast signal for realtime updates
-      await broadcastIncidentChanged({
-        change: {
-          event: "updated",
-          incident: result,
-          changedFields: incidentChangedFields({ before: exists, after: result }),
-        },
-      });
-
-      if (result.title !== exists.title) {
-        await upsertIncidentFollowResource({
-          notificationClient,
-          logger,
-          incidentId: result.id,
-          title: result.title,
-        });
-      }
-
-      // Notify followers of the incident, its systems and their groups
-      const systemNames = await resolveSystemNames(result.systemIds);
-      await notifyAffectedSystems({
-        catalogClient,
-        notificationClient,
-        logger,
-        incidentId: result.id,
-        incidentTitle: result.title,
-        systemIds: result.systemIds,
-        systemNames,
-        action: "updated",
-        severity: result.severity,
+      await aftermath.changed({
+        before: exists,
+        incident: result,
+        verb: "updated",
       });
 
       return result;
@@ -711,7 +574,6 @@ export function createRouter({
 
       // The incident as it was: reopening detection and the lifecycle diff.
       const previousIncident = await service.getIncident(input.incidentId);
-      const previousStatus = previousIncident?.status;
 
       // Drive the update through the reactive `incident` entity (§10.1).
       // `apply` posts the update row + (optionally) flips status in the
@@ -745,60 +607,20 @@ export function createRouter({
       });
 
       if (incident) {
-        await cache.invalidateForMutation({
-          incidentId: input.incidentId,
-          systemIds: incident.systemIds,
+        await aftermath.changed({
+          before: previousIncident,
+          incident,
+          extra: ["updates"],
+          // An internal-only operator note never reaches followers.
+          verb:
+            input.visibility === "internal"
+              ? undefined
+              : timelineVerb({
+                  previousStatus: previousIncident?.status,
+                  statusChange: input.statusChange,
+                }),
+          message: input.message,
         });
-
-        await broadcastIncidentChanged({
-          change: {
-            event: "updated",
-            incident,
-            changedFields: previousIncident
-              ? incidentChangedFields({
-                  before: previousIncident,
-                  after: incident,
-                  extra: ["updates"],
-                })
-              : ["updates"],
-          },
-        });
-
-        // Notify followers on every update EXCEPT an internal-only operator
-        // note: an internal update (Item 3/5) must NEVER reach
-        // followers. A status change picks the matching verb
-        // (resolved / reopened); a message-only update (no status change) still
-        // reaches followers as an "updated" notification so the latest update
-        // text is delivered rather than silently swallowed.
-        if (input.visibility !== "internal") {
-          const isStatusChange =
-            !!input.statusChange && previousStatus !== input.statusChange;
-
-          // Determine notification action based on status transition
-          let notificationAction: "resolved" | "reopened" | "updated";
-          if (isStatusChange && input.statusChange === "resolved") {
-            notificationAction = "resolved";
-          } else if (isStatusChange && previousStatus === "resolved") {
-            // Reopening: was resolved, now not resolved
-            notificationAction = "reopened";
-          } else {
-            notificationAction = "updated";
-          }
-
-          const systemNames = await resolveSystemNames(incident.systemIds);
-          await notifyAffectedSystems({
-            catalogClient,
-            notificationClient,
-            logger,
-            incidentId: input.incidentId,
-            incidentTitle: incident.title,
-            systemIds: incident.systemIds,
-            systemNames,
-            action: notificationAction,
-            severity: incident.severity,
-            updateMessage: input.message,
-          });
-        }
       }
 
       return result;
@@ -867,19 +689,7 @@ export function createRouter({
         throw notFound({ what: "Update" });
       }
 
-      await cache.invalidateForMutation({
-        incidentId: input.incidentId,
-        systemIds: incident.systemIds,
-      });
-      await broadcastIncidentChanged({
-        change: {
-          event: "updated",
-          incident,
-          changedFields: before
-            ? incidentChangedFields({ before, after: incident, extra: ["updates"] })
-            : ["updates"],
-        },
-      });
+      await aftermath.changed({ before, incident, extra: ["updates"] });
       return updateResult;
     }),
 
@@ -917,21 +727,7 @@ export function createRouter({
         },
       });
       if (incident) {
-        await cache.invalidateForMutation({
-          incidentId: input.incidentId,
-          systemIds: incident.systemIds,
-        });
-        await broadcastIncidentChanged({
-          change: {
-            event: "updated",
-            incident,
-            changedFields: incidentChangedFields({
-              before,
-              after: incident,
-              extra: ["updates"],
-            }),
-          },
-        });
+        await aftermath.changed({ before, incident, extra: ["updates"] });
       }
       return { success: true };
     }),

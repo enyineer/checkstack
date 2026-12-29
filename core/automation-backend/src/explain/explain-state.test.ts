@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { Logger } from "@checkstack/common";
-import { fakeRunAsAccess } from "../dispatch/test-fixtures";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 import { resolveExplainState } from "./explain-state";

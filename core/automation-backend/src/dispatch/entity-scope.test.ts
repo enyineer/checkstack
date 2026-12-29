@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import type { Logger } from "@checkstack/common";
 import { systemRule } from "./run-as";
-import { fakeRunAsAccess } from "./test-fixtures";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import {
   enrichScopeWithEntities,
   MAX_RESOLVED_SYSTEMS,
@@ -192,7 +192,7 @@ describe("enrichScopeWithEntities", () => {
       ],
       resolverFor,
       readRequirements: ({ id }) => [{ rule: systemRule("read"), ids: [id] }],
-      runAsAccess: fakeRunAsAccess({ accessRules: [], teamObjectIds: ["w-1"] }),
+      runAsAccess: fakeRunAsAccess({ accessRules: [], roles: { "catalog.system:w-1": "read" } }),
     });
     expect(scope.state).toEqual({ window: { "w-1": { open: true } } });
   });

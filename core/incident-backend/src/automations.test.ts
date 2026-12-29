@@ -4,6 +4,7 @@
  * existing hooks (`incidentHooks`) and the registry tests in
  * `core/automation-backend` cover registration validity.
  */
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { describe, it, expect, mock } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import { deriveEntityTriggerEvents } from "@checkstack/automation-backend-api";
@@ -90,6 +91,7 @@ const makeServiceStub = (overrides: Partial<IncidentService> = {}) =>
 const logger = createMockLogger();
 
 const actionContext = {
+  runAsAccess: fakeRunAsAccess(),
   consumedArtifacts: {},
   runId: "run-1",
   automationId: "auto-1",
