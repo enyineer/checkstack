@@ -2,14 +2,40 @@ import type { DiscoveryResult } from "@checkstack/gitops-backend-api";
 import { countLabel } from "@checkstack/common";
 import { collectSecretNames } from "@checkstack/secrets-common";
 import type * as schema from "../schema";
-import { parseEntityDocuments } from "./document-parser";
+import { parseEntityDocuments, type ParseResult } from "./document-parser";
 import type { CollectedEntity } from "./sort-entities";
 
 type ProvenanceRow = typeof schema.provenance.$inferSelect;
 
-/** Whether a text writes, or tries to write, a Checkstack document. */
+/**
+ * The most characters of a file that are parsed. Parsing YAML blocks the event
+ * loop, and its time grows with the square of the number of keys in one map.
+ */
+const MAX_PARSED_LENGTH = 1024 * 1024;
+
+/**
+ * Whether a text writes, or tries to write, a Checkstack document. Each match
+ * takes the rest of its line, so a very long line is read only once.
+ */
 const mentionsCheckstack = (content: string): boolean =>
-  /apiVersion["']?\s*:.*checkstack/i.test(content);
+  content
+    .matchAll(/apiVersion["']?\s*:(.*)/gi)
+    .some(([, value]) => value !== undefined && /checkstack/i.test(value));
+
+/** The documents of a file, or one error for a file too large to parse. */
+const parseFile = ({ content }: { content: string }): ParseResult =>
+  content.length > MAX_PARSED_LENGTH
+    ? {
+        entities: [],
+        errors: [
+          {
+            documentIndex: 0,
+            message:
+              "The file is over 1 MB, which is too large. Split it into smaller files.",
+          },
+        ],
+      }
+    : parseEntityDocuments({ content });
 
 /** The key an object is known by within a provider. */
 export const entityKeyOf = ({ kind, name }: { kind: string; name: string }): string =>
@@ -78,7 +104,7 @@ export async function collectDocuments({
   const candidates = new Map<string, CollectedEntity[]>();
 
   for (const file of discovery.files) {
-    const { entities, errors } = parseEntityDocuments({ content: file.content });
+    const { entities, errors } = parseFile({ content: file.content });
     if (errors.length > 0) {
       invalid.push({
         issue: {

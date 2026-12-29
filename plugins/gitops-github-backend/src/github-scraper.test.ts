@@ -529,6 +529,16 @@ describe("githubScraper", () => {
     expect(wide.files.map((f) => f.filePath)).toEqual(["top.yaml", "src/c.yaml"]);
   });
 
+  it("enters every folder for a negated path pattern", async () => {
+    const { discover } = largeRepo({
+      root: { items: ["readme.md", "src"], huge: true },
+      src: { items: ["a.yaml", "b.md"] },
+    });
+    const { files, unread } = await discover("!**/*.md");
+    expect(unread).toEqual([]);
+    expect(files.map((f) => f.filePath)).toEqual(["src/a.yaml"]);
+  });
+
   it("gives up on a repository that takes too many requests, and says so", async () => {
     const names = Array.from({ length: MAX_TREE_REQUESTS_PER_REPO }, (_, i) => `d${i}`);
     const { listed, discover } = largeRepo({

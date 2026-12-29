@@ -230,6 +230,10 @@ async function getMatchingFiles(params: {
     }
   };
 
+  // A folder says nothing about its files when the pattern is negated.
+  const canHoldMatch = (folder: string): boolean =>
+    pathPattern.startsWith("!") || minimatch(folder, pathPattern, { partial: true });
+
   const pending = [{ ref: repo.default_branch, folder: "" }];
   for (let next = pending.pop(); next; next = pending.pop()) {
     const { ref, folder } = next;
@@ -249,7 +253,7 @@ async function getMatchingFiles(params: {
     if (level.truncated) truncated = true;
     for (const item of level.tree) {
       const path = folder + item.path;
-      if (item.type === "tree" && minimatch(path, pathPattern, { partial: true })) {
+      if (item.type === "tree" && canHoldMatch(path)) {
         pending.push({ ref: item.sha, folder: `${path}/` });
       }
     }
