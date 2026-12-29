@@ -9,20 +9,31 @@ import { isDeepEqual } from "./useEditorForm";
  * a discard or another record replaces it.
  *
  * ```tsx
- * const input = useTextDraft({ value, toText, parse, onChange });
- * <Input value={input.text} onChange={(event) => input.setText(event.target.value)} />
+ * import { useState } from "react";
+ * import { Input, useTextDraft } from "@checkstack/ui";
+ *
+ * function PortField() {
+ *   const [port, setPort] = useState<number | undefined>(443);
+ *   const input = useTextDraft({
+ *     value: port,
+ *     toText: (value) => (value === undefined ? "" : String(value)),
+ *     parse: (text) => (text === "" ? undefined : Number(text)),
+ *     onValueChange: setPort,
+ *   });
+ *   return <Input value={input.text} onChange={(event) => input.setText(event.target.value)} />;
+ * }
  * ```
  */
 export function useTextDraft<T>({
   value,
   toText,
   parse,
-  onChange,
+  onValueChange,
 }: {
   value: T;
   toText: (value: T) => string;
   parse: (text: string) => T;
-  onChange: (value: T) => void;
+  onValueChange: (value: T) => void;
 }): {
   text: string;
   setText: (text: string) => void;
@@ -34,7 +45,7 @@ export function useTextDraft<T>({
     text: draft !== undefined && isDeepEqual(parse(draft), value) ? draft : toText(value),
     setText: (text) => {
       setDraft(text);
-      onChange(parse(text));
+      onValueChange(parse(text));
     },
     settle: useCallback(() => setDraft(undefined), []),
   };

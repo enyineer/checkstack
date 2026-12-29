@@ -131,7 +131,7 @@ export function PhrasesInput({
     value: phrases,
     toText: (value) => value.join(", "),
     parse: phrasesOf,
-    onChange,
+    onValueChange: onChange,
   });
   return (
     <Input

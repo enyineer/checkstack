@@ -1,5 +1,6 @@
 import { TableScroller } from "./TableScroller";
-import { createContext, useContext, useEffect, useState, type ComponentProps } from "react";
+import { useContext, useEffect, useState, type ComponentProps } from "react";
+import { createRegisteredContext } from "../utils/registered-context";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -129,7 +130,7 @@ const urlTransform = (url: string): string =>
   url.startsWith(MENTION_SCHEME) ? url : defaultUrlTransform(url);
 
 /** Whether the content being rendered is already inside a link. */
-const InsideLinkContext = createContext(false);
+const InsideLinkContext = createRegisteredContext("ui.MarkdownInsideLinkContext", false);
 
 /**
  * Images without alt text are decorative: expose an empty alt so assistive

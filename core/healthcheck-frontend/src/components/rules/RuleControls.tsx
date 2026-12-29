@@ -52,7 +52,7 @@ export function RuleValueInput({
     value: rule.value ?? undefined,
     toText: valueToInputText,
     parse: (text) => valueFromInputText({ text, kind }),
-    onChange,
+    onValueChange: onChange,
   });
   switch (kind) {
     case "none": {

@@ -10,7 +10,7 @@ function NumberField({ onStored }: { onStored: (value: number | undefined) => vo
     value,
     toText: (stored) => (stored === undefined ? "" : String(stored)),
     parse: (text) => (text === "" ? undefined : Number(text)),
-    onChange: (next) => {
+    onValueChange: (next) => {
       setValue(next);
       onStored(next);
     },
