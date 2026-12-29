@@ -457,6 +457,7 @@ export function buildMetricFrames({
       id,
       name,
       ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
+      ...(aggregation === "sum" ? { additive: true } : {}),
       ...(otherCount === undefined ? {} : { otherCount }),
       points: fillBucketAxis({
         values,

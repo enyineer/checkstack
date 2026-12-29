@@ -1,13 +1,13 @@
 import React, { useMemo } from "react";
 import { BarChart3 } from "lucide-react";
 import {
-  collectSeries,
   reduceSeries,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
 import { OTHER_SERIES_STYLE, usePerformance } from "@checkstack/ui";
 import { formatValue } from "../lib/format";
 import { seriesColor } from "../lib/palette";
+import { panelSeries } from "../lib/chart-data";
 import { seriesDisplayNames, panelNote } from "../lib/series-names";
 import {
   THRESHOLD_CSS,
@@ -47,7 +47,7 @@ export const BarGaugeViz: React.FC<VisualizationProps> = ({ frames, options: raw
   const options = parseOptions({ schema: BarGaugeOptionsSchema, options: raw });
   const { isLowPower } = usePerformance();
   const items = useMemo(() => {
-    const series = collectSeries({ frames });
+    const series = panelSeries({ frames });
     const names = seriesDisplayNames({ series });
     const list = series.map((s, i) => ({
       id: s.id,

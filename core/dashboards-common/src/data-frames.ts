@@ -33,6 +33,12 @@ export interface TimeSeries {
   unit?: DashboardUnit;
   points: TimeSeriesPoint[];
   /**
+   * The values of several points add up to a total, as failures or sent bytes
+   * do. A chart that draws many points as one bar sums them then, and averages
+   * everything else. Default: true for the unit `count`, otherwise false.
+   */
+  additive?: boolean;
+  /**
    * Set on the "Other" series a data source adds when it has more series than a
    * chart can show: how many series it stands for. It is always computed from
    * all of them, so stacked totals stay right, and every visualization says how
@@ -51,7 +57,7 @@ export interface TimeSeries {
 export interface MergedPoints {
   /** How many original points one point stands for: its value is their mean. */
   size: number;
-  /** Every original value was a whole number, so the values are counts. */
+  /** The original values add up (see {@link isAdditive}). */
   counts: boolean;
   /** Each calculation, made from the original points. */
   reduced: Record<Reducer, number | null>;
@@ -208,6 +214,18 @@ function reducePoints({
 }
 
 /**
+ * Whether the values of a series add up to a total. The data source knows: whole
+ * numbers alone say nothing, a success rate of 100 is one as well.
+ */
+export function isAdditive({
+  series,
+}: {
+  series: Pick<TimeSeries, "additive" | "unit">;
+}): boolean {
+  return series.additive ?? series.unit === "count";
+}
+
+/**
  * Draw a series with at most `max` points: each new point is the mean of `size`
  * neighbors. Counts treat a missing value as 0, so `value * size`, summed, is
  * still the exact total. Totals, maxima and the like are kept in `merged`. A
@@ -223,7 +241,7 @@ export function mergePoints({
   const { points } = series;
   if (points.length <= max || series.merged !== undefined) return series;
   const size = Math.ceil(points.length / Math.max(1, max));
-  const counts = points.every((p) => p.v === null || Number.isInteger(p.v));
+  const counts = isAdditive({ series });
   const merged: TimeSeriesPoint[] = [];
   // Groups end at the newest point, so the last one is always complete.
   for (let end = points.length; end > 0; end -= size) {

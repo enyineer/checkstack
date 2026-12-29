@@ -47,7 +47,7 @@ describe("mergePoints", () => {
   });
 
   it("keeps the total of counts, also around gaps", () => {
-    const long = series([5, null, 7, 1, null, null, 40, 2, 3, 1]);
+    const long = { ...series([5, null, 7, 1, null, null, 40, 2, 3, 1]), unit: "count" };
     const merged = mergePoints({ series: long, max: 4 });
     expect(merged.points.length).toBeLessThanOrEqual(4);
     const size = merged.merged?.size ?? 1;
@@ -58,6 +58,11 @@ describe("mergePoints", () => {
     expect(reduceSeries({ series: merged, reducer: "sum" })).toBe(59);
     expect(reduceSeries({ series: merged, reducer: "last" })).toBe(1);
     expect(reduceSeries({ series: merged, reducer: "count" })).toBe(7);
+  });
+
+  it("averages whole numbers that are no counts", () => {
+    const rate = { ...series([100, null, 100, null]), unit: "percent" };
+    expect(mergePoints({ series: rate, max: 2 }).points.map((p) => p.v)).toEqual([100, 100]);
   });
 
   it("averages measurements over the values there are", () => {

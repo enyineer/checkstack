@@ -445,6 +445,23 @@ describe("buildMetricFrames", () => {
       seriesLimit,
     });
 
+  it("marks sums as values that add up over time, and nothing else", () => {
+    const additive = (aggregation: "sum" | "max") => {
+      const [built] = buildMetricFrames({
+        results: [{ id: "s", name: "s", data: { grain: "minute", points: [bucket({ at: T0 })] } }],
+        aggregation,
+        kind: { type: "gauge", counterKind: null },
+        unit: "bytes",
+        metricName: "sent",
+        from,
+        to,
+      });
+      return built?.kind === "timeseries" ? built.series[0]?.additive : undefined;
+    };
+    expect(additive("sum")).toBe(true);
+    expect(additive("max")).toBeUndefined();
+  });
+
   it("draws one series per value and one for the rest", () => {
     const frames = frame({
       grain: "minute",

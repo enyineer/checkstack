@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { LineChart as LineChartIcon } from "lucide-react";
 import {
-  collectSeries,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
 import {
@@ -27,7 +26,7 @@ import {
   niceBucketMs,
   rowsToPlotPoints,
   toPlotPoints,
-  uniqueSeriesIds,
+  panelSeries,
 } from "../lib/chart-data";
 import {
   TimeSeriesOptionsSchema,
@@ -57,7 +56,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
     options: rawOptions,
   });
   const series = useMemo(
-    () => uniqueSeriesIds({ series: collectSeries({ frames }) }),
+    () => panelSeries({ frames }),
     [frames],
   );
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -122,7 +121,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
     });
   }, [visible, styles, names, bucketMs, fromMs, toMs]);
 
-  const integers = useMemo(() => allIntegers({ series: visible }), [visible]);
+  const integers = useMemo(() => allIntegers({ series: plotSeries }), [plotSeries]);
   const summary = useMemo(
     () => legendSummary({ series, bucketMs, from: fromMs, to: toMs }),
     [series, bucketMs, fromMs, toMs],

@@ -71,7 +71,9 @@ export function ExploreQueryPage(): React.ReactElement {
 
   // Seed the panel ONCE per seed, as soon as the data source has registered
   // (slot extensions arrive after the first render).
-  const seedKey = searchParams.toString();
+  // Only the seed: the top bar keeps its time range and environment in the same
+  // URL, and changing those must not throw the edited query away.
+  const seedKey = JSON.stringify(seed ?? null);
   const [draft, setDraft] = useState<{ panel: Panel } | undefined>();
   const dataSourceId = seed?.dataSourceId ?? [...dataSources.keys()][0];
   const dataSource = dataSourceId ? dataSources.get(dataSourceId) : undefined;

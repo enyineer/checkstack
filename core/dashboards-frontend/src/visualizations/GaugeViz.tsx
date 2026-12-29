@@ -1,7 +1,6 @@
 import React, { useMemo } from "react";
 import { Gauge } from "lucide-react";
 import {
-  collectSeries,
   reduceSeries,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
@@ -13,6 +12,7 @@ import {
   type Thresholds,
 } from "../lib/thresholds";
 import { GaugeOptionsSchema, parseOptions } from "../lib/viz-options";
+import { panelSeries } from "../lib/chart-data";
 import { seriesDisplayNames, panelNote } from "../lib/series-names";
 import { PanelMessage } from "../components/option-fields";
 import { PanelNote } from "../components/PanelNote";
@@ -131,7 +131,7 @@ const SingleGauge: React.FC<{
 /** Radial gauge(s) with threshold bands around the arc. */
 export const GaugeViz: React.FC<VisualizationProps> = ({ frames, options: raw, width, height }) => {
   const options = parseOptions({ schema: GaugeOptionsSchema, options: raw });
-  const series = useMemo(() => collectSeries({ frames }), [frames]);
+  const series = useMemo(() => panelSeries({ frames }), [frames]);
   if (series.length === 0) {
     return <PanelMessage icon={<Gauge className="h-6 w-6" />} title="No data" description="Nothing was recorded in this time range." />;
   }
