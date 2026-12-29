@@ -269,6 +269,12 @@ function ScheduleEditorForm({
     onSuccess: () => {
       const saved = submitted.current;
       if (!saved) return;
+      // Edits made while it was being saved are still unsaved.
+      if (
+        source === saved.source &&
+        !isScheduleDraftDirty({ draft, baseline: saved.draft })
+      )
+        guard.markSaved();
       setBaseline(saved.draft);
       setBaselineSource(saved.source);
     },

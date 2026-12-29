@@ -206,7 +206,11 @@ function PolicyEditorForm({
     gateInput: { id: policy?.id ?? "" },
     onSuccess: (saved) => {
       setSavedWarnings(saved.warnings);
-      if (submitted.current) setBaseline(submitted.current);
+      if (!submitted.current) return;
+      // Edits made while it was being saved are still unsaved.
+      if (!isPolicyDraftDirty({ draft, baseline: submitted.current }))
+        guard.markSaved();
+      setBaseline(submitted.current);
     },
   });
   /** What the running save sent: the form may change again before it answers. */
