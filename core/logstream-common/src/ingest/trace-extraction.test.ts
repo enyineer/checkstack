@@ -232,3 +232,65 @@ describe("applyTraceExtraction - independence & robustness", () => {
     expect(result.spanId).toBeUndefined();
   });
 });
+
+describe("applyTraceExtraction - slow patterns", () => {
+  it.each([
+    ["\\d+\\d+(x)", "1"],
+    ["a{0,99}a{0,99}a{0,99}a{0,99}(b)", "a"],
+    ["(.{0,100}.{0,100}.{0,100}.{0,100}.{0,100})\\u0001", "x"],
+    ["\\w{1,64}-?\\w{0,64}-?\\w{0,64} trace=(\\w{32})", "w"],
+    [`(?:${"a?".repeat(34)})(b)`, "a"],
+  ])("a flush of long lines with %s ends soon", (bodyRegex, char) => {
+    const compiled = compileTraceExtraction({ traceId: { bodyRegex } });
+    expect(compiled).not.toBeNull();
+    const started = performance.now();
+    for (let line = 0; line < 2000; line++) {
+      applyTraceExtraction({
+        compiled,
+        attributes: undefined,
+        body: char.repeat(TRACE_EXTRACTION_BODY_SLICE),
+        traceId: undefined,
+        spanId: undefined,
+      });
+    }
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(compiled!.linesOverBudget).toBeGreaterThan(0);
+  });
+
+  it("keeps attribute paths and carried ids once the budget is used up", () => {
+    const compiled = compileTraceExtraction({
+      traceId: { attributePaths: ["id"], bodyRegex: "tid=(\\w+)" },
+    })!;
+    compiled.budget.steps = 0;
+    const apply = (input: { attributes?: Record<string, unknown>; traceId?: string }) =>
+      applyTraceExtraction({
+        compiled,
+        attributes: input.attributes,
+        body: "tid=body",
+        traceId: input.traceId,
+        spanId: undefined,
+      }).traceId;
+    expect(apply({ attributes: { id: "attr" } })).toBe("attr");
+    expect(apply({ traceId: "carried" })).toBe("carried");
+    expect(compiled.linesOverBudget).toBe(0);
+    expect(apply({})).toBeUndefined();
+    expect(compiled.linesOverBudget).toBe(1);
+  });
+
+  it("spends little on an ordinary rule", () => {
+    const compiled = compileTraceExtraction({
+      traceId: { bodyRegex: "trace[_-]?id[=:]\\s*([0-9a-fA-F-]{16,36})" },
+    })!;
+    const before = compiled.budget.steps;
+    const line = `${"request done in the service ".repeat(8)}trace_id=${"0af7".repeat(8)} end`;
+    const { traceId } = applyTraceExtraction({
+      compiled,
+      attributes: undefined,
+      body: line,
+      traceId: undefined,
+      spanId: undefined,
+    });
+    expect(traceId).toBe("0af7".repeat(8));
+    expect(before - compiled.budget.steps).toBeLessThan(500);
+  });
+});

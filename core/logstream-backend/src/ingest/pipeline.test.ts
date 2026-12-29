@@ -205,6 +205,26 @@ describe("createIngestPipeline", () => {
     expect(logger.warn).toHaveBeenCalled();
   });
 
+  it("stores the lines of a stream whose trace id pattern is too slow, and warns once", async () => {
+    const logger = createMockLogger();
+    const { pipeline, storage } = harness({ logger });
+    const config = {
+      ...DEFAULT_LOG_STREAM_CONFIG,
+      traceExtraction: { traceId: { bodyRegex: "(.{0,100}.{0,100}.{0,100}.{0,100})\\u0001" } },
+    };
+    for (let round = 0; round < 2; round++) {
+      pipeline.ingest({
+        streamId: "s1",
+        lines: Array.from({ length: 60 }, () => line("info", "x".repeat(4096))),
+        config,
+      });
+      await pipeline.flushNow();
+    }
+    expect(storage.insertLogEventsBatch).toHaveBeenCalledTimes(2);
+    const warnings = logger.warn.mock.calls.map(([message]) => String(message));
+    expect(warnings.filter((message) => message.includes("trace id pattern of stream s1"))).toHaveLength(1);
+  });
+
   it("auto-flushes when the buffer reaches the size threshold", async () => {
     const { pipeline, storage } = harness({ flushSizeThreshold: 3 });
     pipeline.ingest({

@@ -22,6 +22,7 @@ import {
 } from "@checkstack/telemetry-backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
+  findTraceExtractionProblem,
   LogStreamConfigSchema,
   logstreamResourceTypes,
   normalizeTraceId,
@@ -44,6 +45,7 @@ import {
   type ImportantEvent,
   type StreamOverview,
   type StreamForPicker,
+  type TraceExtractionRules,
   type LogStreamSummary,
   type IngestCounters,
   type StreamSeverityTotals,
@@ -102,6 +104,11 @@ import {
 
 /** How many raw rows to delete per statement in the deleteStream cascade. */
 const EVENT_DELETE_BATCH = 10_000;
+
+function assertUsableTraceExtraction(rules: TraceExtractionRules | undefined): void {
+  const problem = findTraceExtractionProblem({ rules });
+  if (problem) throw new ORPCError("BAD_REQUEST", { message: problem });
+}
 
 /** Top-patterns count surfaced on the overview page. */
 const OVERVIEW_TOP_PATTERNS = 5;
@@ -330,6 +337,7 @@ export function createLogstreamService({
 
   const singleStream: Omit<LogstreamService, keyof LogMultiStreamReads> = {
     async createStream(input, { emitHook }) {
+      assertUsableTraceExtraction(input.config?.traceExtraction);
       await validateEnvironment({ environmentId: input.environmentId });
       const config = LogStreamConfigSchema.parse(input.config ?? {});
       const id = crypto.randomUUID();
@@ -367,6 +375,7 @@ export function createLogstreamService({
     async updateStream({ id, body }, { emitHook }) {
       const existing = await getStreamRowOrThrow(id);
       await validateEnvironment({ environmentId: body.environmentId });
+      assertUsableTraceExtraction(body.config?.traceExtraction);
       const nextConfig = body.config
         ? LogStreamConfigSchema.parse(
             mergePartialUpdate({

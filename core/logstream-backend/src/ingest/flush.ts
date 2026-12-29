@@ -82,6 +82,8 @@ export interface FlushPlan {
   variableDeltas: VariableBucketDelta[];
   eventRows: NewLogEvent[];
   droppedByCap: number;
+  /** Stored lines without an extracted id because the stream's pattern is too slow. */
+  linesOverExtractionBudget: number;
   worstBand: SeverityBand;
   /**
    * Worst band over the lines that count toward ALERTING (i.e. excluding lines
@@ -271,6 +273,7 @@ export async function prepareFlush({
     variableDeltas: [...variableMap.values()],
     eventRows,
     droppedByCap,
+    linesOverExtractionBudget: traceExtraction?.linesOverBudget ?? 0,
     worstBand: worst,
     alertWorstBand: alertWorst,
     errorDelta,

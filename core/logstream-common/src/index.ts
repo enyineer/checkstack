@@ -143,6 +143,7 @@ export {
   TraceExtractionFieldRuleSchema,
   type TraceExtractionRules,
   TraceExtractionRulesSchema,
+  findTraceExtractionProblem,
   type UpdateLogStream,
   UpdateLogStreamSchema,
 } from "./schemas";

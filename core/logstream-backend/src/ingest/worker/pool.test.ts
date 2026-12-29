@@ -58,6 +58,7 @@ function makePlan(streamId: string): FlushPlan {
     variableDeltas: [],
     eventRows: [],
     droppedByCap: 0,
+    linesOverExtractionBudget: 0,
     worstBand: "info" as SeverityBand,
     alertWorstBand: "info" as SeverityBand,
     errorDelta: 0,

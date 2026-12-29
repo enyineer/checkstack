@@ -41,17 +41,18 @@ An extraction rule per field (`traceId`, `spanId`) offers two probes:
 }
 ```
 
-Guard rails: the regex must compile, contain a capture group, and pass
-a backtracking-safety analysis (all validated by zod at config-save
-time). The analysis rejects the super-linear classes - backreferences,
-any quantifier over a group containing a quantifier or alternation
-(`(a+)+`, `(a|b)+` - use `[ab]+`), and more than two unbounded
-quantifiers - because the pattern runs inside the shared ingest flush
-worker, where a catastrophic-backtracking pattern would stall ingest
-for every stream. The regex only ever sees the first 4096 characters
+Guard rails: the regex must compile, contain a capture group and have no
+backreference (validated when the config is saved). It never runs in
+`RegExp`, which can need seconds for one line: it runs in the matcher
+behind `compileUserPattern` (`@checkstack/common`), whose work grows with
+the length of the text. All body regexes of a stream share a limit per
+flush. Past it, the remaining lines are stored without an extracted id and
+the backend logs a warning that names the stream, so one stream's pattern
+never holds up the lines of the others.
+The regex only ever sees the first 4096 characters
 of the body, extracted ids are trimmed, dash-stripped and lowercased,
-and ids longer than 64 characters are discarded. A rule that stops
-compiling is treated as absent rather than failing the flush.
+and ids longer than 64 characters are discarded. A stored rule
+that cannot run is treated as absent rather than failing the flush.
 
 ## Cross-stream lookups
 
