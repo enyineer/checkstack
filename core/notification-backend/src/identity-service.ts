@@ -56,7 +56,7 @@ import {
   type IdentitySettingsStore,
 } from "./identity-settings";
 import type { IdentityRow, IdentityStore } from "./identity-store";
-import type { StrategyService } from "./strategy-service";
+import { configOrDefaults, type StrategyService } from "./strategy-service";
 
 /** Verification purpose of a personal address confirmation code. */
 export const IDENTITY_PURPOSE = "notification.identity";
@@ -411,15 +411,15 @@ export function createIdentityService(deps: IdentityServiceDeps) {
         const config = await configOf(strategy);
         for (const userId of userIds) {
           if (contacts.has(userId) || config === undefined) continue;
-          const pref = await strategyService.getUserPreference(userId, strategy.qualifiedId);
-          if (!pref?.userConfig) continue;
           try {
+            const pref = await strategyService.getUserPreference(userId, strategy.qualifiedId);
+            if (!pref?.userConfig) continue;
             const address = fromUserConfig({ userConfig: pref.userConfig, config });
             if (address !== undefined) {
               contacts.set(userId, strategy.personal.contact({ address }));
             }
           } catch {
-            // Not an address: the person is not reached on this channel.
+            // Unreadable or not an address: only this person is not reached here.
           }
         }
       }
@@ -468,10 +468,13 @@ export function createIdentityService(deps: IdentityServiceDeps) {
     const own = await store.listForUser({ userId });
     const rows = new Map(own.map((row) => [row.strategyQualifiedId, row]));
     const result: MyChannelIdentity[] = [];
-    for (const strategy of personalStrategies()) {
-      const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
-      if (!meta.enabled) continue;
-      const config = await configOf(strategy);
+    const strategies = personalStrategies();
+    const stored = await strategyService.getStrategySettings({ strategies });
+    for (const strategy of strategies) {
+      const saved = stored.get(strategy.qualifiedId);
+      // A channel whose settings cannot be read must not hide the others.
+      if (!saved?.meta.enabled || saved.unreadable) continue;
+      const config = configOrDefaults({ schema: strategy.config, stored: saved.config });
       const current = await settings.get(strategy.qualifiedId);
       const spec = loginSpecOf(strategy, config);
       const row = rows.get(strategy.qualifiedId);

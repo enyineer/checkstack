@@ -1,7 +1,7 @@
 import { type NotificationSendContext, type NotificationStrategyRegistry, type PersonalDirectoryEntry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import type { Logger } from "@checkstack/common";
+import { Versioned, type Logger } from "@checkstack/common";
 import {
   createIdentityService,
   isProvenByPerson,
@@ -28,6 +28,12 @@ interface Options {
   savedUserConfig?: Record<string, Record<string, unknown>>;
   enabled?: boolean;
   sendFails?: boolean;
+  /** The stored settings of the channel cannot be read. */
+  unreadable?: boolean;
+  /** A second personal channel, whose settings are fine. */
+  otherChannel?: boolean;
+  /** People whose stored preference cannot be read. */
+  brokenPreferences?: string[];
 }
 
 function person(id: string, overrides: Partial<UserIdentityFacts> = {}): UserIdentityFacts {
@@ -63,6 +69,7 @@ function harness(options: Options = {}) {
     label: "Chat",
     icon: "MessageSquare",
     contactResolution: { type: "identity" },
+    config: new Versioned({ version: 1, schema: z.object({ baseUrl: z.string() }) }),
     send: async (ctx: NotificationSendContext<unknown, unknown, unknown>) => {
       sends.push(ctx);
       return options.sendFails ? { ok: false, error: "boom" } : { ok: true };
@@ -104,14 +111,30 @@ function harness(options: Options = {}) {
   } as unknown as RegisteredNotificationStrategy;
   const registry = {
     getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => (id === QID ? strategy : undefined),
-    getStrategies: () => [strategy],
+    getStrategies: () => [
+      strategy,
+      ...(options.otherChannel ? [{ ...strategy, qualifiedId: "other.chat" }] : []),
+    ],
   } as unknown as NotificationStrategyRegistry;
   const saved = options.savedUserConfig ?? {};
   const strategyService = {
     getStrategyMeta: async () => ({ enabled: options.enabled ?? true }),
     getStrategyConfig: async () => ({ baseUrl: "https://chat.example" }),
-    getUserPreference: async (userId: string) =>
-      saved[userId] ? { enabled: true, userConfig: saved[userId] } : undefined,
+    getStrategySettings: async ({ strategies }: { strategies: RegisteredNotificationStrategy[] }) =>
+      new Map(
+        strategies.map(({ qualifiedId }) => [
+          qualifiedId,
+          {
+            meta: { enabled: options.enabled ?? true },
+            config: { baseUrl: "https://chat.example" },
+            unreadable: qualifiedId === QID && (options.unreadable ?? false),
+          },
+        ]),
+      ),
+    getUserPreference: async (userId: string) => {
+      if (options.brokenPreferences?.includes(userId)) throw new Error("cannot decrypt");
+      return saved[userId] ? { enabled: true, userConfig: saved[userId] } : undefined;
+    },
     listUserPreferencesForStrategy: async () =>
       Object.entries(saved).map(([userId, userConfig]) => ({
         userId,
@@ -166,6 +189,15 @@ describe("upgrade import", () => {
     expect(await h.service.ensureLegacyImported(h.strategy as never)).toBe(0);
     const contacts = await h.service.contactsFor({ strategy: h.strategy, userIds: ["ann", "bob"] });
     expect([...contacts]).toEqual([["ann", "ann.k"]]);
+  });
+
+  it("one person's unreadable settings do not hide the addresses of the others", async () => {
+    const h = harness({
+      savedUserConfig: { ann: { handle: "ann.k" }, bob: { handle: "bob.b" } },
+      brokenPreferences: ["ann"],
+    });
+    const contacts = await h.service.contactsFor({ strategy: h.strategy, userIds: ["ann", "bob"] });
+    expect([...contacts]).toEqual([["bob", "bob.b"]]);
   });
 
   it("never reaches anyone through the old guess before the directory confirmed it", async () => {
@@ -471,6 +503,12 @@ describe("your channels", () => {
     const h = harness({ people: [person("ann", { emailVerified: false })] });
     const [mine] = await h.service.getMine({ userId: "ann" });
     expect(mine).toMatchObject({ strategyId: QID, status: "none", emailVerified: false, canSignIn: false });
+  });
+
+  it("still lists the other channels when the settings of one cannot be read", async () => {
+    const h = harness({ unreadable: true, otherChannel: true });
+    const mine = await h.service.getMine({ userId: "ann" });
+    expect(mine.map((channel) => channel.strategyId)).toEqual(["other.chat"]);
   });
 
   it("disconnecting does not bring a saved old-style address back", async () => {
