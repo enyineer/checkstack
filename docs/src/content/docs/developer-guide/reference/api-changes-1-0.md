@@ -125,7 +125,9 @@ Each entry says what the versioned API does now.
   - `exists` and `isNull` are separate: a field that is present with the value `null` exists.
   - No silent numeric coercion: a number rule compares numbers only. Migrated rules on text values and every migrated JSONPath rule use `expectedType: any`, which still accepts numeric text such as `"200"` for `200`, but never coerces `""`, `null`, `true` or a list.
   - A migrated JSONPath that can match several values (a wildcard, filter, slice or recursive descent) gets `match: every`: every matched value must satisfy the rule, and the failing item is reported. Before, the operator was applied to the list of matches.
-  - An invalid regular expression or JSONPath, or a pattern with nested repetition or a backreference, is rejected on save. Patterns are limited to 500 characters and are tested against at most 64 KiB of text.
+  - An invalid regular expression or JSONPath, or a pattern with a backreference (`\1`), is rejected on save. Patterns are limited to 500 characters and are tested against at most 64 KiB of text. A pattern or JSONPath that needs too much work on a response is a rule error.
+  - The limits of a rule (field 200, JSONPath 500, value 2000 characters, 100 rules per check item) apply when you save. A stored rule outside them still loads and runs. A stored rule whose operator does not exist is shown, and reports an error until you correct or remove it.
+  - `legacyComparison` is kept only on a rule the stored check already has it on.
   - A rule that cannot be evaluated (invalid path, source is not JSON) is an **error**, a third state next to pass and fail, and fails closed with its severity.
 - **Behavior** A rule or group can have severity `degraded`. A run whose only failing rules are degraded is **degraded** (amber), not unhealthy, and degraded runs count toward the degraded threshold only, never toward unhealthy. System health, status pages and the problems list show it as degraded (warning).
 - **Behavior** A transport failure (DNS, connect, TLS, request, response, timeout) is recorded with the stage it happened in, separate from a failed rule.

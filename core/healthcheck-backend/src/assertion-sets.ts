@@ -1,9 +1,9 @@
 import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import {
-  isAssertionGroup,
+  flattenAssertionSet,
   normalizeAssertionSet,
   readAssertionSet,
-  type AssertionRule,
+  type GroupMemberRule,
 } from "@checkstack/common";
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import { ORPCError } from "@orpc/server";
@@ -33,18 +33,15 @@ export function normalizeCollectorEntries<T extends EntryWithAssertions>(
   );
 }
 
-/** What makes two rules the same rule, whoever wrote them down. */
-function ruleIdentity({
-  field,
-  jsonPath,
-  operator,
-  value,
-}: {
+interface RuleIdentityParts {
   field: string;
   jsonPath?: string;
   operator: string;
   value?: unknown;
-}): string {
+}
+
+/** What makes two rules the same rule, whoever wrote them down. */
+function ruleIdentity({ field, jsonPath, operator, value }: RuleIdentityParts): string {
   // 0.x wrote a JSONPath rule's field as `body.$`, and any value as text.
   return JSON.stringify([
     field.replace(/\.\$$/, ""),
@@ -57,12 +54,23 @@ function ruleIdentity({
 /** The keys a rule written for 0.x can have. */
 const LEGACY_RULE_KEYS = new Set(["field", "jsonPath", "operator", "value"]);
 
+type AuthoredItem = NonNullable<EntryWithAssertions["assertions"]>[number];
+/** Both name the same field, path and comparison; the expected value may differ. */
+function sameComparison(a: RuleIdentityParts, b: RuleIdentityParts): boolean {
+  return ruleIdentity({ ...a, value: undefined }) === ruleIdentity({ ...b, value: undefined });
+}
+
 /**
- * Let a rule written for 0.x keep its comparison when it is sent again. A Git
- * manifest or an API script from before the upgrade still says
- * `{ field, operator, value }`; when the stored check holds that very rule with
- * `legacyComparison`, it is the same rule and keeps its id and its result. A
- * rule that uses any 1.0 key, or that is not stored, is a new rule.
+ * Decide which incoming rules compare as 0.x did. That is a property of a
+ * STORED rule, never something a writer can ask for: `legacyComparison` skips
+ * the checks a new rule has to pass.
+ *
+ * - A rule that says `legacyComparison` keeps it only when the stored check
+ *   holds that rule.
+ * - A Git manifest or an API script from before the upgrade still says
+ *   `{ field, operator, value }`. When the stored check holds that very rule
+ *   with `legacyComparison`, it is the same rule and keeps its id and result.
+ * - Any other rule is a new rule.
  */
 export function carryLegacyRules<T extends EntryWithAssertions>({
   collectors,
@@ -72,25 +80,38 @@ export function carryLegacyRules<T extends EntryWithAssertions>({
   stored: ReadonlyArray<EntryWithAssertions> | null | undefined;
 }): T[] | undefined {
   if (!collectors) return undefined;
-  const legacyByCollector = new Map<string, Map<string, AssertionRule>>();
+  const legacyByCollector = new Map<string, GroupMemberRule[]>();
   for (const entry of stored ?? []) {
-    for (const item of readAssertionSet(entry.assertions)) {
-      if (isAssertionGroup(item) || !item.legacyComparison) continue;
-      const rules = legacyByCollector.get(entry.collectorId) ?? new Map<string, AssertionRule>();
-      rules.set(ruleIdentity(item), item);
+    for (const { rule } of flattenAssertionSet(readAssertionSet(entry.assertions))) {
+      if (!rule.legacyComparison) continue;
+      const rules = legacyByCollector.get(entry.collectorId) ?? [];
+      rules.push(rule);
       legacyByCollector.set(entry.collectorId, rules);
     }
   }
-  if (legacyByCollector.size === 0) return [...collectors];
   return collectors.map((entry) => {
-    const legacy = legacyByCollector.get(entry.collectorId);
-    if (!legacy || !Array.isArray(entry.assertions)) return entry;
+    if (!Array.isArray(entry.assertions)) return entry;
+    const legacy = legacyByCollector.get(entry.collectorId) ?? [];
+    const storedAs = (rule: RuleIdentityParts) =>
+      legacy.find((known) => ruleIdentity(known) === ruleIdentity(rule));
+    const checkFlag = <R extends RuleIdentityParts & { id?: string; legacyComparison?: boolean }>(
+      rule: R,
+    ): R => {
+      if (rule.legacyComparison === undefined) return rule;
+      // Editing only the expected value keeps the rule, and how it compares.
+      const known =
+        storedAs(rule) ?? legacy.find(({ id }) => id === rule.id);
+      return known && sameComparison(known, rule) ? rule : { ...rule, legacyComparison: undefined };
+    };
     return {
       ...entry,
-      assertions: entry.assertions.map((rule) => {
-        if (!Object.keys(rule).every((key) => LEGACY_RULE_KEYS.has(key))) return rule;
-        const parsed = LegacyRuleSchema.safeParse(rule);
-        return (parsed.success && legacy.get(ruleIdentity(parsed.data))) || rule;
+      assertions: entry.assertions.map((item): AuthoredItem => {
+        if ("kind" in item) return { ...item, rules: item.rules.map((rule) => checkFlag(rule)) };
+        if (!Object.keys(item).every((key) => LEGACY_RULE_KEYS.has(key))) {
+          return checkFlag(item);
+        }
+        const parsed = LegacyRuleSchema.safeParse(item);
+        return (parsed.success && storedAs(parsed.data)) || item;
       }),
     };
   });

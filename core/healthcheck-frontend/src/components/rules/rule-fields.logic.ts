@@ -176,6 +176,7 @@ export function changeRuleField<R extends AnyRuleInput>({
     match: _match,
     index: _index,
     legacyComparison: _legacy,
+    unreadable: _unreadable,
     ...rest
   } = rule;
   return { ...rest, field: field.field, operator } as R;
@@ -214,7 +215,7 @@ export function changeRuleJsonPath<R extends AnyRuleInput>({
   jsonPath: string;
   field: AssertableFieldDto | undefined;
 }): R {
-  const { jsonPath: _previous, legacyComparison: _legacy, ...rest } = rule;
+  const { jsonPath: _previous, legacyComparison: _legacy, unreadable: _unreadable, ...rest } = rule;
   const base = (jsonPath === "" ? rest : { ...rest, jsonPath }) as R;
   const trimmed = jsonPath.trim();
   const many = trimmed !== "" && isIndefiniteJsonPath(trimmed);
@@ -226,9 +227,9 @@ export function changeRuleJsonPath<R extends AnyRuleInput>({
   return base;
 }
 
-/** The rule compared the 1.0 way, for a rule kept from before 1.0. */
+/** The rule compared the 1.0 way, for a rule kept from (or broken) before 1.0. */
 export function withCurrentComparison<R extends AnyRuleInput>({ rule }: { rule: R }): R {
-  const { legacyComparison: _legacy, ...rest } = rule;
+  const { legacyComparison: _legacy, unreadable: _unreadable, ...rest } = rule;
   return rest as R;
 }
 

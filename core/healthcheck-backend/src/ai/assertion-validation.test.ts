@@ -57,7 +57,7 @@ describe("validateCollectorAssertions (AI dry run)", () => {
     const issues = validateCollectorAssertions({
       collectors: [
         entry([
-          { field: "statusText", operator: "matches", value: "(a+)+$" },
+          { field: "statusText", operator: "matches", value: "(a)\\1" },
           { field: "statusText", operator: "matches", value: "([" },
         ]),
       ],

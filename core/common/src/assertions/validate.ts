@@ -11,8 +11,13 @@ import {
   isNumericOperator,
   isValuelessOperator,
   LENGTH_OPERATORS,
+  MAX_RULES_PER_SET,
   PATTERN_OPERATORS,
+  RULE_FIELD_MAX,
+  RULE_JSON_PATH_MAX,
+  RULE_VALUE_MAX,
 } from "./model";
+import { countLabel } from "../count-label";
 import { checkJsonPathSyntax, isIndefiniteJsonPath } from "./json-path";
 import { checkRulePattern } from "./safe-pattern";
 import { operatorsForKind, type AssertableFieldDto } from "./collector-result";
@@ -41,6 +46,9 @@ function validateRule({
   path: Array<string | number>;
   assertable?: ReadonlyArray<AssertableFieldDto>;
 }): AssertionIssue[] {
+  if (rule.unreadable) {
+    return [{ path: [...path, "operator"], message: `This rule cannot run: ${rule.unreadable}.` }];
+  }
   // A rule kept from before 1.0 runs as it always did; only a number that is no
   // number (typed in the editor) can make it useless.
   if (rule.legacyComparison) {
@@ -59,7 +67,23 @@ function validateRule({
   const declared = assertable?.find((entry) => entry.field === field);
   const jsonPath = rule.jsonPath?.trim();
 
-  if (assertable && !declared) {
+  if (field === "") {
+    issues.push({ path: [...path, "field"], message: "Choose the field this rule reads." });
+  }
+  for (const { key, text, max } of [
+    { key: "field", text: rule.field, max: RULE_FIELD_MAX },
+    { key: "jsonPath", text: rule.jsonPath, max: RULE_JSON_PATH_MAX },
+    { key: "value", text: rule.value, max: RULE_VALUE_MAX },
+  ]) {
+    if (typeof text === "string" && text.length > max) {
+      issues.push({
+        path: [...path, key],
+        message: `This text has ${countLabel({ count: text.length, singular: "character" })}; the most is ${max}.`,
+      });
+    }
+  }
+
+  if (assertable && !declared && field !== "") {
     const jsonFields = assertable.filter((entry) => entry.kind === "json");
     const jsonHint =
       jsonFields.length > 0
@@ -168,6 +192,14 @@ export function validateAssertionSet({
   assertable?: ReadonlyArray<AssertableFieldDto>;
 }): AssertionIssue[] {
   const issues: AssertionIssue[] = [];
+  // Rules kept from before 1.0 do not count: 0.x had no limit.
+  const current = set.filter((item) => isAssertionGroup(item) || !item.legacyComparison);
+  if (current.length > MAX_RULES_PER_SET) {
+    issues.push({
+      path: [],
+      message: `This check item has ${countLabel({ count: current.length, singular: "rule" })}; the most is ${MAX_RULES_PER_SET}.`,
+    });
+  }
   const seen = new Set<string>();
   const checkId = (id: string, path: Array<string | number>) => {
     if (seen.has(id)) {

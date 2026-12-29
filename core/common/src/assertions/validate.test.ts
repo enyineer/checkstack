@@ -8,7 +8,7 @@ import {
   defineResultViewerKind,
   type AssertableFieldOf,
 } from "./collector-result";
-import { checkRulePattern, findUnsafePatternConstruct } from "./safe-pattern";
+import { checkRulePattern } from "./safe-pattern";
 import { isIndefiniteJsonPath } from "./json-path";
 
 const issuesOf = (input: unknown[]) =>
@@ -61,7 +61,7 @@ describe("validateAssertionSet (save time)", () => {
     expect(issues[0]?.message).toContain("Invalid pattern");
   });
   it("rejects a catastrophic regex at save", () => {
-    expect(issuesOf([{ field: "body", operator: "matches", value: "(a+)+" }])).toHaveLength(1);
+    expect(issuesOf([{ field: "body", operator: "matches", value: "(a)\\1" }])).toHaveLength(1);
   });
   it("requires a match mode for a path that can match several values", () => {
     const issues = issuesOf([
@@ -100,19 +100,49 @@ describe("validateAssertionSet (save time)", () => {
   });
 });
 
+describe("limits of a new rule", () => {
+  const long = (length: number) => "x".repeat(length);
+
+  it("refuses long texts and an empty field on save", () => {
+    const paths = [
+      issuesOf([{ field: "body", operator: "equals", value: long(2001) }]),
+      issuesOf([{ field: "body", jsonPath: `$.${long(500)}`, operator: "isTrue" }]),
+      issuesOf([{ field: long(201), operator: "isTrue" }]),
+      issuesOf([{ field: "", operator: "isTrue" }]),
+    ].map((issues) => issues.map((issue) => issue.path.at(-1)));
+    expect(paths).toEqual([["value"], ["jsonPath"], ["field"], ["field"]]);
+  });
+
+  it("refuses more than 100 rules, not counting the ones kept from before 1.0", () => {
+    const rule = { field: "statusCode", operator: "equals", value: 200 };
+    const many = Array.from({ length: 101 }, () => rule);
+    expect(issuesOf(many)[0]?.message).toContain("101 rules");
+    expect(issuesOf(many.map((entry) => ({ ...entry, legacyComparison: true })))).toEqual([]);
+  });
+
+  it("asks for a rule the server could not read to be corrected", () => {
+    const [issue] = issuesOf([{ field: "v", operator: "exists", unreadable: '"eq" is not a comparison' }]);
+    expect(issue?.message).toContain('"eq" is not a comparison');
+  });
+});
+
 describe("pattern safety", () => {
   it.each([
-    ["(a+)+", true],
-    ["(a*)*b", true],
-    ["(\\d+\\.)+", true],
-    ["(x)\\1", true],
-    ["^ok$", false],
-    ["(a|b)*", false],
-    ["^(\\d{1,3}\\.){3}\\d{1,3}$", false],
-    ["[(a+)+]", false],
-  ])("%s unsafe=%p", (pattern, unsafe) => {
-    expect(findUnsafePatternConstruct(pattern) !== undefined).toBe(unsafe);
+    ["(x)\\1", "backreferences"],
+    ["(?<x>a)\\k<x>", "backreferences"],
+    ["((a{99}){99}){99}", "repeats too much"],
+    ["(".repeat(240) + ")".repeat(240), "nested too deeply"],
+    ["a**", "Invalid pattern"],
+  ])("refuses %s", (pattern, reason) => {
+    expect(checkRulePattern(pattern)).toContain(reason);
   });
+  // How a pattern looks does not matter: none of these can block (linear-regex.test.ts).
+  it.each(["^ok$", "(a|b)*", "(a+)+", "(a|a)*b", "error.*code.*id.*timeout", "^(?!.*error)"])(
+    "accepts %s",
+    (pattern) => {
+      expect(checkRulePattern(pattern)).toBeUndefined();
+    },
+  );
   it("bounds pattern length", () => {
     expect(checkRulePattern("a".repeat(501))).toContain("longer");
   });

@@ -209,9 +209,19 @@ export const RULE_ID_MAX = 64;
 export const MAX_RULES_PER_SET = 100;
 export const MAX_RULES_PER_GROUP = 50;
 
+/*
+ * Limits of a rule written today. `validateAssertionSet` enforces them on save,
+ * never the schemas below: 0.x stored rules without limits, the schemas also
+ * describe what the API returns, and one long value must not make the whole
+ * list of checks unreadable.
+ */
+export const RULE_FIELD_MAX = 200;
+export const RULE_JSON_PATH_MAX = 500;
+export const RULE_VALUE_MAX = 2000;
+
 /** A stored expected value. */
 export const RuleValueSchema = z.union([
-  z.string().max(2000),
+  z.string(),
   z.number(),
   z.boolean(),
   z.null(),
@@ -229,19 +239,18 @@ const ruleShape = {
     ),
   field: z
     .string()
-    .min(1)
-    .max(200)
-    .describe("Result field the rule reads, e.g. statusCode or body."),
+    .describe("Result field the rule reads, e.g. statusCode or body (1 to 200 characters)."),
   jsonPath: z
     .string()
-    .max(500)
     .optional()
-    .describe("JSONPath into a JSON field (e.g. a response body), e.g. $.status."),
+    .describe(
+      "JSONPath into a JSON field (e.g. a response body), e.g. $.status. At most 500 characters.",
+    ),
   operator: RuleOperatorSchema.describe(
     "Worded comparison: equals (is), notEquals (is not), lessThan, contains, notContains, matches, exists, notExists, isNull, ...",
   ),
   value: RuleValueSchema.optional().describe(
-    "Expected value. Omit for operators without one (exists, isTrue, isEmpty, ...).",
+    "Expected value, text of at most 2000 characters. Omit for operators without one (exists, isTrue, isEmpty, ...).",
   ),
   expectedType: RuleExpectedTypeSchema.default("any"),
   match: RuleMatchModeSchema.optional(),
@@ -263,6 +272,12 @@ const ruleShape = {
     .optional()
     .describe(
       "Set by the upgrade on a rule written before 1.0: it keeps comparing as it did (a missing or null field counts as empty, a list is compared as a whole). Leave it out for a new rule.",
+    ),
+  unreadable: z
+    .string()
+    .optional()
+    .describe(
+      "Set by the server on a stored rule it cannot read: what is wrong with it. The rule reports an error until it is corrected or removed. Leave it out when writing a rule.",
     ),
 };
 
@@ -298,9 +313,8 @@ export type AssertionItem = z.infer<typeof AssertionItemSchema>;
 /** A stored assertion set (top level = All of). */
 export const AssertionSetSchema = z
   .array(AssertionItemSchema)
-  .max(MAX_RULES_PER_SET)
   .describe(
-    "Rules the collector result must satisfy (all must hold). An item is a rule or a group { kind: group, mode: all|any|none, rules }.",
+    "Rules the collector result must satisfy (all must hold), at most 100 items. An item is a rule or a group { kind: group, mode: all|any|none, rules }.",
   );
 export type AssertionSet = z.infer<typeof AssertionSetSchema>;
 
@@ -341,24 +355,21 @@ export const AssertionGroupInputSchema = AssertionGroupSchema.extend({
  */
 export const AssertionSetInputSchema = z
   .array(z.union([AssertionGroupInputSchema, AssertionRuleInputSchema]))
-  .max(MAX_RULES_PER_SET)
   .describe(AssertionSetSchema.description ?? "");
 
 /** Internal: the authored form with defaults FILLED (ids still optional). */
-const DefaultedSetSchema = z
-  .array(
-    z.union([
-      AssertionGroupSchema.extend({
-        id: ruleShape.id.optional(),
-        rules: z
-          .array(GroupMemberRuleSchema.extend({ id: ruleShape.id.optional() }))
-          .min(1)
-          .max(MAX_RULES_PER_GROUP),
-      }),
-      AssertionRuleSchema.extend({ id: ruleShape.id.optional() }),
-    ]),
-  )
-  .max(MAX_RULES_PER_SET);
+const DefaultedSetSchema = z.array(
+  z.union([
+    AssertionGroupSchema.extend({
+      id: ruleShape.id.optional(),
+      rules: z
+        .array(GroupMemberRuleSchema.extend({ id: ruleShape.id.optional() }))
+        .min(1)
+        .max(MAX_RULES_PER_GROUP),
+    }),
+    AssertionRuleSchema.extend({ id: ruleShape.id.optional() }),
+  ]),
+);
 export type AssertionSetInput = z.input<typeof AssertionSetInputSchema>;
 
 /**
@@ -438,20 +449,70 @@ export function normalizeAssertionSet(input: unknown): AssertionSet {
   });
 }
 
+type AuthoredItem = z.infer<typeof AssertionSetInputSchema>[number];
+
+/** The parts of a stored rule beside its field, operator and value. */
+const OPTIONAL_RULE_KEYS = [
+  "id",
+  "jsonPath",
+  "expectedType",
+  "match",
+  "index",
+  "optional",
+  "severity",
+  "legacyComparison",
+  "unreadable",
+] as const;
+
 /**
- * Leniently read a stored set: entries that do not parse are dropped (a
- * corrupt entry must never take the whole check down). Pair with
- * {@link normalizeAssertionSet} on every write path.
+ * Read a stored rule that does not fit the schema. 0.x accepted any value and
+ * any operator. A value that is no scalar becomes its text, which is what 0.x
+ * compared; a rule whose operator does not exist stays visible and reports an
+ * error, so the check never passes because a rule was left out.
+ */
+function readBrokenRule(stored: unknown): AuthoredItem {
+  const source = z.record(z.string(), z.unknown()).catch({}).parse(stored);
+  const kept: Record<string, unknown> = {};
+  for (const key of OPTIONAL_RULE_KEYS) {
+    const part = AssertionRuleInputSchema.shape[key].safeParse(source[key]);
+    if (part.success && part.data !== undefined) kept[key] = part.data;
+  }
+  const value = RuleValueSchema.optional().safeParse(source.value);
+  const operator = RuleOperatorSchema.safeParse(source.operator);
+  let unreadable: string | undefined;
+  if ("kind" in source) unreadable = "this group cannot be read; remove it and add its rules again";
+  else if (!operator.success) {
+    unreadable = `${JSON.stringify(source.operator) ?? "nothing"} is not a comparison; choose one or remove the rule`;
+  }
+  return AssertionRuleInputSchema.parse({
+    ...kept,
+    field: typeof source.field === "string" ? source.field : "",
+    operator: operator.success ? operator.data : "exists",
+    ...(value.success ? { value: value.data } : { value: String(source.value) }),
+    ...(unreadable ? { unreadable } : {}),
+  });
+}
+
+/**
+ * A stored set in the authored form, item by item: what fits the schema is
+ * returned as it is, anything else through {@link readBrokenRule}. Every read
+ * of a stored check goes through here, so one odd rule never makes a check, or
+ * the list it is in, unreadable.
+ */
+export function readStoredRules(stored: unknown): AuthoredItem[] {
+  if (!Array.isArray(stored)) return [];
+  return stored.map((entry: unknown) => {
+    const parsed = AssertionSetInputSchema.element.safeParse(entry);
+    return parsed.success ? parsed.data : readBrokenRule(entry);
+  });
+}
+
+/**
+ * Leniently read a stored set (see {@link readStoredRules}) with ids and
+ * defaults filled. Pair with {@link normalizeAssertionSet} on every write path.
  */
 export function readAssertionSet(stored: unknown): AssertionSet {
-  if (!Array.isArray(stored)) return [];
-  const items: unknown[] = [];
-  for (const entry of stored) {
-    if (AssertionSetInputSchema.element.safeParse(entry).success) {
-      items.push(entry);
-    }
-  }
-  return normalizeAssertionSet(items);
+  return normalizeAssertionSet(readStoredRules(stored));
 }
 
 /** Every rule of a set, flattened (group members included), with its group. */

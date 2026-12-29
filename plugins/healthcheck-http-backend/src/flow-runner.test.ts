@@ -667,3 +667,36 @@ describe("HTTP flow: failure messages and masking of assertion values", () => {
     expect(JSON.stringify(graded.evaluation)).not.toContain(secret);
   });
 });
+
+describe("regex extract", () => {
+  const extractWith = async ({ expression, body }: { expression: string; body: string }) => {
+    const { client } = scripted(() => jsonResponse({ id: body }));
+    const { result } = await runFlowCheck({
+      client,
+      config: flowConfig({
+        steps: [
+          {
+            type: "request",
+            id: "a",
+            name: "A",
+            url: "https://api.test/a",
+            extract: [{ from: "regex", expression, variable: "v", sensitive: false }],
+          },
+        ],
+      }),
+    });
+    return String(result.trace);
+  };
+
+  it("reads the first capture group", async () => {
+    expect(await extractWith({ expression: 'id":"(\\w+)-', body: "abc-1" })).toContain('"abc"');
+  });
+
+  it("answers at once on a body made to be slow, and says when it cannot run", async () => {
+    const started = performance.now();
+    const body = "error code id ".repeat(4500);
+    expect(await extractWith({ expression: "error.*code.*id.*timeout", body })).toContain("did not match");
+    expect(await extractWith({ expression: "(.{0,400}){9}#", body })).toContain("cannot run");
+    expect(performance.now() - started).toBeLessThan(4000);
+  });
+});

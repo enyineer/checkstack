@@ -62,7 +62,12 @@ import {
   storedSecretFieldsOf,
   type SettingsService,
 } from "@checkstack/backend-api";
-import type { InferClient, ReadScope, Logger } from "@checkstack/common";
+import {
+  readStoredRules,
+  type InferClient,
+  type Logger,
+  type ReadScope,
+} from "@checkstack/common";
 import type { CatalogApi, Environment } from "@checkstack/catalog-common";
 import {
   healthCheckConfigurations,
@@ -394,9 +399,13 @@ export class HealthCheckService {
   }
 
   async createConfiguration(
-    input: CreateHealthCheckConfiguration,
+    requested: CreateHealthCheckConfiguration,
     options?: WriteTransactionOptions<{ id: string }>,
   ): Promise<HealthCheckConfiguration> {
+    const input: CreateHealthCheckConfiguration = {
+      ...requested,
+      collectors: carryLegacyRules({ collectors: requested.collectors, stored: undefined }),
+    };
     // Rules are validated against each collector's result contract (invalid
     // regex / path / field rejected at save) and stored with stable ids.
     assertValidAssertionSets({
@@ -3548,7 +3557,14 @@ export class HealthCheckService {
   ): Promise<CollectorConfigEntry[] | undefined> {
     if (!collectors || collectors.length === 0) return undefined;
     return Promise.all(
-      collectors.map(async (entry) => {
+      collectors.map(async (stored) => {
+        // A rule 0.x accepted may not fit today's schema. It is returned as a
+        // rule that says so: one such rule must not fail the response, and with
+        // it the list of every check.
+        const entry: CollectorConfigEntry =
+          stored.assertions === undefined
+            ? stored
+            : { ...stored, assertions: readStoredRules(stored.assertions) };
         const registered = this.collectorRegistry?.getCollector(
           entry.collectorId,
         );
