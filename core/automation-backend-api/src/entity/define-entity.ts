@@ -116,6 +116,14 @@ export interface MutateInput<TState extends Record<string, unknown>> {
    * so the handle can diff without a second read.
    */
   apply: () => Promise<TState>;
+  /**
+   * The state the entity's consumers were last told, read before `apply`. For
+   * a COMPUTED entity whose `read` already contains a change that was not
+   * announced yet (its sources were written elsewhere, or an earlier event
+   * could not be sent): with `read` the change would never be noticed.
+   * Resolving to `undefined`, or leaving it out, uses `read`.
+   */
+  previous?: () => Promise<TState | undefined>;
 }
 
 /**

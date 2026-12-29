@@ -89,11 +89,18 @@ export function calculateLatencyStats(latencies: number[]): LatencyStats {
   }
 
   const sum = latencies.reduce((a, b) => a + b, 0);
+  // Not spread into Math.min / Math.max: a long list exceeds the call stack.
+  let min = Infinity;
+  let max = -Infinity;
+  for (const latency of latencies) {
+    min = Math.min(min, latency);
+    max = Math.max(max, latency);
+  }
   return {
     latencySumMs: sum,
     avgLatencyMs: Math.round(sum / latencies.length),
-    minLatencyMs: Math.min(...latencies),
-    maxLatencyMs: Math.max(...latencies),
+    minLatencyMs: min,
+    maxLatencyMs: max,
     p95LatencyMs: calculatePercentile(latencies, 95),
   };
 }

@@ -438,9 +438,8 @@ describe("guard: a fanned-out system's failure is a problem of its environment, 
     const read = (file: string) => readFileSync(join(import.meta.dir, file), "utf8");
     const executor = read("queue-executor.ts");
     const calls = executor.split("reportHealthCheckProblem({").slice(1);
-    // persistRunAndReact (completed + satellite runs), the aborted-transport
-    // path and the catastrophic path.
-    expect(calls).toHaveLength(3);
+    // persistRunAndReact is the one path of every run, whatever its outcome.
+    expect(calls).toHaveLength(1);
     for (const call of calls) {
       const keyBlock = call.slice(call.indexOf("key:"), call.indexOf("previousCheckStatus"));
       expect(keyBlock).not.toMatch(/environmentId:\s*null/);

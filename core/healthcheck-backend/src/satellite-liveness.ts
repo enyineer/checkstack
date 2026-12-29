@@ -1,3 +1,10 @@
+import type { Environment } from "@checkstack/catalog-common";
+import {
+  resolveRunSlices,
+  resolveSatelliteRunSlices,
+  selectionAllowsSlice,
+} from "./effective-environments";
+
 /**
  * What a satellite-only check should do when the core reaches its tick.
  *
@@ -69,24 +76,77 @@ export function buildUnobservableResult({
 }
 
 /**
+ * The slices an unobservable check leaves without a result: one per assigned
+ * satellite, for the environment this job owns.
+ *
+ * A satellite-only check is judged by its satellites' runs alone, so the gap
+ * has to be recorded where the missing runs would have been. A run without a
+ * satellite would be stored and never counted, and the check would keep the
+ * last result of a satellite that is gone.
+ */
+export function unobservableSlices({
+  satelliteIds,
+  satelliteEnvironmentIds,
+  environmentId,
+  environmentIds,
+  membership,
+}: {
+  satelliteIds: readonly string[];
+  satelliteEnvironmentIds: Record<string, string[] | null> | null | undefined;
+  /** The environment this job owns. */
+  environmentId: string | null;
+  /** The assignment's own environment selection. */
+  environmentIds: string[] | null | undefined;
+  /** The system's environments now; `undefined` when the catalog did not answer. */
+  membership: Environment[] | undefined;
+}): Array<{ satelliteId: string; environmentId: string | null }> {
+  if (!membership && !selectionAllowsSlice({ environmentIds, environmentId })) return [];
+  return satelliteIds.flatMap((satelliteId) => {
+    const selector = satelliteEnvironmentIds?.[satelliteId];
+    if (!membership) {
+      const covered =
+        environmentId === null || !selector || selector.includes(environmentId);
+      return covered ? [{ satelliteId, environmentId }] : [];
+    }
+    const slices = resolveSatelliteRunSlices({
+      environmentIds,
+      membership,
+      satelliteEnvironmentIds: selector,
+    });
+    if (slices.some((slice) => (slice?.id ?? null) === environmentId)) {
+      return [{ satelliteId, environmentId }];
+    }
+    // This satellite runs the check once, without an environment. The check
+    // still has one job per environment: only the first of them records it.
+    const [first] = resolveRunSlices({ environmentIds, membership });
+    const ownsSingleRun = first !== undefined && environmentId === (first?.id ?? null);
+    return slices.includes(null) && ownsSingleRun
+      ? [{ satelliteId, environmentId: null }]
+      : [];
+  });
+}
+
+/**
  * The `persistRunAndReact` arguments for an unobservable run.
  *
- * Extracted so the RECORDED VALUES - degraded, the payload's environment slice,
- * the local source label - are pinned by a test. The executor's mock database
- * cannot service `persistRunAndReact`'s insert/aggregate chain, so the only way
- * to assert what gets written is to make the decision about what to write a
- * separate, pure step.
+ * Extracted so the RECORDED VALUES - degraded, the slice of the silent
+ * satellite - are pinned by a test.
  */
 export function buildUnobservableRun({
+  satelliteId,
+  satelliteLabel,
   environmentId,
   satelliteIds,
 }: {
-  /** The single (config, system, env) slice this job owns. */
+  satelliteId: string;
+  /** The label of the satellite's own runs; unknown when it never reported. */
+  satelliteLabel: string | undefined;
   environmentId: string | null;
   satelliteIds: readonly string[];
 }): {
   status: "degraded";
   environmentId: string | null;
+  sourceId: string;
   sourceLabel: string;
   result: Record<string, unknown>;
 } {
@@ -95,12 +155,9 @@ export function buildUnobservableRun({
     // failed is our ability to observe it. Unhealthy would raise
     // incident-grade alarms about healthy services on every satellite reboot.
     status: "degraded",
-    // The job payload already names the slice the satellites would have
-    // reported for, so the gap lands exactly where the missing runs would have.
     environmentId,
-    // Recorded by the CORE, which is what noticed the gap - not by a satellite,
-    // which by definition reported nothing.
-    sourceLabel: "Local",
+    sourceId: satelliteId,
+    sourceLabel: satelliteLabel ?? "Satellite",
     result: buildUnobservableResult({ satelliteIds }),
   };
 }

@@ -167,6 +167,26 @@ describe("Model B mutate — prev snapshotted BEFORE apply", () => {
   });
 });
 
+describe("Model B mutate — the caller knows the previous state", () => {
+  it("compares with it, also when the store already holds the new state", async () => {
+    const { events, handle, plugin } = setup();
+    plugin.put("sat-1", { status: "offline", region: "eu" });
+    const settle = (previous: Satellite | undefined) =>
+      handle.mutate({
+        id: "sat-1",
+        previous: () => Promise.resolve(previous),
+        apply: () => Promise.resolve(plugin.rows.get("sat-1")!),
+      });
+    await settle({ status: "online", region: "eu" });
+    expect(events).toHaveLength(1);
+    expect(events[0]!.prev).toEqual({ status: "online", region: "eu" });
+    expect(events[0]!.next).toEqual({ status: "offline", region: "eu" });
+    // Nothing known: the state before the write is read as usual.
+    await settle(undefined);
+    expect(events).toHaveLength(1);
+  });
+});
+
 describe("Model B mutate — post-commit emit (no emit on rollback)", () => {
   it("emits nothing and appends no transition when apply throws", async () => {
     const { events, handle, store, plugin } = setup();

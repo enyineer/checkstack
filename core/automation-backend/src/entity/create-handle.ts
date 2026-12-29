@@ -120,8 +120,9 @@ export function createEntityHandle<TState extends Record<string, unknown>>(
   async function snapshotPrev(
     id: string,
     opts?: EntityMutationOpts,
+    previous?: () => Promise<TState | undefined>,
   ): Promise<Record<string, unknown> | null> {
-    const prevRaw = (await readOne(id)) ?? null;
+    const prevRaw = (await previous?.()) ?? (await readOne(id)) ?? null;
     return prevRaw === null
       ? null
       : maskForRun({
@@ -236,12 +237,13 @@ export function createEntityHandle<TState extends Record<string, unknown>>(
     id: string;
     opts?: EntityMutationOpts;
     apply: () => Promise<TState | null>;
+    previous?: () => Promise<TState | undefined>;
   }): Promise<Record<string, unknown> | null> {
-    const { id, opts, apply } = input;
+    const { id, opts, apply, previous } = input;
 
     // 1. Snapshot prev STRICTLY BEFORE the plugin write (masked view, for the
     //    diff / transitions / emit).
-    const prev = await snapshotPrev(id, opts);
+    const prev = await snapshotPrev(id, opts, previous);
 
     // 2. Run the plugin write, committed in the PLUGIN's own tx. A throw
     //    propagates here, so nothing below runs (no append, no emit). Validate
@@ -296,10 +298,15 @@ export function createEntityHandle<TState extends Record<string, unknown>>(
     state: schema,
 
     async mutate(input: MutateInput<TState>): Promise<TState> {
-      const { id, opts, apply } = input;
+      const { id, opts, apply, previous } = input;
       // `apply` always returns a (non-null) state, so the pipeline resolves it
       // regardless of whether the diff was a no-op.
-      const next = await drivePluginBacked({ id, opts, apply: () => apply() });
+      const next = await drivePluginBacked({
+        id,
+        opts,
+        apply: () => apply(),
+        ...(previous ? { previous } : {}),
+      });
       // Unreachable: `mutate`'s apply never yields null. Guarded for types.
       if (next === null) {
         throw new Error(

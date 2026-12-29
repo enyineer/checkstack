@@ -1077,11 +1077,18 @@ const HealthCheckEditorPageContent = () => {
             return def ? { label: def.displayName, assertable: def.result.assertable } : undefined;
           },
           assignmentDefaults: defaults,
+          strategyThresholds: strategy?.defaultStateThresholds,
           systemNames: assignedNames,
           satelliteName,
           ...(runVolume ? { runVolume } : {}),
         }),
-        ...describeStagedSystems({ server: serverRows, staged, intervalSeconds: draft.intervalSeconds, satelliteName }),
+        ...describeStagedSystems({
+          server: serverRows,
+          staged,
+          intervalSeconds: draft.intervalSeconds,
+          strategyThresholds: strategy?.defaultStateThresholds,
+          satelliteName,
+        }),
       ]
     : [];
   const verdictLine = liveTest ? describeLastTest({ outcome: liveTest, stale: sampleStale }) : undefined;
@@ -1573,6 +1580,7 @@ const HealthCheckEditorPageContent = () => {
                     satellites={locationSatellites}
                     {...(strategy?.unavailableReason ? { localUnavailableReason: strategy.unavailableReason } : {})}
                     push={strategy?.capabilities?.execution === "push"}
+                    strategyThresholds={strategy?.defaultStateThresholds}
                     platformNotificationPolicy={platformNotificationPolicy}
                     checkReadOnly={checkReadOnly}
                     canAddSystems
@@ -1596,12 +1604,13 @@ const HealthCheckEditorPageContent = () => {
                   expanded={isExpanded("alerting")}
                   onExpandedChange={setSectionExpanded("alerting")}
                   issueCount={issueCounts.alerting}
-                  summary={describeThresholds({ thresholds: defaults.stateThresholds, intervalSeconds: draft.intervalSeconds })}
+                  summary={describeThresholds({ thresholds: defaults.stateThresholds ?? strategy?.defaultStateThresholds, intervalSeconds: draft.intervalSeconds })}
                 >
                   <AlertingSection
                     defaults={defaults}
                     onChange={(assignmentDefaults) => updateDraft((previous) => ({ ...previous, assignmentDefaults }))}
                     intervalSeconds={draft.intervalSeconds}
+                    strategyThresholds={strategy?.defaultStateThresholds}
                     platformNotificationPolicy={platformNotificationPolicy}
                     readOnly={checkReadOnly}
                   />

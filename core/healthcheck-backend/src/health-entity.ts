@@ -265,8 +265,17 @@ export async function writeHealthEntity(args: {
    * Identity by default (no serialization) for the unbound-handle / test paths.
    */
   serialize?: <T>(fn: () => Promise<T>) => Promise<T>;
+  /**
+   * What the consumers were last told (see `announced-health.ts`). With it a
+   * change is measured against the last SENT event, so one that could not be
+   * sent, or whose cause was written elsewhere, is sent by the next write.
+   */
+  announcement?: {
+    previous: () => Promise<HealthEntityState | undefined>;
+    sent: () => Promise<void>;
+  };
 }): Promise<HealthEntityState> {
-  const { handle, entityId, apply, onError, serialize } = args;
+  const { handle, entityId, apply, onError, serialize, announcement } = args;
   if (!handle) {
     // No reactivity bound — run the durable write directly.
     return apply();
@@ -277,15 +286,18 @@ export async function writeHealthEntity(args: {
     // The lock scope MUST cover prev-snapshot through emit: `handle.mutate`
     // snapshots `prev` via `read`, runs `apply`, diffs, and emits inside one
     // call, and we wrap that whole call so two concurrent evals serialize.
-    return await run(() =>
-      handle.mutate({
+    return await run(async () => {
+      const state = await handle.mutate({
         id: entityId,
         apply: async () => {
           durableState = await apply();
           return durableState;
         },
-      }),
-    );
+        ...(announcement ? { previous: announcement.previous } : {}),
+      });
+      await announcement?.sent();
+      return state;
+    });
   } catch (error) {
     // `apply` never committed ⇒ the durable write failed; propagate so the
     // executor's outer catch can run its fallback path.

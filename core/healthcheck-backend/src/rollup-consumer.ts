@@ -38,9 +38,11 @@
  */
 import type {
   AdvisoryLockService,
+  SafeDatabase,
   WorkerRegistrar,
 } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
+import type { QueueManager } from "@checkstack/queue-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type {
   OnEntityChanged,
@@ -54,6 +56,7 @@ import { healthRollupWorker } from "./jobs";
 import { recomputeSystemRollupHealth } from "./queue-executor";
 import type { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
+import * as schema from "./schema";
 import { z } from "zod";
 
 /** Payload for a debounced rollup recompute job. */
@@ -78,9 +81,31 @@ export function encodeRollupDebounceJobId(props: {
   return `healthrollup:${systemId}:${bucket}`;
 }
 
+/** Ask the rollup worker, on any pod, to recompute one system after the debounce window. */
+export async function enqueueRollup({
+  queueManager,
+  systemId,
+  now,
+  windowMs = DEFAULT_ROLLUP_DEBOUNCE_MS,
+}: {
+  queueManager: QueueManager;
+  systemId: string;
+  now: number;
+  windowMs?: number;
+}): Promise<void> {
+  await queueManager.getQueue<HealthRollupJobPayload>(healthRollupWorker.names.queue).enqueue({
+    data: { systemId },
+    options: {
+      jobId: encodeRollupDebounceJobId({ systemId, now, windowMs }),
+      startDelay: Math.ceil(windowMs / 1000),
+    },
+  });
+}
+
 export interface RollupConsumerDeps {
   registerWorker: WorkerRegistrar;
   onEntityChanged: OnEntityChanged;
+  db: SafeDatabase<typeof schema>;
   service: HealthCheckService;
   advisoryLock: AdvisoryLockService;
   signalService: SignalService;
@@ -103,6 +128,7 @@ export async function setupRollupConsumer(
   const {
     registerWorker,
     onEntityChanged,
+    db,
     service,
     advisoryLock,
     signalService,
@@ -126,6 +152,9 @@ export async function setupRollupConsumer(
         signalService,
         cache,
         logger,
+        db,
+        // A change that could not be announced is retried by the queue.
+        throwOnFailure: true,
       });
     },
   });

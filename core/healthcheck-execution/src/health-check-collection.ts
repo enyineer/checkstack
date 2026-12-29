@@ -172,7 +172,7 @@ export interface HealthCheckCollectionOutcome {
   target?: string;
   /** The first failure message, when there was one. */
   errorMessage?: string;
-  /** Each non-skipped collector's stored result, keyed by its storage key. */
+  /** Each collector's stored result, keyed by its storage key. */
   collectorResults: Record<string, unknown>;
 }
 
@@ -187,12 +187,16 @@ export interface EngineCollectorResult {
   error?: string;
 }
 
+/** What the engine itself needs to know about a collector entry. */
+export interface CollectionEntry {
+  /** The collector's qualified id. */
+  collectorId: string;
+}
+
 /** Injected, caller-specific edges around the shared execution sequence. */
-export interface HealthCheckCollectionHooks<TEntry> {
+export interface HealthCheckCollectionHooks<TEntry extends CollectionEntry> {
   /** Resolve the registered collector for an entry (both callers share the registry). */
   getCollector(entry: TEntry): RegisteredCollector | undefined;
-  /** The storage key an entry's result is filed under. */
-  storageKeyOf(entry: TEntry): string;
   /**
    * Resolve this collector's declared secret env for the run, or `undefined`
    * when it declares none. Runs BEFORE the config is prepared and templated, so
@@ -223,15 +227,17 @@ export interface HealthCheckCollectionHooks<TEntry> {
     registered: RegisteredCollector;
     collectorResult: EngineCollectorResult;
   }): CollectorOutcome;
-  /** Turn a collector that threw into its stored (failed) outcome. */
+  /**
+   * Turn a collector that threw, or that is not installed, into its stored
+   * (failed) outcome.
+   */
   mapError(args: {
     entry: TEntry;
-    registered: RegisteredCollector;
     error: unknown;
   }): CollectorOutcome;
 }
 
-export interface RunHealthCheckCollectionParams<TEntry> {
+export interface RunHealthCheckCollectionParams<TEntry extends CollectionEntry> {
   strategy: HealthCheckStrategy;
   /**
    * How long the client's `close()` may take before the run moves on without
@@ -300,7 +306,7 @@ async function closeClientBounded({
  * returning a sink-agnostic {@link HealthCheckCollectionOutcome}. The caller
  * turns that into a persisted run (core) or a result message (satellite).
  */
-export async function runHealthCheckCollection<TEntry>({
+export async function runHealthCheckCollection<TEntry extends CollectionEntry>({
   strategy,
   closeTimeoutMs,
   strategyConfig,
@@ -405,10 +411,14 @@ export async function runHealthCheckCollection<TEntry>({
         collectors.map(async (entry) => {
           const registered = hooks.getCollector(entry);
           if (!registered) {
-            logger.warn(
-              `Collector for entry ${hooks.storageKeyOf(entry)} not found, skipping`,
+            // Like a missing strategy: a probe that cannot run has failed.
+            // Leaving it out would report the check healthy while its rules
+            // are no longer looked at.
+            const error = new Error(
+              `Collector ${entry.collectorId} is not installed, so this check cannot run. Install the plugin that provides it, or remove the collector from the check.`,
             );
-            return;
+            logger.warn(error.message);
+            return { entry, ready: false as const, error };
           }
           try {
             const secretEnv = await hooks.resolveSecretEnv?.(entry, registered);
@@ -428,18 +438,16 @@ export async function runHealthCheckCollection<TEntry>({
             });
             return { entry, registered, ready: true as const, config, secretEnv };
           } catch (error) {
-            return { entry, registered, ready: false as const, error };
+            return { entry, ready: false as const, error };
           }
         }),
       );
       const settled = await Promise.allSettled(
-        prepared
-          .filter((item) => item !== undefined)
-          .map(async (item): Promise<CollectorOutcome> => {
-            const { entry, registered } = item;
+        prepared.map(async (item): Promise<CollectorOutcome> => {
             if (!item.ready) {
-              return hooks.mapError({ entry, registered, error: item.error });
+              return hooks.mapError({ entry: item.entry, error: item.error });
             }
+            const { entry, registered } = item;
             try {
               const collectorResult = await registered.collector.execute({
                 config: item.config,
@@ -467,7 +475,7 @@ export async function runHealthCheckCollection<TEntry>({
                 },
               });
             } catch (error) {
-              return hooks.mapError({ entry, registered, error });
+              return hooks.mapError({ entry, error });
             }
           }),
       );

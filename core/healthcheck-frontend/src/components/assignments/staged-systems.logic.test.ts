@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { INHERITABLE_ASSIGNMENT_FIELDS } from "@checkstack/healthcheck-common";
+import { INHERITABLE_ASSIGNMENT_FIELDS, type StateThresholds } from "@checkstack/healthcheck-common";
 import {
   NO_STAGED_SYSTEMS,
   associateBody,
@@ -189,6 +189,23 @@ describe("describeStagedSystems", () => {
     expect(describeStagedSystems({ server, staged, intervalSeconds: 60 })).toEqual([
       "Add Test 2: own alerting (Degraded after 3 failed runs in a row, about 3 minutes; Down after 6, about 6 minutes).",
     ]);
+  });
+
+  it("starts from the thresholds of the check type when none are set", () => {
+    const atOnce: StateThresholds = {
+      mode: "consecutive",
+      degraded: { minFailureCount: 1 },
+      unhealthy: { minFailureCount: 1 },
+    };
+    const added = stageAdd({ staged: NO_STAGED_SYSTEMS, server, systemId: "s3", systemName: "Test 2" });
+    const own = setInherited({
+      row: added.rows.s3!,
+      field: "thresholds",
+      inherit: false,
+      defaults: {},
+      strategyThresholds: atOnce,
+    });
+    expect(own.stateThresholds).toEqual(atOnce);
   });
 
   it("says when an added system is paused or runs from its own locations", () => {

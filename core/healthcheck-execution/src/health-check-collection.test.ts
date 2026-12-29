@@ -97,6 +97,7 @@ function makeCollector(props?: {
 }
 
 interface Entry {
+  collectorId: string;
   storageKey: string;
   config: Record<string, unknown>;
 }
@@ -108,7 +109,6 @@ function passthroughHooks(
 ): HealthCheckCollectionHooks<Entry> {
   return {
     getCollector: () => registered,
-    storageKeyOf: (e) => e.storageKey,
     prepareCollectorConfig: async (e) => e.config,
     mapResult: ({ entry, collectorResult }): CollectorOutcome => ({
       storageKey: entry.storageKey,
@@ -141,7 +141,7 @@ describe("the order items start in", () => {
     const outcome = await runHealthCheckCollection({
       strategy: makeStrategy(z.object({})).strategy,
       strategyConfig: {},
-      collectors: ["slow", "broken", "fast"].map((path) => ({ storageKey: path, config: { path } })),
+      collectors: ["slow", "broken", "fast"].map((path) => ({ collectorId: "probe", storageKey: path, config: { path } })),
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -189,7 +189,7 @@ describe("a problem the strategy finds with its connection", () => {
   });
 
   test("is left to the items when there are any", async () => {
-    expect((await run([{ storageKey: "a", config: { path: "/" } }])).verdict).toBe("healthy");
+    expect((await run([{ collectorId: "probe", storageKey: "a", config: { path: "/" } }])).verdict).toBe("healthy");
   });
 });
 
@@ -232,7 +232,7 @@ describe("registerSecretValue (values a collector learns during the run)", () =>
     await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -262,7 +262,7 @@ describe("registerSecretValue (values a collector learns during the run)", () =>
     await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: {} }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: {} }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -300,7 +300,7 @@ describe("runHealthCheckCollection", () => {
       strategy,
       strategyConfig: { url: "https://x" },
       collectors: [
-        { storageKey: "c1", config: { path: "/{{ system.metadata.region }}" } },
+        { collectorId: "http.probe", storageKey: "c1", config: { path: "/{{ system.metadata.region }}" } },
       ],
       runContext,
       pluginId: "http",
@@ -327,7 +327,7 @@ describe("runHealthCheckCollection", () => {
     await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -356,7 +356,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -378,7 +378,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -391,22 +391,25 @@ describe("runHealthCheckCollection", () => {
     expect(outcome.collectorResults.c1).toEqual({ error: "Error: kaboom" });
   });
 
-  test("a missing collector is skipped, not failed", async () => {
+  test("a collector that is not installed fails the run and says so", async () => {
     const { strategy } = makeStrategy();
     const { registered } = makeCollector();
 
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "gone", config: {} }],
+      collectors: [{ collectorId: "http.probe", storageKey: "gone", config: {} }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
       hooks: passthroughHooks(registered, { getCollector: () => undefined }),
     });
 
-    expect(outcome.hasCollectorError).toBe(false);
-    expect(outcome.collectorResults).toEqual({});
+    const message = "Collector http.probe is not installed, so this check cannot run.";
+    expect(outcome.hasCollectorError).toBe(true);
+    expect(outcome.verdict).toBe("unhealthy");
+    expect(outcome.errorMessage).toContain(message);
+    expect(outcome.collectorResults.gone).toEqual({ error: expect.stringContaining(message) });
   });
 
   test("a failed client build reports connected:false and closes nothing", async () => {
@@ -421,7 +424,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -441,7 +444,7 @@ describe("runHealthCheckCollection", () => {
     await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -460,7 +463,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -482,7 +485,7 @@ describe("runHealthCheckCollection", () => {
       const outcome = await runHealthCheckCollection<Entry>({
         strategy,
         strategyConfig: { url: "https://x" },
-        collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+        collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
         runContext,
         pluginId: "http",
         logger: silentLogger,
@@ -520,7 +523,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -549,7 +552,7 @@ describe("runHealthCheckCollection", () => {
     await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -575,7 +578,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -606,7 +609,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -677,7 +680,7 @@ describe("allowed hosts", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { host: props.host, allowedHosts: props.allowedHosts },
-      collectors: [{ storageKey: "k", config: { url: props.url } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "k", config: { url: props.url } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,

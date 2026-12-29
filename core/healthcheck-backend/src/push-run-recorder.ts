@@ -10,6 +10,7 @@ import type {
   PushRunRecorder,
   PushSlice,
   PushSliceState,
+  RecordedPushRun,
 } from "@checkstack/healthcheck-backend-api";
 import { isPushStrategy } from "@checkstack/healthcheck-backend-api";
 import type { CollectorRunContext } from "@checkstack/healthcheck-backend-api";
@@ -67,7 +68,8 @@ export interface PushRunRecorderDeps {
 interface LoadedAssignment {
   configName: string;
   strategyId: string;
-  paused: boolean;
+  /** Why the check records no runs now; absent = it does. */
+  inactive?: "paused" | "disabled";
   intervalSeconds: number;
   rawConfig: Record<string, unknown>;
   collectors: CollectorConfigEntry[];
@@ -96,8 +98,9 @@ interface LoadedSlice {
 /**
  * The assignment of a push check on a system: the check row, the system and
  * the environments it fans out to NOW (the same resolution the schedule
- * reconciler uses). `undefined` when the check is not an enabled push check
- * assigned to the system.
+ * reconciler uses). `undefined` ONLY when the check is certainly not a push
+ * check assigned to the system: the caller deletes the ping URL then, and it
+ * cannot be brought back. What cannot be found out right now throws.
  */
 async function loadAssignment({
   deps,
@@ -132,7 +135,9 @@ async function loadAssignment({
       ),
     );
   const strategy = row ? registry.getStrategy(row.strategyId) : undefined;
-  if (!row || !row.enabled || !isPushStrategy({ strategy })) return;
+  if (!row) return;
+  if (!strategy) throw new Error(`Strategy ${row.strategyId} is not installed.`);
+  if (!isPushStrategy({ strategy })) return;
 
   let systemName = systemId;
   let systemMetadata: Record<string, unknown> = {};
@@ -145,11 +150,17 @@ async function loadAssignment({
   } catch {
     logger.debug(`Could not fetch system name for ${systemId}, using the id`);
   }
+  // An outage must not turn pings away, nor make a slice look gone: without the
+  // environments the slices stay unknown. A check that opted out of
+  // environments does not need them.
   let slices: RunSlice[] | undefined;
   try {
     slices = resolveRunSlices({
       environmentIds: row.environmentIds,
-      membership: await catalogClient.resolveSystemEnvironments({ systemId }),
+      membership:
+        row.environmentIds?.length === 0
+          ? []
+          : await catalogClient.resolveSystemEnvironments({ systemId }),
     });
   } catch (error) {
     logger.warn(`Push: could not resolve environments for system ${systemId}`, error);
@@ -157,7 +168,11 @@ async function loadAssignment({
   return {
     configName: row.name,
     strategyId: row.strategyId,
-    paused: row.paused,
+    ...(row.paused
+      ? { inactive: "paused" as const }
+      : row.enabled
+        ? {}
+        : { inactive: "disabled" as const }),
     intervalSeconds: row.interval,
     rawConfig: (row.config ?? {}) as Record<string, unknown>,
     collectors: (row.collectors ?? []) as CollectorConfigEntry[],
@@ -169,8 +184,8 @@ async function loadAssignment({
 }
 
 /**
- * Where a slice stands: assigned + enabled + (for an env slice) the
- * environment still resolving, paused or not. `undefined` when the slice is
+ * Where a slice stands: assigned + (for an env slice) the environment still
+ * resolving, and whether it records runs now. `undefined` when the slice is
  * not a push check slice at all.
  */
 async function loadSlice({
@@ -201,10 +216,10 @@ async function loadSlice({
       });
   if (!sliceStillExists) return;
 
-  const state: PushSliceState = assignment.paused
+  const state: PushSliceState = assignment.inactive
     ? {
         kind: "inactive",
-        reason: "paused",
+        reason: assignment.inactive,
         strategyId: assignment.strategyId,
         config: assignment.rawConfig,
         collectors: assignment.collectors,
@@ -250,20 +265,26 @@ async function isInMaintenance({
   }
 }
 
-/** Whether a run with this idempotency key is already stored. */
-async function runExists({
+/** The run already stored under this idempotency key. */
+async function findStoredRun({
   deps,
   idempotencyKey,
 }: {
   deps: PushRunRecorderDeps;
   idempotencyKey: string;
-}): Promise<boolean> {
+}) {
   const [row] = await deps.db
-    .select({ id: healthCheckRuns.id })
+    .select({
+      id: healthCheckRuns.id,
+      status: healthCheckRuns.status,
+      latencyMs: healthCheckRuns.latencyMs,
+      result: healthCheckRuns.result,
+      timestamp: healthCheckRuns.timestamp,
+    })
     .from(healthCheckRuns)
     .where(eq(healthCheckRuns.idempotencyKey, idempotencyKey))
     .limit(1);
-  return row !== undefined;
+  return row;
 }
 
 /** A Postgres unique violation (SQLSTATE 23505), possibly wrapped as a cause. */
@@ -277,34 +298,64 @@ export function isUniqueViolation(error: unknown): boolean {
   return /duplicate key|unique constraint/i.test(extractErrorMessage(error));
 }
 
+/** What a push run adds to the shared arguments of {@link persistRunAndReact}. */
+type PushRun = Pick<
+  Parameters<typeof persistRunAndReact>[0],
+  "status" | "latencyMs" | "result" | "runTimestamp"
+>;
+
 /**
- * Persist a push run exactly once for its key: a key already stored, or a
- * concurrent insert that loses the unique index, records nothing and reports
- * `duplicate`.
+ * Persist a push run exactly once for its key. A key that is already stored
+ * means the first attempt was cut short after the insert: the run is not
+ * stored again, but everything that has to follow it (the change event, the
+ * transition, the problem) is caught up from the stored run. The next run of a
+ * push check may be a day away, so nothing else would repair it. For the same
+ * reason a FAILING run whose follow-up failed is an error, which the caller
+ * tries again; a healthy one is not worth refusing a ping for.
  */
 async function persistOnce({
   deps,
+  slice,
+  loaded,
   idempotencyKey,
-  persist,
-  status,
+  run,
 }: {
   deps: PushRunRecorderDeps;
+  slice: PushSlice;
+  loaded: LoadedSlice;
   idempotencyKey: string | undefined;
-  persist: () => Promise<void>;
-  status: "healthy" | "degraded" | "unhealthy";
-}): Promise<{ status: typeof status; duplicate?: true }> {
-  if (idempotencyKey && (await runExists({ deps, idempotencyKey }))) {
-    return { status, duplicate: true };
+  run: PushRun;
+}): Promise<RecordedPushRun> {
+  const shared = persistArgs({ deps, slice, loaded });
+  const stored = idempotencyKey ? await findStoredRun({ deps, idempotencyKey }) : undefined;
+  if (stored) {
+    await persistRunAndReact({
+      ...shared,
+      status: stored.status,
+      ...(stored.latencyMs === null ? {} : { latencyMs: stored.latencyMs }),
+      result: stored.result ?? {},
+      runTimestamp: stored.timestamp,
+      storedRunId: stored.id,
+      throwOnFailedReaction: stored.status !== "healthy",
+    });
+    return { status: stored.status, duplicate: true };
   }
   try {
-    await persist();
+    await persistRunAndReact({
+      ...shared,
+      ...run,
+      stampRowTimestamp: true,
+      throwOnFailedReaction: run.status !== "healthy",
+      ...(idempotencyKey ? { idempotencyKey } : {}),
+    });
   } catch (error) {
+    // A concurrent attempt stored it first and does what follows it.
     if (idempotencyKey && isUniqueViolation(error)) {
-      return { status, duplicate: true };
+      return { status: run.status, duplicate: true };
     }
     throw error;
   }
-  return { status };
+  return { status: run.status };
 }
 
 function persistArgs({
@@ -365,7 +416,7 @@ export function createPushRunRecorder(): {
         configurationId,
         systemId,
       });
-      if (!assignment) return;
+      if (!assignment || assignment.inactive === "disabled") return;
       const common = { configurationId, systemId };
       const config = assignment.rawConfig;
       if (!assignment.slices) {
@@ -430,18 +481,15 @@ export function createPushRunRecorder(): {
         : completedRunResult({ outcome });
       return persistOnce({
         deps,
+        slice,
+        loaded,
         idempotencyKey,
-        status: result.status,
-        persist: () =>
-          persistRunAndReact({
-            ...persistArgs({ deps, slice, loaded }),
-            status: result.status,
-            latencyMs: result.latencyMs,
-            result: { ...result },
-            runTimestamp: observedAt,
-            stampRowTimestamp: true,
-            ...(idempotencyKey ? { idempotencyKey } : {}),
-          }),
+        run: {
+          status: result.status,
+          latencyMs: result.latencyMs,
+          result: { ...result },
+          runTimestamp: observedAt,
+        },
       });
     },
 
@@ -455,26 +503,23 @@ export function createPushRunRecorder(): {
       }
       return persistOnce({
         deps,
+        slice,
+        loaded,
         idempotencyKey,
-        status: "unhealthy",
-        persist: () =>
-          persistRunAndReact({
-            ...persistArgs({ deps, slice, loaded }),
+        run: {
+          status: "unhealthy",
+          result: {
             status: "unhealthy",
-            result: {
-              status: "unhealthy",
-              message,
-              metadata: {
-                connected: false,
-                error: message,
-                pushMissed: true,
-                transport: { stage: "request", timedOut: true, message },
-              },
+            message,
+            metadata: {
+              connected: false,
+              error: message,
+              pushMissed: true,
+              transport: { stage: "request", timedOut: true, message },
             },
-            runTimestamp: deadline,
-            stampRowTimestamp: true,
-            ...(idempotencyKey ? { idempotencyKey } : {}),
-          }),
+          },
+          runTimestamp: deadline,
+        },
       });
     },
   };

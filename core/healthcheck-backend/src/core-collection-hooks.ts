@@ -46,7 +46,6 @@ export function buildCoreCollectionHooks({
 }): HealthCheckCollectionHooks<CollectorConfigEntry> {
   return {
     getCollector: (entry) => collectorRegistry.getCollector(entry.collectorId),
-    storageKeyOf: (entry) => entry.id,
     // A value a collector learns mid-run (an extracted token) is masked like a
     // resolved secret, from the stored result, capture and messages.
     registerSecretValue: (value) => {

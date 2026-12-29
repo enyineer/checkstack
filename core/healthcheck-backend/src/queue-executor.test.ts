@@ -1,3 +1,4 @@
+import { withEmptyStatusTables } from "./empty-status-tables";
 import { z } from "zod";
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
@@ -159,7 +160,7 @@ describe("Queue-Based Health Check Executor", () => {
       const mockCatalogClient = createMockCatalogClient();
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -257,7 +258,7 @@ describe("Queue-Based Health Check Executor", () => {
       );
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -388,7 +389,7 @@ describe("Queue-Based Health Check Executor", () => {
       });
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -694,7 +695,7 @@ describe("Queue-Based Health Check Executor", () => {
       );
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -892,7 +893,7 @@ describe("Queue-Based Health Check Executor", () => {
       );
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -1082,7 +1083,7 @@ describe("Queue-Based Health Check Executor", () => {
       );
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -1493,7 +1494,7 @@ describe("Queue-Based Health Check Executor", () => {
       );
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -1554,6 +1555,7 @@ describe("recomputeSystemRollupHealth", () => {
 
     await recomputeSystemRollupHealth({
       systemId: "sys-1",
+      db: createMockDb() as never,
       service,
       getHealthEntity: () => undefined,
       advisoryLock: mockAdvisoryLock,
@@ -1574,6 +1576,7 @@ describe("recomputeSystemRollupHealth", () => {
     await expect(
       recomputeSystemRollupHealth({
         systemId: "sys-1",
+        db: createMockDb() as never,
         service,
         getHealthEntity: () => undefined,
         advisoryLock: mockAdvisoryLock,
@@ -1693,7 +1696,7 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
     );
 
     await setupHealthCheckWorker({
-      db: mockDb as unknown as Parameters<
+      db: withEmptyStatusTables(mockDb) as unknown as Parameters<
         typeof setupHealthCheckWorker
       >[0]["db"],
       advisoryLock: mockAdvisoryLock,
@@ -1935,7 +1938,7 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     );
 
     await setupHealthCheckWorker({
-      db: mockDb as unknown as Parameters<typeof setupHealthCheckWorker>[0]["db"],
+      db: withEmptyStatusTables(mockDb) as unknown as Parameters<typeof setupHealthCheckWorker>[0]["db"],
       advisoryLock: mockAdvisoryLock,
       registry: mockRegistry,
       collectorRegistry: mockCollectorRegistry as unknown as Parameters<
@@ -2058,7 +2061,8 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
       slowCheckRuntime: makeRuntime(new SuspectLane(1)),
       collectorError: "timed out",
     });
-    expect(full.results).toHaveLength(1);
+    // The stand-in database takes no aggregate, so the same run is stored again.
+    expect(full.results[0]).toBeDefined();
     expect(full.results[0]?.metadata).not.toHaveProperty("shortenedTimeoutMs");
   });
 
@@ -2199,7 +2203,7 @@ describe("executeHealthCheckJob - run captures", () => {
     );
 
     await setupHealthCheckWorker({
-      db: mockDb as unknown as Parameters<
+      db: withEmptyStatusTables(mockDb) as unknown as Parameters<
         typeof setupHealthCheckWorker
       >[0]["db"],
       advisoryLock: mockAdvisoryLock,

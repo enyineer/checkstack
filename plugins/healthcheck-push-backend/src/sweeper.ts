@@ -76,7 +76,11 @@ export async function sweepMissedPings({
             message: describeMiss({
               config: config.data,
               deadline: miss.deadline,
-              startedAt: config.data.expectStartPing ? miss.lastStartAt : null,
+              // The run this deadline belonged to: a later one may have started since.
+              startedAt:
+                config.data.expectStartPing && miss.lastStartAt
+                  ? new Date(miss.deadline.getTime() - config.data.maxRunSeconds * 1000)
+                  : null,
             }),
           });
           if (recorded) result.recorded += 1;

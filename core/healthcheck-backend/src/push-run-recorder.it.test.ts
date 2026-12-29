@@ -45,6 +45,7 @@ import {
 import * as schema from "./schema";
 import { HealthCheckService } from "./service";
 import { createPushRunRecorder } from "./push-run-recorder";
+import { setHealthProblemHandle } from "./problem-reporter";
 
 const meta = definePluginMetadata(testPluginMetadata({ pluginId: "healthcheck-pushstub" }));
 const CONFIG_ID = "00000000-0000-4000-8000-0000000000e1";
@@ -127,6 +128,8 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
   let testDb: TestDb<typeof schema>;
   let recorder: ReturnType<typeof createPushRunRecorder>["recorder"];
   let inMaintenance = false;
+  /** The system's environments; an error = the catalog does not answer. */
+  let environments: Array<{ id: string; name: string }> | Error = [];
   let registriesRef!: ReturnType<typeof createHealthCheckRegistries>;
 
   const runs = async () =>
@@ -168,7 +171,7 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
     built.bind({
       db: testDb.db,
       service,
-      cache: { reconcile: async () => {} } as never,
+      cache: { reconcile: async () => {}, invalidateSystem: async () => {} } as never,
       signalService: { broadcast: async () => {} } as never,
       getHealthEntity: () => undefined,
       getEmitHook: () => undefined,
@@ -178,7 +181,10 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
       logger,
       catalogClient: {
         getSystem: async () => ({ id: SYSTEM_ID, name: "Billing", metadata: {} }),
-        resolveSystemEnvironments: async () => [],
+        resolveSystemEnvironments: async () => {
+          if (environments instanceof Error) throw environments;
+          return environments;
+        },
       } as never,
       maintenanceClient: { hasActiveMaintenance: async () => ({ active: inMaintenance }) } as never,
     });
@@ -255,6 +261,75 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
     await testDb.pool.query("DELETE FROM system_health_checks WHERE configuration_id = $1", [CONFIG_ID]);
     expect(await recorder.getSliceState({ slice })).toEqual({ kind: "unassigned" });
     expect(await recorder.listSlices({ configurationId: CONFIG_ID, systemId: SYSTEM_ID })).toBeUndefined();
+  });
+
+  it("a check paused on this system keeps its slice, so its URL is not deleted", async () => {
+    await testDb.pool.query(
+      "INSERT INTO system_health_checks (system_id, configuration_id, environment_ids, enabled) VALUES ($1, $2, NULL, false)",
+      [SYSTEM_ID, CONFIG_ID],
+    );
+    expect(await recorder.getSliceState({ slice })).toMatchObject({ kind: "inactive", reason: "disabled" });
+    const before = (await runs()).length;
+    expect(await recorder.recordMissedRun({ slice, deadline: new Date(), message: "x" })).toBeUndefined();
+    expect((await runs()).length).toBe(before);
+    await testDb.pool.query("UPDATE system_health_checks SET enabled = true");
+  });
+
+  it("a catalog that does not answer is an error, never a removed environment", async () => {
+    const prod = { ...slice, environmentId: "prod" };
+    environments = [{ id: "prod", name: "Production" }];
+    expect((await recorder.getSliceState({ slice: prod })).kind).toBe("active");
+    environments = new Error("catalog down");
+    await expect(recorder.getSliceState({ slice: prod })).rejects.toThrow("catalog down");
+    // An answer without the environment is what removes it.
+    environments = [{ id: "dev", name: "Development" }];
+    expect(await recorder.getSliceState({ slice: prod })).toEqual({ kind: "unassigned" });
+    environments = [];
+    await testDb.pool.query("UPDATE system_health_checks SET environment_ids = '[]'::jsonb");
+  });
+
+  it("a retry after a failure that followed the run opens the problem and records the change", async () => {
+    await testDb.pool.query("DELETE FROM health_check_runs");
+    await testDb.pool.query("DELETE FROM health_check_state_transitions");
+    await testDb.pool.query("UPDATE system_health_checks SET state_thresholds = $1", [
+      JSON.stringify({
+        version: 1,
+        data: { mode: "consecutive", degraded: { minFailureCount: 1 }, unhealthy: { minFailureCount: 1 } },
+      }),
+    ]);
+    const reports: Array<{ condition: string }> = [];
+    let problemsDown = true;
+    setHealthProblemHandle({
+      report: async (report: { condition: string }) => {
+        if (problemsDown) throw new Error("problems unavailable");
+        reports.push(report);
+      },
+      findActive: async () => undefined,
+    } as never);
+    const miss = () =>
+      recorder.recordMissedRun({ slice, deadline: new Date(Date.now() - 1000), message: "No call.", idempotencyKey: "push-miss:k9" });
+    const transitions = async () =>
+      (await testDb.pool.query("SELECT to_status FROM health_check_state_transitions")).rows;
+
+    await expect(miss()).rejects.toThrow("problems unavailable");
+    // As if the pod had died right after the run was stored.
+    await testDb.pool.query("DELETE FROM health_check_state_transitions");
+    problemsDown = false;
+    expect(await miss()).toEqual({ status: "unhealthy", duplicate: true });
+    expect(reports).toEqual([expect.objectContaining({ condition: "bad" })]);
+    expect(await transitions()).toEqual([{ to_status: "unhealthy" }]);
+    expect(await runs()).toHaveLength(1);
+
+    // Nothing left to catch up: only the (idempotent) report is repeated.
+    await miss();
+    expect(await transitions()).toHaveLength(1);
+
+    // A healthy call is taken even when its problem cannot be cleared now.
+    problemsDown = true;
+    expect(
+      await recorder.recordObservedRun({ slice, observation: { status: "ok" }, observedAt: new Date(), idempotencyKey: "push-ping:k9" }),
+    ).toEqual({ status: "healthy" });
+    setHealthProblemHandle(undefined);
   });
 
   it("records under a key ONCE: a retry or a recovered crash creates no second run", async () => {

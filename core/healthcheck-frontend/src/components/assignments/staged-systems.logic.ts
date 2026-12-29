@@ -253,12 +253,15 @@ export function setInherited({
   field,
   inherit,
   defaults,
+  strategyThresholds,
   platformNotificationPolicy = DEFAULT_NOTIFICATION_POLICY,
 }: {
   row: AssignmentRow;
   field: InheritableAssignmentField;
   inherit: boolean;
   defaults: AssignmentDefaults;
+  /** The thresholds of the check type while none are set; omitted, the platform's. */
+  strategyThresholds?: StateThresholds | undefined;
   /** The platform notification defaults (seed of a notifications override). */
   platformNotificationPolicy?: NotificationPolicy;
 }): AssignmentRow {
@@ -274,7 +277,7 @@ export function setInherited({
   const inherited = row.inherited.filter((f) => f !== field);
   switch (field) {
     case "thresholds": {
-      return { ...row, inherited, stateThresholds: effective.stateThresholds ?? DEFAULT_STATE_THRESHOLDS };
+      return { ...row, inherited, stateThresholds: effective.stateThresholds ?? strategyThresholds ?? DEFAULT_STATE_THRESHOLDS };
     }
     case "recovery": {
       return { ...row, inherited, recoverySeconds: effective.recoverySeconds };
@@ -377,10 +380,13 @@ export function systemWrites({
 export function describeOverrides({
   row,
   intervalSeconds,
+  strategyThresholds,
   satelliteName,
 }: {
   row: AssignmentRow;
   intervalSeconds: number;
+  /** The thresholds of the check type while none are set; omitted, the platform's. */
+  strategyThresholds?: StateThresholds | undefined;
   satelliteName?: (id: string) => string | undefined;
 }): string[] {
   const out: string[] = [];
@@ -388,7 +394,7 @@ export function describeOverrides({
     if (row.inherited.includes(field)) continue;
     switch (field) {
       case "thresholds": {
-        out.push(`own alerting (${describeThresholds({ thresholds: row.stateThresholds, intervalSeconds })})`);
+        out.push(`own alerting (${describeThresholds({ thresholds: row.stateThresholds ?? strategyThresholds, intervalSeconds })})`);
         break;
       }
       case "recovery": {
@@ -434,11 +440,14 @@ export function describeStagedSystems({
   server,
   staged,
   intervalSeconds = 0,
+  strategyThresholds,
   satelliteName,
 }: {
   server: ReadonlyArray<AssignmentRow>;
   staged: StagedSystems;
   intervalSeconds?: number;
+  /** The thresholds of the check type while none are set; omitted, the platform's. */
+  strategyThresholds?: StateThresholds | undefined;
   satelliteName?: (id: string) => string | undefined;
 }): string[] {
   const lines: string[] = [];
@@ -453,7 +462,7 @@ export function describeStagedSystems({
     const details = row
       ? [
           ...(row.enabled ? [] : ["paused"]),
-          ...describeOverrides({ row, intervalSeconds, ...(satelliteName ? { satelliteName } : {}) }),
+          ...describeOverrides({ row, intervalSeconds, strategyThresholds, ...(satelliteName ? { satelliteName } : {}) }),
         ]
       : [];
     const head = isNew ? `Add ${write.systemName}` : `Change the settings of ${write.systemName}`;

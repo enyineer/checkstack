@@ -251,6 +251,7 @@ export async function reportHealthCheckProblem({
   collectorRegistry,
   strategyRegistry,
   runId,
+  onError,
 }: {
   db: SafeDatabase<typeof schema>;
   logger: Logger;
@@ -273,6 +274,8 @@ export async function reportHealthCheckProblem({
   strategyRegistry?: Pick<HealthCheckRegistry, "getStrategy">;
   /** The stored run this report is about, when it stored one (links "Open this run"). */
   runId?: string;
+  /** Told about a report that failed, for a caller that can try again. */
+  onError?: (error: unknown) => void;
 }): Promise<void> {
   if (!handle || checkStatus === undefined || checkStatus === "unknown") return;
   try {
@@ -383,6 +386,7 @@ export async function reportHealthCheckProblem({
         : { ...report, condition: "clear" },
     );
   } catch (error) {
+    onError?.(error);
     logger.warn(
       `Failed to report the problem of check ${key.configurationId} on ${key.systemId}` +
         (key.environmentId ? ` (${key.environmentId})` : ""),

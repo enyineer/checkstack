@@ -232,7 +232,6 @@ export async function executeAssignment(
       hooks: {
         getCollector: (entry) =>
           collectorRegistry.getCollector(entry.collectorId),
-        storageKeyOf: (entry) => entry.id,
         // Fetched up front; a failed delivery fails exactly its own item.
         resolveSecretEnv: async (entry) => {
           const delivered = secretEnvs.get(entry.id);

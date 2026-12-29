@@ -107,7 +107,7 @@ Leave **All environments** selected (the default). With staging and production a
 > [!NOTE]
 > When you **disable an environment on the assignment** (switch to **Specific** and deselect it, or choose **None**), that environment stops fanning out and its last health value is dropped from the system rollup and badge **immediately** - it no longer keeps the system unhealthy. Its historical per-environment slice is preserved but moves under **Old checks** in the system overview so you can still inspect it.
 >
-> Known limitation: under **All environments**, an environment removed only from the system's catalog membership (rather than disabled on the assignment) can still count toward the rollup badge until the assignment is re-evaluated, because the rollup is computed catalog-free so it reads the same on every server. The system overview still moves such a slice under **Old checks**.
+> The same applies when you **remove the system from an environment** in the catalog: under **All environments**, that environment stops counting as soon as Checkstack has read the system's environments again, normally at the next run of one of its checks. If the catalog cannot be read, the last known environments keep counting until it can.
 
 ---
 
@@ -142,7 +142,7 @@ When a fanned-out environment changes health, you get a single notification scop
 
 ## 6. Read per-environment health in automations
 
-The health triggers (`healthcheck.system_degraded`, `healthcheck.system_health_restored`, `healthcheck.system_health_changed`) fire for **both** per-environment changes and the system rollup:
+The health triggers (`healthcheck.system_degraded`, `healthcheck.system_healthy`, `healthcheck.system_health_changed`) fire for **both** per-environment changes and the system rollup:
 
 - A per-environment change carries `trigger.payload.environmentId` (the environment id) and `trigger.payload.systemId`.
 - The system rollup change carries only `trigger.payload.systemId` (no `environmentId`).

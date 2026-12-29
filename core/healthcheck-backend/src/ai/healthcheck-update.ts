@@ -301,6 +301,7 @@ export function createHealthcheckUpdateTool(): RegisteredAiTool<
           : undefined;
       },
       assignmentDefaults: merged.assignmentDefaults,
+      strategyThresholds: strategy.defaultStateThresholds,
     });
     const defaultsNote =
       input.body.assignmentDefaults === undefined

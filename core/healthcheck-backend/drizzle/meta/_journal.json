@@ -211,6 +211,13 @@
       "when": 1797939079028,
       "tag": "0029_legacy_rule_comparison",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798565475635,
+      "tag": "0030_bouncy_phantom_reporter",
+      "breakpoints": true
     }
   ]
 }

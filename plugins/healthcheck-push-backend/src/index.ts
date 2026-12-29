@@ -1,4 +1,4 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { coreHooks, createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { entityExtensionPoint } from "@checkstack/automation-backend-api";
 import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
 import {
@@ -18,6 +18,7 @@ import { MAX_PING_BODY_BYTES } from "./ping-request";
 import { createPingHandler } from "./ping-handler";
 import { createPushRouter } from "./router";
 import { sweepJob } from "./jobs";
+import { createScheduleChangeListener } from "./schedule-change";
 import { sweepMissedPings } from "./sweeper";
 import { PushHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
@@ -36,7 +37,7 @@ export default createBackendPlugin({
       },
       init: async ({ logger, database, rpc, rateLimiter, recorder }) => {
         const store = createEndpointStore({ db: database });
-        const initResult = { store, logger };
+        const initResult = { store, recorder, logger };
 
         // The strategy reads "the last ping" for "Test now" from the store.
         const strategy = new PushHealthCheckStrategy({
@@ -82,7 +83,7 @@ export default createBackendPlugin({
         });
         return initResult;
       },
-      afterPluginsReady: async ({ initResult }) => {
+      afterPluginsReady: async ({ initResult, onHook }) => {
         // A deleted system leaves no endpoint behind. Delivered once per
         // cluster (work-queue); the sweeper also drops any endpoint whose
         // assignment is gone, so a missed tombstone is cleaned up later.
@@ -94,6 +95,15 @@ export default createBackendPlugin({
             initResult.logger.debug(`Removed the push endpoints of deleted system ${change.id}`);
           },
           delivery: { mode: "work-queue", workerGroup: "system-cleanup", staleAfterSeconds: "never" },
+        });
+        onHook({
+          hook: coreHooks.resourceUpdated,
+          listener: createScheduleChangeListener(initResult),
+          options: {
+            mode: "work-queue",
+            workerGroup: "schedule-change",
+            staleAfterSeconds: "never",
+          },
         });
       },
     });

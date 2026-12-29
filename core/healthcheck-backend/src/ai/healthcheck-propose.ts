@@ -594,6 +594,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
           : undefined;
       },
       assignmentDefaults: input.assignmentDefaults,
+      strategyThresholds: strategy.defaultStateThresholds,
       systemNames: systemName ? [systemName] : [],
     });
     const summary = `Create health check "${input.name}" of type "${strategy.displayName}" with ${countLabel({ count: collectorCount, singular: "check item" })}, running every ${input.intervalSeconds}s${scriptNote}. ${draftLines.join(" ")}${assignmentNote}`;

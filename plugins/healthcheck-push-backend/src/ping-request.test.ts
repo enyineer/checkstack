@@ -108,6 +108,29 @@ describe("readPingFields", () => {
   });
 });
 
+describe("text the database refuses", () => {
+  it("is removed from the message, also where the cut splits an emoji", async () => {
+    expect(readPingFields({ raw: { message: "a\u0000b" } }).message).not.toContain("\u0000");
+    const { message } = readPingFields({ raw: { message: "x".repeat(499) + "\u{1F600}" } });
+    expect(message!.isWellFormed()).toBe(true);
+    const long = readPingFields({ raw: { message: "\u{1F600}".repeat(2000) + "x" } }).message!;
+    expect(long.isWellFormed()).toBe(true);
+    const shifted = readPingFields({ raw: { message: "x" + "\u{1F600}".repeat(2000) } }).message!;
+    expect(shifted.isWellFormed()).toBe(true);
+  });
+
+  it("is removed from the values of the payload, which is otherwise kept as sent", () => {
+    const bad = '{"text":"a\\u0000b","half":"\\ud83d","rows":3}';
+    const { payload } = readPingFields({ raw: { payload: bad } });
+    const parsed = JSON.parse(payload!);
+    expect(parsed.rows).toBe(3);
+    expect(parsed.text).not.toContain("\u0000");
+    expect(parsed.half.isWellFormed()).toBe(true);
+    const good = '{ "rows": 3,  "name": "caf\\u00e9" }';
+    expect(readPingFields({ raw: { payload: good } }).payload).toBe(good);
+  });
+});
+
 describe("readPingRequestFields", () => {
   const post = ({ body, type }: { body: string; type?: string }) =>
     new Request(`http://x/api/push/${TOKEN}?msg=from-query`, {

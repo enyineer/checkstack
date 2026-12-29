@@ -1192,7 +1192,7 @@ export const healthCheckContract = {
       callAssistant: true,
       id: "healthcheck.runStats",
       description:
-        "Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95). Prefer this over {{tool:healthcheck.runHistory}} for any question about how often, how much downtime, uptime or latency trend over the last hours or days, because it returns compact aggregates instead of raw rows. Filter by systemId, configurationId, startDate, endDate and statusFilter, and set maxBuckets for the time-series resolution (default 24).",
+        "Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95; p95 is left out where only daily summaries are left, after 30 days by default). Prefer this over {{tool:healthcheck.runHistory}} for any question about how often, how much downtime, uptime or latency trend over the last hours or days, because it returns compact aggregates instead of raw rows. Filter by systemId, configurationId, startDate, endDate and statusFilter, and set maxBuckets for the time-series resolution (default 24).",
     },
     userType: "public",
     // AUTHORIZED IN THE HANDLER, like getHistory (status-run-scope.ts).
@@ -1272,6 +1272,11 @@ export const healthCheckContract = {
         environmentIds: z.array(ResourceIdSchema).max(200).optional(),
         /** Max time-series buckets per system (default 24, max 100). */
         maxBuckets: z.number().int().min(1).max(100).default(24),
+        /**
+         * `false` leaves `p95LatencyMs` out of the answer. Much faster for many
+         * systems over a long window, because no single latency is read.
+         */
+        percentiles: z.boolean().optional(),
       }),
     )
     .output(z.object({ stats: z.record(z.string(), RunStatsSchema) })),

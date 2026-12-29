@@ -116,6 +116,24 @@ describe("deriveHealthTriggerEvents", () => {
     expect(events).toEqual(["healthcheck.system_health_changed"]);
   });
 
+  // Pausing or removing the only check gives `unknown`, a resume leaves it again.
+  it.each([
+    { from: "healthy", to: "unknown", directional: [] },
+    { from: "unhealthy", to: "unknown", directional: [] },
+    { from: "unknown", to: "healthy", directional: ["healthcheck.system_healthy"] },
+    { from: "unknown", to: "degraded", directional: ["healthcheck.system_degraded"] },
+    { from: "unknown", to: "unhealthy", directional: ["healthcheck.system_degraded"] },
+  ])("maps $from → $to to $directional + umbrella", ({ from, to, directional }) => {
+    const changed = change({
+      prev: { status: from, healthyChecks: 0, totalChecks: 1 },
+      next: { status: to, healthyChecks: 0, totalChecks: 1 },
+    });
+    expect(deriveHealthTriggerEvents(changed)).toEqual([
+      ...directional,
+      "healthcheck.system_health_changed",
+    ]);
+  });
+
   it("fires nothing on create (prev === null)", () => {
     expect(deriveHealthTriggerEvents(change({ prev: null }))).toEqual([]);
   });

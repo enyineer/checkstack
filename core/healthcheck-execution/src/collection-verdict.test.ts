@@ -49,16 +49,15 @@ const registered = {
 
 /** Each entry declares the verdict its (graded) result maps to. */
 async function runWith(verdicts: CollectionVerdict[], { fail = false } = {}) {
-  return runHealthCheckCollection<{ id: string; verdict: CollectionVerdict }>({
+  return runHealthCheckCollection<{ collectorId: string; id: string; verdict: CollectionVerdict }>({
     strategy: strategy({ fail }),
     strategyConfig: {},
-    collectors: verdicts.map((verdict, index) => ({ id: `c${index}`, verdict })),
+    collectors: verdicts.map((verdict, index) => ({ collectorId: "http.probe", id: `c${index}`, verdict })),
     runContext,
     pluginId: "http",
     logger,
     hooks: {
       getCollector: () => registered,
-      storageKeyOf: (entry) => entry.id,
       prepareCollectorConfig: async () => ({}),
       mapResult: ({ entry }): CollectorOutcome => ({
         storageKey: entry.id,

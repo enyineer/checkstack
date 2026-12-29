@@ -1,3 +1,4 @@
+import { withEmptyStatusTables } from "./empty-status-tables";
 import { describe, it, expect, mock } from "bun:test";
 import { withTransactionMock } from "@checkstack/test-utils-backend";
 import { HealthCheckService } from "./service";
@@ -145,7 +146,7 @@ function createRollupMockDb(props: {
   });
 
   let selectCallCount = 0;
-  return withTransactionMock({
+  return withEmptyStatusTables(withTransactionMock({
     select: mock(() => {
       selectCallCount += 1;
       // #1 associations; every subsequent select is a per-env runs window.
@@ -165,7 +166,7 @@ function createRollupMockDb(props: {
     })),
     delete: mock(() => ({ where: mock(() => Promise.resolve()) })),
     execute: mock(() => Promise.resolve()),
-  });
+  }));
 }
 
 function runs(status: Run["status"], count: number, envSecondOffset = 0): Run[] {
@@ -182,7 +183,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
       ["staging", runs("healthy", 5)],
     ]);
     const mockDb = createRollupMockDb({ runsByEnv, environmentIds: null });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const result = await service.getSystemHealthStatus("system-1");
 
@@ -202,7 +203,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
       ["staging", runs("healthy", 5)],
     ]);
     const mockDb = createRollupMockDb({ runsByEnv, environmentIds: null });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const result = await service.getSystemHealthStatus("system-1");
     expect(result.status).toBe("unhealthy");
@@ -229,7 +230,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
       ["staging", runs("healthy", 5)],
     ]);
     const mockDb = createRollupMockDb({ runsByEnv, environmentIds: null });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const result = await service.getSystemHealthStatus("system-1");
     expect(result.status).toBe("healthy");
@@ -241,7 +242,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
       ["staging", runs("healthy", 2)],
     ]);
     const mockDb = createRollupMockDb({ runsByEnv, environmentIds: null });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const result = await service.getSystemHealthStatus("system-1");
     expect(result.status).toBe("degraded");
@@ -260,7 +261,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
       runsByEnv,
       environmentIds: ["staging"],
     });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const result = await service.getSystemHealthStatus("system-1");
 
@@ -278,7 +279,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
       [null, runs("healthy", 3)],
     ]);
     const mockDb = createRollupMockDb({ runsByEnv, environmentIds: [] });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const result = await service.getSystemHealthStatus("system-1");
     expect(result.status).toBe("healthy");
@@ -302,7 +303,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
         { sourceId: "sat-eu", environmentId: null, runs: runs("unhealthy", 5) },
       ],
     });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const result = await service.getSystemHealthStatus("system-1");
 
@@ -323,7 +324,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
         { sourceId: "sat-eu", environmentId: "prod", runs: runs("unhealthy", 5) },
       ],
     });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const { slices } = (await service.getSystemHealthStatus("system-1")).checkStatuses[0];
 
@@ -345,7 +346,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
         { sourceId: "sat-gone", environmentId: null, runs: runs("unhealthy", 5) },
       ],
     });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const result = await service.getSystemHealthStatus("system-1");
 
@@ -366,7 +367,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
         { sourceId: "sat-eu", environmentId: null, runs: runs("unhealthy", 5) },
       ],
     });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const result = await service.getSystemHealthStatus("system-1");
 
@@ -383,7 +384,7 @@ describe("HealthCheckService - system rollup worst-wins across environments", ()
       ["staging", runs("healthy", 5)],
     ]);
     const mockDb = createRollupMockDb({ runsByEnv, environmentIds: null });
-    const service = new HealthCheckService(mockDb as never, {} as never, {} as never);
+    const service = new HealthCheckService(mockDb as never, { getStrategy: () => undefined } as never, {} as never);
 
     const result = await service.getSystemHealthStatus("system-1", "prod");
     expect(result.status).toBe("unhealthy");

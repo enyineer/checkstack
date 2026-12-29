@@ -173,9 +173,17 @@ export function selectEffectiveRunSlices({
   satelliteEnvironmentIds,
   presentSlices,
   environmentScope,
+  systemEnvironmentIds,
 }: SourceSelector & {
   environmentIds: EnvironmentSelector;
   presentSlices: Iterable<RunSliceKey>;
+  /**
+   * The environments the system belongs to now. A slice of any other
+   * environment is dropped: nothing checks it any more, so its last result
+   * must not speak for the system. `undefined` when they are not known, which
+   * drops nothing.
+   */
+  systemEnvironmentIds?: readonly string[] | undefined;
   environmentScope?: string | null;
 }): RunSliceKey[] {
   const bySource = new Map<string | null, (string | null)[]>();
@@ -183,6 +191,13 @@ export function selectEffectiveRunSlices({
     if (!isSourceSliceEffective({ sourceId: slice.sourceId, includeLocal, satelliteIds }))
       continue;
     if (environmentScope !== undefined && slice.environmentId !== environmentScope)
+      continue;
+    if (
+      environmentScope === undefined &&
+      systemEnvironmentIds &&
+      slice.environmentId !== null &&
+      !systemEnvironmentIds.includes(slice.environmentId)
+    )
       continue;
     const envs = bySource.get(slice.sourceId);
     if (envs) envs.push(slice.environmentId);

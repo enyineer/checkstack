@@ -17,6 +17,7 @@ import {
   healthResultBoolean,
   healthResultSchema,
   healthResultString,
+  type StateThresholds,
 } from "@checkstack/healthcheck-common";
 import { pushConfigSchema, type PushConfig } from "./config";
 import { expectedGapSeconds } from "./schedule";
@@ -94,6 +95,13 @@ export class PushHealthCheckStrategy extends HealthCheckStrategyBase<
   connectionIsTheCheck = false;
   example = "the status a job reports";
   capabilities = { execution: "push" as const, satellite: false, egress: false };
+  // One run is one execution of the job, often the only one of the day. A
+  // failed or missed one is the outage itself, not a blip to wait out.
+  defaultStateThresholds: StateThresholds = {
+    mode: "consecutive",
+    degraded: { minFailureCount: 1 },
+    unhealthy: { minFailureCount: 1 },
+  };
   setupInstructions =
     "Save the check, assign it to a system, then open that system's settings in this editor to create the ping URL. The URL is shown once.";
 

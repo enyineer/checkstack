@@ -7,6 +7,7 @@ import {
   type AssignmentDefaults,
   type InheritableAssignmentField,
   type NotificationPolicy,
+  type StateThresholds,
 } from "@checkstack/healthcheck-common";
 import {
   Button,
@@ -43,6 +44,8 @@ export interface SystemOverridesSheetProps {
   row: AssignmentRow | undefined;
   defaults: AssignmentDefaults;
   intervalSeconds: number;
+  /** The thresholds of the check type while none are set; omitted, the platform's. */
+  strategyThresholds?: StateThresholds | undefined;
   satellites: ReadonlyArray<SatelliteOption>;
   /** Set when the Checkstack server cannot run this check type. */
   localUnavailableReason?: string;
@@ -70,18 +73,20 @@ function describeValue({
   field,
   row,
   intervalSeconds,
+  strategyThresholds,
   satellites,
   environments,
 }: {
   field: InheritableAssignmentField;
   row: AssignmentRow;
   intervalSeconds: number;
+  strategyThresholds: StateThresholds | undefined;
   satellites: ReadonlyArray<SatelliteOption>;
   environments: ReadonlyArray<{ id: string; name: string }>;
 }): string {
   switch (field) {
     case "thresholds": {
-      return describeThresholds({ thresholds: row.stateThresholds, intervalSeconds });
+      return describeThresholds({ thresholds: row.stateThresholds ?? strategyThresholds, intervalSeconds });
     }
     case "recovery": {
       return row.recoverySeconds === null
@@ -122,6 +127,7 @@ export function SystemOverridesSheet({
   row,
   defaults,
   intervalSeconds,
+  strategyThresholds,
   satellites,
   localUnavailableReason,
   push = false,
@@ -158,6 +164,7 @@ export function SystemOverridesSheet({
                   field,
                   inherit: choice === "inherit",
                   defaults,
+                  strategyThresholds,
                   platformNotificationPolicy: platformNotificationPolicy ?? DEFAULT_NOTIFICATION_POLICY,
                 }),
               )
@@ -166,7 +173,7 @@ export function SystemOverridesSheet({
         </div>
         {inherited ? (
           <p className="text-sm text-muted-foreground">
-            {describeValue({ field, row: effective, intervalSeconds, satellites, environments })}
+            {describeValue({ field, row: effective, intervalSeconds, strategyThresholds, satellites, environments })}
           </p>
         ) : (
           editor
@@ -233,6 +240,7 @@ export function SystemOverridesSheet({
                 <ThresholdsEditor
                   idPrefix={`hc-sheet-${row.systemId}-thresholds`}
                   value={row.stateThresholds}
+                  strategyThresholds={strategyThresholds}
                   intervalSeconds={intervalSeconds}
                   disabled={readOnly}
                   onChange={(stateThresholds) => onChange({ ...row, stateThresholds })}

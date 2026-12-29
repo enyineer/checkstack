@@ -3,6 +3,7 @@ import {
   MAX_RECOVERY_SECONDS,
   MIN_RECOVERY_SECONDS,
   healthCheckRecoveryMs,
+  stateThresholdProblems,
 } from "@checkstack/healthcheck-common";
 import type { RetentionConfig, StateThresholds } from "@checkstack/healthcheck-common";
 
@@ -29,8 +30,10 @@ export function runCountError({
 /** Whether a threshold configuration's run counts are all inside the schema bounds. */
 export function thresholdCountsValid({ thresholds }: { thresholds: StateThresholds }): boolean {
   const failures = [thresholds.degraded.minFailureCount, thresholds.unhealthy.minFailureCount];
-  const max = thresholds.mode === "window" ? thresholds.windowSize : undefined;
-  if (failures.some((value) => runCountError({ value, min: 1, ...(max === undefined ? {} : { max }) }) !== undefined)) {
+  if (
+    failures.some((value) => runCountError({ value, min: 1 }) !== undefined) ||
+    stateThresholdProblems({ thresholds }).length > 0
+  ) {
     return false;
   }
   return thresholds.mode !== "window" || runCountError({ value: thresholds.windowSize, min: 3, max: 100 }) === undefined;

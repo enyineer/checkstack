@@ -23,6 +23,10 @@ import {
   type RunStats,
   selectEffectiveRunSlices,
   isSourceSliceEffective,
+  toStorableRecord,
+  evaluatedRunCount,
+  resolveStateThresholds,
+  stateThresholdProblems,
   runSliceKeyOf,
   type RunSliceKey,
   type AssignmentDefaults,
@@ -59,7 +63,8 @@ import {
   storeRunCaptures,
 } from "./run-capture-store";
 import { announceLinksChange, notifyLinksChanged } from "./links-changed";
-import { summarizeRuns, type StatRun } from "./run-stats.logic";
+import { summarizeRunStats } from "./run-stats.logic";
+import { readRunStats, type RunStatsTable } from "./run-stats-query";
 import {
   storedSecretFieldsOf,
   type SettingsService,
@@ -76,7 +81,10 @@ import {
   systemHealthChecks,
   healthCheckRuns,
   healthCheckAggregates,
+  healthCheckAnnouncedStates,
+  healthCheckSystemEnvironments,
 } from "./schema";
+import type { VersionedStateThresholds } from "./schema";
 import * as schema from "./schema";
 import {
   eq,
@@ -94,11 +102,14 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import { isDeepStrictEqual } from "node:util";
 import { ORPCError } from "@orpc/server";
 import { evaluateHealthStatus } from "./state-evaluator";
 import { computeHealthState, type HealthState } from "./health-state";
 import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
 import { stateThresholds } from "./state-thresholds-migrations";
+import { settleFutureRuns } from "./future-runs";
+import { readSystemEnvironments } from "./system-environments";
 import { deleteHealthCheckProblems } from "./problem-reporter";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
@@ -140,6 +151,7 @@ import {
  */
 function statusRunScopeCondition(
   scope: StatusRunFilter[] | undefined,
+  table: RunStatsTable = healthCheckRuns,
 ): SQL | undefined | "nothing" {
   if (scope === undefined) return undefined;
   const parts: SQL[] = [];
@@ -148,10 +160,10 @@ function statusRunScopeCondition(
     if (clause.configurationIds?.length === 0) continue;
     const dims: SQL[] = [];
     if (clause.systemIds) {
-      dims.push(inArray(healthCheckRuns.systemId, clause.systemIds));
+      dims.push(inArray(table.systemId, clause.systemIds));
     }
     if (clause.configurationIds) {
-      dims.push(inArray(healthCheckRuns.configurationId, clause.configurationIds));
+      dims.push(inArray(table.configurationId, clause.configurationIds));
     }
     // A clause without dimensions admits every row.
     if (dims.length === 0) return undefined;
@@ -241,11 +253,24 @@ export interface AssignmentDefaultsPropagation {
 }
 
 /**
- * Narrow a migrated config (typed `unknown` by the versioning chain) to a
- * spreadable record. Every registered strategy/collector config schema is an
- * object, so a successfully validated value is always object-shaped at
- * runtime; this guard keeps the type-level handling cast-free.
+ * Refuse thresholds that can never be reached. A value that is already stored
+ * may be sent back unchanged: it was accepted once and is lowered when read.
  */
+function assertReachableThresholds({
+  next,
+  stored,
+}: {
+  next: StateThresholds | null | undefined;
+  stored?: StateThresholds | null | undefined;
+}): void {
+  if (!next || (stored && isDeepStrictEqual(next, stored))) return;
+  const problems = stateThresholdProblems({ thresholds: next });
+  if (problems.length === 0) return;
+  throw new ORPCError("BAD_REQUEST", {
+    message: problems.map(({ message }) => message).join(" "),
+  });
+}
+
 /** Raw data is rolled up into hourly, hourly into daily: each outlives the last. */
 function assertRetentionOrder({
   retentionConfig: { rawRetentionDays, hourlyRetentionDays, dailyRetentionDays },
@@ -264,6 +289,12 @@ function assertRetentionOrder({
   }
 }
 
+/**
+ * Narrow a migrated config (typed `unknown` by the versioning chain) to a
+ * spreadable record. Every registered strategy/collector config schema is an
+ * object, so a successfully validated value is always object-shaped at
+ * runtime; this guard keeps the type-level handling cast-free.
+ */
 function isConfigRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -434,6 +465,7 @@ export class HealthCheckService {
       strategy: this.registry.getStrategy(input.strategyId),
       satelliteIds: input.assignmentDefaults?.satelliteIds,
     });
+    assertReachableThresholds({ next: input.assignmentDefaults?.stateThresholds });
     // Generate the id up front: secret extraction keys internal secrets by
     // configuration id, and the raw values must never reach the row insert.
     const id = crypto.randomUUID();
@@ -853,6 +885,10 @@ export class HealthCheckService {
                 .from(healthCheckConfigurations)
                 .where(eq(healthCheckConfigurations.id, id))
                 .for("update");
+              assertReachableThresholds({
+                next: assignmentDefaults?.stateThresholds,
+                stored: readAssignmentDefaults(before?.assignmentDefaults)?.stateThresholds,
+              });
               const [updated] = await tx
                 .update(healthCheckConfigurations)
                 .set({
@@ -1132,8 +1168,13 @@ export class HealthCheckService {
             eq(systemHealthChecks.configurationId, configurationId),
           ),
         );
+      const existing = existingRow ? await readStoredAssignment(existingRow) : undefined;
+      assertReachableThresholds({
+        next: props.stateThresholds,
+        stored: existing?.values.stateThresholds,
+      });
       const { values, inheritedFields } = resolveAssignmentWrite({
-        existing: existingRow ? await readStoredAssignment(existingRow) : undefined,
+        existing,
         body: props,
         inherit,
         defaults: readAssignmentDefaults(configuration?.assignmentDefaults),
@@ -1292,6 +1333,8 @@ export class HealthCheckService {
       collectorRegistry: this.collectorRegistry,
     });
 
+    assertReachableThresholds({ next: configuration.assignmentDefaults?.stateThresholds });
+    assertReachableThresholds({ next: props.stateThresholds });
     // The new assignment inherits every setting the call does not name (or
     // exactly `inherit`), taking the new check's defaults for those.
     const assignmentDefaults = normalizeAssignmentDefaults(
@@ -1544,6 +1587,12 @@ export class HealthCheckService {
     await this.db
       .delete(systemHealthChecks)
       .where(eq(systemHealthChecks.systemId, systemId));
+    await this.db
+      .delete(healthCheckAnnouncedStates)
+      .where(eq(healthCheckAnnouncedStates.systemId, systemId));
+    await this.db
+      .delete(healthCheckSystemEnvironments)
+      .where(eq(healthCheckSystemEnvironments.systemId, systemId));
     await notifyLinksChanged();
   }
 
@@ -1932,6 +1981,7 @@ export class HealthCheckService {
             configurationId: systemHealthChecks.configurationId,
             stateThresholds: systemHealthChecks.stateThresholds,
             configName: healthCheckConfigurations.name,
+            strategyId: healthCheckConfigurations.strategyId,
             enabled: systemHealthChecks.enabled,
             // The per-assignment environment selector. Drives the rollup's
             // effective-slice filter below so a per-env slice whose environment
@@ -1973,7 +2023,8 @@ export class HealthCheckService {
 
         // For each association, get recent runs and evaluate status
         const out: SystemCheckStatus[] = [];
-        const maxWindowSize = 100; // Max configurable window size
+        const environmentsBySystem = await readSystemEnvironments({ db: tx, systemIds: [systemId] });
+        const systemEnvironmentIds = environmentsBySystem.get(systemId);
 
         // Environment filter for the per-check run window. `undefined` (rollup)
         // adds no predicate; `null` filters to the env-less slice; a string
@@ -1992,10 +2043,7 @@ export class HealthCheckService {
 
         for (const assoc of associations) {
           // Extract and migrate thresholds from versioned config
-          let thresholds: StateThresholds | undefined;
-          if (assoc.stateThresholds) {
-            thresholds = await stateThresholds.parse(assoc.stateThresholds);
-          }
+          const thresholds = await this.effectiveThresholds(assoc);
 
           // Can be `unknown`: a check whose slices produced no runs.
           let status: SystemHealthStatus;
@@ -2031,10 +2079,10 @@ export class HealthCheckService {
             // both sources' runs interleaved inside one environment slice. The
             // rule is one stream per (environment, source).
             //
-            // Each slice is windowed SEPARATELY (`maxWindowSize` runs PER slice),
-            // not via one shared `LIMIT maxWindowSize` across the mixed pool. A
-            // shared window silently truncates a check that fans out widely: with
-            // S slices each sees only ~maxWindowSize/S of its own runs, so a small
+            // Each slice is windowed SEPARATELY (its own LIMIT), not via
+            // one shared LIMIT across the mixed pool. A shared window silently
+            // truncates a check that fans out widely: with S slices each sees
+            // only 1/S of its own runs, so a small
             // consecutive threshold can miss a genuine per-slice streak once S
             // grows. Per-slice windows give every stream its full evaluation depth
             // regardless of how many siblings it has.
@@ -2054,7 +2102,8 @@ export class HealthCheckService {
 
             // Keep only slices that are still EFFECTIVE for this assignment: a
             // concrete environment removed from `environmentIds` (the reported
-            // "disable env for assignment" bug), the stale env-less slice of a
+            // "disable env for assignment" bug), one the system itself has left
+            // (`systemEnvironmentIds`), the stale env-less slice of a
             // check that now fans out, and the runs of a DE-ASSIGNED satellite,
             // are all dropped. Without this their last unhealthy runs keep
             // dragging the rollup via worst-wins, because no health-change event
@@ -2071,6 +2120,7 @@ export class HealthCheckService {
                 environmentId: r.environmentId ?? null,
                 sourceId: r.sourceId ?? null,
               })),
+              systemEnvironmentIds,
               // A pinned environment (the per-environment view) is the user's
               // explicit choice, so it is not re-derived - but its sources are
               // still split apart, or the masking bug simply reappears inside
@@ -2111,7 +2161,9 @@ export class HealthCheckService {
                   ),
                 )
                 .orderBy(desc(healthCheckRuns.timestamp))
-                .limit(maxWindowSize);
+                // As many as the thresholds need: a count the read cut off
+                // could never be reached.
+                .limit(evaluatedRunCount({ thresholds }));
 
               runsConsidered += sliceRuns.length;
               const newest = sliceRuns[0]?.timestamp;
@@ -2343,6 +2395,31 @@ export class HealthCheckService {
     return Object.fromEntries(entries);
   }
 
+  /** Whether the system belongs to an environment, as far as is known. */
+  async hasEnvironments(systemId: string): Promise<boolean> {
+    const known = await readSystemEnvironments({ db: this.db, systemIds: [systemId] });
+    return (known.get(systemId)?.length ?? 0) > 0;
+  }
+
+  /**
+   * The thresholds an assignment is judged by. Without its own, the default of
+   * its check type counts: one failure means something else for a job that
+   * reports once a night than for a probe that runs every minute.
+   */
+  private async effectiveThresholds({
+    stateThresholds: stored,
+    strategyId,
+  }: {
+    stateThresholds: VersionedStateThresholds | null;
+    strategyId: string;
+  }): Promise<StateThresholds> {
+    return resolveStateThresholds({
+      stored: stored ? await stateThresholds.parse(stored) : undefined,
+      strategyDefault:
+        this.registry.getStrategy(strategyId)?.defaultStateThresholds,
+    });
+  }
+
   /**
    * The environments each system currently has runs for, one query for all of
    * them (the env-less slice is excluded: it is folded into the rollup and is
@@ -2353,6 +2430,7 @@ export class HealthCheckService {
   async getEnvironmentIdsBySystem(systemIds: string[]): Promise<Map<string, string[]>> {
     const bySystem = new Map<string, string[]>();
     if (systemIds.length === 0) return bySystem;
+    const known = await readSystemEnvironments({ db: this.db, systemIds });
     const rows = await this.db
       .selectDistinct({
         systemId: healthCheckRuns.systemId,
@@ -2367,8 +2445,10 @@ export class HealthCheckService {
       );
     for (const { systemId, environmentId } of rows) {
       if (environmentId === null) continue;
-      const known = bySystem.get(systemId);
-      if (known) known.push(environmentId);
+      // An environment the system has left keeps its stored runs, not a status.
+      if (known.get(systemId)?.includes(environmentId) === false) continue;
+      const listed = bySystem.get(systemId);
+      if (listed) listed.push(environmentId);
       else bySystem.set(systemId, [environmentId]);
     }
     return bySystem;
@@ -2425,6 +2505,8 @@ export class HealthCheckService {
 
         const checks = [];
         const sparklineLimit = 25;
+        const environmentsBySystem = await readSystemEnvironments({ db: tx, systemIds: [systemId] });
+        const systemEnvironmentIds = environmentsBySystem.get(systemId);
 
         for (const assoc of associations) {
           // Get last 25 runs for sparkline (newest first, then reverse for chronological display)
@@ -2450,20 +2532,21 @@ export class HealthCheckService {
           const chronologicalRuns = runs.toReversed();
 
           // Migrate and extract thresholds
-          let thresholds: StateThresholds | undefined;
-          if (assoc.stateThresholds) {
-            thresholds = await stateThresholds.parse(assoc.stateThresholds);
-          }
+          const thresholds = assoc.stateThresholds
+            ? await stateThresholds.parse(assoc.stateThresholds)
+            : undefined;
+          const evaluated = await this.effectiveThresholds(assoc);
 
-          // Most recent HEALTHY run per environment, computed OUTSIDE the bounded
+          // Most recent HEALTHY run per slice, computed OUTSIDE the bounded
           // sparkline window so "last successful run" stays correct even when a
           // check has been failing for far longer than the last 25 runs. One
-          // grouped aggregate query per check (env-less = the `null` group).
+          // grouped aggregate query per check (env-less and local = `null`).
           // `health_check_runs_slice_recent_idx` (system_id, configuration_id,
           // environment_id, timestamp) makes this a cheap max-per-group scan.
           const lastHealthyRows = await tx
             .select({
               environmentId: healthCheckRuns.environmentId,
+              sourceId: healthCheckRuns.sourceId,
               lastSuccessAt: max(healthCheckRuns.timestamp),
             })
             .from(healthCheckRuns)
@@ -2474,12 +2557,12 @@ export class HealthCheckService {
                 eq(healthCheckRuns.status, "healthy"),
               ),
             )
-            .groupBy(healthCheckRuns.environmentId);
-          const lastHealthyByEnv = new Map<string | null, Date>();
+            .groupBy(healthCheckRuns.environmentId, healthCheckRuns.sourceId);
+          const lastHealthyBySlice = new Map<string, Date>();
           let checkLastSuccessfulRunAt: Date | undefined;
           for (const row of lastHealthyRows) {
             if (!row.lastSuccessAt) continue;
-            lastHealthyByEnv.set(row.environmentId ?? null, row.lastSuccessAt);
+            lastHealthyBySlice.set(runSliceKeyOf(row), row.lastSuccessAt);
             if (
               !checkLastSuccessfulRunAt ||
               row.lastSuccessAt > checkLastSuccessfulRunAt
@@ -2488,14 +2571,12 @@ export class HealthCheckService {
             }
           }
 
-          // Group the fetched runs into SLICES - one (environment, source) pair.
-          // Each slice is queried and evaluated separately below on its own
-          // monotonic run window, then worst-wins across slices. This is the same
+          // Every SLICE - one (environment, source) pair - with stored runs, not
+          // only those among the newest runs above: a check that fans out widely
+          // has more slices than the sparkline has runs. Each slice is evaluated
+          // on its own run window, then worst-wins across slices. This is the same
           // derivation `getSystemHealthStatus(systemId)` uses for the rollup; see
-          // that method for the rationale (flattening slices feeds interleaved
-          // statuses to the consecutive evaluator, which masks a sibling outage -
-          // originally observed across environments, then reported again across
-          // sources when a satellite failed behind a passing local check).
+          // that method for the rationale.
           const perEnvironment: {
             environmentId: string | null;
             sourceId: string | null;
@@ -2510,23 +2591,25 @@ export class HealthCheckService {
             }[];
           }[] = [];
 
-          // Stable ordering of slice keys: in the order they were first
-          // encountered in the mixed pool (membership order is otherwise
-          // unobservable here without a catalog read; recent runs surface stable,
-          // recent order).
-          const sliceKeys: RunSliceKey[] = [];
-          const seenSlice = new Set<string>();
-          for (const r of runs) {
-            const key: RunSliceKey = {
-              environmentId: r.environmentId ?? null,
-              sourceId: r.sourceId ?? null,
-            };
-            const id = runSliceKeyOf(key);
-            if (!seenSlice.has(id)) {
-              seenSlice.add(id);
-              sliceKeys.push(key);
-            }
-          }
+          // Newest result first.
+          const sliceRows = await tx
+            .select({
+              environmentId: healthCheckRuns.environmentId,
+              sourceId: healthCheckRuns.sourceId,
+              newest: max(healthCheckRuns.timestamp),
+            })
+            .from(healthCheckRuns)
+            .where(
+              and(
+                eq(healthCheckRuns.systemId, systemId),
+                eq(healthCheckRuns.configurationId, assoc.configurationId),
+              ),
+            )
+            .groupBy(healthCheckRuns.environmentId, healthCheckRuns.sourceId)
+            .orderBy(desc(max(healthCheckRuns.timestamp)));
+          const sliceKeys: RunSliceKey[] = sliceRows.map(
+            ({ environmentId, sourceId }) => ({ environmentId, sourceId }),
+          );
           // If no runs at all, surface a single env-less local entry so UI can
           // render an empty row rather than nothing.
           if (sliceKeys.length === 0)
@@ -2534,7 +2617,7 @@ export class HealthCheckService {
 
           // The slices that currently CONTRIBUTE to this check's rollup status: a
           // concrete env removed from `environmentIds` (disabled for the
-          // assignment), the stale env-less slice of a check that now fans out,
+          // assignment) or left by the system, the stale env-less slice of a check that now fans out,
           // and a de-assigned satellite's slice are all excluded, mirroring
           // `getSystemHealthStatus`. The orphaned slices are still emitted in
           // `perEnvironment` (the frontend tucks them under "Old checks"); they
@@ -2546,6 +2629,7 @@ export class HealthCheckService {
               satelliteIds: assoc.satelliteIds,
               satelliteEnvironmentIds: assoc.satelliteEnvironmentIds,
               presentSlices: sliceKeys,
+              systemEnvironmentIds,
             }).map((slice) => runSliceKeyOf(slice)),
           );
 
@@ -2572,11 +2656,11 @@ export class HealthCheckService {
                 ),
               )
               .orderBy(desc(healthCheckRuns.timestamp))
-              .limit(sparklineLimit);
+              .limit(evaluatedRunCount({ thresholds: evaluated }));
 
             const envStatus = evaluateHealthStatus({
               runs: envRuns,
-              thresholds,
+              thresholds: evaluated,
             });
             // Worst-wins across EFFECTIVE slices (unhealthy > degraded > healthy).
             // An orphaned slice's status is still reported per-slice but must not
@@ -2608,8 +2692,8 @@ export class HealthCheckService {
                 ? {}
                 : { sourceOrphaned: true }),
               status: envStatus,
-              lastSuccessfulRunAt: lastHealthyByEnv.get(slice.environmentId),
-              recentRuns: envRuns.toReversed().map((r) => ({
+              lastSuccessfulRunAt: lastHealthyBySlice.get(runSliceKeyOf(slice)),
+              recentRuns: envRuns.slice(0, sparklineLimit).toReversed().map((r) => ({
                 id: r.id,
                 status: r.status,
                 timestamp: r.timestamp,
@@ -2771,9 +2855,9 @@ export class HealthCheckService {
    * Compact run statistics over a window: totals + a small, capped bucket series.
    * Backs the `healthcheck.runStats` AI tool so the assistant can answer
    * "how often / how much downtime / uptime over the last N days" WITHOUT pulling
-   * thousands of raw rows into its context. Selects only the three columns the
-   * stats need and aggregates with the pure `summarizeRuns` helper. Same public
-   * gate as `getHistory` (no `result` payload is read).
+   * thousands of raw rows into its context. Counted in the database, from the
+   * hourly and daily summaries where the raw runs are gone (`readRunStats`).
+   * Same public gate as `getHistory` (no `result` payload is read).
    */
   async getRunStats(props: {
     systemId?: string;
@@ -2783,85 +2867,38 @@ export class HealthCheckService {
     sourceFilter?: string;
     statusFilter?: HealthCheckStatus[];
     environmentId?: string | null;
+    /** Runs of any of these environments; a run without one is not counted. */
     environmentIds?: string[];
     maxBuckets?: number;
     /** Caller visibility clauses; same semantics as `getHistory`. */
     scope?: StatusRunFilter[];
   }): Promise<RunStats> {
-    const {
-      systemId,
-      configurationId,
+    const { systemId, startDate, endDate, maxBuckets = 24, scope, ...filter } = props;
+    const none = summarizeRunStats({ parts: [], startDate, endDate, maxBuckets });
+    if (statusRunScopeCondition(scope) === "nothing") return none;
+    const stats = await readRunStats({
+      db: this.db,
+      filter: {
+        ...filter,
+        ...(systemId ? { systemIds: [systemId] } : {}),
+        scope: (table) => {
+          const condition = statusRunScopeCondition(scope, table);
+          return condition === "nothing" ? sql`false` : condition;
+        },
+      },
       startDate,
       endDate,
-      sourceFilter,
-      statusFilter,
-      environmentId,
-      environmentIds,
-      maxBuckets = 24,
-      scope,
-    } = props;
-
-    const scopeCondition = statusRunScopeCondition(scope);
-    if (scopeCondition === "nothing") {
-      return summarizeRuns({ runs: [], startDate, endDate, maxBuckets });
-    }
-
-    const conditions = [
-      gte(healthCheckRuns.timestamp, startDate),
-      lte(healthCheckRuns.timestamp, endDate),
-    ];
-    if (scopeCondition) conditions.push(scopeCondition);
-    if (systemId) conditions.push(eq(healthCheckRuns.systemId, systemId));
-    if (configurationId)
-      conditions.push(eq(healthCheckRuns.configurationId, configurationId));
-    if (sourceFilter === "local") {
-      conditions.push(isNull(healthCheckRuns.sourceId));
-    } else if (sourceFilter) {
-      conditions.push(eq(healthCheckRuns.sourceId, sourceFilter));
-    }
-    if (statusFilter && statusFilter.length > 0) {
-      conditions.push(inArray(healthCheckRuns.status, statusFilter));
-    }
-    // Server-side env filter; same semantics as `getHistory`.
-    if (environmentId === null) {
-      conditions.push(isNull(healthCheckRuns.environmentId));
-    } else if (environmentId !== undefined) {
-      conditions.push(eq(healthCheckRuns.environmentId, environmentId));
-    }
-    // Set-of-environments filter (the status page's per-page env scope). Only
-    // counts runs tagged with one of the selected envs; env-less runs are
-    // excluded (they belong to no published environment).
-    if (environmentIds && environmentIds.length > 0) {
-      conditions.push(inArray(healthCheckRuns.environmentId, environmentIds));
-    }
-
-    const rows = await this.db
-      .select({
-        timestamp: healthCheckRuns.timestamp,
-        status: healthCheckRuns.status,
-        latencyMs: healthCheckRuns.latencyMs,
-      })
-      .from(healthCheckRuns)
-      .where(and(...conditions));
-
-    const runs: StatRun[] = rows.map((r) => ({
-      timestamp: r.timestamp,
-      status: r.status,
-      latencyMs: r.latencyMs ?? undefined,
-    }));
-
-    return summarizeRuns({ runs, startDate, endDate, maxBuckets });
+      maxBuckets,
+    });
+    return stats[""] ?? none;
   }
 
   /**
-   * Bulk variant of {@link getRunStats}: compute the compact stats summary for
-   * MANY systems over one shared window in a SINGLE grouped read, instead of an
-   * N+1 fan-out of per-system `getRunStats` calls. Fetches every matching run
-   * for all `systemIds` with one `inArray` query, groups by systemId in JS, and
-   * runs the same pure `summarizeRuns` per system so each entry is identical to
-   * what `getRunStats({ systemId })` would return. Systems with no runs in the
-   * window are OMITTED from the record (they simply have no rows to group),
-   * matching the single endpoint's "no runs => nothing to report" semantics.
+   * Bulk variant of {@link getRunStats}: the stats summary of MANY systems over
+   * one shared window in a SINGLE grouped read, instead of an N+1 fan-out of
+   * per-system `getRunStats` calls. Each entry is identical to what
+   * `getRunStats({ systemId })` would return. Systems with no runs in the window
+   * are OMITTED from the record ("no runs => nothing to report").
    */
   async getBulkRunStats(props: {
     systemIds: string[];
@@ -2869,56 +2906,25 @@ export class HealthCheckService {
     endDate: Date;
     environmentIds?: string[];
     maxBuckets?: number;
+    /** `false` leaves `p95LatencyMs` out. */
+    percentiles?: boolean;
   }): Promise<Record<string, RunStats>> {
-    const { systemIds, startDate, endDate, environmentIds, maxBuckets = 24 } =
-      props;
+    const { systemIds, startDate, endDate, environmentIds, maxBuckets = 24, percentiles } = props;
     if (systemIds.length === 0) return {};
-
-    const conditions = [
-      inArray(healthCheckRuns.systemId, systemIds),
-      gte(healthCheckRuns.timestamp, startDate),
-      lte(healthCheckRuns.timestamp, endDate),
-    ];
-    // Set-of-environments filter (the status page's per-page env scope): count
-    // only runs tagged with one of the selected envs; env-less runs excluded.
-    if (environmentIds && environmentIds.length > 0) {
-      conditions.push(inArray(healthCheckRuns.environmentId, environmentIds));
-    }
-
-    const rows = await this.db
-      .select({
-        systemId: healthCheckRuns.systemId,
-        timestamp: healthCheckRuns.timestamp,
-        status: healthCheckRuns.status,
-        latencyMs: healthCheckRuns.latencyMs,
-      })
-      .from(healthCheckRuns)
-      .where(and(...conditions));
-
-    const bySystem = new Map<string, StatRun[]>();
-    for (const r of rows) {
-      const list = bySystem.get(r.systemId);
-      const run: StatRun = {
-        timestamp: r.timestamp,
-        status: r.status,
-        latencyMs: r.latencyMs ?? undefined,
-      };
-      if (list) list.push(run);
-      else bySystem.set(r.systemId, [run]);
-    }
-
-    const out: Record<string, RunStats> = {};
-    for (const [systemId, runs] of bySystem) {
-      out[systemId] = summarizeRuns({ runs, startDate, endDate, maxBuckets });
-    }
-    return out;
+    return readRunStats({
+      db: this.db,
+      filter: { systemIds, environmentIds },
+      groupBy: "systemId",
+      startDate,
+      endDate,
+      maxBuckets,
+      percentiles,
+    });
   }
 
   /**
-   * Per-check run statistics of one system over one window in a SINGLE read
-   * (one indexed `system_id` + time query, grouped by configuration in JS,
-   * summarized with the same pure `summarizeRuns` as {@link getRunStats}).
-   * Backs the hub's heartbeat strips; checks without runs are omitted.
+   * Per-check run statistics of one system over one window in a SINGLE grouped
+   * read. Backs the hub's heartbeat strips; checks without runs are omitted.
    */
   async getSystemCheckHeartbeats(props: {
     systemId: string;
@@ -2928,47 +2934,14 @@ export class HealthCheckService {
     environmentId?: string | null;
   }): Promise<Record<string, RunStats>> {
     const { systemId, startDate, endDate, buckets = 96, environmentId } = props;
-    const conditions = [
-      eq(healthCheckRuns.systemId, systemId),
-      gte(healthCheckRuns.timestamp, startDate),
-      lte(healthCheckRuns.timestamp, endDate),
-    ];
-    if (environmentId === null) {
-      conditions.push(isNull(healthCheckRuns.environmentId));
-    } else if (environmentId !== undefined) {
-      conditions.push(eq(healthCheckRuns.environmentId, environmentId));
-    }
-
-    const rows = await this.db
-      .select({
-        configurationId: healthCheckRuns.configurationId,
-        timestamp: healthCheckRuns.timestamp,
-        status: healthCheckRuns.status,
-        latencyMs: healthCheckRuns.latencyMs,
-      })
-      .from(healthCheckRuns)
-      .where(and(...conditions));
-
-    const byConfiguration = new Map<string, StatRun[]>();
-    for (const row of rows) {
-      const list = byConfiguration.get(row.configurationId) ?? [];
-      list.push({
-        timestamp: row.timestamp,
-        status: row.status,
-        latencyMs: row.latencyMs ?? undefined,
-      });
-      byConfiguration.set(row.configurationId, list);
-    }
-    const out: Record<string, RunStats> = {};
-    for (const [configurationId, runs] of byConfiguration) {
-      out[configurationId] = summarizeRuns({
-        runs,
-        startDate,
-        endDate,
-        maxBuckets: buckets,
-      });
-    }
-    return out;
+    return readRunStats({
+      db: this.db,
+      filter: { systemIds: [systemId], environmentId },
+      groupBy: "configurationId",
+      startDate,
+      endDate,
+      maxBuckets: buckets,
+    });
   }
 
   /**
@@ -3560,7 +3533,7 @@ export class HealthCheckService {
     strategyId: string,
     rawConfig: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    const strategy = this.registry?.getStrategy(strategyId);
+    const strategy = this.registry.getStrategy(strategyId);
     if (!strategy) return rawConfig;
     try {
       const migrated = await strategy.config.parseStoredAssumingV1({ rawData: rawConfig });
@@ -4041,8 +4014,14 @@ export class HealthCheckService {
     } = props;
     // Same lift as the shared post-run path: the run row never carries a raw
     // response; captures go to health_check_run_captures.
-    const { result, captures } = liftRunCaptures(props.result);
+    const { result, captures } = liftRunCaptures(toStorableRecord(props.result));
     await this.db.transaction(async (tx) => {
+      await settleFutureRuns({
+        db: tx,
+        configurationId: configId,
+        systemId,
+        environmentId,
+      });
       const [inserted] = await tx
         .insert(healthCheckRuns)
         .values({
@@ -4079,6 +4058,7 @@ export class HealthCheckService {
         runTimestamp: executedAt,
         result,
         collectorRegistry: this.collectorRegistry,
+        sourceId,
         sourceLabel,
         environmentId,
       });

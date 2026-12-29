@@ -257,6 +257,46 @@ export const healthCheckStateTransitions = pgTable(
   }),
 );
 
+/**
+ * The last `health` entity state whose change event was SENT, per entity (a
+ * system, or one of its environments).
+ *
+ * The current state is always computed from the runs; this row only answers
+ * "what do the event's consumers believe?". A change is found by comparing the
+ * computed state with it, never with a second computation: runs are already
+ * committed by the time a system is recomputed, so two computations agree and
+ * the change would go unnoticed. The row moves only after the event was sent,
+ * so an event that could not be sent is sent again by the next run.
+ */
+export const healthCheckAnnouncedStates = pgTable(
+  "health_check_announced_states",
+  {
+    /** `<systemId>` or `<systemId>::<environmentId>` (the health entity id). */
+    entityId: text("entity_id").primaryKey(),
+    systemId: text("system_id").notNull(),
+    state: jsonb("state").$type<Record<string, unknown>>().notNull(),
+    announcedAt: timestamp("announced_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    systemIdx: index("health_check_announced_states_system_idx").on(t.systemId),
+  }),
+);
+
+/**
+ * The environments each system belonged to at the last successful catalog
+ * read. The status of a system counts only these: runs of an environment the
+ * system has left stay in the history but no longer speak for it. No row means
+ * "not read yet", which filters nothing.
+ */
+export const healthCheckSystemEnvironments = pgTable(
+  "health_check_system_environments",
+  {
+    systemId: text("system_id").primaryKey(),
+    environmentIds: jsonb("environment_ids").$type<string[]>().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+);
+
 export const healthCheckRuns = pgTable(
   "health_check_runs",
   {

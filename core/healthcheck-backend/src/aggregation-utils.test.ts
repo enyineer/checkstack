@@ -89,6 +89,12 @@ describe("aggregation-utils", () => {
   });
 
   describe("calculateLatencyStats", () => {
+    it("handles more latencies than a function call takes arguments", () => {
+      const stats = calculateLatencyStats(Array.from({ length: 300_000 }, (_, i) => i));
+      expect(stats.minLatencyMs).toBe(0);
+      expect(stats.maxLatencyMs).toBe(299_999);
+    });
+
     it("returns undefined stats for empty array", () => {
       const stats = calculateLatencyStats([]);
       expect(stats.avgLatencyMs).toBeUndefined();

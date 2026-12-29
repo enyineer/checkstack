@@ -7,6 +7,7 @@ import {
   healthcheckRoutes,
   type AssignmentDefaults,
   type NotificationPolicy,
+  type StateThresholds,
 } from "@checkstack/healthcheck-common";
 import { Button, SegmentedControl, Subheading, linkClass } from "@checkstack/ui";
 import {
@@ -20,6 +21,8 @@ export interface CheckDefaultsProps {
   defaults: AssignmentDefaults;
   onChange: (next: AssignmentDefaults) => void;
   intervalSeconds: number;
+  /** The thresholds of the check type while none are set; omitted, the platform's. */
+  strategyThresholds?: StateThresholds | undefined;
   /** The platform-wide notification defaults (for "Platform defaults"). */
   platformNotificationPolicy: NotificationPolicy | undefined;
   readOnly: boolean;
@@ -46,6 +49,7 @@ export function AlertingSection({
   defaults,
   onChange,
   intervalSeconds,
+  strategyThresholds,
   platformNotificationPolicy,
   readOnly,
 }: CheckDefaultsProps): React.ReactElement {
@@ -57,7 +61,7 @@ export function AlertingSection({
           <Subheading>Status changes after</Subheading>
           {defaults.stateThresholds && !readOnly && (
             <Button variant="ghost" size="sm" onClick={() => onChange(without(defaults, "stateThresholds"))}>
-              Reset to platform default
+              Reset to default
             </Button>
           )}
         </div>
@@ -68,6 +72,7 @@ export function AlertingSection({
         <ThresholdsEditor
           idPrefix="hc-defaults-thresholds"
           value={defaults.stateThresholds ?? null}
+          strategyThresholds={strategyThresholds}
           intervalSeconds={intervalSeconds}
           disabled={readOnly}
           onChange={(stateThresholds) => onChange({ ...defaults, stateThresholds })}

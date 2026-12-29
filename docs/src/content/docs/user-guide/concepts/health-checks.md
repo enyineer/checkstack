@@ -273,7 +273,11 @@ A single failed run does not immediately mark a system unhealthy. Checkstack use
 | unhealthy | Becomes unhealthy after 5 consecutive failures. |
 | healthy | Becomes healthy again with the first passing run. |
 
-You can override thresholds per (system, check) pair if a specific assignment is more or less sensitive than the default. A "window-based" threshold mode is also available, for cases where you want to react to "X failures in the last N runs" rather than "X consecutive failures".
+A [Push check](/checkstack/user-guide/guides/monitor-cron-jobs/) is unhealthy after the **first** failed or missed run, because its next run may be a day away. Set thresholds of your own to wait for more.
+
+You can override thresholds per (system, check) pair if a specific assignment is more or less sensitive than the default. A "window-based" threshold mode is also available, for cases where you want to react to "X failures in the last N runs" rather than "X consecutive failures". A count that can never be reached (more failures than the window holds, or more than 10,000 in a row) is refused when you save.
+
+Only what is checked now counts. When a system leaves an environment, or a satellite is no longer assigned, its last result stops speaking for the system. A check that runs only on satellites becomes **degraded** while none of them is online, because nobody can say how its target is. A check whose collector or strategy plugin is not installed fails with a message that names what is missing.
 
 ### Degraded is a warning, never an outage
 
@@ -397,6 +401,8 @@ Raw check results add up quickly. Checkstack aggregates them on a tiered schedul
 Response captures (the response body and headers a collector received, shown in the runs viewer) are kept with the runs they belong to: every failing run keeps its capture until the run itself is deleted, and for passing runs only the latest capture per check, system, environment and location is kept. Sensitive headers (authorization, API keys, tokens, secrets, signatures, cookies and sessions) are masked before they are stored, any secret of the check that appears in the response is masked too (for satellite runs as well as local ones), and bodies are capped at 64 KiB.
 
 Configuration changes are kept separately: every create, edit, pause, resume, delete, assign and unassign of a health check is recorded with who made it (a user, an API application or `GitOps`) and, for edits, which fields changed. Secret values are never recorded. These entries appear in a system's recent changes and are kept for 90 days.
+
+A run counter or uptime figure over a time range is the same before and after its runs were aggregated. Results of a check that is no longer assigned to a system are kept for the default times above and then removed.
 
 The retention pipeline runs in the background and is configurable per health-check assignment. See [Retention and limits](/checkstack/user-guide/reference/) (full reference) and the [data management developer doc](/checkstack/developer-guide/backend/healthchecks/data-management/) for the internals.
 
