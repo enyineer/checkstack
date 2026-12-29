@@ -5388,7 +5388,7 @@
         "@checkstack/healthcheck-backend-api": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/healthcheck-rcon-common": "workspace:*",
-        "rcon-srcds": "^2.0.1",
+        "@checkstack/net-probe-utils": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -9377,8 +9377,6 @@
     "radash": ["radash@12.1.1", "", {}, "sha512-h36JMxKRqrAxVD8201FrCpyeNuUY9Y5zZwujr20fFO77tpUtGa6EZzfKw/3WaiBX95fq7+MpsuMLNdSnORAwSA=="],
 
     "radix3": ["radix3@1.1.2", "", {}, "sha512-b484I/7b8rDEdSDKckSSBA8knMpcdsXudlE/LNL639wFoHKwLbEkQFZHWEYwDC0wa0FKUcCY+GAF73Z7wxNVFA=="],
-
-    "rcon-srcds": ["rcon-srcds@2.1.1", "", {}, "sha512-qXFImo6HVrXIS8EZm/MNlSGsqy9yTzxXXtOIU4z3PtWz6PFG325lVk5zpkwBvz5Kp9AgOn18RgMoljQRSbL0Qg=="],
 
     "react": ["react@19.2.7", "", {}, "sha512-HNe9WslTbXmFK8o8cmwgAeJFSBvt1bPdHCVKtaaV+WlAN36mpT4hcRpwbf3fY56ar2oIXzsBpOAiIRHAdY0OlQ=="],
 

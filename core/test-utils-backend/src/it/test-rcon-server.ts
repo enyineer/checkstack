@@ -86,7 +86,7 @@ export async function startTestRconServer({
           // Real servers send an empty response-value packet first, then the auth response.
           // Written as separate packets with a gap: on loopback back-to-back
           // writes coalesce into one chunk and clients that decode one packet
-          // per data event (rcon-srcds) never see the auth reply.
+          // per data event never see the auth reply.
           const authId = authenticated ? packet.id : -1;
           socket.write(encodeRconPacket({ id: packet.id, type: TYPE_RESPONSE, body: "" }));
           authGate = authGate.then(
