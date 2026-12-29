@@ -91,12 +91,16 @@ const eventRow = ({
 
 /**
  * The alert in the other tool must end when the page is answered or over: due
- * at once when it was raised, or may have been, and is not closed yet.
+ * at once when it was raised, or may have been, and is not closed yet. It may
+ * have been as soon as a target is stored: an attempt that failed can still have
+ * arrived there, also when raising it was given up.
  */
 const handoffDueWhenEnded = ({ at }: { at: Date }) =>
   sql`
     CASE WHEN ${schema.pages.externalClosedAt} IS NULL
-        AND (${schema.pages.externalAlertId} IS NOT NULL OR ${schema.pages.handoffDueAt} IS NOT NULL)
+        AND (${schema.pages.externalAlertId} IS NOT NULL
+          OR ${schema.pages.handoffTarget} IS NOT NULL
+          OR ${schema.pages.handoffDueAt} IS NOT NULL)
         THEN ${sql.param(at, schema.pages.handoffDueAt)}::timestamp END
   `;
 
@@ -555,11 +559,12 @@ export class PageStore {
    */
   async claimHandoff({
     id,
-    now,
+    dueBy,
     leaseUntil,
   }: {
     id: string;
-    now: Date;
+    /** Take it when it is due at this time. */
+    dueBy: Date;
     leaseUntil: Date;
   }): Promise<PageRow | undefined> {
     const [row] = await this.db
@@ -568,7 +573,7 @@ export class PageStore {
         handoffDueAt: leaseUntil,
         handoffAttempts: sql`${schema.pages.handoffAttempts} + 1`,
       })
-      .where(and(eq(schema.pages.id, id), lte(schema.pages.handoffDueAt, now)))
+      .where(and(eq(schema.pages.id, id), lte(schema.pages.handoffDueAt, dueBy)))
       .returning();
     return row;
   }
@@ -588,8 +593,8 @@ export class PageStore {
   }
 
   /**
-   * The alert was raised, or there is none to raise. When the page ended in the
-   * meantime, closing it is due at once.
+   * The alert was raised, or there is none to raise anymore. When the page ended
+   * in the meantime, closing what is, or may be, there is due at once.
    */
   async finishRaise({
     id,
@@ -610,12 +615,11 @@ export class PageStore {
             externalAlertId,
             externalClosedAt: null,
             handoffAttempts: 0,
-            handoffDueAt: externalAlertId
-              ? sql`
-                CASE WHEN ${schema.pages.status} <> 'open'
-                                  THEN ${sql.param(now, schema.pages.handoffDueAt)}::timestamp END
-              `
-              : null,
+            handoffDueAt: sql`
+              CASE WHEN ${schema.pages.status} <> 'open'
+                  AND (${externalAlertId !== null} OR ${schema.pages.handoffTarget} IS NOT NULL)
+                  THEN ${sql.param(now, schema.pages.handoffDueAt)}::timestamp END
+            `,
           })
           .where(eq(schema.pages.id, id))
           .returning();

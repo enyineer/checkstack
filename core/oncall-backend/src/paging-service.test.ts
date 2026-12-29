@@ -829,6 +829,32 @@ describe("the alert in another tool", () => {
     expect(tool.alerts.get(pageId)).toBe("closed");
   });
 
+  test("raising it was given up: answering the page still closes what may be there", async () => {
+    const tool = otherTool();
+    tool.down = true;
+    const { h, pageId, notes } = await openWith(tool);
+    for (let i = 0; i < HANDOFF_MAX_ATTEMPTS; i++) {
+      await h.service.runHandoffStep({ pageId });
+      h.store.pages.get(pageId)!.handoffDueAt &&= new Date(0);
+    }
+    expect(notes().at(-1)).toContain("Giving up on raising");
+    expect(h.store.pages.get(pageId)!.handoffDueAt).toBeNull();
+    tool.down = false;
+    await ack(h, pageId);
+    await h.runHandoffs();
+    expect(tool.alerts.get(pageId)).toBe("closed");
+  });
+
+  test("is closed at once when the clock of the server that does it is a little behind", async () => {
+    const tool = otherTool();
+    const { h, pageId } = await openWith(tool);
+    await h.runHandoffs();
+    await ack(h, pageId);
+    await h.advance({ minutes: -2 / 60 });
+    await h.service.runHandoffStep({ pageId });
+    expect(tool.alerts.get(pageId)).toBe("closed");
+  });
+
   test("a page answered before it was raised raises nothing", async () => {
     const tool = otherTool();
     const { h, pageId } = await openWith(tool);

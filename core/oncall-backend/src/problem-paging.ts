@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@checkstack/common";
 import type { ActiveProblem } from "@checkstack/problems-common";
 import type { PagingService, ResolvedOnCall } from "./paging-service";
 import type { PageStore } from "./page-store";
@@ -73,7 +74,13 @@ export async function onProblemOpened({
       // A schedule without a policy: no paging, but the problem still gets the
       // person who is on call as its responder.
       const resolved = await resolveOnCall({ systemId, at: now() });
-      const first = resolved.chain.levels[0]?.userIds[0];
+      const level = resolved.chain.levels[0];
+      const first = level?.userIds[0];
+      if (!first && level?.unreadable) {
+        throw new Error(
+          `Who is on call could not be determined: ${resolved.unknownReason ?? "the schedule could not be read"}`,
+        );
+      }
       if (!first) return "skipped-unattached";
       await setResponder({ problemId, userId: first, onlyIfUnset: true });
       return "assigned";
@@ -87,7 +94,9 @@ export async function onProblemOpened({
  * escalation policy that nobody was paged for gets its page. The events do this
  * at once; this is what makes it happen when one of them was lost.
  *
- * A failed read is thrown and changes nothing: it is never "no problem".
+ * A failed read is thrown and changes nothing: it is never "no problem". A page
+ * or problem that fails does not keep the others from being looked at; the
+ * failures are thrown together at the end.
  */
 export async function matchPagesWithProblems({
   store,
@@ -112,6 +121,7 @@ export async function matchPagesWithProblems({
   now?: () => Date;
 }): Promise<{ resolved: number; opened: number }> {
   let resolved = 0;
+  const failures: unknown[] = [];
   // Pages first, then problems: a page opened in between is not looked at.
   const pages = await store.activeProblemPages();
   for (let i = 0; i < pages.length; i += pageSize) {
@@ -125,8 +135,13 @@ export async function matchPagesWithProblems({
       const over =
         !problem ||
         (page.problemEpisode !== null && page.problemEpisode < problem.episode);
-      if (over && (await paging.resolve({ pageId: page.id })) === "done")
-        resolved += 1;
+      if (!over) continue;
+      try {
+        if ((await paging.resolve({ pageId: page.id })) === "done")
+          resolved += 1;
+      } catch (error) {
+        failures.push(error);
+      }
     }
   }
 
@@ -169,10 +184,21 @@ export async function matchPagesWithProblems({
           });
     for (const problem of unpaged) {
       if (!problem.systemId || !paged.has(problem.systemId)) continue;
-      await openFor({ problem });
-      opened += 1;
+      try {
+        await openFor({ problem });
+        opened += 1;
+      } catch (error) {
+        failures.push(error);
+      }
     }
-    if (problems.length < pageSize) return { resolved, opened };
+    if (problems.length < pageSize) break;
     afterId = problems.at(-1)?.id;
   }
+  if (failures.length > 0) {
+    throw new AggregateError(
+      failures,
+      `Not every on-call alert could be matched with its problem (failed: ${failures.length}): ${extractErrorMessage(failures[0])}`,
+    );
+  }
+  return { resolved, opened };
 }

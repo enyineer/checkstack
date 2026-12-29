@@ -468,6 +468,7 @@ describe.skipIf(!isIntegrationEnabled())("OncallService", () => {
         ],
       },
     });
+    expect(await service.policyTeamIds()).toContain("t1");
     let announced = 0;
     const onWritten = async () => {
       announced += 1;
@@ -478,6 +479,7 @@ describe.skipIf(!isIntegrationEnabled())("OncallService", () => {
     expect(policy?.levels.map((l) => l.targets)).toEqual([[{ kind: "user", id: "u" }], []]);
     await service.removeTeamFromPolicies({ teamId: "t1", onWritten });
     expect(announced).toBe(1);
+    expect(await service.policyTeamIds()).not.toContain("t1");
   });
 
   it("finds an override that just started when the server runs in another time zone", async () => {

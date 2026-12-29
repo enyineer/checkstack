@@ -95,6 +95,7 @@ import {
   SWEEP_GRACE_MS,
 } from "./jobs";
 import { OnCallChangeDetector } from "./on-call-changes";
+import { removeMissingTeams } from "./deleted-teams";
 import { backfillMigratedOwners } from "./ownership-backfill";
 import { PageStore } from "./page-store";
 import { PageViews } from "./page-views";
@@ -979,30 +980,42 @@ export default createBackendPlugin({
             }),
         });
 
-        // A deleted team drops every grant ("objectType" absent): its
-        // attachments and its places in escalation policies go with it.
+        // A deleted team leaves no attachment and no place in an escalation policy.
+        const removeTeam = async ({ teamId }: { teamId: string }) => {
+          await service.removeAttachmentsOfTarget({
+            targetKind: "team",
+            targetId: teamId,
+            onWritten: ({ tx, result }) =>
+              emitAttachmentsChanged({ emitHook, links: result, tx }),
+          });
+          const removed = await service.removeTeamFromPolicies({
+            teamId,
+            onWritten: ({ tx, result }) =>
+              emitUserRemoved({ emitHook, ...result, tx }),
+          });
+          await tellManagers({
+            result: removed,
+            removed: "team",
+            removedId: teamId,
+          });
+        };
+        void runUpgradeStep({
+          name: "Removing deleted teams from escalation policies",
+          logger,
+          run: async () =>
+            removeMissingTeams({
+              teamIds: await service.policyTeamIds(),
+              teamExists: async ({ teamId }) =>
+                (await auth.getTeam({ teamId })) !== undefined,
+              removeTeam,
+            }),
+        });
+        // Deleting a team drops every grant ("objectType" absent).
         onHook({
           hook: authGrantHooks.teamGrantsChanged,
           listener: async (change) => {
             if (change.objectType !== undefined) return;
-            for (const teamId of change.teamIds) {
-              await service.removeAttachmentsOfTarget({
-                targetKind: "team",
-                targetId: teamId,
-                onWritten: ({ tx, result }) =>
-                  emitAttachmentsChanged({ emitHook, links: result, tx }),
-              });
-              const removed = await service.removeTeamFromPolicies({
-                teamId,
-                onWritten: ({ tx, result }) =>
-                  emitUserRemoved({ emitHook, ...result, tx }),
-              });
-              await tellManagers({
-                result: removed,
-                removed: "team",
-                removedId: teamId,
-              });
-            }
+            for (const teamId of change.teamIds) await removeTeam({ teamId });
           },
           options: { mode: "work-queue", workerGroup: "oncall-team-cleanup", staleAfterSeconds: "never" },
         });

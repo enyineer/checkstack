@@ -270,7 +270,9 @@ export class FakePageStore {
     if (!page || !from.includes(page.status)) return;
     const toClose =
       page.externalClosedAt === null &&
-      (page.externalAlertId !== null || page.handoffDueAt !== null);
+      (page.externalAlertId !== null ||
+        page.handoffTarget !== null ||
+        page.handoffDueAt !== null);
     return this.change({
       ...change,
       page,
@@ -285,11 +287,11 @@ export class FakePageStore {
 
   async claimHandoff({
     id,
-    now,
+    dueBy,
     leaseUntil,
   }: Parameters<PageStore["claimHandoff"]>[0]) {
     const page = this.pages.get(id);
-    if (!page?.handoffDueAt || page.handoffDueAt > now) return;
+    if (!page?.handoffDueAt || page.handoffDueAt > dueBy) return;
     return this.change({
       page,
       set: {
@@ -322,7 +324,10 @@ export class FakePageStore {
         externalAlertId,
         externalClosedAt: null,
         handoffAttempts: 0,
-        handoffDueAt: externalAlertId && page.status !== "open" ? now : null,
+        handoffDueAt:
+          page.status !== "open" && (externalAlertId || page.handoffTarget)
+            ? now
+            : null,
       },
     });
   }
