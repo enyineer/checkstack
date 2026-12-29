@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Plus } from "lucide-react";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@checkstack/frontend-api";
 import { countLabel, userFacingErrorText, resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
+  isValidTimeZone,
   oncallAccess,
   oncallRoutes,
   type ScheduleDetail,
@@ -164,7 +165,7 @@ function ScheduleEditorForm({
   const zoneSource = useLocalResourceSource({ items: zones });
   const accessApi = useApi(accessApiRef);
   // Where a NEW schedule's rotation lives (an existing one keeps its provider).
-  const [baselineSource] = useState<ExternalSourceDraft>(() =>
+  const [baselineSource, setBaselineSource] = useState<ExternalSourceDraft>(() =>
     schedule && schedule.providerId !== NATIVE_PROVIDER
       ? {
           providerId: schedule.providerId,
@@ -204,7 +205,8 @@ function ScheduleEditorForm({
 
   const ownId = useMemo(() => (schedule ? [schedule.id] : []), [schedule]);
   const [now] = useState(() => new Date());
-  const [baseline] = useState<ScheduleDraft>(() =>
+  // What is stored: the form is clean when it equals this, and Discard returns to it.
+  const [baseline, setBaseline] = useState<ScheduleDraft>(() =>
     schedule
       ? draftFromSchedule({ schedule })
       : newScheduleDraft({ now, timeZone: browserTimeZone() }),
@@ -265,9 +267,14 @@ function ScheduleEditorForm({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the schedule" },
     gateInput: { id: schedule?.id ?? "" },
     onSuccess: () => {
-      guard.markSaved();
+      const saved = submitted.current;
+      if (!saved) return;
+      setBaseline(saved.draft);
+      setBaselineSource(saved.source);
     },
   });
+  /** What the running save sent: the form may change again before it answers. */
+  const submitted = useRef<{ draft: ScheduleDraft; source: ExternalSourceDraft } | null>(null);
   const gate = mode === "create" ? createMutation : updateMutation;
   const saving = createMutation.isPending || updateMutation.isPending;
 
@@ -332,6 +339,15 @@ function ScheduleEditorForm({
         source.externalScheduleId !== baselineSource.externalScheduleId);
   const guard = useUnsavedChangesGuard({ dirty });
 
+  // No time zone chosen yet: the preview stays in the last stored one.
+  const previewed = useMemo(
+    () =>
+      isValidTimeZone({ timeZone: draft.timeZone })
+        ? draft
+        : { ...draft, timeZone: baseline.timeZone },
+    [draft, baseline.timeZone],
+  );
+
   const showError = <T,>(value: T | undefined): T | undefined =>
     submitAttempted ? value : undefined;
 
@@ -346,6 +362,7 @@ function ScheduleEditorForm({
     }
     const layers = native ? layerInputsFromDraft({ draft }) : undefined;
     if (schedule) {
+      submitted.current = { draft, source };
       updateMutation.mutate({
         id: schedule.id,
         name: draft.name.trim(),
@@ -611,7 +628,7 @@ function ScheduleEditorForm({
         >
           {native ? (
             <NativePreview
-              draft={draft}
+              draft={previewed}
               overrides={live?.overrides ?? schedule?.overrides ?? []}
               names={names}
               now={now}
@@ -694,6 +711,7 @@ function ScheduleEditorForm({
           onSave={save}
           onDiscard={() => {
             setDraft(baseline);
+            setSource(baselineSource);
             setTouched(false);
             setSubmitAttempted(false);
             setOwnerTeamError(null);

@@ -94,6 +94,7 @@ import { PageStore } from "./page-store";
 import { PageViews } from "./page-views";
 import { chainOfResult, PagingService } from "./paging-service";
 import { loadProblemFacts, onProblemOpened } from "./problem-paging";
+import { sendRemovalNotices } from "./removal-notices";
 import { createOncallRouter } from "./router";
 import { ACCESS_CHECK_BATCH, chunked } from "./policy-warnings";
 import * as schema from "./schema";
@@ -651,10 +652,45 @@ export default createBackendPlugin({
           });
         }
 
+        // The change is stored: a message that cannot be sent never undoes it.
+        const tellManagers = async (
+          args: Pick<
+            Parameters<typeof sendRemovalNotices>[0],
+            "result" | "removed" | "removedId"
+          >,
+        ): Promise<void> => {
+          try {
+            await sendRemovalNotices({
+              ...args,
+              ownerTeam: async ({ objectType, id }) => {
+                const { owners } = await auth.getObjectOwners({
+                  objectType,
+                  objectIds: [id],
+                  fallbackToEditors: true,
+                });
+                return owners[0]?.teamId;
+              },
+              teamMembers: async ({ teamId }) => {
+                const members = await directory.teamMembers({
+                  teamIds: [teamId],
+                });
+                return members.get(teamId) ?? [];
+              },
+              usersWithRule: ({ accessRule }) =>
+                auth.listUsersWithAccessRule({ accessRule }),
+              notifyUsers: (input) => notification.notifyUsers(input),
+            });
+          } catch (error) {
+            logger.warn(
+              `Could not tell the managers about a changed schedule or policy: ${extractErrorMessage(error)}`,
+            );
+          }
+        };
+
         // A deleted user leaves no rotation slot, override or escalation target.
         env.onUserDeleted({
           handler: async ({ userId }) => {
-            await service.removeUserEverywhere({
+            const removed = await service.removeUserEverywhere({
               userId,
               onWritten: ({ tx, result }) =>
                 emitUserRemoved({
@@ -665,6 +701,7 @@ export default createBackendPlugin({
             });
             await pageStore.forgetUser({ userId });
             await mappings.removeUser({ userId });
+            await tellManagers({ result: removed, removed: "person", removedId: userId });
             logger.debug(`Removed on-call entries of deleted user ${userId}`);
           },
         });
@@ -703,6 +740,7 @@ export default createBackendPlugin({
           },
           problems,
           auth,
+          tellManagers,
         };
       },
       afterPluginsReady: async ({ onHook, emitHook, initResult, logger }) => {
@@ -714,6 +752,7 @@ export default createBackendPlugin({
           setEmitHook,
           problems,
           auth,
+          tellManagers,
         } = initResult;
         setEmitHook(emitHook);
 
@@ -810,7 +849,7 @@ export default createBackendPlugin({
         });
 
         // A deleted team drops every grant ("objectType" absent): its
-        // attachments go with it.
+        // attachments and its places in escalation policies go with it.
         onHook({
           hook: authGrantHooks.teamGrantsChanged,
           listener: async (change) => {
@@ -821,6 +860,16 @@ export default createBackendPlugin({
                 targetId: teamId,
                 onWritten: ({ tx, result }) =>
                   emitAttachmentsChanged({ emitHook, links: result, tx }),
+              });
+              const removed = await service.removeTeamFromPolicies({
+                teamId,
+                onWritten: ({ tx, result }) =>
+                  emitUserRemoved({ emitHook, ...result, tx }),
+              });
+              await tellManagers({
+                result: removed,
+                removed: "team",
+                removedId: teamId,
               });
             }
           },

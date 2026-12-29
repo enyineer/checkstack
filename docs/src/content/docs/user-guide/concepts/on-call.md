@@ -14,11 +14,15 @@ A schedule has a name, a time zone and one or more **layers**. Layers stack: the
 A layer holds:
 
 - **People in rotation order.** The first person is on call first, then the next, and so on around the list.
-- **How often it rotates.** Every N hours, days or weeks, handing over at a time of day you choose (for example Mondays at 09:00). Handoffs follow the clock of the schedule's time zone, so they stay at 09:00 across a daylight saving change.
+- **How often it rotates.** Every N hours, days or weeks, handing over at a time of day you choose (for example Mondays at 09:00). Handoffs follow the clock of the schedule's time zone, so they stay at 09:00 across a daylight saving change. That also holds for shifts in hours that divide a day evenly, such as 8 or 12 hours. Other lengths, such as 5 hours, have no fixed times of day and move by an hour with the clocks.
 - **Everyone on call together.** Turn this on and nobody rotates: all the people are on call at the same time.
 - **Windows.** Limit a layer to weekly windows such as weekdays 09:00 to 17:00, or nights 22:00 to 06:00. Outside its windows the layer has no coverage and the layers below show through.
 
 A common setup is two layers: a business-hours layer with the people who work days, and an always-on layer below it for nights and weekends.
+
+### When somebody leaves
+
+When a person is deleted, they are taken out of every rotation, override and escalation step. Whoever is on call at that moment keeps the shift, and the others follow in the same order; if the deleted person was on call, the next one takes over. A deleted team is taken out of every escalation step. The team that owns the schedule or policy gets a message (without an owning team: everybody whose role may manage it), and the message says when a rotation has nobody left or a step alerts nobody.
 
 ### Overrides
 

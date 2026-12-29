@@ -89,6 +89,8 @@ export {
   buildEscalationChain,
   computeScheduleSegments,
   nextShifts,
+  keepsWallTime,
+  participantsWithout,
   precedenceForGroup,
   precedenceForSystem,
   resolveAttachment,

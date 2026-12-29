@@ -208,6 +208,46 @@ describe("schedule editor: edit", () => {
     expect(call!.input.layers[0]!.participants).toEqual(["u1", "u2"]);
   });
 
+  it("treats what was saved as the stored schedule from then on", async () => {
+    const view = await renderPlugin({
+      plugin: oncallPlugin,
+      route: oncallRoutes.routes.scheduleEdit,
+      routeParams: { scheduleId: "sched-1" },
+      apis: [api(), ...enrichment],
+    });
+    await view.findByRole("heading", { name: "On-call schedule", level: 1 });
+    typeInto(nameInput(view), "Platform on-call");
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
+    // Saved: nothing is left to save or to lose.
+    expect(await view.findByRole("button", { name: "No changes" })).toBeTruthy();
+    // The name from before the save is a change now, and can be saved.
+    typeInto(nameInput(view), "Platform rotation");
+    fireEvent.click(await view.findByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(callsTo(view.calls, "updateSchedule")).toHaveLength(2),
+    );
+    expect(await view.findByRole("button", { name: "No changes" })).toBeTruthy();
+    // Discard returns to what is stored.
+    typeInto(nameInput(view), "Something else");
+    fireEvent.click(await view.findByRole("button", { name: /^(Discard|Undo|Reset)/ }));
+    await waitFor(() => expect(nameInput(view).value).toBe("Platform rotation"));
+  });
+
+  it("keeps the form and its preview when the time zone is cleared", async () => {
+    const view = await renderPlugin({
+      plugin: oncallPlugin,
+      route: oncallRoutes.routes.scheduleEdit,
+      routeParams: { scheduleId: "sched-1" },
+      apis: [api(), ...enrichment],
+    });
+    await view.findByRole("heading", { name: "On-call schedule", level: 1 });
+    fireEvent.click(await view.findByRole("button", { name: /^Remove .*UTC/ }));
+    fireEvent.click(await view.findByRole("button", { name: "Save changes" }));
+    expect(nameInput(view).value).toBe("Platform rotation");
+    expect(view.getByTestId("schedule-timeline").textContent).toMatch(/Alice|Bob/);
+    expect(callsTo(view.calls, "updateSchedule")).toEqual([]);
+  });
+
   it("shows a failed load as an error, never as an empty form", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
