@@ -19,6 +19,7 @@ import {
 } from "./config";
 import { TWILIO_PROVIDER_ID, WEBHOOK_PATH } from "./plugin-metadata";
 import { parseFormParams, validateTwilioSignature } from "./signature";
+import type { TwilioCallRow } from "./schema";
 import type { TwilioCallStore } from "./store";
 import { hangupTwiml, renderTwiml } from "./twiml";
 
@@ -129,6 +130,21 @@ type TurnResult =
   | { kind: "stale" }
   | { kind: "ahead" };
 
+/** The answer to a turn that is not the one expected next, or undefined for the open one. */
+function answeredBefore({
+  turn,
+  row,
+}: {
+  turn: Turn;
+  row: Pick<TwilioCallRow, "turn" | "lastResponse">;
+}): TurnResult | undefined {
+  if (turn.turn === row.turn - 1 && row.lastResponse !== null)
+    return { kind: "twiml", body: row.lastResponse };
+  if (turn.turn < row.turn) return { kind: "stale" };
+  if (turn.turn > row.turn) return { kind: "ahead" };
+  return undefined;
+}
+
 /** The platform event and the interpreter event one webhook request stands for. */
 export function eventsOfTurn({
   turn,
@@ -197,7 +213,7 @@ export function eventsOfTurn({
  * Every request is verified with `X-Twilio-Signature` BEFORE anything else is
  * looked at, against the PUBLIC address from the config (the pod sits behind a
  * proxy). All state comes from Postgres; a request is applied under the call's
- * row lock. A turn that was already answered is answered again with the same
+ * lock. A turn that was already answered is answered again with the same
  * TwiML (Twilio retries), an older turn is refused (replay).
  */
 export function createWebhookHandler({
@@ -280,23 +296,27 @@ export function createWebhookHandler({
     turn: Turn;
     config: TwilioConfig;
   }): Promise<TurnResult> {
+    const readCall = () =>
+      host.getCall({ providerId: TWILIO_PROVIDER_ID, callId: turn.callId });
+    // The assistant may take many seconds, so it is asked before the lock is
+    // taken. Whether the turn is still open is decided again under the lock.
+    const before = await store.find({ callId: turn.callId });
+    if (!before) return { kind: "unknown" };
+    const known = answeredBefore({ turn, row: before });
+    if (known) return known;
+    const heard = await readCall();
+    if (!heard) return { kind: "unknown" };
+    const reply = await assistantReply({ turn, view: heard });
+
     const result = await store.locked<TurnResult>({
       callId: turn.callId,
       run: async (row) => {
-        if (turn.turn === row.turn - 1 && row.lastResponse !== null) {
-          return { result: { kind: "twiml", body: row.lastResponse } };
-        }
-        if (turn.turn < row.turn) return { result: { kind: "stale" } };
-        if (turn.turn > row.turn) return { result: { kind: "ahead" } };
-
-        const view = await host.getCall({
-          providerId: TWILIO_PROVIDER_ID,
-          callId: turn.callId,
-        });
+        const handled = answeredBefore({ turn, row });
+        if (handled) return { result: handled };
+        const view = await readCall();
         if (!view) return { result: { kind: "unknown" } };
 
         const at = now().toISOString();
-        const reply = await assistantReply({ turn, view });
         const events = eventsOfTurn({ turn, at, reply });
         const next = interpretCall({
           flow: view.flow,

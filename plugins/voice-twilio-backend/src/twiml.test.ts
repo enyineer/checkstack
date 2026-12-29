@@ -137,7 +137,7 @@ describe("TwiML translation", () => {
         `<Say voice="Polly.Joanna" language="en-US">Alert on Checkout &amp; &lt;friends&gt;.</Say>` +
         `<Say voice="Polly.Joanna" language="en-US">Something is wrong with Checkout.</Say>` +
         `<Pause length="2"/>` +
-        `<Gather input="dtmf" numDigits="1" timeout="8" action="https://cs.example/api/voice-twilio/hooks/gather?callId=c1&amp;turn=1&amp;step=ask" method="POST">` +
+        `<Gather input="dtmf" numDigits="1" finishOnKey="" timeout="8" action="https://cs.example/api/voice-twilio/hooks/gather?callId=c1&amp;turn=1&amp;step=ask" method="POST">` +
         `<Say voice="Polly.Joanna" language="en-US">Press 1 to acknowledge, 2 to decline.</Say></Gather>` +
         `<Redirect method="POST">https://cs.example/api/voice-twilio/hooks/gather?callId=c1&amp;turn=1&amp;step=ask&amp;timeout=1</Redirect>` +
         `</Response>`,
@@ -179,7 +179,7 @@ describe("TwiML translation", () => {
     expect(again.commands.map((c) => c.type)).toEqual(["listen"]);
     expect(render({ flow, commands: again.commands })).toBe(
       `${HEAD}<Response>` +
-        `<Gather input="speech dtmf" numDigits="1" timeout="10" speechTimeout="auto" language="en-US" hints="acknowledge, I&apos;m on it, decline, no" action="https://cs.example/api/voice-twilio/hooks/gather?callId=c1&amp;turn=1&amp;step=say-it" method="POST">` +
+        `<Gather input="speech dtmf" numDigits="1" finishOnKey="" timeout="10" speechTimeout="auto" language="en-US" hints="acknowledge, I&apos;m on it, decline, no" action="https://cs.example/api/voice-twilio/hooks/gather?callId=c1&amp;turn=1&amp;step=say-it" method="POST">` +
         `<Say voice="Polly.Joanna" language="en-US">Say acknowledge or decline.</Say></Gather>` +
         `<Redirect method="POST">https://cs.example/api/voice-twilio/hooks/gather?callId=c1&amp;turn=1&amp;step=say-it&amp;timeout=1</Redirect>` +
         `</Response>`,

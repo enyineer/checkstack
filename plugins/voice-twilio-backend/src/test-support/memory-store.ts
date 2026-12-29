@@ -3,7 +3,7 @@ import type { CallPatch, TwilioCallStore } from "../store";
 
 /**
  * An in-memory {@link TwilioCallStore} for unit tests. `locked` serializes per
- * call with a promise chain, like the real row lock, so concurrency tests mean
+ * call with a promise chain, like the real lock, so concurrency tests mean
  * something. A throwing section rolls back (no patch applied).
  */
 export function createMemoryCallStore(): TwilioCallStore & {
@@ -27,6 +27,9 @@ export function createMemoryCallStore(): TwilioCallStore & {
       };
       rows.set(callId, row);
       return { created: true, row };
+    },
+    async find({ callId }) {
+      return rows.get(callId);
     },
     async setSid({ callId, callSid }) {
       const row = rows.get(callId);

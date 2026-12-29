@@ -548,4 +548,48 @@ describe("Twilio webhooks", () => {
     expect(store.rows.get("c1")?.turn).toBe(0);
     expect((await handle(answer())).status).toBe(200);
   });
+
+  it("asks the assistant without holding the call's lock", async () => {
+    const graph = listenGraph({
+      prompt: "Tell me.",
+      mode: "assistant",
+      phrases: [],
+      keys: ["1"],
+    });
+    let unlockedDuringRequest = false;
+    const context = await setup({
+      graph,
+      respond: async () => {
+        // Only possible while nobody holds the lock of this call.
+        await context.store.locked({
+          callId: "c1",
+          run: async () => {
+            unlockedDuringRequest = true;
+            return { result: true };
+          },
+        });
+        return { kind: "intent", intent: "acknowledge" };
+      },
+    });
+    const { handle, fake } = context;
+    const next = nextActionOf({
+      twiml: await (await handle(answer())).text(),
+    })!;
+    const spoken = () =>
+      handle(
+        twilioRequest({
+          path: next.path,
+          query: next.query,
+          params: { SpeechResult: "sure thing", Confidence: "0.8" },
+        }),
+      );
+    // Two copies of the request: applied once, answered alike.
+    const [a, b] = await Promise.all([spoken(), spoken()]);
+    expect(await a.text()).toBe(await b.text());
+    expect(unlockedDuringRequest).toBe(true);
+    expect(fake.events.map((event) => event.type)).toEqual([
+      "answered",
+      "speech",
+    ]);
+  }, 5000);
 });
