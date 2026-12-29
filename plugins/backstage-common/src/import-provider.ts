@@ -11,6 +11,8 @@ import { backstageGroupTeamsKind, backstageTeamKind } from "./team-fields";
 import {
   backstageEntityRefSchema,
   backstageSourceRef,
+  clippedText,
+  optionalPart,
   formatBackstageEntityRef,
   parseBackstageEntityRef,
   type BackstageEntityRef,
@@ -158,7 +160,8 @@ export const backstageImportProviderForm = defineForm(
     defaultOwnerGroup: field
       .text({
         label: "Group for components without an owner",
-        description: "The Backstage group that counts as the owner when a component names none.",
+        description:
+          "The Backstage group that counts as the owner when a component names none. Its team gets the system.",
         placeholder: "group:default/platform",
         section: "teams",
       })
@@ -176,7 +179,7 @@ export const backstageImportProviderForm = defineForm(
       .custom(backstageTeamKind, {
         label: "Team for everything else",
         description:
-          "Gets the people and systems of every Backstage group that has no team of its own.",
+          "Gets the systems of owners that have no team of their own, and the people of every Backstage group when no team is made per group.",
         section: "teams",
       })
       .optional(),
@@ -184,7 +187,7 @@ export const backstageImportProviderForm = defineForm(
       .custom(backstageGroupTeamsKind, {
         label: "Teams of Backstage groups",
         description:
-          "Choose which Checkstack team gets the systems of a Backstage group. This wins over the settings above.",
+          "Choose which Checkstack team gets the people and the systems of a Backstage group. This wins over the settings above.",
         section: "teams",
       })
       .optional(),
@@ -200,17 +203,31 @@ export const backstageImportProviderForm = defineForm(
   },
 );
 
-/** The subset of a Backstage catalog entity the import reads. */
+/**
+ * The subset of a Backstage catalog entity the import reads. Only what names an
+ * entity is required: an entity that is left out looks removed, and its system
+ * goes with it.
+ */
 export const backstageCatalogEntitySchema = z.object({
-  apiVersion: z.string(),
+  apiVersion: clippedText({ max: 512 }),
   kind: z.string().min(1).max(64),
   metadata: z.object({
     name: z.string().min(1).max(256),
     namespace: z.string().min(1).max(128).default("default"),
-    title: z.string().max(500).optional(),
-    description: z.string().max(2000).optional(),
-    annotations: z.record(z.string(), z.string()).optional(),
+    // The longest name a system can have.
+    title: clippedText({ max: 200 }),
+    description: clippedText({ max: 2000 }),
+    annotations: optionalPart(
+      z.record(z.string(), z.unknown()).transform((all) =>
+        Object.fromEntries(
+          Object.entries(all).flatMap(([key, value]) =>
+            typeof value === "string" ? [[key, value] as const] : [],
+          ),
+        ),
+      ),
+    ),
   }),
+  spec: optionalPart(z.object({ owner: clippedText({ max: 512 }) })),
 });
 export type BackstageCatalogEntity = z.infer<typeof backstageCatalogEntitySchema>;
 
@@ -236,7 +253,11 @@ export function isEntityImported({
   );
 }
 
-/** The entity ref of a parsed catalog entity (kind normalized to lowercase). */
+/**
+ * The entity ref of a parsed catalog entity, in the catalog's own case (only the
+ * kind is lower case): what GitOps knows the entity by. Links and people are
+ * stored under the canonical ref, see `canonicalBackstageRef`.
+ */
 export function catalogEntityRef({
   entity,
 }: {

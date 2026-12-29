@@ -1,3 +1,4 @@
+import type { BackstageCatalogReport } from "./import-provider";
 import { canonicalEntityRef } from "./service";
 
 /**
@@ -25,23 +26,46 @@ export interface ReportedEntityLink {
 
 /** The reads and writes the reporter needs. */
 export interface AnnotationReporterPort {
-  /** The catalog's entities that carry `checkstack.dev/system-id`. */
-  readAnnotatedEntities(providerId: string): Promise<ReportedEntityLink[]>;
+  /** One complete read of the provider's catalog. Throws when it is not complete. */
+  readCatalog(providerId: string): Promise<BackstageCatalogReport>;
   /** Store one annotation link (the `reportEntityLink` write path). */
-  upsertAnnotationLink(link: ReportedEntityLink): Promise<void>;
+  upsertAnnotationLink(link: ReportedEntityLink & { providerId: string }): Promise<void>;
+  /** Drop the provider's annotation links the catalog no longer declares. */
+  removeUndeclaredLinks(args: {
+    providerId: string;
+    declared: readonly ReportedEntityLink[];
+  }): Promise<number>;
   /** The links of the systems the import created (from GitOps provenance). */
   readImportedLinks(providerId: string): Promise<ReportedEntityLink[]>;
   /** Store one import-created link with the `imported` provenance. */
   upsertImportedLink(link: ReportedEntityLink): Promise<void>;
+  /** Give the imported systems without one their owning team. */
+  assignOwners(args: {
+    providerId: string;
+    imported: readonly ReportedEntityLink[];
+    catalog: BackstageCatalogReport;
+  }): Promise<number>;
 }
 
 /** What one report did. */
 export interface ProviderLinksReport {
   annotation: number;
+  removed: number;
   imported: number;
+  /** How many systems got their owning team. */
+  owned: number;
 }
 
-/** Read the catalog and store the provider's annotation and imported links. */
+/** The link under the one spelling refs are stored in. */
+function canonical(link: ReportedEntityLink): ReportedEntityLink {
+  return { ...link, entityRef: canonicalEntityRef(link) };
+}
+
+/**
+ * Read the catalog, store the provider's annotation and imported links, drop the
+ * annotation links it no longer declares and give new imported systems their
+ * owning team.
+ */
 export async function reportProviderLinks({
   port,
   providerId,
@@ -49,23 +73,30 @@ export async function reportProviderLinks({
   port: AnnotationReporterPort;
   providerId: string;
 }): Promise<ProviderLinksReport> {
-  const annotated = await port.readAnnotatedEntities(providerId);
-  for (const entity of annotated) {
-    await port.upsertAnnotationLink({
-      entityRef: canonicalEntityRef({ entityRef: entity.entityRef }),
-      systemId: entity.systemId,
-      location: entity.location,
-    });
+  const catalog = await port.readCatalog(providerId);
+  const annotated = catalog.annotated.map((link) => canonical(link));
+  for (const link of annotated) {
+    await port.upsertAnnotationLink({ ...link, providerId });
   }
-  const imported = await port.readImportedLinks(providerId);
+  const removed = await port.removeUndeclaredLinks({ providerId, declared: annotated });
+  const importedLinks = await port.readImportedLinks(providerId);
+  const imported = importedLinks.map((link) => canonical(link));
   for (const link of imported) {
-    await port.upsertImportedLink({
-      entityRef: canonicalEntityRef({ entityRef: link.entityRef }),
-      systemId: link.systemId,
-      location: link.location,
-    });
+    await port.upsertImportedLink(link);
   }
-  return { annotation: annotated.length, imported: imported.length };
+  const owned = await port.assignOwners({ providerId, imported, catalog });
+  return { annotation: annotated.length, removed, imported: imported.length, owned };
+}
+
+/** The one line a log says about a report. */
+export function describeReport({
+  providerId,
+  report,
+}: {
+  providerId: string;
+  report: ProviderLinksReport;
+}): string {
+  return `Backstage link report: provider ${providerId} annotation=${report.annotation} removed=${report.removed} imported=${report.imported} owned=${report.owned}`;
 }
 
 /**

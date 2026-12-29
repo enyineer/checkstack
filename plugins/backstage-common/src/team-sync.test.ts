@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  backstageGroupEntitySchema,
   buildTeamGroups,
   groupMemberRefs,
   normalizeMemberRef,
@@ -32,6 +33,27 @@ function team(overrides: Partial<CheckstackTeam> = {}): CheckstackTeam {
     ...overrides,
   };
 }
+
+describe("refs in any case", () => {
+  it("finds the account of a member the catalog spells with capitals", () => {
+    const [group] = buildTeamGroups({
+      entities: [
+        backstageGroupEntitySchema.parse({
+          kind: "Group",
+          metadata: { name: "Payments" },
+          spec: { members: ["JaneDoe"] },
+          relations: [{ type: "hasMember", targetRef: "user:default/janedoe" }],
+        }),
+      ],
+      resolveUserId: (ref) => (ref === "user:default/janedoe" ? "u1" : undefined),
+    });
+    expect(group).toMatchObject({
+      groupRef: "group:default/payments",
+      memberUserIds: ["u1"],
+      unresolvedMembers: [],
+    });
+  });
+});
 
 describe("planTeamSync (dry run)", () => {
   it("creates a team per group and adds its members", () => {

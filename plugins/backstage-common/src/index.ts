@@ -67,6 +67,7 @@ export {
   checkstackTeamSchema,
   groupMemberRefs,
   normalizeMemberRef,
+  ownerTeamOf,
   planTeamSync,
   teamMembershipSourceSchema,
   teamSyncApplyResultSchema,

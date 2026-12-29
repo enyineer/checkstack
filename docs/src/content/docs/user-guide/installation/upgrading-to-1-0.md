@@ -3,7 +3,7 @@ title: Upgrading to 1.0
 description: Start the new version and everything is moved over for you. What looks and works differently in Checkstack 1.0.
 ---
 
-Start the 1.0 image on your existing database. Everything is migrated for you: accounts, roles, teams, systems, health checks and their history, automations, dashboards, status pages, channels, secrets and script packages. There is no script to run, no setting to save again and no order to follow.
+Start the 1.0 image on your existing database. Everything is migrated for you: accounts, roles, teams, systems, health checks and their history, automations, dashboards, status pages, channels, secrets and script packages. There is no script to run, no setting to save again and no order to follow. If you run several replicas, [stop the old ones first](#several-replicas).
 
 ```yaml
 # docker-compose.yml
@@ -12,12 +12,25 @@ services:
     image: ghcr.io/enyineer/checkstack:<version>
 ```
 
-You can come from any 0.x version or release candidate. Several instances may start at once, an old and a new instance may run side by side during the rollout, and a start that is interrupted continues where it stopped. Take a database backup first, as for every upgrade (see [Upgrading](/checkstack/user-guide/installation/upgrading/)).
+You can come from any 0.x version or release candidate. Several new instances may start at once, and a start that is interrupted continues where it stopped. Take a database backup first, as for every upgrade (see [Upgrading](/checkstack/user-guide/installation/upgrading/)).
 
 What you built around Checkstack keeps working too: bookmarks and links in old messages redirect, scripts and API keys written for 0.x get the answers they expect, satellites on the old version keep reporting, log and metric shippers keep their addresses and tokens, and manifests in your Git repositories keep syncing as they are.
 
 > [!TIP]
 > After the upgrade, administrators see a short notice with the changes that affect this instance. The list stays under **Settings > About this installation > Updates**, section **What changed**. If something needs a change outside Checkstack, it says exactly what.
+
+## Several replicas
+
+Stop every 0.x replica before the first 1.0 replica starts. The new version moves some data to a new place when it starts. An old replica that still runs then shows errors on the home page, in the notification settings and in the status of systems with their own thresholds, and does not record some check results. Nothing is damaged: the errors end when the old replica stops.
+
+```bash
+# Kubernetes: stop the old replicas, then start the new version
+kubectl -n checkstack scale deploy/checkstack --replicas=0
+kubectl -n checkstack rollout status deploy/checkstack
+kubectl apply -f deployment.yaml
+```
+
+Checkstack is unavailable until the first new replica is ready. With `strategy.type: Recreate`, Kubernetes stops the old replicas for you. Upgrades after this one can go replica by replica again.
 
 ## What looks different
 

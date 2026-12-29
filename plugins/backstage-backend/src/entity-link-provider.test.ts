@@ -78,6 +78,13 @@ function fakeUserClient({
 function fakeStore(): BackstageLinkStore {
   return {
     async upsert() {},
+    async removeUndeclared() {
+      return 0;
+    },
+    async listAssignedSystems() {
+      return [];
+    },
+    async recordAssignedSystem() {},
     async upsertImported() {},
     async listForEntities() {
       return [];

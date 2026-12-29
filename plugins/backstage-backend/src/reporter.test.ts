@@ -18,23 +18,36 @@ import {
  */
 function port(overrides: Partial<AnnotationReporterPort> = {}): {
   port: AnnotationReporterPort;
-  annotations: Array<{ entityRef: string; systemId: string; location: string }>;
+  annotations: Array<{ entityRef: string; systemId: string; location: string; providerId: string }>;
   imported: Array<{ entityRef: string; systemId: string; location: string }>;
+  declared: Array<{ entityRef: string; systemId: string }>;
 } {
-  const annotations: Array<{ entityRef: string; systemId: string; location: string }> = [];
+  const annotations: Array<{ entityRef: string; systemId: string; location: string; providerId: string }> = [];
   const imported: Array<{ entityRef: string; systemId: string; location: string }> = [];
+  const declared: Array<{ entityRef: string; systemId: string }> = [];
   const base: AnnotationReporterPort = {
-    async readAnnotatedEntities() {
-      return [
-        {
-          entityRef: "component:default/payments-api",
-          systemId: "sys_1",
-          location: "url:https://github.com/acme/payments/catalog-info.yaml",
-        },
-      ];
+    async readCatalog() {
+      return {
+        annotated: [
+          {
+            entityRef: "component:default/Payments-API",
+            systemId: "sys_1",
+            location: "url:https://github.com/acme/payments/catalog-info.yaml",
+          },
+        ],
+        owners: new Map(),
+        groupRefs: new Set(),
+      };
     },
     async upsertAnnotationLink(link) {
       annotations.push(link);
+    },
+    async removeUndeclaredLinks(args) {
+      declared.push(...args.declared);
+      return 2;
+    },
+    async assignOwners() {
+      return 1;
     },
     async readImportedLinks() {
       return [{ entityRef: "component:default/ledger", systemId: "sys_2", location: "import:backstage" }];
@@ -44,7 +57,7 @@ function port(overrides: Partial<AnnotationReporterPort> = {}): {
     },
     ...overrides,
   };
-  return { port: base, annotations, imported };
+  return { port: base, annotations, imported, declared };
 }
 
 describe("reportProviderLinks", () => {
@@ -52,17 +65,38 @@ describe("reportProviderLinks", () => {
     const { port: p, annotations, imported } = port();
     const report = await reportProviderLinks({ port: p, providerId: "prov-1" });
 
-    expect(report).toEqual({ annotation: 1, imported: 1 });
+    expect(report).toEqual({ annotation: 1, removed: 2, imported: 1, owned: 1 });
     expect(annotations).toEqual([
       {
         entityRef: "component:default/payments-api",
         systemId: "sys_1",
         location: "url:https://github.com/acme/payments/catalog-info.yaml",
+        providerId: "prov-1",
       },
     ]);
     expect(imported).toEqual([
       { entityRef: "component:default/ledger", systemId: "sys_2", location: "import:backstage" },
     ]);
+  });
+
+  it("names every declared link under its stored ref, so only withdrawn ones are dropped", async () => {
+    const { port: p, declared } = port();
+    await reportProviderLinks({ port: p, providerId: "prov-1" });
+    expect(declared).toMatchObject([
+      { entityRef: "component:default/payments-api", systemId: "sys_1" },
+    ]);
+  });
+
+  it("drops nothing when the catalog cannot be read", async () => {
+    const { port: p, annotations, declared } = port({
+      readCatalog: async () => {
+        throw new Error("Backstage catalog read failed");
+      },
+    });
+    await expect(reportProviderLinks({ port: p, providerId: "prov-1" })).rejects.toThrow(
+      "catalog read failed",
+    );
+    expect([...annotations, ...declared]).toEqual([]);
   });
 });
 

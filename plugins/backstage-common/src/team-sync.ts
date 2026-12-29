@@ -2,7 +2,7 @@ import { countLabel } from "@checkstack/common";
 import { z } from "zod";
 
 import { normalizeGroupRef } from "./team-fields";
-import { backstageEntityRefSchema, formatBackstageEntityRef, parseBackstageEntityRef } from "./entity-ref";
+import { backstageEntityRefSchema, canonicalBackstageRef, clippedText } from "./entity-ref";
 
 /**
  * Team sync (plan v2, decision 3): map Backstage groups to Checkstack teams.
@@ -133,7 +133,7 @@ export type TeamSyncApplyResult = z.infer<typeof teamSyncApplyResultSchema>;
 export interface TeamSyncOptions {
   /** Create one team per group (default on); off means everyone goes to the fallback, if there is one. */
   createTeamPerGroup: boolean;
-  /** Team imported systems go to when per-group teams are off. */
+  /** Team of the groups that have none, when per-group teams are off. */
   fallbackTeamId?: string;
   /** Admin mapping from a Backstage group ref to an existing Checkstack team id. */
   groupTeamMap?: Record<string, string>;
@@ -290,7 +290,7 @@ export const backstageGroupEntitySchema = z.object({
   metadata: z.object({
     name: z.string().min(1).max(256),
     namespace: z.string().min(1).max(128).default("default"),
-    title: z.string().max(500).optional(),
+    title: clippedText({ max: 200 }),
   }),
   spec: z
     .object({ members: z.array(z.string().min(1).max(512)).max(10_000).optional() })
@@ -333,13 +333,7 @@ export function groupMemberRefs({
 
 /** Canonicalize a group member ref: a bare name is `user:default/<name>`. */
 export function normalizeMemberRef({ ref }: { ref: string }): string {
-  const trimmed = ref.trim();
-  if (trimmed.includes(":")) {
-    const parsed = parseBackstageEntityRef({ ref: trimmed });
-    return parsed ? formatBackstageEntityRef({ ref: parsed }) : trimmed;
-  }
-  const slash = trimmed.includes("/") ? trimmed : `default/${trimmed}`;
-  return `user:${slash}`;
+  return canonicalBackstageRef({ ref, kind: "user" });
 }
 
 /**
@@ -358,7 +352,9 @@ export function buildTeamGroups({
   const groups: BackstageTeamGroup[] = [];
   for (const entity of entities) {
     if (entity.kind.toLowerCase() !== "group") continue;
-    const groupRef = `group:${entity.metadata.namespace}/${entity.metadata.name}`;
+    const groupRef = normalizeGroupRef({
+      ref: `${entity.metadata.namespace}/${entity.metadata.name}`,
+    });
     const memberUserIds: string[] = [];
     const unresolvedMembers: string[] = [];
     for (const member of groupMemberRefs({ entity })) {
@@ -369,10 +365,59 @@ export function buildTeamGroups({
     }
     groups.push({
       groupRef,
-      teamName: entity.metadata.title ?? entity.metadata.name,
+      teamName: entity.metadata.title ?? entity.metadata.name.slice(0, 200),
       memberUserIds: [...new Set(memberUserIds)].toSorted(),
       unresolvedMembers: [...new Set(unresolvedMembers)].toSorted(),
     });
   }
   return groups.toSorted((a, b) => a.groupRef.localeCompare(b.groupRef));
+}
+
+/**
+ * The Checkstack team that owns the systems of a Backstage owner, by the rules
+ * of the provider's settings: the team the admin chose for the group, the team
+ * the team sync made for it, else the team for everything else.
+ *
+ * `undefined`: nobody owns them now. That is also the answer for a group the
+ * team sync will still make a team for, so its systems wait for that team
+ * instead of going to the wrong one.
+ */
+export function ownerTeamOf({
+  owner,
+  namespace,
+  defaultOwnerGroup,
+  groupRefs,
+  managedTeams,
+  teamIds,
+  options,
+}: {
+  /** `spec.owner` of the entity. */
+  owner: string | undefined;
+  /** The entity's namespace, which an owner without one means. */
+  namespace: string;
+  /** The group that counts as the owner of an entity that names none. */
+  defaultOwnerGroup: string | undefined;
+  /** The canonical refs of the groups the catalog has. */
+  groupRefs: ReadonlySet<string>;
+  /** Canonical group ref to the team the sync made or adopted for it. */
+  managedTeams: ReadonlyMap<string, string>;
+  /** The teams there are: a deleted team owns nothing. */
+  teamIds: ReadonlySet<string>;
+  options: TeamSyncOptions;
+}): string | undefined {
+  const existing = (id: string | undefined) =>
+    id !== undefined && teamIds.has(id) ? id : undefined;
+  const groupRef = owner?.trim()
+    ? canonicalBackstageRef({ ref: owner, kind: "group", namespace })
+    : normalizeGroupRef({ ref: defaultOwnerGroup ?? "" });
+  const mapped = Object.entries(options.groupTeamMap ?? {}).find(
+    ([ref]) => normalizeGroupRef({ ref }) === groupRef,
+  )?.[1];
+  const team = existing(mapped);
+  if (team !== undefined) return team;
+  if (options.createTeamPerGroup) {
+    const synced = existing(managedTeams.get(groupRef));
+    if (synced !== undefined || groupRefs.has(groupRef)) return synced;
+  }
+  return existing(options.fallbackTeamId);
 }

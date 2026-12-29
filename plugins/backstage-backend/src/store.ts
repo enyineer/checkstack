@@ -8,7 +8,25 @@ import type { BackstageLinkRow } from "./service";
 /** The persistence of the Backstage component-to-system links + ignore list. */
 export interface BackstageLinkStore {
   /** Insert or refresh a reported annotation link (never un-ignores it). */
-  upsert(args: { entityRef: string; systemId: string; location: string }): Promise<void>;
+  upsert(args: {
+    entityRef: string;
+    systemId: string;
+    location: string;
+    /** The import provider whose catalog declares it. */
+    providerId?: string;
+  }): Promise<void>;
+  /**
+   * Drop the annotation links a provider's catalog no longer declares: every one
+   * it reported that is not in `declared`. A rejected link stays, so the
+   * rejection holds when the annotation comes back.
+   */
+  removeUndeclared(args: {
+    providerId: string;
+    declared: ReadonlyArray<{ entityRef: string; systemId: string }>;
+  }): Promise<number>;
+  /** The systems among `systemIds` that got their owning team from the import. */
+  listAssignedSystems(systemIds: readonly string[]): Promise<string[]>;
+  recordAssignedSystem(args: { systemId: string; teamId: string }): Promise<void>;
   /**
    * Insert or refresh an IMPORT-created link (provenance `imported`). A row
    * that already exists (an annotation claim, or an earlier import) only has
@@ -32,7 +50,7 @@ export interface BackstageLinkStore {
     reason?: string;
   }): Promise<void>;
   clearIgnored(args: { entityRef: string; systemId: string }): Promise<void>;
-  /** Drop every link (ignored or not) pointing at a deleted catalog system. */
+  /** Drop every link (ignored or not) of a deleted catalog system, and what else is stored for it. */
   removeForSystem(systemId: string): Promise<number>;
 }
 
@@ -50,23 +68,67 @@ function toRow(row: typeof schema.backstageEntityLinks.$inferSelect): BackstageL
   };
 }
 
+/** One link as a comparable key. */
+function keyOf({ entityRef, systemId }: { entityRef: string; systemId: string }): string {
+  return JSON.stringify([entityRef, systemId]);
+}
+
 export function createBackstageLinkStore({
   db,
 }: {
   db: SafeDatabase<typeof schema>;
 }): BackstageLinkStore {
   return {
-    async upsert({ entityRef, systemId, location }) {
+    async upsert({ entityRef, systemId, location, providerId }) {
       await db
         .insert(schema.backstageEntityLinks)
-        .values({ entityRef, systemId, location, provenance: "annotation" })
+        .values({ entityRef, systemId, location, provenance: "annotation", providerId })
         .onConflictDoUpdate({
           target: [schema.backstageEntityLinks.entityRef, schema.backstageEntityLinks.systemId],
           // Refresh the location + time; an annotation claim wins over an
           // imported row. Never touch `ignored`, so a report cannot resurrect a
           // rejected claim.
-          set: { location, reportedAt: new Date(), provenance: "annotation" },
+          set: {
+            location,
+            reportedAt: new Date(),
+            provenance: "annotation",
+            ...(providerId === undefined ? {} : { providerId }),
+          },
         });
+    },
+    async removeUndeclared({ providerId, declared }) {
+      const links = schema.backstageEntityLinks;
+      const mine = and(
+        eq(links.providerId, providerId),
+        eq(links.provenance, "annotation"),
+        eq(links.ignored, false),
+      );
+      const kept = new Set(declared.map((link) => keyOf(link)));
+      const stored = await db
+        .select({ entityRef: links.entityRef, systemId: links.systemId })
+        .from(links)
+        .where(mine);
+      const gone = stored.filter((link) => !kept.has(keyOf(link)));
+      for (const { entityRef, systemId } of gone) {
+        await db
+          .delete(links)
+          .where(and(mine, eq(links.entityRef, entityRef), eq(links.systemId, systemId)));
+      }
+      return gone.length;
+    },
+    async listAssignedSystems(systemIds) {
+      if (systemIds.length === 0) return [];
+      const rows = await db
+        .select({ systemId: schema.backstageSystemOwners.systemId })
+        .from(schema.backstageSystemOwners)
+        .where(inArray(schema.backstageSystemOwners.systemId, [...systemIds]));
+      return rows.map((row) => row.systemId);
+    },
+    async recordAssignedSystem({ systemId, teamId }) {
+      await db
+        .insert(schema.backstageSystemOwners)
+        .values({ systemId, teamId })
+        .onConflictDoNothing();
     },
     async upsertImported({ entityRef, systemId, location }) {
       await db
@@ -131,6 +193,9 @@ export function createBackstageLinkStore({
         );
     },
     async removeForSystem(systemId) {
+      await db
+        .delete(schema.backstageSystemOwners)
+        .where(eq(schema.backstageSystemOwners.systemId, systemId));
       const removed = await db
         .delete(schema.backstageEntityLinks)
         .where(eq(schema.backstageEntityLinks.systemId, systemId))

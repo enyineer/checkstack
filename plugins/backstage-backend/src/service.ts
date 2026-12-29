@@ -83,8 +83,8 @@ export function suggestFor({
  * Build the provider's answer for a set of host entity refs:
  * - `links`: the readable annotation links (never an ignored one) plus the
  *   suggestions, with provenance;
- * - `subjects`: every system the refs link to (annotation or ignored) flagged
- *   `bound`, and `readable` for the readable subset, so
+ * - `subjects`: every system the refs link to flagged `bound` (a rejected link
+ *   is none, so it feeds no widget either), and `readable` for the readable subset, so
  *   `decideWidgetDataAccess` can tell "not-linked" from "no-readable-system".
  */
 export function buildEntityLinkResolution({
@@ -112,8 +112,6 @@ export function buildEntityLinkResolution({
   const linkedByEntity = new Map<string, Set<string>>();
 
   for (const row of storedLinks) {
-    boundSystemIds.push(row.systemId);
-    if (readable.has(row.systemId)) readableSystemIds.push(row.systemId);
     const linked = linkedByEntity.get(row.entityRef) ?? new Set<string>();
     linked.add(row.systemId);
     linkedByEntity.set(row.entityRef, linked);
@@ -128,7 +126,9 @@ export function buildEntityLinkResolution({
     ) {
       continue;
     }
+    boundSystemIds.push(row.systemId);
     if (!readable.has(row.systemId)) continue;
+    readableSystemIds.push(row.systemId);
     const source = describeLinkSource({ location: row.location });
     links.push({
       entityRef: row.entityRef,
@@ -230,8 +230,8 @@ export function sourceRefFor({ entityRef }: { entityRef: string }): string | und
   return parsed ? backstageSourceRef({ ref: parsed }) : undefined;
 }
 
-/** Canonicalize a ref so a report and a resolve agree on one key. */
+/** Canonicalize a ref so a report and a resolve agree on one key, whatever its case. */
 export function canonicalEntityRef({ entityRef }: { entityRef: string }): string {
   const parsed = parseBackstageEntityRef({ ref: entityRef });
-  return parsed ? formatBackstageEntityRef({ ref: parsed }) : entityRef;
+  return parsed ? formatBackstageEntityRef({ ref: parsed }).toLowerCase() : entityRef;
 }

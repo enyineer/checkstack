@@ -1,3 +1,5 @@
+import type { z } from "zod";
+
 import { type GitOpsProviderPreviewArgs, type GitOpsProviderType } from "@checkstack/gitops-backend-api";
 import {
   BACKSTAGE_ANNOTATION_SYSTEM_ID,
@@ -12,10 +14,14 @@ import {
   buildBackstageSystemManifest,
   catalogEntityRef,
   isEntityImported,
+  normalizeGroupRef,
+  normalizeMemberRef,
   planBackstageImport,
   type BackstageCatalogEntity,
   type BackstageGroupEntity,
 } from "@checkstack/backstage-common";
+
+import { canonicalEntityRef } from "./service";
 
 /**
  * The `backstage` GitOps import provider type (plan v2, decision 3).
@@ -31,6 +37,11 @@ import {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Whether a raw catalog item is an entity of `kind`. */
+function isKind({ item, kind }: { item: unknown; kind: string }): boolean {
+  return isRecord(item) && typeof item.kind === "string" && item.kind.toLowerCase() === kind;
 }
 
 /** Drop trailing slashes without a backtracking regex. */
@@ -49,11 +60,25 @@ function hostOf({ url }: { url: string }): string {
   }
 }
 
-/** The catalog entities an API response carries (an array, or `{ items }`). */
-function entitiesOf({ body }: { body: unknown }): unknown[] {
+/**
+ * The catalog entities an API response carries (an array, or `{ items }`). Any
+ * other answer (a proxy's error page, for example) is a failed read, never an
+ * empty catalog: an empty one removes every imported system.
+ */
+function entitiesOf({ body, url }: { body: unknown; url: string }): unknown[] {
   if (Array.isArray(body)) return body;
   if (isRecord(body) && Array.isArray(body.items)) return body.items;
-  return [];
+  throw new Error(`Backstage catalog read failed: ${url} did not answer with a list of entities`);
+}
+
+/** Read one catalog entity, or fail the whole read: a skipped one looks removed. */
+function parseEntity<T>({ schema, item }: { schema: z.ZodType<T>; item: unknown }): T {
+  const parsed = schema.safeParse(item);
+  if (parsed.success) return parsed.data;
+  const issue = parsed.error.issues[0];
+  throw new Error(
+    `Backstage catalog read failed: an entity cannot be read (${issue?.path.join(".") ?? ""}: ${issue?.message ?? "invalid"})`,
+  );
 }
 
 /** Read the raw catalog items and the trimmed base URL. */
@@ -76,7 +101,7 @@ async function readCatalogItems({
     throw new Error(`Backstage catalog read failed: HTTP ${response.status} from ${url}`);
   }
   const body: unknown = await response.json();
-  return { base, items: entitiesOf({ body }) };
+  return { base, items: entitiesOf({ body, url }) };
 }
 
 /** Read and parse the catalog entities an API response carries. */
@@ -90,12 +115,10 @@ async function readCatalogEntities({
   fetchFn: NonNullable<GitOpsProviderPreviewArgs["fetch"]> | typeof fetch;
 }): Promise<{ base: string; entities: BackstageCatalogEntity[] }> {
   const { base, items } = await readCatalogItems({ target, authToken, fetchFn });
-  const entities: BackstageCatalogEntity[] = [];
-  for (const item of items) {
-    const parsed = backstageCatalogEntitySchema.safeParse(item);
-    if (parsed.success) entities.push(parsed.data);
-  }
-  return { base, entities };
+  return {
+    base,
+    entities: items.map((item) => parseEntity({ schema: backstageCatalogEntitySchema, item })),
+  };
 }
 
 /**
@@ -116,12 +139,9 @@ export async function readBackstageGroups({
     ...(authToken === undefined ? {} : { authToken }),
     fetchFn: fetchFn ?? fetch,
   });
-  const groups: BackstageGroupEntity[] = [];
-  for (const item of items) {
-    const parsed = backstageGroupEntitySchema.safeParse(item);
-    if (parsed.success) groups.push(parsed.data);
-  }
-  return groups;
+  return items
+    .filter((item) => isKind({ item, kind: "group" }))
+    .map((item) => parseEntity({ schema: backstageGroupEntitySchema, item }));
 }
 
 /**
@@ -155,7 +175,9 @@ export async function readBackstageUserKeys({
         : parsed.data.metadata.annotations?.[key];
     if (typeof value !== "string" || value.trim() === "") continue;
     entries.push({
-      userRef: `user:${parsed.data.metadata.namespace}/${parsed.data.metadata.name}`,
+      userRef: normalizeMemberRef({
+        ref: `${parsed.data.metadata.namespace}/${parsed.data.metadata.name}`,
+      }),
       key: value,
     });
   }
@@ -165,21 +187,23 @@ export async function readBackstageUserKeys({
 /** The Backstage annotation naming an entity's source location. */
 const MANAGED_BY_LOCATION = "backstage.io/managed-by-location";
 
-/** One catalog entity that carries the Checkstack system-id annotation. */
-export interface BackstageAnnotatedEntity {
-  entityRef: string;
-  systemId: string;
-  /** The entity's source location (`url:`/`file:`), for the link's readable source. */
-  location: string;
+/** What the link reporter needs from one read of the catalog. */
+export interface BackstageCatalogReport {
+  /** The entities that carry `checkstack.dev/system-id`, with their source location. */
+  annotated: Array<{ entityRef: string; systemId: string; location: string }>;
+  /** Who owns each entity, by its canonical ref. */
+  owners: Map<string, { owner: string | undefined; namespace: string }>;
+  /** The canonical refs of the catalog's groups. */
+  groupRefs: Set<string>;
 }
 
 /**
- * Read the catalog's entities that carry `checkstack.dev/system-id`, for the
- * annotation-link reporter (plan v2, decision 1). The location is the entity's
- * `backstage.io/managed-by-location` (a `url:`/`file:` string the review renders
- * readably), falling back to the catalog entity URL. Reads only.
+ * Read the catalog for the link reporter (plan v2, decision 1). The location of
+ * an annotated entity is its `backstage.io/managed-by-location` (a
+ * `url:`/`file:` string the review renders readably), falling back to the
+ * catalog entity URL. Reads only.
  */
-export async function readBackstageAnnotatedEntities({
+export async function readBackstageCatalogReport({
   target,
   authToken,
   fetchFn,
@@ -187,22 +211,32 @@ export async function readBackstageAnnotatedEntities({
   target: string;
   authToken?: string;
   fetchFn?: NonNullable<GitOpsProviderPreviewArgs["fetch"]> | typeof fetch;
-}): Promise<BackstageAnnotatedEntity[]> {
+}): Promise<BackstageCatalogReport> {
   const { base, entities } = await readCatalogEntities({
     target,
     ...(authToken === undefined ? {} : { authToken }),
     fetchFn: fetchFn ?? fetch,
   });
-  const out: BackstageAnnotatedEntity[] = [];
+  const report: BackstageCatalogReport = {
+    annotated: [],
+    owners: new Map(),
+    groupRefs: new Set(),
+  };
   for (const entity of entities) {
-    const systemId = entity.metadata.annotations?.[BACKSTAGE_ANNOTATION_SYSTEM_ID]?.trim();
+    const entityRef = canonicalEntityRef({ entityRef: catalogEntityRef({ entity }) });
+    const { namespace, annotations } = entity.metadata;
+    if (entity.kind.toLowerCase() === "group") {
+      report.groupRefs.add(normalizeGroupRef({ ref: entityRef }));
+    }
+    report.owners.set(entityRef, { owner: entity.spec?.owner, namespace });
+    const systemId = annotations?.[BACKSTAGE_ANNOTATION_SYSTEM_ID]?.trim();
     if (systemId === undefined || systemId === "") continue;
     const location =
-      entity.metadata.annotations?.[MANAGED_BY_LOCATION] ??
+      annotations?.[MANAGED_BY_LOCATION] ??
       `url:${backstageEntityCatalogUrl({ target: base, entity })}`;
-    out.push({ entityRef: catalogEntityRef({ entity }), systemId, location });
+    report.annotated.push({ entityRef, systemId, location });
   }
-  return out;
+  return report;
 }
 
 /** The Backstage import provider's scraper. */

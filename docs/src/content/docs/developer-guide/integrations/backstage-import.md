@@ -16,8 +16,9 @@ Checkstack imports a Backstage catalog through a GitOps provider of type `backst
 | Catalog service-account token | A read-only token. Stored encrypted, never returned. |
 | Namespaces | Only entities in these namespaces may create systems. |
 | Kinds | Only entities of these kinds may create systems. |
+| Group for components without an owner | The Backstage group that counts as the owner when a component names none. |
 | Create a team per owner group | Create one Checkstack team per Backstage owner group (default on). |
-| Fallback team | Team imported systems go to (chosen by name) when per-group teams are off or the group is unknown. |
+| Fallback team | Team (chosen by name) that owns imported systems whose owner has no team, and that gets the people of every group when per-group teams are off. |
 | Group to team map | One line per Backstage group, each with the Checkstack team chosen by name. Takes precedence over the per-group team and the fallback. |
 | Sync every | How often Checkstack reads the catalog. |
 
@@ -26,6 +27,10 @@ An entity creates a system only when it carries the annotation `checkstack.dev/i
 The system's DISPLAY name is the entity's `metadata.title`, else its `metadata.name` (for example "payments-api"). The stable provenance identity is separate: it is keyed by a folded, regex-valid entity name derived from `backstage:<namespace>/<kind>/<name>`, so it never collides with a Git-hosted manifest. Renaming an entity's title renames the system in place; the import still recognizes the entity by its folded key.
 
 A system whose entity disappears is handled like any other provider: it is listed as **No longer in Git** until someone decides, or deleted, according to the provider's deletion policy. The provider reads the catalog as a read-only service account; it never writes back to Backstage (the link lives in Checkstack provenance and the Backstage plugin resolves it at render time).
+
+A catalog that cannot be read completely (an error, an answer that is no list of entities, an entity without a readable kind and name) fails the sync, and nothing is removed. Texts that are only shown, such as a very long title or description, are cut instead.
+
+Entity refs are compared without regard to case, as Backstage does, and links are stored in lower case. After each complete read, a link whose `checkstack.dev/system-id` annotation is gone is removed. A rejected link stays on the rejected list, and it no longer counts for the widgets on the component's page.
 
 ### Preview an import
 
@@ -45,6 +50,16 @@ row_number() OVER (PARTITION BY lower(btrim("name")) ORDER BY "created_at", "id"
 ```
 
 `backstage.previewTeamSync` is the preview: it reads the catalog groups and the managed teams and returns the create, update, add and remove plan with a `previewId`. Each entry names how its target team was chosen (the admin's group-to-team map, an existing team with the group's name, the fallback team, or a new team), and lists the group members it could not resolve to a Checkstack user. `backstage.applyTeamSync` takes that `previewId` and applies exactly the previewed plan; when the catalog or the teams changed since, it refuses and asks for a new preview (create the teams, add and remove the members a sync would); it never removes a manually added member, it reports teams that are no longer in Backstage rather than deleting them, and it returns the unresolved members so the admin sees who has no Checkstack account yet. Every apply writes one identity audit entry (`team-sync-applied`) with the acting admin. Nothing applies the plan on its own: after a catalog sync the `gitops.sync.provider-completed` hook only refreshes the component links. Preview and apply again when groups change.
+
+## Who owns an imported system
+
+After every catalog sync, and every five minutes, an imported system that no team owns gets the team of its Backstage owner (`spec.owner`, else the group for components without an owner). The first team that exists counts:
+
+1. The team chosen for the group in the group to team map.
+2. The team that **Apply team sync** made or adopted for the group. A group that has none yet waits for it.
+3. The fallback team.
+
+A system gets its team once. Change or remove the team in the system's team access afterwards, and the import leaves it that way, also when the owner changes in Backstage. A system without any matching team stays without an owner and is tried again on the next run.
 
 ## Link a Backstage user to a Checkstack account
 
