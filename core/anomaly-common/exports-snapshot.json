@@ -44,7 +44,6 @@
       "AnomalySettings": "type",
       "AnomalySettingsSchema": "const",
       "AnomalyState": "type",
-      "AnomalyStateChangeSchema": "const",
       "AnomalyStateSchema": "const",
       "DriftDetectionInput": "interface",
       "DriftDetectionResult": "interface",

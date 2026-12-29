@@ -1930,6 +1930,11 @@ function ReferencedItems({ documents, resolve, renderLink, className, }: Referen
 interface ReferencedItemsProps { documents: readonly string[]; resolve: (ref: ExtractedMention) => ResolvedReference | undefined; renderLink: (reference: ResolvedReference) => React.ReactNode; className?: string; }
 ```
 
+### RefreshFailedNotice
+```ts
+function RefreshFailedNotice({ read, resource, className, }: RefreshFailedNoticeProps): React.ReactElement | null
+```
+
 ### RelativeTimeStyle
 ```ts
 type RelativeTimeStyle = "short" | "long";

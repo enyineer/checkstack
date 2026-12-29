@@ -67,7 +67,7 @@ const SATELLITE_PROTOCOL_VERSION: 1
 
 ### SATELLITE_STATUS_CHANGED
 ```ts
-const SATELLITE_STATUS_CHANGED: Signal<{ satelliteId: string; status: "offline" | "online"; }>
+const SATELLITE_STATUS_CHANGED: Signal<{ satelliteId: string; }>
 ```
 
 ### Satellite

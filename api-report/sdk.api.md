@@ -17,7 +17,7 @@ const AnnouncementApi: ClientDefinition<{ getActiveAnnouncements: ContractProced
 
 ### AnomalyApi
 ```ts
-const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17527 sha1=d049661b14cc]
+const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17527 sha1=dcd3dd8bcfc5]
 ```
 
 ### ApiDocsApi
@@ -172,7 +172,7 @@ const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedur
 
 ### ProblemsApi
 ```ts
-const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zod ...[len=17432 sha1=cdfefc402632]
+const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zod ...[len=17432 sha1=a049f8709c58]
 ```
 
 ### PushApi
@@ -237,7 +237,7 @@ const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderW
 
 ### TriageApi
 ```ts
-const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19354 sha1=bbdebae1bbae]
+const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19420 sha1=25a397db7967]
 ```
 
 ### UpdatesApi

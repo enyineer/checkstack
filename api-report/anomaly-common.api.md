@@ -42,7 +42,7 @@ const ANOMALY_SENSITIVITY_LEVELS: readonly ["very-high", "high", "normal", "redu
 
 ### ANOMALY_STATE_CHANGED
 ```ts
-const ANOMALY_STATE_CHANGED: Signal<{ systemId: string; anomalyId: string; newState: "suspicious" | "anomaly" | "recovered" | "cleared"; }>
+const ANOMALY_STATE_CHANGED: Signal<{ systemId: string; anomalyId: string; }>
 ```
 
 ### ANOMALY_STORY_NAMESPACE
@@ -67,7 +67,7 @@ const ANOMALY_TREND_DETECTED: Signal<{ systemId: string; anomalyId: string; fiel
 
 ### AnomalyApi
 ```ts
-const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17527 sha1=d049661b14cc]
+const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17527 sha1=dcd3dd8bcfc5]
 ```
 
 ### AnomalyBaselineDto
@@ -117,7 +117,7 @@ type AnomalyDto = z.infer<typeof AnomalyDtoSchema>;
 
 ### AnomalyDtoSchema
 ```ts
-const AnomalyDtoSchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; configurationId: z.ZodString; environmentId: z.ZodNullable<z.ZodString>; fieldPath: z.ZodString; kind: z.ZodEnum<{ spike: "spike"; drift: "drift"; }>; state: z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>; direction: z.ZodEnum<{ above: "above"; below: "below"; changed: "changed"; }>; baselineValue: z.ZodNullable<z.ZodNumber>; baselineStdDev: z.ZodNullable<z.ZodNumber>; observedValue: z.ZodString; deviation: z.ZodNumber; suspiciousRunCount: z.ZodNumber; confirmationThreshold: z.ZodNumber; startedAt: z.ZodString; confirmedAt: z.ZodNullable<z.ZodString>; recoveredAt: z.ZodNullable<z.ZodString>; suppressedAt: z.ZodNullable<z.ZodString>; suppressedValue: z.ZodNullable<z.ZodNumber>; suppressedBaseline: z.ZodNullable<z.ZodNumber>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>
+const AnomalyDtoSchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; configurationId: z.ZodString; environmentId: z.ZodNullable<z.ZodString>; fieldPath: z.ZodString; kind: z.ZodEnum<{ spike: "spike"; drift: "drift"; }>; state: z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>; direction: z.ZodEnum<{ above: "above"; below: "below"; changed: "changed"; }>; baselineValue: z.ZodNullable<z.ZodNumber>; baselineStdDev: z.ZodNullable<z.ZodNumber>; observedValue: z.ZodString; deviation: z.ZodNumber; suspiciousRunCount: z.ZodNumber; confirmationThreshold: z.ZodNumber; startedAt: z.ZodString; confirmedAt: z.ZodNullable<z.ZodString>; recoveredAt: z.ZodNullable<z.ZodString>; suppressedAt: z.ZodNullable<z.ZodString>; suppressedValue: z.ZodNullable<z.ZodNumber>; suppressedBaseline: z.ZodNullable<z.ZodNumber>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>
 ```
 
 ### AnomalyFieldConfig
@@ -177,7 +177,7 @@ type AnomalyPage = z.infer<typeof AnomalyPageSchema>;
 
 ### AnomalyPageSchema
 ```ts
-const AnomalyPageSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; configurationId: z.ZodString; environmentId: z.ZodNullable<z.ZodString>; fieldPath: z.ZodString; kind: z.ZodEnum<{ spike: "spike"; drift: "drift"; }>; state: z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>; direction: z.ZodEnum<{ above: "above"; below: "below"; changed: "changed"; }>; baselineValue: z.ZodNullable<z.ZodNumber>; baselineStdDev: z.ZodNullable<z.ZodNumber>; observedValue: z.ZodString; deviation: z.ZodNumber; suspiciousRunCount: z.ZodNumber; confirmationThreshold: z.ZodNumber; startedAt: z.ZodString; confirmedAt: z.ZodNullable<z.ZodString>; recoveredAt: z.ZodNullable<z.ZodString>; suppressedAt: z.ZodNullable<z.ZodString>; suppressedValue: z.ZodNullable<z.ZodNumber>; suppressedBaseline: z.ZodNullable<z.ZodNumber>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; nextCursor: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const AnomalyPageSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; configurationId: z.ZodString; environmentId: z.ZodNullable<z.ZodString>; fieldPath: z.ZodString; kind: z.ZodEnum<{ spike: "spike"; drift: "drift"; }>; state: z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>; direction: z.ZodEnum<{ above: "above"; below: "below"; changed: "changed"; }>; baselineValue: z.ZodNullable<z.ZodNumber>; baselineStdDev: z.ZodNullable<z.ZodNumber>; observedValue: z.ZodString; deviation: z.ZodNumber; suspiciousRunCount: z.ZodNumber; confirmationThreshold: z.ZodNumber; startedAt: z.ZodString; confirmedAt: z.ZodNullable<z.ZodString>; recoveredAt: z.ZodNullable<z.ZodString>; suppressedAt: z.ZodNullable<z.ZodString>; suppressedValue: z.ZodNullable<z.ZodNumber>; suppressedBaseline: z.ZodNullable<z.ZodNumber>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; nextCursor: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### AnomalyRule
@@ -210,14 +210,9 @@ const AnomalySettingsSchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; 
 type AnomalyState = z.infer<typeof AnomalyStateSchema>;
 ```
 
-### AnomalyStateChangeSchema
-```ts
-const AnomalyStateChangeSchema: z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; cleared: "cleared"; }>
-```
-
 ### AnomalyStateSchema
 ```ts
-const AnomalyStateSchema: z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>
+const AnomalyStateSchema: z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>
 ```
 
 ### DriftDetectionInput
@@ -252,7 +247,7 @@ type ListAnomaliesPageInput = z.infer<typeof ListAnomaliesPageInputSchema>;
 
 ### ListAnomaliesPageInputSchema
 ```ts
-const ListAnomaliesPageInputSchema: z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; states: z.ZodOptional<z.ZodArray<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "drift"; }>>; suppression: z.ZodOptional<z.ZodEnum<{ all: "all"; active: "active"; suppressed: "suppressed"; }>>; startDate: z.ZodOptional<z.ZodCoercedDate<unknown>>; endDate: z.ZodOptional<z.ZodCoercedDate<unknown>>; cursor: z.ZodOptional<z.ZodString>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const ListAnomaliesPageInputSchema: z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; states: z.ZodOptional<z.ZodArray<z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "drift"; }>>; suppression: z.ZodOptional<z.ZodEnum<{ all: "all"; active: "active"; suppressed: "suppressed"; }>>; startDate: z.ZodOptional<z.ZodCoercedDate<unknown>>; endDate: z.ZodOptional<z.ZodCoercedDate<unknown>>; cursor: z.ZodOptional<z.ZodString>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### PartialAnomalySettings
@@ -302,7 +297,7 @@ const anomalyCollapseKey: (entityIds_0: string, ...entityIds: string[]) => strin
 
 ### anomalyContract
 ```ts
-const anomalyContract: { getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "dr ...[len=17514 sha1=15b798c5e280]
+const anomalyContract: { getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "dr ...[len=17514 sha1=f0a76c43edeb]
 ```
 
 ### anomalyDirectionWord

@@ -28,6 +28,9 @@ const fixtureSchema = z.object({
 /** BullMQ stores a delayed job's due time in the upper bits of its score. */
 const SCORE_UNIT = 0x10_00;
 
+/** The times BullMQ keeps on a job. */
+const JOB_TIMES = ["timestamp", "processedOn", "finishedOn"];
+
 /** Write the fixture as if the old platform had stopped `ageMs` ago. */
 export async function restoreFixture({
   version,
@@ -59,7 +62,15 @@ export async function restoreFixture({
         await redis.hset(
           key,
           value.timestamp !== undefined && !/:repeat:[^:]/.test(relative)
-            ? { ...value, timestamp: String(Number(value.timestamp) + shift) }
+            ? {
+                ...value,
+                ...Object.fromEntries(
+                  JOB_TIMES.filter((field) => value[field] !== undefined).map((field) => [
+                    field,
+                    String(Number(value[field]) + shift),
+                  ]),
+                ),
+              }
             : value,
         );
       
@@ -82,6 +93,8 @@ export async function restoreFixture({
           if (relative.endsWith(":delayed") && !member.startsWith("repeat:")) {
             score += shift * SCORE_UNIT;
           }
+          // Finished jobs are sorted by the time they finished.
+          if (/:(completed|failed)$/.test(relative)) score += shift;
           await redis.zadd(key, score, member);
         }
       }

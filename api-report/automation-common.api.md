@@ -32,7 +32,7 @@ const AUTOMATION_PROBLEM_KEY_MAX: 200
 
 ### AUTOMATION_RUN_COMPLETED
 ```ts
-const AUTOMATION_RUN_COMPLETED: Signal<{ runId: string; automationId: string; status: "failed" | "success" | "pending" | "running" | "waiting" | "cancelled" | "skipped"; }>
+const AUTOMATION_RUN_COMPLETED: Signal<{ runId: string; automationId: string; }>
 ```
 
 ### AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER

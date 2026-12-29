@@ -622,7 +622,7 @@ type ReadCoverage = "all" | "visible";
 
 ### ReadState
 ```ts
-type ReadState<TData> = { state: "denied"; } | { state: "loading"; } | { state: "idle"; } | { state: "error"; error: Error; } | { state: "ready"; data: TData; scope: ReadCoverage; isPlaceholderData: boolean; dataUpdatedAt: number; };
+type ReadState<TData> = { state: "denied"; } | { state: "loading"; } | { state: "idle"; } | { state: "error"; error: Error; } | { state: "ready"; data: TData; scope: ReadCoverage; isPlaceholderData: boolean; dataUpdatedAt: number; refreshError?: Error; };
 ```
 
 ### RedirectRule
@@ -1092,7 +1092,7 @@ function setMentionSearch({ mention, search, }: { mention: MentionDeclaration; s
 
 ### staticRead
 ```ts
-function staticRead<TData>(read: { state: "denied" | "loading" | "idle"; } | { state: "error"; error: Error; } | { state: "ready"; data: TData; scope?: ReadCoverage; }, controls?: Partial<ReadControls>): GatedRead<TData>
+function staticRead<TData>(read: { state: "denied" | "loading" | "idle"; } | { state: "error"; error: Error; } | { state: "ready"; data: TData; scope?: ReadCoverage; refreshError?: Error; }, controls?: Partial<ReadControls>): GatedRead<TData>
 ```
 
 ### subscribeCaughtErrors

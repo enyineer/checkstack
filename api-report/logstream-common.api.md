@@ -695,11 +695,6 @@ type SatelliteLogBatchItem = z.infer<typeof SatelliteLogBatchItemSchema>;
 const SatelliteLogBatchItemSchema: z.ZodObject<{ streamToken: z.ZodString; lines: z.ZodArray<z.ZodObject<{ ts: z.ZodString; observedAt: z.ZodString; severityNumber: z.ZodNumber; severityText: z.ZodOptional<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; traceId: z.ZodOptional<z.ZodString>; spanId: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
-### SatelliteLogBatchSchema
-```ts
-const SatelliteLogBatchSchema: z.ZodArray<z.ZodObject<{ streamToken: z.ZodString; lines: z.ZodArray<z.ZodObject<{ ts: z.ZodString; observedAt: z.ZodString; severityNumber: z.ZodNumber; severityText: z.ZodOptional<z.ZodString>; band: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; traceId: z.ZodOptional<z.ZodString>; spanId: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>
-```
-
 ### SatelliteLogLine
 ```ts
 type SatelliteLogLine = z.infer<typeof SatelliteLogLineSchema>;

@@ -388,6 +388,7 @@
       "ReferenceLineSpec": "interface",
       "ReferencedItems": "function",
       "ReferencedItemsProps": "interface",
+      "RefreshFailedNotice": "function",
       "RelativeTimeStyle": "type",
       "RenderResultCustomView": "type",
       "ResolvedReference": "interface",

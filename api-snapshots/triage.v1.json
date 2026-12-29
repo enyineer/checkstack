@@ -686,6 +686,12 @@
             },
             "type": "array"
           },
+          "failedSourcesForVisitors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "generatedAt": {
             "type": "string"
           },

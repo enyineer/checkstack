@@ -141,7 +141,6 @@
       "SEVERITY_NUMBER_FOR_BAND": "const",
       "SatelliteLogBatchItem": "type",
       "SatelliteLogBatchItemSchema": "const",
-      "SatelliteLogBatchSchema": "const",
       "SatelliteLogLine": "type",
       "SatelliteLogLineSchema": "const",
       "SearchEvents": "type",

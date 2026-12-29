@@ -447,7 +447,7 @@ function mergeRateStates({ a, b, }: { a: RateStateInput; b: RateStateInput; }): 
 
 ### minMaxStateSchema
 ```ts
-const minMaxStateSchema: z.ZodObject<{ _type: z.ZodLiteral<"minmax">; min: z.ZodNumber; max: z.ZodNumber; }, z.core.$strip>
+const minMaxStateSchema: z.ZodObject<{ _type: z.ZodLiteral<"minmax">; min: z.ZodNumber; max: z.ZodNumber; _empty: z.ZodOptional<z.ZodLiteral<true>>; }, z.core.$strip>
 ```
 
 ### parseHealthEntityId

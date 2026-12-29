@@ -95,11 +95,6 @@ interface IngestTokenRow { tokenId: string; resourceId: string; tokenHash: strin
 const MAX_COMPRESSED_BYTES: number
 ```
 
-### MAX_CONCURRENT_LOOKUPS
-```ts
-const MAX_CONCURRENT_LOOKUPS: 4
-```
-
 ### MAX_INFLATED_BYTES
 ```ts
 const MAX_INFLATED_BYTES: number
@@ -153,6 +148,11 @@ interface SourceTokenKit { readonly prefix: string; readonly displayPrefixLength
 ### TOKEN_CACHE_TTL_MS
 ```ts
 const TOKEN_CACHE_TTL_MS: 60000
+```
+
+### TooManyLookupsError
+```ts
+class TooManyLookupsError { cause?: unknown; constructor(); message: string; name: string; readonly [TOO_MANY_LOOKUPS_ERROR_BRAND]: true; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
 ### badRequest
@@ -243,11 +243,6 @@ function storableRecord(record: Readonly<Record<string, unknown>>): Record<strin
 ### storableText
 ```ts
 function storableText(text: string): string
-```
-
-### unauthorized
-```ts
-function unauthorized(reason: string): Response
 ```
 
 ### writeBatch

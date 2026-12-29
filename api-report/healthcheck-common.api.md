@@ -665,11 +665,6 @@ const MASKED_HEADER_VALUE: "••••••"
 const MAX_BULK_SYSTEM_IDS: 1000
 ```
 
-### MAX_CONSECUTIVE_FAILURE_COUNT
-```ts
-const MAX_CONSECUTIVE_FAILURE_COUNT: 10000
-```
-
 ### MAX_HEARTBEAT_BUCKETS
 ```ts
 const MAX_HEARTBEAT_BUCKETS: 96
@@ -847,7 +842,7 @@ const SQL_RESULT_GRID_MAX_ROWS: 50
 
 ### SYSTEM_STATUS_CHANGED
 ```ts
-const SYSTEM_STATUS_CHANGED: Signal<{ systemId: string; previousStatus: "unknown" | "degraded" | "healthy" | "unhealthy"; newStatus: "unknown" | "degraded" | "healthy" | "unhealthy"; }>
+const SYSTEM_STATUS_CHANGED: Signal<{ systemId: string; }>
 ```
 
 ### SentenceRule
