@@ -18,6 +18,7 @@ import { z } from "zod";
 import {
   createGuardedFetch,
   DEFAULT_EGRESS_DENY_CIDRS,
+  parseRetryAfter,
   requestTimeoutMs,
   type GuardedLookupFn,
 } from "@checkstack/backend-api";
@@ -385,14 +386,14 @@ export function createWebhookSendAction({
             status: response.status,
             error: `Received status ${response.status} (retryable)`,
           });
-          const retryAfter = response.headers.get("Retry-After");
-          const retryAfterMs = retryAfter
-            ? Number.parseInt(retryAfter, 10) * 1000
-            : 30_000;
           return {
             ok: false,
             error: `Received status ${response.status} (retryable)`,
-            retryAfterMs,
+            retryAfterMs: parseRetryAfter({
+              headers: response.headers,
+              nowMs: Date.now(),
+              fallbackMs: 30_000,
+            }),
           };
         }
 
