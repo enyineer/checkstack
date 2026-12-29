@@ -193,6 +193,41 @@ export const fooConfigSchema = baseStrategyConfigSchema.extend({
 
 The decision is a pure function (`resolveDestinationSecretAccess` in `core/healthcheck-backend/src/destination-secret-access.ts`) pinned by behavioral tests, and is documented on the procedure through its `accessNote`.
 
+#### Use the shared rule in your plugin
+
+Every plugin that stores a config with secrets and an address needs this rule, for saving AND for testing a draft. Do not write your own comparison: `@checkstack/secrets-common` has it as pure functions.
+
+```ts
+import { ORPCError } from "@orpc/server";
+import { authorizeStoredSecretUse } from "@checkstack/secrets-common";
+
+const verdict = authorizeStoredSecretUse({
+  principal: context.user,
+  // Decided by your plugin: the GLOBAL manage rule of the thing being saved.
+  holdsGlobalManage,
+  // Everything whose secrets and addresses can meet goes into ONE call.
+  scopes: [{ path: "config", schema: provider.config.schema, stored, incoming }],
+  // Only when you keep secrets behind markers of your own.
+  isStoredHandle: (value) => value.startsWith("__mymarker__:"),
+});
+if (!verdict.allowed) {
+  throw new ORPCError("FORBIDDEN", { message: verdict.message, data: verdict });
+}
+```
+
+It refuses three things, unless the caller is a service, holds your global manage rule or holds `secrets.secret-reference.operate`:
+
+| Kind | What happened |
+| --- | --- |
+| `destination` | An `x-destination` field changed while a stored secret is kept (blank, a marker, or the same `${{ secrets.NAME }}` reference) |
+| `moved` | A reference or marker is in a field that did not hold it before, also at an unchanged address |
+| `code` | Text in a scope with a `secretEnv` mapping changed: a script body, a step, a header. Numbers, switches and fixed choices do not count |
+
+- Pass the SAVED value as `stored`, migrated to the current schema. Pass `undefined` for a new entry, or when the saved one was of another type.
+- Pass scopes that never share a secret (two automation steps) in separate calls.
+- When you can only read the stored config without its secrets, wrap it with `withStoredSecrets({ values, storedSecretFields })`.
+- When nobody may skip re-entering the secret, call `findStoredSecretRedirects` and refuse on any result; `formatStoredSecretRedirects` gives the text.
+
 ## Secret to env-var injection for scripts
 
 A script-running consumer declares a least-privilege `secretEnv` allowlist on its config (validated by `secretEnvMappingSchema`):
