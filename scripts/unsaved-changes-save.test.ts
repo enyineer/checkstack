@@ -76,6 +76,12 @@ function saveMutationSuccessBodies({ text }: { text: string }): Array<{ name: st
   return found;
 }
 
+/**
+ * Pages that stay open after a save. Marking the save there would also stop the
+ * question for edits made later, so they clear only the edits that were sent.
+ */
+const STAYS_OPEN = new Set(["core/catalog-frontend/src/components/system-hub/SystemSettingsTab.tsx"]);
+
 describe("unsaved-changes guard after a save", () => {
   it("finds the guarded editors (the guard is wired up)", () => {
     const files = sources.map(({ rel }) => rel);
@@ -86,12 +92,21 @@ describe("unsaved-changes guard after a save", () => {
   it("keeps the guard so the editor can mark a save", () => {
     const offenders = sources
       .filter(
-        ({ text }) =>
+        ({ rel, text }) =>
+          !STAYS_OPEN.has(rel) &&
           text.match(/useUnsavedChangesGuard\(/g)?.length !==
           text.match(/const \w+ = useUnsavedChangesGuard\(/g)?.length,
       )
       .map(({ rel }) => `${rel}: keep the result, const guard = useUnsavedChangesGuard(...)`);
     expect(offenders).toEqual([]);
+  });
+
+  it("lists only pages that stay open and never mark a save", () => {
+    for (const rel of STAYS_OPEN) {
+      const text = sources.find((source) => source.rel === rel)?.text;
+      expect(text, rel).toContain("useUnsavedChangesGuard(");
+      expect(text, rel).not.toContain("markSaved(");
+    }
   });
 
   // The guard's navigation blocker does not see a history POP, so an editor

@@ -82,6 +82,7 @@
       "healthCheckStrategyExtensionPoint": "const",
       "healthCheckTemplateExtensionPoint": "const",
       "healthcheckServices": "const",
+      "isDownHealthStatus": "function",
       "isPushStrategy": "function",
       "mergeAverage": "function",
       "mergeAverageStates": "function",

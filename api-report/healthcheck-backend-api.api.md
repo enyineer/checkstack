@@ -400,6 +400,11 @@ const healthCheckTemplateExtensionPoint: ExtensionPoint<HealthCheckTemplateExten
 const healthcheckServices: { healthCheckRegistry: ServiceRef<HealthCheckRegistry>; collectorRegistry: ServiceRef<CollectorRegistry>; pushRunRecorder: ServiceRef<PushRunRecorder>; }
 ```
 
+### isDownHealthStatus
+```ts
+function isDownHealthStatus(status: string): boolean
+```
+
 ### isPushStrategy
 ```ts
 function isPushStrategy({ strategy, }: { strategy: Pick<HealthCheckStrategy, "capabilities"> | undefined; }): boolean
