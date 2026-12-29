@@ -47,6 +47,40 @@ describe("BuildHistoryCollector", () => {
     expect(result.result.lastFailureBuildNumber).toBe(8);
   });
 
+  it("leaves running builds out and still analyzes buildCount completed ones", async () => {
+    let tree: string | undefined;
+    const outcome = await collector.execute({
+      config: { jobName: "my-job", buildCount: 2 },
+      client: {
+        exec: async (request) => {
+          tree = request.query?.tree;
+          return {
+            statusCode: 200,
+            data: {
+              builds: [
+                { number: 9, result: null, duration: 0 },
+                { number: 8, result: null, duration: 0 },
+                { number: 7, result: "SUCCESS", duration: 60_000 },
+                { number: 6, result: "SUCCESS", duration: 40_000 },
+                { number: 5, result: "FAILURE", duration: 1000 },
+              ],
+            },
+          };
+        },
+      },
+      pluginId: "healthcheck-jenkins",
+    });
+    expect(outcome.result).toMatchObject({
+      totalBuilds: 2,
+      successCount: 2,
+      failureCount: 0,
+      successRate: 100,
+      avgDurationMs: 50_000,
+      minDurationMs: 40_000,
+    });
+    expect(tree).toContain("{0,12}");
+  });
+
   it("should handle empty builds array", async () => {
     const mockClient = createMockClient({
       statusCode: 200,
