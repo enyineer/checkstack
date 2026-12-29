@@ -32,6 +32,10 @@ import { extractErrorMessage } from "@checkstack/common";
  * by building such an index early is cleaned up first, so a database whose
  * migration failed that way continues on the next start.
  *
+ * An index that a pending statement drops or renames before creating it anew is
+ * left alone completely: the one in the database is the released one, which that
+ * statement expects to find.
+ *
  * The committed files are never touched. Drizzle only compares `created_at`
  * (the journal's `when`) of the latest applied migration against each
  * migration's `when` to decide what is pending; the stored `hash` is written but
@@ -72,6 +76,9 @@ const ALTER_TABLE_PATTERN = new RegExp(
 /** A statement that drops or renames something: never reorder around it. */
 const DROP_OR_RENAME_PATTERN = /\b(?:DROP\s+COLUMN|RENAME)\b/i;
 
+/** A statement that drops or renames anything at all. */
+const DROP_OR_RENAME_ANY_PATTERN = /\b(?:DROP|RENAME)\b/i;
+
 /** A referential action (`ON DELETE CASCADE`), which is not a write itself. */
 const REFERENTIAL_ACTION_PATTERN = /\bON\s+(?:DELETE|UPDATE)\b/gi;
 
@@ -91,16 +98,43 @@ function mayWriteTable({
   statement: string;
   tableName: string;
 }): boolean {
-  const sql = statement
-    .replaceAll(/--[^\n]*/g, "")
-    .replaceAll(REFERENTIAL_ACTION_PATTERN, "");
-  if (!ROW_WRITE_PATTERN.test(sql)) return false;
-  const words = new Set<string>(sql.toLowerCase().match(/[a-z0-9_$]+/g));
+  const sql = withoutComments({ statement }).replaceAll(
+    REFERENTIAL_ACTION_PATTERN,
+    "",
+  );
+  return ROW_WRITE_PATTERN.test(sql) && mentionsName({ sql, name: tableName });
+}
+
+/**
+ * True when `statement` drops or renames something and names `indexName`. Being
+ * wrong costs an online build, never a failed migration.
+ */
+function mayRemoveIndex({
+  statement,
+  indexName,
+}: {
+  statement: string;
+  indexName: string;
+}): boolean {
+  const sql = withoutComments({ statement });
+  return (
+    DROP_OR_RENAME_ANY_PATTERN.test(sql) &&
+    mentionsName({ sql, name: indexName })
+  );
+}
+
+function withoutComments({ statement }: { statement: string }): string {
+  return statement.replaceAll(/--[^\n]*/g, "");
+}
+
+/** True when `sql` names `name` anywhere, also inside a string literal. */
+function mentionsName({ sql, name }: { sql: string; name: string }): boolean {
+  const text = sql.toLowerCase();
+  const wanted = name.toLowerCase();
   // A name that is not one plain word (quoted, with a space) is matched as text.
-  const name = tableName.toLowerCase();
-  return /^[a-z0-9_$]+$/.test(name)
-    ? words.has(name)
-    : sql.toLowerCase().includes(name);
+  return /^[a-z0-9_$]+$/.test(wanted)
+    ? new Set<string>(text.match(/[a-z0-9_$]+/g)).has(wanted)
+    : text.includes(wanted);
 }
 
 /** Split off leading `--` comment lines (drizzle never emits them, hand SQL may). */
@@ -317,6 +351,12 @@ export interface OnlineIndexCandidate {
    * is not built online, the migration creates it after that write.
    */
   afterPendingWrite: boolean;
+  /**
+   * True when an earlier pending statement drops or renames an index of this
+   * name: the migration replaces the index itself, and one that exists now is
+   * not a leftover.
+   */
+  replacesExisting: boolean;
 }
 
 interface StatementRef {
@@ -407,6 +447,12 @@ export function selectOnlineIndexCandidates({
               tableName: parsed.tableName,
             }),
           ),
+        replacesExisting: earlier.some((other) =>
+          mayRemoveIndex({
+            statement: other.statement,
+            indexName: parsed.indexName,
+          }),
+        ),
       });
     }
   }
@@ -648,9 +694,10 @@ async function addColumnsEarly({
 }
 
 /**
- * Take back what an earlier attempt left of an index that must be created after
- * a pending write. The migration that creates it is still pending, so an index
- * of that name can only be such a leftover; it would make the write fail.
+ * Take back what an earlier attempt left of an index that the migration creates
+ * itself, after a pending write. The migration is still pending, so an index of
+ * that name can only be such a leftover, which would make the write fail, unless
+ * the migration replaces an older index of the same name: that one stays.
  * Resolves the ADD COLUMN statements whose column is already there, for the
  * caller to make idempotent.
  */
@@ -664,7 +711,10 @@ async function cleanUpEarlyBuild({
   logger: BuildLogger;
 }): Promise<PendingAddColumn[]> {
   const { tableSchema: schema, tableName, indexName } = candidate;
-  if ((await indexValidity({ client, schema, indexName })) !== "missing") {
+  if (
+    !candidate.replacesExisting &&
+    (await indexValidity({ client, schema, indexName })) !== "missing"
+  ) {
     logger.warn(
       `Dropping index ${schema}.${indexName}, left by an interrupted upgrade; the migration creates it after changing the rows of ${tableName}`,
     );
@@ -800,7 +850,7 @@ export async function buildPendingIndexesOnline({
     // yet: nothing to build online.
     if (!present.rows[0]?.present) continue;
 
-    if (candidate.afterPendingWrite) {
+    if (candidate.afterPendingWrite || candidate.replacesExisting) {
       for (const column of await cleanUpEarlyBuild({
         client,
         candidate,

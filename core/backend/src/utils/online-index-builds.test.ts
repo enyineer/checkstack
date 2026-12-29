@@ -549,6 +549,31 @@ describe("selectOnlineIndexCandidates with columns the batch adds", () => {
     ).toEqual([false]);
   });
 
+  it("tells an index the batch replaces from one it creates", () => {
+    const replaces = (statements: string[]) =>
+      selectOnlineIndexCandidates({
+        defaultSchema: "plugin_x",
+        migrations: [{ tag: "0001", statements }],
+      }).map((candidate) => candidate.replacesExisting);
+    const create = 'CREATE UNIQUE INDEX "t_k_uq" ON "t" (lower("k"));';
+
+    for (const removal of [
+      '-- why\nDROP INDEX "t_k_uq";',
+      "DROP INDEX IF EXISTS plugin_x.t_k_uq;",
+      'ALTER INDEX "t_k_uq" RENAME TO "t_k_uq_old";',
+      "DO $$ BEGIN EXECUTE 'DROP INDEX t_k_uq'; END $$;",
+    ]) {
+      expect(replaces([removal, create])).toEqual([true]);
+    }
+    for (const other of [
+      'DROP INDEX "t_k_uq2";',
+      '-- DROP INDEX "t_k_uq"\nSELECT 1;',
+    ]) {
+      expect(replaces([other, create])).toEqual([false]);
+    }
+    expect(replaces([create, 'DROP INDEX "t_k_uq";'])).toEqual([false]);
+  });
+
   it("leaves the index to the migration when the column is dropped, renamed or added twice before it", () => {
     for (const statements of [
       [

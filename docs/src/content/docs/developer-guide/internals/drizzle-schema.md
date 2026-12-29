@@ -70,6 +70,8 @@ Statements between the `ADD COLUMN` and the index (a backfill `UPDATE`, an `ALTE
 
 A `UNIQUE` index is never built early when a pending statement writes the rows of its table before the index is created, for example a renumbering or a de-duplication. Postgres checks a unique index row by row, so such a write would fail with the index in place. The migration creates it after the write. When an earlier, interrupted upgrade left that index or its column behind, the runner drops the index and makes the `ADD COLUMN` idempotent, so the upgrade continues on the next start.
 
+An index that an earlier pending statement drops or renames, to create it anew under the same name, is left alone as well. The index in the database is then the released one, and the migration replaces it.
+
 If an online build fails for another reason (most often a `UNIQUE` index over duplicate rows), the runner removes any invalid index, logs a warning and leaves that statement untouched, so the migration builds it in its transaction as before and fails the same way. No data is lost. A column added early stays in place; its statement is idempotent in the migration, so the next start runs the same steps again.
 
 The rewrite only touches the temporary copy, never the committed files. Drizzle decides what is pending by comparing the journal's `when` with the latest applied `created_at`; it stores a content hash but never compares it, so a rewritten statement does not affect already-applied databases or later runs.
