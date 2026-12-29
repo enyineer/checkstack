@@ -52,7 +52,7 @@ The emitter is the code that flips the stored status. It locks the window row (`
 
 ### Rescheduled windows
 
-When new times put a window back to `scheduled`, `maintenances.rescheduled_at` records the moment. Editing or deleting a timeline entry re-derives the stored status from the latest status entry since then, and from `scheduled` when there is none. The status-transition job dates its entry and the hook's `occurredAt` at the planned time, but never before the reschedule or the latest status entry, so the timeline of a running window always ends with its start.
+When new times put a window back to `scheduled`, `maintenances.rescheduled_at` records the moment. Editing or deleting a timeline entry re-derives the stored status from the latest status entry since then, and from `scheduled` when there is none. An entry that was recorded after the reschedule still counts when its time is corrected to an earlier moment. The status-transition job checks again under the row lock that a window it found due has not changed since, so it never starts a window that was moved in the meantime. It dates its entry and the hook's `occurredAt` at the planned time, but never before the reschedule or the latest status entry, so the timeline of a running window always ends with its start.
 
 ## Automation triggers
 

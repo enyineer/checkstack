@@ -13,10 +13,7 @@ import {
   type TestDb,
 } from "@checkstack/test-utils-backend";
 import type { EmitHookFn } from "@checkstack/backend-api";
-import {
-  AddMaintenanceUpdateInputSchema,
-  maintenanceHooks,
-} from "@checkstack/maintenance-common";
+import { maintenanceHooks } from "@checkstack/maintenance-common";
 import * as schema from "./schema";
 import { MaintenanceService } from "./service";
 import { runStatusTransitions } from "./status-transitions";
@@ -35,6 +32,7 @@ describe.skipIf(!isIntegrationEnabled())(
     let testDb: TestDb<typeof schema>;
     let service: MaintenanceService;
     let hooks: string[];
+    let told: unknown[];
     const logger = createMockLogger();
     const emitHook: EmitHookFn = async ({ hook }) => {
       hooks.push(hook.id);
@@ -52,6 +50,7 @@ describe.skipIf(!isIntegrationEnabled())(
     });
     beforeEach(async () => {
       hooks = [];
+      told = [];
       await testDb.pool.query(
         `TRUNCATE maintenances, maintenance_updates CASCADE`,
       );
@@ -60,9 +59,11 @@ describe.skipIf(!isIntegrationEnabled())(
     const runJob = () =>
       runStatusTransitions({
         service,
-        client: {
-          addUpdate: (input) =>
-            service.addUpdate(AddMaintenanceUpdateInputSchema.parse(input)),
+        entityHandle: undefined,
+        aftermath: {
+          changed: async ({ verb }) => {
+            told.push(verb);
+          },
         },
         logger,
       });
@@ -215,6 +216,86 @@ describe.skipIf(!isIntegrationEnabled())(
       await service.deleteUpdate((await entry(id, "Done")).id, id);
       expect(await storedStatus(id)).toBe("completed");
       expect(windowHooks()).toEqual([]);
+    });
+
+    it("correcting the time of a start made after the move keeps the window running", async () => {
+      const id = await nextWeek();
+      const started = await service.addUpdate({
+        maintenanceId: id,
+        message: "We start now",
+        statusChange: "in_progress",
+      });
+      hooks = [];
+      for (const hours of [-0.1, -3]) {
+        await service.editUpdate({
+          id: started.id,
+          maintenanceId: id,
+          createdAt: fromNow(hours),
+          statusChange: "in_progress",
+        });
+        expect(await storedStatus(id)).toBe("in_progress");
+      }
+      await service.deleteUpdate((await entry(id, RESCHEDULED)).id, id);
+      expect(await storedStatus(id)).toBe("in_progress");
+      expect(await suppressed()).toBe(true);
+      expect(windowHooks()).toEqual([]);
+    });
+
+    it("correcting the automatic start of a reopened window keeps it running", async () => {
+      const id = await reopened();
+      const started = (await read(id)).updates
+        .filter((update) => update.message === STARTED)
+        .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+      hooks = [];
+      await service.editUpdate({
+        id: started?.id ?? "",
+        maintenanceId: id,
+        createdAt: fromNow(-1),
+      });
+      expect(await storedStatus(id)).toBe("in_progress");
+      expect(windowHooks()).toEqual([]);
+    });
+
+    it("leaves a window alone that is moved after the job has read it", async () => {
+      const { id } = await service.createMaintenance({
+        title: "Upgrade",
+        suppressNotifications: true,
+        startAt: fromNow(-0.01),
+        endAt: fromNow(1),
+        systemIds: ["sys"],
+      });
+      const [due] = await service.getMaintenancesToStart();
+      if (!due) throw new Error("the window is not due");
+      await service.updateMaintenance({
+        id,
+        startAt: fromNow(168),
+        endAt: fromNow(170),
+      });
+      hooks = [];
+      const read = service.getMaintenancesToStart;
+      service.getMaintenancesToStart = async () => [due];
+      try {
+        await runJob();
+      } finally {
+        service.getMaintenancesToStart = read;
+      }
+      expect(await storedStatus(id)).toBe("scheduled");
+      expect(await suppressed()).toBe(false);
+      expect(hooks).toEqual([]);
+      expect(told).toEqual([]);
+    });
+
+    it("tells followers once that a window started", async () => {
+      await service.createMaintenance({
+        title: "Upgrade",
+        suppressNotifications: true,
+        startAt: fromNow(-0.01),
+        endAt: fromNow(1),
+        systemIds: ["sys"],
+      });
+      await runJob();
+      await runJob();
+      expect(told).toEqual(["started"]);
     });
 
     it("a window that starts on time is dated at its planned start", async () => {

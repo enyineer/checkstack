@@ -27,7 +27,6 @@ import {
   pluginMetadata,
   maintenanceContract,
   maintenanceRoutes,
-  MaintenanceApi,
   maintenanceTarget,
   maintenanceAlertType,
   MAINTENANCE_UPDATED,
@@ -207,7 +206,7 @@ export default createBackendPlugin({
         logger.debug("🔧 Initializing Maintenance Backend...");
 
         // Every MAINTENANCE_UPDATED broadcast (including the automatic
-        // start/complete transitions, which go through the router) also tells
+        // start/complete transitions) also tells
         // triage its maintenance issues may have changed.
         const triageNotifier = createTriageChangeNotifier();
         const triageSignals = withTriageNotify({
@@ -215,8 +214,6 @@ export default createBackendPlugin({
           signals: [MAINTENANCE_UPDATED],
           notifier: triageNotifier,
         });
-
-        const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
 
         const typedDb = database as SafeDatabase<typeof schema>;
 
@@ -385,7 +382,6 @@ export default createBackendPlugin({
         return {
           maintenanceEntityHandle,
           maintenanceService,
-          maintenanceClient,
           aftermath,
           onSystemDeleted,
         };
@@ -394,7 +390,6 @@ export default createBackendPlugin({
         const {
           maintenanceEntityHandle,
           maintenanceService,
-          maintenanceClient,
           aftermath,
           onSystemDeleted,
         } = initResult;
@@ -433,7 +428,8 @@ export default createBackendPlugin({
           run: () =>
             runStatusTransitions({
               service: maintenanceService,
-              client: maintenanceClient,
+              entityHandle: maintenanceEntityHandle,
+              aftermath,
               logger,
             }),
         });
