@@ -33,11 +33,11 @@ function widget(id: string): EmbedWidgetRegistration {
 function fakeRpc({
   statuses,
   systems = [],
-  getIssues = async () => ({ groups: [] }),
+  getIssues = async () => ({ groups: [], failedSources: [] }),
 }: {
   statuses: Record<string, unknown>;
   systems?: Array<{ id: string; name: string }>;
-  getIssues?: () => Promise<{ groups: unknown[] }>;
+  getIssues?: () => Promise<{ groups: unknown[]; failedSources: string[] }>;
 }): RpcClient {
   const clients: Record<string, unknown> = {
     triage: { getIssues },
@@ -203,7 +203,7 @@ describe("open issues count for the status", () => {
     statuses = { a: healthy },
   }: {
     id: string;
-    getIssues: () => Promise<{ groups: unknown[] }>;
+    getIssues: () => Promise<{ groups: unknown[]; failedSources: string[] }>;
     systemIds?: string[];
     statuses?: Record<string, unknown>;
   }) => {
@@ -217,7 +217,7 @@ describe("open issues count for the status", () => {
   it("a system with green checks and an open incident is Down, with the reason", async () => {
     const dto = await resolveWith({
       id: "healthcheck.health",
-      getIssues: async () => ({ groups: [incident] }),
+      getIssues: async () => ({ groups: [incident], failedSources: [] }),
     });
     expect(dto).toEqual({
       items: [
@@ -230,7 +230,7 @@ describe("open issues count for the status", () => {
     expect(
       await resolveWith({
         id: "healthcheck.healthSection",
-        getIssues: async () => ({ groups: [incident] }),
+        getIssues: async () => ({ groups: [incident], failedSources: [] }),
         statuses: {},
       }),
     ).toMatchObject({ items: [{ badge: "Down" }] });
@@ -239,6 +239,7 @@ describe("open issues count for the status", () => {
         id: "healthcheck.healthSection",
         getIssues: async () => ({
           groups: [group({ systemId: "a", status: null, kindReason: "Open incident" })],
+          failedSources: [],
         }),
       }),
     ).toMatchObject({ items: [{ badge: "Up", title: "1 of 1 checks passing" }] });
@@ -258,6 +259,7 @@ describe("open issues count for the status", () => {
             downstream: [{ systemId: "b", status: "degraded" }],
           }),
         ],
+        failedSources: [],
       }),
     });
     expect(dto).toMatchObject({ counts: { up: 1, maintenance: 1, degraded: 1 } });
@@ -281,6 +283,37 @@ describe("open issues count for the status", () => {
       }),
     ).rejects.toThrow("triage unavailable");
   });
+
+  it("no widget says Up when one source of issues could not be read", async () => {
+    for (const id of ["health", "healthSection", "fleetHealth", "systemsOverview"]) {
+      await expect(
+        resolveWith({
+          id: `healthcheck.${id}`,
+          getIssues: async () => ({ groups: [], failedSources: ["incident"] }),
+        }),
+      ).rejects.toThrow("incident");
+    }
+  });
+
+  it("a system affected only through another one says so", async () => {
+    const dto = await resolveWith({
+      id: "healthcheck.health",
+      getIssues: async () => ({
+        groups: [
+          group({
+            systemId: "other",
+            status: "down",
+            kindReason: "Open incident",
+            downstream: [{ systemId: "a", status: "down" }],
+          }),
+        ],
+        failedSources: [],
+      }),
+    });
+    expect(dto).toMatchObject({
+      items: [{ badge: "Down", title: "Affected by another system. 1 of 1 checks passing" }],
+    });
+  });
 });
 
 describe("healthcheck instance overview widgets", () => {
@@ -296,7 +329,7 @@ describe("healthcheck instance overview widgets", () => {
                 return { statuses: Object.fromEntries(systemIds.filter((id) => id in statuses).map((id) => [id, statuses[id]])) };
               },
             }
-          : { listSystems: async () => ({ systems }), getIssues: async () => ({ groups: [] }) },
+          : { listSystems: async () => ({ systems }), getIssues: async () => ({ groups: [], failedSources: [] }) },
     } as unknown as RpcClient;
     return { rpc, calls };
   }
@@ -406,7 +439,7 @@ describe("healthcheck widgets: environment", () => {
             }
           : {
               listSystems: async () => ({ systems: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }),
-              getIssues: async () => ({ groups: [] }),
+              getIssues: async () => ({ groups: [], failedSources: [] }),
             },
     } as unknown as RpcClient;
     return { rpc, calls };

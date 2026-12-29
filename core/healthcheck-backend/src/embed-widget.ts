@@ -382,7 +382,8 @@ const TRIAGE_SYSTEM_IDS_PER_CALL = 500;
 /**
  * The open issues of `systemIds`, read AS the viewer. A viewer who may not read
  * issues at all gets the checks' health alone, as in the app; any other failure
- * is an error, because "no issue" would show a system that is down as up.
+ * is an error, because "no issue" would show a system that is down as up. That
+ * includes an answer in which one source (e.g. incidents) could not be read.
  */
 async function readIssueGroups({
   rpcClient,
@@ -405,6 +406,10 @@ async function readIssueGroups({
         }),
       ),
     );
+    const failed = new Set(pages.flatMap((page) => page.failedSources));
+    if (failed.size > 0) {
+      throw new Error(`Open issues could not be read from: ${[...failed].join(", ")}`);
+    }
     return pages.flatMap((page) => page.groups);
   } catch (error) {
     if (error instanceof ORPCError && error.code === "FORBIDDEN") return [];
@@ -444,6 +449,10 @@ async function systemStatusKinds({
   const groups = await readIssueGroups({ rpcClient, systemIds, environmentId });
   const verdicts = verdictsFromGroups({ groups });
   const groupById = new Map(groups.map((group) => [group.systemId, group]));
+  // A system whose only problem is one it depends on has no group of its own.
+  const affectedByOther = new Set(
+    groups.flatMap((group) => group.downstream.map((system) => system.systemId)),
+  );
   const client = rpcClient.forPlugin(HealthCheckApi);
   for (const chunk of chunkIds({ ids: systemIds, size: MAX_BULK_SYSTEM_IDS })) {
     let statuses: Record<
@@ -472,7 +481,8 @@ async function systemStatusKinds({
         reason:
           kind === (healthStatus ?? "nodata")
             ? null
-            : verdictReason({ group: groupById.get(id), includeTitle: false }),
+            : (verdictReason({ group: groupById.get(id), includeTitle: false }) ??
+              (affectedByOther.has(id) ? "Affected by another system" : null)),
         passing: checks.filter((check) => check.status === "healthy").length,
         total: checks.length,
       });
