@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { compileLinearRegex, PatternLimitError, UnsupportedPatternError } from "./linear-regex";
+import { compileLinearRegex, PatternLimitError } from "./linear-regex";
 
 /** The match as `RegExp` and as this matcher report it. */
 function both({ pattern, text }: { pattern: string; text: string }) {
@@ -30,6 +30,22 @@ describe("same match as RegExp", () => {
     ["[]", "a"],
     ["\\bfoo\\B", "foobar"],
     ["é+", "caféé"],
+    ["(?i:service unavailable|error)", "OK all good, no ERROR"],
+    ["^(?i:ok)", "OK all good"],
+    ["Error (?i:Code) x", "error code x, Error CODE x"],
+    ["(?i:É[à-ö]\\x41)", "éÖa"],
+    ["(?i:\\u017f|\\u212a)", "sk"],
+    ["(?i:ß)", "SS"],
+    ["(?i:a(?-i:b)c)d", "ABCd AbCD AbCd"],
+    ["(?i:(a+)-\\1)", "aa-AA"],
+    ["(?i:(é)(?-i:\\1))", "éÉéé"],
+    ["(?i:(?<=\\1(A)))b", "aAb"],
+    ["(?s:a.b).", "a\nb\nc a\nbc"],
+    ["(?m:^b$)", "a\nb\r\nc"],
+    ["(?m:^)b$", "a\nb\nb"],
+    ["(?ims-:^A.b$)", "x\na\nB\nx"],
+    ["(?-i:a)(?:b)", "Ab ab"],
+    ["(?i:[^a]\\w\\b)", "Ab Cd"],
   ])("%s on %j", (pattern, text) => {
     const { native, linear } = both({ pattern, text });
     expect(linear).toEqual(native);
@@ -44,10 +60,10 @@ describe("same match as RegExp", () => {
     const pick = (options: string[]): string => options[next(options.length)]!;
     const atom = (depth: number): string => {
       const kind = next(depth > 0 ? 14 : 8);
-      if (kind < 5) return pick(["a", "b", "ab", "."]);
-      if (kind < 7) return pick(["[ab]", "[^a]", "\\w", "\\s", "\\d", "\\1"]);
+      if (kind < 5) return pick(["a", "b", "aB", "."]);
+      if (kind < 7) return pick(["[aB]", "[^a]", "\\w", "\\s", "\\d", "\\1"]);
       if (kind < 8) return pick(["^", "$", "\\b", "\\B"]);
-      const open = kind < 11 ? "(" : pick(["(?:", "(?=", "(?!", "(?<=", "(?<!"]);
+      const open = kind < 11 ? "(" : pick(["(?:", "(?=", "(?!", "(?<=", "(?<!", "(?i:", "(?i:", "(?-i:", "(?m:", "(?s:", "(?ms-i:"]);
       return `${open}${alternatives(depth - 1)})`;
     };
     const item = (depth: number): string => {
@@ -65,7 +81,7 @@ describe("same match as RegExp", () => {
     let matches = 0;
     for (let round = 0; round < 15_000; round++) {
       const pattern = alternatives(3);
-      const text = Array.from({ length: next(9) }, () => pick(["a", "b", "a", " ", "1", "\n"])).join("");
+      const text = Array.from({ length: next(9) }, () => pick(["a", "b", "a", "A", "B", " ", "1", "\n"])).join("");
       const { native, linear } = both({ pattern, text });
       if (native) matches += 1;
       if (!Bun.deepEquals(native, linear)) differences.push(`/${pattern}/ on ${JSON.stringify(text)}`);
@@ -100,15 +116,7 @@ describe("bounded work", () => {
   it("refuses what it cannot run, and what RegExp refuses", () => {
     expect(() => compileLinearRegex({ pattern: "(a{1000}){1000}" })).toThrow(PatternLimitError);
     expect(() => compileLinearRegex({ pattern: "(" })).toThrow(SyntaxError);
-    let nativeAcceptsFlags = true;
-    try {
-      new RegExp("(?i:a)");
-    } catch {
-      nativeAcceptsFlags = false;
-    }
-    expect(() => compileLinearRegex({ pattern: "(?i:a)" })).toThrow(
-      nativeAcceptsFlags ? UnsupportedPatternError : SyntaxError,
-    );
+    expect(() => compileLinearRegex({ pattern: "(?ii:a)" })).toThrow(SyntaxError);
   });
 
   it("does not hang on a huge count of an empty group", () => {

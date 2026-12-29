@@ -14,8 +14,8 @@
  * the text captured so far). A pattern with one runs without the memory and, as
  * every pattern, stops with {@link PatternLimitError} at its step limit.
  *
- * Supported is everything `new RegExp(pattern)` accepts without flags, except
- * inline flag groups such as `(?i:...)`. Pure module: no IO, browser-safe.
+ * Supported is everything `new RegExp(pattern)` accepts without flags, inline
+ * flag groups such as `(?i:...)` included. Pure module: no IO, browser-safe.
  */
 
 /** The pattern needs more work, or more room, than one match may use. */
@@ -53,14 +53,21 @@ export interface LinearRegex {
 // PARSER
 // ============================================================================
 
-type AssertionKind = "start" | "end" | "boundary" | "notBoundary";
+type AssertionKind = "start" | "end" | "lineStart" | "lineEnd" | "boundary" | "notBoundary";
+
+/** The flags in force at a place in the pattern; `(?i-s:...)` changes them. */
+interface InlineFlags {
+  i: boolean;
+  m: boolean;
+  s: boolean;
+}
 
 type PatternNode =
   | { type: "char"; accepts: (code: number) => boolean; literal?: string }
   | { type: "assert"; kind: AssertionKind }
   | { type: "look"; behind: boolean; negate: boolean; body: PatternNode }
   | { type: "group"; index: number; body: PatternNode }
-  | { type: "backreference"; groups: () => number[] }
+  | { type: "backreference"; groups: () => number[]; ignoreCase: boolean }
   | { type: "sequence"; items: PatternNode[] }
   | { type: "alternatives"; items: PatternNode[] }
   | {
@@ -75,8 +82,8 @@ type PatternNode =
     };
 
 /** One character of a class or escape, decided by the native engine itself. */
-function classMatcher(source: string): (code: number) => boolean {
-  const native = new RegExp(`^(?:${source})$`);
+function classMatcher(source: string, { i }: InlineFlags): (code: number) => boolean {
+  const native = new RegExp(`^(?:${source})$`, i ? "i" : "");
   const known = new Int8Array(256).fill(-1);
   return (code) => {
     if (code >= known.length) return native.test(String.fromCharCode(code));
@@ -94,9 +101,19 @@ const literalMatcher =
   (code: number): boolean =>
     code === wanted;
 
+const isLineTerminator = (code: number): boolean =>
+  code === 10 || code === 13 || code === 0x20_28 || code === 0x20_29;
+
 /** Every character but the line terminators. */
-const anyMatcher = (code: number): boolean =>
-  code !== 10 && code !== 13 && code !== 0x20_28 && code !== 0x20_29;
+const anyMatcher = (code: number): boolean => !isLineTerminator(code);
+
+/** How `RegExp` compares a character when it ignores case (without the "u" flag). */
+function foldCase(code: number): number {
+  const upper = String.fromCharCode(code).toUpperCase();
+  if (upper.length !== 1) return code;
+  const folded = upper.charCodeAt(0);
+  return code >= 128 && folded < 128 ? code : folded;
+}
 
 const ESCAPED_CHARACTER =
   /^\\(?:c[A-Za-z]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|[0-3][0-7]{0,2}|[4-7][0-7]?|[^])/;
@@ -106,6 +123,7 @@ class PatternParser {
   private position = 0;
   private groupsSeen = 0;
   private depth = 0;
+  private flags: InlineFlags = { i: false, m: false, s: false };
   private readonly named = new Map<string, number[]>();
   private readonly hasNamedGroups: boolean;
   hasBackreference = false;
@@ -181,26 +199,43 @@ class PatternParser {
         this.position += this.source[this.position] === "\\" ? 2 : 1;
       }
       this.position += 1;
-      return { type: "char", accepts: classMatcher(this.source.slice(from, this.position)) };
+      return { type: "char", accepts: classMatcher(this.source.slice(from, this.position), this.flags) };
     }
     this.position += 1;
-    if (char === ".") return { type: "char", accepts: anyMatcher };
-    if (char === "^") return { type: "assert", kind: "start" };
-    if (char === "$") return { type: "assert", kind: "end" };
+    const { i, m, s } = this.flags;
+    if (char === ".") return { type: "char", accepts: s ? () => true : anyMatcher };
+    if (char === "^") return { type: "assert", kind: m ? "lineStart" : "start" };
+    if (char === "$") return { type: "assert", kind: m ? "lineEnd" : "end" };
+    if (i) {
+      // No `literal`: the text may spell it in the other case.
+      const source = String.raw`\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`;
+      return { type: "char", accepts: classMatcher(source, this.flags) };
+    }
     return { type: "char", accepts: literalMatcher(char.charCodeAt(0)), literal: char };
   }
 
   private group(): PatternNode {
-    const rest = this.source.slice(this.position, this.position + 4);
+    // The longest opening is "(?ims-:"; the engine has already checked its syntax.
+    const rest = this.source.slice(this.position, this.position + 8);
     const look = /^\(\?(<?)([=!])/.exec(rest);
     if (look) {
       this.position += look[0].length;
       const body = this.groupBody();
       return { type: "look", behind: look[1] === "<", negate: look[2] === "!", body };
     }
-    if (rest.startsWith("(?:")) {
-      this.position += 3;
-      return this.groupBody();
+    const plain = /^\(\?([ims]*)(?:-([ims]*))?:/.exec(rest);
+    if (plain) {
+      this.position += plain[0].length;
+      const outer = this.flags;
+      const flags = { ...outer };
+      for (const flag of ["i", "m", "s"] as const) {
+        if (plain[1]!.includes(flag)) flags[flag] = true;
+        if (plain[2]?.includes(flag)) flags[flag] = false;
+      }
+      this.flags = flags;
+      const body = this.groupBody();
+      this.flags = outer;
+      return body;
     }
     this.groupsSeen += 1;
     const index = this.groupsSeen;
@@ -210,7 +245,7 @@ class PatternParser {
       this.named.set(name, [...(this.named.get(name) ?? []), index]);
       this.position = end + 1;
     } else if (rest.startsWith("(?")) {
-      throw new UnsupportedPatternError("flags inside a pattern, like (?i:...), are not supported");
+      throw new UnsupportedPatternError(`groups that start with "${rest.slice(0, 3)}" are not supported`);
     } else {
       this.position += 1;
     }
@@ -234,7 +269,7 @@ class PatternParser {
       const index = Number(numbered[1]);
       this.position += numbered[0].length;
       this.hasBackreference = true;
-      return { type: "backreference", groups: () => [index] };
+      return { type: "backreference", groups: () => [index], ignoreCase: this.flags.i };
     }
     const byName = this.hasNamedGroups ? /^\\k<([^>]*)>/.exec(rest) : null;
     if (byName) {
@@ -242,7 +277,11 @@ class PatternParser {
       this.position += byName[0].length;
       this.hasBackreference = true;
       // Resolved later: the group may follow the reference.
-      return { type: "backreference", groups: () => this.named.get(name) ?? [] };
+      return {
+        type: "backreference",
+        groups: () => this.named.get(name) ?? [],
+        ignoreCase: this.flags.i,
+      };
     }
     // `\c` without a letter is a backslash followed by an ordinary "c".
     if (/^\\c(?![A-Za-z])/.test(rest)) {
@@ -251,7 +290,7 @@ class PatternParser {
     }
     const source = ESCAPED_CHARACTER.exec(rest)?.[0] ?? rest.slice(0, 2);
     this.position += source.length;
-    return { type: "char", accepts: classMatcher(source) };
+    return { type: "char", accepts: classMatcher(source, this.flags) };
   }
 }
 
@@ -306,7 +345,7 @@ type Instruction =
   /** Fail when the round that started at `register` consumed nothing. */
   | { op: "progress"; register: number }
   | { op: "look"; negate: boolean; body: number; next: number }
-  | { op: "backreference"; groups: number[]; back: boolean }
+  | { op: "backreference"; groups: number[]; ignoreCase: boolean; back: boolean }
   | { op: "match" };
 
 interface Program {
@@ -390,7 +429,7 @@ function compileProgram({ root, groupCount }: { root: PatternNode; groupCount: n
         return;
       }
       case "backreference": {
-        add({ op: "backreference", groups: node.groups(), back });
+        add({ op: "backreference", groups: node.groups(), ignoreCase: node.ignoreCase, back });
         return;
       }
       case "group": {
@@ -462,6 +501,12 @@ function assertionHolds(kind: AssertionKind, text: string, position: number): bo
     case "end": {
       return position === text.length;
     }
+    case "lineStart": {
+      return position === 0 || isLineTerminator(text.charCodeAt(position - 1));
+    }
+    case "lineEnd": {
+      return position === text.length || isLineTerminator(text.charCodeAt(position));
+    }
     default: {
       const boundary = isWordAt(text, position - 1) !== isWordAt(text, position);
       return boundary === (kind === "boundary");
@@ -525,7 +570,10 @@ class Matcher {
   }
 
   /** The position after a backreference, or -1 when the text differs. */
-  private afterBackreference(groups: number[], position: number, back: boolean): number {
+  private afterBackreference(
+    { groups, ignoreCase, back }: Extract<Instruction, { op: "backreference" }>,
+    position: number,
+  ): number {
     for (const group of groups) {
       const from = this.registers[group * 2]!;
       const to = this.registers[group * 2 + 1]!;
@@ -535,7 +583,10 @@ class Matcher {
       const start = back ? position - length : position;
       if (start < 0 || start + length > this.text.length) return -1;
       for (let offset = 0; offset < length; offset++) {
-        if (this.text.charCodeAt(from + offset) !== this.text.charCodeAt(start + offset)) return -1;
+        const wanted = this.text.charCodeAt(from + offset);
+        const found = this.text.charCodeAt(start + offset);
+        if (wanted === found) continue;
+        if (!ignoreCase || foldCase(wanted) !== foldCase(found)) return -1;
       }
       return back ? start : start + length;
     }
@@ -615,7 +666,7 @@ class Matcher {
           break;
         }
         case "backreference": {
-          const next = this.afterBackreference(instruction.groups, position, instruction.back);
+          const next = this.afterBackreference(instruction, position);
           ok = next >= 0;
           position = next;
           at += 1;
