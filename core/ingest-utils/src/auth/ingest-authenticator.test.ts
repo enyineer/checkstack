@@ -2,6 +2,7 @@ import { describe, it, expect } from "bun:test";
 import type { CachedScope } from "@checkstack/cache-utils";
 import { createSourceTokenKit } from "../token/source-token-kit";
 import {
+  MAX_CONCURRENT_LOOKUPS,
   createIngestAuthenticator,
   ingestTokenCacheKey,
   ingestTokenMissKey,
@@ -221,5 +222,35 @@ describe("NegativeTokenCache", () => {
     expect(cache.has("a", 20_000)).toBe(true);
     expect(cache.has("a", 31_001)).toBe(false);
     expect(cache.size).toBe(0); // expired entry pruned on read
+  });
+});
+
+describe("createIngestAuthenticator lookups", () => {
+  it("runs a few at a time and answers every request", async () => {
+    let running = 0;
+    let most = 0;
+    let calls = 0;
+    const auth = createIngestAuthenticator({
+      lookup: async () => {
+        calls += 1;
+        const failing = calls % 7 === 0;
+        running += 1;
+        most = Math.max(most, running);
+        await Bun.sleep(1);
+        running -= 1;
+        if (failing) throw new Error("database is away");
+        return null;
+      },
+      cache: memoryCache(),
+      hashToken: (token) => token,
+    });
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 100 }, (_, i) => auth.verify(`random-${i}`)),
+    );
+
+    expect(most).toBe(MAX_CONCURRENT_LOOKUPS);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(86);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(14);
   });
 });

@@ -328,14 +328,16 @@ describe("webhook handler", () => {
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
 
-    // A legitimate sender from another address is unaffected.
-    expect(
-      (
-        await handler(
-          post({ authorization: `Bearer ${secret}`, "x-forwarded-for": "198.51.100.1" }),
-        )
-      ).status,
-    ).toBe(202);
+    // The right secret is accepted from any address, that one included.
+    for (const address of ["198.51.100.1", "203.0.113.9"]) {
+      expect(
+        (
+          await handler(
+            post({ authorization: `Bearer ${secret}`, "x-forwarded-for": address }),
+          )
+        ).status,
+      ).toBe(202);
+    }
   });
 
   it("a rotated secret invalidates the old one", async () => {

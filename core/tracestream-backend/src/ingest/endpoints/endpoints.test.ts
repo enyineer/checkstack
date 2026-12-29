@@ -93,6 +93,30 @@ describe("OTLP traces endpoint", () => {
     expect(body.error).toContain("revoked");
   });
 
+  it("lets a valid token through when its address is over the failure budget", async () => {
+    const limiter = new PreAuthRateLimiter(1);
+    const send = (token: string) =>
+      authenticateRequest({
+        request: new Request("http://x/api/tracestream/v1/traces", {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${token}`,
+            "x-forwarded-for": "203.0.113.9",
+          },
+        }),
+        auth: {
+          verify: async (token) =>
+            token === "cktr_good"
+              ? { ok: true, resourceId: "s1", tokenId: "t1" }
+              : { ok: false, reason: "unknown" },
+        },
+        preAuthLimiter: limiter,
+      });
+    expect(((await send("cktr_bad")) as Response).status).toBe(401);
+    expect(((await send("cktr_bad")) as Response).status).toBe(429);
+    expect(await send("cktr_good")).toEqual({ streamId: "s1", tokenId: "t1" });
+  });
+
   it("accepts a valid JSON export and reports rejected spans via partialSuccess", async () => {
     const { pipeline, calls } = pipe({ ...OK_RESULT, accepted: 1 });
     // The verified source instance is stamped last-seen (fire-and-forget).

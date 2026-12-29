@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { RateLimiter, PreAuthRateLimiter } from "./rate-limit";
+import { RateLimiter, PreAuthRateLimiter, refuseUnauthenticated } from "./rate-limit";
 
 describe("RateLimiter", () => {
   it("admits up to the per-minute limit then rejects with Retry-After", () => {
@@ -101,5 +101,32 @@ describe("PreAuthRateLimiter", () => {
       limiter.recordFailure({ ip: `10.0.0.${i}`, now });
     }
     expect(limiter.trackedIps).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("refuseUnauthenticated", () => {
+  const now = new Date("2026-07-12T10:00:10Z");
+
+  it("answers 401 until the address is over its budget, then 429", () => {
+    const limiter = new PreAuthRateLimiter(2);
+    const refuse = (ip: string) =>
+      refuseUnauthenticated({ limiter, ip, now, reason: "bad token" });
+    expect(refuse("203.0.113.7").status).toBe(401);
+    expect(refuse("203.0.113.7").status).toBe(401);
+    const over = refuse("203.0.113.7");
+    expect(over.status).toBe(429);
+    expect(over.headers.get("retry-after")).toBe("50");
+    expect(refuse("198.51.100.1").status).toBe(401);
+  });
+
+  it("gives requests without a known address no shared budget", () => {
+    const limiter = new PreAuthRateLimiter(1);
+    for (let i = 0; i < 3; i += 1) {
+      expect(
+        refuseUnauthenticated({ limiter, ip: undefined, now, reason: "bad token" })
+          .status,
+      ).toBe(401);
+    }
+    expect(limiter.trackedIps).toBe(0);
   });
 });

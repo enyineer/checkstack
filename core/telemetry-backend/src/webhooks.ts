@@ -22,6 +22,10 @@ import {
 import type { SourceBinding } from "@checkstack/telemetry-common";
 import { createBoundSink } from "./bound-sink";
 import type { TelemetrySinkRegistry, TelemetrySourceRegistry } from "./extension-points";
+import {
+  clientIpForLimits,
+  trustedProxyHopsFromEnv,
+} from "@checkstack/auth-backend-api";
 import type { WebhookSignatureDescriptor } from "@checkstack/telemetry-backend-api";
 
 /** Path prefix (within the telemetry plugin namespace) the handler mounts at. */
@@ -93,8 +97,8 @@ export interface WebhookHandlerDeps {
   rateLimiter: RateLimiter;
   /**
    * Pod-local limiter for FAILED verifications, keyed per (source, client IP).
-   * Bounds an unauthenticated flood without touching the legitimate sender's
-   * budget. Defaults to a fresh {@link PreAuthRateLimiter} per handler.
+   * Tells an unauthenticated flood to back off without touching the legitimate
+   * sender. Defaults to a fresh {@link PreAuthRateLimiter} per handler.
    */
   failureLimiter?: PreAuthRateLimiter;
   /** Per-instance delivery budget per minute. */
@@ -146,17 +150,19 @@ export function createWebhookHandler(
     if (!type) return status(404);
     if (!type.webhook) return status(405);
 
-    // Failed-verification limiter (pod-local), keyed per (source, client IP).
-    // Checked BEFORE verification so a guessing flood is shed cheaply, but it
-    // only ever counts FAILURES - a sender presenting the right secret never
-    // trips it, and a flood from one client never blocks another.
-    const failureKey = `${sourceId}|${clientIpOf(request)}`;
-    const failureVerdict = failureLimiter.check({ ip: failureKey, now: now() });
-    if (failureVerdict.blocked) {
-      return tooManyRequests(failureVerdict.retryAfterSeconds);
-    }
+    // Verification comes first, for every delivery. The limiter (pod-local, per
+    // source and address) only decides how a FAILED one is answered, so a sender
+    // with the right secret is never refused for an address it shares.
     const unauthorized = (code: number): Response => {
-      failureLimiter.recordFailure({ ip: failureKey, now: now() });
+      const ip = clientIpForLimits({
+        headers: request.headers,
+        trustedProxyHops: trustedProxyHopsFromEnv(),
+      });
+      if (ip === undefined) return status(code);
+      const failure = { ip: `${sourceId}|${ip}`, now: now() };
+      const { blocked, retryAfterSeconds } = failureLimiter.check(failure);
+      if (blocked) return tooManyRequests(retryAfterSeconds);
+      failureLimiter.recordFailure(failure);
       return status(code);
     };
 
@@ -239,8 +245,7 @@ export function createWebhookHandler(
 
     // Per-instance soft delivery budget (pod-local). Applied AFTER verification
     // so only authenticated deliveries spend it: an attacker without the secret
-    // cannot exhaust a real source's budget (the failure limiter above bounds
-    // their flood instead).
+    // cannot exhaust a real source's budget.
     const admission = rateLimiter.admit({
       key: sourceId,
       count: 1,
@@ -326,21 +331,6 @@ async function readBodyWithCap({
     chunks.push(value);
   }
   return Buffer.concat(chunks);
-}
-
-/**
- * Best-effort client IP for the failed-verification limiter key. Mirrors the
- * platform precedent used by the push ingest endpoints (first `X-Forwarded-For`
- * hop, then `X-Real-IP`, else a constant bucket). A spoofed header only lets an
- * attacker spread its OWN failures across more buckets; the limiter's key map is
- * size-bounded, so that cannot exhaust memory.
- */
-function clientIpOf(request: Request): string {
-  return (
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
 }
 
 /** Parse the trailing `<sourceId>` segment from a webhook request URL. */

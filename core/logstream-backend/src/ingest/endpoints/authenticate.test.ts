@@ -5,13 +5,10 @@ import { authenticateRequest } from "./authenticate";
 
 const GOOD = "ckls_s_secret";
 
-function auth(): { auth: IngestAuthenticator; verifyCalls: () => number } {
-  let verifyCalls = 0;
+function auth(): { auth: IngestAuthenticator } {
   return {
-    verifyCalls: () => verifyCalls,
     auth: {
       verify: async (token) => {
-        verifyCalls += 1;
         return token === GOOD
           ? { ok: true, streamId: "s1", tokenId: "t1" }
           : { ok: false, reason: "unknown" };
@@ -50,22 +47,39 @@ describe("authenticateRequest pre-auth limiter", () => {
     expect((first as Response).status).toBe(401);
   });
 
-  it("429s further requests once the IP exhausts its budget, without hitting verify", async () => {
-    const { auth: a, verifyCalls } = auth();
+  it("429s further bad tokens once the IP exhausts its budget, and lets a valid one through", async () => {
+    const { auth: a } = auth();
     const limiter = new PreAuthRateLimiter(2); // 2 failures/min/IP
     const bad = () => req({ authorization: "Bearer ckls_bad_x", "x-forwarded-for": "9.9.9.9" });
 
     // Two failures consume the budget.
     await authenticateRequest({ request: bad(), auth: a, preAuthLimiter: limiter });
     await authenticateRequest({ request: bad(), auth: a, preAuthLimiter: limiter });
-    const callsAfterTwo = verifyCalls();
-
-    // Third request is short-circuited to 429 BEFORE auth.verify runs.
     const blocked = await authenticateRequest({ request: bad(), auth: a, preAuthLimiter: limiter });
     expect(blocked).toBeInstanceOf(Response);
     expect((blocked as Response).status).toBe(429);
     expect((blocked as Response).headers.get("retry-after")).toBeTruthy();
-    expect(verifyCalls()).toBe(callsAfterTwo); // no extra DB/verify call
+
+    // Everybody behind the same address with a valid token keeps sending.
+    const valid = await authenticateRequest({
+      request: req({ authorization: `Bearer ${GOOD}`, "x-forwarded-for": "9.9.9.9" }),
+      auth: a,
+      preAuthLimiter: limiter,
+    });
+    expect(valid).toEqual({ streamId: "s1", tokenId: "t1" });
+  });
+
+  it("does not count senders without a known address together", async () => {
+    const { auth: a } = auth();
+    const limiter = new PreAuthRateLimiter(1);
+    for (let i = 0; i < 3; i += 1) {
+      const refused = await authenticateRequest({
+        request: req({ authorization: "Bearer ckls_bad_x" }),
+        auth: a,
+        preAuthLimiter: limiter,
+      });
+      expect((refused as Response).status).toBe(401);
+    }
   });
 
   it("does not penalize a valid token from a busy IP that had prior failures", async () => {

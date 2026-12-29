@@ -45,7 +45,7 @@ Both bucket reads select at most 20,000 series. `seriesLimit` is set when a sele
 ## Bounds
 
 - **Cardinality**: new series past the stream's `seriesCap` are dropped at flush (best-effort per pod-flush; bounded, self-correcting cross-pod overshoot), counted on the activity row, and surfaced as a deduplicated `series_cap` important event.
-- **Requests**: per-request datapoint caps, body-size and gzip-inflation caps, per-stream soft rate limits, and the pre-auth per-IP limiter mirror logstream exactly.
+- **Requests**: per-request datapoint caps, body-size and gzip-inflation caps, per-stream soft rate limits, and the per-IP limit on requests with a wrong token mirror logstream exactly.
 - **Storage**: minute buckets roll into hourly atomically and age out per the stream's retention config; series and name registry rows are removed once their data is gone - unless a health check references the metric name, which protects the registry entries.
 - A responsiveness load guard (`load-guard.it.test.ts`) locks in event-loop and same-pool probe latency bounds at 20k+ datapoints per second offered, with exact accepted-versus-persisted accounting.
 
