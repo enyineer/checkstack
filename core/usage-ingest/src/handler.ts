@@ -9,8 +9,9 @@ import {
 } from "./insights";
 import {
   loadDailySeries,
-  loadReportsInWindow,
+  isKnownInstallation,
   pruneOld,
+  readReportsInWindow,
   refundRateSlot,
   saveDailyStats,
   takeRateSlot,
@@ -18,6 +19,7 @@ import {
 } from "./store";
 import {
   MAX_BODY_BYTES,
+  MAX_NEW_INSTALLATIONS_PER_DAY,
   MAX_REPORTS_PER_DAY,
   parseReportBody,
   utcDay,
@@ -38,6 +40,9 @@ export const TREND_DAYS = 365;
 
 /** How long the public stats are served from the edge cache. */
 export const STATS_CACHE_SECONDS = 3600;
+
+/** Counts new installations in `rate_limits`; installation ids are UUIDs. */
+const NEW_INSTALLATIONS_SLOT = "new-installations";
 
 /** The part of the Workers Cache API used for the public stats. */
 export interface CacheLike {
@@ -116,7 +121,7 @@ export async function computeStats({
   until: Date;
 }): Promise<Stats> {
   const since = new Date(until.getTime() - ACTIVE_WINDOW_DAYS * DAY_MS);
-  const rows = await loadReportsInWindow({
+  const rows = readReportsInWindow({
     db: env.DB,
     since: since.toISOString(),
     until: until.toISOString(),
@@ -183,19 +188,43 @@ async function handleReport({
   const parsed = parseReportBody({ text, now });
   if (!parsed.ok) return fail({ status: 400, error: parsed.error });
 
-  const allowed = await takeRateSlot({
-    db: env.DB,
-    installationId: parsed.report.installationId,
-    day: utcDay({ date: now }),
-    limit: MAX_REPORTS_PER_DAY,
-  });
-  if (!allowed) {
+  const { installationId } = parsed.report;
+  const day = utcDay({ date: now });
+  const taken: string[] = [];
+  const takeSlot = async ({ id, limit }: { id: string; limit: number }) => {
+    const ok = await takeRateSlot({ db: env.DB, installationId: id, day, limit });
+    if (ok) taken.push(id);
+    return ok;
+  };
+  const refundSlots = async () => {
+    try {
+      for (const id of taken) {
+        await refundRateSlot({ db: env.DB, installationId: id, day });
+      }
+    } catch {
+      // The slot stays used; the failure response is what matters.
+    }
+  };
+  if (!(await takeSlot({ id: installationId, limit: MAX_REPORTS_PER_DAY }))) {
     return fail({
       status: 429,
       error: `At most ${MAX_REPORTS_PER_DAY} reports per installation per day.`,
     });
   }
   try {
+    if (
+      !(await isKnownInstallation({ db: env.DB, installationId })) &&
+      !(await takeSlot({
+        id: NEW_INSTALLATIONS_SLOT,
+        limit: MAX_NEW_INSTALLATIONS_PER_DAY,
+      }))
+    ) {
+      await refundSlots();
+      return fail({
+        status: 429,
+        error: "Too many new installations today; try again tomorrow.",
+      });
+    }
     await upsertReport({
       db: env.DB,
       report: parsed.report,
@@ -203,15 +232,7 @@ async function handleReport({
       receivedAt: now.toISOString(),
     });
   } catch {
-    try {
-      await refundRateSlot({
-        db: env.DB,
-        installationId: parsed.report.installationId,
-        day: utcDay({ date: now }),
-      });
-    } catch {
-      // The slot stays used; the failure response is what matters.
-    }
+    await refundSlots();
     return fail({ status: 500, error: "Could not store the report; try again." });
   }
   return json({ body: { ok: true }, status: 202 });
@@ -246,12 +267,12 @@ async function handleMetrics({
       },
     });
   }
-  const rows = await loadReportsInWindow({
+  const rows = readReportsInWindow({
     db: env.DB,
     since: new Date(now.getTime() - INSIGHTS_ACTIVE_DAYS * DAY_MS).toISOString(),
     until: now.toISOString(),
   });
-  return new Response(renderPrometheus({ families: aggregateInsights({ rows, until: now }) }), {
+  return new Response(renderPrometheus({ families: await aggregateInsights({ rows, until: now }) }), {
     headers: {
       "content-type": "text/plain; version=0.0.4; charset=utf-8",
       "cache-control": "no-store",
@@ -327,9 +348,10 @@ export async function handleRequest({
 }
 
 /**
- * The daily cron: snapshot yesterday's aggregates, then apply retention. It
- * runs at `SNAPSHOT_TIME_UTC`, after instances have sent the report for the
- * day that just ended, so "yesterday" is complete.
+ * The daily cron: apply retention and snapshot yesterday's aggregates. Neither
+ * waits for the success of the other, so a failing snapshot never keeps reports
+ * past their retention. It runs at `SNAPSHOT_TIME_UTC`, after instances have
+ * sent the report for the day that just ended, so "yesterday" is complete.
  */
 export async function handleScheduled({
   env,
@@ -340,7 +362,15 @@ export async function handleScheduled({
 }): Promise<void> {
   const todayStart = new Date(`${utcDay({ date: now })}T00:00:00.000Z`);
   const yesterday = utcDay({ date: new Date(todayStart.getTime() - DAY_MS) });
-  const stats = await computeStats({ env, until: todayStart });
-  await saveDailyStats({ db: env.DB, day: yesterday, stats });
-  await pruneOld({ db: env.DB, now });
+  const [retention, snapshot] = await Promise.allSettled([
+    pruneOld({ db: env.DB, now }),
+    computeStats({ env, until: todayStart }).then((stats) =>
+      saveDailyStats({ db: env.DB, day: yesterday, stats }),
+    ),
+  ]);
+  const errors = [retention, snapshot].flatMap((result) =>
+    result.status === "rejected" ? [result.reason] : [],
+  );
+  // The run shows as failed; one failure must not hide the other.
+  if (errors.length > 0) throw new AggregateError(errors, "The daily run failed.");
 }

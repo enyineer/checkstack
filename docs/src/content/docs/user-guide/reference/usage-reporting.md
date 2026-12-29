@@ -162,7 +162,7 @@ DO_NOT_TRACK=1
 The receiver is a Cloudflare Worker with a D1 database at `usage.checkstack.dev`.
 
 - **Stored:** one row per installation id and day containing the validated report as JSON, plus the receive time, schema version, level, version and deployment. There is no column for an IP address, a user agent or any header.
-- **Validation:** a report must match the same schema as above, be at most 256 KB, and cover a day within the last 90 days. The Worker accepts every released schema version, so an older Checkstack keeps reporting after the format grows; an unknown or future `schemaVersion` is rejected with 400. More than 2 reports per installation per UTC day get 429.
+- **Validation:** a report must match the same schema as above, be at most 256 KB, and cover a day within the last 90 days. The Worker accepts every released schema version, so an older Checkstack keeps reporting after the format grows; an unknown or future `schemaVersion` is rejected with 400. More than 2 reports per installation per UTC day get 429, and so does a new installation once 1000 others started reporting on the same UTC day; it can report again the next day.
 - **Retention:** raw reports are deleted after 90 days. A daily job (06:00 UTC, after instances have sent the previous day's report) turns yesterday's reports into aggregate statistics, which are kept.
 - **Public statistics:** `https://usage.checkstack.dev/` (a script-free page) and `https://usage.checkstack.dev/v1/stats` (JSON) publish aggregates only: active installations in the last 30 days, and breakdowns by version, deployment kind, level, plugin, size range, feature and page. Any breakdown value seen by fewer than 5 installations is folded into `other`, so a rare configuration cannot be picked out.
 

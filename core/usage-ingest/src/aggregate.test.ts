@@ -3,8 +3,8 @@ import {
   aggregateReports,
   foldSmallBuckets,
   statsToDailyRows,
-  type StoredReport,
 } from "./aggregate";
+import type { StoredReport } from "./stored-reports";
 import { installationUuid, makeReport } from "./fixtures";
 
 function stored({ n, ...rest }: { n: number } & Parameters<typeof makeReport>[0]): StoredReport {
@@ -30,12 +30,12 @@ describe("foldSmallBuckets", () => {
 });
 
 describe("aggregateReports", () => {
-  it("folds every breakdown below 5 installations into other", () => {
+  it("folds every breakdown below 5 installations into other", async () => {
     const rows = [
       ...[1, 2, 3, 4, 5].map((n) => stored({ n })),
       ...[6, 7].map((n) => stored({ n, version: "0.9.0", deployment: "kubernetes" })),
     ];
-    const stats = aggregateReports({ rows, generatedAt: "x" });
+    const stats = await aggregateReports({ rows, generatedAt: "x" });
     expect(stats.activeInstallations).toBe(7);
     expect(stats.versions).toEqual([
       { key: "1.0.0", installations: 5 },
@@ -49,35 +49,35 @@ describe("aggregateReports", () => {
     });
   });
 
-  it("keeps only the latest report per installation for breakdowns", () => {
+  it("keeps only the latest report per installation for breakdowns", async () => {
     const rows = [
       stored({ n: 1, periodStart: "2026-12-01T00:00:00.000Z", version: "0.9.0" }),
       stored({ n: 1, periodStart: "2026-12-08T00:00:00.000Z", version: "1.0.0" }),
     ];
-    const stats = aggregateReports({ rows, generatedAt: "x" });
+    const stats = await aggregateReports({ rows, generatedAt: "x" });
     expect(stats.activeInstallations).toBe(1);
     expect(stats.versions).toEqual([{ key: "other", installations: 1 }]);
     // Totals sum every report in the window.
     expect(stats.features[0]?.total).toBe(20);
   });
 
-  it("folds rare features and routes", () => {
+  it("folds rare features and routes", async () => {
     const rows = [
       ...[1, 2, 3, 4, 5].map((n) => stored({ n })),
       stored({ n: 6, features: { "rare.thing": 99 }, routeViews: { "rare.page": 4 } }),
     ];
-    const stats = aggregateReports({ rows, generatedAt: "x" });
+    const stats = await aggregateReports({ rows, generatedAt: "x" });
     expect(stats.features.map((f) => f.key)).not.toContain("rare.thing");
     expect(stats.features.at(-1)?.key).toBe("other");
     expect(stats.routes.map((r) => r.key)).not.toContain("rare.page");
   });
 
-  it("skips unparseable payloads and flattens to daily rows", () => {
+  it("skips unparseable payloads and flattens to daily rows", async () => {
     const rows = [
       { installationId: "a", periodStart: "2026-12-08T00:00:00.000Z", payload: "{" },
       ...[1, 2, 3, 4, 5].map((n) => stored({ n })),
     ];
-    const stats = aggregateReports({ rows, generatedAt: "x" });
+    const stats = await aggregateReports({ rows, generatedAt: "x" });
     expect(stats.activeInstallations).toBe(5);
     const daily = statsToDailyRows({ day: "2026-12-08", stats });
     expect(daily).toContainEqual({

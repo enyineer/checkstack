@@ -9,7 +9,7 @@ import {
   timingSafeEqual,
   type MetricFamily,
 } from "./insights";
-import type { StoredReport } from "./aggregate";
+import type { StoredReport } from "./stored-reports";
 
 function row({ report }: { report: UsageReport }): StoredReport {
   return {
@@ -26,12 +26,12 @@ function family({ families, name }: { families: MetricFamily[]; name: string }) 
 }
 
 describe("aggregateInsights", () => {
-  it("counts every installation without folding small buckets", () => {
+  it("counts every installation without folding small buckets", async () => {
     const rows = [
       row({ report: makeReport({ installationId: installationUuid({ n: 1 }), version: "1.0.0" }) }),
       row({ report: makeReport({ installationId: installationUuid({ n: 2 }), version: "1.1.0", deployment: "kubernetes" }) }),
     ];
-    const families = aggregateInsights({ rows, until: NOW });
+    const families = await aggregateInsights({ rows, until: NOW });
     expect(family({ families, name: "checkstack_usage_installations_by_version" })).toEqual([
       { labels: { version: "1.0.0" }, value: 1 },
       { labels: { version: "1.1.0" }, value: 1 },
@@ -42,32 +42,32 @@ describe("aggregateInsights", () => {
     });
   });
 
-  it("uses each installation's latest report for breakdowns", () => {
+  it("uses each installation's latest report for breakdowns", async () => {
     const id = installationUuid({ n: 1 });
     const rows = [
       row({ report: makeReport({ installationId: id, periodStart: "2026-12-01T00:00:00.000Z", version: "0.9.0" }) }),
       row({ report: makeReport({ installationId: id, periodStart: "2026-12-08T00:00:00.000Z", version: "1.0.0" }) }),
     ];
-    const families = aggregateInsights({ rows, until: NOW });
+    const families = await aggregateInsights({ rows, until: NOW });
     expect(family({ families, name: "checkstack_usage_installations_by_version" })).toEqual([
       { labels: { version: "1.0.0" }, value: 1 },
     ]);
   });
 
-  it("reports active installations per window", () => {
+  it("reports active installations per window", async () => {
     const rows = [
       row({ report: makeReport({ installationId: installationUuid({ n: 1 }), periodStart: "2026-12-08T13:00:00.000Z" }) }),
       row({ report: makeReport({ installationId: installationUuid({ n: 2 }), periodStart: "2026-12-04T00:00:00.000Z" }) }),
       row({ report: makeReport({ installationId: installationUuid({ n: 3 }), periodStart: "2026-11-20T00:00:00.000Z" }) }),
     ];
-    const families = aggregateInsights({ rows, until: NOW });
+    const families = await aggregateInsights({ rows, until: NOW });
     const active = family({ families, name: "checkstack_usage_active_installations" });
     expect(active).toContainEqual({ labels: { window: "1d" }, value: 1 });
     expect(active).toContainEqual({ labels: { window: "7d" }, value: 2 });
     expect(active).toContainEqual({ labels: { window: "30d" }, value: 3 });
   });
 
-  it("sums usage counters over the last 7 days only", () => {
+  it("sums usage counters over the last 7 days only", async () => {
     const rows = [
       row({ report: makeReport({ installationId: installationUuid({ n: 1 }), features: { "incident.incidents_opened": 4 } }) }),
       row({ report: makeReport({ installationId: installationUuid({ n: 2 }), features: { "incident.incidents_opened": 1 } }) }),
@@ -79,7 +79,7 @@ describe("aggregateInsights", () => {
         }),
       }),
     ];
-    const families = aggregateInsights({ rows, until: NOW });
+    const families = await aggregateInsights({ rows, until: NOW });
     expect(family({ families, name: "checkstack_usage_feature_count" })).toEqual([
       { labels: { feature: "incident.incidents_opened" }, value: 5 },
     ]);
@@ -88,7 +88,7 @@ describe("aggregateInsights", () => {
     ]);
   });
 
-  it("aggregates error fingerprints by plugin, class and location", () => {
+  it("aggregates error fingerprints by plugin, class and location", async () => {
     const report: UsageReport = {
       ...makeReport({ level: "errors" }),
       errors: {
@@ -97,7 +97,7 @@ describe("aggregateInsights", () => {
         ],
       },
     };
-    const families = aggregateInsights({ rows: [row({ report })], until: NOW });
+    const families = await aggregateInsights({ rows: [row({ report })], until: NOW });
     expect(family({ families, name: "checkstack_usage_error_count" })).toEqual([
       {
         labels: { kind: "backend", plugin: "catalog", error_class: "TypeError", location: "0123456789abcdef" },
@@ -106,16 +106,16 @@ describe("aggregateInsights", () => {
     ]);
   });
 
-  it("never emits an installation id", () => {
+  it("never emits an installation id", async () => {
     const id = installationUuid({ n: 42 });
     const text = renderPrometheus({
-      families: aggregateInsights({ rows: [row({ report: makeReport({ installationId: id }) })], until: NOW }),
+      families: await aggregateInsights({ rows: [row({ report: makeReport({ installationId: id }) })], until: NOW }),
     });
     expect(text).not.toContain(id);
   });
 
-  it("skips rows that do not parse", () => {
-    const families = aggregateInsights({
+  it("skips rows that do not parse", async () => {
+    const families = await aggregateInsights({
       rows: [{ installationId: installationUuid({ n: 1 }), periodStart: "2026-12-08T00:00:00.000Z", payload: "{" }],
       until: NOW,
     });

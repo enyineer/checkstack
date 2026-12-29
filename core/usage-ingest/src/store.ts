@@ -1,13 +1,16 @@
 import type { D1Like } from "./d1";
 import {
   statsToDailyRows,
-  type StoredReport,
   type Stats,
 } from "./aggregate";
+import type { StoredReport } from "./stored-reports";
 import type { VersionedReport } from "./validate";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const REPORT_RETENTION_DAYS = 90;
+
+/** The most reports, and the most payload characters, held in memory at once. */
+const REPORT_PAGE = { rows: 500, characters: 8 * 1024 * 1024 };
 
 /**
  * Count one accepted report for the installation today, atomically. Returns
@@ -96,24 +99,71 @@ export async function upsertReport({
     .run();
 }
 
-/** Reports whose period starts in `[since, until)`. */
-export async function loadReportsInWindow({
+/** Whether a report of the installation is stored. */
+export async function isKnownInstallation({
+  db,
+  installationId,
+}: {
+  db: D1Like;
+  installationId: string;
+}): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT 1 AS known FROM reports WHERE installation_id = ? LIMIT 1`)
+    .bind(installationId)
+    .first<{ known: number }>();
+  return row !== null;
+}
+
+/**
+ * Reports whose period starts in `[since, until)`, sorted by installation and
+ * period. Read page by page: the whole window can be larger than the memory of
+ * a Worker.
+ */
+export async function* readReportsInWindow({
   db,
   since,
   until,
+  page = REPORT_PAGE,
 }: {
   db: D1Like;
   since: string;
   until: string;
-}): Promise<StoredReport[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT installation_id AS installationId, period_start AS periodStart, payload
-       FROM reports WHERE period_start >= ? AND period_start < ?`,
-    )
-    .bind(since, until)
-    .all<StoredReport>();
-  return results;
+  page?: { rows: number; characters: number };
+}): AsyncGenerator<StoredReport> {
+  let after = { installationId: "", periodStart: "" };
+  for (;;) {
+    // The `+` keeps SQLite on the primary key, which has the order already. A
+    // page has at least one report, however large that is.
+    const { results } = await db
+      .prepare(
+        `SELECT installationId, periodStart, payload FROM (
+           SELECT installationId, periodStart, payload,
+             SUM(length(payload)) OVER (ORDER BY installationId, periodStart ROWS UNBOUNDED PRECEDING) AS characters,
+             ROW_NUMBER() OVER (ORDER BY installationId, periodStart) AS position
+           FROM (
+             SELECT installation_id AS installationId, period_start AS periodStart, payload
+             FROM reports
+             WHERE (installation_id, period_start) > (?, ?)
+               AND +period_start >= ? AND +period_start < ?
+             ORDER BY installation_id, period_start LIMIT ?
+           )
+         ) WHERE characters <= ? OR position = 1
+         ORDER BY installationId, periodStart`,
+      )
+      .bind(
+        after.installationId,
+        after.periodStart,
+        since,
+        until,
+        page.rows,
+        page.characters,
+      )
+      .all<StoredReport>();
+    yield* results;
+    const last = results.at(-1);
+    if (!last) return;
+    after = last;
+  }
 }
 
 /** Replace the `daily_stats` rows of one day. */
