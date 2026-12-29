@@ -503,6 +503,11 @@ closed** to the most restrictive safe policy (egress denied, scratch
 filesystem with read-only packages, privilege drop) rather than running
 unsandboxed.
 
+A script the sandbox refuses never starts. The item then fails as a run that
+could not complete, with the sandbox's reason, whatever rules it has. What the
+sandbox could not enforce is written to the log of the server or satellite,
+once and again only when it changes.
+
 For the full layered model, the per-layer configuration reference, and
 the cross-platform enforcement matrix, see the
 [script sandbox developer reference](/checkstack/developer-guide/security/script-sandbox/).

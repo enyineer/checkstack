@@ -278,6 +278,22 @@ describe("runCollectorScriptTest — shell", () => {
     expect(out.error).toBe("spawn sh ENOENT");
   });
 
+  test("reports a script the sandbox refused as an error", async () => {
+    const out = await runCollectorScriptTest({
+      input: { kind: "shell", script: "true", timeoutMs: 1000 },
+      deps: {
+        shellRunner: fakeShell(async () => ({
+          exitCode: -1,
+          stdout: "",
+          stderr: "sandbox unavailable: network",
+          timedOut: false,
+          error: "sandbox unavailable: network",
+        })).runner,
+      },
+    });
+    expect(out.error).toBe("sandbox unavailable: network");
+  });
+
   test("reports a timeout as an error", async () => {
     const out = await runCollectorScriptTest({
       input: { kind: "shell", script: "sleep 9", timeoutMs: 10 },

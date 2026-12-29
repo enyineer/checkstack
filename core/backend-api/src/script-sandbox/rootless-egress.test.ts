@@ -8,6 +8,7 @@ import {
   SLIRP4NETNS_CHILD_IP,
   SLIRP4NETNS_GATEWAY,
   SLIRP4NETNS_TAP_DEVICE,
+  launcherRefusal,
 } from "./rootless-egress";
 
 /** The inner shell's "namespace ready" signal: its own PID on fd 9. */
@@ -111,6 +112,17 @@ describe("buildRootlessLauncherScript — slirp4netns orchestration", () => {
 
   it("fails closed (non-zero exit) when slirp4netns never readies", () => {
     expect(launcher).toContain("fail_closed 71");
+  });
+
+  it("a refusal is told apart from a script that ends with the same code", () => {
+    // The texts come from the launcher itself, so the two cannot drift apart.
+    const refusals = [...launcher.matchAll(/fail_closed (7\d) "([^"]+)"/g)];
+    expect(refusals).toHaveLength(2);
+    for (const [, code, text] of refusals) {
+      expect(launcherRefusal({ exitCode: Number(code), stderr: `slirp: no\nrootless-egress: ${text}\n` })).toBe(text);
+    }
+    expect(launcherRefusal({ exitCode: 70, stderr: "software error" })).toBeUndefined();
+    expect(launcherRefusal({ exitCode: 1, stderr: `rootless-egress: ${refusals[0]?.[2]}` })).toBeUndefined();
   });
 
   it("propagates the child's exit code", () => {

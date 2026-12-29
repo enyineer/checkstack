@@ -1,4 +1,5 @@
-import { defaultShellScriptRunner } from "@checkstack/backend-api/sandbox";
+import { defaultShellScriptRunner, type EffectiveSandbox } from "@checkstack/backend-api/sandbox";
+import type { SandboxReportSink } from "./sandbox-report";
 import { z } from "zod";
 import {
   HealthCheckStrategyBase,
@@ -257,6 +258,9 @@ interface ScriptExecutionResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
+  /** The script never started (the sandbox refused it). */
+  error?: string;
+  sandbox?: EffectiveSandbox;
 }
 
 export interface ScriptExecutor {
@@ -325,10 +329,15 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
   ];
 
   private executor: ScriptExecutor;
+  private onSandboxReport: SandboxReportSink;
 
-  constructor(executor: ScriptExecutor = defaultScriptExecutor) {
+  constructor(
+    executor: ScriptExecutor = defaultScriptExecutor,
+    onSandboxReport: SandboxReportSink = () => {},
+  ) {
     super();
     this.executor = executor;
+    this.onSandboxReport = onSandboxReport;
   }
 
   config: Versioned<ScriptConfig> = new Versioned({
@@ -427,12 +436,14 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
             env: request.env,
             timeout: request.timeout,
           });
+          this.onSandboxReport(result.sandbox);
 
           return {
             exitCode: result.exitCode,
             stdout: result.stdout,
             stderr: result.stderr,
             timedOut: result.timedOut,
+            ...(result.error === undefined ? {} : { error: result.error }),
           };
         } catch (error) {
           return {

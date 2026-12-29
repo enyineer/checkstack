@@ -281,3 +281,22 @@ printf 'ready\n' >&6
 wait "$ns_pid" || exit $?
 `;
 }
+
+/** How the launcher above ends when it refused to run the command. */
+const LAUNCHER_REFUSALS: ReadonlySet<number> = new Set([70, 71]);
+const LAUNCHER_REFUSAL_LINE = /^rootless-egress: (.+; the command was not run)$/m;
+
+/**
+ * Why the launcher did not run the command, or `undefined` when it did. The exit
+ * code alone does not tell: a script may end with 70 itself.
+ */
+export function launcherRefusal({
+  exitCode,
+  stderr,
+}: {
+  exitCode: number;
+  stderr: string;
+}): string | undefined {
+  if (!LAUNCHER_REFUSALS.has(exitCode)) return undefined;
+  return LAUNCHER_REFUSAL_LINE.exec(stderr)?.[1];
+}
