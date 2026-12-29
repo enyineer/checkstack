@@ -134,7 +134,7 @@ How the pieces fit:
 
 - **Publish.** The installer builds the archive in memory (packages are small by design; the size cap blocks above 300 MB in total), hashes it and calls `storage.put` with the SHA-256 it computed. The platform verifies the bytes while writing.
 - **Reuse, never overwrite.** The archive is not byte-deterministic (tar embeds mtimes). When the storage already holds an archive for an `integrity`, the installer stamps THAT archive's SHA-256 in the manifest and publishes nothing, so every host's integrity check agrees with the stored bytes.
-- **Fetch.** `fetchBlob({ integrity })` resolves integrity to SHA-256 through the index and reads the archive with `storage.getBytes`. A missing archive throws `BlobUnavailableError`; like a hash mismatch it triggers the reconcile self-heal, which re-installs once to republish what is missing.
+- **Fetch.** `fetchBlob({ integrity })` resolves integrity to SHA-256 through the index and reads the archive with `storage.getBytes`. A missing archive throws `BlobUnavailableError`; like a hash mismatch it triggers the reconcile self-heal, which resolves the installed packages again once (from the stored lockfile, never from an allowlist edited since) to republish what is missing.
 - **Satellites.** They still pull through the authenticated `downloadBlob` RPC (and the WS channel), which reads through the storage platform, so a satellite never needs storage credentials.
 
 ### Importing archives stored before the storage platform

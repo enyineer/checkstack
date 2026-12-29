@@ -49,12 +49,15 @@ describe("applyRegistryConfig", () => {
     };
   };
 
-  test("refuses to keep a token for another host", async () => {
+  test("refuses to keep a token for another address", async () => {
     await expect(
       apply({ registryUrl: "https://evil.example/" }).change,
     ).rejects.toThrow(/access token of the npm registry again/);
     await expect(
       apply({ registryUrl: "https://npm.acme.com:8443/npm/" }).change,
+    ).rejects.toThrow();
+    await expect(
+      apply({ registryUrl: "https://npm.acme.com/other/" }).change,
     ).rejects.toThrow();
     await expect(
       apply({
@@ -65,11 +68,11 @@ describe("applyRegistryConfig", () => {
     ).rejects.toThrow(/access token of @acme again/);
   });
 
-  test("accepts another path of the host, a new token and a cleared one", async () => {
+  test("accepts the same address written differently, a new token and a cleared one", async () => {
     expect(
-      await apply({ registryUrl: "https://npm.acme.com/other/" }).change,
+      await apply({ registryUrl: "https://NPM.acme.com:443/npm" }).change,
     ).toEqual({
-      registryUrl: "https://npm.acme.com/other/",
+      registryUrl: "https://NPM.acme.com:443/npm",
       scopedRegistries: undefined,
       ignoreScripts: undefined,
     });
@@ -84,14 +87,14 @@ describe("applyRegistryConfig", () => {
   test("keeps, replaces and removes the tokens of scoped registries", async () => {
     const { change, values } = apply({
       scopedRegistries: [
-        { scope: "@acme", registryUrl: "https://pkg.acme.com/v2/" },
+        { scope: "@acme", registryUrl: "https://pkg.acme.com" },
         { scope: "@new", registryUrl: "https://new.example/", authToken: "N" },
       ],
     });
     expect((await change).scopedRegistries).toEqual([
       {
         scope: "@acme",
-        registryUrl: "https://pkg.acme.com/v2/",
+        registryUrl: "https://pkg.acme.com",
         authSecretRef: "ref:@acme",
       },
       {

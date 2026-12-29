@@ -124,8 +124,12 @@ describe("convergeOnStartup", () => {
         reconcile: async () => {
           calls.push("reconcile");
         },
-        reinstall: async () => {
-          calls.push("reinstall");
+        repair: async () => {
+          calls.push("repair");
+          return { started: true };
+        },
+        retryInstall: async () => {
+          calls.push("retryInstall");
           current = "ready";
           return { started: true };
         },
@@ -142,18 +146,18 @@ describe("convergeOnStartup", () => {
   test("error: uses what is installed, retries the install once, then reconciles the fresh state", async () => {
     const t = mk("error");
     await convergeOnStartup(t.args);
-    expect(t.calls).toEqual(["reconcile", "reinstall", "reconcile"]);
+    expect(t.calls).toEqual(["reconcile", "retryInstall", "reconcile"]);
   });
 
   test("installing (crashed installer): retried; the install lock guards stampedes", async () => {
     const t = mk("installing");
     await convergeOnStartup(t.args);
-    expect(t.calls).toEqual(["reconcile", "reinstall", "reconcile"]);
+    expect(t.calls).toEqual(["reconcile", "retryInstall", "reconcile"]);
   });
 
   test("error + install not started (lock held elsewhere): keeps the installed packages", async () => {
     const t = mk("error");
-    t.args.reinstall = async () => ({ started: false, reason: "locked" });
+    t.args.retryInstall = async () => ({ started: false, reason: "locked" });
     await convergeOnStartup(t.args);
     expect(t.calls).toEqual(["reconcile"]);
   });
@@ -166,12 +170,12 @@ describe("convergeOnStartup", () => {
         reconcile: async () => {
           throw new Error("disk full");
         },
-        reinstall: async () => ({ started: false, reason: "registry down" }),
+        retryInstall: async () => ({ started: false, reason: "registry down" }),
       }),
     ).rejects.toThrow("disk full");
   });
 
-  test("an incomplete lockfile is resolved again", async () => {
+  test("an incomplete lockfile is resolved again from what is installed", async () => {
     const t = mk("ready");
     await convergeOnStartup({
       ...t.args,
@@ -181,7 +185,7 @@ describe("convergeOnStartup", () => {
         incompleteLockfile: true,
       }),
     });
-    expect(t.calls).toEqual(["reconcile", "reinstall", "reconcile"]);
+    expect(t.calls).toEqual(["reconcile", "repair", "reconcile"]);
   });
 
   test("idle: nothing to do", async () => {

@@ -3,7 +3,7 @@ import { CHANGES_SAVED } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   ScriptPackagesApi,
-  sameRegistryOrigin,
+  registryAddress,
   type RegistryConfig,
 } from "@checkstack/script-packages-common";
 import {
@@ -40,11 +40,11 @@ export const RegistrySettings: React.FC<{ config: RegistryConfig }> = ({
   });
   const { registryUrl, ignoreScripts, token } = editor.form;
 
-  // The server never sends a saved token to another host.
+  // The server never sends a saved token to another address.
   const needsToken =
     config.hasAuthToken &&
     token === "" &&
-    !sameRegistryOrigin(config.registryUrl, registryUrl.trim());
+    registryAddress(config.registryUrl) !== registryAddress(registryUrl.trim());
 
   const onSave = async () => {
     const saved = await editor.submit((form) =>

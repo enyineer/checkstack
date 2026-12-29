@@ -1,7 +1,16 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { ORPCError } from "@orpc/server";
 import {
-  sameRegistryOrigin,
+  configString,
+  secret,
+  SECRET_CLEAR_SENTINEL,
+} from "@checkstack/common";
+import {
+  findStoredSecretRedirects,
+  withStoredSecrets,
+} from "@checkstack/secrets-common";
+import {
+  registryAddress,
   type SetRegistryConfigInputSchema,
 } from "@checkstack/script-packages-common";
 import type { RegistryTokenStore } from "./registry-token";
@@ -15,8 +24,41 @@ interface StoredRegistry {
   scopedRegistries: StoredScopedRegistry[];
 }
 
+const RegistryAccessSchema = z.object({
+  registryUrl: configString({ "x-destination": true }),
+  authToken: secret().optional(),
+});
+
+/** Whether a stored token would be used at an address it was not entered for. */
+const isRedirected = ({
+  storedUrl,
+  url,
+  authToken,
+}: {
+  storedUrl: string;
+  url: string;
+  /** `undefined` keeps the stored token; "" clears it. */
+  authToken: string | undefined;
+}): boolean =>
+  findStoredSecretRedirects({
+    scopes: [
+      {
+        path: "registry",
+        schema: RegistryAccessSchema,
+        stored: withStoredSecrets({
+          values: { registryUrl: registryAddress(storedUrl) },
+          storedSecretFields: ["authToken"],
+        }),
+        incoming: {
+          registryUrl: registryAddress(url),
+          authToken: authToken === "" ? SECRET_CLEAR_SENTINEL : authToken,
+        },
+      },
+    ],
+  }).length > 0;
+
 /**
- * The registries whose stored token would be sent to another host than the one
+ * The registries whose stored token would be sent to another address than the one
  * it was entered for. The caller refuses the change until the token is entered
  * again or cleared.
  */
@@ -31,8 +73,11 @@ export function redirectedRegistryTokens({
   if (
     stored.authSecretRef &&
     input.registryUrl !== undefined &&
-    input.authToken === undefined &&
-    !sameRegistryOrigin(stored.registryUrl, input.registryUrl)
+    isRedirected({
+      storedUrl: stored.registryUrl,
+      url: input.registryUrl,
+      authToken: input.authToken,
+    })
   ) {
     redirected.push("the npm registry");
   }
@@ -42,8 +87,11 @@ export function redirectedRegistryTokens({
     );
     if (
       known?.authSecretRef &&
-      scoped.authToken === undefined &&
-      !sameRegistryOrigin(known.registryUrl, scoped.registryUrl)
+      isRedirected({
+        storedUrl: known.registryUrl,
+        url: scoped.registryUrl,
+        authToken: scoped.authToken,
+      })
     ) {
       redirected.push(scoped.scope);
     }

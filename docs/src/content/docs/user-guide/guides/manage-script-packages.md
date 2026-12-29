@@ -44,7 +44,7 @@ Switch a package off to leave it out of the next installation without deleting t
 
 ## Use your own npm registry
 
-If your packages come from an internal registry or proxy (e.g. Artifactory), open **More settings > npm registry** and enter its **Address** and, for private packages, an **Access token**. The token is encrypted and never shown again; the page only says whether one is saved. When you change the address to another host, enter the token again: a saved token is never sent to a new host.
+If your packages come from an internal registry or proxy (e.g. Artifactory), open **More settings > npm registry** and enter its **Address** and, for private packages, an **Access token**. The token is encrypted and never shown again; the page only says whether one is saved. When you change the address, enter the token again: a saved token is never sent to a new address.
 
 Registries for single scopes such as `@acme` can be set through the API (`setRegistryConfig`). A scoped registry on the same host uses the same token. On another host it needs its own `authToken`:
 

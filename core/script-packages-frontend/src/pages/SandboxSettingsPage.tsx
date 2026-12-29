@@ -45,8 +45,9 @@ const SettingsContent: React.FC = () => {
   const [seen, setSeen] = useState<SandboxPolicyFormValue | undefined>();
   useInitOnceForKey({
     value: stored,
-    // By content: the read also runs again when the window gets the focus, and
-    // that must not throw away what the person is typing.
+    // By content: the read also runs again in the background, for example when a
+    // package security check finishes or the network is back, and that must not
+    // throw away what the person is typing.
     key: useMemo(() => JSON.stringify(stored), [stored]),
     onInit: (next) => {
       setForm(form && seen ? followLoaded({ draft: form, before: seen, next }) : next);

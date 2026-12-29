@@ -1,3 +1,4 @@
+import { installedPackages, repairState } from "./installed-packages";
 import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
 import { storageRoutes } from "@checkstack/storage-common";
 import { legacyApi } from "./legacy-api";
@@ -288,7 +289,12 @@ export default createBackendPlugin({
         // Build the install orchestration. The resolver + active blob store
         // are resolved lazily at install time so config/registry changes
         // and store-plugin registration order don't matter.
-        const triggerInstall = async () => {
+        const install = async ({
+          repair,
+        }: {
+          /** Resolve what is installed again, instead of the allowlist. */
+          repair: boolean;
+        }) => {
           // Same registry + token resolution the live registry-client RPCs
           // use (shared helper) so the install and autocomplete paths can
           // never drift on how they talk to the registry.
@@ -305,15 +311,20 @@ export default createBackendPlugin({
             registry: reqConfig,
           });
           return runInstallNow({
-            installState,
+            installState: repair ? repairState(installState) : installState,
             installerLock,
             resolver,
             blobStore: archives.publisher,
             blobIndex,
-            loadInstallInputs: async () => ({
-              packages: await packages.list(),
-              ignoreScripts: reg.ignoreScripts,
-            }),
+            loadInstallInputs: async () => {
+              const allowed = await packages.list();
+              return {
+                packages: repair
+                  ? installedPackages({ ...(await installState.load()), allowed })
+                  : allowed,
+                ignoreScripts: reg.ignoreScripts,
+              };
+            },
             sizeCap: () => sizeCap.get(),
             recordHistory: async ({ lockfileHash, manifest }) => {
               await lockfileHistory.record({ lockfileHash, manifest });
@@ -326,6 +337,8 @@ export default createBackendPlugin({
             logger,
           });
         };
+        const triggerInstall = () => install({ repair: false });
+        const repairInstall = () => install({ repair: true });
 
         // GLOBAL sandbox policy: the single owning row lives in THIS plugin's
         // settings store (shared Postgres, NOT pod-local). script-packages is
@@ -435,7 +448,7 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Script Packages Backend initialized.");
-        return { registryToken, archives, storage, triggerInstall, triggerAudit };
+        return { registryToken, archives, storage, triggerInstall, repairInstall, triggerAudit };
       },
 
       afterPluginsReady: async ({
@@ -447,8 +460,13 @@ export default createBackendPlugin({
         advisoryLock,
         initResult,
       }) => {
-        const { registryToken, archives, triggerInstall, triggerAudit } =
-          initResult;
+        const {
+          registryToken,
+          archives,
+          triggerInstall,
+          repairInstall,
+          triggerAudit,
+        } = initResult;
         problemNotifications = notification;
         try {
           await notification.registerNotificationTarget(
@@ -565,7 +583,7 @@ export default createBackendPlugin({
           converge: () =>
             reconcileWithSelfHeal({
               reconcile: reconcileFromState,
-              reinstall: triggerInstall,
+              reinstall: repairInstall,
               logger,
             }),
           logger,
@@ -596,7 +614,8 @@ export default createBackendPlugin({
               };
             },
             reconcile: reconcileFromState,
-            reinstall: triggerInstall,
+            repair: repairInstall,
+            retryInstall: triggerInstall,
             logger,
           });
         } catch (error) {

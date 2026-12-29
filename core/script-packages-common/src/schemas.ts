@@ -103,6 +103,16 @@ export function sameRegistryOrigin(a: string, b: string): boolean {
 }
 
 /**
+ * What a saved registry token was entered for: host and path, because one host
+ * can serve the registries of several owners. A closing slash means nothing.
+ */
+export function registryAddress(url: string): string {
+  if (!URL.canParse(url)) return url;
+  const { origin, pathname, search } = new URL(url);
+  return `${origin}${pathname.replace(/\/$/, "")}${search}`;
+}
+
+/**
  * A value written to `.npmrc`. A line break would start a new setting, and `$`
  * is read as the start of an environment variable.
  */

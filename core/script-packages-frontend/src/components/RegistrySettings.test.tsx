@@ -38,8 +38,10 @@ const setup = async () => {
 };
 
 describe("RegistrySettings", () => {
-  it("asks for the token again when the address moves to another host", async () => {
+  it("asks for the token again when the address changes", async () => {
     const { address, token, saveIsOff } = await setup();
+    typeInto({ element: address, value: "https://npm.acme.test/other/" });
+    expect(saveIsOff()).toBe(true);
     typeInto({ element: address, value: "https://other.test/" });
     expect(token.getAttribute("placeholder")).toBe(
       "Enter it again for the new address",
@@ -49,9 +51,9 @@ describe("RegistrySettings", () => {
     expect(saveIsOff()).toBe(false);
   });
 
-  it("keeps the token for another path of the same host", async () => {
+  it("keeps the token for the same address written differently", async () => {
     const { address, saveIsOff } = await setup();
-    typeInto({ element: address, value: "https://npm.acme.test/other/" });
+    typeInto({ element: address, value: "https://npm.acme.test/npm" });
     expect(saveIsOff()).toBe(false);
   });
 });
