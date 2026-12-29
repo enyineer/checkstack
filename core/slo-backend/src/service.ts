@@ -130,9 +130,12 @@ export class SloService {
 
   async updateObjective({
     input,
+    healthCheckConfigurationId,
     inTransaction,
   }: {
     input: UpdateSloObjectiveInput;
+    /** Measure this check from now on. Not part of the API's update input. */
+    healthCheckConfigurationId?: string;
     inTransaction?: InWriteTransaction<{ objective: SloObjective }>;
   }): Promise<SloObjective | undefined> {
     // Batched: the existence check, the update, and the reload of the fresh
@@ -152,6 +155,8 @@ export class SloService {
         const updateData: Partial<typeof sloObjectives.$inferInsert> = {
           updatedAt: new Date(),
         };
+        if (healthCheckConfigurationId !== undefined)
+          updateData.healthCheckConfigurationId = healthCheckConfigurationId;
         if (input.target !== undefined) updateData.target = input.target;
         if (input.windowDays !== undefined)
           updateData.windowDays = input.windowDays;

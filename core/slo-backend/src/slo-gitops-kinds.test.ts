@@ -3,6 +3,7 @@ import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import { createSloObjectiveWrites, type SloWriteService } from "./objective-writes";
 import { createWriteSideEffectFakes } from "./objective-writes.test-fakes";
+import type { HealthCheckExists } from "./check-assignment";
 import type { SloObjective } from "@checkstack/slo-common";
 import { sloObjectiveFormSchema } from "@checkstack/slo-common";
 import { buildSloKind, fixedSloRefChanges, sloSpec } from "./slo-gitops-kinds";
@@ -79,6 +80,7 @@ const mkEntity = <TSpec>(name: string, spec: TSpec) => ({
 describe("buildSloKind", () => {
   let stub: ReturnType<typeof stubService>;
   let kind: ReturnType<typeof buildSloKind>;
+  let healthCheckExists: ReturnType<typeof mock<HealthCheckExists>>;
 
   beforeEach(() => {
     stub = stubService();
@@ -88,7 +90,8 @@ describe("buildSloKind", () => {
       ...createWriteSideEffectFakes(),
       listAssignedCheckIds: async ({ systemId }) => (systemId === "sys-1" ? ["hc-1"] : []),
     });
-    kind = buildSloKind({ getWrites: () => writes });
+    healthCheckExists = mock<HealthCheckExists>(async () => true);
+    kind = buildSloKind({ getWrites: () => writes, healthCheckExists });
   });
 
   it("registers under SLO kind", () => {
@@ -262,6 +265,52 @@ describe("buildSloKind", () => {
       }),
     ).rejects.toThrow(/healthcheckRef cannot change after the SLO is created/);
     expect(stub.updateObjective).not.toHaveBeenCalled();
+  });
+
+  describe("when the reference resolves to another check than the stored one", () => {
+    const reconcile = (refs: Record<string, string> = { "payments-api": "sys-1", http: "hc-1" }) =>
+      kind.reconcile({
+        entity: mkEntity("payments", {
+          systemRef: { kind: "System", name: "payments-api" },
+          healthcheckRef: { kind: "Healthcheck", name: "http" },
+          target: 99.9,
+          windowDays: 30,
+        }),
+        existingEntityId: "slo-1",
+        context: buildContext({ resolveEntityRef: refResolver(refs) }),
+      });
+    beforeEach(() => {
+      stub.created.healthCheckConfigurationId = "hc-old";
+    });
+
+    it("measures the new check when the old one was deleted", async () => {
+      healthCheckExists.mockResolvedValue(false);
+      expect(await reconcile()).toEqual({ entityId: "slo-1" });
+      expect(healthCheckExists).toHaveBeenCalledWith({ id: "hc-old" });
+      expect(stub.updateObjective).toHaveBeenCalledWith(
+        expect.objectContaining({ healthCheckConfigurationId: "hc-1" }),
+      );
+      expect(stub.createObjective).not.toHaveBeenCalled();
+    });
+
+    it("refuses while the old check exists", async () => {
+      await expect(reconcile()).rejects.toThrow(/healthcheckRef cannot change/);
+      expect(stub.updateObjective).not.toHaveBeenCalled();
+    });
+
+    it("changes nothing when it cannot tell whether the old check exists", async () => {
+      healthCheckExists.mockRejectedValue(new Error("health checks are unreachable"));
+      await expect(reconcile()).rejects.toThrow(/unreachable/);
+      expect(stub.updateObjective).not.toHaveBeenCalled();
+    });
+
+    it("refuses a new check that is not on the system", async () => {
+      healthCheckExists.mockResolvedValue(false);
+      await expect(reconcile({ "payments-api": "sys-1", http: "hc-2" })).rejects.toThrow(
+        /not assigned to this system/,
+      );
+      expect(stub.updateObjective).not.toHaveBeenCalled();
+    });
   });
 
   it("treats pending-* entityIds as fresh creates", async () => {

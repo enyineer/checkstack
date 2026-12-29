@@ -108,6 +108,7 @@ import { createSloObjectiveWrites, deleteObjectivesOfSystem } from "./objective-
 import {
   assignedChecksFromHealthCheckApi,
   checkNamesFromHealthCheckApi,
+  healthCheckExistsFromApi,
 } from "./check-assignment";
 import { createSloTriageSource } from "./triage-source";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
@@ -327,6 +328,7 @@ export default createBackendPlugin({
         registerSloGitOpsKinds({
           kindRegistry,
           getWrites: () => objectiveWrites,
+          healthCheckExists: healthCheckExistsFromApi({ rpcClient }),
         });
 
 

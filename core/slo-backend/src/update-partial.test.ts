@@ -66,6 +66,15 @@ describe("updateObjective keeps the fields it leaves out", () => {
     expect(written).toEqual({ target: 99.5 });
   });
 
+  it("writes the check that replaces a deleted one", async () => {
+    const { db, sets } = fakeDb();
+    await new SloService(db as never).updateObjective({
+      input: parse({}),
+      healthCheckConfigurationId: "hc-new",
+    });
+    expect(sets[0]).toMatchObject({ healthCheckConfigurationId: "hc-new" });
+  });
+
   it("naming one burn-rate threshold writes only that threshold", async () => {
     const { db, sets } = fakeDb();
     await new SloService(db as never).updateObjective({
