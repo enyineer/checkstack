@@ -47,6 +47,15 @@ describe("onCatalogResourceDeleted", () => {
     expect(handled).toEqual(["s1", "s2"]);
   });
 
+  it("runs an idempotent cleanup again when the event is delivered twice", async () => {
+    const rows = new Set(["s1", "s2"]);
+    const { deliver } = subscribe(async ({ id }) => void rows.delete(id));
+    const event = { resourceType: catalogResourceTypes.system, ids: ["s1"] };
+    await deliver(event);
+    await deliver(event);
+    expect([...rows]).toEqual(["s2"]);
+  });
+
   it("reports a failed cleanup, so that it is delivered again", async () => {
     const { deliver } = subscribe(async () => {
       throw new Error("connection lost");
