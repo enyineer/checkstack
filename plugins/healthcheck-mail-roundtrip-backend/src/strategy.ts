@@ -50,6 +50,8 @@ import {
 // ============================================================================
 
 export const mailRoundTripConfigSchema = baseStrategyConfigSchema.extend({
+  // Covers the item's default delivery wait of 60 s plus sending and signing in.
+  timeout: baseStrategyConfigSchema.shape.timeout.default(120_000),
   smtpHost: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "smtp.example.com" })
     .max(MAX_HOSTNAME_CHARS)
     .describe("Sending server hostname.")
@@ -252,10 +254,12 @@ export class MailRoundTripHealthCheckStrategy extends HealthCheckStrategyBase<
 
   protected async connect({
     config,
+    signal,
   }: {
     config: MailRoundTripConfig;
     signal?: AbortSignal;
   }): Promise<ConnectedClient<MailRoundTripClient>> {
+    const endsAt = performance.now() + config.timeout;
     const smtpHost = renderedRequiredSchema.safeParse(config.smtpHost);
     const imapHost = renderedRequiredSchema.safeParse(config.imapHost);
     if (!smtpHost.success || !imapHost.success) {
@@ -303,6 +307,7 @@ export class MailRoundTripHealthCheckStrategy extends HealthCheckStrategyBase<
               allowInsecureAuth: config.allowInsecureAuth,
               timeoutMs: config.timeout,
             },
+            budget: { endsAt, signal },
             request,
           });
         } finally {
