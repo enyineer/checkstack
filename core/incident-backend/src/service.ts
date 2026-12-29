@@ -88,6 +88,8 @@ async function deriveStatusFromTimeline(
 
 /** Filters of the incident list. */
 export interface IncidentListFilters {
+  /** Only these ids. */
+  ids?: string[];
   status?: IncidentStatus;
   systemId?: string;
   includeResolved?: boolean;
@@ -279,6 +281,7 @@ export class IncidentService {
       run: async (tx) => {
         const where = and(
           readScopeSql({ scope, column: incidents.id }),
+          filters?.ids ? inArray(incidents.id, filters.ids) : undefined,
           filters?.systemId
             ? inArray(
                 incidents.id,

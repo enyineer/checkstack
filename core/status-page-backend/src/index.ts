@@ -20,7 +20,7 @@ import {
   statusPageResource,
   statusPageCapabilities,
   statusPageRoutes } from "@checkstack/status-page-common";
-import { foreignResourceType, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, foreignResourceType, resolveRoute } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { count as usageCount } from "drizzle-orm";
@@ -28,7 +28,8 @@ import * as schema from "./schema";
 import { statusPages } from "./schema";
 import { createStatusPageRouter } from "./router";
 import { createSystemReferenceCache } from "./system-references";
-import { StatusPageService } from "./service";
+import { createCachedScope } from "@checkstack/cache-utils";
+import { PUBLISHED_PAGE_TTL_MS, StatusPageService } from "./service";
 import { SubscriberService } from "./subscriber-service";
 import { createNotificationSubscriberMailer } from "./subscriber-mailer";
 import {
@@ -152,6 +153,14 @@ export default createBackendPlugin({
           primaryHost,
           // "Which status pages show system X" index on the SHARED cache,
           // invalidated by every page write (see system-references.ts).
+          publishedPages: createCachedScope({
+            cacheManager,
+            pluginId: `${pluginMetadata.pluginId}.published`,
+            defaultTtlMs: PUBLISHED_PAGE_TTL_MS,
+            onError: ({ op, error }) => {
+              logger.warn(`published page cache ${op} failed: ${extractErrorMessage(error)}`);
+            },
+          }),
           systemRefsCache: createSystemReferenceCache({ cacheManager, logger }),
           // A page's linked systems come from its widget configs: drop the
           // team-access inheritance edge's derived data after every page write.

@@ -4,6 +4,7 @@ import { AuthApi } from "@checkstack/auth-common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {
   MaintenanceApi,
+  type MaintenanceWithSystems,
   MAINTENANCE_MENTION_TYPE,
   MaintenanceConfigSchema,
   maintenanceResourceTypes,
@@ -146,6 +147,41 @@ function iso(value: string | Date): string {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
+/**
+ * The maintenances among `ids` this config surfaces, past ones too: they affect a
+ * bound system and no team keeps them private. Read by id, so a visitor who
+ * names many ids never makes the page read all maintenances.
+ */
+async function surfaced({
+  ids,
+  config,
+  ctx,
+}: {
+  ids: string[];
+  config: WidgetConfig;
+  ctx: WidgetResolveContext;
+}): Promise<{ bound: Set<string>; items: MaintenanceWithSystems[] }> {
+  const bound = await effectiveScope(config, ctx);
+  if (bound.size === 0) return { bound, items: [] };
+  const client = ctx.rpcClient.forPlugin(MaintenanceApi);
+  const wanted = new Set(ids);
+  const { items } = await collectAllPages({
+    fetchPage: ({ limit, offset }) =>
+      client.listMaintenances({ ids, includeCompleted: true, limit, offset }),
+  });
+  const hidden = await privateMaintenanceIds(ctx);
+  return {
+    bound,
+    items: items.filter(
+      (item) =>
+        // Asked again: an instance of the release before ignores `ids`.
+        wanted.has(item.id) &&
+        !hidden.has(item.id) &&
+        item.systemIds.some((systemId) => bound.has(systemId)),
+    ),
+  };
+}
+
 const maintenance = defineWidgetType({
   // Persisted page configs reference `statuspage.maintenance`.
   idNamespace: statusPagePluginMetadata.pluginId,
@@ -266,25 +302,13 @@ const maintenance = defineWidgetType({
   // public updates (no `maxUpdates` cap) + its description ("what the maintenance
   // involves"). Scope-checked like resolvePublic; null for out-of-scope/unknown.
   async resolveDetail({ id, config: c, ctx }) {
-    const bound = await effectiveScope(c, ctx);
-    if (bound.size === 0) return null;
-    const mc = ctx.rpcClient.forPlugin(MaintenanceApi);
-    // includeCompleted so a completed maintenance's page still loads; the
-    // status-page gate has already confirmed the id is surfaced by the page.
-    const { items: all } = await collectAllPages({
-      fetchPage: ({ limit, offset }) =>
-        mc.listMaintenances({ includeCompleted: true, limit, offset }),
-    });
-    const found = all.find(
-      (m) => m.id === id && m.systemIds.some((s) => bound.has(s)),
-    );
+    const { bound, items } = await surfaced({ ids: [id], config: c, ctx });
+    const [found] = items;
     if (!found) return null;
-    const hidden = await privateMaintenanceIds(ctx);
-    if (hidden.has(found.id)) return null;
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (sid: string): string | undefined =>
       bound.has(sid) ? (c.systemLabels[sid] ?? ctx.publicSystemLabels?.[sid] ?? names.get(sid)) : undefined;
-    const bulk = await mc.getBulkMaintenanceUpdates({ maintenanceIds: [id] });
+    const bulk = await ctx.rpcClient.forPlugin(MaintenanceApi).getBulkMaintenanceUpdates({ maintenanceIds: [id] });
     const updates = latestUpdates(bulk.updates?.[id] ?? []);
     const item: MaintenanceDtoItem = {
       id: found.id,
@@ -299,6 +323,10 @@ const maintenance = defineWidgetType({
       updates,
     };
     return item;
+  },
+  async resolveSurfacedIds({ ids, config, ctx }) {
+    const { items } = await surfaced({ ids, config, ctx });
+    return items.map(({ id }) => id);
   },
 });
 

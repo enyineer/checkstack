@@ -9,7 +9,7 @@ import type {
 } from "./widget-registry";
 import type { StatusPageRow } from "./schema";
 import * as schema from "./schema";
-import { BUILTIN_WIDGET_IDS } from "@checkstack/status-page-common";
+import { BUILTIN_WIDGET_IDS, type StatusPageLayout } from "@checkstack/status-page-common";
 import { field, foreignResourceType, Versioned } from "@checkstack/common";
 
 /** Minimal chainable fake of the drizzle query used by resolvePublished. */
@@ -684,6 +684,25 @@ describe("resolvePublicMentions — the public page gates its own references", (
         args.surfaces.includes(id) ? { value: id } : null,
     });
 
+  test("asks a block once for everything, and the next block only for the rest", async () => {
+    const asked: string[][] = [];
+    const block = (id: string, surfaces: string[]) => ({
+      ...eventWidget({ id, mentionType: "incident", surfaces }),
+      resolveSurfacedIds: async ({ ids }: { ids: string[] }) => {
+        asked.push(ids);
+        return ids.filter((one) => surfaces.includes(one));
+      },
+    });
+    const svc = pageWith(
+      [block("one", ["a"]), block("two", ["a", "b"])],
+      ["statuspage.one", "statuspage.two"],
+    );
+    const refs = ["a", "b", "x", "a"].map((id) => ({ type: "incident", id }));
+    const found = await svc.resolvePublicMentions({ slug: "acme", refs, isAuthenticated: false });
+    expect(found.map(({ id }) => id)).toEqual(["a", "b"]);
+    expect(asked).toEqual([["a", "b", "x"], ["b", "x"]]);
+  });
+
   test("resolves a reference the page surfaces", async () => {
     const svc = pageWith(
       [
@@ -1074,5 +1093,52 @@ describe("a draft shows its author only what they can read", () => {
       ["a", true],
       ["b", false],
     ]);
+  });
+});
+
+describe("visitors share one rendering of a published page", () => {
+  test("for a few seconds, but never past an edit or the page's visibility", async () => {
+    const cached = new Map<string, unknown>();
+    let resolves = 0;
+    const visit = ({
+      updatedAt = "2026-06-01T00:00:00Z",
+      visibility = "public",
+    }: { updatedAt?: string; visibility?: string } = {}) =>
+      new StatusPageService({
+        db: fakeDb(
+          row({
+            updatedAt: new Date(updatedAt),
+            visibility,
+            publishedLayout: [{ id: "b", type: "test.ok", config: {} }],
+          }),
+        ),
+        registry: registryOf([
+          widget({
+            id: "ok",
+            resolvePublic: async () => {
+              resolves += 1;
+              return { value: "ok" };
+            },
+          }),
+        ]),
+        rpcClient: noRpc,
+        logger: noopLogger,
+        txtResolver: async () => [],
+        primaryHost: null,
+        publishedPages: {
+          wrap: async <T,>({ key, loader }: { key: string; loader: () => Promise<T> }) => {
+            const value = cached.has(key) ? (cached.get(key) as T) : await loader();
+            cached.set(key, value);
+            return value;
+          },
+        },
+      }).resolvePublished({ slug: "acme", isAuthenticated: false });
+
+    expect(await visit()).not.toBeNull();
+    expect(await visit()).not.toBeNull();
+    expect(resolves).toBe(1);
+    expect(await visit({ visibility: "authenticated" })).toBeNull();
+    await visit({ updatedAt: "2026-06-01T00:00:01Z" });
+    expect(resolves).toBe(2);
   });
 });

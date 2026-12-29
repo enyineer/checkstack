@@ -8,6 +8,7 @@ import { AuthApi } from "@checkstack/auth-common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {
   IncidentApi,
+  type IncidentWithSystems,
   INCIDENT_MENTION_TYPE,
   incidentSeverityLabel,
   incidentSeverityToKind,
@@ -170,6 +171,41 @@ async function labelsFor(
   return out;
 }
 
+/**
+ * The incidents among `ids` this config surfaces, past ones too: they affect a
+ * bound system and no team keeps them private. Read by id, so a visitor who
+ * names many ids never makes the page read all incidents.
+ */
+async function surfaced({
+  ids,
+  config,
+  ctx,
+}: {
+  ids: string[];
+  config: WidgetConfig;
+  ctx: WidgetResolveContext;
+}): Promise<{ bound: Set<string>; items: IncidentWithSystems[] }> {
+  const bound = await effectiveScope(config, ctx);
+  if (bound.size === 0) return { bound, items: [] };
+  const client = ctx.rpcClient.forPlugin(IncidentApi);
+  const wanted = new Set(ids);
+  const { items } = await collectAllPages({
+    fetchPage: ({ limit, offset }) =>
+      client.listIncidents({ ids, includeResolved: true, limit, offset }),
+  });
+  const hidden = await privateIncidentIds(ctx);
+  return {
+    bound,
+    items: items.filter(
+      (item) =>
+        // Asked again: an instance of the release before ignores `ids`.
+        wanted.has(item.id) &&
+        !hidden.has(item.id) &&
+        item.systemIds.some((systemId) => bound.has(systemId)),
+    ),
+  };
+}
+
 const incidents = defineWidgetType({
   // Persisted page configs reference `statuspage.incidents`.
   idNamespace: statusPagePluginMetadata.pluginId,
@@ -293,25 +329,13 @@ const incidents = defineWidgetType({
   // updates (no `maxUpdates` cap) + its description. Scope-checked the same way
   // as resolvePublic; returns null for an out-of-scope / unknown id.
   async resolveDetail({ id, config: c, ctx }) {
-    const bound = await effectiveScope(c, ctx);
-    if (bound.size === 0) return null;
-    const inc = ctx.rpcClient.forPlugin(IncidentApi);
-    // includeResolved so a resolved incident's page still loads; the status-page
-    // gate has already confirmed this id is surfaced by the page.
-    const { items: all } = await collectAllPages({
-      fetchPage: ({ limit, offset }) =>
-        inc.listIncidents({ includeResolved: true, limit, offset }),
-    });
-    const found = all.find(
-      (i) => i.id === id && i.systemIds.some((s) => bound.has(s)),
-    );
+    const { bound, items } = await surfaced({ ids: [id], config: c, ctx });
+    const [found] = items;
     if (!found) return null;
-    const hidden = await privateIncidentIds(ctx);
-    if (hidden.has(found.id)) return null;
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (sid: string): string | undefined =>
       bound.has(sid) ? (c.systemLabels[sid] ?? ctx.publicSystemLabels?.[sid] ?? names.get(sid)) : undefined;
-    const bulk = await inc.getBulkIncidentUpdates({ incidentIds: [id] });
+    const bulk = await ctx.rpcClient.forPlugin(IncidentApi).getBulkIncidentUpdates({ incidentIds: [id] });
     const updates = latestUpdates(bulk.updates?.[id] ?? []);
     const resolved = found.status === "resolved";
     const impact = resolved ? undefined : incidentPublicImpact(found);
@@ -331,6 +355,10 @@ const incidents = defineWidgetType({
       updates,
     };
     return item;
+  },
+  async resolveSurfacedIds({ ids, config, ctx }) {
+    const { items } = await surfaced({ ids, config, ctx });
+    return items.map(({ id }) => id);
   },
 });
 

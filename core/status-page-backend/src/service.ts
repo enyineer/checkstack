@@ -49,6 +49,7 @@ import {
   applyThemeUpdate,
   type UpdateStatusPageTheme,
 } from "@checkstack/status-page-common";
+import type { CachedScope } from "@checkstack/cache-utils";
 import * as schema from "./schema";
 import { statusPages, type StatusPageRow } from "./schema";
 import {
@@ -63,8 +64,14 @@ import type {
 import { pagePublicSystemLabels } from "./public-system-labels";
 import {
   subscriptionCategoryIdOf,
+  type RegisteredWidgetType,
   type WidgetTypeRegistry,
 } from "./widget-registry";
+
+/** How long visitors share one rendering of a published page. */
+export const PUBLISHED_PAGE_TTL_MS = 5000;
+/** Longer than any real language tag; the header is the visitor's to choose. */
+const MAX_LOCALE_LENGTH = 35;
 
 function bindingKey({ resourceType, resourceId }: BoundResource): string {
   return `${resourceType}:${resourceId}`;
@@ -200,6 +207,8 @@ export interface StatusPageServiceDeps {
    * invalidates it. Optional so unit tests can omit it (then uncached).
    */
   systemRefsCache?: SystemReferenceCache;
+  /** Shares what a published page shows between its visitors, on every pod. */
+  publishedPages?: Pick<CachedScope, "wrap">;
   /**
    * Called after a page write with the systems the page showed before or shows
    * now (the system hub refreshes exactly those). A failure is logged and never
@@ -1272,19 +1281,37 @@ export class StatusPageService {
   }): Promise<PublishedStatusPage | null> {
     const row = await this.loadPublishedRow(input);
     if (!row || row.publishedLayout === null) return null;
+    const locale = (input.request?.locale ?? "en").slice(0, MAX_LOCALE_LENGTH);
+    const layout = row.publishedLayout;
+    // Whether the caller may see the page was just read; what it shows is shared
+    // between the visitors of a few seconds. The row's time is in the key, so an
+    // edit shows at once. No visitor's `signal`: it would end the others' page.
+    const loader = () => this.renderPublished({ row, layout, locale });
+    return this.deps.publishedPages
+      ? this.deps.publishedPages.wrap({
+          key: `${row.id}:${row.updatedAt.getTime()}:${locale}`,
+          loader,
+        })
+      : loader();
+  }
 
-    const { ctx } = this.loadPublishedForResolve(
-      row,
-      input.request,
-      row.publishedLayout,
-    );
+  private async renderPublished({
+    row,
+    layout,
+    locale,
+  }: {
+    row: StatusPageRow;
+    layout: StatusPageLayout;
+    locale: string;
+  }): Promise<PublishedStatusPage> {
+    const { ctx } = this.loadPublishedForResolve(row, { locale }, layout);
 
     // Renderer remotes this page needs (third-party widgets only; built-ins are
     // bundled). Deduped by widget type so the public bundle loads each once.
     const remoteByType = new Map<string, string>();
 
     const blocks = await this.resolveBlocks({
-      layout: row.publishedLayout,
+      layout: layout,
       ctx,
       slug: row.slug,
       onRemote: (type, packageName) => remoteByType.set(type, packageName),
@@ -1297,7 +1324,7 @@ export class StatusPageService {
     const emailSubscriptions = acceptsEmailSubscribers(row);
     const subscribableSystems = emailSubscriptions
       ? await resolveSubscribableSystems({
-          layout: row.publishedLayout,
+          layout: layout,
           registry: this.deps.registry,
           ctx,
           logger: this.deps.logger,
@@ -1323,7 +1350,7 @@ export class StatusPageService {
       emailConfirmationRequired: row.emailVerificationRequired,
       subscribableSystems,
       subscriptionCategories: this.pageSubscriptionCategories({
-        layout: row.publishedLayout,
+        layout: layout,
       }),
       generatedAt: new Date().toISOString(),
     };
@@ -1455,50 +1482,67 @@ export class StatusPageService {
       row.publishedLayout,
     );
 
-    // De-duplicate first: one page can reference the same item from several
-    // updates, and each distinct ref should cost at most one resolve.
-    const seen = new Set<string>();
-    const distinct = input.refs.filter((ref) => {
-      const key = `${ref.type}/${ref.id}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+    // What is still to be found, by mention type. Blocks are asked one after the
+    // other for everything at once, so the work of a request follows the page,
+    // not the number of ids a visitor sends.
+    const open = new Map<string, Set<string>>();
+    for (const ref of input.refs) {
+      const ids = open.get(ref.type) ?? new Set();
+      ids.add(ref.id);
+      open.set(ref.type, ids);
+    }
 
-    const resolved = await Promise.all(
-      distinct.map(async (ref) => {
-        for (const block of row.publishedLayout ?? []) {
-          const widget = this.deps.registry.get(block.type);
-          if (!widget?.resolveDetail) continue;
-          if (widget.mentionType !== ref.type) continue;
-          if (widget.detailKind === undefined) continue;
-
-          try {
-            const item = await widget.resolveDetail({
-              id: ref.id,
-              config: block.config,
-              ctx,
-            });
-            if (item !== null) {
-              return { ...ref, detailKind: widget.detailKind };
-            }
-          } catch (error) {
-            // Same posture as `resolvePublishedDetail`: a failing widget makes
-            // its references unlinkable, never accidentally linkable.
-            this.deps.logger.warn(
-              "Status page mention widget failed to resolve",
-              {
-                slug: row.slug,
-                blockType: block.type,
-                error: extractErrorMessage(error),
-              },
-            );
-          }
+    const resolved: Array<{ type: string; id: string; detailKind: string }> = [];
+    for (const block of row.publishedLayout) {
+      const widget = this.deps.registry.get(block.type);
+      if (!widget?.mentionType || widget.detailKind === undefined) continue;
+      const ids = open.get(widget.mentionType);
+      if (!ids || ids.size === 0) continue;
+      try {
+        const surfaced = await surfacedIds({
+          widget,
+          ids: [...ids],
+          config: block.config,
+          ctx,
+        });
+        for (const id of surfaced) {
+          if (!ids.delete(id)) continue;
+          resolved.push({ type: widget.mentionType, id, detailKind: widget.detailKind });
         }
-        return null;
-      }),
-    );
-
-    return resolved.filter((ref) => ref !== null);
+      } catch (error) {
+        // Same posture as `resolvePublishedDetail`: a failing widget makes
+        // its references unlinkable, never accidentally linkable.
+        this.deps.logger.warn("Status page mention widget failed to resolve", {
+          slug: row.slug,
+          blockType: block.type,
+          error: extractErrorMessage(error),
+        });
+      }
+    }
+    return resolved;
   }
+}
+
+/** Which of `ids` a block surfaces, the way its detail page would answer. */
+async function surfacedIds({
+  widget,
+  ids,
+  config,
+  ctx,
+}: {
+  widget: RegisteredWidgetType;
+  ids: string[];
+  config: unknown;
+  ctx: WidgetResolveContext;
+}): Promise<string[]> {
+  if (widget.resolveSurfacedIds) {
+    return widget.resolveSurfacedIds({ ids, config, ctx });
+  }
+  const found: string[] = [];
+  if (!widget.resolveDetail) return found;
+  for (const id of ids) {
+    const item = await widget.resolveDetail({ id, config, ctx });
+    if (item !== null) found.push(id);
+  }
+  return found;
 }

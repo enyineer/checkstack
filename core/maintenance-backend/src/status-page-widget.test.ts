@@ -75,8 +75,11 @@ function makeCtx(args: {
   systems?: Array<{ id: string; name: string }>;
   /** Team-private maintenance ids (auth `listPrivateObjectIds`). */
   privateIds?: string[];
+  /** Called with the ids filter of every list read. */
+  onList?: (ids: string[] | undefined) => void;
 }): WidgetResolveContext {
   const {
+    onList,
     publishedEnvironmentIds,
     maintenances = [],
     updatesById = {},
@@ -103,12 +106,20 @@ function makeCtx(args: {
     listGroups: async () => [],
     listPrivateObjectIds: async () => privateIds,
     listSystems: async () => ({ systems }),
-    listMaintenances: async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number } = {}) => ({
-      items: maintenances.slice(offset, offset + limit),
-      total: maintenances.length,
-      limit,
-      offset,
-    }),
+    listMaintenances: async ({
+      ids,
+      limit = 20,
+      offset = 0,
+    }: { ids?: string[]; limit?: number; offset?: number } = {}) => {
+      onList?.(ids);
+      const matching = ids ? maintenances.filter(({ id }) => ids.includes(id)) : maintenances;
+      return {
+        items: matching.slice(offset, offset + limit),
+        total: matching.length,
+        limit,
+        offset,
+      };
+    },
     getBulkMaintenanceUpdates: async ({
       maintenanceIds,
     }: {
@@ -258,6 +269,28 @@ describe("maintenance widget — resolveDetail (full detail page)", () => {
         ctx: ctx(),
       }),
     ).toBeNull();
+  });
+
+  test("many mentioned ids are read in one list by id, with the gate of the detail page", async () => {
+    const lists: Array<string[] | undefined> = [];
+    const ids = ["mw-1", "private", "elsewhere", "made-up"];
+    const surfaced = await capture().resolveSurfacedIds!({
+      ids,
+      config: { systemIds: ["s1"] },
+      ctx: makeCtx({
+        maintenances: [
+          window,
+          { ...window, id: "private" },
+          { ...window, id: "elsewhere", systemIds: ["s2"] },
+          { ...window, id: "not-asked" },
+        ],
+        systems,
+        privateIds: ["private"],
+        onList: (asked) => lists.push(asked),
+      }),
+    });
+    expect(surfaced).toEqual(["mw-1"]);
+    expect(lists).toEqual([ids]);
   });
 
   test("returns null for an id the page does not surface (anti-enumeration gate)", async () => {

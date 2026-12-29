@@ -171,10 +171,13 @@ The contract is in `@checkstack/status-page-backend-api` (`defineWidgetType`, th
 | `binding` | What the widget binds: `"none"` or any kind your plugin defines. The platform never interprets it; it only echoes it to the builder. |
 | `dtoVersion` | Version of the public DTO shape. Every resolved block carries it as `dtoVersion`, so other frontends and custom-domain bundles can branch when the shape changes. Defaults to 1. |
 | `subscriptionCategory` | The email-subscriber category the widget feeds (see [subscriptions](#send-time-scoping-is-the-privacy-boundary)). `{ id, label: Text, defaultEnabled? }`; the stored id is `<pluginId>.<id>`. |
+| `resolveSurfacedIds` | Which of the given item ids the block surfaces, by the rule of `resolveDetail`. A page resolves all mentions of its texts at once, so read the ids in one query. |
 | `mentionType` + `detailKind` | The cross-entity mention type the widget surfaces and the public detail-page kind a resolved mention links to. Declared by the owning plugin, echoed to the public renderer. |
 | `rendererRemote` | The npm package of the frontend plugin that ships a third-party renderer; validated as a package name. |
 
 `ctx` (`WidgetResolveContext`) carries the trusted `rpcClient`, `cache({ key, loader })` (memoization shared by every widget of one resolve), the visitor's `locale`, the resolve's `now`, an optional abort `signal` and the page's `publishedEnvironmentIds`.
+
+The visitors of a published page share one resolve for 5 seconds through the platform cache, so many visits do not multiply the reads. Whether a visitor may see the page is checked on every request, and an edit or a publish shows at once.
 
 ### The config schema is the builder and the agent contract
 
