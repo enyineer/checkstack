@@ -1028,3 +1028,51 @@ describe("resolveDraftPreview (UX critic M8: preview with real data)", () => {
     expect(await service({}).resolveDraftPreview({ id: "nope" })).toBeNull();
   });
 });
+
+describe("a draft shows its author only what they can read", () => {
+  /** Binds `config.group`; only "open" is readable for the caller. */
+  const bound = widget({
+    id: "group",
+    boundResources: (config) => [
+      {
+        resourceType: "catalog.group",
+        resourceId: z.object({ group: z.string() }).parse(config).group,
+      },
+    ],
+    assertBindingsReadable: async ({ config }) => {
+      if (z.object({ group: z.string() }).parse(config).group !== "open") {
+        throw new Error("not readable");
+      }
+    },
+  });
+  const block = (id: string, group: string) => ({
+    id,
+    type: "test.group",
+    config: { group },
+  });
+
+  test("a new binding must be readable, an existing one is left alone", async () => {
+    const svc = service({ widgets: [bound] });
+    const check = (previous: StatusPageLayout, next: StatusPageLayout) =>
+      svc.assertAddedBindingsReadable({ userClient: noRpc, previous, next });
+    await check([], [block("a", "open")]);
+    await check([block("a", "hidden")], [block("a", "hidden"), block("b", "open")]);
+    await expect(check([], [block("a", "hidden")])).rejects.toThrow("not readable");
+  });
+
+  test("the preview withholds an unpublished block the reader cannot read", async () => {
+    const svc = service({
+      row: row({
+        publishedLayout: [block("live", "published")],
+        draftLayout: [block("live", "published"), block("a", "open"), block("b", "hidden")],
+      }),
+      widgets: [bound],
+    });
+    const preview = await svc.resolveDraftPreview({ id: "p1", userClient: noRpc });
+    expect(preview?.blocks.map(({ id, data }) => [id, data !== null])).toEqual([
+      ["live", true],
+      ["a", true],
+      ["b", false],
+    ]);
+  });
+});

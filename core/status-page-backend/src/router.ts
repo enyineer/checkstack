@@ -6,8 +6,9 @@ import {
 import {
   statusPageAccess,
   statusPageContract } from "@checkstack/status-page-common";
-import { isRuleGranted } from "@checkstack/common";
+import { isRuleGranted, type AccessRule } from "@checkstack/common";
 import { statusPageParentResource } from "@checkstack/status-page-common";
+import { wideningChanges } from "./publication-gate";
 import { findUnmanageableAddedSystems } from "./system-gate";
 import { statusPageHooks } from "@checkstack/status-page-backend-api";
 import {
@@ -23,8 +24,10 @@ const os = implementContract(statusPageContract);
 export interface StatusPageRouterDeps {
   service: StatusPageService;
   subscriberService: SubscriberService;
-  /** Loopback base URL for the user-scoped publish gate. */
+  /** Loopback base URL for the checks that read as the caller. */
   internalUrl: string;
+  /** Replaced in tests. */
+  createUserClient?: typeof createUserScopedRpcClient;
 }
 
 /** The widget-resolve request info of an incoming public request. */
@@ -46,7 +49,15 @@ export function createStatusPageRouter({
   service,
   subscriberService,
   internalUrl,
+  createUserClient = createUserScopedRpcClient,
 }: StatusPageRouterDeps) {
+  /** A client that reads as the caller, so a check sees what the caller sees. */
+  const userClientOf = (headers: Headers | undefined) =>
+    createUserClient({
+      internalUrl,
+      forwardHeaders: forwardableAuthHeadersFrom(headers),
+    });
+
   const listStatusPages = os.listStatusPages.handler(async ({ context }) => ({
     pages: await service.list({ scope: readScopeOf({ context }) }),
   }));
@@ -80,10 +91,23 @@ export function createStatusPageRouter({
           config: block.config ?? {},
         })),
       };
+      const existing = await service.get(input.id);
+      const user = context.user;
+      const holds = (rule: AccessRule) =>
+        user?.type === "service" ||
+        (!!user &&
+          isRuleGranted({ granted: user.accessRules ?? [], rule: rule.qualifiedId }));
+      const widened = existing
+        ? wideningChanges({ page: existing, changes: input })
+        : [];
+      if (widened.length > 0 && !holds(statusPageAccess.publication)) {
+        throw new ORPCError("FORBIDDEN", {
+          message: `The page is published, so only somebody who may publish status pages can ${widened.join(" and ")}.`,
+        });
+      }
       if (input.draftLayout !== undefined) {
         // Every block config must fit its widget's schema (the same rule the
         // builder shows inline and the AI dry run applies). All issues at once.
-        const existing = await service.get(input.id);
         const issues = service.validateLayout({
           layout: input.draftLayout,
           stored: existing?.draftLayout,
@@ -108,23 +132,29 @@ export function createStatusPageRouter({
             .collectBoundResources(layout)
             .filter((b) => b.resourceType === statusPageParentResource.resourceType)
             .map((b) => b.resourceId);
-        const user = context.user;
+        const managesAllPages = holds(statusPageAccess.page.manage);
         const unmanageable = await findUnmanageableAddedSystems({
           user,
           auth: context.auth,
           previousSystemIds: existing ? systemIdsOf(existing.draftLayout) : [],
           nextSystemIds: systemIdsOf(input.draftLayout),
-          hasGlobalOverride:
-            user?.type === "service" ||
-            (!!user &&
-              isRuleGranted({
-                granted: user.accessRules ?? [],
-                rule: statusPageAccess.page.manage.qualifiedId,
-              })),
+          hasGlobalOverride: managesAllPages,
         });
         if (unmanageable.length > 0) {
           throw new ORPCError("FORBIDDEN", {
             message: `You need the Editor role on every system a page shows. Not manageable: ${unmanageable.join(", ")}.`,
+          });
+        }
+        // The preview shows real data, so a draft may only bind what its author
+        // can see. Systems whose Editor role was just checked need no second look.
+        if (user?.type !== "service") {
+          await service.assertAddedBindingsReadable({
+            userClient: userClientOf(context.requestHeaders),
+            previous: existing?.draftLayout ?? [],
+            next: input.draftLayout,
+            ...(managesAllPages
+              ? {}
+              : { checkedResourceType: statusPageParentResource.resourceType }),
           });
         }
       }
@@ -134,10 +164,7 @@ export function createStatusPageRouter({
 
   const publishStatusPage = os.publishStatusPage.handler(
     async ({ input, context }) => {
-      const userClient = createUserScopedRpcClient({
-        internalUrl,
-        forwardHeaders: forwardableAuthHeadersFrom(context.requestHeaders),
-      });
+      const userClient = userClientOf(context.requestHeaders);
       const { page, exposed } = await service.publish({
         id: input.id,
         userClient,
@@ -192,6 +219,9 @@ export function createStatusPageRouter({
     async ({ input, context, signal }) =>
       service.resolveDraftPreview({
         id: input.id,
+        ...(context.user?.type === "service"
+          ? {}
+          : { userClient: userClientOf(context.requestHeaders) }),
         request: requestInfoOf({ headers: context.requestHeaders, signal }),
       }),
   );

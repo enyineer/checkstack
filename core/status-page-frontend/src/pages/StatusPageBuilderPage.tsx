@@ -432,6 +432,10 @@ export const StatusPageBuilderPage: React.FC = () => {
     }
   };
 
+  // Settings of a published page are live on save, so the server lets only a
+  // publisher show it to more people.
+  const cannotGoPublic =
+    page.published && !canPublish && page.visibility === "authenticated";
   const publicPath = resolveRoute(statusPublicRoutes.routes.page, { slug: page.slug });
   const publicAddress = statusPageAddress({
     origin: globalThis.location?.origin ?? "",
@@ -583,9 +587,18 @@ export const StatusPageBuilderPage: React.FC = () => {
                       onChange={(e) => editor.patch({ slug: e.target.value })}
                     />
                   </FormRow>
-                  <FormRow label="Visibility" htmlFor={BUILDER_FIELD_IDS.visibility}>
+                  <FormRow
+                    label="Visibility"
+                    htmlFor={BUILDER_FIELD_IDS.visibility}
+                    hint={
+                      cannotGoPublic
+                        ? "Only somebody who may publish status pages can make this page public."
+                        : undefined
+                    }
+                  >
                     <Select
                       value={visibility}
+                      disabled={cannotGoPublic}
                       onValueChange={(v) =>
                         editor.patch({ visibility: v as StatusPageVisibility })
                       }
@@ -635,7 +648,11 @@ export const StatusPageBuilderPage: React.FC = () => {
                   <FormRow
                     label="Visible environments"
                     htmlFor={BUILDER_FIELD_IDS.environments}
-                    hint="Leave empty to show all environments."
+                    hint={
+                      page.published && !canPublish && (page.publishedEnvironmentIds?.length ?? 0) > 0
+                        ? "You can take environments away. Only somebody who may publish status pages can add one."
+                        : "Leave empty to show all environments."
+                    }
                     more={{
                       summary:
                         "When set, the page shows status, incidents, maintenance and uptime only for systems in the selected environments (a system in several environments appears when any of them is shown).",

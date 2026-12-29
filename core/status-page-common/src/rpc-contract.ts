@@ -121,6 +121,7 @@ export const statusPageContract = {
       ],
       notes: [
         "A page inherits access through every system its widgets show, so without the global manage rule you may only add systems you can manage.",
+        "Visibility, environments and email settings of a published page are live at once.",
         "Agents change pages with `statuspage.propose`, which validates the whole draft first.",
       ],
       errors: [
@@ -133,6 +134,15 @@ export const statusPageContract = {
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
     instanceAccess: { by: "id", idParam: "id" },
+    accessNote: {
+      summary:
+        "beyond MANAGE on the page, showing a PUBLISHED page to more people (making " +
+        "it public, showing more environments, turning on email updates, no longer " +
+        "asking subscribers to confirm) needs the publication rule, and a draft may " +
+        "only add systems you can manage and groups you can read in full. " +
+        "Behavioral tests: status-page-backend publication-gate and " +
+        "team-inheritance tests.",
+    },
   })
     .input(UpdateStatusPageInputSchema)
     .output(StatusPageSchema),

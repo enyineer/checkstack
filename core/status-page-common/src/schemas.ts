@@ -372,9 +372,9 @@ export type RendererRemote = z.infer<typeof RendererRemoteSchema>;
 
 /**
  * The saved DRAFT layout resolved with real data, for the builder's preview
- * (the same public-safe block DTOs the published page shows). The draft
- * already passed the save-time system gate, so it shows nothing the page
- * could not publish.
+ * (the same public-safe block DTOs the published page shows). A block
+ * that shows something the caller cannot read and is not published yet has
+ * `data: null`.
  */
 export const StatusPagePreviewSchema = z.object({
   blocks: z.array(ResolvedBlockSchema),

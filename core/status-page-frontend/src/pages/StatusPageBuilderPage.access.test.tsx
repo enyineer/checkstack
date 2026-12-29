@@ -88,6 +88,28 @@ describe("StatusPageBuilderPage: publish controls need the publication rule", ()
   });
 });
 
+describe("StatusPageBuilderPage: an internal page that is published", () => {
+  const internal = async (): Promise<StatusPage> => ({
+    ...page,
+    published: true,
+    visibility: "authenticated",
+  });
+
+  it("is made public only by somebody who may publish", async () => {
+    const editor = await renderBuilder({ rules: [MANAGE_PAGE], getStatusPage: internal });
+    const locked = await editor.findByRole("combobox", { name: "Visibility" });
+    expect(locked.hasAttribute("disabled")).toBe(true);
+    expect(editor.getByText(/Only somebody who may publish status pages/)).toBeTruthy();
+    editor.unmount();
+    const publisher = await renderBuilder({
+      rules: [MANAGE_PAGE, PUBLICATION],
+      getStatusPage: internal,
+    });
+    const open = await publisher.findByRole("combobox", { name: "Visibility" });
+    expect(open.hasAttribute("disabled")).toBe(false);
+  });
+});
+
 describe("StatusPageBuilderPage: a failed read is not a missing page", () => {
   it("shows the error with a retry, never 'no longer exists'", async () => {
     const view = await renderBuilder({

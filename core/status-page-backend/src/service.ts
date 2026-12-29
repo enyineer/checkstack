@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { eq, inArray } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
@@ -64,6 +65,10 @@ import {
   subscriptionCategoryIdOf,
   type WidgetTypeRegistry,
 } from "./widget-registry";
+
+function bindingKey({ resourceType, resourceId }: BoundResource): string {
+  return `${resourceType}:${resourceId}`;
+}
 
 /** What the public request contributes to a widget resolve. */
 export interface ResolveRequestInfo {
@@ -467,7 +472,7 @@ export class StatusPageService {
         bound = [];
       }
       for (const b of bound) {
-        const key = `${b.resourceType}:${b.resourceId}`;
+        const key = bindingKey(b);
         if (!seen.has(key)) {
           seen.add(key);
           out.push(b);
@@ -997,13 +1002,7 @@ export class StatusPageService {
     for (const block of layout) {
       const widget = this.deps.registry.get(block.type);
       if (!widget) continue;
-      let binds: BoundResource[] = [];
-      try {
-        binds = widget.boundResources(block.config);
-      } catch {
-        binds = [];
-      }
-      if (binds.length === 0) continue;
+      if (this.collectBoundResources([block]).length === 0) continue;
       if (!widget.assertBindingsReadable) {
         throw new ORPCError("FORBIDDEN", {
           message:
@@ -1022,6 +1021,64 @@ export class StatusPageService {
         });
       }
     }
+  }
+
+  /**
+   * The same rule for a draft: every block that binds something new must be
+   * readable for the caller. Blocks that only keep what the page already bound
+   * stay as they are, so a page stays editable for its other editors.
+   */
+  async assertAddedBindingsReadable({
+    userClient,
+    previous,
+    next,
+    checkedResourceType,
+  }: {
+    userClient: RpcClient;
+    previous: StatusPageLayout;
+    next: StatusPageLayout;
+    /** A type the caller's access was already checked for. */
+    checkedResourceType?: string;
+  }): Promise<void> {
+    const known = new Set(this.collectBoundResources(previous).map((b) => bindingKey(b)));
+    await this.assertEditorCanAccess(
+      userClient,
+      next.filter((block) =>
+        this.collectBoundResources([block]).some(
+          (b) => b.resourceType !== checkedResourceType && !known.has(bindingKey(b)),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * The blocks of a draft whose data the caller may see: what is published
+   * already, and what the caller can read.
+   */
+  private async previewableBlocks({
+    row,
+    userClient,
+  }: {
+    row: StatusPageRow;
+    userClient: RpcClient;
+  }): Promise<Set<string>> {
+    const allowed = new Set<string>();
+    for (const block of row.draftLayout) {
+      const live = row.publishedLayout?.some(
+        (published) =>
+          published.type === block.type &&
+          isDeepStrictEqual(published.config, block.config),
+      );
+      if (!live) {
+        try {
+          await this.assertEditorCanAccess(userClient, [block]);
+        } catch {
+          continue;
+        }
+      }
+      allowed.add(block.id);
+    }
+    return allowed;
   }
 
   /**
@@ -1132,6 +1189,8 @@ export class StatusPageService {
     layout: StatusPageLayout;
     ctx: WidgetResolveContext;
     slug: string;
+    /** Leaves a block without data, like one that failed. */
+    withholds?: (block: StatusPageLayout[number]) => boolean;
     onRemote?: (widgetTypeId: string, packageName: string) => void;
   }): Promise<ResolvedBlock[]> {
     const blocks: ResolvedBlock[] = [];
@@ -1143,11 +1202,13 @@ export class StatusPageService {
       }
       let data: unknown = null;
       try {
-        const raw = await widget.resolvePublic({
-          config: block.config,
-          ctx: input.ctx,
-        });
-        data = widget.dtoSchema.parse(raw);
+        if (!input.withholds?.(block)) {
+          const raw = await widget.resolvePublic({
+            config: block.config,
+            ctx: input.ctx,
+          });
+          data = widget.dtoSchema.parse(raw);
+        }
       } catch (error) {
         this.deps.logger.warn("Status page widget failed to resolve", {
           slug: input.slug,
@@ -1171,10 +1232,14 @@ export class StatusPageService {
    * The saved draft resolved with real data for the builder preview (UX critic
    * M8: the preview showed "(live on published page)" boxes). Uses the same
    * resolver and environment scope as the published page; null when the page
-   * does not exist. Access is the page read rule (checked by the contract).
+   * does not exist. Access is the page read rule (checked by the contract); a
+   * block that is not published yet and shows something the caller cannot read
+   * comes without data.
    */
   async resolveDraftPreview(input: {
     id: string;
+    /** Reads as the caller. Absent for a trusted service. */
+    userClient?: RpcClient;
     request?: ResolveRequestInfo;
   }): Promise<StatusPagePreview | null> {
     const [row] = await this.deps.db
@@ -1188,10 +1253,14 @@ export class StatusPageService {
       input.request,
       row.draftLayout,
     );
+    const allowed = input.userClient
+      ? await this.previewableBlocks({ row, userClient: input.userClient })
+      : undefined;
     const blocks = await this.resolveBlocks({
       layout: row.draftLayout,
       ctx,
       slug: row.slug,
+      ...(allowed ? { withholds: (block) => !allowed.has(block.id) } : {}),
     });
     return { blocks, generatedAt: new Date().toISOString() };
   }
