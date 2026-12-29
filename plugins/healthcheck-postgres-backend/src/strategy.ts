@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { guardClient } from "./driver-guard";
 import { Client, type ClientConfig } from "pg";
 import {
   MAX_HOSTNAME_CHARS,
@@ -264,6 +265,7 @@ export interface DbClient {
 const defaultDbClient: DbClient = {
   async connect(config) {
     const client = new Client(config);
+    guardClient({ client });
     try {
       await client.connect();
     } catch (error) {
@@ -282,6 +284,12 @@ const defaultDbClient: DbClient = {
     };
   },
 };
+
+function refusesStatementTimeout({ error }: { error: unknown }): boolean {
+  return /unsupported startup parameter.*statement_timeout/i.test(
+    extractErrorMessage(error),
+  );
+}
 
 // ============================================================================
 // STRATEGY
@@ -403,8 +411,7 @@ export class PostgresHealthCheckStrategy extends HealthCheckStrategyBase<
       );
     }
 
-    const connectStart = performance.now();
-    const connection = await this.dbClient.connect({
+    const options: ClientConfig = {
       host: rendered.data.host,
       port: validatedConfig.port,
       database: rendered.data.database,
@@ -424,12 +431,23 @@ export class PostgresHealthCheckStrategy extends HealthCheckStrategyBase<
             : undefined,
       }),
       connectionTimeoutMillis: validatedConfig.timeout,
-      // Bound each query by the check timeout both server-side (the backend
-      // cancels the statement) and client-side (pg stops waiting), so a slow
-      // query can never outlive the run.
-      statement_timeout: validatedConfig.timeout,
+      // Bound each query by the check timeout both client-side (pg stops
+      // waiting) and server-side (the backend cancels the statement, below), so
+      // a slow query can never outlive the run.
       query_timeout: validatedConfig.timeout,
-    });
+    };
+    let connectStart = performance.now();
+    const connection = await this.dbClient
+      .connect({ ...options, statement_timeout: validatedConfig.timeout })
+      .catch((error: unknown) => {
+        // A connection pooler such as PgBouncer refuses startup parameters it
+        // does not track. A `SET` after connecting is no way around it: the
+        // pooler shares the server session with other clients, who would
+        // inherit the limit. The client-side bound still applies.
+        if (!refusesStatementTimeout({ error })) throw error;
+        connectStart = performance.now();
+        return this.dbClient.connect(options);
+      });
 
     // The executor aborts the signal when the run's hard timeout fires: close
     // the connection so the backend session is released immediately.

@@ -30,6 +30,7 @@ describe("RedisHealthCheckStrategy", () => {
     ),
     get: mock(() => Promise.resolve(undefined)),
     quit: mock(() => Promise.resolve("OK")),
+    disconnect: mock(() => {}),
   });
 
   // Helper to create mock Redis client

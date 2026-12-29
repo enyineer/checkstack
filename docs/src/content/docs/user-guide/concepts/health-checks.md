@@ -244,7 +244,7 @@ The SSH, PostgreSQL, and MySQL strategies connect without verifying the server's
 
 A host-key or certificate mismatch is a transport failure: the probe could not establish a trusted connection, so the run is unhealthy before any assertion is evaluated.
 
-The check **timeout** also bounds the work on the server. PostgreSQL sets a server-side `statement_timeout` and MySQL a per-query timeout equal to the check timeout, and when a run hits its timeout the SSH session or database connection is closed instead of being left running. SSH command output is capped at 1 MiB each for stdout and stderr; anything beyond that is dropped and a `[output truncated ...]` marker is appended, while the exit code is still reported.
+The check **timeout** also bounds the work on the server. PostgreSQL sets a server-side `statement_timeout` equal to the check timeout. A connection pooler such as PgBouncer refuses that setting by default; the check then connects without it and only stops waiting itself. MySQL has a per-query timeout equal to the check timeout. When a query or a run hits its timeout, the MySQL connection is dropped, and when a run hits its timeout, the SSH session or PostgreSQL connection is closed instead of being left running. SSH command output is capped at 1 MiB each for stdout and stderr; anything beyond that is dropped and a `[output truncated ...]` marker is appended, while the exit code is still reported.
 
 ## Scheduling
 

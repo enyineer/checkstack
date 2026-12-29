@@ -27,6 +27,7 @@ describe("MysqlHealthCheckStrategy", () => {
                 : Promise.resolve({ rowCount: config.rowCount ?? 1 }),
             ),
             end: mock(() => Promise.resolve()),
+            destroy: mock(() => {}),
           }),
     ),
   });
@@ -174,13 +175,15 @@ describe("MysqlHealthCheckStrategy", () => {
       connected.close();
     });
 
-    it("closes the connection exactly once when the run is aborted", async () => {
+    it("drops the connection at once when the run is aborted", async () => {
       const end = mock(() => Promise.resolve());
+      const destroy = mock(() => {});
       const dbClient: DbClient = {
         connect: mock(() =>
           Promise.resolve({
             query: mock(() => Promise.resolve({ rowCount: 1 })),
             end,
+            destroy,
           }),
         ),
       };
@@ -191,9 +194,10 @@ describe("MysqlHealthCheckStrategy", () => {
         signal: controller.signal,
       });
       controller.abort();
-      expect(end).toHaveBeenCalledTimes(1);
       connected.close();
-      expect(end).toHaveBeenCalledTimes(1);
+      // A polite end() would wait behind the statement that still runs.
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(end).not.toHaveBeenCalled();
     });
   });
 
