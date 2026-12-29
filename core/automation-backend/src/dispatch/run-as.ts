@@ -162,6 +162,22 @@ export async function entityOfPayload({
   return state && { kind, id, state, deleted: false };
 }
 
+/** The rules a trigger's source asks for that the service account does not hold. */
+export function missingRuleProblems({
+  trigger,
+  runAsAccess,
+}: {
+  trigger: RegisteredTrigger | undefined;
+  runAsAccess: RunAsAccess;
+}): string[] {
+  return (trigger?.requiredAccessRules ?? [])
+    .filter((rule) => !runAsAccess.holdsRule({ rule: rule.qualifiedId }))
+    .map(
+      (rule) =>
+        `The service account "${runAsAccess.principal.name}" needs the access rule ${rule.qualifiedId} to receive this event.`,
+    );
+}
+
 /**
  * Why the service account may not receive an event (empty: it may). `entity` is
  * the entity the event is about, when there is one: it says itself what reading
@@ -182,17 +198,35 @@ export async function eventReadProblems({
 }): Promise<string[]> {
   const requires = [...triggerReadRequirements({ trigger, payload })];
   if (entity) requires.push(...(deps.entityReadRequirements?.(entity) ?? []));
-  const rules = trigger?.requiredAccessRules ?? [];
-  if (requires.length === 0 && rules.length === 0) return [];
+  if (requires.length === 0 && !trigger?.requiredAccessRules?.length) return [];
   const problems = await runAsProblems({ runAsAccess, requires });
   if (!runAsAccess) return problems;
   return [
-    ...rules
-      .filter((rule) => !runAsAccess.holdsRule({ rule: rule.qualifiedId }))
-      .map(
-        (rule) =>
-          `The service account "${runAsAccess.principal.name}" needs the access rule ${rule.qualifiedId} to receive this event.`,
-      ),
+    ...missingRuleProblems({ trigger, runAsAccess }),
     ...problems,
   ];
+}
+
+export function isPayloadRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** What the service account sees of an event it may receive (`visiblePayload`). */
+export async function visiblePayloadOf({
+  trigger,
+  payload,
+  runAsAccess,
+}: {
+  trigger: RegisteredTrigger | undefined;
+  payload: Record<string, unknown>;
+  runAsAccess: RunAsAccess | undefined;
+}): Promise<Record<string, unknown>> {
+  if (!trigger?.visiblePayload || !runAsAccess) return payload;
+  const visible = await trigger.visiblePayload({ payload, runAsAccess });
+  if (!isPayloadRecord(visible)) {
+    throw new TypeError(
+      `Trigger ${trigger.qualifiedId}: visiblePayload must return an object`,
+    );
+  }
+  return visible;
 }

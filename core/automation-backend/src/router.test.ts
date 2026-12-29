@@ -1947,4 +1947,83 @@ describe("checkEvent and the service account", () => {
     expect(JSON.stringify(refused.triggers)).toContain("satellite.satellite.read");
     expect((await check(["satellite.satellite.read"])).wouldFire).toBe(true);
   });
+
+  /** Checks an event of a trigger with rules and hidden detail of its own. */
+  async function checkReport({
+    rules,
+    payload,
+    deleted = false,
+  }: {
+    rules: string[];
+    payload?: { detail: string };
+    deleted?: boolean;
+  }) {
+    const h = makeRouter({ appAccessRules: rules });
+    const reportSchema = z.object({ detail: z.string() });
+    h.triggerRegistry.register(
+      defineTrigger({
+        id: "report",
+        label: "Report",
+        category: "Test",
+        payloadSchema: reportSchema,
+        hook: defineHook({
+          plugin: testPluginMetadata({ pluginId: "test" }),
+          id: "satellite.reported",
+          payload: reportSchema,
+        }),
+        requiredAccessRules: [satelliteRead],
+        reads: () => [],
+        visiblePayload: ({ payload, runAsAccess }) =>
+          runAsAccess.holdsRule({ rule: "satellite.satellite.manage" })
+            ? payload
+            : { detail: "hidden" },
+      }),
+      testPlugin,
+    );
+    h.dispatchDeps.resolveRunAsAccess = async () =>
+      deleted ? undefined : fakeRunAsAccess({ accessRules: rules });
+    const { id: automationId } = await h.automationStore.create({
+      name: "A",
+      status: "enabled",
+      definition: {
+        ...sampleDefinition,
+        triggers: [
+          {
+            event: "test.report",
+            ...(payload ? { filter: 'trigger.payload.detail == "body"' } : {}),
+          },
+        ],
+      },
+      runAs: "app-test",
+    });
+    return call(
+      h.router.checkEvent,
+      { automationId, ...(payload ? { payload } : {}) },
+      { context: h.context },
+    );
+  }
+
+  it("filters on what the account sees of the event", async () => {
+    const payload = { detail: "body" };
+    const read = "satellite.satellite.read";
+    expect((await checkReport({ rules: [read], payload })).wouldFire).toBe(false);
+    expect(
+      (await checkReport({ rules: [read, "satellite.satellite.manage"], payload })).wouldFire,
+    ).toBe(true);
+  });
+
+  it("checks a sample for all that does not depend on its made-up ids", async () => {
+    const missing = await checkReport({ rules: [] });
+    expect(missing.source).toBe("sample");
+    expect(missing.wouldFire).toBe(false);
+    expect(JSON.stringify(missing.triggers)).toContain("satellite.satellite.read");
+
+    const gone = await checkReport({ rules: ["*"], deleted: true });
+    expect(gone.wouldFire).toBe(false);
+    expect(JSON.stringify(gone.triggers)).toContain("was deleted");
+
+    const allowed = await checkReport({ rules: ["satellite.satellite.read"] });
+    expect(allowed.wouldFire).toBe(true);
+    expect(JSON.stringify(allowed.triggers)).toContain("was not checked");
+  });
 });

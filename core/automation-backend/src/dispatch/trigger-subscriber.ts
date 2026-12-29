@@ -38,6 +38,8 @@ import {
   entityOfChange,
   entityOfPayload,
   eventReadProblems,
+  isPayloadRecord,
+  visiblePayloadOf,
   resolveRunAsAccount,
   type RunAsAccount,
 } from "./run-as";
@@ -82,10 +84,6 @@ export interface SetupTriggerSubscriptionsArgs {
   onHook: OnHookFn;
   automationStore: AutomationStore;
   logger: Logger;
-}
-
-function isPayloadRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -727,26 +725,6 @@ async function admitEvent({
     `Automation ${automationId} does not receive ${eventId}: ${problems.join(" ")}`,
   );
   return false;
-}
-
-/** What the service account sees of an event it may receive (`visiblePayload`). */
-async function visiblePayloadOf({
-  trigger,
-  payload,
-  runAsAccess,
-}: {
-  trigger: RegisteredTrigger | undefined;
-  payload: Record<string, unknown>;
-  runAsAccess: RunAsAccess | undefined;
-}): Promise<Record<string, unknown>> {
-  if (!trigger?.visiblePayload || !runAsAccess) return payload;
-  const visible = await trigger.visiblePayload({ payload, runAsAccess });
-  if (!isPayloadRecord(visible)) {
-    throw new TypeError(
-      `Trigger ${trigger.qualifiedId}: visiblePayload must return an object`,
-    );
-  }
-  return visible;
 }
 
 /** One delivery can match several triggers of an automation: one run for each. */

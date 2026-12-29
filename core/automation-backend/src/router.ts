@@ -94,6 +94,8 @@ import { resolveExampleScope } from "./example-scope-source";
 import {
   entityOfPayload,
   eventReadProblems,
+  missingRuleProblems,
+  visiblePayloadOf,
   resolveRunAsAccount,
   RUN_AS_DELETED_ERROR,
 } from "./dispatch/run-as";
@@ -1493,27 +1495,40 @@ export function createAutomationRouter(deps: RouterDeps) {
         deps: dispatchDeps,
         runAs: automation.runAs,
       });
-      // A sample names made-up objects nobody can read.
       const readProblems = new Map<string, readonly string[]>();
-      if (picked.source !== "sample") {
-        for (const trigger of automation.definition.triggers) {
-          readProblems.set(
-            trigger.id ?? deriveTriggerId(trigger),
-            runAs.state === "deleted"
-              ? [RUN_AS_DELETED_ERROR]
-              : await eventReadProblems({
-                  deps: dispatchDeps,
-                  trigger: triggerRegistry.getTrigger(trigger.event),
-                  payload: picked.payload,
-                  entity: await entityOfPayload({
-                    deps: dispatchDeps,
-                    trigger: triggerRegistry.getTrigger(trigger.event),
-                    payload: picked.payload,
-                  }),
-                  runAsAccess: runAs.access,
-                }),
-          );
+      const visiblePayloads = new Map<string, Record<string, unknown>>();
+      for (const declared of automation.definition.triggers) {
+        const triggerId = declared.id ?? deriveTriggerId(declared);
+        const trigger = triggerRegistry.getTrigger(declared.event);
+        const { payload } = picked;
+        if (runAs.state === "deleted") {
+          readProblems.set(triggerId, [RUN_AS_DELETED_ERROR]);
+          continue;
         }
+        // A sample names made-up objects nobody can read, so only what does not
+        // depend on them is checked.
+        if (picked.source === "sample") {
+          if (runAs.access) {
+            readProblems.set(
+              triggerId,
+              missingRuleProblems({ trigger, runAsAccess: runAs.access }),
+            );
+          }
+          continue;
+        }
+        const problems = await eventReadProblems({
+          deps: dispatchDeps,
+          trigger,
+          payload,
+          entity: await entityOfPayload({ deps: dispatchDeps, trigger, payload }),
+          runAsAccess: runAs.access,
+        });
+        readProblems.set(triggerId, problems);
+        if (problems.length > 0) continue;
+        visiblePayloads.set(
+          triggerId,
+          await visiblePayloadOf({ trigger, payload, runAsAccess: runAs.access }),
+        );
       }
       const state = await resolveExplainState({
         snapshot: runState?.scopeSnapshot,
@@ -1542,6 +1557,7 @@ export function createAutomationRouter(deps: RouterDeps) {
             state,
             outcomeChecks,
             readProblems,
+            visiblePayloads,
             names,
           }),
       });

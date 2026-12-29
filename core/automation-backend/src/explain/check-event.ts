@@ -7,6 +7,7 @@ import type {
   Trigger,
 } from "@checkstack/automation-common";
 import { buildInitialScope } from "../dispatch/scope";
+import { triggerReadRequirements } from "../dispatch/run-as";
 import { resolveRunSubject } from "../dispatch/run-subject";
 import { deriveTriggerId } from "../dispatch/trigger-subscriber";
 import type { RegisteredTrigger } from "@checkstack/automation-backend-api";
@@ -48,6 +49,12 @@ export interface CheckEventArgs {
    * trigger id (see `eventReadProblems`). Absent or empty: it would.
    */
   readProblems?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * What the service account sees of the event, by trigger id
+   * (`visiblePayload`), when that can differ from `payload`: the filter and the
+   * conditions of a run only ever get this.
+   */
+  visiblePayloads?: ReadonlyMap<string, Record<string, unknown>>;
 }
 
 /**
@@ -101,14 +108,16 @@ function scopeFor({
   trigger: Trigger;
   args: CheckEventArgs;
 }): Record<string, unknown> {
+  const triggerId = trigger.id ?? deriveTriggerId(trigger);
+  const payload = args.visiblePayloads?.get(triggerId) ?? args.payload;
   const scope = buildInitialScope({
-    triggerId: trigger.id ?? deriveTriggerId(trigger),
+    triggerId,
     triggerEventId: trigger.event,
-    payload: args.payload,
+    payload,
     startedAt: new Date(),
     subject: resolveRunSubject({
       trigger: args.getTrigger(trigger.event),
-      payload: args.payload,
+      payload,
     }),
   });
   // Pre-run gates read live health and outcome-condition snapshots only.
@@ -119,6 +128,21 @@ function scopeFor({
     ...(health === undefined ? {} : { health }),
     ...(outcomes === undefined ? {} : { outcomes }),
   };
+}
+
+/** Whether receiving an event of this trigger depends on what it is about. */
+function namesGuardedObjects({
+  registered,
+  args,
+}: {
+  registered: RegisteredTrigger | undefined;
+  args: CheckEventArgs;
+}): boolean {
+  return (
+    registered?.reads !== undefined ||
+    registered?.entityKind !== undefined ||
+    triggerReadRequirements({ trigger: registered, payload: args.payload }).length > 0
+  );
 }
 
 async function checkTrigger({
@@ -177,6 +201,16 @@ async function checkTrigger({
       detail: readProblems.join(" "),
       suggestion:
         "Give the service account a team role or the access rule, or pick another one under Run as.",
+    });
+  }
+
+  if (args.source === "sample" && namesGuardedObjects({ registered, args })) {
+    items.push({
+      kind: "trigger",
+      tone: "info",
+      title: "Access to the objects of the event was not checked",
+      detail:
+        "This is a sample event with made-up ids. A real event starts a run only when the service account may read what it is about.",
     });
   }
 
