@@ -90,3 +90,15 @@ export {
   type SecretReferenceAuthorization,
 } from "./secret-reference-authz";
 export { secretUseHint } from "./secret-use-denial";
+export {
+  authorizeStoredSecretUse,
+  dedupeDestinationSecretConflicts,
+  findStoredSecretRedirects,
+  formatStoredSecretRedirects,
+  scanDestinationSecretScope,
+  withStoredSecrets,
+  type DestinationSecretConflicts,
+  type StoredSecretAuthorization,
+  type StoredSecretRedirect,
+  type StoredSecretScope,
+} from "./stored-secret-destination";
