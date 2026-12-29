@@ -4,7 +4,7 @@ import type { EntityChanged, DispatchJob } from "@checkstack/automation-common";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import { createActionRegistry } from "../action-registry";
-import { makeDispatchDeps, makeRecordingAction, testPlugin } from "./test-fixtures";
+import { makeDispatchDeps, runStateSnapshot, makeRecordingAction, testPlugin } from "./test-fixtures";
 import { handleDispatchJob } from "./stage2-dispatch";
 import { createChangeDeriverRegistry } from "../entity/change-derivers";
 import type { AutomationStore } from "../automation-store";
@@ -247,7 +247,7 @@ describe("Stage-2 handleDispatchJob — reason: wake", () => {
       },
     } as never;
 
-    const { deps, runs } = makeDispatchDeps({ actions, healthStateProvider: healthClient });
+    const { deps, runs, state } = makeDispatchDeps({ actions, healthStateProvider: healthClient });
 
     // Build an automation with a wait_until then a recording action, suspend
     // it by dispatching while unhealthy is irrelevant — we seed the lock
@@ -314,11 +314,12 @@ describe("Stage-2 handleDispatchJob — reason: wake", () => {
       contextKey: "sys-1",
     });
     await deps.runStore.updateRunStatus("run-1", "waiting");
-    await deps.runStateStore.upsert({
-      runId: "run-1",
-      scopeSnapshot: { trigger: { payload: { id: "sys-1" } } },
-      lastActionPath: null,
-    });
+    state.states.set(
+      "run-1",
+      runStateSnapshot({
+        scopeSnapshot: { trigger: { payload: { id: "sys-1" } } },
+      }),
+    );
     const lockId = await deps.runStore.createWaitLockWithWakeRefs({
       runId: "run-1",
       actionPath: "actions[0]",

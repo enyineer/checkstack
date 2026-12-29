@@ -94,6 +94,14 @@ export interface EntityTriggerSpec<
    * real change; `prev === null` is a create and `next === null` a tombstone.
    */
   when(changed: EntityChangeOf<TState>): boolean;
+  /**
+   * Whether what the trigger is about is (still) true of an entity in `state`:
+   * for "a system went down" that it is down, however bad. Decides a trigger's
+   * `for:` duration - the wait ends early when it turns false, and starts over
+   * when the trigger fires again. `payload` is the payload it fired with. Pure +
+   * synchronous. Omit it for a trigger whose event cannot end.
+   */
+  stillHolds?(args: { state: TState; payload: NoInfer<TPayload> }): boolean;
 }
 
 /** Marks an entity trigger that went through {@link defineEntityTrigger}. */
@@ -223,6 +231,16 @@ export function toTriggerDefinition<TState extends Record<string, unknown>>(
     contextKey: spec.contextKey,
     contextKeyLabel: spec.contextKeyLabel,
     entityKind: spec.entity.kind,
+    ...(spec.stillHolds
+      ? {
+          stillHolds: ({ state, payload }) => {
+            const parsed = spec.entity.state.safeParse(state);
+            return parsed.success
+              ? (spec.stillHolds?.({ state: parsed.data, payload }) ?? true)
+              : false;
+          },
+        }
+      : {}),
     setup: makeEntityDrivenTriggerSetup<unknown, void>(),
   });
 }

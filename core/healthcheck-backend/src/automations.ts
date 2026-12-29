@@ -266,6 +266,9 @@ export const systemDegradedTrigger = defineEntityTrigger({
   contextKeyLabel: "system",
   toPayload: healthTransitionPayload,
   when: healthBecameDegraded,
+  // Also once it got worse: a system that goes from degraded to down has not
+  // recovered.
+  stillHolds: ({ state }) => state.status !== "healthy",
 });
 
 export const systemHealthyTrigger = defineEntityTrigger({
@@ -280,6 +283,7 @@ export const systemHealthyTrigger = defineEntityTrigger({
   contextKeyLabel: "system",
   toPayload: healthTransitionPayload,
   when: healthBecameHealthy,
+  stillHolds: ({ state }) => state.status === "healthy",
 });
 
 export const systemHealthChangedTrigger = defineEntityTrigger({
@@ -295,6 +299,7 @@ export const systemHealthChangedTrigger = defineEntityTrigger({
   contextKeyLabel: "system",
   toPayload: healthTransitionPayload,
   when: healthStatusChanged,
+  stillHolds: ({ state, payload }) => state.status === payload.newStatus,
 });
 
 /**

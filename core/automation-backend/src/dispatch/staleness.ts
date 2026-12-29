@@ -8,6 +8,7 @@
  * A run that waits for something NEW is not affected, however old it is.
  */
 import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
+import { endRun } from "./execution";
 import type { DispatchDeps } from "./types";
 
 /** Whether work that was due (or happened) at `since` may no longer start or continue a run. */
@@ -35,10 +36,6 @@ export async function expireRun({
   runId: string;
   since: Date;
 }): Promise<void> {
-  for (const lock of await deps.runStore.findWaitLocksByRun(runId)) {
-    await deps.runStore.deleteWaitLock(lock.id);
-  }
-  await deps.runStore.updateRunStatus(runId, "failed", tooLateMessage({ since }));
-  await deps.runStateStore.clear(runId);
+  await endRun({ deps, runId, status: "failed", errorMessage: tooLateMessage({ since }) });
   deps.logger.info(`Run ${runId} was not continued: its next step was due at ${since.toISOString()}.`);
 }

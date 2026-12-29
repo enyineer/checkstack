@@ -7,7 +7,7 @@ import { createArtifactTypeRegistry } from "../artifact-type-registry";
 import { readConditionRecord } from "./condition-reads";
 import { dispatchTrigger, resumeRun } from "./engine";
 import {
-  makeDispatchDeps,
+  makeDispatchDeps, runStateSnapshot,
   makeFailingAction,
   makeRecordingAction,
   testPlugin,
@@ -1112,16 +1112,20 @@ describe("dispatch engine — durable state + sweeper recovery", () => {
       triggerPayload: {},
       contextKey: null,
     });
-    await deps.runStateStore.upsert({
+    state.states.set(
       runId,
-      scopeSnapshot: {
-        trigger: { id: "test_event", eventId: "test.event", payload: {} },
-        variables: {},
-        artifacts: {},
-        now: new Date().toISOString(),
-      },
-      lastActionPath: "actions[0]",
-    });
+      runStateSnapshot({
+        scopeSnapshot: {
+          trigger: { id: "test_event", eventId: "test.event", payload: {} },
+          variables: {},
+          artifacts: {},
+          now: new Date().toISOString(),
+        },
+        lastActionPath: "actions[0]",
+        owner: "dead-process",
+        lastHeartbeatAt: new Date(Date.now() - 10 * 60_000),
+      }),
+    );
 
     const { recoverStalledRun } = await import("./engine");
     const recovered = await recoverStalledRun(deps, {
@@ -1153,9 +1157,9 @@ describe("dispatch engine — durable state + sweeper recovery", () => {
   });
 });
 
-// ─── Advisory lock prevents double-resume ────────────────────────────────
+// ─── Ownership prevents double-resume ────────────────────────────────────
 
-describe("dispatch engine — advisory lock", () => {
+describe("dispatch engine — run ownership", () => {
   it("blocks a second resumer while one is in-flight", async () => {
     const actionsReg = createActionRegistry();
     actionsReg.register(makeRecordingAction().definition, testPlugin);
@@ -1177,9 +1181,17 @@ describe("dispatch engine — advisory lock", () => {
     });
     expect(result.status).toBe("waiting");
 
-    // Acquire the advisory lock externally, simulating another instance.
-    const heldLock = await deps.runStateStore.tryAdvisoryLock(result.runId);
-    expect(heldLock).not.toBeNull();
+    // Claim the run externally, simulating another instance.
+    const { runId } = result;
+    const owner = "another-instance";
+    expect(
+      await deps.runStateStore.claim({
+        runId,
+        owner,
+        status: "waiting",
+        staleBefore: new Date(0),
+      }),
+    ).toBe(true);
 
     const { resumeRun } = await import("./engine");
     const blocked = await resumeRun(deps, {
@@ -1191,7 +1203,7 @@ describe("dispatch engine — advisory lock", () => {
     expect(blocked.status).toBe("waiting");
 
     // Release and retry — now it succeeds.
-    await heldLock!.release();
+    await deps.runStateStore.release({ runId, owner });
     const unblocked = await resumeRun(deps, {
       runId: result.runId,
       automation: auto,

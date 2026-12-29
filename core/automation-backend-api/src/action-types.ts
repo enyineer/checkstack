@@ -478,6 +478,15 @@ export interface TriggerDefinition<
   entityKind?: string;
 
   /**
+   * Whether what an entity-driven trigger is about is (still) true of the
+   * entity in `state`. Not set by plugins directly; declare it on
+   * `defineEntityTrigger`.
+   */
+  stillHolds?(args: {
+    state: Record<string, unknown>;
+    payload: TPayload;
+  }): boolean;
+  /**
    * Set when the trigger is a compiled OUTCOME (see
    * `outcomes/outcome-compiler.ts`): the dispatch gate then decides firing
    * from the trigger's `target` / `behavior` instead of `evaluateConfig`.

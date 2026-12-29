@@ -171,3 +171,27 @@ export function renderExpression(
 ): unknown {
   return evaluateExpression(parseCondition(source), context, { filters });
 }
+
+/**
+ * Render a template that gives a number of seconds: `{{ variables.wait }}`,
+ * `300`, or a bare expression. Undefined when the result is no duration (empty,
+ * not a number, negative); a template that cannot be evaluated throws.
+ */
+export function renderSeconds({
+  template,
+  context,
+  filters,
+}: {
+  template: string;
+  context: TemplateContext;
+  filters: FilterRegistry;
+}): number | undefined {
+  const rendered = template.includes("{{")
+    ? renderString(template, context, filters)
+    : renderExpression(template, context, filters);
+  const text = String(rendered ?? "").trim();
+  const seconds = Number(text);
+  return text === "" || !Number.isFinite(seconds) || seconds < 0
+    ? undefined
+    : Math.floor(seconds);
+}

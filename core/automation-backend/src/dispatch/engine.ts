@@ -12,14 +12,17 @@
  *   1. **Restart safety.** After every successful step the engine
  *      writes a scope snapshot keyed on `runId`. If the host process
  *      dies, the stalled-run sweeper (`stalled-sweeper.ts`) picks up
- *      any run whose heartbeat is older than the threshold, acquires
- *      a Postgres advisory lock, and resumes from the snapshot.
+ *      any run whose heartbeat is older than the threshold, takes it
+ *      over, and resumes from the snapshot.
  *
  *   2. **Horizontal scaling.** All trigger subscriptions use
  *      `mode: "work-queue"` so exactly one instance processes a given
- *      trigger event. Resume paths additionally take a Postgres
- *      session-level advisory lock per runId, so even two sweepers
- *      racing for the same stalled run can't both execute it.
+ *      trigger event. Every execution owns its run through a lease on
+ *      the run's state row (`execution.ts`): it renews the lease while it
+ *      works, checks it before each step, and stops when the run was
+ *      canceled or taken over. A wake that finds the run executing leaves
+ *      its mark on the wait lock; the execution picks it up when it
+ *      suspends.
  *
  *   3. **Suspensions anywhere.** `wait_for_trigger` and `delay` are
  *      supported at the top level, inside any depth of `choose`, inside
@@ -47,6 +50,19 @@
  *      resume path and are unaffected.
  */
 import { expireRun, isTooLate } from "./staleness";
+import {
+  assertOwned,
+  checkpoint,
+  dropWaitLocks,
+  endRun,
+  iterationKey,
+  newExecution,
+  RunHaltedError,
+  storedScopeAt,
+  templateContext,
+  withHeartbeat,
+} from "./execution";
+import { RUN_STALE_AFTER_MS } from "./run-state-store";
 import type {
   Action,
   ChooseInput,
@@ -90,6 +106,7 @@ import type { PersistedArtifact } from "../artifact-store";
 import {
   artifactRowOf,
   bindArtifact,
+  type FindArtifactSourceResolution,
   resolveArtifactKey,
   resolveFindArtifactKeys,
   resolveFindArtifactSource,
@@ -110,6 +127,7 @@ import { parseActionPath } from "./path-nav";
 import {
   renderConfig,
   renderExpression,
+  renderSeconds,
   renderString,
   renderValue,
 } from "./render";
@@ -147,6 +165,8 @@ import {
   type DispatchContext,
   type DispatchDeps,
   type LoadedAutomation,
+  type LoadedRun,
+  type LoadedWaitLock,
   type SequenceOutcome,
   type StepOutcome,
 } from "./types";
@@ -279,11 +299,14 @@ async function reseedRunMaskSet(
   if (values.length > 0) deps.secretRegistry.register(runId, values);
 }
 
+/** Name of the durable queue that runs a failed step again. */
+export const STEP_RETRY_QUEUE_NAME = "automation-step-retry";
+
 /** Name of the durable queue we use for crash-safe delays. */
 export const DELAY_QUEUE_NAME = "automation-delay";
 
 /**
- * Job payload for a delay-resume queue message. The queue's `startDelay`
+ * Job payload for a delay-resume (or step-retry) queue message. The queue's `startDelay`
  * carries the timing; the payload tells the consumer which run to wake.
  */
 export interface DelayResumeJob {
@@ -328,8 +351,23 @@ export interface DispatchTriggerArgs {
   contextKey: string | null;
   /** The delivery this run is for, see `automation_runs.dispatch_key`. */
   dispatchKey?: string;
+  /** The dwell this run is for, see `RunStore.createRun`. */
+  dwellId?: string;
   /** The service account, when the caller already looked it up. */
   runAs?: RunAsAccount;
+  /**
+   * Why the event cannot start anything: the automation's own setup does not
+   * evaluate. A failed run is recorded that says so.
+   */
+  problem?: string;
+}
+
+/** A run that is ready to start: everything that can fail to be read was read. */
+export interface PreparedRun {
+  /** Insert the run. Short, so it can happen under the concurrency lock. */
+  create: () => Promise<string>;
+  /** Execute the created run until it ends or suspends. */
+  execute: (args: { runId: string }) => Promise<{ runId: string; status: string }>;
 }
 
 /**
@@ -346,6 +384,18 @@ export async function dispatchTrigger(
   deps: DispatchDeps,
   args: DispatchTriggerArgs,
 ): Promise<{ runId: string; status: string }> {
+  const prepared = await prepareRun(deps, args);
+  return await prepared.execute({ runId: await prepared.create() });
+}
+
+/**
+ * The reads of {@link dispatchTrigger}. Nothing exists yet when one fails, so
+ * the event is delivered again.
+ */
+export async function prepareRun(
+  deps: DispatchDeps,
+  args: DispatchTriggerArgs,
+): Promise<PreparedRun> {
   const startedAt = new Date();
   const trigger = deps.registries.triggers.getTrigger(args.triggerEventId);
   // Before the run exists: a failed lookup then leaves the event to be
@@ -354,20 +404,27 @@ export async function dispatchTrigger(
     args.runAs ??
     (await resolveRunAsAccount({ deps, runAs: args.automation.runAs }));
   const refusal = await runAsRefusal({ deps, runAs, trigger, payload: args.payload });
-  if (refusal) {
-    // The run says why nothing happened, without the event it may not know.
-    const runId = await deps.runStore.createRun({
-      automationId: args.automation.id,
-      triggerId: args.triggerId,
-      triggerEventId: args.triggerEventId,
-      triggerPayload: {},
-      triggerPayloadVersion: trigger?.payloadVersion ?? 1,
-      contextKey: null,
-      dispatchKey: args.dispatchKey,
-      subject: EMPTY_RUN_SUBJECT,
-    });
-    await deps.runStore.updateRunStatus(runId, "failed", refusal);
-    return { runId, status: "failed" };
+  const problem = refusal ?? args.problem;
+  if (problem) {
+    // The run says why nothing happened, without an event it may not know.
+    return {
+      create: () =>
+        deps.runStore.createRun({
+          automationId: args.automation.id,
+          triggerId: args.triggerId,
+          triggerEventId: args.triggerEventId,
+          triggerPayload: refusal ? {} : args.payload,
+          triggerPayloadVersion: trigger?.payloadVersion ?? 1,
+          contextKey: refusal ? null : args.contextKey,
+          dispatchKey: args.dispatchKey,
+          dwellId: args.dwellId,
+          subject: EMPTY_RUN_SUBJECT,
+        }),
+      execute: async ({ runId }) => {
+        await deps.runStore.updateRunStatus(runId, "failed", problem);
+        return { runId, status: "failed" };
+      },
+    };
   }
   // The run's subject ("This run's system"), resolved once and stored with
   // the run: the trigger payload's `catalog.system` refs (an outcome
@@ -392,8 +449,7 @@ export async function dispatchTrigger(
   });
   // Pre-resolve live health state into scope before any condition or
   // template evaluation (the engine is sync, so this is the only place
-  // live state can be fetched). Before the run exists, like the lookup above:
-  // a failed read of the account's access leaves the event to be delivered again.
+  // live state can be fetched).
   await enrichScopeWithState({
     scope,
     client: deps.healthStateProvider,
@@ -403,57 +459,94 @@ export async function dispatchTrigger(
     transitionWindowMinutes: args.automation.definition.state_window_minutes,
     runAsAccess: runAs.access,
   });
-  const runId = await deps.runStore.createRun({
-    automationId: args.automation.id,
-    triggerId: args.triggerId,
-    triggerEventId: args.triggerEventId,
-    triggerPayload: args.payload,
-    triggerPayloadVersion: trigger?.payloadVersion ?? 1,
-    contextKey: args.contextKey,
-    dispatchKey: args.dispatchKey,
-    subject,
-  });
-
-  const ctx: DispatchContext = {
-    deps: withRunSecretCapture(deps, runId),
-    run: {
-      runId,
-      automation: args.automation,
-      triggerId: args.triggerId,
-      triggerEventId: args.triggerEventId,
-      contextKey: args.contextKey,
-      startedAt,
-    },
-    payload: args.payload,
-    scope,
-    resuming: false,
-    runAsAccess: runAs.access,
-  };
-
   // Outcome conditions anywhere in the definition read their targets' state
   // here, for the same reason (see `enrichScopeWithOutcomes`).
   await enrichRunScopeWithOutcomes({
-    scope: ctx.scope,
+    scope,
     deps,
     automation: args.automation,
   });
+  const execution = newExecution({ rootScope: scope });
+  return {
+    create: () =>
+      deps.runStore.createRun({
+        automationId: args.automation.id,
+        triggerId: args.triggerId,
+        triggerEventId: args.triggerEventId,
+        triggerPayload: args.payload,
+        triggerPayloadVersion: trigger?.payloadVersion ?? 1,
+        contextKey: args.contextKey,
+        dispatchKey: args.dispatchKey,
+        dwellId: args.dwellId,
+        subject,
+        initialState: { owner: execution.owner, scopeSnapshot: scope },
+      }),
+    execute: ({ runId }) =>
+      executeRun({
+        deps,
+        ctx: {
+          deps: withRunSecretCapture(deps, runId),
+          run: {
+            runId,
+            automation: args.automation,
+            triggerId: args.triggerId,
+            triggerEventId: args.triggerEventId,
+            contextKey: args.contextKey,
+            startedAt,
+          },
+          execution,
+          payload: args.payload,
+          scope,
+          resuming: false,
+          runAsAccess: runAs.access,
+        },
+      }),
+  };
+}
 
-  // Initial scope snapshot — gives the stalled sweeper something to
-  // work with even if we crash before the first step finishes.
-  await deps.runStateStore.upsert({
-    runId,
-    scopeSnapshot: ctx.scope,
-    lastActionPath: null,
-  });
-
-  const definition = args.automation.definition;
-  const outcome = await walkSequence(
-    definition.actions,
-    ["actions"],
-    ctx,
-  );
-
-  return await finalizeRun(ctx, outcome);
+/**
+ * Walk the run and record how it ended. An error that is not a step's own
+ * failure ends the run as failed: a run must never stay `running` with nobody
+ * executing it.
+ */
+async function executeRun({
+  deps,
+  ctx,
+  resumeRemainder,
+}: {
+  /** The deps the context's (secret-capturing) ones were made from. */
+  deps: DispatchDeps;
+  ctx: DispatchContext;
+  resumeRemainder?: ActionPath;
+}): Promise<{ runId: string; status: string }> {
+  const { runId } = ctx.run;
+  try {
+    const outcome = await withHeartbeat({
+      ctx,
+      run: async (): Promise<SequenceOutcome> => {
+        try {
+          return await walkSequence(
+            ctx.run.automation.definition.actions,
+            ["actions"],
+            ctx,
+            { resumeRemainder },
+          );
+        } catch (error) {
+          if (error instanceof RunHaltedError) throw error;
+          const reason = extractErrorMessage(error);
+          deps.logger.error(`Run ${runId} failed: ${reason}`);
+          return { kind: "stopped", reason, error: true };
+        }
+      },
+    });
+    return await finalizeRun({ deps, ctx, outcome });
+  } catch (error) {
+    if (!(error instanceof RunHaltedError)) throw error;
+    deps.secretRegistry?.drop(runId);
+    const run = await deps.runStore.loadRun(runId);
+    deps.logger.debug(`Run ${runId} stopped here: it is "${run?.status}"`);
+    return { runId, status: run?.status ?? "cancelled" };
+  }
 }
 
 /**
@@ -484,21 +577,6 @@ async function runAsRefusal({
   return problems.length > 0 ? RUN_AS_UNSET_ERROR : undefined;
 }
 
-/** End a run whose service account is gone: it must not go on as nobody. */
-async function failForDeletedRunAs({
-  deps,
-  runId,
-}: {
-  deps: DispatchDeps;
-  runId: string;
-}): Promise<void> {
-  for (const lock of await deps.runStore.findWaitLocksByRun(runId)) {
-    await deps.runStore.deleteWaitLock(lock.id);
-  }
-  await deps.runStore.updateRunStatus(runId, "failed", RUN_AS_DELETED_ERROR);
-  await deps.runStateStore.clear(runId);
-}
-
 export interface ResumeRunArgs {
   runId: string;
   automation: LoadedAutomation;
@@ -509,9 +587,10 @@ export interface ResumeRunArgs {
    */
   waitedAtPath: string;
   /**
-   * The wait this resume ends. It is deleted only once everything that can fail
-   * has been read, so a failed resume leaves the wait to be tried again; when it
-   * is gone already, another resume was faster.
+   * The wait this resume ends. It is marked as over first, and deleted once the
+   * run executes again: a resume that fails, or finds the run still executing
+   * another branch, leaves the mark for the next one. When it is gone already,
+   * another resume was faster.
    */
   waitLockId?: string;
   /**
@@ -529,267 +608,351 @@ export interface ResumeRunArgs {
 }
 
 /**
- * Resume a suspended run after a wait_for_trigger or delay satisfies.
+ * Resume a suspended run after its wait is over.
  *
  * Loads the persisted scope snapshot, rebuilds the dispatch context,
  * and walks the action tree with a `resumeRemainder` pointing at the
  * suspended action — the walker skips ahead, treats the suspended
- * action as already complete, and continues with its successor.
- *
- * Supports arbitrary nesting through `choose` branches. `parallel` /
- * `repeat` suspensions are rejected (and never persisted in the first
- * place).
+ * action as already complete, and continues with its successor. A wait of
+ * kind `retry` runs the suspended action itself again.
  */
 export async function resumeRun(
   deps: DispatchDeps,
   args: ResumeRunArgs,
 ): Promise<{ status: string }> {
-  const run = await deps.runStore.loadRun(args.runId);
-  if (!run) throw new Error(`Cannot resume — run ${args.runId} not found`);
+  const { runId } = args;
+  const run = await deps.runStore.loadRun(runId);
+  if (!run) throw new Error(`Cannot resume — run ${runId} not found`);
 
-  // Only a `waiting` run may be resumed. A run that was cancelled (restart
-  // mode / operator cancel) or already reached a terminal state must NEVER
-  // be resurrected by a late wake (wakeWaitingRuns, delay-expiry sweep, a
-  // racing queue job). Drop any stale wait lock for the run and return —
-  // mirrors the guard `checkWaitUntil` already applies for `until` locks.
-  if (run.status !== "waiting") {
-    const stale = await deps.runStore.findWaitLocksByRun(args.runId);
-    for (const lock of stale) {
-      await deps.runStore.deleteWaitLock(lock.id);
-    }
+  // A run that ended (canceled, timed out) must never be resurrected by a late
+  // wake.
+  if (run.status !== "waiting" && run.status !== "running") {
+    await dropWaitLocks({ deps, runId });
     deps.logger.debug(
-      `resumeRun: run ${args.runId} is "${run.status}", not "waiting"; dropped ${stale.length} stale wait lock(s) and skipped resume`,
+      `resumeRun: run ${runId} is "${run.status}"; skipped resume`,
     );
     return { status: run.status };
   }
 
-  if (args.dueAt && isTooLate({ since: args.dueAt })) {
-    await expireRun({ deps, runId: args.runId, since: args.dueAt });
-    return { status: "failed" };
+  let lock: LoadedWaitLock | undefined;
+  if (args.waitLockId !== undefined) {
+    lock = await deps.runStore.markWaitLockWoken({
+      id: args.waitLockId,
+      wokenAt: args.dueAt ?? new Date(),
+      payload: args.payload,
+    });
+    if (!lock) return { status: run.status };
   }
 
-  const runAs =
-    args.runAs ??
-    (await resolveRunAsAccount({ deps, runAs: args.automation.runAs }));
-  if (runAs.state === "deleted") {
-    await failForDeletedRunAs({ deps, runId: args.runId });
-    return { status: "failed" };
-  }
-
-  const waitedAt = parseActionPath(args.waitedAtPath);
-
-  // Try to acquire the advisory lock so two resumers don't race.
-  const lock = await deps.runStateStore.tryAdvisoryLock(args.runId);
-  if (!lock) {
+  const owner = crypto.randomUUID();
+  const claimed = await deps.runStateStore.claim({
+    runId,
+    owner,
+    status: "waiting",
+    staleBefore: new Date(Date.now() - RUN_STALE_AFTER_MS),
+  });
+  if (!claimed) {
+    // Still executing (a sibling branch, or the step that armed this wait), or
+    // resumed by someone else. The mark is seen when that execution suspends.
     deps.logger.debug(
-      `resumeRun: another instance already holds the lock for run ${args.runId}; skipping`,
+      `resumeRun: run ${runId} is executing; its wait is marked as over`,
     );
     return { status: run.status };
   }
 
+  let opened: Awaited<ReturnType<typeof openExecution>>;
   try {
-    if (args.waitLockId && !(await deps.runStore.loadWaitLock(args.waitLockId))) {
+    if (lock && !(await deps.runStore.loadWaitLock(lock.id))) {
+      await deps.runStateStore.release({ runId, owner });
       return { status: run.status };
     }
-    const persisted = await deps.runStateStore.load(args.runId);
-    const scope = persisted?.scopeSnapshot
-      ? { ...persisted.scopeSnapshot }
-      : buildInitialScope({
-          triggerId: run.triggerId,
-          triggerEventId: run.triggerEventId,
-          payload: run.triggerPayload,
-          startedAt: run.startedAt,
-          subject: run.subject ?? undefined,
-        });
-    if (args.payload !== undefined) {
-      scope.resume = { payload: args.payload };
+    const dueAt = lock?.wokenAt ?? args.dueAt;
+    if (dueAt && isTooLate({ since: dueAt })) {
+      await expireRun({ deps, runId, since: dueAt });
+      return { status: "failed" };
     }
-
-    // Re-resolve live state on resume: the system may have changed during
-    // the wait, so conditions after a wait must see current state, not
-    // the snapshot taken at suspension time.
-    await enrichScopeWithState({
-      scope,
-      client: deps.healthStateProvider,
-      logger: deps.logger,
-      contextKey: run.contextKey,
-      usesState: args.automation.definition.uses_state,
-      transitionWindowMinutes: args.automation.definition.state_window_minutes,
-      runAsAccess: runAs.access,
-    });
-    await enrichRunScopeWithOutcomes({
-      scope,
+    opened = await openExecution({
       deps,
+      run,
       automation: args.automation,
+      owner,
+      runAs: args.runAs,
+      resumePayload: lock?.wakePayload ?? args.payload,
+      retryPath: lock?.kind === "retry" ? lock.actionPath : undefined,
     });
-
-    if (args.waitLockId) await deps.runStore.deleteWaitLock(args.waitLockId);
-    await deps.runStore.updateRunStatus(args.runId, "running");
-    await deps.runStateStore.heartbeat(args.runId);
-
-    const wrappedDeps = withRunSecretCapture(deps, args.runId);
-    // Cross-pod mask re-seed: this pod may not be the one that resolved the
-    // run's secrets, so re-populate its (empty) mask set from the declared
-    // refs BEFORE walking / persisting — otherwise carried scope / artifact
-    // values would persist unmasked here. See `reseed-run-secrets.ts`.
-    await reseedRunMaskSet(deps, wrappedDeps, args.runId, args.automation);
-
-    const ctx: DispatchContext = {
-      deps: wrappedDeps,
-      run: {
-        runId: args.runId,
-        automation: args.automation,
-        triggerId: run.triggerId,
-        triggerEventId: run.triggerEventId,
-        contextKey: run.contextKey,
-        startedAt: run.startedAt,
-      },
-      payload: run.triggerPayload,
-      scope,
-      resuming: true,
-      runAsAccess: runAs.access,
-    };
-
-    // Drop the "actions" anchor before forwarding into the walker —
-    // we always start a resume at the top-level actions list, so the
-    // remainder is the rest of the suspended action's path.
-    const remainder = waitedAt.slice(1);
-    const outcome = await walkSequence(
-      args.automation.definition.actions,
-      ["actions"],
-      ctx,
-      { resumeRemainder: remainder },
-    );
-
-    return await finalizeRun(ctx, outcome);
-  } finally {
-    await lock.release();
+    if (!opened) return { status: "failed" };
+    if (!(await deps.runStore.updateRunStatus(runId, "running"))) {
+      return { status: "cancelled" };
+    }
+    // After the status: a crash in between leaves a run with a wait that is
+    // marked as over, which the sweeper continues.
+    if (lock) await deps.runStore.deleteWaitLock(lock.id);
+  } catch (error) {
+    await deps.runStateStore.release({ runId, owner });
+    throw error;
   }
+
+  // Drop the "actions" anchor before forwarding into the walker — we always
+  // start a resume at the top-level actions list, so the remainder is the rest
+  // of the suspended action's path.
+  return await executeRun({
+    deps,
+    ctx: opened,
+    resumeRemainder: parseActionPath(args.waitedAtPath).slice(1),
+  });
 }
 
 /**
- * Recover a stalled run. Loads from the durable snapshot, computes the
- * resume target as the next action after the last completed one, and
- * walks. The caller (`stalled-sweeper.ts`) holds the advisory lock for
- * us so a `resumeRun` racing against this one will skip cleanly.
+ * The context to continue a claimed run in: its stored scopes with the live
+ * state read again (it may have changed while the run waited). Ends the run and
+ * returns undefined when its service account is gone. Throws when something
+ * cannot be read right now.
  */
-export async function recoverStalledRun(
-  deps: DispatchDeps,
-  args: { runId: string; automation: LoadedAutomation },
-): Promise<{ status: string }> {
-  const run = await deps.runStore.loadRun(args.runId);
-  if (!run) throw new Error(`recoverStalledRun: run ${args.runId} not found`);
-  if (run.status !== "running") {
-    // Only genuinely-running runs are recoverable here. A `waiting` run is
-    // owned by the wait-lock / queue resume paths; recovering it would
-    // re-walk an intentional wait. (The sweeper now filters to `running`,
-    // but guard here too so a direct caller can't resurrect a wait.)
-    return { status: run.status };
-  }
-
-  // A live wait lock means this run is intentionally suspended (a wait the
-  // status update may not yet reflect, or a racing path). Refuse rather
-  // than from-top re-walk: re-running pre-wait actions has observable side
-  // effects. The wait-lock / queue resume paths own this run.
-  const existingLocks = await deps.runStore.findWaitLocksByRun(args.runId);
-  if (existingLocks.length > 0) {
-    deps.logger.debug(
-      `recoverStalledRun: run ${args.runId} holds ${existingLocks.length} live wait lock(s); leaving it to the wait/resume paths`,
-    );
-    return { status: run.status };
-  }
-
-  const persisted = await deps.runStateStore.load(args.runId);
-  if (!persisted) {
-    // No snapshot — give up on this run rather than re-running from
-    // scratch (it may have already had observable side effects).
-    await deps.runStore.updateRunStatus(
-      args.runId,
-      "failed",
-      "Stalled run had no persisted state; cannot safely recover",
-    );
-    await deps.runStateStore.clear(args.runId);
-    return { status: "failed" };
-  }
-  if (isTooLate({ since: persisted.lastHeartbeatAt })) {
-    await expireRun({ deps, runId: args.runId, since: persisted.lastHeartbeatAt });
-    return { status: "failed" };
-  }
-
-  const runAs = await resolveRunAsAccount({
-    deps,
-    runAs: args.automation.runAs,
-  });
+async function openExecution({
+  deps,
+  run,
+  automation,
+  owner,
+  runAs: knownRunAs,
+  resumePayload,
+  retryPath,
+}: {
+  deps: DispatchDeps;
+  run: LoadedRun;
+  automation: LoadedAutomation;
+  owner: string;
+  runAs?: RunAsAccount;
+  resumePayload?: Record<string, unknown>;
+  retryPath?: string;
+}): Promise<DispatchContext | undefined> {
+  const runId = run.id;
+  const runAs =
+    knownRunAs ?? (await resolveRunAsAccount({ deps, runAs: automation.runAs }));
   if (runAs.state === "deleted") {
-    await failForDeletedRunAs({ deps, runId: args.runId });
-    return { status: "failed" };
+    // It must not go on as nobody.
+    await endRun({ deps, runId, status: "failed", errorMessage: RUN_AS_DELETED_ERROR });
+    return undefined;
   }
+  const persisted = await deps.runStateStore.load(runId);
+  const scope = persisted
+    ? { ...persisted.scopeSnapshot }
+    : scopeOfRun({ run });
+  if (resumePayload !== undefined) scope.resume = { payload: resumePayload };
+  await enrichScopeWithState({
+    scope,
+    client: deps.healthStateProvider,
+    logger: deps.logger,
+    contextKey: run.contextKey,
+    usesState: automation.definition.uses_state,
+    transitionWindowMinutes: automation.definition.state_window_minutes,
+    runAsAccess: runAs.access,
+  });
+  await enrichRunScopeWithOutcomes({ scope, deps, automation });
 
-  await deps.runStore.updateRunStatus(args.runId, "running");
-  await deps.runStateStore.heartbeat(args.runId);
-
-  const wrappedDeps = withRunSecretCapture(deps, args.runId);
-  // Cross-pod mask re-seed (see `reseedRunMaskSet` in `resumeRun`): the
-  // sweeper pod recovering this stalled run did not resolve its secrets, so
-  // re-populate the mask set from the declared refs before re-walking.
-  await reseedRunMaskSet(deps, wrappedDeps, args.runId, args.automation);
-
-  const ctx: DispatchContext = {
+  const wrappedDeps = withRunSecretCapture(deps, runId);
+  // Cross-pod mask re-seed: this pod may not be the one that resolved the
+  // run's secrets, so re-populate its (empty) mask set from the declared
+  // refs BEFORE walking / persisting — otherwise carried scope / artifact
+  // values would persist unmasked here. See `reseed-run-secrets.ts`.
+  await reseedRunMaskSet(deps, wrappedDeps, runId, automation);
+  return {
     deps: wrappedDeps,
     run: {
-      runId: args.runId,
-      automation: args.automation,
+      runId,
+      automation,
       triggerId: run.triggerId,
       triggerEventId: run.triggerEventId,
       contextKey: run.contextKey,
       startedAt: run.startedAt,
     },
+    execution: {
+      ...newExecution({
+        rootScope: scope,
+        iterationScopes: persisted?.iterationScopes,
+        retryPath,
+      }),
+      owner,
+    },
     payload: run.triggerPayload,
-    scope: { ...persisted.scopeSnapshot },
+    scope,
     resuming: true,
     runAsAccess: runAs.access,
   };
+}
 
-  if (persisted.lastActionPath === null) {
-    // Crashed before the first step finished — start from the top.
-    const outcome = await walkSequence(
-      args.automation.definition.actions,
-      ["actions"],
-      ctx,
-    );
-    return await finalizeRun(ctx, outcome);
+/** The scope a run started with, for a run without stored state. */
+function scopeOfRun({ run }: { run: LoadedRun }): Record<string, unknown> {
+  return buildInitialScope({
+    triggerId: run.triggerId,
+    triggerEventId: run.triggerEventId,
+    payload: run.triggerPayload,
+    startedAt: run.startedAt,
+    subject: run.subject ?? undefined,
+  });
+}
+
+/**
+ * Continue a run whose execution died (see `RunStateStore.findStalledRunIds`),
+ * from its last completed action. Takes the run over first; does nothing when
+ * its owner turns out to be alive.
+ */
+export async function recoverStalledRun(
+  deps: DispatchDeps,
+  args: {
+    runId: string;
+    automation: LoadedAutomation;
+    /** Heartbeat age (ms) above which the owner is dead. */
+    staleAfterMs?: number;
+  },
+): Promise<{ status: string }> {
+  const { runId } = args;
+  const run = await deps.runStore.loadRun(runId);
+  if (!run) throw new Error(`recoverStalledRun: run ${runId} not found`);
+  if (run.status !== "running" && run.status !== "waiting") {
+    return { status: run.status };
   }
+  const waits = await deps.runStore.findWaitLocksByRun(runId);
+  // Suspended on purpose: whatever ends the wait continues the run.
+  if (run.status === "waiting" && waits.length > 0) return { status: run.status };
 
-  const lastDone = parseActionPath(persisted.lastActionPath);
-  if (lastDone.includes("parallel")) {
-    // Stalled inside a parallel branch without a wait lock means we
-    // lost branch concurrency state — we don't know which sibling
-    // branches completed (side effects done) versus were still
-    // running on the dead host. Rerunning the whole parallel would
-    // double-fire completed branches; recovering one branch in
-    // isolation would skip incomplete ones. Fail loudly so an
-    // operator notices. (Intentional waits inside parallel branches
-    // ride the wait-lock resume path, not this one — see
-    // `sweepExpiredWaitLocks` and `wakeWaitingRuns`.)
-    await deps.runStore.updateRunStatus(
-      args.runId,
-      "failed",
-      `Stalled inside parallel branch at ${persisted.lastActionPath} — branch concurrency state lost; manual recovery required`,
-    );
-    await deps.runStateStore.clear(args.runId);
+  const persisted = await deps.runStateStore.load(runId);
+  if (!persisted) {
+    // No snapshot — give up on this run rather than re-running from
+    // scratch (it may have already had observable side effects).
+    await endRun({
+      deps,
+      runId,
+      status: "failed",
+      errorMessage: "Stalled run had no persisted state; cannot safely recover",
+    });
     return { status: "failed" };
   }
-  // Mid-repeat-iteration stalls are safe: iterations are sequential
-  // and the path tells us exactly which iteration's body to resume.
+  const owner = crypto.randomUUID();
+  const claimed = await deps.runStateStore.claim({
+    runId,
+    owner,
+    status: run.status,
+    staleBefore: new Date(Date.now() - (args.staleAfterMs ?? RUN_STALE_AFTER_MS)),
+  });
+  if (!claimed) return { status: run.status };
 
-  const remainder = lastDone.slice(1);
-  const outcome = await walkSequence(
-    args.automation.definition.actions,
-    ["actions"],
-    ctx,
-    { resumeRemainder: remainder },
+  const { lastActionPath } = persisted;
+  const inParallel = [lastActionPath, ...waits.map((wait) => wait.actionPath)].find(
+    (path) => path && parseActionPath(path).includes("parallel"),
   );
-  return await finalizeRun(ctx, outcome);
+  if (inParallel) {
+    // Stalled inside a parallel branch means we lost branch concurrency
+    // state — we don't know which sibling branches completed (side effects
+    // done) versus were still running on the dead host. Rerunning the whole
+    // parallel would double-fire completed branches; recovering one branch in
+    // isolation would skip incomplete ones. Fail loudly so an operator
+    // notices. (Intentional waits inside parallel branches ride the wait-lock
+    // resume path, not this one.)
+    await endRun({
+      deps,
+      runId,
+      status: "failed",
+      errorMessage: `Stalled inside parallel branch at ${inParallel} — branch concurrency state lost; manual recovery required`,
+    });
+    return { status: "failed" };
+  }
+  if (waits.length > 0) {
+    // Died between arming a wait and suspending, or between a wake and going
+    // on. The wait says where the run is; going back to an earlier step would
+    // repeat its effects.
+    return await suspend({ deps, runId, owner, automation: args.automation });
+  }
+  if (isTooLate({ since: persisted.lastHeartbeatAt })) {
+    await expireRun({ deps, runId, since: persisted.lastHeartbeatAt });
+    return { status: "failed" };
+  }
+  const ctx = await openExecution({ deps, run, automation: args.automation, owner });
+  if (!ctx) return { status: "failed" };
+  if (!(await deps.runStore.updateRunStatus(runId, "running"))) {
+    return { status: "cancelled" };
+  }
+  // Without a completed step, start from the top. A stall in the middle of a
+  // `repeat` iteration is safe: iterations are sequential and the path tells
+  // exactly which iteration's body to continue.
+  return await executeRun({
+    deps,
+    ctx,
+    resumeRemainder:
+      lastActionPath === null ? undefined : parseActionPath(lastActionPath).slice(1),
+  });
+}
+
+/**
+ * Leave the run to its waits. A wait that was over before the run got here is
+ * continued right away: its wake could not claim the run then.
+ */
+async function suspend({
+  deps,
+  runId,
+  owner,
+  automation,
+}: {
+  deps: DispatchDeps;
+  runId: string;
+  owner: string;
+  automation: LoadedAutomation;
+}): Promise<{ status: string }> {
+  if (!(await deps.runStore.updateRunStatus(runId, "waiting"))) {
+    throw new RunHaltedError({ runId });
+  }
+  await deps.runStateStore.release({ runId, owner });
+  try {
+    const locks = await deps.runStore.findWaitLocksByRun(runId);
+    const [woken] = locks
+      .filter((lock) => lock.wokenAt !== null)
+      .toSorted((a, b) => Number(a.wokenAt) - Number(b.wokenAt));
+    if (woken) {
+      return await resumeRun(deps, {
+        runId,
+        automation,
+        waitLockId: woken.id,
+        waitedAtPath: woken.actionPath,
+      });
+    }
+  } catch (error) {
+    // The mark stays; the sweeper continues the run.
+    deps.logger.warn(
+      `Run ${runId}: could not continue after its wait yet: ${extractErrorMessage(error)}`,
+    );
+  }
+  return { status: "waiting" };
+}
+
+/**
+ * End a run whose wait ran out of time. Nothing happens while the run executes
+ * another branch, or when the wait turns out to be over; the caller's timer or
+ * the sweeper comes back.
+ */
+export async function failTimedOutWait({
+  deps,
+  lock,
+  errorMessage,
+}: {
+  deps: DispatchDeps;
+  lock: LoadedWaitLock;
+  errorMessage: string;
+}): Promise<boolean> {
+  const { runId } = lock;
+  const owner = crypto.randomUUID();
+  const claimed = await deps.runStateStore.claim({
+    runId,
+    owner,
+    status: "waiting",
+    staleBefore: new Date(Date.now() - RUN_STALE_AFTER_MS),
+  });
+  if (!claimed) return false;
+  const current = await deps.runStore.loadWaitLock(lock.id);
+  if (!current || current.wokenAt !== null) {
+    await deps.runStateStore.release({ runId, owner });
+    return false;
+  }
+  await endRun({ deps, runId, status: "failed", errorMessage });
+  return true;
 }
 
 /**
@@ -925,9 +1088,9 @@ async function reEnrichWaitScope(args: {
  * fail it (timeout-fail), or report "still waiting" so the caller
  * re-schedules another check.
  *
- * Read-only until it acts; `resumeRun` takes the per-run advisory lock so
- * a concurrent re-check / sweep can't double-resume. Idempotent: the lock
- * is deleted before resuming, so a duplicate check finds nothing.
+ * Read-only until it acts; `resumeRun` claims the run, so a concurrent
+ * re-check / sweep can't double-resume. A run that still executes (a sibling
+ * branch) is checked too: its wait is then marked as over.
  */
 export async function checkWaitUntil(
   deps: DispatchDeps,
@@ -954,8 +1117,8 @@ export async function checkWaitUntil(
     await deps.runStore.deleteWaitLock(args.waitLockId);
     return "gone";
   }
-  if (run.status !== "waiting") {
-    // Already resumed / cancelled / terminal — drop the stale lock.
+  if (run.status !== "waiting" && run.status !== "running") {
+    // Cancelled / terminal — drop the stale lock.
     await deps.runStore.deleteWaitLock(args.waitLockId);
     return "gone";
   }
@@ -965,22 +1128,21 @@ export async function checkWaitUntil(
     runAs: args.automation.runAs,
   });
   if (runAs.state === "deleted") {
-    await failForDeletedRunAs({ deps, runId: args.runId });
+    await endRun({
+      deps,
+      runId: args.runId,
+      status: "failed",
+      errorMessage: RUN_AS_DELETED_ERROR,
+    });
     return "failed";
   }
 
   // Rebuild the scope from the snapshot + re-enrich live state so the
   // condition sees CURRENT state, not the value at suspension time.
   const persisted = await deps.runStateStore.load(args.runId);
-  const scope = persisted?.scopeSnapshot
-    ? { ...persisted.scopeSnapshot }
-    : buildInitialScope({
-        triggerId: run.triggerId,
-        triggerEventId: run.triggerEventId,
-        payload: run.triggerPayload,
-        startedAt: run.startedAt,
-        subject: run.subject ?? undefined,
-      });
+  const scope = persisted
+    ? storedScopeAt({ state: persisted, actionPath: lock.actionPath })
+    : scopeOfRun({ run });
   await reEnrichWaitScope({
     deps,
     scope,
@@ -1022,14 +1184,12 @@ export async function checkWaitUntil(
 
   if (timedOut) {
     // continue_on_timeout = false → fail the run.
-    await deps.runStore.deleteWaitLock(args.waitLockId);
-    await deps.runStore.updateRunStatus(
-      args.runId,
-      "failed",
-      `wait_until timed out after waiting for its condition`,
-    );
-    await deps.runStateStore.clear(args.runId);
-    return "failed";
+    const failed = await failTimedOutWait({
+      deps,
+      lock,
+      errorMessage: `wait_until timed out after waiting for its condition`,
+    });
+    if (failed) return "failed";
   }
 
   return "still-waiting";
@@ -1037,43 +1197,40 @@ export async function checkWaitUntil(
 
 // ─── Run finalization ─────────────────────────────────────────────────────
 
-async function finalizeRun(
-  ctx: DispatchContext,
-  outcome: SequenceOutcome,
-): Promise<{ runId: string; status: string }> {
-  let status: "success" | "failed" | "waiting";
-  let errorMessage: string | undefined;
-  switch (outcome.kind) {
-    case "completed": {
-      status = "success";
-      break;
-    }
-    case "stopped": {
-      status = outcome.error ? "failed" : "success";
-      errorMessage = outcome.reason;
-      break;
-    }
-    case "suspended": {
-      status = "waiting";
-      break;
-    }
+async function finalizeRun({
+  deps,
+  ctx,
+  outcome,
+}: {
+  deps: DispatchDeps;
+  ctx: DispatchContext;
+  outcome: SequenceOutcome;
+}): Promise<{ runId: string; status: string }> {
+  const { runId } = ctx.run;
+  if (outcome.kind === "suspended") {
+    // Without a path: the suspending action already checkpointed its real one,
+    // and a crash recovery needs that to go on after the wait.
+    await checkpoint(ctx);
+    // A resume fills the mask set again, possibly on another pod.
+    deps.secretRegistry?.drop(runId);
+    const { status } = await suspend({
+      deps,
+      runId,
+      owner: ctx.execution.owner,
+      automation: ctx.run.automation,
+    });
+    return { runId, status };
   }
-  await ctx.deps.runStore.updateRunStatus(
-    ctx.run.runId,
+  await assertOwned(ctx);
+  const failed = outcome.kind === "stopped" && outcome.error === true;
+  const status = failed ? "failed" : "success";
+  await endRun({
+    deps,
+    runId,
     status,
-    errorMessage,
-  );
-  // Terminal runs drop their durable state. Suspended runs keep it so
-  // resumption has the scope to work with — but we must NOT clobber
-  // `lastActionPath`: the suspending action already checkpointed its real
-  // path, and a crash recovery needs that to resume from the wait rather
-  // than re-walking from actions[0] (which would re-fire pre-wait side
-  // effects). Omit it so the existing checkpoint survives.
-  await (status === "waiting" ? ctx.deps.runStateStore.upsert({
-      runId: ctx.run.runId,
-      scopeSnapshot: ctx.scope,
-    }) : ctx.deps.runStateStore.clear(ctx.run.runId));
-  return { runId: ctx.run.runId, status };
+    errorMessage: outcome.kind === "stopped" ? outcome.reason : undefined,
+  });
+  return { runId, status };
 }
 
 // ─── Sequence walker ──────────────────────────────────────────────────────
@@ -1116,7 +1273,10 @@ async function walkSequence(
       const path: ActionPath = [...basePath, i];
 
       if (i === targetIndex) {
-        if (remainder.length === 1) {
+        if (
+          remainder.length === 1 &&
+          ctx.execution.retryPath !== formatActionPath(path)
+        ) {
           // The action at this index is the suspended one. It already
           // ran; mark a synthetic step note (operators see it as
           // "resumed") and move past.
@@ -1127,7 +1287,7 @@ async function walkSequence(
         }
         // Descend into the container at this index with the deeper
         // remainder so the choose handler (etc.) can route correctly.
-        const outcome = await executeAction(action, path, ctx, {
+        const outcome = await runStep(action, path, ctx, {
           resumeRemainder: remainder.slice(1),
         });
         const propagated = propagate(outcome, action.continue_on_error, ctx, path);
@@ -1136,7 +1296,7 @@ async function walkSequence(
       }
 
       // After the resume target we walk normally — no more remainder.
-      const outcome = await executeAction(action, path, ctx);
+      const outcome = await runStep(action, path, ctx);
       const propagated = propagate(outcome, action.continue_on_error, ctx, path);
       if (propagated.terminal) return propagated.terminal;
     }
@@ -1145,7 +1305,7 @@ async function walkSequence(
 
   for (const [i, action] of actions.entries()) {
     const path: ActionPath = [...basePath, i];
-    const outcome = await executeAction(action, path, ctx);
+    const outcome = await runStep(action, path, ctx);
     const propagated = propagate(outcome, action.continue_on_error, ctx, path);
     if (propagated.terminal) return propagated.terminal;
   }
@@ -1189,6 +1349,38 @@ function propagate(
 interface ExecuteOptions {
   /** Forwarded into container actions during resume. */
   resumeRemainder?: ActionPath;
+}
+
+/**
+ * Execute one action, if this execution still owns the run. An error it throws
+ * (a template that cannot be evaluated, a path that does not exist anymore) is
+ * a failure of the step, subject to its `continue_on_error`.
+ */
+async function runStep(
+  action: Action,
+  path: ActionPath,
+  ctx: DispatchContext,
+  options: ExecuteOptions = {},
+): Promise<StepOutcome> {
+  await assertOwned(ctx);
+  try {
+    return await executeAction(action, path, ctx, options);
+  } catch (error) {
+    if (error instanceof RunHaltedError) throw error;
+    const message = extractErrorMessage(error);
+    const { runStore } = ctx.deps;
+    const { runId } = ctx.run;
+    const actionPath = formatActionPath(path);
+    // A wait the step armed before it failed must not continue the run later.
+    for (const lock of await runStore.findWaitLocksByRun(runId)) {
+      if (lock.actionPath === actionPath) await runStore.deleteWaitLock(lock.id);
+    }
+    const step = await runStore.findStepByPath(runId, actionPath);
+    if (step && (step.status === "running" || step.status === "waiting")) {
+      await runStore.updateStep(step.id, { status: "failed", errorMessage: message });
+    }
+    return { kind: "failed", error: message };
+  }
 }
 
 async function executeAction(
@@ -1277,10 +1469,6 @@ async function executeAction(
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
 
-function templateContext(ctx: DispatchContext): TemplateContext {
-  return ctx.scope as TemplateContext;
-}
-
 /**
  * Project the dispatch scope into the {@link ActionRunScope} handed to an
  * action's `execute`. The internal `variables` key is normalized to the
@@ -1355,20 +1543,120 @@ async function recordSkipStep(
   });
 }
 
-/**
- * Persist a scope snapshot + heartbeat after a step completes. Called
- * after every successful or terminal-non-failure outcome so the stalled
- * sweeper can resume cleanly.
- */
-async function checkpoint(
+// ─── Retry of a failed step ───────────────────────────────────────────────
+
+/** How often a step runs again after it failed for now. */
+const MAX_STEP_RETRIES = 3;
+/** The longest a step waits for its next attempt; longer means it failed. */
+const MAX_RETRY_DELAY_MS = 60 * 60_000;
+/** Head start of the queue job over the sweeper, its backstop. */
+const RETRY_SWEEP_GRACE_MS = 60_000;
+
+/** The step row to work on: a new one, or the failed one that runs again. */
+async function openStep(
   ctx: DispatchContext,
-  lastDonePath: ActionPath,
-): Promise<void> {
-  await ctx.deps.runStateStore.upsert({
-    runId: ctx.run.runId,
-    scopeSnapshot: ctx.scope,
-    lastActionPath: formatActionPath(lastDonePath),
+  input: {
+    path: ActionPath;
+    actionId: string | null;
+    actionKind: ActionKind;
+    providerActionId: string | null;
+  },
+): Promise<{ stepId: string; attempt: number }> {
+  const { runStore } = ctx.deps;
+  const { runId } = ctx.run;
+  const { path, ...step } = input;
+  const actionPath = formatActionPath(path);
+  if (ctx.execution.retryPath === actionPath) {
+    const failed = await runStore.findStepByPath(runId, actionPath);
+    if (failed) {
+      await runStore.updateStep(failed.id, {
+        status: "running",
+        incrementAttempts: true,
+      });
+      return { stepId: failed.id, attempt: failed.attempts + 1 };
+    }
+  }
+  const stepId = await runStore.createStep({ runId, actionPath, ...step });
+  return { stepId, attempt: 1 };
+}
+
+/**
+ * Suspend the run and execute the step at `path` again after `delayMs`.
+ * Undefined when it was tried often enough, or would have to wait too long.
+ */
+async function retryStepLater({
+  ctx,
+  path,
+  stepId,
+  attempt,
+  delayMs,
+  error,
+}: {
+  ctx: DispatchContext;
+  path: ActionPath;
+  stepId: string;
+  attempt: number;
+  delayMs: number;
+  error: string;
+}): Promise<StepOutcome | undefined> {
+  if (attempt > MAX_STEP_RETRIES) return undefined;
+  if (!Number.isFinite(delayMs) || delayMs > MAX_RETRY_DELAY_MS) return undefined;
+  const { runId } = ctx.run;
+  const seconds = Math.max(Math.ceil(delayMs / 1000), 1);
+  const retryAt = new Date(Date.now() + seconds * 1000);
+  const actionPath = formatActionPath(path);
+  const waitLockId = await ctx.deps.runStore.createWaitLock({
+    runId,
+    actionPath,
+    kind: "retry",
+    eventId: `@@retry:${runId}:${actionPath}`,
+    contextKey: null,
+    filterTemplate: null,
+    timeoutAt: new Date(retryAt.getTime() + RETRY_SWEEP_GRACE_MS),
   });
+  await ctx.deps.runStore.updateStep(stepId, {
+    status: "waiting",
+    errorMessage: error,
+    resultPayload: { attempt, retryAt: retryAt.toISOString() },
+  });
+  await wakeLater({
+    ctx,
+    queueName: STEP_RETRY_QUEUE_NAME,
+    waitLockId,
+    seconds,
+    jobId: `${runId}:${waitLockId}`,
+  });
+  return { kind: "suspended", stepId };
+}
+
+/**
+ * Enqueue the job that ends a wait. The wait lock is stored already and the
+ * sweeper ends it too, so a queue that is down only costs time.
+ */
+async function wakeLater({
+  ctx,
+  queueName,
+  waitLockId,
+  seconds,
+  jobId,
+}: {
+  ctx: DispatchContext;
+  queueName: string;
+  waitLockId: string;
+  seconds: number;
+  jobId: string;
+}): Promise<void> {
+  const { runId } = ctx.run;
+  try {
+    await ctx.deps.queueManager.getQueue<DelayResumeJob>(queueName).enqueue({
+      data: { runId, waitLockId },
+      options: { startDelay: seconds, jobId },
+    });
+  } catch (error) {
+    ctx.deps.logger.warn(
+      `Run ${runId}: could not schedule the end of a wait, the periodic check ends it: ${extractErrorMessage(error)}`,
+    );
+  }
 }
 
 // ─── Primitive: `action` (provider call) ─────────────────────────────────
@@ -1381,9 +1669,8 @@ async function executeProviderAction(
   const registry = ctx.deps.registries.actions;
   const registered = registry.getAction(action.action);
 
-  const stepId = await ctx.deps.runStore.createStep({
-    runId: ctx.run.runId,
-    actionPath: formatActionPath(path),
+  const { stepId, attempt } = await openStep(ctx, {
+    path,
     actionId: action.id ?? null,
     actionKind: "action",
     providerActionId: action.action,
@@ -1506,6 +1793,19 @@ async function executeProviderAction(
     const message =
       actionErrorMessage({ error: result.error }) ??
       "action returned success=false";
+    const mayRetry =
+      typeof result.error !== "object" || result.error.retryable !== false;
+    if (result.retryAfterMs !== undefined && mayRetry) {
+      const retry = await retryStepLater({
+        ctx,
+        path,
+        stepId,
+        attempt,
+        delayMs: result.retryAfterMs,
+        error: message,
+      });
+      if (retry) return retry;
+    }
     await ctx.deps.runStore.updateStep(stepId, {
       status: "failed",
       errorMessage: message,
@@ -1642,47 +1942,51 @@ async function executeChoose(
     providerActionId: null,
   });
 
-  // Resume path inside a choose looks like ["choose", branchIdx, "sequence", ...].
+  // Resume path inside a choose looks like ["choose", branchIdx, "sequence", ...]
+  // or, in the else branch, ["else", ...].
   if (resumeRemainder !== undefined && resumeRemainder.length > 0) {
-    if (resumeRemainder[0] !== "choose") {
+    const [branchKind, branchIdx, sequenceKey] = resumeRemainder;
+    const taken =
+      branchKind === "else"
+        ? {
+            sequence: action.else,
+            basePath: [...path, "else"],
+            inner: resumeRemainder.slice(1),
+            resumedBranch: "else" as const,
+          }
+        : branchKind === "choose" &&
+            typeof branchIdx === "number" &&
+            sequenceKey === "sequence"
+          ? {
+              sequence: action.choose[branchIdx]?.sequence,
+              basePath: [...path, "choose", branchIdx, "sequence"],
+              inner: resumeRemainder.slice(3),
+              resumedBranch: branchIdx,
+            }
+          : undefined;
+    if (!taken) {
       throw new Error(
-        `Resume path corrupt at ${formatActionPath(path)}: expected "choose", got ${JSON.stringify(
-          resumeRemainder[0],
+        `Resume path corrupt at ${formatActionPath(path)}: expected a branch of "choose", got ${JSON.stringify(
+          resumeRemainder,
         )}`,
       );
     }
-    const branchIdx = resumeRemainder[1];
-    if (typeof branchIdx !== "number") {
-      throw new TypeError(
-        `Resume path corrupt at ${formatActionPath(path)}: expected branch index`,
-      );
-    }
-    if (resumeRemainder[2] !== "sequence") {
-      throw new Error(
-        `Resume path corrupt at ${formatActionPath(path)}: expected "sequence", got ${JSON.stringify(
-          resumeRemainder[2],
-        )}`,
-      );
-    }
-    const inner = resumeRemainder.slice(3);
-    const branch = action.choose[branchIdx];
-    if (!branch) {
-      const message = `Resume target choose[${branchIdx}] no longer exists in this automation definition`;
+    if (!taken.sequence) {
+      const message = `Resume target ${
+        taken.resumedBranch === "else" ? "else" : `choose[${taken.resumedBranch}]`
+      } no longer exists in this automation definition`;
       await ctx.deps.runStore.updateStep(stepId, {
         status: "failed",
         errorMessage: message,
       });
       return { kind: "failed", error: message };
     }
-    const outcome = await walkSequence(
-      branch.sequence,
-      [...path, "choose", branchIdx, "sequence"],
-      ctx,
-      { resumeRemainder: inner },
-    );
+    const outcome = await walkSequence(taken.sequence, taken.basePath, ctx, {
+      resumeRemainder: taken.inner,
+    });
     await ctx.deps.runStore.updateStep(stepId, {
       status: groupStatus(outcome),
-      resultPayload: { resumedBranch: branchIdx },
+      resultPayload: { resumedBranch: taken.resumedBranch },
       errorMessage: outcome.kind === "stopped" && outcome.error ? outcome.reason : undefined,
     });
     if (outcome.kind === "completed") await checkpoint(ctx, path);
@@ -1794,7 +2098,7 @@ async function executeParallel(
     providerActionId: null,
   });
 
-  // Walk every branch concurrently. Promise.all resolves when each
+  // Walk every branch concurrently, until each
   // branch has reached a terminal outcome (completed / failed / stopped
   // / suspended). A branch reaching "suspended" means its inner
   // wait_for_trigger or delay wrote a wait-lock — the parallel keeps
@@ -1802,7 +2106,13 @@ async function executeParallel(
   const promises = action.parallel.map(async (a, i) =>
     walkSequence([a], [...path, "parallel", i], ctx),
   );
-  const outcomes = await Promise.all(promises);
+  // Every branch comes to its end first, also when one throws: none may go on
+  // behind a run that ended.
+  const settled = await Promise.allSettled(promises);
+  const outcomes = settled.map((branch): SequenceOutcome => {
+    if (branch.status === "rejected") throw branch.reason;
+    return branch.value;
+  });
 
   const branchOutcomes: Record<string, StoredBranchOutcome> = {};
   for (const [i, o] of outcomes.entries()) {
@@ -1947,21 +2257,20 @@ async function executeDelay(
   if ("seconds" in action.delay) {
     seconds = action.delay.seconds;
   } else {
-    const rendered = renderExpression(
-      action.delay.template,
-      templateContext(ctx),
-      ctx.deps.filters,
-    );
-    const n = typeof rendered === "number" ? rendered : Number(rendered);
-    if (!Number.isFinite(n) || n < 0) {
-      const message = `delay template evaluated to invalid duration: ${String(rendered)}`;
+    const rendered = renderSeconds({
+      template: action.delay.template,
+      context: templateContext(ctx),
+      filters: ctx.deps.filters,
+    });
+    if (rendered === undefined) {
+      const message = `delay template evaluated to an invalid duration (a number of seconds is needed): ${action.delay.template}`;
       await ctx.deps.runStore.updateStep(stepId, {
         status: "failed",
         errorMessage: message,
       });
       return { kind: "failed", error: message };
     }
-    seconds = Math.floor(n);
+    seconds = rendered;
   }
 
   const timeoutAt = new Date(Date.now() + seconds * 1000);
@@ -1979,10 +2288,13 @@ async function executeDelay(
   // load it without racing the step write below.
   await checkpoint(ctx, path);
 
-  const queue = ctx.deps.queueManager.getQueue<DelayResumeJob>(DELAY_QUEUE_NAME);
-  await queue.enqueue(
-    { data: { runId: ctx.run.runId, waitLockId }, options: { startDelay: seconds, jobId: `${ctx.run.runId}:${waitLockId}` } },
-  );
+  await wakeLater({
+    ctx,
+    queueName: DELAY_QUEUE_NAME,
+    waitLockId,
+    seconds,
+    jobId: `${ctx.run.runId}:${waitLockId}`,
+  });
 
   await ctx.deps.runStore.updateStep(stepId, {
     status: "waiting",
@@ -2040,7 +2352,7 @@ async function executeRepeat(
     });
   }
 
-  return await runRepeatLoop(action, path, ctx, stepId, 0, forEachList);
+  return await runRepeatLoop({ action, path, ctx, stepId, forEachList });
 }
 
 async function resumeRepeat(
@@ -2086,143 +2398,114 @@ async function resumeRepeat(
     (existing.resultPayload?.forEachList as unknown[] | undefined) ??
     undefined;
 
-  // Build the iteration-N child scope (matches the original execution
-  // so repeat.item / repeat.index resolve correctly during the
-  // resumed sequence walk).
-  const item =
-    forEachList === undefined ? undefined : forEachList[iterIdx];
-  const childScope = withRepeatContext(ctx.scope, {
-    index: iterIdx,
-    ...(item === undefined ? {} : { item }),
+  return await runRepeatLoop({
+    action,
+    path,
+    ctx,
+    stepId,
+    forEachList,
+    resume: { iteration: iterIdx, remainder: inner },
   });
-  const childCtx = { ...ctx, scope: childScope };
+}
 
-  const iterOutcome = await walkSequence(
-    action.repeat.sequence,
-    [...path, "repeat", iterIdx, "sequence"],
-    childCtx,
-    { resumeRemainder: inner },
-  );
-  if (iterOutcome.kind !== "completed") {
-    // Iteration didn't finish — propagate (suspended re-suspends the
-    // repeat, stopped/failed terminates the loop).
-    await ctx.deps.runStore.updateStep(stepId, {
-      status: iterOutcome.kind === "suspended" ? "waiting" : "failed",
-      resultPayload: { iterations: iterIdx, forEachList },
-      errorMessage:
-        iterOutcome.kind === "stopped" ? iterOutcome.reason : undefined,
-    });
-    return sequenceToStep(iterOutcome);
+/** What `repeat` reads of the run's scope anew when an iteration continues. */
+const LIVE_SCOPE_KEYS = ["health", "state", "resume"];
+
+/**
+ * The scope an iteration was suspended with, with the live state (and the event
+ * that ended the wait) of the run's scope. Undefined when none was stored.
+ */
+async function continuedIterationScope({
+  ctx,
+  key,
+}: {
+  ctx: DispatchContext;
+  key: string;
+}): Promise<Record<string, unknown> | undefined> {
+  const stored = ctx.execution.iterationScopes[key];
+  if (!stored) return undefined;
+  const scope = { ...stored };
+  for (const live of LIVE_SCOPE_KEYS) {
+    if (live in ctx.scope) scope[live] = ctx.scope[live];
   }
-
-  // Continue the loop from the next iteration.
-  return await runRepeatLoop(action, path, ctx, stepId, iterIdx + 1, forEachList);
+  // The iteration may have made the run about other systems.
+  await enrichRunScopeWithOutcomes({
+    scope,
+    deps: ctx.deps,
+    automation: ctx.run.automation,
+  });
+  return scope;
 }
 
 /**
- * Drive iterations from `startIter` forward. Used by both fresh
- * execution (start = 0) and resume (start = N+1 after iteration N
- * resumes to completion).
+ * Drive the iterations: from the first one, or from the one `resume` names,
+ * which continues after the wait it was suspended on and counts like any other.
  */
-async function runRepeatLoop(
-  action: RepeatInput,
-  path: ActionPath,
-  ctx: DispatchContext,
-  stepId: string,
-  startIter: number,
-  forEachList: unknown[] | undefined,
-): Promise<StepOutcome> {
-  const repeat = action.repeat;
-  let iterationsRun = startIter;
-  let outcome: SequenceOutcome = { kind: "completed" };
+async function runRepeatLoop({
+  action,
+  path,
+  ctx,
+  stepId,
+  forEachList,
+  resume,
+}: {
+  action: RepeatInput;
+  path: ActionPath;
+  ctx: DispatchContext;
+  stepId: string;
+  forEachList: unknown[] | undefined;
+  resume?: { iteration: number; remainder: ActionPath };
+}): Promise<StepOutcome> {
+  const { repeat } = action;
+  const { iterationScopes } = ctx.execution;
+  if ("for_each" in repeat && !forEachList) {
+    // Should never happen — fresh execution and resume both set this
+    // — but guard so we fail loud instead of silently iterating zero.
+    const message = `repeat at ${formatActionPath(path)} resumed without a cached for_each list`;
+    await ctx.deps.runStore.updateStep(stepId, {
+      status: "failed",
+      errorMessage: message,
+    });
+    return { kind: "failed", error: message };
+  }
+  const limit =
+    "count" in repeat
+      ? repeat.count
+      : "for_each" in repeat
+        ? (forEachList?.length ?? 0)
+        : (repeat.max_iterations ?? DEFAULT_MAX_ITERATIONS);
+  const holds = (condition: Condition, child: DispatchContext): boolean => {
+    try {
+      return evaluateCondition(condition, templateContext(child), ctx.deps.filters);
+    } catch {
+      return false;
+    }
+  };
 
-  if ("count" in repeat) {
-    for (let i = startIter; i < repeat.count; i += 1) {
-      const childScope = withRepeatContext(ctx.scope, { index: i });
-      outcome = await walkSequence(
-        repeat.sequence,
-        [...path, "repeat", i, "sequence"],
-        { ...ctx, scope: childScope },
-      );
-      iterationsRun = i + 1;
-      if (outcome.kind !== "completed") break;
-    }
-  } else if ("for_each" in repeat) {
-    if (!forEachList) {
-      // Should never happen — fresh execution and resume both set this
-      // — but guard so we fail loud instead of silently iterating zero.
-      const message = `repeat at ${formatActionPath(path)} resumed without a cached for_each list`;
-      await ctx.deps.runStore.updateStep(stepId, {
-        status: "failed",
-        errorMessage: message,
-      });
-      return { kind: "failed", error: message };
-    }
-    for (let i = startIter; i < forEachList.length; i += 1) {
-      const childScope = withRepeatContext(ctx.scope, {
+  let iterationsRun = resume?.iteration ?? 0;
+  let outcome: SequenceOutcome = { kind: "completed" };
+  for (let i = iterationsRun; i < limit; i += 1) {
+    const continued = i === resume?.iteration ? resume : undefined;
+    const sequencePath: ActionPath = [...path, "repeat", i, "sequence"];
+    const key = iterationKey(sequencePath);
+    const scope =
+      (continued && (await continuedIterationScope({ ctx, key }))) ??
+      withRepeatContext(ctx.scope, {
         index: i,
-        item: forEachList[i],
+        ...(forEachList === undefined ? {} : { item: forEachList[i] }),
       });
-      outcome = await walkSequence(
-        repeat.sequence,
-        [...path, "repeat", i, "sequence"],
-        { ...ctx, scope: childScope },
-      );
-      iterationsRun = i + 1;
-      if (outcome.kind !== "completed") break;
-    }
-  } else if ("while" in repeat) {
-    const max = repeat.max_iterations ?? DEFAULT_MAX_ITERATIONS;
-    let i = startIter;
-    while (i < max) {
-      const childScope = withRepeatContext(ctx.scope, { index: i });
-      const childCtx = { ...ctx, scope: childScope };
-      let cond: boolean;
-      try {
-        cond = evaluateCondition(
-          repeat.while,
-          templateContext(childCtx),
-          ctx.deps.filters,
-        );
-      } catch {
-        cond = false;
-      }
-      if (!cond) break;
-      outcome = await walkSequence(
-        repeat.sequence,
-        [...path, "repeat", i, "sequence"],
-        childCtx,
-      );
-      i += 1;
-      iterationsRun = i;
-      if (outcome.kind !== "completed") break;
-    }
-  } else {
-    const max = repeat.max_iterations ?? DEFAULT_MAX_ITERATIONS;
-    let i = startIter;
-    while (i < max) {
-      const childScope = withRepeatContext(ctx.scope, { index: i });
-      const childCtx = { ...ctx, scope: childScope };
-      outcome = await walkSequence(
-        repeat.sequence,
-        [...path, "repeat", i, "sequence"],
-        childCtx,
-      );
-      i += 1;
-      iterationsRun = i;
-      if (outcome.kind !== "completed") break;
-      let done: boolean;
-      try {
-        done = evaluateCondition(
-          repeat.until,
-          templateContext(childCtx),
-          ctx.deps.filters,
-        );
-      } catch {
-        done = false;
-      }
-      if (done) break;
-    }
+    const child: DispatchContext = { ...ctx, scope };
+    if ("while" in repeat && !continued && !holds(repeat.while, child)) break;
+    iterationScopes[key] = scope;
+    outcome = await walkSequence(repeat.sequence, sequencePath, child, {
+      resumeRemainder: continued?.remainder,
+    });
+    iterationsRun = i + 1;
+    // A suspended iteration needs its scope to go on.
+    if (outcome.kind === "suspended") break;
+    delete iterationScopes[key];
+    if (outcome.kind !== "completed") break;
+    if ("until" in repeat && holds(repeat.until, child)) break;
   }
 
   await ctx.deps.runStore.updateStep(stepId, {
@@ -2266,7 +2549,8 @@ async function executeVariables(
     return { kind: "failed", error: message };
   }
 
-  ctx.scope = extendVariables(ctx.scope, rendered);
+  // In place: the checkpoint reads this very object.
+  Object.assign(ctx.scope, extendVariables(ctx.scope, rendered));
   await ctx.deps.runStore.updateStep(stepId, {
     status: "success",
     resultPayload: { defined: Object.keys(rendered) },
@@ -2461,9 +2745,8 @@ async function executeFindArtifact(
   path: ActionPath,
   ctx: DispatchContext,
 ): Promise<StepOutcome> {
-  const stepId = await ctx.deps.runStore.createStep({
-    runId: ctx.run.runId,
-    actionPath: formatActionPath(path),
+  const { stepId, attempt } = await openStep(ctx, {
+    path,
     actionId: action.id ?? null,
     actionKind: "find_artifact",
     providerActionId: null,
@@ -2490,15 +2773,30 @@ async function executeFindArtifact(
   });
   if ("problem" in keys) return fail(keys.problem);
   const runAs = ctx.run.automation.runAs;
-  const source = await resolveFindArtifactSource({
-    from: config.from ?? "this_automation",
-    ownAutomationId: ctx.run.automation.id,
-    // Fails closed: no run-as account or no resolver reads no other automation.
-    readScope: async () =>
-      runAs && ctx.deps.artifactReadScopeFor
-        ? ctx.deps.artifactReadScopeFor(runAs)
-        : { kind: "ids", ids: [] },
-  });
+  let source: FindArtifactSourceResolution;
+  try {
+    source = await resolveFindArtifactSource({
+      from: config.from ?? "this_automation",
+      ownAutomationId: ctx.run.automation.id,
+      // Fails closed: no run-as account or no resolver reads no other automation.
+      readScope: async () =>
+        runAs && ctx.deps.artifactReadScopeFor
+          ? ctx.deps.artifactReadScopeFor(runAs)
+          : { kind: "ids", ids: [] },
+    });
+  } catch (error) {
+    // Not "nothing found": later steps would act on an answer nobody gave.
+    const message = `Could not check which automations the service account may read: ${extractErrorMessage(error)}`;
+    const retry = await retryStepLater({
+      ctx,
+      path,
+      stepId,
+      attempt,
+      delayMs: LOOKUP_RETRY_DELAY_MS,
+      error: message,
+    });
+    return retry ?? fail(message);
+  }
   if ("problem" in source) return fail(source.problem);
   const state = config.state ?? "open";
 
@@ -2558,6 +2856,9 @@ async function executeFindArtifact(
 }
 
 // ─── Primitive: `close_artifact` ─────────────────────────────────────────
+
+/** Wait before a step whose access lookup failed runs again. */
+const LOOKUP_RETRY_DELAY_MS = 30_000;
 
 const CLOSE_ARTIFACT_REF =
   /^\s*\{\{\s*artifacts\.([A-Za-z_]\w*)(?:\.([A-Za-z_][\w-]*))?\s*\}\}\s*$/;
@@ -2818,10 +3119,8 @@ async function executeWaitUntil(
   // re-evaluating ONCE against freshly re-enriched scope now that the lock is
   // armed: any change that landed during the window is now observable. If the
   // condition already holds, drop the lock (its wake-index rows cascade) and
-  // continue the current walk inline. Idempotent: the lock delete + the
-  // per-run advisory lock taken by any concurrent wake/resume path serialize
-  // this with a racing Stage-2 wake (whichever deletes the lock first wins;
-  // the loser sees `gone`).
+  // continue the current walk inline. Idempotent: the lock delete + this execution's claim on the run serialize this with a racing Stage-2 wake (it
+  // can only mark the lock as over, and finds it gone).
   let armedSatisfied = false;
   try {
     await reEnrichWaitScope({
@@ -2854,18 +3153,13 @@ async function executeWaitUntil(
   // Single durable timeout timer (NOT a poll loop). Only armed when a
   // deadline exists; otherwise the wait is purely event-driven.
   if (timeoutAt) {
-    const queue = ctx.deps.queueManager.getQueue<WaitTimeoutJob>(
-      WAIT_TIMEOUT_QUEUE_NAME,
-    );
-    await queue.enqueue(
-      { data: { runId: ctx.run.runId, waitLockId }, options: {
-        startDelay: Math.max(
-          Math.ceil((timeoutAt.getTime() - Date.now()) / 1000),
-          0,
-        ),
-        jobId: `${ctx.run.runId}:${waitLockId}:timeout`,
-      } },
-    );
+    await wakeLater({
+      ctx,
+      queueName: WAIT_TIMEOUT_QUEUE_NAME,
+      waitLockId,
+      seconds: Math.max(Math.ceil((timeoutAt.getTime() - Date.now()) / 1000), 0),
+      jobId: `${ctx.run.runId}:${waitLockId}:timeout`,
+    });
   }
 
   await ctx.deps.runStore.updateStep(stepId, {

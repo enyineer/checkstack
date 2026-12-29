@@ -1,157 +1,123 @@
 /**
- * Drizzle-backed durable scope + heartbeat persistence and Postgres
- * advisory-lock helpers for the dispatch engine.
+ * Drizzle-backed durable scope, ownership and heartbeat of runs.
  *
- * Scope snapshots are written after every successful step so a future
- * process can resume the run exactly where the prior process left off.
- * Heartbeats let the stalled-run sweeper distinguish healthy in-flight
- * runs from runs whose host crashed mid-execution.
+ * Scope snapshots are written after every successful step so a future process
+ * can continue the run where the prior one left off.
  *
- * Advisory locks ensure at most one instance is executing a given run
- * at a time. The lock auto-releases when the holding connection dies —
- * exactly what we want during crash recovery.
+ * Ownership is a lease on the state row: an execution holds the run with a
+ * random `owner` token and renews `last_heartbeat_at` while it works, also
+ * during one long step. A run whose lease went cold belonged to a process that
+ * died, and may be taken over. A lease row is used instead of an advisory lock
+ * because a run can take minutes: a lock would keep one of the few connections
+ * of the lock pool busy (and its session is ended when it idles too long).
  */
-import { and, eq, lt } from "drizzle-orm";
-import type {
-  AdvisoryLockHandle,
-  AdvisoryLockService,
-  SafeDatabase,
-} from "@checkstack/backend-api";
+import { and, eq, exists, inArray, isNull, lt, notExists, or, sql } from "drizzle-orm";
+import type { SafeDatabase } from "@checkstack/backend-api";
 
-import { automationRunState, automationRuns } from "../schema";
+import {
+  automationRunState,
+  automationRuns,
+  automationWaitLocks,
+} from "../schema";
 import type { RunSecretRegistry } from "./run-secret-registry";
 
+/** Heartbeat age above which the execution of a run is considered dead. */
+export const RUN_STALE_AFTER_MS = 60_000;
+
+type Scope = Record<string, unknown>;
+
 export interface RunStateSnapshot {
-  scopeSnapshot: Record<string, unknown>;
+  /** The scope outside every `repeat` iteration. */
+  scopeSnapshot: Scope;
+  /** The scope of each `repeat` iteration in progress, by its sequence path. */
+  iterationScopes: Record<string, Scope>;
   lastActionPath: string | null;
+  owner: string | null;
   lastHeartbeatAt: Date;
 }
 
 export interface RunStateStore {
-  /**
-   * Write or update the per-run durable state. `lastActionPath` is the
-   * path of the most recently completed action — resume walks the tree
-   * looking for this path and treats the action at it as already done.
-   *
-   * Omitting `lastActionPath` (vs. passing `null`) on an UPDATE preserves
-   * the existing checkpoint. This matters at suspend-finalization: the
-   * checkpoint written by the suspending action (its real path) must
-   * survive so a crash-recovery resumes from it rather than re-walking
-   * from `actions[0]`. Passing `null` explicitly still clobbers it (used
-   * only for the initial pre-first-step snapshot).
-   */
-  upsert(input: {
-    runId: string;
-    scopeSnapshot: Record<string, unknown>;
-    lastActionPath?: string | null;
-  }): Promise<void>;
-
   load(runId: string): Promise<RunStateSnapshot | undefined>;
 
-  /** Drop the state row — done at terminal run status. */
+  /** Drop the state row, once the run has ended. */
   clear(runId: string): Promise<void>;
 
-  /** Bump only the heartbeat. Used by long-running container handlers. */
-  heartbeat(runId: string): Promise<void>;
+  /**
+   * Take ownership of a run that is in `status`. False when another execution
+   * owns it (or the status is another one).
+   *
+   * A `waiting` run is free unless an owner is alive. A `running` run is only
+   * ever taken from an owner whose heartbeat is older than `staleBefore`.
+   */
+  claim(input: {
+    runId: string;
+    owner: string;
+    status: "running" | "waiting";
+    staleBefore: Date;
+  }): Promise<boolean>;
+
+  /** Renew the lease. False when the run was canceled or taken over. */
+  renew(input: { runId: string; owner: string }): Promise<boolean>;
+
+  /** Give the run up, so a wake can claim it. */
+  release(input: { runId: string; owner: string }): Promise<void>;
 
   /**
-   * Run ids of `status = 'running'` runs whose heartbeat is older than
-   * `threshold`. Returned in heartbeat-ascending order so the sweeper
-   * processes the most stale first.
+   * Store where the execution is. False when it does not own the run anymore;
+   * the row of a canceled run is never created again.
    *
-   * The status filter is load-bearing: `waiting` runs (suspended on a
-   * `delay` / `wait_for_trigger` / `wait_until`) keep their state row but
-   * are NOT stalled - they are owned by the wait-lock / queue resume
-   * paths. Returning them here would let the sweeper re-walk an
-   * intentional wait every cycle, re-firing pre-wait side effects and
-   * leaking wait locks. Only a `running` run whose heartbeat went cold is
-   * a genuine crash.
+   * `lastActionPath` is the most recently completed action; omitted, the stored
+   * one stays.
+   */
+  checkpoint(input: {
+    runId: string;
+    owner: string;
+    scopeSnapshot: Scope;
+    iterationScopes: Record<string, Scope>;
+    lastActionPath?: string;
+  }): Promise<boolean>;
+
+  /**
+   * Runs whose execution ended without saying so, the oldest first: `running`
+   * with a heartbeat older than `threshold` (or without state), and `waiting`
+   * with nothing left that could wake them.
    */
   findStalledRunIds(threshold: Date): Promise<string[]>;
-
-  /**
-   * Try to acquire a Postgres session-level advisory lock for the run on a
-   * dedicated pooled client. Returns a handle on acquisition (release it in
-   * a `finally`), or `null` if another instance already holds it.
-   *
-   * A dedicated client is required because the lock is held across the whole
-   * resume (which executes the run's actions — potentially long and
-   * involving external calls), so a transaction-scoped lock would mean a
-   * minutes-long open transaction. The session lock auto-releases when the
-   * holding connection dies (e.g. on process crash), so dead instances don't
-   * leak locks.
-   */
-  tryAdvisoryLock(runId: string): Promise<AdvisoryLockHandle | null>;
 }
 
 type Schema = {
   automationRunState: typeof automationRunState;
   automationRuns: typeof automationRuns;
+  automationWaitLocks: typeof automationWaitLocks;
 };
 
-/** Namespace run locks in the global advisory-lock space. */
-function runLockKey(runId: string): string {
-  return `automation.run:${runId}`;
-}
+const ownedBy = ({ runId, owner }: { runId: string; owner: string }) =>
+  and(eq(automationRunState.runId, runId), eq(automationRunState.owner, owner));
 
 export function createRunStateStore(
   db: SafeDatabase<Schema>,
-  advisoryLock: AdvisoryLockService,
   /**
-   * Run-scoped secret values accumulated during dispatch. When provided,
-   * the persisted `scopeSnapshot` is masked (Jenkins-style, by-value)
-   * BEFORE write — so a resolved connection credential threaded into
-   * `scope.variables` / `scope.artifacts` can't reach a replay reader
-   * (`getRunScopeForReplay`) unmasked. The registry is in-memory and gone
-   * by replay time, so persist-time is the only place masking can happen.
-   * Optional so tests / older boots degrade to no masking.
+   * Run-scoped secret values accumulated during dispatch. When provided, the
+   * persisted scopes are masked (by value) BEFORE the write, so a resolved
+   * credential in `scope.variables` / `scope.artifacts` can't reach a replay
+   * reader. The registry is in-memory and gone by replay time, so persist-time
+   * is the only place masking can happen. Optional so tests degrade to none.
    */
   secretRegistry?: RunSecretRegistry,
 ): RunStateStore {
   return {
-    async upsert(input) {
-      // Mask the scope snapshot at the persistence choke point — same
-      // pattern the run store uses for step / run output.
-      const maskedScope = (secretRegistry?.maskDeep(
-        input.runId,
-        input.scopeSnapshot,
-      ) ?? input.scopeSnapshot) as Record<string, unknown>;
-      // Omitting `lastActionPath` preserves the existing checkpoint on an
-      // UPDATE (so a suspend-finalization doesn't clobber the suspending
-      // action's path to null). The INSERT still needs a value, so a fresh
-      // row defaults to null.
-      const updateSet: Record<string, unknown> = {
-        scopeSnapshot: maskedScope,
-        lastHeartbeatAt: new Date(),
-        updatedAt: new Date(),
-      };
-      if (input.lastActionPath !== undefined) {
-        updateSet.lastActionPath = input.lastActionPath;
-      }
-      await db
-        .insert(automationRunState)
-        .values({
-          runId: input.runId,
-          scopeSnapshot: maskedScope,
-          lastActionPath: input.lastActionPath ?? null,
-        })
-        .onConflictDoUpdate({
-          target: automationRunState.runId,
-          set: updateSet,
-        });
-    },
-
     async load(runId) {
-      const rows = await db
+      const [row] = await db
         .select()
         .from(automationRunState)
         .where(eq(automationRunState.runId, runId))
         .limit(1);
-      const row = rows[0];
       if (!row) return;
       return {
         scopeSnapshot: row.scopeSnapshot,
+        iterationScopes: row.iterationScopes ?? {},
         lastActionPath: row.lastActionPath,
+        owner: row.owner,
         lastHeartbeatAt: row.lastHeartbeatAt,
       };
     },
@@ -162,39 +128,113 @@ export function createRunStateStore(
         .where(eq(automationRunState.runId, runId));
     },
 
-    async heartbeat(runId) {
-      await db
+    async claim({ runId, owner, status, staleBefore }) {
+      const cold = lt(automationRunState.lastHeartbeatAt, staleBefore);
+      const claimed = await db
+        .update(automationRunState)
+        .set({ owner, lastHeartbeatAt: new Date() })
+        .where(
+          and(
+            eq(automationRunState.runId, runId),
+            status === "waiting" ? or(isNull(automationRunState.owner), cold) : cold,
+            exists(
+              db
+                .select({ one: sql`1` })
+                .from(automationRuns)
+                .where(
+                  and(
+                    eq(automationRuns.id, automationRunState.runId),
+                    eq(automationRuns.status, status),
+                  ),
+                ),
+            ),
+          ),
+        )
+        .returning({ runId: automationRunState.runId });
+      return claimed.length > 0;
+    },
+
+    async renew({ runId, owner }) {
+      const renewed = await db
         .update(automationRunState)
         .set({ lastHeartbeatAt: new Date() })
-        .where(eq(automationRunState.runId, runId));
+        .where(ownedBy({ runId, owner }))
+        .returning({ runId: automationRunState.runId });
+      return renewed.length > 0;
+    },
+
+    async release({ runId, owner }) {
+      await db
+        .update(automationRunState)
+        .set({ owner: null })
+        .where(ownedBy({ runId, owner }));
+    },
+
+    async checkpoint({
+      runId,
+      owner,
+      scopeSnapshot,
+      iterationScopes,
+      lastActionPath,
+    }) {
+      const now = new Date();
+      const stored = await db
+        .update(automationRunState)
+        .set({
+          scopeSnapshot: maskScope({ secretRegistry, runId, scope: scopeSnapshot }),
+          iterationScopes: Object.fromEntries(
+            Object.entries(iterationScopes).map(([path, scope]) => [
+              path,
+              maskScope({ secretRegistry, runId, scope }),
+            ]),
+          ),
+          lastHeartbeatAt: now,
+          updatedAt: now,
+          ...(lastActionPath === undefined ? {} : { lastActionPath }),
+        })
+        .where(ownedBy({ runId, owner }))
+        .returning({ runId: automationRunState.runId });
+      return stored.length > 0;
     },
 
     async findStalledRunIds(threshold) {
-      // Join the run row so we only return runs that are actually
-      // `running`. A `waiting` run keeps its state snapshot but must NOT
-      // be re-walked by the sweeper - it is owned by the wait-lock /
-      // queue resume paths.
+      const lastSign = sql`coalesce(${automationRunState.lastHeartbeatAt}, ${automationRuns.startedAt})`;
       const rows = await db
-        .select({ runId: automationRunState.runId })
-        .from(automationRunState)
-        .innerJoin(
-          automationRuns,
-          eq(automationRuns.id, automationRunState.runId),
+        .select({ runId: automationRuns.id })
+        .from(automationRuns)
+        .leftJoin(
+          automationRunState,
+          eq(automationRunState.runId, automationRuns.id),
         )
         .where(
           and(
-            lt(automationRunState.lastHeartbeatAt, threshold),
-            eq(automationRuns.status, "running"),
+            inArray(automationRuns.status, ["running", "waiting"]),
+            sql`${lastSign} < ${sql.param(threshold, automationRunState.lastHeartbeatAt)}`,
+            or(
+              eq(automationRuns.status, "running"),
+              notExists(
+                db
+                  .select({ one: sql`1` })
+                  .from(automationWaitLocks)
+                  .where(eq(automationWaitLocks.runId, automationRuns.id)),
+              ),
+            ),
           ),
         )
-        .orderBy(automationRunState.lastHeartbeatAt);
+        .orderBy(lastSign);
       return rows.map((r) => r.runId);
     },
-
-    async tryAdvisoryLock(runId) {
-      // Acquire on a dedicated client (see interface doc) — the lock is held
-      // for the whole resume, so it must not ride a long-open transaction.
-      return advisoryLock.tryAcquire(runLockKey(runId));
-    },
   };
+}
+
+function maskScope({
+  secretRegistry,
+  runId,
+  scope,
+}: {
+  secretRegistry: RunSecretRegistry | undefined;
+  runId: string;
+  scope: Scope;
+}): Scope {
+  return (secretRegistry?.maskDeep(runId, scope) ?? scope) as Scope;
 }

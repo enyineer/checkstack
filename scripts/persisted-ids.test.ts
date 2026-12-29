@@ -49,6 +49,7 @@ import { baselineAnalyzerJob } from "../core/anomaly-backend/src/jobs";
 import {
   builtinTriggerWorker,
   delayResumeWorker,
+  stepRetryWorker,
   dispatchRunWorker,
   dwellFireWorker,
   runRetentionJob,
@@ -311,6 +312,14 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     queue: "automation-delay",
     group: "automation-delay-resume",
     jobId: "automation-delay",
+    retries: 3,
+  },
+  {
+    pluginId: "automation",
+    spec: stepRetryWorker,
+    queue: "automation-step-retry",
+    group: "automation-step-retry-worker",
+    jobId: "automation-step-retry",
     retries: 3,
   },
   {

@@ -2,15 +2,15 @@
  * Stalled-run sweeper.
  *
  * Periodically scans for runs whose heartbeat is older than a
- * configurable threshold and resumes them. Combined with the per-run
- * Postgres advisory lock, this gives the platform restart safety + safe
- * horizontal scaling: when an instance crashes mid-execution, another
- * instance picks up the dropped runs after the heartbeat threshold
+ * configurable threshold and resumes them. Each recovery takes the run over
+ * through its lease (`run-state-store.ts`), which gives the platform restart
+ * safety + safe horizontal scaling: when an instance crashes mid-execution,
+ * another instance picks up the dropped runs after the heartbeat threshold
  * elapses.
  *
- * Also sweeps expired wait locks:
- *   - `kind: "delay"` locks past `timeoutAt` resume the run (in case
- *     the queue scheduler lost the job).
+ * Also ends waits whose own signal was lost:
+ *   - `kind: "delay"` / `"retry"` locks past `timeoutAt` resume the run (in
+ *     case the queue lost the job).
  *   - `kind: "trigger"` locks past `timeoutAt` fail the run with a
  *     clear "wait timed out" error.
  *   - `kind: "until"` locks past `timeoutAt` apply the wait_until timeout
@@ -18,10 +18,13 @@
  *     for a lost timeout-timer job — a reactive `wait_until` is otherwise
  *     event-driven (Stage-1 wake), with no periodic re-check (reactive
  *     automation engine §7).
+ *   - a lock that is marked as over on a run that still waits: whoever woke
+ *     it could not continue the run.
  *
  * And expired `for:` dwell timers whose `automation-dwell` queue job was
  * lost: each is fired via `fireDwell` (which re-confirms state before
- * starting the run). Idempotent via the dwell row's delete-on-fire.
+ * starting the run). Idempotent: the dwell row and the run it starts change
+ * hands in one transaction.
  *
  * And outcome-trigger latches (`first` / `all`) that went stale: the
  * automation is gone or disabled, the trigger was removed or changed (a write
@@ -33,16 +36,19 @@ import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 
 import type { AutomationStore } from "../automation-store";
-import { checkWaitUntil, recoverStalledRun, resumeRun } from "./engine";
+import { checkWaitUntil, failTimedOutWait, recoverStalledRun } from "./engine";
+import { endRun } from "./execution";
+import { loadAutomation } from "./load-automation";
+import { automationOfWait, resumeWait } from "./resume-wait";
+import { RUN_STALE_AFTER_MS } from "./run-state-store";
 import { fireDwell } from "./dwell";
-import { resolveRunAsAccount } from "./run-as";
 import {
   evaluateAggregate,
   outcomeTriggerFingerprint,
   parseOutcomeParams,
 } from "./outcome-gate";
 import { deriveTriggerId, startRunRespectingMode } from "./trigger-subscriber";
-import type { DispatchDeps } from "./types";
+import type { DispatchDeps, LoadedWaitLock } from "./types";
 
 export interface StalledSweeperArgs {
   deps: DispatchDeps;
@@ -67,7 +73,6 @@ export interface StalledSweeper {
   stopAndWait: () => Promise<void>;
 }
 
-const DEFAULT_STALE_MS = 60_000; // 1 minute
 const DEFAULT_INTERVAL_MS = 30_000; // every 30 seconds
 
 /**
@@ -82,16 +87,14 @@ const WINDOW_EVENT_TTL_MS = 24 * 60 * 60_000; // 24 hours (the WindowSchema cap)
 export function startStalledSweeper(
   args: StalledSweeperArgs,
 ): StalledSweeper {
-  const staleMs = args.staleAfterMs ?? DEFAULT_STALE_MS;
+  const staleMs = args.staleAfterMs ?? RUN_STALE_AFTER_MS;
   const intervalMs = args.intervalMs ?? DEFAULT_INTERVAL_MS;
 
   const sweep = async (): Promise<void> => {
-    // Wait-aware sweeps run FIRST: they own `waiting` runs (delay / trigger
-    // / until expiry + resume). The stalled-run sweep is strictly for
-    // genuinely-`running` crashes and must not race ahead of them. (It now
-    // also filters to status='running', so it can't pick up a waiting run,
-    // but ordering keeps the wait paths authoritative within a cycle.)
+    // Waits first: they know where a run goes on. The stalled-run sweep is for
+    // runs nothing else would continue.
     await sweepExpiredWaitLocks(args);
+    await sweepWokenWaitLocks(args);
     await sweepExpiredDwells(args);
     await sweepExpiredWindowEvents(args);
     await sweepStaleLatches(args);
@@ -143,38 +146,53 @@ async function sweepStalledRuns(
   );
 
   for (const runId of stalled) {
-    const lock = await args.deps.runStateStore.tryAdvisoryLock(runId);
-    if (!lock) continue; // another instance already on it
     try {
       const run = await args.deps.runStore.loadRun(runId);
       if (!run) continue;
-      const automation = await args.automationStore.getById(run.automationId);
+      const automation = await loadAutomation({
+        automationStore: args.automationStore,
+        automationId: run.automationId,
+      });
       if (!automation) {
-        await args.deps.runStore.updateRunStatus(
+        await endRun({
+          deps: args.deps,
           runId,
-          "failed",
-          "automation deleted while run was stalled",
-        );
-        await args.deps.runStateStore.clear(runId);
+          status: "failed",
+          errorMessage: "automation deleted while run was stalled",
+        });
         continue;
       }
       args.logger.info(`automation sweeper: recovering run ${runId}`);
       await recoverStalledRun(args.deps, {
         runId,
-        automation: {
-          id: automation.id,
-          name: automation.name,
-          status: automation.status,
-          definition: automation.definition,
-          runAs: automation.runAs ?? null,
-        },
+        automation,
+        staleAfterMs: staleMs,
       });
     } catch (error) {
       args.logger.warn(
         `automation sweeper failed to recover ${runId}: ${extractErrorMessage(error)}`,
       );
-    } finally {
-      await lock.release();
+    }
+  }
+}
+
+/** End each wait on its own: one that cannot be ended now costs only itself. */
+async function endWaits({
+  args,
+  locks,
+  end,
+}: {
+  args: StalledSweeperArgs;
+  locks: LoadedWaitLock[];
+  end: (lock: LoadedWaitLock) => Promise<void>;
+}): Promise<void> {
+  for (const lock of locks) {
+    try {
+      await end(lock);
+    } catch (error) {
+      args.logger.warn(
+        `automation sweeper failed to end a wait of run ${lock.runId}: ${extractErrorMessage(error)}`,
+      );
     }
   }
 }
@@ -182,90 +200,61 @@ async function sweepStalledRuns(
 async function sweepExpiredWaitLocks(
   args: StalledSweeperArgs,
 ): Promise<void> {
-  const now = new Date();
-  const expired = await args.deps.runStore.sweepExpiredWaitLocks(now);
-  if (expired.length === 0) return;
+  const { deps, automationStore } = args;
+  const expired = await deps.runStore.sweepExpiredWaitLocks(new Date());
+  await endWaits({
+    args,
+    // One that is over already continues in `sweepWokenWaitLocks`.
+    locks: expired.filter((lock) => lock.wokenAt === null),
+    end: async (lock) => {
+      switch (lock.kind) {
+        case "until": {
+          // Backstop for a lost timeout-timer job: apply the wait_until timeout
+          // policy via checkWaitUntil (it re-evaluates one last time, then
+          // resumes-or-fails per continue_on_timeout). Idempotent. A reactive
+          // `until` lock without a timeout has no `timeoutAt`, so it never lands
+          // here — it is purely event-driven (Stage-1 wake).
+          const automation = await automationOfWait({ deps, automationStore, lock });
+          if (!automation) return;
+          await checkWaitUntil(deps, {
+            runId: lock.runId,
+            waitLockId: lock.id,
+            automation,
+          });
+          return;
+        }
+        case "delay":
+        case "retry": {
+          // The queue may have lost the job.
+          await resumeWait({
+            deps,
+            automationStore,
+            lock,
+            dueAt: lock.timeoutAt ?? undefined,
+          });
+          return;
+        }
+        case "trigger": {
+          await failTimedOutWait({
+            deps,
+            lock,
+            errorMessage: `wait_for_trigger timed out waiting for ${lock.eventId}`,
+          });
+        }
+      }
+    },
+  });
+}
 
-  for (const lock of expired) {
-    if (lock.kind === "until") {
-      // Backstop for a lost timeout-timer job: apply the wait_until timeout
-      // policy via checkWaitUntil (it re-evaluates one last time, then
-      // resumes-or-fails per continue_on_timeout). Idempotent. A reactive
-      // `until` lock without a timeout has no `timeoutAt`, so it never lands
-      // here — it is purely event-driven (Stage-1 wake).
-      const run = await args.deps.runStore.loadRun(lock.runId);
-      if (!run) {
-        await args.deps.runStore.deleteWaitLock(lock.id);
-        continue;
-      }
-      const automation = await args.automationStore.getById(run.automationId);
-      if (!automation) {
-        await args.deps.runStore.deleteWaitLock(lock.id);
-        await args.deps.runStore.updateRunStatus(
-          lock.runId,
-          "failed",
-          "automation deleted while run was suspended on wait_until",
-        );
-        await args.deps.runStateStore.clear(lock.runId);
-        continue;
-      }
-      await checkWaitUntil(args.deps, {
-        runId: lock.runId,
-        waitLockId: lock.id,
-        automation: {
-          id: automation.id,
-          name: automation.name,
-          status: automation.status,
-          definition: automation.definition,
-          runAs: automation.runAs ?? null,
-        },
-      });
-      continue;
-    }
-    if (lock.kind === "delay") {
-      // The queue scheduler may have lost the job — wake the run
-      // ourselves. Idempotent: resumeRun takes the advisory lock and
-      // skips if someone else already resumed.
-      const run = await args.deps.runStore.loadRun(lock.runId);
-      if (!run) {
-        await args.deps.runStore.deleteWaitLock(lock.id);
-        continue;
-      }
-      const automation = await args.automationStore.getById(run.automationId);
-      if (!automation) {
-        await args.deps.runStore.deleteWaitLock(lock.id);
-        continue;
-      }
-      // Before the lock goes: a failed lookup leaves the wait to be retried.
-      const runAs = await resolveRunAsAccount({
-        deps: args.deps,
-        runAs: automation.runAs ?? null,
-      });
-      await resumeRun(args.deps, {
-        runId: lock.runId,
-        waitLockId: lock.id,
-        runAs,
-        automation: {
-          id: automation.id,
-          name: automation.name,
-          status: automation.status,
-          definition: automation.definition,
-          runAs: automation.runAs ?? null,
-        },
-        waitedAtPath: lock.actionPath,
-        dueAt: lock.timeoutAt ?? undefined,
-      });
-      continue;
-    }
-    // Trigger lock expired without firing — fail the run.
-    await args.deps.runStore.deleteWaitLock(lock.id);
-    await args.deps.runStore.updateRunStatus(
-      lock.runId,
-      "failed",
-      `wait_for_trigger timed out waiting for ${lock.eventId}`,
-    );
-    await args.deps.runStateStore.clear(lock.runId);
-  }
+/** Continue runs whose wait is over, but which nobody could continue then. */
+async function sweepWokenWaitLocks(args: StalledSweeperArgs): Promise<void> {
+  const { deps, automationStore } = args;
+  await endWaits({
+    args,
+    locks: await deps.runStore.findWokenWaitLocks(),
+    end: (lock) =>
+      resumeWait({ deps, automationStore, lock, dueAt: lock.wokenAt ?? undefined }),
+  });
 }
 
 async function sweepExpiredDwells(

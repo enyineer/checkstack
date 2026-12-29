@@ -37,6 +37,7 @@ import {
   sampleEventPayload,
   findAutomationTemplate,
   AutomationDefinitionSchema,
+  StoredAutomationDefinitionSchema,
   normalizeRunSubject,
   type TriggerInfo,
   type SavedAutomation,
@@ -65,6 +66,7 @@ import {
   type RunAsApplication,
 } from "./automation-writes";
 import { dispatchTrigger } from "./dispatch/engine";
+import { ACTIVE_RUN_STATUSES, deleteSuspendedState } from "./dispatch/run-state";
 import type { DispatchDeps } from "./dispatch/types";
 import { loadAttention, type BrokenHandle } from "./definition-attention";
 import {
@@ -793,7 +795,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       // values / keys, not just malformed structure.
       // The saved automation the draft replaces: a step field that still holds
       // its saved value may exceed a limit tightened since.
-      const baseline = AutomationDefinitionSchema.safeParse(input.baseline);
+      const baseline = StoredAutomationDefinitionSchema.safeParse(input.baseline);
       const registries = {
         storedActions: baseline.success ? baseline.data.actions : undefined,
         triggerRegistry,
@@ -811,7 +813,10 @@ export function createAutomationRouter(deps: RouterDeps) {
           ? found
           : withoutKnownIssues({
               issues: found,
-              known: await collectDefinitionIssues(input.baseline, registries),
+              known: await collectDefinitionIssues(input.baseline, {
+                ...registries,
+                stored: true,
+              }),
             });
       // Target readability (the same gate create / update enforce) and
       // non-blocking target warnings, as the caller sees the targets.
@@ -1124,32 +1129,32 @@ export function createAutomationRouter(deps: RouterDeps) {
         return { success: true };
       }
 
-      const now = new Date();
       // Atomic: marking the run cancelled and tearing down its wait locks +
       // durable state must commit together. Without the transaction a failure
       // after the status update left the wait lock behind, so a later trigger
-      // event could resume a run that is already marked cancelled.
-      await db.transaction(async (tx) => {
-        await tx
+      // event could resume a run that is already marked cancelled. The run may
+      // end by itself since it was read; what it ended as then stands.
+      const cancelled = await db.transaction(async (tx) => {
+        const updated = await tx
           .update(schema.automationRuns)
           .set({
             status: "cancelled",
             errorMessage: "Canceled by an operator",
-            finishedAt: now,
+            finishedAt: new Date(),
           })
-          .where(eq(schema.automationRuns.id, input.id));
-
-        // Tear down any pending wait locks so a future trigger event
-        // doesn't accidentally resume a cancelled run.
-        await tx
-          .delete(schema.automationWaitLocks)
-          .where(eq(schema.automationWaitLocks.runId, input.id));
-
-        // Drop the per-run durable state — cancellation is terminal.
-        await tx
-          .delete(schema.automationRunState)
-          .where(eq(schema.automationRunState.runId, input.id));
+          .where(
+            and(
+              eq(schema.automationRuns.id, input.id),
+              inArray(schema.automationRuns.status, [...ACTIVE_RUN_STATUSES]),
+            ),
+          )
+          .returning({ id: schema.automationRuns.id });
+        // An execution in progress finds its state row gone before its next
+        // step, and stops.
+        await deleteSuspendedState({ tx, runIds: updated.map(({ id }) => id) });
+        return updated.length > 0;
       });
+      if (!cancelled) return { success: true };
 
       await signalService.broadcast({
         signal: AUTOMATION_RUN_COMPLETED,

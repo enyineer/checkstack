@@ -17,6 +17,8 @@ export interface LatchRow {
   triggerId: string;
   fingerprint: string;
   latchedAt: Date;
+  /** The delivery that fired, so its redelivery can fire (see `settleLatch`). */
+  dispatchKey: string | null;
 }
 
 export interface LatchStore {
@@ -32,6 +34,7 @@ export interface LatchStore {
     automationId: string;
     triggerId: string;
     fingerprint: string;
+    dispatchKey?: string;
   }): Promise<boolean>;
   /** Delete one latch (re-arm). Idempotent. */
   delete(args: { automationId: string; triggerId: string }): Promise<void>;
@@ -71,10 +74,10 @@ export function createLatchStore(db: SafeDatabase<Schema>): LatchStore {
       return row;
     },
 
-    async insertIfAbsent({ automationId, triggerId, fingerprint }) {
+    async insertIfAbsent({ automationId, triggerId, fingerprint, dispatchKey }) {
       const inserted = await db
         .insert(automationTargetLatches)
-        .values({ automationId, triggerId, fingerprint })
+        .values({ automationId, triggerId, fingerprint, dispatchKey })
         .onConflictDoNothing({
           target: [
             automationTargetLatches.automationId,
@@ -125,11 +128,17 @@ export function createInMemoryLatchStore(): LatchStore & {
     async find({ automationId, triggerId }) {
       return rows.get(key(automationId, triggerId));
     },
-    async insertIfAbsent({ automationId, triggerId, fingerprint }) {
+    async insertIfAbsent({ automationId, triggerId, fingerprint, dispatchKey }) {
       await Promise.resolve();
       const k = key(automationId, triggerId);
       if (rows.has(k)) return false;
-      rows.set(k, { automationId, triggerId, fingerprint, latchedAt: new Date() });
+      rows.set(k, {
+        automationId,
+        triggerId,
+        fingerprint,
+        latchedAt: new Date(),
+        dispatchKey: dispatchKey ?? null,
+      });
       return true;
     },
     async delete({ automationId, triggerId }) {
@@ -154,7 +163,9 @@ export function createInMemoryLatchStore(): LatchStore & {
  *
  *   - a latch with another fingerprint is stale (the trigger changed): it is
  *     dropped first;
- *   - met: fire iff the insert inserted (already latched = already fired);
+ *   - met: fire iff the insert inserted (already latched = already fired), or
+ *     this very delivery latched it before and did not get to start its run (a
+ *     run that did start is not started twice, see `dispatchKey`);
  *   - not met: delete the latch (re-arm), never fire.
  */
 export async function settleLatch({
@@ -163,12 +174,14 @@ export async function settleLatch({
   triggerId,
   fingerprint,
   met,
+  dispatchKey,
 }: {
   store: LatchStore;
   automationId: string;
   triggerId: string;
   fingerprint: string;
   met: boolean;
+  dispatchKey?: string;
 }): Promise<{ fired: boolean }> {
   const existing = await store.find({ automationId, triggerId });
   if (existing && existing.fingerprint !== fingerprint) {
@@ -184,6 +197,9 @@ export async function settleLatch({
     automationId,
     triggerId,
     fingerprint,
+    dispatchKey,
   });
-  return { fired };
+  if (fired || dispatchKey === undefined) return { fired };
+  const latched = await store.find({ automationId, triggerId });
+  return { fired: latched?.dispatchKey === dispatchKey };
 }

@@ -8,7 +8,7 @@ import {
 import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
 import { createActionConfigValidator } from "./config-registry-validator";
 import { createAutomationConnectionUsage } from "./connection-usage";
-import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS, configRegistryValidatorExtensionPoint, createBackendPlugin, coreHooks, coreServices, runOnce, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
+import { OUTWARD_STALE_AFTER_SECONDS, configRegistryValidatorExtensionPoint, createBackendPlugin, coreHooks, coreServices, runOnce, runUpgradeStep, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
   automationResource,
@@ -94,14 +94,17 @@ import { createAutomationStore } from "./automation-store";
 import { reportDefinitionAttention } from "./definition-attention";
 import { collectDefinitionIssues } from "./validate-definition";
 import {
-  backfillActionConfigSecrets,
+  scheduleActionConfigSecretBackfill,
   createActionConfigSecrets,
   withActionConfigSecrets,
 } from "./action-config-secret-store";
 import { createAutomationRouter } from "./router";
 import { runWebhookSubscriptionMigration } from "./migration/from-webhook-subscriptions";
 import { runDefinitionUpgradeMigration } from "./migration/definition-upgrades";
-import { createDelayQueueWorker } from "./dispatch/delay-queue";
+import {
+  createDelayQueueWorker,
+  createStepRetryQueueWorker,
+} from "./dispatch/delay-queue";
 import { createDwellQueueWorker } from "./dispatch/dwell-queue";
 import { createWaitTimeoutQueueWorker } from "./dispatch/wait-timeout-queue";
 import { createDispatchQueueWorker } from "./dispatch/stage2-dispatch";
@@ -624,7 +627,6 @@ export default createBackendPlugin({
         );
         const runStateStore = createRunStateStore(
           database,
-          advisoryLock,
           secretRegistry,
         );
         const dwellStore = createDwellStore(database);
@@ -634,7 +636,7 @@ export default createBackendPlugin({
         const latchStore = createLatchStore(database);
         const latchCleanedStore = withOutcomeLatchCleanup({
           store: withActionConfigSecrets({
-            store: createAutomationStore(database),
+            store: createAutomationStore(database, logger),
             secrets: actionConfigSecrets,
           }),
           latchStore,
@@ -667,6 +669,7 @@ export default createBackendPlugin({
         // Fail-open: the write has committed, the check is only information.
         const definitionCheck = (definition: unknown) =>
           collectDefinitionIssues(definition, {
+            stored: true,
             triggerRegistry,
             actionRegistry,
             artifactTypes: artifactTypeRegistry,
@@ -1238,6 +1241,13 @@ export default createBackendPlugin({
             logger,
           }),
         );
+        env.registerWorker(
+          createStepRetryQueueWorker({
+            deps,
+            automationStore: store,
+            logger,
+          }),
+        );
 
         // `for:` dwell: register the consumer that fires when a dwell's
         // scheduled job pops, re-confirming state before starting the run.
@@ -1291,12 +1301,12 @@ export default createBackendPlugin({
         // before now were buffered and are flushed on wiring.
         membershipSubscription = onHook({
           hook: TARGET_MEMBERSHIP_CHANGED_HOOK,
-          listener: async (change) => {
+          listener: async (change, meta) => {
             await handleTargetMembershipChanged({
               deps,
               automationStore: store,
               change,
-              logger,
+              deliveryId: meta?.eventId,
               // Waits on outcome CONDITIONS re-evaluate too.
               conditionEntityKinds: outcomeRegistry
                 .getOutcomes()
@@ -1317,7 +1327,7 @@ export default createBackendPlugin({
 
         // Restart safety + horizontal scaling: periodically scan for
         // runs whose heartbeat is older than the threshold and resume
-        // them under an advisory lock.
+        // them.
         stalledSweeper = startStalledSweeper({
           deps,
           automationStore: store,
@@ -1386,16 +1396,11 @@ export default createBackendPlugin({
         // Move inline action-config secrets written before the extraction
         // channel (and by the webhook-subscription migration above) into the
         // internal secret store. Idempotent, advisory-locked, fail-open.
-        await runUpgradeStep({
-          name: "Moving inline secrets of automations into the secret store",
+        scheduleActionConfigSecretBackfill({
+          db: database,
+          secrets: initResult.actionConfigSecrets,
+          advisoryLock: initResult.advisoryLock,
           logger,
-          run: () =>
-            backfillActionConfigSecrets({
-              db: database,
-              secrets: initResult.actionConfigSecrets,
-              advisoryLock: initResult.advisoryLock,
-              logger,
-            }),
         });
 
         logger.debug("✅ Automation Backend afterPluginsReady complete.");

@@ -13,7 +13,7 @@
  *     filter, dwell, and concurrency mode).
  *   - `"wake"`    → resume the suspended `wait_until` (`checkWaitUntil`,
  *     which re-enriches scope, re-evaluates, and resumes or fails-on-timeout;
- *     idempotent via the per-run advisory lock).
+ *     idempotent: only one resume claims the run).
  *
  * Mirrors the delay / dwell consumer wiring. `consumerGroup:
  * "automation-dispatch-run"`, `maxRetries: 3`.
@@ -36,7 +36,9 @@ import {
   startRunsForAutomationEvent,
 } from "./trigger-subscriber";
 import { isTooLate } from "./staleness";
-import type { DispatchDeps, LoadedAutomation } from "./types";
+import { loadAutomation } from "./load-automation";
+import { automationOfWait } from "./resume-wait";
+import type { DispatchDeps } from "./types";
 
 /** Durable Stage-2 queue name (reactive automation engine §13.1). */
 export const DISPATCH_QUEUE_NAME = "automation-dispatch";
@@ -117,21 +119,6 @@ export function payloadDriftMessage({
   return `Skipping trigger ${triggerId} for ${changed.kind} ${changed.id}: ${reason}`;
 }
 
-async function loadAutomation(
-  automationStore: AutomationStore,
-  automationId: string,
-): Promise<LoadedAutomation | undefined> {
-  const automation = await automationStore.getById(automationId);
-  if (!automation) return undefined;
-  return {
-    id: automation.id,
-    name: automation.name,
-    status: automation.status,
-    definition: automation.definition,
-    runAs: automation.runAs ?? null,
-  };
-}
-
 /**
  * Handle one Stage-2 job. Exported (not just the consumer) so tests can
  * drive it directly without a real queue.
@@ -149,7 +136,10 @@ export async function handleDispatchJob(args: {
 
   if (job.reason === "trigger") {
     if (isTooLate({ since: changedAt })) return "stale";
-    const automation = await loadAutomation(automationStore, job.automationId);
+    const automation = await loadAutomation({
+      automationStore,
+      automationId: job.automationId,
+    });
     if (!automation) {
       deps.logger.debug(
         `stage2: automation ${job.automationId} gone; dropping trigger job`,
@@ -225,26 +215,11 @@ export async function handleDispatchJob(args: {
     );
     return;
   }
-  const run = await deps.runStore.loadRun(job.runId);
-  if (!run) {
-    await deps.runStore.deleteWaitLock(job.waitLockId);
-    return;
-  }
-  const automation = await loadAutomation(automationStore, run.automationId);
-  if (!automation) {
-    await deps.runStore.deleteWaitLock(job.waitLockId);
-    await deps.runStore.updateRunStatus(
-      job.runId,
-      "failed",
-      "automation deleted while run was suspended on wait_until",
-    );
-    await deps.runStateStore.clear(job.runId);
-    return;
-  }
+  const automation = await automationOfWait({ deps, automationStore, lock });
+  if (!automation) return;
   // checkWaitUntil re-enriches scope (with every ref the wait depends on +
   // the changed ref), re-evaluates the full condition, and resumes (or
-  // applies timeout). Idempotent: it deletes the lock before resuming and
-  // resumeRun takes the per-run advisory lock.
+  // applies timeout). Idempotent: resumeRun claims the run and deletes the lock.
   await checkWaitUntil(deps, {
     runId: job.runId,
     waitLockId: job.waitLockId,

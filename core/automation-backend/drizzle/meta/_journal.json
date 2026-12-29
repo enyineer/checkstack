@@ -176,6 +176,13 @@
       "when": 1798086221441,
       "tag": "0024_rainy_thaddeus_ross",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798566167711,
+      "tag": "0025_slimy_lester",
+      "breakpoints": true
     }
   ]
 }

@@ -139,8 +139,8 @@ export type ArtifactReadPrincipal =
 /**
  * The automations whose artifacts `principal` may read: the same rule as the
  * UI (`automation.automation.read`, global or through team grants). Pure
- * apart from the injected `resolveReadScope` (the auth service). FAILS
- * CLOSED: no principal, or an auth error, reads nothing.
+ * apart from the injected `resolveReadScope` (the auth service). No principal
+ * reads nothing; an auth error is thrown, it does not mean "nothing found".
  */
 export async function resolveArtifactReadScope({
   principal,
@@ -161,17 +161,13 @@ export async function resolveArtifactReadScope({
     granted: [...principal.accessRules],
     rule: automationAccess.read.qualifiedId,
   });
-  try {
-    return await resolveReadScope({
-      userId: principal.id,
-      userType: "application",
-      objectType: automationResourceTypes.automation,
-      action: "read",
-      hasGlobalAccess,
-    });
-  } catch {
-    return EMPTY_READ_SCOPE;
-  }
+  return await resolveReadScope({
+    userId: principal.id,
+    userType: "application",
+    objectType: automationResourceTypes.automation,
+    action: "read",
+    hasGlobalAccess,
+  });
 }
 
 /** Whether a read scope covers one automation id. */

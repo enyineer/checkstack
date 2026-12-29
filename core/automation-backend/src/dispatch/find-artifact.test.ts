@@ -78,15 +78,15 @@ describe("resolveArtifactReadScope (who may read another automation's artifacts)
     expect(calls).toEqual([]);
   });
 
-  it("fails closed: no principal or an auth error reads nothing", async () => {
+  it("no principal reads nothing; an auth error is not an answer", async () => {
     expect(
       await resolveArtifactReadScope({
         principal: { kind: "none" },
         resolveReadScope: authWithTeamGrant([]),
       }),
     ).toEqual(EMPTY_READ_SCOPE);
-    expect(
-      await resolveArtifactReadScope({
+    await expect(
+      resolveArtifactReadScope({
         principal: {
           kind: "application",
           id: "app-global",
@@ -96,7 +96,7 @@ describe("resolveArtifactReadScope (who may read another automation's artifacts)
           throw new Error("auth down");
         },
       }),
-    ).toEqual(EMPTY_READ_SCOPE);
+    ).rejects.toThrow("auth down");
   });
 });
 

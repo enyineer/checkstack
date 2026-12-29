@@ -24,6 +24,18 @@ export const delayResumeWorker = {
   names: { queue: "automation-delay", group: "automation-delay-resume" },
 } satisfies WorkerSpec;
 
+/**
+ * Runs a step again that failed for now, when its scheduled job pops. A queue of
+ * its own: an instance of an older release would continue after the step.
+ */
+export const stepRetryWorker = {
+  id: "step-retry",
+  label: "Try an automation step again",
+  // A run that is too late to continue is ended, not left waiting.
+  staleAfterSeconds: "never",
+  retries: 3,
+} satisfies WorkerSpec;
+
 /** Fires a `for:` dwell when its scheduled job pops, after re-confirming state. */
 export const dwellFireWorker = {
   id: "dwell-fire",
