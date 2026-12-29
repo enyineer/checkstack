@@ -241,6 +241,10 @@ interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEv
   report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>;
   /** Delete every problem of this kind whose key contains `match`; returns the count. */
   deleteForSubject(match: Partial<TKey>): Promise<number>;
+  /** Close the open problem of `key` at once, without a recovery time; false when there is none. */
+  closeActive(args: { key: TKey; reason: string }): Promise<boolean>;
+  /** The keys of every problem of this kind that is not closed. */
+  listActiveKeys(): Promise<TKey[]>;
   /** The problem of `key` that is not closed, if any. */
   findActive(key: TKey): Promise<ProblemSummary | null>;
   /** `findActive` for many keys in ONE query: a Map of dedupe key to the open problem. */
@@ -249,6 +253,8 @@ interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEv
   dedupeKeyOf(args: { key: TKey }): string;
 }
 ```
+
+Call `closeActive({ key, reason })` when you stop watching something that still exists (it was paused or turned off): no later report would close its problem. People who got the "opened" message get the closing one, and `reason` is kept as the problem's note. Use `listActiveKeys()` to find the problems nothing watches anymore.
 
 Call `deleteForSubject({ queueId })` when the subject is deleted. Problems of a deleted system are deleted for you: problems subscribes to the generic durable `coreHooks.resourceDeleted` hook (`core.resource.deleted`, from `@checkstack/backend-api`) and removes the problems of every deleted id. A plugin that stores a bare system id does the same, in `work-queue` mode so the cleanup runs once per cluster:
 

@@ -35,6 +35,7 @@ import {
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
 import {
+  applyClose,
   applyReport,
   applyTimer,
   applyUnmute,
@@ -567,6 +568,41 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
         const decision = applyTimer({ current: rowToRecord(row), now });
         return persistDecision({ tx, decision, identity: null });
       });
+    },
+
+    /**
+     * Close the open problem of a key whose source stopped watching it.
+     * Nothing happens when it has none.
+     */
+    async closeActive({
+      kindId,
+      dedupeKey,
+      reason,
+      now,
+    }: {
+      kindId: string;
+      dedupeKey: string;
+      reason: string;
+      now: Date;
+    }): Promise<ApplyResult> {
+      return db.transaction(async (tx) => {
+        await lockKey({ tx, kindId, dedupeKey });
+        const row = await lockRow({
+          tx,
+          where: and(eq(t.kindId, kindId), eq(t.dedupeKey, dedupeKey), isNull(t.closedAt)),
+        });
+        if (!row) return NO_CHANGE;
+        const decision = applyClose({ current: rowToRecord(row), now, reason });
+        return persistDecision({ tx, decision, identity: null });
+      });
+    },
+
+    /** The key of every problem of a kind that is not closed. */
+    async activeKeys({ kindId }: { kindId: string }) {
+      return db
+        .select({ keyVersion: t.keyVersion, key: t.key })
+        .from(t)
+        .where(and(eq(t.kindId, kindId), isNull(t.closedAt)));
     },
 
     /** Problems whose timer is due (for the sweep that catches missed timers). */

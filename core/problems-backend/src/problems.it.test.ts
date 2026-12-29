@@ -647,6 +647,41 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     expect(orphans.rows[0].n).toBe(0);
   });
 
+  it("closes the open problem of a key nothing watches anymore and keeps it as history", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    for (const satelliteId of ["sat-1", "sat-2"]) {
+      await env.satellite.report({
+        key: { satelliteId },
+        condition: "bad",
+        story: fixtureStory(),
+        severity: "error",
+        title: satelliteId,
+        evidence: { lastSeenAt: "x" },
+        observedAt: now.value,
+      });
+    }
+    expect(await env.satellite.listActiveKeys()).toEqual(
+      expect.arrayContaining([{ satelliteId: "sat-1" }, { satelliteId: "sat-2" }]),
+    );
+    now.value = new Date("2026-06-01T00:10:00Z");
+    const close = () =>
+      env.satellite.closeActive({ key: { satelliteId: "sat-1" }, reason: "No longer watched" });
+    expect(await close()).toBe(true);
+    // Repeating it (a second instance) changes nothing.
+    expect(await close()).toBe(false);
+    expect(await env.satellite.listActiveKeys()).toEqual([{ satelliteId: "sat-2" }]);
+    const { rows } = await pool.query(
+      `SELECT p.state, p.closed_at, e.note, o.message
+       FROM problems p
+       JOIN problem_events e ON e.problem_id = p.id AND e.type = 'closed'
+       JOIN problem_outbox o ON o.problem_id = p.id AND o.seq = e.seq`,
+    );
+    expect(rows).toEqual([
+      { state: "closed", closed_at: now.value, note: "No longer watched", message: "recovered" },
+    ]);
+  });
+
   it("retention removes closed problems older than the window only", async () => {
     const now = { value: new Date("2026-06-01T00:00:00Z") };
     const env = setup({ now });

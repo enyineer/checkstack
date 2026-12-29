@@ -384,6 +384,26 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           const runtime = await runtimeReady;
           return runtime.store.deleteForSubject({ kindId: kind.id, match });
         },
+        listActiveKeys: async () => {
+          const runtime = await runtimeReady;
+          const rows = await runtime.store.activeKeys({ kindId: kind.id });
+          return Promise.all(
+            rows.map(({ keyVersion, key }) =>
+              kind.key.parse({ version: keyVersion, data: key }),
+            ),
+          );
+        },
+        closeActive: async ({ key, reason }) => {
+          const runtime = await runtimeReady;
+          const result = await runtime.store.closeActive({
+            kindId: kind.id,
+            dedupeKey: kind.dedupeKey(kind.key.validate(key)),
+            reason,
+            now: runtime.now(),
+          });
+          await afterCommit({ runtime, result });
+          return result.problemId !== null;
+        },
         findActive: async (rawKey) => {
           const runtime = await runtimeReady;
           const key = kind.key.validate(rawKey);

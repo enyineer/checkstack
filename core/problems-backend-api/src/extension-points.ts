@@ -171,6 +171,20 @@ export interface ProblemKindHandle<
    * subject was deleted: `{ satelliteId }`). Returns the number deleted.
    */
   deleteForSubject(match: Partial<TKey>): Promise<number>;
+  /**
+   * The keys of all problems of this kind that are not closed. For a source
+   * that checks whether it still watches them (see {@link closeActive}).
+   */
+  listActiveKeys(): Promise<TKey[]>;
+  /**
+   * Close the open problem of `key` because its source no longer watches it (a
+   * paused check, a turned-off rule), so no report can ever clear it. The
+   * problem and its timeline stay as history, `reason` is its closing note, and
+   * whoever was told about it gets the `recovered` message: word it for this
+   * case when the latest evidence still shows the trouble. Returns whether one
+   * was open. Use {@link deleteForSubject} when the subject itself is gone.
+   */
+  closeActive(args: { key: TKey; reason: string }): Promise<boolean>;
   /** The problem of `key` that is not closed, if any. */
   findActive(key: TKey): Promise<ProblemSummary | null>;
   /**
