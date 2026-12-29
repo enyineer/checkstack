@@ -194,6 +194,8 @@ export interface AuthorizableMeta {
    * can express (rendered as an instance clause). See `ProcedureMetadata`.
    */
   accessNote?: { summary: string };
+  /** Refused for delegated credentials. See `ProcedureMetadata.interactiveOnly`. */
+  interactiveOnly?: true;
 }
 
 /** A procedure's full authorization model, derived purely from its metadata. */
@@ -211,6 +213,8 @@ export interface AuthorizationSpec {
    * it is not machine-derived from a mode.
    */
   handlerNote?: string;
+  /** Set when only the user's own signed-in session may call it (no access tokens). */
+  interactiveOnly?: true;
   /** One rendered paragraph for the OpenAPI operation description. */
   summary: string;
 }
@@ -249,13 +253,21 @@ export function buildAuthorizationSpec(
   }
 
   const handlerNote = meta.accessNote?.summary;
+  const { interactiveOnly } = meta;
 
   return {
     authentication,
     globalRules,
     instance,
     ...(handlerNote ? { handlerNote } : {}),
-    summary: renderSummary({ authentication, globalRules, instance, handlerNote }),
+    ...(interactiveOnly ? { interactiveOnly } : {}),
+    summary: renderSummary({
+      authentication,
+      globalRules,
+      instance,
+      handlerNote,
+      interactiveOnly,
+    }),
   };
 }
 
@@ -264,6 +276,7 @@ function renderSummary({
   globalRules,
   instance,
   handlerNote,
+  interactiveOnly,
 }: Omit<AuthorizationSpec, "summary">): string {
   const authSentence =
     authentication === "anonymous"
@@ -276,9 +289,12 @@ function renderSummary({
             ? "Requires an authenticated user."
             : "Requires an authenticated user or application.";
 
-  const noteSentence = handlerNote
-    ? ` Additional handler-enforced rule: ${handlerNote}`
+  const interactiveSentence = interactiveOnly
+    ? " Only from your own signed-in session: personal access tokens and connected apps are refused."
     : "";
+  const noteSentence =
+    interactiveSentence +
+    (handlerNote ? ` Additional handler-enforced rule: ${handlerNote}` : "");
 
   if (globalRules.length === 0 && instance.length === 0) {
     return `${authSentence} No additional access rule.${noteSentence}`;

@@ -1,4 +1,10 @@
-import type { AuthUser, RealUser, RpcClient } from "@checkstack/backend-api";
+import {
+  credentialCoversRule,
+  listAccessibleInBatches,
+  type AuthUser,
+  type RealUser,
+  type RpcClient,
+} from "@checkstack/backend-api";
 import {
   isAccessRuleSatisfied,
   qualifyResourceType,
@@ -97,13 +103,17 @@ export function createSystemAccessResolver(
       action,
       hasGlobalAccess,
     }) =>
-      authClient.listAccessibleObjectIds({
-        userId,
-        userType,
-        objectType: resourceType,
+      listAccessibleInBatches({
         objectIds: systemIds,
-        action,
-        hasGlobalAccess,
+        list: (objectIds) =>
+          authClient.listAccessibleObjectIds({
+            userId,
+            userType,
+            objectType: resourceType,
+            objectIds,
+            action,
+            hasGlobalAccess,
+          }),
       }),
     hasAnyAccess: async ({ userId, userType, resourceType, action }) => {
       const scope = await authClient.resolveReadScope({
@@ -149,7 +159,7 @@ const gateIdOf = (draft: TriageIssueDraft): string =>
  *   nothing at all (nothing to hide), or the principal holds a team grant on
  *   any object of the type (`hasAnyAccess`: their own objects are clear).
  * - Anyone else (the guest without the source's rule, a service without the
- *   wildcard): nothing, and the source is inaccessible. The guest never gets a
+ *   wildcard, an access token that was not granted the source's rule): nothing, and the source is inaccessible. The guest never gets a
  *   team lookup.
  *
  * Team lookups are batched: ONE `accessibleSystemIds` call per resource type
@@ -181,7 +191,14 @@ export async function gateSources({
       verdict.set(input.sourceId, "global");
       continue;
     }
-    if (!isTeamCapable) {
+    // An access token uses its user's team roles only for what it was granted.
+    if (
+      !isTeamCapable ||
+      !credentialCoversRule({
+        user: principal,
+        rule: input.accessRule.qualifiedId,
+      })
+    ) {
       verdict.set(input.sourceId, "none");
       continue;
     }
@@ -304,7 +321,8 @@ export async function filterAccessibleIds({
   }
   if (
     (principal.type !== "user" && principal.type !== "application") ||
-    isGuestPrincipal(principal)
+    isGuestPrincipal(principal) ||
+    !credentialCoversRule({ user: principal, rule: accessRule.qualifiedId })
   ) {
     return { accessible: false, ids: [] };
   }

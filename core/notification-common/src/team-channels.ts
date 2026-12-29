@@ -259,6 +259,7 @@ export const teamChannelProcedures = {
     ai: { handTool: notificationTeamAiTools.proposeTeamChannel },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: manageAccessNote,
   })
@@ -283,6 +284,7 @@ export const teamChannelProcedures = {
         "Rename a team channel, turn it on or off, set its schedule (instant, hourly or daily digest, quiet hours), or change its address (a code is sent there; ask the user to read it back for {{tool:notification.confirmTeamChannel}}). Find channel ids with {{tool:notification.listTeamChannels}}.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: manageAccessNote,
   })
@@ -316,6 +318,7 @@ export const teamChannelProcedures = {
         "Remove a channel from a team; its alerts stop going there. Find channel ids with {{tool:notification.listTeamChannels}}.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: manageAccessNote,
   })
@@ -335,6 +338,7 @@ export const teamChannelProcedures = {
         "Send a fresh 6-digit verification code to a team channel (for example after it expired). Limited to 5 sends per team per minute.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: manageAccessNote,
   })
@@ -353,6 +357,7 @@ export const teamChannelProcedures = {
         "Confirm a team channel with the 6-digit code that arrived there. Only the person who sent the code can confirm it, so ask the user to read the code from the channel.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: manageAccessNote,
   })

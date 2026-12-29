@@ -101,7 +101,9 @@ Claude Code loads tool definitions only when it needs them, so it works best wit
 
 ## What the client can access
 
-- Access is the intersection of the granted scopes and your own access rules, re-checked on every call. If an admin removes one of your roles, the client loses that access immediately.
+- Access is the intersection of the granted scopes and your own access, including what your teams give you, re-checked on every call. The limits hold wherever the client uses its token, also on the REST API.
+- A client can never change your password or email address, your sessions and tokens, where you are notified or who is in a team, whatever level you pick. Do these in Checkstack yourself.
+- Your roles stay in charge. If an admin removes one of your roles, the client loses that access immediately.
 - Reads run as soon as the client asks. Changes run when you approve them in your client, and are recorded in the AI audit log as coming from MCP. The write level you pick on the consent screen caps what the connection can change (read-only, non-destructive, or all), and the admin setting **Most an AI tool may change** caps that again: the connection gets the lower of the two. A token that only has the read scope never sees tools that change data.
 - The client also offers your AI skills as prompts and the documentation as resources.
 - Turning **Let AI tools connect** off cuts off every connected client at once (their tokens stop working) and stops new sign-ins. Turning it back on restores clients whose tokens have not expired.

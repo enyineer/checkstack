@@ -1089,6 +1089,7 @@ export const notificationContract = {
         "Enable or disable a delivery channel for the current user and optionally set the channel's per-user settings. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -1117,6 +1118,7 @@ export const notificationContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -1136,6 +1138,7 @@ export const notificationContract = {
         "Unlink an OAuth-connected delivery channel for the current user. The user has to re-link it through the browser to receive notifications there again. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -1207,6 +1210,7 @@ export const notificationContract = {
         "Unlink one of the current user's chat accounts; its Acknowledge button clicks stop working until it is linked again. Find the account with {{tool:notification.listMyChatAccounts}}.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -1261,6 +1265,7 @@ export const notificationContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -1292,6 +1297,7 @@ export const notificationContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(

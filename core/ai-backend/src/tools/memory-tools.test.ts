@@ -297,3 +297,32 @@ describe("per-run memory save cap (unattended agent)", () => {
     expect(memorySaveAllowed(MAX_MEMORY_SAVES_PER_RUN)).toBe(false);
   });
 });
+
+describe("system memories over a connected app", () => {
+  const connected = (grantedRules: string[]): AuthUser => ({
+    type: "user",
+    id: "u1",
+    accessRules: [],
+    credential: {
+      kind: "oauth-token",
+      scopes: grantedRules,
+      grantedRules,
+      maxEffect: "mutate",
+    },
+  });
+  const save = async (grantedRules: string[]) => {
+    const store = fakeStore();
+    await tools(store, fakeResolver(["sysX"])).save.execute({
+      input: { scope: "system", systemId: "sysX", recallHint: "h", content: "c" },
+      principal: connected(grantedRules),
+      rpcClient: {} as never,
+    });
+    return store;
+  };
+
+  test("a team role counts only when the app was granted the system rule", async () => {
+    await expect(save(["ai.memory.manage"])).rejects.toThrow(/do not have access/);
+    const store = await save(["ai.memory.manage", "catalog.system.manage"]);
+    expect(store.saveOrUpdate).toHaveBeenCalledTimes(1);
+  });
+});

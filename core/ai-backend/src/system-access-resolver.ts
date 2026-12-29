@@ -1,4 +1,7 @@
-import type { RpcClient } from "@checkstack/backend-api";
+import {
+  listAccessibleInBatches,
+  type RpcClient,
+} from "@checkstack/backend-api";
 import type { AccessRule } from "@checkstack/common";
 import { SYSTEM_SCOPE_KIND, type AiSystemScopeRegistry } from "./system-scope";
 import { AuthApi } from "@checkstack/auth-common";
@@ -38,13 +41,17 @@ export function createSystemAccessResolver(
       action,
       hasGlobalAccess,
     }) =>
-      authClient.listAccessibleObjectIds({
-        userId,
-        userType,
-        objectType: resourceType,
+      listAccessibleInBatches({
         objectIds: systemIds,
-        action,
-        hasGlobalAccess,
+        list: (objectIds) =>
+          authClient.listAccessibleObjectIds({
+            userId,
+            userType,
+            objectType: resourceType,
+            objectIds,
+            action,
+            hasGlobalAccess,
+          }),
       }),
   };
 }

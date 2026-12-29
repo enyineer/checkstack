@@ -20,6 +20,7 @@ import {
   RpcService,
   RpcClient,
   implementContract,
+  listAccessibleInBatches,
   type HookUnsubscribe,
   type LegacyApi,
 } from "@checkstack/backend-api";
@@ -310,18 +311,17 @@ export function registerCoreServices({
         }
       },
 
+      // A failed lookup THROWS (still fail-closed). An empty list would read as
+      // "you may see none of these" for ids nobody checked. More ids than one
+      // auth call takes are asked for in batches.
       listAccessibleObjectIds: async (params) => {
-        try {
-          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
-          const authClient = rpcClient.forPlugin(AuthApi);
-          return await authClient.listAccessibleObjectIds(params);
-        } catch (error) {
-          // SECURITY: Fail-Closed — return empty set when auth service is unavailable
-          rootLogger.error(
-            `[auth] listAccessibleObjectIds: S2S call failed for type ${params.objectType}. Denying access (Fail-Closed). Error: ${error}`,
-          );
-          return [];
-        }
+        const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
+        const authClient = rpcClient.forPlugin(AuthApi);
+        return listAccessibleInBatches({
+          objectIds: params.objectIds,
+          list: (objectIds) =>
+            authClient.listAccessibleObjectIds({ ...params, objectIds }),
+        });
       },
 
       resolveReadScope: async (params) => {

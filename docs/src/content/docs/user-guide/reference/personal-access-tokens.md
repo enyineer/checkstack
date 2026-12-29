@@ -32,8 +32,8 @@ The same header works on the MCP endpoint, so an MCP client that supports a stat
 | Cannot exceed the owner | A token has no scopes of its own and can never hold a permission you do not hold. |
 | Storage | Only a SHA-256 hash of the 256-bit secret is stored. Lists show a short prefix (`ckpat_` plus the first characters of the id) so you can tell tokens apart. |
 | Expiry and revocation | An expired or revoked token is rejected even with the right secret. Revocation takes effect on the next request. |
-| No token minting | A request authenticated by a PAT or by an OAuth (MCP) token cannot create a new token. Only a signed-in browser session can. |
-| Agents | The AI assistant can list and revoke your tokens, but it can never create one. |
+| Only in your own session | A token (a PAT or an OAuth token) cannot create or revoke tokens, change your name or email address, end sessions, link sign-in methods, change where you or a team are notified, change who is in a team, or create users and applications. The request is refused with `403`. Sign in to Checkstack to do these. |
+| Agents | The AI assistant you use while signed in can list and revoke your tokens, but it can never create one. |
 | Last used | `lastUsedAt` is updated at most once a minute per token. |
 
 > [!WARNING]
@@ -42,6 +42,9 @@ The same header works on the MCP endpoint, so an MCP client that supports a stat
 ## Revoke a token
 
 Open **Settings > Personal > API tokens** and click **Revoke** next to the token. Revoking is immediate and cannot be undone; create a new token if you still need access.
+
+> [!NOTE]
+> A script that adds or removes team members needs an [API key (External Application)](/checkstack/user-guide/reference/api-keys/) with the right role, not a personal access token.
 
 ## Audit events
 

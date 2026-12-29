@@ -117,7 +117,7 @@ describe("authorizeWallLinkScope (create gate)", () => {
     for (const principal of [
       { type: "service", pluginId: "x" } as AuthUser,
       user({ credential: { kind: "personal-access-token", tokenId: "pat-1" } }),
-      user({ credential: { kind: "oauth-token", scopes: [] } }),
+      user({ credential: { kind: "oauth-token", scopes: [], grantedRules: [], maxEffect: "destructive" } }),
     ]) {
       expect(
         authorizeWallLinkScope({ view: "dashboards.dashboard", principal, scope: dashboard, readableSystemIds: null }).ok,
@@ -131,7 +131,7 @@ describe("authorizeWallLinkScope (create gate)", () => {
       { type: "service", pluginId: "x" },
       { type: "application", id: "app", name: "app", accessRules: ["*"] },
       user({ accessRules: ["*"], credential: { kind: "personal-access-token", tokenId: "pat-1" } }),
-      user({ accessRules: ["*"], credential: { kind: "oauth-token", scopes: [] } }),
+      user({ accessRules: ["*"], credential: { kind: "oauth-token", scopes: [], grantedRules: [], maxEffect: "destructive" } }),
     ];
     for (const principal of principals) {
       expect(

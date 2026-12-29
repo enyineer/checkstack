@@ -1,4 +1,5 @@
 import { isRuleGranted, type AccessRule } from "@checkstack/common";
+import { ACCESS_IDS_PER_CALL } from "./access-id-batches";
 import type { AuthService } from "./types";
 
 /**
@@ -9,9 +10,6 @@ export type ReadableObjectCaller =
   | { type: "user" | "application"; id: string; accessRules?: string[] }
   | { type: "service" }
   | undefined;
-
-/** Max ids per auth call (the auth service caps `objectIds`). */
-const IDS_PER_CALL = 500;
 
 /**
  * The subset of `ids` (objects of `rule`'s resource type) the caller may READ,
@@ -55,8 +53,8 @@ export async function filterReadableObjectIds({
   if (unique.length === 0) return new Set();
   if (user?.type === "service") return new Set(unique);
   const chunks: string[][] = [];
-  for (let i = 0; i < unique.length; i += IDS_PER_CALL) {
-    chunks.push(unique.slice(i, i + IDS_PER_CALL));
+  for (let i = 0; i < unique.length; i += ACCESS_IDS_PER_CALL) {
+    chunks.push(unique.slice(i, i + ACCESS_IDS_PER_CALL));
   }
   try {
     if (!user) {

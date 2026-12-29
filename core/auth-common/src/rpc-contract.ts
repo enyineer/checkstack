@@ -380,6 +380,7 @@ export const authContract = {
         "Change the name or email of the user making this request. Only the caller's own profile can be changed; use {{tool:auth.updateUserRoles}} for other users' roles.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .route({ method: "PATCH" })
@@ -444,6 +445,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: {
       summary:
@@ -473,6 +475,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: {
       summary:
@@ -508,6 +511,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: {
       summary:
@@ -545,6 +549,7 @@ export const authContract = {
         "Revoke one of the signed-in user's own personal access tokens (API tokens) by id from {{tool:auth.listPersonalAccessTokens}}. Anything using the token stops working immediately. Cannot be undone.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: {
       summary:
@@ -858,6 +863,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
   })
     .input(CreateCredentialUserInputSchema)
@@ -936,6 +942,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
   })
     .input(revokeSessionInputSchema.extend({ userId: ResourceIdSchema }))
@@ -956,6 +963,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
   })
     .input(revokeAllSessionsOptionsSchema.extend({ userId: ResourceIdSchema }))
@@ -1156,6 +1164,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -1184,6 +1193,7 @@ export const authContract = {
         "Mark one or more users' email addresses as verified (only when you trust the address, e.g. it comes from your company directory). Find user ids and their current verified state with {{tool:auth.getUsers}}. Placeholders like name@ldap.local are skipped. Audited.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
   })
     .route({ method: "POST" })
@@ -1265,6 +1275,7 @@ export const authContract = {
         "Approve or deny pending account link requests from {{tool:auth.listAccountLinkRequests}}. Approve only when the operator confirms the external account belongs to the target user; a matching email is not proof. Returns a result per request.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
   })
     .route({ method: "POST" })
@@ -1462,6 +1473,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(z.object({ requestId: ResourceIdSchema }))
@@ -1973,6 +1985,7 @@ export const authContract = {
       projectResult: projectCreatedApplicationForModel,
     },
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.applications],
   })
     .input(
@@ -2081,6 +2094,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.applications],
   })
     .input(
@@ -2372,6 +2386,7 @@ export const authContract = {
         "Add a user to a team as a member. Find the user id with {{tool:auth.searchUsers}} and the team id with {{tool:auth.getTeams}}.",
     },
     userType: "authenticated",
+    interactiveOnly: true,
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
       summary:
@@ -2401,6 +2416,7 @@ export const authContract = {
         "Remove a user from a team, revoking the access the team grants them. Find members with {{tool:auth.getTeam}}.",
     },
     userType: "authenticated",
+    interactiveOnly: true,
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
       summary:
@@ -2431,6 +2447,7 @@ export const authContract = {
         "Make a team member a manager of the team so they can administer it. Find ids with {{tool:auth.getTeam}}.",
     },
     userType: "authenticated",
+    interactiveOnly: true,
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
       summary:
@@ -2460,6 +2477,7 @@ export const authContract = {
         "Remove a user's manager role on a team. Find managers with {{tool:auth.getTeam}}.",
     },
     userType: "authenticated",
+    interactiveOnly: true,
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
       summary:
