@@ -587,6 +587,7 @@ export function buildHealthcheckKind(
       await gitOpsMutations({ deps, logger: context.logger }).deleteConfiguration({
         id: entityId,
         actor: GITOPS_ACTOR,
+        queueManager: deps.getQueueManager(),
       });
       context.logger.info(`GitOps: deleted Healthcheck (id: ${entityId})`);
     },

@@ -288,6 +288,7 @@ describe("configuration writes record their lifecycle event in the write's trans
     await existing.mutations.deleteConfiguration({
       id: "cfg-1",
       actor: existing.actor,
+      queueManager: {} as never,
     });
     expect(existing.emitted).toHaveLength(1);
     expect(existing.emitted[0]?.id).toBe(lifecycle("deleted"));
@@ -301,6 +302,7 @@ describe("configuration writes record their lifecycle event in the write's trans
     await missing.mutations.deleteConfiguration({
       id: "cfg-1",
       actor: missing.actor,
+      queueManager: {} as never,
     });
     expect(missing.emitted).toEqual([]);
   });
@@ -311,7 +313,7 @@ describe("configuration writes record their lifecycle event in the write's trans
       selectRows: [[ROW], []],
     });
     await expect(
-      mutations.deleteConfiguration({ id: "cfg-1", actor }),
+      mutations.deleteConfiguration({ id: "cfg-1", actor, queueManager: {} as never }),
     ).rejects.toThrow("delete failed");
     expect(emitted).toEqual([]);
   });

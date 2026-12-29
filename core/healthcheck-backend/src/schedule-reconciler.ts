@@ -1,38 +1,51 @@
 /**
- * Convergence reconciler for per-environment health-check recurring jobs.
+ * Keeps the recurring jobs and the open problems of health checks in line with
+ * what the checks are set to do.
  *
- * Every health check is scheduled as ONE recurring job per
- * `(configId, systemId, environmentId)` slice (env-less systems use the bare
- * `(configId, systemId)` form). The set of environments is DYNAMIC - it comes
- * from catalog membership, which is not pushed to this backend - so we cannot
- * rely on catching every add/remove event. Instead this reconciler computes the
- * DESIRED job set from the durable tables + current membership and converges the
- * queue's ACTUAL recurring jobs toward it (schedule missing, cancel orphans,
- * reschedule interval changes). It is idempotent and self-healing: run it at
- * boot, periodically, and (scoped to a system) right after a mutation for low
- * latency.
+ * Every pull check is scheduled as ONE recurring job per
+ * `(configId, systemId, environmentId)` slice (env-less runs use the bare
+ * `(configId, systemId)` form). Which slices exist depends on the assignment,
+ * the check and the system's environments in the catalog. This module computes
+ * the DESIRED jobs from the durable tables + current membership and converges
+ * the queue's ACTUAL jobs toward them (schedule missing, cancel orphans,
+ * reschedule interval changes), and closes the problems of slices nothing
+ * checks anymore: no run will ever clear those.
+ *
+ * It runs at boot, every minute (`reconcileJob`), and scoped to the affected
+ * systems right after a change: an assignment or configuration write
+ * (`config-mutations.ts`), an automation toggle, and a change of a system's
+ * environments (`catalog-changes.ts`). The periodic run is what makes it
+ * self-healing: a lost event, a failed read or a queue that lost its data costs
+ * at most a minute.
+ *
+ * A failed read is never "nothing there": when the catalog or the database does
+ * not answer, the reconcile throws before it changed anything and the next run
+ * tries again.
  *
  * Scale-correctness (state-and-scale): desired state derives entirely from
  * Postgres (`system_health_checks`, `health_check_configurations`,
  * `health_check_runs`) + the catalog membership RPC, so every pod computes the
  * same plan. A full reconcile takes the `health:reconcile` advisory lock so only
- * one pod mutates the schedule at a time.
+ * one pod mutates the schedule at a time. The queue and the open problems are
+ * read BEFORE the desired state: a job or problem created meanwhile is not in
+ * the plan, so it is never cancelled or closed by an older view.
  */
-import { eq, and, max } from "drizzle-orm";
-import type { AdvisoryLockService } from "@checkstack/backend-api";
+import { eq, and, inArray, max } from "drizzle-orm";
+import type { AdvisoryLockService, JobDefinition, SafeDatabase } from "@checkstack/backend-api";
 import {
   isPushStrategy,
   type HealthCheckRegistry,
 } from "@checkstack/healthcheck-backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
-import type { InferClient, Logger } from "@checkstack/common";
-import type { CatalogApi } from "@checkstack/catalog-common";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { extractErrorMessage, type InferClient, type Logger } from "@checkstack/common";
+import type { CatalogApi, Environment } from "@checkstack/catalog-common";
+import type { HealthCheckProblemKey } from "@checkstack/healthcheck-common";
 import { healthCheckConfigurations, systemHealthChecks, healthCheckRuns } from "./schema";
 import * as schema from "./schema";
-import { resolveEffectiveEnvironments } from "./effective-environments";
+import { resolveRunSlices } from "./effective-environments";
 import { computeScheduleJitterSeconds } from "./schedule-jitter";
-import { deleteHealthCheckProblems } from "./problem-reporter";
+import { getHealthProblemHandle } from "./problem-reporter";
+import { reconcileJob } from "./jobs";
 import {
   scheduleHealthCheck,
   encodeHealthCheckJobId,
@@ -43,7 +56,7 @@ import {
 } from "./queue-executor";
 
 type Db = SafeDatabase<typeof schema>;
-type CatalogClient = InferClient<typeof CatalogApi>;
+type CatalogClient = Pick<InferClient<typeof CatalogApi>, "listEnvironments">;
 
 /** A recurring job the reconciler wants to exist. */
 export interface DesiredJob {
@@ -67,17 +80,16 @@ export interface ReconcilePlan {
  * Pure diff: given the desired jobs and the actual recurring jobs (with their
  * current intervals), decide what to schedule / cancel / reschedule.
  *
- * `cancelOrphans: false` (a system-scoped reconcile) skips cancellation - a
- * scoped run cannot see the whole actual set, so it only ADDS/updates; the
- * periodic FULL reconcile owns orphan cleanup.
+ * `inScope` limits cancellation to the jobs this run knows the desired state
+ * of: a system-scoped run must not touch another system's jobs.
  */
 export function planReconcile(props: {
   desired: DesiredJob[];
   actualJobIds: Set<string>;
   actualIntervalsById: Map<string, number>;
-  cancelOrphans: boolean;
+  inScope: (jobId: string) => boolean;
 }): ReconcilePlan {
-  const { desired, actualJobIds, actualIntervalsById, cancelOrphans } = props;
+  const { desired, actualJobIds, actualIntervalsById, inScope } = props;
   const desiredById = new Map(desired.map((d) => [d.jobId, d]));
 
   const toSchedule: DesiredJob[] = [];
@@ -92,117 +104,208 @@ export function planReconcile(props: {
     }
   }
 
-  const toCancel = cancelOrphans
-    ? [...actualJobIds].filter(
-        (jobId) =>
-          jobId.startsWith(HEALTH_CHECK_JOB_PREFIX) && !desiredById.has(jobId),
-      )
-    : [];
+  const toCancel = [...actualJobIds].filter(
+    (jobId) =>
+      jobId.startsWith(HEALTH_CHECK_JOB_PREFIX) &&
+      !desiredById.has(jobId) &&
+      inScope(jobId),
+  );
 
   return { toSchedule, toCancel, toReschedule };
 }
 
+/** An assignment with the runs it fans out into now. */
+interface AssignmentSlices {
+  systemId: string;
+  configId: string;
+  strategyId: string;
+  interval: number;
+  enabled: boolean;
+  paused: boolean;
+  /** Environment ids (`null`: without one) the assignment runs for. */
+  environmentIds: (string | null)[];
+  /** The same, plus the env-less run of a satellite that opted out. */
+  watchedEnvironmentIds: Set<string | null>;
+}
+
 /**
- * Build the desired per-env recurring jobs for one or all systems from the
- * durable tables + current catalog membership.
+ * Every assignment (of `systemIds`, or all) with its current slices, disabled
+ * and paused ones included. Two reads, whatever the number of systems. Throws
+ * when one fails.
  */
-async function buildDesiredJobs(props: {
+async function loadAssignmentSlices({
+  db,
+  catalogClient,
+  systemIds,
+}: {
   db: Db;
   catalogClient: CatalogClient;
-  logger: Logger;
-  registry: HealthCheckRegistry;
-  systemId?: string;
-}): Promise<DesiredJob[]> {
-  const { db, catalogClient, logger, registry, systemId } = props;
-
-  const where = systemId
-    ? and(
-        eq(systemHealthChecks.enabled, true),
-        eq(systemHealthChecks.systemId, systemId),
-      )
-    : eq(systemHealthChecks.enabled, true);
-
-  const allChecks = await db
+  systemIds: readonly string[] | undefined;
+}): Promise<AssignmentSlices[]> {
+  const rows = await db
     .select({
       systemId: systemHealthChecks.systemId,
       configId: healthCheckConfigurations.id,
       strategyId: healthCheckConfigurations.strategyId,
       interval: healthCheckConfigurations.intervalSeconds,
+      paused: healthCheckConfigurations.paused,
+      enabled: systemHealthChecks.enabled,
       environmentIds: systemHealthChecks.environmentIds,
+      satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
     })
     .from(systemHealthChecks)
     .innerJoin(
       healthCheckConfigurations,
       eq(systemHealthChecks.configurationId, healthCheckConfigurations.id),
     )
-    .where(where);
+    .where(systemIds ? inArray(systemHealthChecks.systemId, [...systemIds]) : undefined);
+  if (rows.length === 0) return [];
 
-  // A push check is called by its job: it has no recurring probe job. (A stale
-  // job from before the strategy was push is cancelled as an orphan by the full
-  // reconcile, since it is no longer desired.)
-  const checks = allChecks.filter(
-    (check) => !isPushStrategy({ strategy: registry.getStrategy(check.strategyId) }),
-  );
+  const membershipBySystem = new Map<string, Environment[]>();
+  for (const environment of await catalogClient.listEnvironments()) {
+    for (const systemId of environment.systemIds) {
+      const membership = membershipBySystem.get(systemId);
+      if (membership) membership.push(environment);
+      else membershipBySystem.set(systemId, [environment]);
+    }
+  }
 
-  // Resolve each distinct system's membership once.
-  const membershipBySystem = new Map<
-    string,
-    Awaited<ReturnType<CatalogClient["resolveSystemEnvironments"]>>
-  >();
-  for (const systemIdToResolve of new Set(checks.map((c) => c.systemId))) {
+  return rows.map(({ environmentIds, satelliteEnvironmentIds, ...row }) => {
+    const slices = resolveRunSlices({
+      environmentIds,
+      membership: membershipBySystem.get(row.systemId) ?? [],
+    }).map((slice) => slice?.id ?? null);
+    const satelliteOptedOut = Object.values(satelliteEnvironmentIds ?? {}).some(
+      (ids) => ids?.length === 0,
+    );
+    return {
+      ...row,
+      environmentIds: slices,
+      watchedEnvironmentIds: new Set(
+        satelliteOptedOut && slices.length > 0 ? [...slices, null] : slices,
+      ),
+    };
+  });
+}
+
+/**
+ * The recurring jobs the assignments need. A push check is called by its job:
+ * it has no recurring probe job. A paused check keeps its job (the executor
+ * skips the tick), so resuming it does not change when it runs.
+ */
+function desiredJobsOf({
+  assignments,
+  registry,
+}: {
+  assignments: readonly AssignmentSlices[];
+  registry: HealthCheckRegistry;
+}): DesiredJob[] {
+  return assignments
+    .filter(
+      ({ enabled, strategyId }) =>
+        enabled && !isPushStrategy({ strategy: registry.getStrategy(strategyId) }),
+    )
+    .flatMap(({ configId, systemId, interval, environmentIds }) =>
+      environmentIds.map((environmentId) => {
+        const payload = { configId, systemId, environmentId };
+        const jobId = encodeHealthCheckJobId(payload);
+        return { jobId, payload, intervalSeconds: interval, jitterKey: jobId };
+      }),
+    );
+}
+
+/** Why nothing checks this slice anymore, or `undefined` when something does. */
+function whyNotChecked({
+  assignment,
+  environmentId,
+}: {
+  assignment: AssignmentSlices | undefined;
+  environmentId: string | null;
+}): string | undefined {
+  if (!assignment) return "No longer checked: the health check was removed from the system";
+  if (!assignment.enabled) return "No longer checked: the health check is turned off for the system";
+  if (assignment.paused) return "No longer checked: the health check is paused";
+  if (assignment.watchedEnvironmentIds.has(environmentId)) return undefined;
+  return environmentId === null
+    ? "No longer checked: the health check now runs per environment"
+    : "No longer checked: the health check does not run for this environment anymore";
+}
+
+async function listOpenProblemKeys({
+  systemIds,
+}: {
+  systemIds: readonly string[] | undefined;
+}): Promise<HealthCheckProblemKey[]> {
+  const keys = (await getHealthProblemHandle()?.listActiveKeys()) ?? [];
+  return systemIds ? keys.filter((key) => systemIds.includes(key.systemId)) : keys;
+}
+
+const assignmentId = (args: { configId: string; systemId: string }): string =>
+  encodeHealthCheckJobId({ configId: args.configId, systemId: args.systemId, environmentId: null });
+
+/**
+ * Close the open problems of slices nothing checks anymore. Best-effort per
+ * problem: the periodic reconcile tries a failed one again.
+ */
+async function closeUnwatched({
+  openProblems,
+  assignments,
+  logger,
+}: {
+  openProblems: readonly HealthCheckProblemKey[];
+  assignments: readonly AssignmentSlices[];
+  logger: Logger;
+}): Promise<void> {
+  const handle = getHealthProblemHandle();
+  if (!handle || openProblems.length === 0) return;
+  const byId = new Map(assignments.map((assignment) => [assignmentId(assignment), assignment]));
+  for (const key of openProblems) {
+    const reason = whyNotChecked({
+      assignment: byId.get(assignmentId({ configId: key.configurationId, systemId: key.systemId })),
+      environmentId: key.environmentId,
+    });
+    if (!reason) continue;
     try {
-      membershipBySystem.set(
-        systemIdToResolve,
-        await catalogClient.resolveSystemEnvironments({ systemId: systemIdToResolve }),
-      );
+      await handle.closeActive({ key, reason });
     } catch (error) {
-      // Fail-open: a system we cannot resolve keeps its env-less job (no fan-out)
-      // rather than being dropped from the schedule entirely.
       logger.warn(
-        `Reconcile: could not resolve environments for system ${systemIdToResolve}`,
+        `Could not close the problem of check ${key.configurationId} on ${key.systemId}`,
         error,
       );
-      membershipBySystem.set(systemIdToResolve, []);
     }
   }
+}
 
-  const desired: DesiredJob[] = [];
-  for (const check of checks) {
-    const effectiveEnvs = resolveEffectiveEnvironments({
-      environmentIds: check.environmentIds,
-      membership: membershipBySystem.get(check.systemId) ?? [],
-    });
-    const environmentIds: (string | null)[] =
-      effectiveEnvs.length > 0 ? effectiveEnvs.map((e) => e.id) : [null];
-
-    for (const environmentId of environmentIds) {
-      const jobId = encodeHealthCheckJobId({
-        configId: check.configId,
-        systemId: check.systemId,
-        environmentId,
-      });
-      desired.push({
-        jobId,
-        payload: {
-          configId: check.configId,
-          systemId: check.systemId,
-          environmentId,
-        },
-        intervalSeconds: check.interval,
-        jitterKey: jobId,
-      });
-    }
-  }
-  return desired;
+/**
+ * Close the problems a change left without a check (a pause, for example),
+ * without waiting for the next reconcile. Throws when a read fails.
+ */
+export async function closeUnwatchedHealthCheckProblems({
+  db,
+  catalogClient,
+  logger,
+  systemIds,
+}: {
+  db: Db;
+  catalogClient: CatalogClient;
+  logger: Logger;
+  systemIds: readonly string[];
+}): Promise<void> {
+  const openProblems = await listOpenProblemKeys({ systemIds });
+  if (openProblems.length === 0) return;
+  const assignments = await loadAssignmentSlices({ db, catalogClient, systemIds });
+  await closeUnwatched({ openProblems, assignments, logger });
 }
 
 /**
  * Compute the startDelay for a newly-scheduled job: keep an in-flight cadence by
  * waiting out the remainder of the interval since the slice's last run, then add
  * the deterministic de-clustering jitter. Overdue slices (no recent run) fire
- * after just the jitter.
+ * after just the jitter. A last run in the future (the clock was set back, or a
+ * satellite's clock is ahead) counts as one from now: the wait is never longer
+ * than the interval.
  */
-function computeStartDelay(props: {
+export function computeStartDelay(props: {
   intervalSeconds: number;
   lastRun: Date | undefined;
   jitterKey: string;
@@ -211,96 +314,108 @@ function computeStartDelay(props: {
   const { intervalSeconds, lastRun, jitterKey, now } = props;
   let startDelay = 0;
   if (lastRun) {
-    const elapsed = Math.floor((now - lastRun.getTime()) / 1000);
+    const elapsed = Math.max(0, Math.floor((now - lastRun.getTime()) / 1000));
     if (elapsed < intervalSeconds) startDelay = intervalSeconds - elapsed;
   }
   return startDelay + computeScheduleJitterSeconds({ key: jitterKey, intervalSeconds });
 }
 
-/**
- * Converge the queue's recurring health-check jobs toward the desired per-env
- * set. Pass `systemId` to reconcile just one system (add/update only, no orphan
- * cleanup); omit it for a full reconcile (also cancels orphaned jobs).
- */
-export async function reconcileHealthCheckJobs(props: {
+/** The last run of each slice of these jobs' checks, by job id. */
+async function loadLastRuns({
+  db,
+  jobs,
+}: {
+  db: Db;
+  jobs: readonly DesiredJob[];
+}): Promise<Map<string, Date>> {
+  const lastRunByJobId = new Map<string, Date>();
+  if (jobs.length === 0) return lastRunByJobId;
+  const rows = await db
+    .select({
+      systemId: healthCheckRuns.systemId,
+      configurationId: healthCheckRuns.configurationId,
+      environmentId: healthCheckRuns.environmentId,
+      maxTimestamp: max(healthCheckRuns.timestamp),
+    })
+    .from(healthCheckRuns)
+    .where(
+      and(
+        inArray(healthCheckRuns.systemId, [...new Set(jobs.map((job) => job.payload.systemId))]),
+        inArray(healthCheckRuns.configurationId, [
+          ...new Set(jobs.map((job) => job.payload.configId)),
+        ]),
+      ),
+    )
+    .groupBy(
+      healthCheckRuns.systemId,
+      healthCheckRuns.configurationId,
+      healthCheckRuns.environmentId,
+    );
+  for (const row of rows) {
+    if (!row.maxTimestamp) continue;
+    lastRunByJobId.set(
+      encodeHealthCheckJobId({
+        configId: row.configurationId,
+        systemId: row.systemId,
+        environmentId: row.environmentId,
+      }),
+      row.maxTimestamp,
+    );
+  }
+  return lastRunByJobId;
+}
+
+export interface ReconcileDeps {
   db: Db;
   queueManager: QueueManager;
   catalogClient: CatalogClient;
   logger: Logger;
   /** Decides which checks are push (never scheduled). */
   registry: HealthCheckRegistry;
-  advisoryLock?: AdvisoryLockService;
-  systemId?: string;
-  now?: number;
-}): Promise<void> {
-  const {
-    db,
-    queueManager,
-    catalogClient,
-    logger,
-    registry,
-    advisoryLock,
-    systemId,
-    now,
-  } = props;
-  const isFullReconcile = systemId === undefined;
+}
+
+/**
+ * Converge the recurring jobs and open problems toward what the checks are set
+ * to do. Pass `systemIds` to reconcile just those systems; omit it for a full
+ * reconcile.
+ */
+export async function reconcileHealthCheckJobs(
+  props: ReconcileDeps & {
+    advisoryLock?: AdvisoryLockService;
+    systemIds?: readonly string[];
+    now?: number;
+  },
+): Promise<void> {
+  const { db, queueManager, catalogClient, logger, registry, advisoryLock, systemIds, now } = props;
+  if (systemIds?.length === 0) return;
+
+  const inScope = (jobId: string): boolean => {
+    if (!systemIds) return true;
+    const slice = decodeHealthCheckJobId(jobId);
+    return slice !== null && systemIds.includes(slice.systemId);
+  };
 
   const run = async (): Promise<void> => {
-    const desired = await buildDesiredJobs({
-      db,
-      catalogClient,
-      logger,
-      registry,
-      systemId,
-    });
-
-    // Last run per (system, config, environment) slice for startDelay.
-    const lastRunRows = await db
-      .select({
-        systemId: healthCheckRuns.systemId,
-        configurationId: healthCheckRuns.configurationId,
-        environmentId: healthCheckRuns.environmentId,
-        maxTimestamp: max(healthCheckRuns.timestamp),
-      })
-      .from(healthCheckRuns)
-      .groupBy(
-        healthCheckRuns.systemId,
-        healthCheckRuns.configurationId,
-        healthCheckRuns.environmentId,
-      );
-    const lastRunByJobId = new Map<string, Date>();
-    for (const row of lastRunRows) {
-      if (!row.maxTimestamp) continue;
-      lastRunByJobId.set(
-        encodeHealthCheckJobId({
-          configId: row.configurationId,
-          systemId: row.systemId,
-          environmentId: row.environmentId,
-        }),
-        row.maxTimestamp,
-      );
-    }
-
+    const openProblems = await listOpenProblemKeys({ systemIds });
     const queue =
       queueManager.getQueue<HealthCheckJobPayload>(HEALTH_CHECK_QUEUE);
     const actualJobIds = new Set(await queue.listRecurringJobs());
     const actualIntervalsById = new Map<string, number>();
-    for (const job of desired) {
-      if (!actualJobIds.has(job.jobId)) continue;
-      const details = await queue.getRecurringJobDetails({ jobId: job.jobId });
+    for (const jobId of actualJobIds) {
+      if (!jobId.startsWith(HEALTH_CHECK_JOB_PREFIX) || !inScope(jobId)) continue;
+      const details = await queue.getRecurringJobDetails({ jobId });
       const interval = details?.intervalSeconds;
-      if (typeof interval === "number") actualIntervalsById.set(job.jobId, interval);
+      if (typeof interval === "number") actualIntervalsById.set(jobId, interval);
     }
 
-    const plan = planReconcile({
-      desired,
-      actualJobIds,
-      actualIntervalsById,
-      cancelOrphans: isFullReconcile,
-    });
+    const assignments = await loadAssignmentSlices({ db, catalogClient, systemIds });
+    const desired = desiredJobsOf({ assignments, registry });
+    const plan = planReconcile({ desired, actualJobIds, actualIntervalsById, inScope });
 
+    const toWrite = [...plan.toSchedule, ...plan.toReschedule];
+    const lastRunByJobId = await loadLastRuns({ db, jobs: toWrite });
     const stampNow = now ?? Date.now();
-    for (const job of [...plan.toSchedule, ...plan.toReschedule]) {
+    for (const job of toWrite) {
       await scheduleHealthCheck({
         queueManager,
         payload: job.payload,
@@ -317,33 +432,46 @@ export async function reconcileHealthCheckJobs(props: {
     for (const jobId of plan.toCancel) {
       await queue.cancelRecurring({ jobId });
       logger.debug(`Reconcile: canceled orphaned job ${jobId}`);
-      // A slice that no longer runs (assignment removed, environment left the
-      // system or the assignment) never reports again, so its problem would
-      // stay open forever.
-      const slice = decodeHealthCheckJobId(jobId);
-      if (slice) {
-        await deleteHealthCheckProblems({
-          match: {
-            configurationId: slice.configId,
-            systemId: slice.systemId,
-            environmentId: slice.environmentId,
-          },
-          logger,
-        });
-      }
     }
+    await closeUnwatched({ openProblems, assignments, logger });
 
     logger.debug(
-      `Reconcile${systemId ? ` [system ${systemId}]` : ""}: ` +
+      `Reconcile${systemIds ? ` [${systemIds.length} system(s)]` : ""}: ` +
         `${plan.toSchedule.length} scheduled, ${plan.toReschedule.length} rescheduled, ` +
         `${plan.toCancel.length} canceled (${desired.length} desired)`,
     );
   };
 
   // A full reconcile mutates the whole schedule - serialize across pods. A
-  // system-scoped reconcile only adds/updates that system's jobs (jobId-keyed,
-  // idempotent), so it needs no cluster lock.
-  await (isFullReconcile && advisoryLock
+  // system-scoped one touches only its systems' jobs (jobId-keyed, idempotent),
+  // so it needs no cluster lock.
+  await (!systemIds && advisoryLock
     ? advisoryLock.withXactLock({ key: "health:reconcile", fn: run })
     : run());
+}
+
+/**
+ * Reconcile right after a committed change. Best-effort: the change is saved,
+ * so a failure here must not fail it; the periodic reconcile catches up.
+ */
+export async function reconcileAfterChange(
+  props: ReconcileDeps & { systemIds: readonly string[] },
+): Promise<void> {
+  try {
+    await reconcileHealthCheckJobs(props);
+  } catch (error) {
+    props.logger.warn(
+      `Could not update the health check schedule after a change; the next reconcile does: ${extractErrorMessage(error, "unknown")}`,
+    );
+  }
+}
+
+/** The periodic full reconcile, for `env.registerJob`. */
+export function createReconcileJob(
+  deps: Omit<ReconcileDeps, "logger"> & { advisoryLock: AdvisoryLockService },
+): JobDefinition {
+  return {
+    ...reconcileJob,
+    run: ({ logger }) => reconcileHealthCheckJobs({ ...deps, logger }),
+  };
 }

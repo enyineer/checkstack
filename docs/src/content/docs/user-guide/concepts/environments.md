@@ -92,11 +92,11 @@ When a health check is assigned to a system, it **fans out into one run per envi
 
 You choose which environments a check fans out across in the health check editor's **Where it runs** section: **For all systems**, or per system by selecting its row and choosing **Override** next to **Environments**. There are three modes:
 
-- **All environments** (the default): run once for every environment the system currently belongs to. Adding or removing the system from an environment changes the fan-out automatically on the next run.
-- **Only these** (**Specific** in GitOps and the API): run only for the environments you pick. An explicitly selected environment that the system no longer belongs to is silently skipped.
+- **All environments** (the default): run once for every environment the system currently belongs to. Adding or removing the system from an environment changes the fan-out automatically, usually within seconds.
+- **Only these** (**Specific** in GitOps and the API): run only for the environments you pick. A selected environment that the system does not belong to is skipped. When the system is in none of the selected environments (for example because they were deleted), the check **does not run** on that system until you change the selection.
 - **None**: opt out of fan-out. The check runs exactly **once with no environment** in context.
 
-A check whose effective environment set is empty (the **None** mode, or **All environments** when the system has no environments) runs exactly once with no environment, which is identical to how checks ran before environments existed.
+A check in the **None** mode, or in **All environments** on a system without environments, runs exactly once with no environment, which is identical to how checks ran before environments existed.
 
 ### Run identity
 

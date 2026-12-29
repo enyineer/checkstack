@@ -55,7 +55,8 @@ export {
 } from "@checkstack/healthcheck-common";
 import { CatalogApi, type Environment } from "@checkstack/catalog-common";
 import {
-  resolveEffectiveEnvironments,
+  resolveRunSlices,
+  selectionAllowsSlice,
   type EffectiveEnvironment,
 } from "./effective-environments";
 import {
@@ -1110,9 +1111,9 @@ async function executeHealthCheckJob(props: {
     // ── Per-environment fan-out (§7) ────────────────────────────────────────
     // Resolve the effective environment set from the assignment + the
     // system's current catalog membership, then run ONCE PER environment.
-    // An empty effective set (opt-out `[]`, or `null` with no membership)
-    // collapses to a single env-less run with `environment` unset — exactly
-    // the pre-feature behavior. Membership lives ONLY in the catalog Postgres
+    // An opt-out (`[]`), or `null` with no membership, is a single env-less run
+    // with `environment` unset. A selection that matches none of the system's
+    // environments is no run at all. Membership lives ONLY in the catalog Postgres
     // tables and is re-read every tick via the cross-plugin RPC, so every pod
     // resolves the same set (state-and-scale: no pod-local env state).
     let membership: Environment[] = [];
@@ -1147,10 +1148,9 @@ async function executeHealthCheckJob(props: {
         );
       }
     }
-    const effectiveEnvs = resolveEffectiveEnvironments({
-      environmentIds: configRow.environmentIds,
-      membership,
-    });
+    const slices = catalogResolutionFailed
+      ? []
+      : resolveRunSlices({ environmentIds: configRow.environmentIds, membership });
 
     // Select THE single environment this job runs (payload.environmentId). The
     // reconciler owns which (config, system, env) jobs exist; here we only
@@ -1159,34 +1159,30 @@ async function executeHealthCheckJob(props: {
     // envs) is skipped and the reconciler converges the set.
     const targetEnvironmentId = payload.environmentId;
     let singleEnvironment: EffectiveEnvironment | null;
-    if (targetEnvironmentId === null) {
-      // Env-less job: valid only while the system has no effective envs.
-      if (!catalogResolutionFailed && effectiveEnvs.length > 0) {
-        logger.debug(
-          `Env-less job for ${configId}/${systemId} is stale (system now has ${effectiveEnvs.length} env(s)); skipping`,
-        );
+    if (catalogResolutionFailed) {
+      if (
+        !selectionAllowsSlice({
+          environmentIds: configRow.environmentIds,
+          environmentId: targetEnvironmentId,
+        })
+      ) {
         return;
       }
-      singleEnvironment = null;
+      // Transient catalog failure: still run the probe, with degraded (empty)
+      // env fields rather than skipping the tick. The next tick recovers.
+      singleEnvironment =
+        targetEnvironmentId === null
+          ? null
+          : { id: targetEnvironmentId, name: targetEnvironmentId, fields: {} };
     } else {
-      const found =
-        effectiveEnvs.find((env) => env.id === targetEnvironmentId) ?? null;
-      if (found) {
-        singleEnvironment = found;
-      } else if (catalogResolutionFailed) {
-        // Transient catalog failure: still run the probe, with degraded (empty)
-        // env fields rather than skipping the tick. The next tick recovers.
-        singleEnvironment = {
-          id: targetEnvironmentId,
-          name: targetEnvironmentId,
-          fields: {},
-        };
-      } else {
+      const slice = slices.find((env) => (env?.id ?? null) === targetEnvironmentId);
+      if (slice === undefined) {
         logger.debug(
-          `Env ${targetEnvironmentId} no longer effective for ${configId}/${systemId}; skipping`,
+          `${targetEnvironmentId === null ? "Env-less job" : `Env ${targetEnvironmentId}`} for ${configId}/${systemId} is stale (the check now runs for ${slices.length} other slice(s)); skipping`,
         );
         return;
       }
+      singleEnvironment = slice;
     }
 
     // ── Slow-check bulkhead + adaptive timeout ──────────────────────────────

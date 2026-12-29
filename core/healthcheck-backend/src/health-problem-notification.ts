@@ -109,6 +109,14 @@ function wording({
       };
     }
     case "recovered": {
+      // The latest run still failed, so nothing passed: the check stopped
+      // running there (paused, turned off, moved to other environments).
+      if (evidence.status !== "healthy") {
+        return {
+          title: `${evidence.checkName} is no longer checked on ${where({ evidence })}`,
+          body: `Health check ${check} on ${place} does not run anymore, so its problem was closed. It was ${state} at the last run.`,
+        };
+      }
       return {
         title: `${evidence.checkName} recovered on ${where({ evidence })}`,
         body: `Health check ${check} on ${place} passes again.${flaps}`,

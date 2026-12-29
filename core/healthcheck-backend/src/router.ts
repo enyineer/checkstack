@@ -690,6 +690,7 @@ export const createHealthCheckRouter = (opts: {
         await mutations.deleteConfiguration({
           id: input.id,
           actor: apiActor(context.user),
+          queueManager: context.queueManager,
         });
       },
     ),
@@ -827,7 +828,6 @@ export const createHealthCheckRouter = (opts: {
           systemId: input.systemId,
           configurationId: input.configurationId,
           catalogClient,
-          logger,
         });
         return { environmentIds };
       },

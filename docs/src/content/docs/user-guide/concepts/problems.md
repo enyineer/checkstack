@@ -20,6 +20,7 @@ Three rules decide when you are notified:
 
 1. **Start.** The first failure opens the problem and you get one "opened" message.
 2. **Recovery time.** When it passes again it is recovering. It closes after it stayed healthy for the recovery time (each kind sets its own; for a periodic check it is about two runs, between 2 and 30 minutes), and you get one "recovered" message. Failing again inside that time continues the same problem: no new message.
+   A problem also closes when nothing checks it anymore: the health check was paused, turned off, removed from the system, or no longer runs for that environment. The message then says that it is no longer checked, not that it recovered.
 3. **On and off.** If it fails again within an hour (or four times the recovery time, whichever is longer) after it closed, the same problem reopens as **On and off** and you get one "flapping" message. You hear nothing more until it stayed healthy for 30 minutes (or three times the recovery time), then one "recovered".
 
 So a check that keeps failing and recovering for hours sends four messages in all: "opened", "recovered", "flapping" and a final "recovered" that sums up how often it came back.

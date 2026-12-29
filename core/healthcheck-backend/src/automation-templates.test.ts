@@ -33,7 +33,7 @@ describe("health-check automation templates", () => {
             service: {} as never,
             queueManager: {} as never,
             catalogClient: {} as never,
-            emitHook: async () => {},
+            emitHook: async () => {}, afterAssignmentToggle: async () => {},
           }),
         },
       ],

@@ -380,6 +380,8 @@ describe("Queue-Based Health Check Executor", () => {
         findActive: async () => null,
         findActiveMany: async () => new Map(),
       dedupeKeyOf: () => "k",
+        listActiveKeys: async () => [],
+        closeActive: async () => false,
         deleteForSubject: async () => 0,
       });
 
@@ -1286,6 +1288,15 @@ describe("Queue-Based Health Check Executor", () => {
 
       expect(captured).toHaveLength(1);
       expect(captured[0]?.environment).toBeUndefined();
+    });
+
+    it("does not run env-less when every selected environment is gone", async () => {
+      const { runs: captured } = await runSingleEnv({
+        payloadEnvironmentId: null,
+        environmentIds: ["gone"],
+        membership: [],
+      });
+      expect(captured).toHaveLength(0);
     });
 
     it("skips a stale env-less job once the system has environments", async () => {

@@ -43,7 +43,10 @@ import {
   assertSatellitesCanRun,
   type SatelliteReadinessReader,
 } from "./satellite-readiness-guard";
-import { reconcileHealthCheckJobs } from "./schedule-reconciler";
+import {
+  closeUnwatchedHealthCheckProblems,
+  reconcileAfterChange,
+} from "./schedule-reconciler";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import { assertAllowedHostsListed } from "./allowed-hosts-guard";
 import {
@@ -321,10 +324,26 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
     }
   };
 
+  /** Bring the jobs and open problems of these systems in line with their checks. */
+  const updateSchedule = ({
+    systemIds,
+    queueManager,
+  }: {
+    systemIds: readonly string[];
+    queueManager: QueueManager;
+  }) =>
+    reconcileAfterChange({
+      db: database,
+      queueManager,
+      catalogClient,
+      logger,
+      registry,
+      systemIds,
+    });
+
   /**
    * Side effects of ANY assignment write (create, update, defaults rewrite,
-   * removal): drop the system's cached status, schedule its jobs when the
-   * assignment runs, recompute its rollup `health` entity (an env slice or
+   * removal): drop the system's cached status, update its schedule, recompute its rollup `health` entity (an env slice or
    * check that stopped running never fires another health event, so without
    * this an SLO downtime it held stays open), tell subscribers (satellites)
    * and refresh every client.
@@ -332,29 +351,17 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
   const afterAssignmentWrite = async ({
     systemId,
     configurationId,
-    enabled,
     action,
     queueManager,
   }: {
     systemId: string;
     configurationId: string;
-    enabled: boolean;
     action: "updated" | "deleted";
     queueManager: QueueManager;
   }) => {
     await cache?.invalidateSystem(systemId);
-    // A system-scoped reconcile only adds/updates (orphan cleanup is owned by
-    // the periodic full reconcile), so it needs no lock.
-    if (enabled) {
-      await reconcileHealthCheckJobs({
-        db: database,
-        queueManager,
-        catalogClient,
-        logger,
-        registry,
-        systemId,
-      });
-    }
+    // Also when it was turned off or removed: its jobs and problems go.
+    await updateSchedule({ systemIds: [systemId], queueManager });
     await recomputeRollups([systemId]);
     await emitAssignmentChanged({ systemId, configurationId });
     await broadcastConfigChanged({
@@ -585,11 +592,21 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
         configurationId: config.id,
         action: "updated",
       });
+      // The interval is part of the recurring job, and a push check has none.
+      const scheduleChanged =
+        !stored ||
+        stored.intervalSeconds !== config.intervalSeconds ||
+        stored.strategyId !== config.strategyId;
+      if (scheduleChanged) {
+        await updateSchedule({
+          systemIds: await service.getAssignedSystemIds(config.id),
+          queueManager,
+        });
+      }
       for (const rewrite of result.propagation.rewrites) {
         await afterAssignmentWrite({
           systemId: rewrite.systemId,
           configurationId: config.id,
-          enabled: rewrite.enabled,
           action: "updated",
           queueManager,
         });
@@ -604,9 +621,11 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
     async deleteConfiguration({
       id,
       actor,
+      queueManager,
     }: {
       id: string;
       actor: MutationActor;
+      queueManager: QueueManager;
     }): Promise<void> {
       const existing = await service.getConfiguration(id);
       const systemIds = existing
@@ -627,6 +646,7 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
         });
       }
       await afterConfigurationWrite({ configurationId: id, action: "deleted" });
+      await updateSchedule({ systemIds, queueManager });
       // The cascade removed these assignments: the check leaves each
       // system's worst-wins rollup and its satellites' run list.
       await recomputeRollups(systemIds);
@@ -653,6 +673,19 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       });
       await logChange({ actor, configurationId: id, action: "paused" });
       await afterConfigurationWrite({ configurationId: id, action: "updated" });
+      // No run will clear what the check reported: its problems are over.
+      try {
+        await closeUnwatchedHealthCheckProblems({
+          db: database,
+          catalogClient,
+          logger,
+          systemIds: await service.getAssignedSystemIds(id),
+        });
+      } catch (error) {
+        logger.warn(
+          `Could not close the problems of paused health check ${id}; the next reconcile does: ${extractErrorMessage(error, "unknown")}`,
+        );
+      }
       // A paused check leaves the rollup: recompute every system it is
       // assigned to, so a degraded -> healthy transition closes the SLO
       // downtime it held open.
@@ -727,7 +760,7 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       };
       const before = onlyWhenChanged ? await readSnapshot() : undefined;
       let unchanged = false;
-      const { enabled } = await service.associateSystem(assignment, {
+      await service.associateSystem(assignment, {
         inTransaction: async ({ tx }) => {
           // The re-read runs on the write's own transaction, so it sees the
           // row this call just wrote.
@@ -757,7 +790,6 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       await afterAssignmentWrite({
         systemId,
         configurationId,
-        enabled,
         action: "updated",
         queueManager,
       });
@@ -803,7 +835,6 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       await afterAssignmentWrite({
         systemId: input.systemId,
         configurationId: configuration.id,
-        enabled: input.enabled ?? true,
         action: "updated",
         queueManager,
       });
@@ -842,7 +873,6 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       await afterAssignmentWrite({
         systemId,
         configurationId,
-        enabled: false,
         action: "deleted",
         queueManager,
       });

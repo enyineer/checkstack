@@ -135,6 +135,15 @@ describe("buildHealthProblemNotification", () => {
   });
 });
 
+describe("a problem closed because nothing checks it anymore", () => {
+  it("does not claim a recovery, and still resolves the thread", () => {
+    const input = buildHealthProblemNotification(context({ message: "recovered" }));
+    expect(input.title).toBe("API is no longer checked on Payments (prod)");
+    expect(input.body).not.toContain("recovered");
+    expect(input.thread).toEqual({ event: "resolve" });
+  });
+});
+
 describe("dispatchHealthProblemMessage", () => {
   it("skips a de-escalation when the assignment suppresses de-escalations", async () => {
     const notifyFollowers = mock(async () => ({ notifiedCount: 1 }));

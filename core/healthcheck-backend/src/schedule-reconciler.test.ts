@@ -1,9 +1,15 @@
-import { describe, it, expect, mock } from "bun:test";
+import { afterEach, describe, it, expect, mock } from "bun:test";
 import {
+  closeUnwatchedHealthCheckProblems,
+  computeStartDelay,
+  createReconcileJob,
   planReconcile,
+  reconcileAfterChange,
   reconcileHealthCheckJobs,
   type DesiredJob,
 } from "./schedule-reconciler";
+import { setHealthProblemHandle } from "./problem-reporter";
+import { computeScheduleJitterSeconds } from "./schedule-jitter";
 import {
   encodeHealthCheckJobId,
   type HealthCheckJobPayload,
@@ -44,7 +50,7 @@ describe("planReconcile (pure diff)", () => {
       desired: [a],
       actualJobIds: new Set(),
       actualIntervalsById: new Map(),
-      cancelOrphans: true,
+      inScope: () => true,
     });
     expect(plan.toSchedule).toEqual([a]);
     expect(plan.toReschedule).toEqual([]);
@@ -62,7 +68,7 @@ describe("planReconcile (pure diff)", () => {
       desired: [a],
       actualJobIds: new Set([a.jobId]),
       actualIntervalsById: new Map([[a.jobId, 30]]),
-      cancelOrphans: true,
+      inScope: () => true,
     });
     expect(plan.toSchedule).toEqual([]);
     expect(plan.toReschedule).toEqual([]);
@@ -80,7 +86,7 @@ describe("planReconcile (pure diff)", () => {
       desired: [a],
       actualJobIds: new Set([a.jobId]),
       actualIntervalsById: new Map([[a.jobId, 30]]),
-      cancelOrphans: true,
+      inScope: () => true,
     });
     expect(plan.toSchedule).toEqual([]);
     expect(plan.toReschedule).toEqual([a]);
@@ -103,7 +109,7 @@ describe("planReconcile (pure diff)", () => {
       desired: [a],
       actualJobIds: new Set([a.jobId, orphan]),
       actualIntervalsById: new Map([[a.jobId, 30]]),
-      cancelOrphans: true,
+      inScope: () => true,
     });
     expect(plan.toSchedule).toEqual([]);
     expect(plan.toCancel).toEqual([orphan]);
@@ -121,7 +127,7 @@ describe("planReconcile (pure diff)", () => {
       desired: [a],
       actualJobIds: new Set([a.jobId, foreign]),
       actualIntervalsById: new Map([[a.jobId, 30]]),
-      cancelOrphans: true,
+      inScope: () => true,
     });
     expect(plan.toCancel).toEqual([]);
   });
@@ -142,7 +148,7 @@ describe("planReconcile (pure diff)", () => {
       desired: [a],
       actualJobIds: new Set([orphan]),
       actualIntervalsById: new Map(),
-      cancelOrphans: false,
+      inScope: () => false,
     });
     expect(plan.toSchedule).toEqual([a]);
     expect(plan.toCancel).toEqual([]);
@@ -199,9 +205,9 @@ function makeQueueManager(existing: Map<string, number> = new Map()) {
 }
 
 /**
- * Mock db whose two select() calls return, in order: (1) the enabled checks
+ * Mock db whose two select() calls return, in order: (1) the assignment
  * join rows, (2) the last-run-per-slice rows. Mirrors the query order in
- * `reconcileHealthCheckJobs` (buildDesiredJobs first, then the lastRun query).
+ * `reconcileHealthCheckJobs`.
  */
 function makeDb(props: {
   checks: Array<{
@@ -211,6 +217,9 @@ function makeDb(props: {
     strategyId?: string;
     interval: number;
     environmentIds: string[] | null;
+    enabled?: boolean;
+    paused?: boolean;
+    satelliteEnvironmentIds?: Record<string, string[] | null> | null;
   }>;
   lastRuns?: Array<{
     systemId: string;
@@ -229,7 +238,13 @@ function makeDb(props: {
             innerJoin: () => ({
               where: () =>
                 Promise.resolve(
-                  props.checks.map((check) => ({ strategyId: "http", ...check })),
+                  props.checks.map((check) => ({
+                    strategyId: "http",
+                    enabled: true,
+                    paused: false,
+                    satelliteEnvironmentIds: null,
+                    ...check,
+                  })),
                 ),
             }),
           }),
@@ -237,7 +252,7 @@ function makeDb(props: {
       }
       return {
         from: () => ({
-          groupBy: () => Promise.resolve(props.lastRuns ?? []),
+          where: () => ({ groupBy: () => Promise.resolve(props.lastRuns ?? []) }),
         }),
       };
     }),
@@ -252,16 +267,17 @@ function makeCatalogClient(
   >,
 ) {
   return {
-    resolveSystemEnvironments: mock(
-      async ({ systemId }: { systemId: string }) =>
-        (membershipBySystem[systemId] ?? []).map((m) => ({
-          ...m,
+    listEnvironments: async () =>
+      Object.entries(membershipBySystem).flatMap(([systemId, environments]) =>
+        environments.map((environment) => ({
+          ...environment,
           description: null,
-          systemIds: [],
+          isDefault: false,
+          systemIds: [systemId],
           createdAt: new Date(),
           updatedAt: new Date(),
         })),
-    ),
+      ),
   } as unknown as Parameters<
     typeof reconcileHealthCheckJobs
   >[0]["catalogClient"];
@@ -398,7 +414,7 @@ describe("reconcileHealthCheckJobs (integration)", () => {
     expect(withXactLock.mock.calls[0]![0]!.key).toBe("health:reconcile");
   });
 
-  it("does not cancel orphans on a system-scoped reconcile", async () => {
+  it("leaves another system's orphans alone on a system-scoped reconcile", async () => {
     const orphan = encodeHealthCheckJobId({
       configId: "old",
       systemId: "gone",
@@ -427,7 +443,7 @@ describe("reconcileHealthCheckJobs (integration)", () => {
       catalogClient,
       logger: silentLogger,
       registry,
-      systemId: "s1",
+      systemIds: ["s1"],
       now: 1_000_000,
     });
 
@@ -464,5 +480,206 @@ describe("reconcileHealthCheckJobs (integration)", () => {
     // Only the pull check is scheduled; the push check's old job is an orphan.
     expect(state.scheduled.map((s) => s.payload.configId)).toEqual(["c1"]);
     expect(state.cancelled).toEqual([stale]);
+  });
+});
+
+describe("computeStartDelay", () => {
+  const NOW = 1_000_000_000;
+  const jitterKey = "healthcheck:c1:s1";
+  const delayFor = (secondsAgo: number | undefined) =>
+    computeStartDelay({
+      intervalSeconds: 60,
+      lastRun: secondsAgo === undefined ? undefined : new Date(NOW - secondsAgo * 1000),
+      jitterKey,
+      now: NOW,
+    }) - computeScheduleJitterSeconds({ key: jitterKey, intervalSeconds: 60 });
+
+  it("waits out the rest of the interval, or not at all", () => {
+    expect(delayFor(undefined)).toBe(0);
+    expect(delayFor(20)).toBe(40);
+    expect(delayFor(60)).toBe(0);
+    expect(delayFor(600)).toBe(0);
+  });
+
+  it("never waits longer than the interval for a last run in the future", () => {
+    expect(delayFor(-3600)).toBe(60);
+  });
+});
+
+describe("reconcile after a change", () => {
+  const PROD = { id: "prod", name: "Production", metadata: {} };
+  const jobId = (environmentId: string | null, systemId = "s1") =>
+    encodeHealthCheckJobId({ configId: "c1", systemId, environmentId });
+  const check = { systemId: "s1", configId: "c1", interval: 30, environmentIds: null };
+
+  function setup({
+    checks,
+    membership = { s1: [PROD] },
+    jobs = [],
+    openProblems = [],
+    lastRuns,
+  }: {
+    checks: Parameters<typeof makeDb>[0]["checks"];
+    membership?: Parameters<typeof makeCatalogClient>[0];
+    jobs?: string[];
+    openProblems?: { environmentId: string | null; systemId?: string }[];
+    lastRuns?: Parameters<typeof makeDb>[0]["lastRuns"];
+  }) {
+    const { queueManager, state } = makeQueueManager(new Map(jobs.map((id) => [id, 30])));
+    const closed: { environmentId: string | null; systemId: string; reason: string }[] = [];
+    setHealthProblemHandle({
+      listActiveKeys: async () =>
+        openProblems.map(({ environmentId, systemId = "s1" }) => ({
+          configurationId: "c1",
+          systemId,
+          environmentId,
+        })),
+      closeActive: async ({
+        key,
+        reason,
+      }: {
+        key: { environmentId: string | null; systemId: string };
+        reason: string;
+      }) => {
+        closed.push({ environmentId: key.environmentId, systemId: key.systemId, reason });
+        return true;
+      },
+    } as unknown as Parameters<typeof setHealthProblemHandle>[0]);
+    return {
+      state,
+      closed,
+      deps: {
+        db: makeDb({ checks, ...(lastRuns ? { lastRuns } : {}) }),
+        queueManager,
+        catalogClient: makeCatalogClient(membership),
+        logger: silentLogger,
+        registry,
+        now: 1_000_000,
+      },
+    };
+  }
+
+  afterEach(() => setHealthProblemHandle(undefined));
+
+  it("removes the system's jobs and closes its problems when a check is turned off", async () => {
+    const { deps, state, closed } = setup({
+      checks: [{ ...check, enabled: false }],
+      jobs: [jobId("prod"), jobId("prod", "s2")],
+      openProblems: [{ environmentId: "prod" }, { environmentId: "prod", systemId: "s2" }],
+    });
+    await reconcileHealthCheckJobs({ ...deps, systemIds: ["s1"] });
+    expect(state.cancelled).toEqual([jobId("prod")]);
+    expect(closed).toHaveLength(1);
+    expect(closed[0]).toMatchObject({ systemId: "s1", reason: expect.stringContaining("turned off") });
+  });
+
+  it("closes the problems of a removed check", async () => {
+    const { deps, state, closed } = setup({
+      checks: [],
+      jobs: [jobId("prod")],
+      openProblems: [{ environmentId: "prod" }],
+    });
+    await reconcileHealthCheckJobs({ ...deps, systemIds: ["s1"] });
+    expect(state.cancelled).toEqual([jobId("prod")]);
+    expect(closed[0]?.reason).toContain("removed");
+  });
+
+  it("keeps a paused check's jobs and closes its problems", async () => {
+    const { deps, state, closed } = setup({
+      checks: [{ ...check, paused: true }],
+      jobs: [jobId("prod")],
+      openProblems: [{ environmentId: "prod" }],
+    });
+    await reconcileHealthCheckJobs(deps);
+    expect(state.cancelled).toEqual([]);
+    expect(closed[0]?.reason).toContain("paused");
+  });
+
+  it("closes only the slices that stopped when the environments change", async () => {
+    const { deps, closed } = setup({
+      checks: [check],
+      openProblems: [{ environmentId: "prod" }, { environmentId: "gone" }, { environmentId: null }],
+    });
+    await reconcileHealthCheckJobs(deps);
+    expect(closed.map((entry) => entry.environmentId)).toEqual(["gone", null]);
+  });
+
+  it("keeps the problems of a push check and of a satellite's env-less run", async () => {
+    const push = setup({
+      checks: [{ ...check, strategyId: "push" }],
+      openProblems: [{ environmentId: "prod" }],
+    });
+    await reconcileHealthCheckJobs(push.deps);
+    expect(push.state.scheduled).toEqual([]);
+    expect(push.closed).toEqual([]);
+
+    const satellite = setup({
+      checks: [{ ...check, satelliteEnvironmentIds: { "sat-1": [] } }],
+      openProblems: [{ environmentId: null }],
+    });
+    await reconcileHealthCheckJobs(satellite.deps);
+    expect(satellite.closed).toEqual([]);
+  });
+
+  it("runs nothing when every selected environment is gone, not an env-less check", async () => {
+    const { deps, state, closed } = setup({
+      checks: [{ ...check, environmentIds: ["gone"] }],
+      jobs: [jobId("gone"), jobId(null)],
+      openProblems: [{ environmentId: "gone" }],
+    });
+    await reconcileHealthCheckJobs(deps);
+    expect(state.scheduled).toEqual([]);
+    expect(state.cancelled.toSorted()).toEqual([jobId("gone"), jobId(null)].toSorted());
+    expect(closed).toHaveLength(1);
+  });
+
+  it("changes nothing when the environments cannot be read", async () => {
+    const { deps, state, closed } = setup({
+      checks: [check],
+      jobs: [jobId("prod")],
+      openProblems: [{ environmentId: "prod" }],
+    });
+    const catalogClient = {
+      listEnvironments: async () => {
+        throw new Error("catalog down");
+      },
+    };
+    await expect(reconcileHealthCheckJobs({ ...deps, catalogClient })).rejects.toThrow("catalog down");
+    expect(state.scheduled).toEqual([]);
+    expect(state.cancelled).toEqual([]);
+    expect(closed).toEqual([]);
+
+    // After a saved change the failure is only logged: the periodic run catches up.
+    await reconcileAfterChange({ ...deps, catalogClient, systemIds: ["s1"] });
+    expect(state.cancelled).toEqual([]);
+  });
+
+  it("recreates the jobs of a queue that lost its data", async () => {
+    const { deps, state } = setup({ checks: [check], jobs: [] });
+    const job = createReconcileJob({
+      ...deps,
+      advisoryLock: {
+        withXactLock: async ({ fn }: { fn: () => Promise<void> }) => fn(),
+      } as unknown as Parameters<typeof createReconcileJob>[0]["advisoryLock"],
+    });
+    expect(job.intervalSeconds).toBeLessThanOrEqual(300);
+    await job.run({ logger: silentLogger } as Parameters<typeof job.run>[0]);
+    expect([...state.recurring.keys()]).toEqual([jobId("prod")]);
+  });
+
+  it("reads the last runs only when a job is (re)scheduled", async () => {
+    const { deps, state } = setup({ checks: [check], jobs: [jobId("prod")] });
+    await reconcileHealthCheckJobs(deps);
+    expect(state.scheduled).toEqual([]);
+    expect(deps.db.select).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the problems of a paused check without touching the queue", async () => {
+    const { deps, closed } = setup({
+      checks: [{ ...check, paused: true }],
+      openProblems: [{ environmentId: "prod" }],
+    });
+    await closeUnwatchedHealthCheckProblems({ ...deps, systemIds: ["s1"] });
+    expect(closed).toHaveLength(1);
   });
 });

@@ -56,25 +56,47 @@ buildMissingStrategyRun({ environmentId: null, strategyId: "healthcheck-tcp.tcp"
 Rather than imperatively scheduling and unscheduling jobs from every mutation
 site, the desired job set is **reconciled** k8s-controller style
 (`schedule-reconciler.ts`). The reconciler derives the desired per-slice job set
-from Postgres (enabled, non-paused configurations and their assignments) joined
-with catalog system membership, diffs it against what the queue currently holds,
+from Postgres (configurations and their assignments) joined with the systems'
+environments in the catalog, diffs it against what the queue currently holds,
 and converges:
 
 ```ts
 // pure diff, unit-tested in isolation
-planReconcile({ desired, current }); // -> { toSchedule, toCancel, toReschedule }
+planReconcile({ desired, actualJobIds, actualIntervalsById, inScope });
+// -> { toSchedule, toCancel, toReschedule }
 ```
 
-- **Full reconcile** (boot): takes the `health:reconcile` advisory lock so only
-  one pod converges at a time, then schedules missing slices, reschedules
-  interval changes, and **cancels orphans** (jobs whose slice no longer exists).
-- **System-scoped reconcile**: after an assignment edit or a GitOps sync, only
-  the affected system's slices are added or updated (no global orphan sweep).
+- **Full reconcile** (at boot and every minute, the job `schedule-reconcile`):
+  takes the `health:reconcile` advisory lock so only one pod converges at a
+  time, then schedules missing slices, reschedules interval changes, and
+  **cancels orphans** (jobs whose slice no longer exists). It is the safety net:
+  a missed event or a queue that lost its data costs at most a minute.
+- **System-scoped reconcile**: the same for the affected systems only, right
+  after a change. Assignment and configuration writes (UI, API, GitOps and
+  automations) call it, and `catalog-changes.ts` does when a system's
+  environments change. Deleting an environment starts a full one.
 
-Because the desired set is derived from durable state on every run, scheduling is
-self-healing across pods and stays correct as catalog membership changes.
-`run_now` bypasses the recurring set and enqueues one one-off job per effective
-environment.
+Which slices an assignment has is decided in one place,
+`resolveRunSlices` (`effective-environments.ts`), for the reconciler, the
+executor, satellites, push checks and `run_now`:
+
+| Selection | System's environments | Runs |
+| --- | --- | --- |
+| all (`null`) | some | one per environment |
+| all (`null`) | none | one without an environment |
+| none (`[]`) | any | one without an environment |
+| specific | at least one matches | one per match |
+| specific | none matches | **none** |
+
+A failed read of the catalog or the database is never "nothing there": the
+reconcile throws before it changed anything, and the next run tries again.
+
+The reconcile also closes the open problem of every slice nothing checks
+anymore (the check was removed, turned off, paused, or moved to other
+environments), because no later run would close it.
+
+A paused check keeps its jobs; the executor skips the tick. `run_now` bypasses
+the recurring set and enqueues one one-off job per slice.
 
 ## The event-driven rollup
 

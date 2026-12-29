@@ -17,11 +17,22 @@ import {
 const silentLogger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} } as never;
 
 /** A db whose assignment lookup returns `rows`. */
-function fakeDb(rows: Array<{ intervalSeconds: number; recoverySeconds: number | null }>) {
+function fakeDb(
+  rows: Array<{
+    intervalSeconds: number;
+    recoverySeconds: number | null;
+    enabled?: boolean;
+    paused?: boolean;
+    environmentIds?: string[] | null;
+  }>,
+) {
   const chain = {
     from: () => chain,
     innerJoin: () => chain,
-    where: () => Promise.resolve(rows),
+    where: () =>
+      Promise.resolve(
+        rows.map((row) => ({ enabled: true, paused: false, environmentIds: null, ...row })),
+      ),
   };
   return { select: () => chain } as never;
 }
@@ -38,6 +49,8 @@ function fakeHandle({ active = false }: { active?: boolean } = {}) {
     ),
     findActiveMany: mock(async () => new Map()),
     dedupeKeyOf: () => "k",
+    listActiveKeys: async () => [],
+    closeActive: async () => false,
     deleteForSubject: mock(async () => 0),
   };
   return { handle, reports };
@@ -315,6 +328,8 @@ describe("reportHealthCheckProblem", () => {
       findActive: async () => null,
       findActiveMany: async () => new Map(),
       dedupeKeyOf: () => "k",
+      listActiveKeys: async () => [],
+      closeActive: async () => false,
       deleteForSubject: async () => 0,
     };
     const warn = mock(() => {});
@@ -329,6 +344,40 @@ describe("reportHealthCheckProblem", () => {
       ...baseRun,
     });
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a run that arrives after its check stopped there", () => {
+  const settings = { intervalSeconds: 60, recoverySeconds: null };
+  const reportsFor = async (
+    row: Parameters<typeof fakeDb>[0][number],
+    environmentId: string | null = "prod",
+  ) => {
+    const { handle, reports } = fakeHandle();
+    await reportHealthCheckProblem({
+      db: fakeDb([row]),
+      logger: silentLogger,
+      handle,
+      key: { configurationId: "c1", systemId: "s1", environmentId },
+      previousCheckStatus: "healthy",
+      checkStatus: "unhealthy",
+      environmentName: environmentId,
+      ...baseRun,
+    });
+    return reports.length;
+  };
+
+  it("opens no problem for a paused, turned off or deselected slice", async () => {
+    expect(await reportsFor({ ...settings, paused: true })).toBe(0);
+    expect(await reportsFor({ ...settings, enabled: false })).toBe(0);
+    expect(await reportsFor({ ...settings, environmentIds: ["staging"] })).toBe(0);
+    expect(await reportsFor({ ...settings, environmentIds: [] })).toBe(0);
+  });
+
+  it("opens one for a slice that still runs", async () => {
+    expect(await reportsFor(settings)).toBe(1);
+    expect(await reportsFor({ ...settings, environmentIds: ["prod"] })).toBe(1);
+    expect(await reportsFor({ ...settings, environmentIds: [] }, null)).toBe(1);
   });
 });
 

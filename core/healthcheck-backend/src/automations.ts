@@ -492,6 +492,11 @@ export interface HealthCheckActionDeps {
   queueManager: QueueManager;
   catalogClient: InferClient<typeof CatalogApi>;
   emitHook: EmitHookFn;
+  /**
+   * The side effects of a toggled assignment besides the announcement: the
+   * system's schedule, open problems, cached status and rollup.
+   */
+  afterAssignmentToggle: (args: { systemId: string }) => Promise<void>;
 }
 
 /** What the service account needs to run a system's checks now. */
@@ -515,6 +520,9 @@ const assignmentRequires = (systemId: string): RunAsRequirement[] => [
   },
   { rule: catalogAccess.system.manage, ids: [systemId] },
 ];
+
+const NOTHING_TO_RUN =
+  "The health check has nothing to run: the system is in none of the environments selected for it. Select other environments on the health check's assignment.";
 
 /** The one-off jobs `run_now` enqueues, one per effective environment slice. */
 export function planRunNowJobs({
@@ -592,7 +600,7 @@ export function createHealthCheckActions(
     produces: assignmentArtifactType,
     // Resolves the environment slices (read-only) and reports the jobs that
     // would be enqueued. Enqueues nothing.
-    dryRun: async ({ config, logger, runAsAccess }) => {
+    dryRun: async ({ config, runAsAccess }) => {
       const denied = await runAsProblems({
         runAsAccess,
         requires: runNowRequires(config.systemId),
@@ -610,8 +618,8 @@ export function createHealthCheckActions(
         systemId: config.systemId,
         configurationId: config.configurationId,
         catalogClient: deps.catalogClient,
-        logger,
       });
+      if (environmentIds.length === 0) return dryRunProblems({ problems: [NOTHING_TO_RUN] });
       const jobs = planRunNowJobs({ config, environmentIds });
       return dryRunPlan({
         summary: `Would enqueue ${jobs.length} one-off run(s) of "${assignment.configurationName}" on system ${config.systemId}.`,
@@ -631,14 +639,14 @@ export function createHealthCheckActions(
       );
       // Enqueue one one-off job per effective environment slice so a manual
       // run covers exactly the same slices the recurring schedule does. An
-      // assignment with no effective environments enqueues a single env-less
-      // run (`environmentId: null`).
+      // assignment without environments enqueues a single env-less run
+      // (`environmentId: null`).
       const environmentIds = await deps.service.resolveEnqueueEnvironmentIds({
         systemId: config.systemId,
         configurationId: config.configurationId,
         catalogClient: deps.catalogClient,
-        logger,
       });
+      if (environmentIds.length === 0) return { ok: false, error: NOTHING_TO_RUN };
       for (const job of planRunNowJobs({ config, environmentIds })) {
         await queue.enqueue({ data: job });
       }
@@ -701,6 +709,7 @@ export function createHealthCheckActions(
           error: `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
         };
       }
+      await deps.afterAssignmentToggle({ systemId: config.systemId });
       await deps.emitHook({
         hook: healthCheckHooks.assignmentChanged,
         payload: {
@@ -767,6 +776,7 @@ export function createHealthCheckActions(
           error: `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
         };
       }
+      await deps.afterAssignmentToggle({ systemId: config.systemId });
       await deps.emitHook({
         hook: healthCheckHooks.assignmentChanged,
         payload: {
