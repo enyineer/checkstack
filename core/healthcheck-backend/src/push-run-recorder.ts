@@ -267,7 +267,7 @@ async function runExists({
 }
 
 /** A Postgres unique violation (SQLSTATE 23505), possibly wrapped as a cause. */
-function isUniqueViolation(error: unknown): boolean {
+export function isUniqueViolation(error: unknown): boolean {
   for (let current = error, depth = 0; current && depth < 4; depth++) {
     if (typeof current !== "object") return false;
     const record = current as { code?: unknown; cause?: unknown };

@@ -106,6 +106,7 @@ const buildKind = (stub: ReturnType<typeof stubService>) =>
         logger: createMockLogger(),
         removeProblems: async () => {},
         emitRemoved: async () => {},
+        emitAccessRevoked: async () => {},
       }),
   });
 

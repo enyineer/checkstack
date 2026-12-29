@@ -3,7 +3,7 @@ import type {
   ResultMessage,
   SatelliteAssignment,
 } from "@checkstack/satellite-common";
-import { type SatelliteCheckBridge, type SatelliteCheckBridgeRegistry, type SatelliteConfigSecrets, type SatelliteTestRunInput } from "@checkstack/satellite-backend-api/host";
+import { type SatelliteAssignedCheck, type SatelliteCheckBridge, type SatelliteCheckBridgeRegistry, type SatelliteConfigSecrets, type SatelliteTestRunInput } from "@checkstack/satellite-backend-api/host";
 
 const BRIDGE_SLOT = "checkBridge";
 
@@ -52,6 +52,7 @@ export class SatelliteCheckBridgeHost {
             id: BRIDGE_SLOT,
             getAssignmentsForSatellite: (input) =>
               bridge.getAssignmentsForSatellite(input),
+            getAssignedCheck: (input) => bridge.getAssignedCheck(input),
             ingestResult: (input) => bridge.ingestResult(input),
             resolveConfigSecrets: (input) => bridge.resolveConfigSecrets(input),
           },
@@ -88,6 +89,14 @@ export class SatelliteCheckBridgeHost {
     satelliteId: string;
   }): Promise<SatelliteAssignment[]> {
     return this.bridge ? this.bridge.getAssignmentsForSatellite(input) : [];
+  }
+
+  /** No bridge installed: nothing is assigned. */
+  async getAssignedCheck(input: {
+    satelliteId: string;
+    configId: string;
+  }): Promise<SatelliteAssignedCheck | undefined> {
+    return this.bridge?.getAssignedCheck(input);
   }
 
   /** No bridge installed: no assignment exists, so a stray result is dropped. */

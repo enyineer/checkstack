@@ -9,6 +9,7 @@ import {
 } from "@checkstack/healthcheck-common";
 import { createMaskingContext } from "@checkstack/secrets-backend";
 import { HealthCheckService } from "./service";
+import { gradeSatelliteResult } from "./satellite-grading";
 
 /**
  * Satellite ingest evaluates assertions ON THE CORE (satellites never held
@@ -111,6 +112,16 @@ const entries: CollectorConfigEntry[] = [
   },
 ];
 
+/** For a check that exists and is not paused. */
+async function ingest(
+  service: HealthCheckService,
+  input: Parameters<HealthCheckService["processSatelliteResult"]>[0],
+) {
+  const processed = await service.processSatelliteResult(input);
+  if (!processed) throw new Error("expected the result to be accepted");
+  return processed;
+}
+
 async function process({
   entries,
   statusCode,
@@ -119,7 +130,7 @@ async function process({
   statusCode: number;
 }) {
   const service = buildService({ entries });
-  return service.processSatelliteResult({
+  return ingest(service, {
     configId: "config-1",
     status: "healthy",
     result: satelliteResult({ statusCode }) as never,
@@ -230,7 +241,7 @@ describe("processSatelliteResult - secret masking (parity with local runs)", () 
         masking: createMaskingContext({ values: [SECRET] }),
       }),
     );
-    const { resultRecord } = await service.processSatelliteResult({
+    const { resultRecord } = await ingest(service, {
       configId: "config-1",
       status: "healthy",
       result: {
@@ -264,5 +275,96 @@ describe("processSatelliteResult - secret masking (parity with local runs)", () 
     const body = capture.sections.find((section) => section.kind === "body");
     expect(body?.text).toContain("Bearer ");
     expect(body?.text).not.toContain(SECRET);
+  });
+
+  it("still counts a run while a secret of the check cannot be read, without its details", async () => {
+    const service = buildService({
+      entries: [
+        {
+          ...entries[0],
+          config: { secretEnv: { API_TOKEN: "${{ secrets.deleted }}" } },
+        },
+      ],
+    });
+    const processed = await ingest(service, {
+      configId: "config-1",
+      status: "healthy",
+      result: {
+        ...satelliteResult({ statusCode: 500 }),
+        message: `Echoed ${SECRET}`,
+      } as never,
+      secretDeps: {
+        internalSecrets: {} as never,
+        secretResolver: {
+          resolveForRun: async () => {
+            throw new Error("Secret not found: deleted");
+          },
+        },
+      },
+    });
+    // The rule was graded: the outage is not lost.
+    expect(processed.status).toBe("unhealthy");
+    expect(processed.resultRecord).toEqual({
+      status: "unhealthy",
+      latencyMs: 42,
+      message:
+        "The details of this run were not stored because a secret of the check could not be read.",
+      metadata: {},
+    });
+  });
+});
+
+describe("processSatelliteResult - an item whose probe could not complete", () => {
+  it("stores the failure without the raw fields of the partial result", async () => {
+    const service = buildService({ entries });
+    const { status, resultRecord } = await ingest(service, {
+      configId: "config-1",
+      status: "unhealthy",
+      result: {
+        status: "unhealthy",
+        latencyMs: 5,
+        metadata: {
+          collectors: {
+            "entry-1": {
+              _collectorId: "test-collector",
+              _collectorError: "Connection reset",
+              statusCode: 200,
+              body: "raw response",
+            },
+          },
+        },
+      } as never,
+      secretDeps: undefined,
+    });
+    expect(status).toBe("unhealthy");
+    const item = collectorEntryOf(resultRecord);
+    expect(item).toMatchObject({
+      _collectorId: "test-collector",
+      _collectorError: "Connection reset",
+      statusCode: 200,
+    });
+    expect(item._transport).toBeDefined();
+    expect(JSON.stringify(resultRecord)).not.toContain("raw response");
+  });
+
+  it("stores nothing of the partial result when the check type is unknown", () => {
+    const { resultRecord } = gradeSatelliteResult({
+      status: "unhealthy",
+      result: {
+        status: "unhealthy",
+        latencyMs: 5,
+        metadata: {
+          connected: true,
+          collectors: {
+            "entry-1": { _collectorError: "Connection reset", body: "raw response" },
+          },
+        },
+      } as never,
+      entries,
+      collectorRegistry: { getCollector: () => undefined } as never,
+      secretValues: new Set(),
+    });
+    expect(JSON.stringify(resultRecord)).not.toContain("raw response");
+    expect(collectorEntryOf(resultRecord)._collectorError).toBe("Connection reset");
   });
 });

@@ -1,6 +1,6 @@
 import { satelliteContract } from "@checkstack/satellite-common";
 import { implementContract, notFound, type PlatformInfo } from "@checkstack/backend-api";
-import { resolveText, type Logger } from "@checkstack/common";
+import { resolveText } from "@checkstack/common";
 import type { SatelliteCapabilityRouter } from "./capability-registry";
 import type { SatelliteService } from "./service";
 import type { SatelliteLivenessCache } from "./liveness-cache";
@@ -19,7 +19,6 @@ import { satelliteImageTag } from "./satellite-image-tag";
 export function createSatelliteRouter(props: {
   service: SatelliteService;
   lifecycle: SatelliteLifecycle;
-  logger: Logger;
   /**
    * Short-TTL cache for the online-id list. The health-check executor asks per
    * tick of every satellite-only check, so the uncached full scan behind this
@@ -31,7 +30,7 @@ export function createSatelliteRouter(props: {
   /** Describes the capability ids agents advertise (the capability registry). */
   capabilities?: Pick<SatelliteCapabilityRouter, "listAdvertisedCapabilities">;
 }) {
-  const { service, lifecycle, logger, livenessCache, platformInfo, capabilities } = props;
+  const { service, lifecycle, livenessCache, platformInfo, capabilities } = props;
 
   const os = implementContract(satelliteContract);
 
@@ -77,11 +76,10 @@ export function createSatelliteRouter(props: {
     }),
 
     rotateSatelliteToken: os.rotateSatelliteToken.handler(async ({ input }) => {
-      const result = await service.rotateSatelliteToken(input.id);
+      const result = await lifecycle.rotateSatelliteToken({ id: input.id });
       if (!result) {
         throw notFound({ what: "Satellite", id: input.id });
       }
-      logger.info(`Satellite token replaced: ${result.satellite.name}`);
       return {
         satellite: result.satellite,
         token: result.plaintextToken,

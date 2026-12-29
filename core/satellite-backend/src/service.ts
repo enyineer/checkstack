@@ -40,6 +40,21 @@ export interface SatelliteFollowResourceSync {
   remove: (props: { id: string }) => Promise<void>;
 }
 
+/** A satellite that presented its token, and which token that was. */
+export interface AuthenticatedSatellite {
+  satellite: SatelliteWithStatus;
+  /** Compare with {@link SatelliteService.getCredential}. */
+  credential: string;
+}
+
+/**
+ * Names a token without revealing it or its hash: it differs as soon as the
+ * token was replaced (every hash carries its own salt).
+ */
+function credentialOf({ tokenHash }: { tokenHash: string }): string {
+  return new Bun.CryptoHasher("sha256").update(tokenHash).digest("hex");
+}
+
 /**
  * Service for managing satellite records.
  */
@@ -212,13 +227,26 @@ export class SatelliteService {
   }
 
   /**
+   * Which token is the satellite's current one; undefined when the satellite
+   * does not exist anymore. A connection opened with another one has lost its
+   * access.
+   */
+  async getCredential(id: string): Promise<string | undefined> {
+    const [row] = await this.db
+      .select({ tokenHash: satellites.tokenHash })
+      .from(satellites)
+      .where(eq(satellites.id, id));
+    return row ? credentialOf(row) : undefined;
+  }
+
+  /**
    * Validate a satellite token using clientId for O(1) lookup.
    * Returns the satellite record if valid, undefined otherwise.
    */
   async validateToken(props: {
     clientId: string;
     token: string;
-  }): Promise<SatelliteWithStatus | undefined> {
+  }): Promise<AuthenticatedSatellite | undefined> {
     const { clientId, token } = props;
 
     // A malformed clientId can never match a row, and passing it to the uuid
@@ -243,7 +271,10 @@ export class SatelliteService {
 
     if (!row || !isValid) return undefined;
 
-    return this.toSatelliteWithStatus(row);
+    return {
+      satellite: this.toSatelliteWithStatus(row),
+      credential: credentialOf(row),
+    };
   }
 
   /**

@@ -1,4 +1,5 @@
 import { catalogResourceTypes } from "@checkstack/catalog-common";
+import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 
 /**
  * Reactions to catalog changes that decide where health checks run. A check
@@ -46,5 +47,29 @@ export function createEnvironmentDeletedListener({
   return async ({ resourceType }: { resourceType: string; ids: string[] }): Promise<void> => {
     if (resourceType !== catalogResourceTypes.environment) return;
     await reconcile({});
+  };
+}
+
+/** What an assignment sent to a satellite is made of (its names, values, scope). */
+const IN_SATELLITE_ASSIGNMENTS: ReadonlySet<string> = new Set([
+  healthCheckResourceTypes.configuration,
+  catalogResourceTypes.system,
+  catalogResourceTypes.environment,
+]);
+
+/**
+ * For `coreHooks.resourceUpdated` and `coreHooks.resourceDeleted`: satellites
+ * keep a copy of their assignments, so an edited or paused check, a renamed
+ * system or a changed environment has to reach them. Subscribe it as a
+ * broadcast: every pod updates the satellites connected to it.
+ */
+export function createSatelliteAssignmentsChangedListener({
+  notifyAssignmentsChanged,
+}: {
+  notifyAssignmentsChanged: () => Promise<void>;
+}) {
+  return async ({ resourceType }: { resourceType: string }): Promise<void> => {
+    if (!IN_SATELLITE_ASSIGNMENTS.has(resourceType)) return;
+    await notifyAssignmentsChanged();
   };
 }

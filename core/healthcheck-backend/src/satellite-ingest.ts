@@ -4,7 +4,8 @@ import type {
   HealthCheckRunResult,
   HealthCheckStatus,
 } from "@checkstack/healthcheck-common";
-import type { HealthCheckService } from "./service";
+import type { HealthCheckService, ProcessedSatelliteResult } from "./service";
+import { isUniqueViolation } from "./push-run-recorder";
 import type { HealthCheckCache } from "./cache";
 import type { HealthRunReaction } from "./queue-executor";
 import type { HealthCheckSecretsDeps } from "./config-secrets";
@@ -16,7 +17,10 @@ export interface SatelliteResultInput {
   status: HealthCheckStatus;
   latencyMs?: number;
   result?: HealthCheckRunResult;
-  executedAt: string;
+  /** When the satellite ran the check. */
+  executedAt: Date;
+  /** Names this one result; the same key again records nothing. */
+  idempotencyKey?: string;
   sourceId: string;
   sourceLabel: string;
   /** Absent/null stores the run env-less (what an older satellite sends). */
@@ -48,14 +52,46 @@ export async function ingestSatelliteResult({
   /** Resolves the check's secret values so the result is stored masked. */
   secretDeps: HealthCheckSecretsDeps | undefined;
 }): Promise<void> {
-  const { status, resultRecord, configName } =
-    await service.processSatelliteResult({
-      configId: input.configId,
-      status: input.status,
-      result: input.result,
-      secretDeps,
-    });
+  const processed = await service.processSatelliteResult({
+    configId: input.configId,
+    status: input.status,
+    result: input.result,
+    secretDeps,
+  });
+  // Paused or deleted since the satellite last heard of it: no run to record.
+  if (!processed) return;
+  try {
+    await recordResult({ input, processed, service, cache, catalogClient, reactToSatelliteRun });
+  } catch (error) {
+    // Recorded already, and only its confirmation got lost.
+    const { idempotencyKey } = input;
+    if (
+      idempotencyKey &&
+      isUniqueViolation(error) &&
+      (await service.isRunRecorded(idempotencyKey))
+    ) {
+      return;
+    }
+    throw error;
+  }
+}
 
+async function recordResult({
+  input,
+  processed: { status, resultRecord, configName },
+  service,
+  cache,
+  catalogClient,
+  reactToSatelliteRun,
+}: {
+  input: SatelliteResultInput;
+  processed: ProcessedSatelliteResult;
+  service: HealthCheckService;
+  cache: HealthCheckCache;
+  catalogClient: InferClient<typeof CatalogApi>;
+  reactToSatelliteRun?: (run: HealthRunReaction) => Promise<void>;
+}): Promise<void> {
+  const { idempotencyKey } = input;
   if (reactToSatelliteRun) {
     // Previously ingest only inserted the row, so a satellite-detected outage
     // fired no notifications or automations - routing it through the shared
@@ -76,7 +112,11 @@ export async function ingestSatelliteResult({
       result: resultRecord,
       sourceId: input.sourceId,
       sourceLabel: input.sourceLabel,
-      runTimestamp: new Date(input.executedAt),
+      // The run's own time, not the time it arrived: results kept through a
+      // lost connection arrive late and in a burst.
+      runTimestamp: input.executedAt,
+      stampRowTimestamp: true,
+      ...(idempotencyKey ? { idempotencyKey } : {}),
     });
     return;
   }
@@ -94,6 +134,7 @@ export async function ingestSatelliteResult({
     sourceId: input.sourceId,
     sourceLabel: input.sourceLabel,
     executedAt: input.executedAt,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
   });
   await cache.invalidateSystem(input.systemId);
 }

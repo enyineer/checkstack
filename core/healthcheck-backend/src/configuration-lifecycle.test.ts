@@ -4,6 +4,7 @@ import type { Hook } from "@checkstack/common";
 import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import {
   announceConfigurationsUpdated,
+  scrubMissingSatellites,
   scrubSatelliteAndAnnounce,
 } from "./configuration-lifecycle";
 
@@ -112,5 +113,43 @@ describe("configuration lifecycle outside the mutation path", () => {
       satelliteId: "sat-1",
     });
     expect(emitted).toEqual([]);
+  });
+});
+
+describe("satellites deleted before they were scrubbed", () => {
+  const service = () => {
+    const scrubbed: string[] = [];
+    return {
+      scrubbed,
+      getReferencedSatelliteIds: async () => ["here", "gone"],
+      scrubSatelliteFromAssociations: async (satelliteId: string) => {
+        scrubbed.push(satelliteId);
+        return { defaultsConfigurationIds: [], assignmentConfigurationIds: [] };
+      },
+    };
+  };
+
+  it("are removed, and the others stay", async () => {
+    const s = service();
+    await scrubMissingSatellites({
+      service: s,
+      emitHook: recorder().emitHook,
+      readSatellites: async () => [{ id: "here" }],
+    });
+    expect(s.scrubbed).toEqual(["gone"]);
+  });
+
+  it("nothing is removed when the satellites cannot be read", async () => {
+    const s = service();
+    await expect(
+      scrubMissingSatellites({
+        service: s,
+        emitHook: recorder().emitHook,
+        readSatellites: async () => {
+          throw new Error("unreachable");
+        },
+      }),
+    ).rejects.toThrow("unreachable");
+    expect(s.scrubbed).toEqual([]);
   });
 });

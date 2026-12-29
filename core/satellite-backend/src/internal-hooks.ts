@@ -55,3 +55,27 @@ export const satelliteTestRunRequestedHook = defineHook({
   }),
   bestEffort: true,
 });
+
+const satelliteAccessRevokedSchema = z.object({
+  satelliteId: z.string(),
+  reason: z.enum(["token-replaced", "deleted"]),
+});
+export type SatelliteAccessRevoked = z.infer<
+  typeof satelliteAccessRevokedSchema
+>;
+
+/**
+ * Fired when a satellite's token stopped counting: it was replaced, or the
+ * satellite was deleted. Every pod receives it (broadcast) and closes the
+ * satellite's open sockets, all of them. A pod that misses it notices at the
+ * next look at the token: before every secret, and at least every 15 seconds.
+ */
+export const satelliteAccessRevokedHook = defineHook({
+  plugin: pluginMetadata,
+  id: "access.revoked",
+  version: 1,
+  description: "A satellite's token stopped counting; pods close its connections.",
+  internal: true,
+  payload: satelliteAccessRevokedSchema,
+  bestEffort: true,
+});

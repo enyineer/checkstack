@@ -157,8 +157,13 @@ describe("SatelliteService", () => {
       });
 
       expect(result).toBeDefined();
-      expect(result!.id).toBe("11111111-1111-4111-8111-111111111111");
-      expect(result!.name).toBe("Test Sat");
+      expect(result!.satellite.id).toBe("11111111-1111-4111-8111-111111111111");
+      expect(result!.satellite.name).toBe("Test Sat");
+      // The connection remembers which token it logged in with, not the hash.
+      expect(result!.credential).toBe(
+        (await service.getCredential("11111111-1111-4111-8111-111111111111"))!,
+      );
+      expect(result!.credential).not.toContain(hash);
     });
 
     it("should reject an invalid token for a valid clientId", async () => {

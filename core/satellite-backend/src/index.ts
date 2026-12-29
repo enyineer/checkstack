@@ -55,7 +55,9 @@ import { SatelliteCapabilityRegistryImpl } from "./capability-registry";
 import { satelliteHooks } from "@checkstack/satellite-common";
 import {
   satelliteCapabilityConfigChangedHook,
+  satelliteAccessRevokedHook,
   satelliteTestRunRequestedHook,
+  type SatelliteAccessRevoked,
 } from "./internal-hooks";
 import { createSatelliteLifecycle } from "./satellite-lifecycle";
 import { createScopedCache } from "@checkstack/cache-api";
@@ -192,6 +194,9 @@ export default createBackendPlugin({
         let emitSatelliteRemoved:
           | ((payload: { satelliteId: string }) => Promise<void>)
           | undefined;
+        let emitAccessRevoked:
+          | ((payload: SatelliteAccessRevoked) => Promise<void>)
+          | undefined;
 
         // The ONE write path for satellites, shared by the RPC router and
         // the GitOps kind so their side effects cannot diverge.
@@ -201,6 +206,9 @@ export default createBackendPlugin({
           logger,
           removeProblems: async ({ satelliteId }) => {
             await offlineProblems.deleteForSubject({ satelliteId });
+          },
+          emitAccessRevoked: async (payload) => {
+            await emitAccessRevoked?.(payload);
           },
           emitRemoved: async (payload) => {
             if (!emitSatelliteRemoved) {
@@ -239,7 +247,6 @@ export default createBackendPlugin({
         const router = createSatelliteRouter({
           service,
           lifecycle,
-          logger,
           livenessCache: createSatelliteLivenessCache({ cacheManager }),
           platformInfo,
           capabilities: capabilityRegistry,
@@ -273,6 +280,11 @@ export default createBackendPlugin({
           ) => {
             emitSatelliteRemoved = emit;
           },
+          bindAccessRevokedEmitter: (
+            emit: (payload: SatelliteAccessRevoked) => Promise<void>,
+          ) => {
+            emitAccessRevoked = emit;
+          },
         };
       },
       afterPluginsReady: async ({ clients: { notification: notificationClient, scriptPackages: scriptPackagesClient },
@@ -291,9 +303,13 @@ export default createBackendPlugin({
           offlineProblems,
           service,
           bindSatelliteRemovedEmitter,
+          bindAccessRevokedEmitter,
         } = initResult;
         bindSatelliteRemovedEmitter((payload) =>
           emitHook({ hook: satelliteHooks.satelliteRemoved, payload }),
+        );
+        bindAccessRevokedEmitter((payload) =>
+          emitHook({ hook: satelliteAccessRevokedHook, payload }),
         );
 
         // Wire ConfigRelay to the contributed health-check bridge
@@ -416,8 +432,8 @@ export default createBackendPlugin({
                 satelliteId,
                 configId,
                 collectorId,
-                getAssignmentsForSatellite: (id) =>
-                  configRelay.getAssignmentsForSatellite(id),
+                getAssignedCheck: (input) =>
+                  checkBridge.getAssignedCheck(input),
                 resolver: secretResolver,
               }),
             // JIT config-secret delivery: resolve the `x-secret` fields of the
@@ -547,6 +563,16 @@ export default createBackendPlugin({
         checkBridge.bindAssignmentPusher(() =>
           wsHandler.pushConfigUpdateToAll(),
         );
+
+        // A replaced token or a deleted satellite ends its open connections,
+        // whichever pod holds them.
+        onHook({
+          hook: satelliteAccessRevokedHook,
+          listener: async (payload) => {
+            wsHandler.revokeAccess(payload);
+          },
+          options: { mode: "broadcast" },
+        });
 
         // Deliver a test run when THIS pod holds the satellite's socket; every
         // pod receives the hook (broadcast), the others ignore it.

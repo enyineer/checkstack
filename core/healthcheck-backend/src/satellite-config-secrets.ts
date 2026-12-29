@@ -2,7 +2,7 @@ import type {
   HealthCheckRegistry,
   CollectorRegistry,
 } from "@checkstack/healthcheck-backend-api";
-import type { SatelliteAssignment } from "@checkstack/satellite-common";
+import type { SatelliteCheckBridge } from "@checkstack/satellite-backend-api/host";
 import {
   collectConfigSecretValues,
   type HealthCheckSecretsDeps,
@@ -23,16 +23,14 @@ import {
 export async function resolveSatelliteConfigSecrets({
   satelliteId,
   configId,
-  getAssignmentsForSatellite,
+  getAssignedCheck,
   registry,
   collectorRegistry,
   deps,
 }: {
   satelliteId: string;
   configId: string;
-  getAssignmentsForSatellite: (
-    satelliteId: string,
-  ) => Promise<SatelliteAssignment[]>;
+  getAssignedCheck: SatelliteCheckBridge["getAssignedCheck"];
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
   deps: HealthCheckSecretsDeps;
@@ -40,8 +38,7 @@ export async function resolveSatelliteConfigSecrets({
   strategy: Record<string, string>;
   collectors: Record<string, Record<string, string>>;
 }> {
-  const assignments = await getAssignmentsForSatellite(satelliteId);
-  const assignment = assignments.find((a) => a.configId === configId);
+  const assignment = await getAssignedCheck({ satelliteId, configId });
   if (!assignment) {
     throw new Error(
       `No assignment "${configId}" for this satellite; cannot deliver config secrets.`,

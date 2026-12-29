@@ -62,7 +62,11 @@ function makeLoopback(
   const logger = createMockLogger();
 
   const service = {
-    validateToken: mock(async () => MOCK_SATELLITE),
+    validateToken: mock(async () => ({
+      satellite: MOCK_SATELLITE,
+      credential: "token-1",
+    })),
+    getCredential: mock(async () => "token-1"),
     updateHeartbeat: mock(async () => {}),
     updateCapabilities: mock(async () => {}),
   } as unknown as SatelliteService;
