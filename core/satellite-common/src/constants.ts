@@ -24,11 +24,34 @@ export const HEARTBEAT_INTERVAL_MS = 15_000;
 export const OFFLINE_THRESHOLD_MS = 45_000;
 
 /**
- * Maximum number of health check results to buffer in-memory
- * on the satellite when the WebSocket connection is lost.
- * Oldest results are dropped when the buffer is full (FIFO ring buffer).
+ * How many health check results the satellite keeps in memory until the core
+ * confirmed them. The oldest are dropped when there are more.
  */
-export const RESULT_BUFFER_CAPACITY = 100;
+export const RESULT_BUFFER_CAPACITY = 1000;
+
+/** The same limit in bytes: a result can carry a whole response or screenshot. */
+export const RESULT_BUFFER_MAX_BYTES = 64 * 1024 * 1024;
+
+/** How long the satellite waits for a `result_ack` before it sends again. */
+export const RESULT_ACK_TIMEOUT_MS = 30_000;
+
+/** How many results may wait for their `result_ack` at the same time. */
+export const RESULT_MAX_INFLIGHT = 50;
+
+/** How often one result is sent before the satellite gives it up. */
+export const RESULT_MAX_ATTEMPTS = 8;
+
+/**
+ * How long a connection attempt may take from opening the socket until the
+ * core answered `authenticated`. After that the satellite starts over.
+ */
+export const HANDSHAKE_TIMEOUT_MS = 30_000;
+
+/**
+ * The most a single message to the core may weigh. The server closes the
+ * connection on a frame above 16 MB, and with it everything in flight.
+ */
+export const MAX_FRAME_BYTES = 15 * 1024 * 1024;
 
 /**
  * Base delay for reconnection backoff (in milliseconds).
@@ -45,8 +68,7 @@ export const RECONNECT_MAX_MS = 30_000;
 // TELEMETRY FLOW CONTROL (satellite -> core telemetry_batch channel)
 //
 // These bound the ADDITIVE telemetry path (log/metric forwarding + satellite
-// scraping) and are entirely separate from the health-result path, which stays
-// ack-less. The agent runs a credit window (at most TELEMETRY_MAX_INFLIGHT
+// scraping) and are entirely separate from the health-result path. The agent runs a credit window (at most TELEMETRY_MAX_INFLIGHT
 // unacked batches), chunks each batch under the item AND byte caps (both far
 // under Bun's ~16MB frame cap), and resends by batchId until acked; the core
 // dedupes per connection on batchId and enforces a per-connection byte budget.
@@ -63,9 +85,8 @@ export const TELEMETRY_MAX_INFLIGHT = 4;
 export const TELEMETRY_BATCH_MAX_ITEMS = 2000;
 
 /**
- * Approximate maximum serialized size (bytes) of a single telemetry batch. Kept
- * far under the ~16MB WS frame cap so a batch can never be dropped at the
- * transport layer.
+ * The size (bytes) a telemetry batch aims for, by estimate. The real size is
+ * checked before sending (see {@link MAX_FRAME_BYTES}).
  */
 export const TELEMETRY_BATCH_MAX_BYTES = 1_000_000;
 

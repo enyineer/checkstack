@@ -59,6 +59,8 @@ export const SatelliteRunResultSchema = z.object({
         stage: TransportStageIdSchema,
         timedOut: z.boolean(),
         message: z.string(),
+        /** The address the check connected to ("orders-db:5432"), when known. */
+        target: z.string().optional(),
       })
       .optional(),
   }),
@@ -270,7 +272,22 @@ const ResultMessageSchema = z.object({
   latencyMs: z.number().optional(),
   /** Structured run result — typed to enforce parity with the local executor */
   result: SatelliteRunResultSchema.optional(),
+  /**
+   * When the run finished, by the satellite's OWN clock. The core uses it only
+   * for an agent that sends no `ageMs`: a satellite's clock may be wrong.
+   */
   executedAt: z.string(),
+  /**
+   * How long ago the run finished when this message was sent, measured with a
+   * monotonic clock. The core subtracts it from its own time, so a result that
+   * waited for a reconnect keeps its place whatever the satellite's clock says.
+   */
+  ageMs: z.number().min(0).optional(),
+  /**
+   * Random id of this result, the same on every send. The core answers it with
+   * a `result_ack` and stores a result it already has only once.
+   */
+  resultId: z.string().min(1).max(100).optional(),
   /**
    * The environment this run executed for, or `null`/absent for an env-less
    * run. Optional for version-skew safety: an older satellite omits it and the
@@ -447,6 +464,13 @@ const AuthenticatedMessageSchema = z.object({
    * Optional: an older core omits it and counts as the baseline.
    */
   protocolVersion: z.number().int().min(1).optional(),
+  /**
+   * This core answers every `heartbeat` (`heartbeat_ack`) and every `result`
+   * that carries a `resultId` (`result_ack`). Only then can an agent take
+   * silence for a dead connection and keep results until they are confirmed;
+   * an older core omits it and answers neither.
+   */
+  acknowledges: z.boolean().optional(),
 });
 
 const AuthFailedMessageSchema = z.object({
@@ -459,6 +483,20 @@ const ConfigUpdatedMessageSchema = z.object({
   assignments: z.array(SatelliteAssignmentSchema),
   /** See {@link AuthenticatedMessageSchema.scriptPackagesLockfileHash}. */
   scriptPackagesLockfileHash: z.string().nullable().optional(),
+});
+
+/** Core answer to every `heartbeat`: proof that the connection still works. */
+const HeartbeatAckMessageSchema = z.object({
+  type: z.literal("heartbeat_ack"),
+});
+
+/**
+ * Core answer to a `result` it has dealt with (stored, or refused for good).
+ * A result the core could not store gets none, and the agent sends it again.
+ */
+const ResultAckMessageSchema = z.object({
+  type: z.literal("result_ack"),
+  resultId: z.string(),
 });
 
 const ShutdownMessageSchema = z.object({
@@ -638,6 +676,8 @@ export const CoreToSatelliteMessageSchema = z.discriminatedUnion("type", [
   AuthenticatedMessageSchema,
   AuthFailedMessageSchema,
   ConfigUpdatedMessageSchema,
+  HeartbeatAckMessageSchema,
+  ResultAckMessageSchema,
   ShutdownMessageSchema,
   RefreshScriptPackagesMessageSchema,
   SandboxPolicyMessageSchema,

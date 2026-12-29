@@ -4,7 +4,11 @@ import {
   HEARTBEAT_INTERVAL_MS,
   SATELLITE_PROTOCOL_VERSION,
 } from "@checkstack/satellite-common";
-import { RECONNECT_BASE_MS, RECONNECT_MAX_MS } from "@checkstack/satellite-common/host";
+import {
+  HANDSHAKE_TIMEOUT_MS,
+  RECONNECT_BASE_MS,
+  RECONNECT_MAX_MS,
+} from "@checkstack/satellite-common/host";
 import type {
   SatelliteAssignment,
   CoreToSatelliteMessage,
@@ -19,9 +23,24 @@ import type {
 } from "@checkstack/satellite-common";
 
 import { countLabel, extractErrorMessage } from "@checkstack/common";
+import { PendingRequests } from "./pending-requests";
 import { ResultBuffer } from "./result-buffer";
 import { capabilityPayloadVersion } from "./capability-payload-version";
 import type { ManifestReply } from "./satellite-script-packages";
+
+/** A core that confirms heartbeats and misses this many of them is gone. */
+const MAX_SILENT_HEARTBEATS = 3;
+
+/** The resolved secret fields of a check's strategy and of each of its items. */
+interface ConfigSecrets {
+  strategy: Record<string, string>;
+  collectors: Record<string, Record<string, string>>;
+}
+
+interface CapabilitySecretVerdict {
+  payload?: unknown;
+  error?: string;
+}
 
 interface SatelliteClientConfig {
   coreUrl: string;
@@ -77,6 +96,10 @@ interface SatelliteClientConfig {
    * {@link SatelliteClient.sendTestResult} and the same `correlationId`.
    */
   onTestRun?: (message: TestRunMessage) => void;
+  /** Default {@link HEARTBEAT_INTERVAL_MS}. */
+  heartbeatIntervalMs?: number;
+  /** Default {@link HANDSHAKE_TIMEOUT_MS}. */
+  handshakeTimeoutMs?: number;
   logger?: {
     info: (msg: string) => void;
     warn: (msg: string) => void;
@@ -92,58 +115,31 @@ interface SatelliteClientConfig {
 export class SatelliteClient {
   private ws: WebSocket | undefined;
   private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
+  private handshakeTimer: ReturnType<typeof setTimeout> | undefined;
+  private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private reconnectAttempt = 0;
   private startTime = Date.now();
   private connected = false;
+  /** Set by {@link disconnect}: this client is done and never reconnects. */
+  private stopped = false;
+  /** When the core last sent anything, on the monotonic clock. */
+  private lastReceivedAt = 0;
+  /** Whether this core confirms heartbeats and results. */
+  private coreAcknowledges = false;
   /** The core announced no protocol version: it was released before 1.0. */
   private preVersioningCore = false;
   private readonly resultBuffer = new ResultBuffer();
   private readonly config: SatelliteClientConfig;
-  // Pending script-package request promises, resolved when the matching
-  // core reply arrives. Keyed by lockfileHash (manifest) / integrity (blob).
-  private readonly pendingManifest = new Map<
-    string,
-    (manifest: ManifestReply) => void
+  // Script-package requests are keyed by what they ask for: lockfile hash and
+  // integrity. The others carry a random request id.
+  private readonly pendingManifests = new PendingRequests<ManifestReply>();
+  private readonly pendingBlobs = new PendingRequests<string | null>();
+  private readonly pendingRunSecrets = new PendingRequests<
+    Record<string, string>
   >();
-  private readonly pendingBlob = new Map<
-    string,
-    (data: string | null) => void
-  >();
-  // Pending run-secret requests, keyed by requestId, resolved/rejected when
-  // the matching `run_secrets` reply arrives.
-  private readonly pendingRunSecrets = new Map<
-    string,
-    {
-      resolve: (env: Record<string, string>) => void;
-      reject: (error: Error) => void;
-    }
-  >();
-  // Pending config-secret requests, keyed by requestId, resolved/rejected
-  // when the matching `config_secrets` reply arrives.
-  private readonly pendingConfigSecrets = new Map<
-    string,
-    {
-      resolve: (resolved: {
-        strategy: Record<string, string>;
-        collectors: Record<string, Record<string, string>>;
-      }) => void;
-      reject: (error: Error) => void;
-    }
-  >();
-  // Pending capability-secret requests (e.g. a scrape target's JIT bearer),
-  // keyed by requestId, settled when the matching `capability_secret_response`
-  // arrives. Unlike run/config secrets this NEVER rejects: a resolution/binding
-  // failure comes back on the envelope's `error` field, and a timeout resolves
-  // an `error` too, so the caller (the scrape scheduler) always gets a verdict
-  // object and decides whether to skip.
-  // The value is an OBJECT with a literal `settle` method (not a bare function)
-  // so the response handler invokes a statically-named method - never a callee
-  // resolved purely from the untrusted `requestId` lookup, which reads as an
-  // unvalidated dynamic call (CodeQL js/unvalidated-dynamic-method-call).
-  private readonly pendingCapabilitySecrets = new Map<
-    string,
-    { settle: (result: { payload?: unknown; error?: string }) => void }
-  >();
+  private readonly pendingConfigSecrets = new PendingRequests<ConfigSecrets>();
+  private readonly pendingCapabilitySecrets =
+    new PendingRequests<CapabilitySecretVerdict>();
 
   constructor(config: SatelliteClientConfig) {
     this.config = config;
@@ -157,34 +153,26 @@ export class SatelliteClient {
     lockfileHash: string,
     timeoutMs = 30_000,
   ): Promise<ManifestReply> {
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pendingManifest.delete(lockfileHash);
-        reject(new Error(`Manifest request timed out for ${lockfileHash}`));
-      }, timeoutMs);
-      this.pendingManifest.set(lockfileHash, (manifest) => {
-        clearTimeout(timer);
-        resolve(manifest);
-      });
-      this.sendMessage({
-        type: "request_script_package_manifest",
-        lockfileHash,
-      });
+    return this.pendingManifests.request({
+      key: lockfileHash,
+      what: `the script package manifest ${lockfileHash}`,
+      timeoutMs,
+      send: () =>
+        this.sendMessage({
+          type: "request_script_package_manifest",
+          lockfileHash,
+        }),
     });
   }
 
   /** Request one blob (base64) from core. Resolves null if core lacks it. */
   requestBlob(integrity: string, timeoutMs = 60_000): Promise<string | null> {
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pendingBlob.delete(integrity);
-        reject(new Error(`Blob request timed out for ${integrity}`));
-      }, timeoutMs);
-      this.pendingBlob.set(integrity, (data) => {
-        clearTimeout(timer);
-        resolve(data);
-      });
-      this.sendMessage({ type: "request_script_package_blob", integrity });
+    return this.pendingBlobs.request({
+      key: integrity,
+      what: `the script package file ${integrity}`,
+      timeoutMs,
+      send: () =>
+        this.sendMessage({ type: "request_script_package_blob", integrity }),
     });
   }
 
@@ -193,82 +181,52 @@ export class SatelliteClient {
    * resolves the collector's declared `secretEnv` (from the satellite's own
    * assignment) and replies with the env map. Rejects on a resolution error
    * or timeout so the caller fails the run clearly rather than running
-   * without the secret. The returned env is held in memory only.
+   * without the secret, and with a `ConnectionLostError` when the connection
+   * goes away first. The returned env is held in memory only.
    */
   requestRunSecrets(
     input: { configId: string; collectorId: string; runId: string },
     timeoutMs = 30_000,
   ): Promise<Record<string, string>> {
-    return new Promise((resolve, reject) => {
-      const requestId = crypto.randomUUID();
-      const timer = setTimeout(() => {
-        this.pendingRunSecrets.delete(requestId);
-        reject(
-          new Error(
-            `Run-secret delivery timed out for ${input.collectorId} (run ${input.runId})`,
-          ),
-        );
-      }, timeoutMs);
-      this.pendingRunSecrets.set(requestId, {
-        resolve: (env) => {
-          clearTimeout(timer);
-          resolve(env);
-        },
-        reject: (error) => {
-          clearTimeout(timer);
-          reject(error);
-        },
-      });
-      this.sendMessage({
-        type: "request_run_secrets",
-        requestId,
-        configId: input.configId,
-        collectorId: input.collectorId,
-        runId: input.runId,
-      });
+    const requestId = crypto.randomUUID();
+    return this.pendingRunSecrets.request({
+      key: requestId,
+      what: "the secrets of a check item",
+      timeoutMs,
+      send: () =>
+        this.sendMessage({
+          type: "request_run_secrets",
+          requestId,
+          configId: input.configId,
+          collectorId: input.collectorId,
+          runId: input.runId,
+        }),
     });
   }
 
   /**
    * Request just-in-time CONFIG secrets for an assignment from core: the
    * resolved values of `x-secret` strategy/collector config fields that the
-   * relayed assignment carries only as markers / references. Rejects on a
-   * resolution error or timeout so the run fails clearly rather than probing
-   * with a marker string as a credential. Values are held in memory only.
+   * relayed assignment carries only as markers / references. Rejects like
+   * {@link requestRunSecrets}, so the run never probes with a marker string as
+   * a credential. Values are held in memory only.
    */
   requestConfigSecrets(
     input: { configId: string; runId: string },
     timeoutMs = 30_000,
-  ): Promise<{
-    strategy: Record<string, string>;
-    collectors: Record<string, Record<string, string>>;
-  }> {
-    return new Promise((resolve, reject) => {
-      const requestId = crypto.randomUUID();
-      const timer = setTimeout(() => {
-        this.pendingConfigSecrets.delete(requestId);
-        reject(
-          new Error(
-            `Config-secret delivery timed out for ${input.configId} (run ${input.runId})`,
-          ),
-        );
-      }, timeoutMs);
-      this.pendingConfigSecrets.set(requestId, {
-        resolve: (resolved) => {
-          clearTimeout(timer);
-          resolve(resolved);
-        },
-        reject: (error) => {
-          clearTimeout(timer);
-          reject(error);
-        },
-      });
-      this.sendMessage({
-        type: "request_config_secrets",
-        requestId,
-        configId: input.configId,
-        runId: input.runId,
-      });
+  ): Promise<ConfigSecrets> {
+    const requestId = crypto.randomUUID();
+    return this.pendingConfigSecrets.request({
+      key: requestId,
+      what: "the secrets of the check",
+      timeoutMs,
+      send: () =>
+        this.sendMessage({
+          type: "request_config_secrets",
+          requestId,
+          configId: input.configId,
+          runId: input.runId,
+        }),
     });
   }
 
@@ -278,36 +236,32 @@ export class SatelliteClient {
    * needed (handler-validated - e.g. `{ targetId }` for "metric-scrape"); core
    * verifies the binding, resolves the secret, and replies with a
    * `capability_secret_response`. Resolves to `{ payload?, error? }` and NEVER
-   * rejects: a resolution/binding failure comes back as `error`, and a timeout
-   * also resolves an `error`, so the caller always gets a verdict and decides
+   * rejects: a resolution/binding failure, a timeout and a lost connection all
+   * come back as `error`, so the caller always gets a verdict and decides
    * whether to skip. The secret is held in memory only for the poll interval.
    */
-  requestCapabilitySecret(
+  async requestCapabilitySecret(
     input: { kind: string; payload: unknown },
     timeoutMs = 30_000,
-  ): Promise<{ payload?: unknown; error?: string }> {
-    return new Promise((resolve) => {
-      const requestId = crypto.randomUUID();
-      const timer = setTimeout(() => {
-        this.pendingCapabilitySecrets.delete(requestId);
-        resolve({
-          error: `Capability secret request timed out (kind ${input.kind})`,
-        });
-      }, timeoutMs);
-      this.pendingCapabilitySecrets.set(requestId, {
-        settle: (result) => {
-          clearTimeout(timer);
-          resolve(result);
-        },
+  ): Promise<CapabilitySecretVerdict> {
+    const requestId = crypto.randomUUID();
+    try {
+      return await this.pendingCapabilitySecrets.request({
+        key: requestId,
+        what: `the secret of ${input.kind}`,
+        timeoutMs,
+        send: () =>
+          this.sendMessage({
+            type: "capability_secret_request",
+            requestId,
+            kind: input.kind,
+            version: capabilityPayloadVersion({ kind: input.kind }),
+            payload: input.payload,
+          }),
       });
-      this.sendMessage({
-        type: "capability_secret_request",
-        requestId,
-        kind: input.kind,
-        version: capabilityPayloadVersion({ kind: input.kind }),
-        payload: input.payload,
-      });
-    });
+    } catch (error) {
+      return { error: extractErrorMessage(error) };
+    }
   }
 
   /** Report this satellite's script-package reconcile state to core. */
@@ -325,25 +279,40 @@ export class SatelliteClient {
     this.config.logger?.info(`Connecting to core at ${wsUrl}...`);
 
     try {
-      this.ws = new WebSocket(wsUrl);
+      const ws = new WebSocket(wsUrl);
+      this.ws = ws;
+      // A socket given up on may still deliver events; they are not about the
+      // connection in use anymore.
+      const isCurrent = () => this.ws === ws;
 
-      this.ws.addEventListener("open", () => {
+      // Without this a core that accepts the connection but never answers
+      // would leave the satellite connected and idle for good.
+      this.handshakeTimer = setTimeout(() => {
+        if (isCurrent()) this.abandon("the core did not answer the login");
+      }, this.config.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS);
+
+      ws.addEventListener("open", () => {
+        if (!isCurrent()) return;
         this.config.logger?.info("WebSocket connection established");
-        void this.sendAuthenticate();
+        void this.sendAuthenticate({ isCurrent });
       });
 
-      this.ws.addEventListener("message", (event) => {
+      ws.addEventListener("message", (event) => {
+        if (!isCurrent()) return;
+        this.lastReceivedAt = performance.now();
         this.handleMessage(String(event.data));
       });
 
-      this.ws.addEventListener("close", (event) => {
+      ws.addEventListener("close", (event) => {
+        if (!isCurrent()) return;
         this.config.logger?.warn(
           `WebSocket closed: ${event.code} ${event.reason}`,
         );
         this.handleDisconnect();
       });
 
-      this.ws.addEventListener("error", () => {
+      ws.addEventListener("error", () => {
+        if (!isCurrent()) return;
         this.config.logger?.error("WebSocket error");
       });
     } catch (error) {
@@ -353,18 +322,17 @@ export class SatelliteClient {
   }
 
   /**
-   * Send a health check result to the core.
-   * If disconnected, the result is buffered for later delivery.
+   * Deliver a health check result to the core: now when connected, else over
+   * the next connection. It is kept until the core confirmed it.
    */
   sendResult(result: ResultMessage): void {
-    if (this.connected && this.ws?.readyState === WebSocket.OPEN) {
-      this.sendMessage(result);
-    } else {
-      this.resultBuffer.push(result);
-      this.config.logger?.debug(
-        `Buffered result (${this.resultBuffer.size} total)`,
+    const { dropped } = this.resultBuffer.push(result);
+    if (dropped > 0) {
+      this.config.logger?.warn(
+        `Dropped ${countLabel({ count: dropped, singular: "undelivered result" })}, the oldest first: too many are waiting for the core`,
       );
     }
+    this.deliverResults();
   }
 
   /**
@@ -396,9 +364,11 @@ export class SatelliteClient {
     });
   }
 
-  /** Gracefully disconnect */
+  /** Gracefully disconnect, for good. */
   disconnect(): void {
-    this.stopHeartbeat();
+    this.stopped = true;
+    this.stopTimers();
+    clearTimeout(this.reconnectTimer);
     this.connected = false;
     this.ws?.close(1000, "Client shutdown");
   }
@@ -418,10 +388,12 @@ export class SatelliteClient {
           `Authenticated as ${msg.satelliteId}, received ${countLabel({ count: msg.assignments.length, singular: "assignment" })}`,
         );
         this.preVersioningCore = msg.protocolVersion === undefined;
+        this.coreAcknowledges = msg.acknowledges === true;
         this.connected = true;
         this.reconnectAttempt = 0;
+        clearTimeout(this.handshakeTimer);
         this.startHeartbeat();
-        this.flushBuffer();
+        this.deliverResults();
         this.config.onConnected?.();
         this.config.onAssignments(msg.assignments);
         // Durable backstop: reconcile to the assignment-carried hash on
@@ -477,34 +449,31 @@ export class SatelliteClient {
       }
 
       case "script_package_manifest": {
-        // The pending callback is looked up by a message-supplied key. Validate
-        // that what we got back is actually callable before invoking it, so an
-        // unknown/forged key can never dispatch to an unexpected target.
-        const resolveManifest = this.pendingManifest.get(msg.lockfileHash);
-        this.pendingManifest.delete(msg.lockfileHash);
-        if (typeof resolveManifest === "function") resolveManifest({ entries: msg.entries, bunLock: msg.bunLock });
+        this.pendingManifests.resolve({
+          key: msg.lockfileHash,
+          value: { entries: msg.entries, bunLock: msg.bunLock },
+        });
         break;
       }
 
       case "script_package_blob": {
-        const resolveBlob = this.pendingBlob.get(msg.integrity);
-        this.pendingBlob.delete(msg.integrity);
-        if (typeof resolveBlob === "function") resolveBlob(msg.data);
+        this.pendingBlobs.resolve({ key: msg.integrity, value: msg.data });
         break;
       }
 
       case "run_secrets": {
-        const pending = this.pendingRunSecrets.get(msg.requestId);
-        this.pendingRunSecrets.delete(msg.requestId);
-        if (!pending) break;
         if (msg.error !== undefined || msg.env === undefined) {
-          pending.reject(
-            new Error(
+          this.pendingRunSecrets.reject({
+            key: msg.requestId,
+            error: new Error(
               msg.error ?? "Required secret not available on this satellite",
             ),
-          );
+          });
         } else {
-          pending.resolve(msg.env);
+          this.pendingRunSecrets.resolve({
+            key: msg.requestId,
+            value: msg.env,
+          });
         }
         break;
       }
@@ -515,26 +484,40 @@ export class SatelliteClient {
       }
 
       case "config_secrets": {
-        const pending = this.pendingConfigSecrets.get(msg.requestId);
-        this.pendingConfigSecrets.delete(msg.requestId);
-        if (!pending) break;
         if (msg.error === undefined) {
-          pending.resolve({
-            strategy: msg.strategy ?? {},
-            collectors: msg.collectors ?? {},
+          this.pendingConfigSecrets.resolve({
+            key: msg.requestId,
+            value: {
+              strategy: msg.strategy ?? {},
+              collectors: msg.collectors ?? {},
+            },
           });
         } else {
-          pending.reject(new Error(msg.error));
+          this.pendingConfigSecrets.reject({
+            key: msg.requestId,
+            error: new Error(msg.error),
+          });
         }
         break;
       }
 
       case "capability_secret_response": {
-        // Settle the pending request with a verdict object (never throws): the
-        // handler may report success (`payload`) or failure (`error`).
-        const pending = this.pendingCapabilitySecrets.get(msg.requestId);
-        this.pendingCapabilitySecrets.delete(msg.requestId);
-        pending?.settle({ payload: msg.payload, error: msg.error });
+        // A verdict either way: success (`payload`) or failure (`error`).
+        this.pendingCapabilitySecrets.resolve({
+          key: msg.requestId,
+          value: { payload: msg.payload, error: msg.error },
+        });
+        break;
+      }
+
+      case "heartbeat_ack": {
+        // Receiving it was the point, see `lastReceivedAt`.
+        break;
+      }
+
+      case "result_ack": {
+        this.resultBuffer.confirm(msg.resultId);
+        this.deliverResults();
         break;
       }
 
@@ -554,26 +537,53 @@ export class SatelliteClient {
 
       case "shutdown": {
         this.config.logger?.warn(`Shutdown requested: ${msg.reason}`);
-        this.disconnect();
+        this.ws?.close(1000, "Shutdown requested");
         break;
       }
     }
   }
 
+  /**
+   * Give up on a connection that is open but dead, and start over. A close
+   * event cannot be waited for: it needs an answer from the other side.
+   */
+  private abandon(reason: string): void {
+    this.config.logger?.warn(`Closing the connection: ${reason}`);
+    const ws = this.ws;
+    this.ws = undefined;
+    // Bun's own method: `close()` would wait for the peer's answer.
+    if (ws && "terminate" in ws && typeof ws.terminate === "function") {
+      ws.terminate();
+    }
+    this.handleDisconnect();
+  }
+
   private handleDisconnect(): void {
     this.connected = false;
-    this.stopHeartbeat();
+    this.stopTimers();
+    // First: whatever runs next must already see the checks as paused.
     this.config.onDisconnect?.();
+    this.resultBuffer.connectionLost();
+    for (const pending of [
+      this.pendingManifests,
+      this.pendingBlobs,
+      this.pendingRunSecrets,
+      this.pendingConfigSecrets,
+      this.pendingCapabilitySecrets,
+    ]) {
+      pending.connectionLost();
+    }
     this.scheduleReconnect();
   }
 
   private scheduleReconnect(): void {
+    if (this.stopped) return;
     const delay = this.calculateBackoff();
     this.reconnectAttempt++;
     this.config.logger?.info(
       `Reconnecting in ${delay}ms (attempt ${this.reconnectAttempt})...`,
     );
-    setTimeout(() => void this.connect(), delay);
+    this.reconnectTimer = setTimeout(() => void this.connect(), delay);
   }
 
   /**
@@ -603,8 +613,13 @@ export class SatelliteClient {
     }
   }
 
-  private async sendAuthenticate(): Promise<void> {
+  private async sendAuthenticate({
+    isCurrent,
+  }: {
+    isCurrent: () => boolean;
+  }): Promise<void> {
     const readiness = await this.readinessFields();
+    if (!isCurrent()) return;
     this.sendMessage({
       type: "authenticate",
       clientId: this.config.clientId,
@@ -633,11 +648,25 @@ export class SatelliteClient {
 
   private startHeartbeat(): void {
     this.stopHeartbeat();
+    const intervalMs = this.config.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS;
     this.heartbeatTimer = setInterval(() => {
-      if (this.connected && this.ws?.readyState === WebSocket.OPEN) {
-        void this.sendHeartbeat();
+      if (!this.connected || this.ws?.readyState !== WebSocket.OPEN) return;
+      const silentMs = performance.now() - this.lastReceivedAt;
+      if (this.coreAcknowledges && silentMs > MAX_SILENT_HEARTBEATS * intervalMs) {
+        this.abandon(
+          `nothing received for ${Math.round(silentMs / 1000)} s`,
+        );
+        return;
       }
-    }, HEARTBEAT_INTERVAL_MS);
+      void this.sendHeartbeat();
+      // Sends again what the core did not confirm in time.
+      this.deliverResults();
+    }, intervalMs);
+  }
+
+  private stopTimers(): void {
+    clearTimeout(this.handshakeTimer);
+    this.stopHeartbeat();
   }
 
   private stopHeartbeat(): void {
@@ -647,26 +676,34 @@ export class SatelliteClient {
     }
   }
 
-  private flushBuffer(): void {
-    if (this.resultBuffer.isEmpty) return;
-
-    const buffered = this.resultBuffer.flush();
-    this.config.logger?.info(
-      `Flushing ${buffered.length} buffered results to core`,
-    );
-    for (const result of buffered) {
-      this.sendMessage(result);
+  /** Send every result that is due, as far as the core keeps up with them. */
+  private deliverResults(): void {
+    if (!this.connected || this.ws?.readyState !== WebSocket.OPEN) {
+      this.config.logger?.debug(
+        `Buffered results: ${this.resultBuffer.size}`,
+      );
+      return;
+    }
+    const { messages, abandoned } = this.resultBuffer.take({
+      confirms: this.coreAcknowledges,
+    });
+    for (const message of messages) this.sendMessage(message);
+    if (abandoned > 0) {
+      this.config.logger?.warn(
+        `Gave up ${countLabel({ count: abandoned, singular: "result" })} the core never confirmed`,
+      );
     }
   }
 
-  private sendMessage(msg: SatelliteToCoreMessage): void {
-    if (this.ws?.readyState === WebSocket.OPEN) {
-      const wire =
-        this.preVersioningCore && "kind" in msg
-          ? { ...msg, kind: toPreVersioningKind({ kind: msg.kind }) }
-          : msg;
-      this.ws.send(JSON.stringify(wire));
-    }
+  /** Whether there was an open socket to write the message to. */
+  private sendMessage(msg: SatelliteToCoreMessage): boolean {
+    if (this.ws?.readyState !== WebSocket.OPEN) return false;
+    const wire =
+      this.preVersioningCore && "kind" in msg
+        ? { ...msg, kind: toPreVersioningKind({ kind: msg.kind }) }
+        : msg;
+    this.ws.send(JSON.stringify(wire));
+    return true;
   }
 
   private buildWsUrl(): string {

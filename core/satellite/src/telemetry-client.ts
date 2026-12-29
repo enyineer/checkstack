@@ -4,6 +4,7 @@ import {
   type TelemetryAckMessage,
 } from "@checkstack/satellite-common";
 import {
+  MAX_FRAME_BYTES,
   TELEMETRY_MAX_INFLIGHT,
   TELEMETRY_BATCH_MAX_ITEMS,
   TELEMETRY_BATCH_MAX_BYTES,
@@ -59,6 +60,8 @@ interface TelemetryClientConfig {
   maxInflight?: number;
   batchMaxItems?: number;
   batchMaxBytes?: number;
+  /** The most one serialized batch may weigh; a bigger one is split. */
+  maxFrameBytes?: number;
   bufferItemCap?: number;
   bufferByteCap?: number;
   ackTimeoutMs?: number;
@@ -92,6 +95,11 @@ interface KindState {
    * across every stream in the batch.
    */
   droppedByGroup: Map<string, number>;
+  /**
+   * Parts of a chunk that was too large to send in one frame. They go out
+   * before anything else is taken from the buffer.
+   */
+  split: unknown[][];
 }
 
 /** An in-flight (sent, unacked) batch, retained for resend by batchId. */
@@ -128,6 +136,7 @@ export class TelemetryClient {
   private readonly maxInflight: number;
   private readonly batchMaxItems: number;
   private readonly batchMaxBytes: number;
+  private readonly maxFrameBytes: number;
   private readonly bufferItemCap: number;
   private readonly bufferByteCap: number;
   private readonly ackTimeoutMs: number;
@@ -147,6 +156,7 @@ export class TelemetryClient {
     this.maxInflight = config.maxInflight ?? TELEMETRY_MAX_INFLIGHT;
     this.batchMaxItems = config.batchMaxItems ?? TELEMETRY_BATCH_MAX_ITEMS;
     this.batchMaxBytes = config.batchMaxBytes ?? TELEMETRY_BATCH_MAX_BYTES;
+    this.maxFrameBytes = config.maxFrameBytes ?? MAX_FRAME_BYTES;
     this.bufferItemCap = config.bufferItemCap ?? DEFAULT_BUFFER_ITEM_CAP;
     this.bufferByteCap = config.bufferByteCap ?? DEFAULT_BUFFER_BYTE_CAP;
     this.ackTimeoutMs = config.ackTimeoutMs ?? TELEMETRY_ACK_TIMEOUT_MS;
@@ -303,16 +313,47 @@ export class TelemetryClient {
       madeProgress = false;
       for (const [kind, state] of this.kinds) {
         if (this.inflight.size >= this.maxInflight) break;
-        if (state.buffer.size === 0) continue;
-        const items = state.buffer.drainChunk({
-          maxItems: this.batchMaxItems,
-          maxBytes: this.batchMaxBytes,
-        });
+        const items =
+          state.split.shift() ??
+          state.buffer.drainChunk({
+            maxItems: this.batchMaxItems,
+            maxBytes: this.batchMaxBytes,
+          });
         if (items.length === 0) continue;
-        this.sendBatch(kind, state, items);
         madeProgress = true;
+        if (!this.fitsFrame({ kind, state, items })) continue;
+        this.sendBatch(kind, state, items);
       }
     }
+  }
+
+  /**
+   * Whether the items fit into one frame, by their real size: the buffer only
+   * estimates it, and a frame above the limit makes the core close the
+   * connection, over and over because the items would be sent again. Items that
+   * do not fit are halved; one that does not fit alone is dropped and counted.
+   */
+  private fitsFrame({
+    kind,
+    state,
+    items,
+  }: {
+    kind: string;
+    state: KindState;
+    items: unknown[];
+  }): boolean {
+    const bytes = Buffer.byteLength(JSON.stringify(items));
+    if (bytes <= this.maxFrameBytes) return true;
+    if (items.length === 1) {
+      foldDropsByKey(state.droppedByGroup, { [state.groupKeyOf(items[0])]: 1 });
+      this.config.logger?.warn(
+        `Dropped a telemetry item (${kind}) of ${bytes} bytes: it is too large to send`,
+      );
+      return false;
+    }
+    const middle = Math.ceil(items.length / 2);
+    state.split.unshift(items.slice(0, middle), items.slice(middle));
+    return false;
   }
 
   /** Total items dropped for a kind since its last successfully-built batch. */
@@ -355,6 +396,7 @@ export class TelemetryClient {
         estimateBytes,
         groupKeyOf,
         droppedByGroup: new Map(),
+        split: [],
       };
       this.kinds.set(kind, state);
     }

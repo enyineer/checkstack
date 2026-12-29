@@ -9,6 +9,7 @@ import {
   createScriptPackageRootService,
   resolveScriptPackagesDir,
 } from "@checkstack/script-packages-backend";
+import { ConnectionLostError } from "./connection-lost";
 import { SatelliteClient } from "./satellite-client";
 import { SatelliteSandboxPolicyCache } from "./sandbox-policy-cache";
 import { Scheduler } from "./scheduler";
@@ -205,7 +206,7 @@ const scriptPackages = new SatelliteScriptPackages({
 
 const scheduler = new Scheduler({
   logger,
-  onExecute: async ({ assignment, environment }) => {
+  onExecute: async ({ assignment, environment }, { isSuperseded }) => {
     try {
       const result = await executeAssignment(
         assignment,
@@ -216,8 +217,20 @@ const scheduler = new Scheduler({
         },
         { healthCheckRegistry, collectorRegistry, logger },
       );
-      client.sendResult(result);
+      if (isSuperseded()) {
+        logger.debug(
+          `Discarded a result of ${assignment.configId}: the check changed while it ran`,
+        );
+      } else {
+        client.sendResult(result);
+      }
     } catch (error) {
+      if (error instanceof ConnectionLostError) {
+        logger.info(
+          `Skipped a run of ${assignment.configId}: ${error.message}`,
+        );
+        return "skipped";
+      }
       logger.error(
         `Failed to execute ${assignment.configId}: ${String(error)}`,
       );
@@ -240,6 +253,7 @@ const scheduler = new Scheduler({
         },
       });
     }
+    return "done";
   },
 });
 
