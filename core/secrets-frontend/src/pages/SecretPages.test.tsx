@@ -68,7 +68,12 @@ describe("one secret", () => {
   const render = ({
     usage = noUsage,
     refuseFirst = false,
-  }: { usage?: SecretUsage; refuseFirst?: boolean } = {}) => {
+    listSecrets = async () => [secret],
+  }: {
+    usage?: SecretUsage;
+    refuseFirst?: boolean;
+    listSecrets?: () => Promise<SecretListItem[]>;
+  } = {}) => {
     deletes.length = 0;
     return renderPlugin({
       ui: (
@@ -80,7 +85,7 @@ describe("one secret", () => {
       ),
       apis: [
         mockApi(SecretsApi, {
-          listSecrets: async () => [secret],
+          listSecrets,
           getSecretUsage: async () => usage,
           getBackendConfig: async () => config,
           deleteSecret: async (input) => {
@@ -115,6 +120,23 @@ describe("one secret", () => {
     ] as const) {
       expect(view.getByText(label).closest("div")?.textContent).toContain(value);
     }
+  });
+
+  it("keeps the facts and says so when they could not be refreshed", async () => {
+    let backendDown = false;
+    const view = await render({
+      listSecrets: async () => {
+        if (backendDown) throw new Error("backend down");
+        return [secret];
+      },
+    });
+    await view.findByText("Kept in");
+    backendDown = true;
+    await act(async () => {
+      await view.refetchAll();
+    });
+    expect(await view.findByText("Could not refresh this secret.")).toBeTruthy();
+    expect(view.getByText("Kept in")).toBeTruthy();
   });
 
   it("deletes an unused secret after one question, then leaves the page", async () => {

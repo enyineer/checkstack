@@ -81,4 +81,15 @@ it("keeps what is typed while a save of the settings runs", async () => {
   });
   expect(stored.name).toBe("Sent");
   expect((await name()).value).toBe("Typed meanwhile");
+  // It is not saved, so leaving the page still asks, also after more typing.
+  const leavingAsks = () =>
+    !globalThis.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  expect(leavingAsks()).toBe(true);
+  typeInto({ element: await name(), value: "Typed even more" });
+  expect(leavingAsks()).toBe(true);
+
+  // Once that is saved too, nothing is left to ask about.
+  fireEvent.click(await view.findByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(stored.name).toBe("Typed even more"));
+  await waitFor(() => expect(leavingAsks()).toBe(false));
 });

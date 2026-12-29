@@ -142,7 +142,9 @@ function useSystemAboutEditor({ system }: { system: System }) {
     toast: { ok: CHANGES_SAVED },
     gateInput: { id: system.id },
   });
-  const guard = useUnsavedChangesGuard({ dirty: dirty && !updateSystem.isPending });
+  // No `markSaved` after a save: the page stays open, and what was typed
+  // meanwhile must stay guarded.
+  useUnsavedChangesGuard({ dirty: dirty && !updateSystem.isPending });
   const issues = catalogDraftIssues({
     draft,
     anchors: ABOUT_ANCHORS,
@@ -166,7 +168,6 @@ function useSystemAboutEditor({ system }: { system: System }) {
         id: system.id,
         data: catalogUpdatePayload({ draft }),
       });
-      guard.markSaved();
       // What was typed while the save ran was not sent: it stays an open edit.
       setEdits((current) => (current === edits ? null : current));
       setSubmitAttempted(false);

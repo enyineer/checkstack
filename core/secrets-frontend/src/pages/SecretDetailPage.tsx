@@ -23,6 +23,7 @@ import {
   NoValue,
   Button,
   QueryErrorState,
+  RefreshFailedNotice,
   PageLayout,
   Skeleton,
   DateTimeText,
@@ -225,6 +226,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
     >
       {secret && rotation && (
         <div className="space-y-4">
+          <RefreshFailedNotice read={secretsQuery} resource="this secret" />
           <SettingsSection id="details" title="Details">
             <FactList
               layout="stacked"
