@@ -1,6 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
-import { cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { mockApi, renderPlugin } from "@checkstack/test-utils-frontend";
 import {
   incidentRoutes,
@@ -156,6 +156,39 @@ describe("IncidentEditorPage (edit)", () => {
     );
   });
 
+  it("clears an emptied description and keeps what is typed when a refresh fails", async () => {
+    const recorded = fresh();
+    let backendDown = false;
+    const view = await renderPlugin({
+      plugin: incidentPlugin,
+      route: incidentRoutes.routes.edit,
+      routeParams: { incidentId: "inc-1" },
+      apis: [
+        incidentApi({
+          recorded,
+          getIncident: async () => {
+            if (backendDown) throw new Error("backend down");
+            return incident;
+          },
+        }),
+      ],
+    });
+    typeInto(await view.findByLabelText(/^Title/), "Typed for a long time");
+    typeInto(view.getByLabelText(/^Description/), "");
+
+    backendDown = true;
+    await act(async () => {
+      await view.refetchAll();
+      // The page hears of the failure a moment later.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect((view.getByLabelText(/^Title/) as HTMLInputElement).value).toBe("Typed for a long time");
+
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(recorded.updated.length).toBe(1));
+    expect(recorded.updated[0]).toMatchObject({ title: "Typed for a long time", description: null });
+  });
+
   it("shows a failed load as an error, never as an empty form", async () => {
     const view = await renderPlugin({
       plugin: incidentPlugin,
@@ -202,5 +235,36 @@ describe("IncidentEditorPage (edit)", () => {
       apis: [incidentApi({ recorded: fresh(), getIncident: async () => null })],
     });
     expect(await view.findByText("Incident not found")).toBeTruthy();
+  });
+});
+
+describe("the incident page", () => {
+  it("keeps a half-written update when a refresh of the incident fails", async () => {
+    let backendDown = false;
+    const view = await renderPlugin({
+      plugin: incidentPlugin,
+      route: incidentRoutes.routes.detail,
+      routeParams: { incidentId: "inc-1" },
+      apis: [
+        incidentApi({
+          recorded: fresh(),
+          getIncident: async () => {
+            if (backendDown) throw new Error("backend down");
+            return incident;
+          },
+        }),
+      ],
+    });
+    fireEvent.click(await view.findByRole("button", { name: "Add update" }));
+    expect(view.getByRole("button", { name: "Post update" })).toBeTruthy();
+
+    backendDown = true;
+    await act(async () => {
+      await view.refetchAll();
+      // The page hears of the failure a moment later.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(view.getByRole("button", { name: "Post update" })).toBeTruthy();
+    expect(view.queryByText("Could not load the incident.")).toBeNull();
   });
 });

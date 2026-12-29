@@ -30,7 +30,7 @@ export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
   // one-shot seed (see query-invalidation.md).
   const links = client.listSystemLinks.useGatedQuery(
     { streamId },
-    { gcTime: 0 },
+    { gcTime: 0, keepOnError: true },
   );
 
   // Suggestions only; the observed service set changes slowly, so avoid a

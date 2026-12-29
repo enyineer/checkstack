@@ -55,6 +55,8 @@ export interface NavigationStore {
     update: Partial<NavPreferences>;
   }): Promise<NavPreferences>;
   deleteUser(props: { userId: string }): Promise<void>;
+  /** Clear every user's default environment that names one of these ids. */
+  forgetEnvironments(props: { ids: readonly string[] }): Promise<void>;
 }
 
 const ownRows = ({ userId, kind }: { userId: string; kind: NavItemKind }) =>
@@ -231,6 +233,14 @@ export function createDbNavigationStore({
             .where(eq(schema.userNavPreference.userId, userId));
         },
       });
+    },
+
+    async forgetEnvironments({ ids }) {
+      if (ids.length === 0) return;
+      await db
+        .update(schema.userNavPreference)
+        .set({ defaultEnvironmentId: null, updatedAt: new Date() })
+        .where(inArray(schema.userNavPreference.defaultEnvironmentId, [...ids]));
     },
   };
 }

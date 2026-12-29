@@ -205,7 +205,7 @@ describe("automation-store list query filter", () => {
             whereArgs.push(cond);
             return fields
               ? Promise.resolve([{ c: 1 }])
-              : { limit };
+              : { orderBy: () => ({ limit }) };
           }),
         })),
       })),
@@ -228,7 +228,7 @@ describe("automation-store list query filter", () => {
         from: mock(() => ({
           where: mock((cond: unknown) => {
             whereArgs.push(cond);
-            return fields ? Promise.resolve([{ c: 1 }]) : { limit };
+            return fields ? Promise.resolve([{ c: 1 }]) : { orderBy: () => ({ limit }) };
           }),
         })),
       })),

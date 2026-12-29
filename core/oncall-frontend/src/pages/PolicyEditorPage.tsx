@@ -79,7 +79,7 @@ const PolicyEditorPageContent: React.FC = () => {
   const client = usePluginClient(OncallApi);
   const read = client.getPolicy.useGatedQuery(
     { id: policyId ?? "" },
-    { enabled: !!policyId, gcTime: 0 },
+    { enabled: !!policyId, gcTime: 0, keepOnError: true },
   );
   const policy = readyData(read) ?? undefined;
   useBreadcrumbLabel({
@@ -292,7 +292,7 @@ function PolicyEditorForm({
       teamId: draft.ownerTeamId ?? undefined,
     });
   };
-  useSaveShortcut({ onSave: save, enabled: gate.allowed });
+  useSaveShortcut({ onSave: save, pending: saving, enabled: gate.allowed });
 
   const cancel = async () => {
     if (!(await guard.confirmDiscard())) return;

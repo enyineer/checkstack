@@ -197,7 +197,11 @@ const SloEditorPageContent: React.FC = () => {
       setSaving(false);
     }
   };
-  useSaveShortcut({ onSave: () => void save(), enabled: gate.allowed && !lock.isLocked });
+  useSaveShortcut({
+    onSave: () => void save(),
+    pending: saving,
+    enabled: gate.allowed && !lock.isLocked,
+  });
 
   const title = editorTitle({ kind: "SLO", mode, name: identity });
   const subtitle =

@@ -177,6 +177,7 @@ import {
   stageRemove,
   stageRow,
   stagedSystemRows,
+  unstageSaved,
   systemWrites,
   type StagedSystems,
 } from "../components/assignments/staged-systems.logic";
@@ -745,6 +746,7 @@ const HealthCheckEditorPageContent = () => {
     strategyMissing,
     missingItemIds,
     needsManagedSystem,
+    systemWrites: writes,
     strategyProblems,
     itemProblems,
     ...(itemsNote?.blocksSave ? { missingItems: itemsNote.text } : {}),
@@ -892,11 +894,9 @@ const HealthCheckEditorPageContent = () => {
       );
       // createAndAssign wrote its system with the check.
       for (const step of steps) if (step.kind === "createAndAssign") savedSystems.add(step.write.systemId);
-      const remaining: StagedSystems = {
-        rows: Object.fromEntries(Object.entries(staged.rows).filter(([id]) => !savedSystems.has(id))),
-        removed: staged.removed.filter((id) => !savedSystems.has(id)),
-      };
-      setStaged(remaining);
+      const afterSave = (current: StagedSystems) =>
+        unstageSaved({ current, sent: staged, server: serverRows, savedSystemIds: savedSystems });
+      setStaged(afterSave);
       const failed = outcome.results.filter((result) => !result.ok);
       if (failed.length === 0) toast.success(mode === "create" ? doneText({ thing: "Health check", done: "created" }) : CHANGES_SAVED);
       const newId = outcome.configurationId;
@@ -908,7 +908,8 @@ const HealthCheckEditorPageContent = () => {
           stashEditorHandoff({
             configurationId: newId,
             handoff: {
-              staged: remaining,
+              // Nothing could be changed since: the page is locked meanwhile.
+              staged: afterSave(staged),
               results: outcome.results,
               expanded,
               showAllIssues: true,
@@ -939,7 +940,7 @@ const HealthCheckEditorPageContent = () => {
   };
 
   // Keyboard: Ctrl/Cmd+S saves (the kit's shortcut), Ctrl/Cmd+Enter tests.
-  useSaveShortcut({ onSave: () => void save(), settling: collectorsLoading });
+  useSaveShortcut({ onSave: () => void save(), pending: saving, settling: collectorsLoading });
   const runTestRef = React.useRef(runTest);
   runTestRef.current = runTest;
   React.useEffect(() => {
@@ -1284,7 +1285,13 @@ const HealthCheckEditorPageContent = () => {
         </div>
       }
     >
-      <div className="space-y-4" style={drawerReserve ? { paddingBottom: drawerReserve } : undefined}>
+      {/* A create ends on the new check's own page, so an edit made meanwhile
+          would be lost: nothing can be changed until then. */}
+      <div
+        className="space-y-4"
+        style={drawerReserve ? { paddingBottom: drawerReserve } : undefined}
+        inert={saving && !routeConfigId}
+      >
         {isLocked && provenance && <GitOpsLockBanner provenance={provenance} />}
         {systemManagerOnly && (
           <Alert tone="info">

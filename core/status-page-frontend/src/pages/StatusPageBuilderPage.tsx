@@ -118,7 +118,7 @@ export const StatusPageBuilderPage: React.FC = () => {
       id,
     });
 
-  const pageRead = client.getStatusPage.useGatedQuery({ id }, { gcTime: 0 });
+  const pageRead = client.getStatusPage.useGatedQuery({ id }, { gcTime: 0, keepOnError: true });
   const page = readyData(pageRead);
   useBreadcrumbLabel({
     routeId: statusPageRoutes.routes.builder.id,
@@ -376,7 +376,7 @@ export const StatusPageBuilderPage: React.FC = () => {
   const save = async () => {
     if (canSave) await saveDraft({ ok: CHANGES_SAVED });
   };
-  useSaveShortcut({ onSave: () => void save() });
+  useSaveShortcut({ onSave: () => void save(), pending: updateMutation.isPending });
 
   const publish = async () => {
     // Publishing takes the saved draft, so save first; and if only the second

@@ -6,10 +6,12 @@ import { useInitOnceForKey } from "./useInitOnceForKey";
  * Options the editor hands to its loader query. `gcTime: 0` drops the cached
  * result as soon as the editor unmounts, so reopening the same record never
  * seeds the form from a stale entry (see "One-shot editors" in the query
- * invalidation guide). Spread it into the query's options.
+ * invalidation guide). `keepOnError` keeps the editor on the page when a later
+ * background refresh fails. Spread it into the query's options.
  */
 export interface EditorLoaderOptions {
   gcTime: 0;
+  keepOnError: true;
 }
 
 /**
@@ -100,10 +102,12 @@ export interface EditorForm<TData, TForm> {
   /** Throw away edits: back to the last loaded or saved value. */
   reset: () => void;
   /**
-   * Treat the current form as saved (re-baseline) without running a `submit`.
-   * For editors that save through a plain `mutate({ onSuccess })`.
+   * Treat the form as saved (re-baseline) without running a `submit`. For
+   * editors that save through a plain `mutate({ onSuccess })`: pass the value
+   * that was SENT, so what was edited while the save ran stays unsaved. Without
+   * an argument it is the current form.
    */
-  markSaved: () => void;
+  markSaved: (saved?: TForm) => void;
   /** A `submit` run is in flight. */
   isSubmitting: boolean;
   /**
@@ -143,7 +147,7 @@ export function isDeepEqual(a: unknown, b: unknown): boolean {
 }
 
 const SINGLETON_KEY = "editor-form";
-const LOADER_OPTIONS: EditorLoaderOptions = { gcTime: 0 };
+const LOADER_OPTIONS: EditorLoaderOptions = { gcTime: 0, keepOnError: true };
 const NO_LOADER = (): EditorLoaderResult<never> => staticRead({ state: "idle" });
 /** Carries the server's code, so `isRefusal` reads it like a refused call. */
 const DENIED_ERROR = Object.assign(new Error("You do not have access to this."), {
@@ -230,7 +234,7 @@ export function useEditorForm<TData, TForm>({
   }, []);
 
   const reset = useCallback(() => setForm(baseline), [baseline]);
-  const markSaved = useCallback(() => setBaseline(form), [form]);
+  const markSaved = useCallback((saved: TForm = form) => setBaseline(saved), [form]);
 
   const submit = useCallback(
     async (run: (value: TForm) => Promise<unknown>): Promise<boolean> => {

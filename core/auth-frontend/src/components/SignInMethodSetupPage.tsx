@@ -60,7 +60,7 @@ export const SignInMethodSetupPage: React.FC = () => {
   const client = usePluginClient(AuthApi);
   // `gcTime: 0`: the page seeds its draft from this read once, so a cached
   // pre-save copy must never race that seed when the page is reopened.
-  const strategiesRead = client.getStrategies.useGatedQuery({}, { gcTime: 0 });
+  const strategiesRead = client.getStrategies.useGatedQuery({}, { gcTime: 0, keepOnError: true });
   const strategies = readyData(strategiesRead);
   const strategy = strategies?.find((entry) => entry.id === strategyId);
   const accessApi = useApi(accessApiRef);

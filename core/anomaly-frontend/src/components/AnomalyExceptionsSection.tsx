@@ -63,7 +63,7 @@ export function AnomalyExceptionsSection({
 
   const assignmentQuery = anomalyClient.getAnomalyAssignmentConfig.useGatedQuery(
     { systemId, configurationId },
-    { gcTime: 0 },
+    { gcTime: 0, keepOnError: true },
   );
   const templateQuery = anomalyClient.getAnomalyConfig.useGatedQuery({
     configurationId,

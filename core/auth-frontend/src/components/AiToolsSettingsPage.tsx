@@ -34,7 +34,7 @@ export const AiToolsSettingsPage: React.FC = () => {
 
   // `gcTime: 0`: the form seeds from this query once, so a re-opened page
   // never starts from a cached pre-save snapshot.
-  const savedRead = authClient.getMcpOAuthSettings.useGatedQuery({}, { gcTime: 0 });
+  const savedRead = authClient.getMcpOAuthSettings.useGatedQuery({}, { gcTime: 0, keepOnError: true });
   const saveMutation = authClient.setMcpOAuthSettings.useMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the AI tool settings" },
   });

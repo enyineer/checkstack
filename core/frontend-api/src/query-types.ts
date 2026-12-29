@@ -35,6 +35,13 @@ export interface GatedReadOptions<TOutput> {
    * hidden behind it.
    */
   keepPrevious?: boolean;
+  /**
+   * Stay `ready` with the last answer when asking AGAIN fails. For a read that
+   * seeds a form: the error state would take the form off the page, and what
+   * was typed with it. The first load still reports its failure, and so does a
+   * refusal. Never set it on a read that shows a current state.
+   */
+  keepOnError?: boolean;
   /** `false` reports the first failure instead of trying again. */
   retry?: false;
   /**

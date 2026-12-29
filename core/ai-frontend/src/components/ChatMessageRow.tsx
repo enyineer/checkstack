@@ -142,7 +142,7 @@ export function ChatMessageRow({
         {message.parts.map((part, index) => {
           if (part.kind === "text") {
             return part.text ? (
-              <MarkdownBlock key={`text-${index}`} size="sm">
+              <MarkdownBlock key={`text-${index}`} size="sm" images="link">
                 {part.text}
               </MarkdownBlock>
             ) : null;

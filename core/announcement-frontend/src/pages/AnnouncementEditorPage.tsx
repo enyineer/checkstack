@@ -194,7 +194,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
       setSaving(false);
     }
   };
-  useSaveShortcut({ onSave: () => void save(), enabled: gate.allowed });
+  useSaveShortcut({ onSave: () => void save(), pending: saving, enabled: gate.allowed });
 
   const now = useMemo(() => new Date(), []);
   const preview: Announcement = {

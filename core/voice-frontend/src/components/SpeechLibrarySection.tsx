@@ -1511,6 +1511,7 @@ export function SpeechLibrarySection(): React.ReactElement {
     {},
     {
       gcTime: 0,
+      keepOnError: true,
       refetchInterval: (library) => (anyInstalling({ library }) ? 2000 : 15_000),
     },
   );

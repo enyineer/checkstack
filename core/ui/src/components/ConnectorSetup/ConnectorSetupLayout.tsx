@@ -172,7 +172,7 @@ export function ConnectorSetupLayout({
     }
     saveBar.onSave();
   };
-  useSaveShortcut({ onSave: save, ...(access.allowed === undefined ? {} : { enabled: access.allowed }) });
+  useSaveShortcut({ onSave: save, pending: saveBar.pending, ...(access.allowed === undefined ? {} : { enabled: access.allowed }) });
   const statusId = `${prefix}-status-toggle`;
 
   return (

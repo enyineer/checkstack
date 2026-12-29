@@ -11,6 +11,9 @@
       "path": "../ai-backend-api"
     },
     {
+      "path": "../auth-backend-api"
+    },
+    {
       "path": "../auth-common"
     },
     {

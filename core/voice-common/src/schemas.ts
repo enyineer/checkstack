@@ -211,6 +211,11 @@ export const VoiceStatusSchema = z.object({
     reason: z.string().max(500).optional(),
   }),
   activeProviderId: z.string().max(64).nullable(),
+  /**
+   * The active provider speaks with the voices of Checkstack (SIP). When false
+   * it brings its own voice (Twilio), and `tts` does not matter for a call.
+   */
+  activeProviderUsesPlatformSpeech: z.boolean(),
   /** The caller has saved a number the test call can dial. */
   hasPhoneNumber: z.boolean(),
   speech: VoiceSpeechStatusSchema,

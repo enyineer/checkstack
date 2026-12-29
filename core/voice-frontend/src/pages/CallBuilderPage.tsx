@@ -114,7 +114,7 @@ const CallBuilderContent: React.FC = () => {
   // Seeds the form once: gcTime 0 so reopening never shows a pre-save copy.
   const flowRead = client.getCallFlow.useGatedQuery(
     { id: flowId ?? "" },
-    { enabled: !!flowId, gcTime: 0 },
+    { enabled: !!flowId, gcTime: 0, keepOnError: true },
   );
   const flow = readyData(flowRead);
   useBreadcrumbLabel({
@@ -282,7 +282,7 @@ function CallBuilderForm({
       teamId: draft.ownerTeamId ?? undefined,
     });
   };
-  useSaveShortcut({ onSave: save, enabled: gate.allowed });
+  useSaveShortcut({ onSave: save, pending: saving, enabled: gate.allowed });
 
   const discard = () => {
     setDraft(baseline);

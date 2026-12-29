@@ -238,3 +238,37 @@ describe("sectionAnchor", () => {
     expect(sectionAnchor("more")).toBe("hc-section-more");
   });
 });
+
+describe("editorIssues: one system's own thresholds", () => {
+  const withDown = (minFailureCount: number) =>
+    editorIssues({
+      ...base,
+      systemWrites: [
+        {
+          kind: "associate",
+          systemId: "s1",
+          systemName: "Checkout",
+          body: {
+            configurationId: "c1",
+            enabled: true,
+            includeLocal: true,
+            stateThresholds: {
+              mode: "window",
+              windowSize: 5,
+              degraded: { minFailureCount: 3 },
+              unhealthy: { minFailureCount },
+            },
+          },
+        },
+      ],
+    });
+
+  it("blocks a count that can never be reached, naming the system", () => {
+    expect(withDown(7)).toEqual([
+      { section: "where", anchor: "hc-systems", message: "Fix the failed-run counts of Checkout." },
+    ]);
+  });
+  it("accepts a count inside the window", () => {
+    expect(withDown(5)).toEqual([]);
+  });
+});

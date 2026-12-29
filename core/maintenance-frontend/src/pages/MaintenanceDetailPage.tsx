@@ -85,7 +85,8 @@ const MaintenanceDetailPageContent: React.FC = () => {
 
   const maintenanceRead = maintenanceClient.getMaintenance.useGatedQuery(
     { id: maintenanceId ?? "" },
-    { enabled: !!maintenanceId },
+    // An update may be half written: a failed refresh keeps the page.
+    { enabled: !!maintenanceId, keepOnError: true },
   );
   const maintenance = readyData(maintenanceRead) ?? undefined;
   const refetchMaintenance = maintenanceRead.refetch;

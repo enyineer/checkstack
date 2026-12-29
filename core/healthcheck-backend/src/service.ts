@@ -1339,7 +1339,6 @@ export class HealthCheckService {
       satelliteEnvironmentIds,
       inherit,
     } = props;
-    // The same rule checks as createConfiguration.
     const collectors = newCollectorEntries({
       collectors: configuration.collectors,
       collectorRegistry: this.collectorRegistry,

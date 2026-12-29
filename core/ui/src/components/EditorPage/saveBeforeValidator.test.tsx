@@ -24,7 +24,7 @@ function Editor({ onSaved, onSaveRun }: { onSaved: () => void; onSaveRun: () => 
     onSaveRun();
     if (issues.length === 0) onSaved();
   };
-  useSaveShortcut({ onSave: save });
+  useSaveShortcut({ onSave: save, pending: false });
   return (
     <EditorBody index={editor.indexProps}>
       <SchemaFormSections

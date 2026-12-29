@@ -45,6 +45,18 @@ describe("resolveReadState", () => {
     ).toEqual({ state: "error", error });
   });
 
+  it("keeps the last answer of a read that seeds a form, but not over a refusal", () => {
+    const failed = (error: Error, data?: string[]) =>
+      resolveReadState({
+        ...base,
+        keepOnError: true,
+        query: snapshot({ isError: true, error, ...(data ? { data } : {}) }),
+      }).state;
+    expect(failed(new Error("boom"), ["a"])).toBe("ready");
+    expect(failed(new Error("boom"))).toBe("error");
+    expect(failed(Object.assign(new Error("gone"), { code: "NOT_FOUND" }), ["a"])).toBe("error");
+  });
+
   it("is idle for a read the caller disabled", () => {
     expect(resolveReadState({ ...base, callerEnabled: false, query: snapshot() })).toEqual({
       state: "idle",

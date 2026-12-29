@@ -15,6 +15,7 @@ import {
   voiceAccess,
   type CallFlowSummary,
   type StoredCallFlow,
+  type VoiceStatus,
 } from "@checkstack/voice-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { ProblemsApi, type ProblemSummary } from "@checkstack/problems-common";
@@ -56,9 +57,10 @@ const summary: CallFlowSummary = {
   updatedAt: "2026-12-01T00:00:00Z",
 };
 
-const status = async () => ({
+const status = async (): Promise<VoiceStatus> => ({
   tts: { available: true, engineId: "espeak-ng" },
   activeProviderId: "fake",
+  activeProviderUsesPlatformSpeech: false,
   hasPhoneNumber: true,
   speech: {
     recognition: {
@@ -188,10 +190,15 @@ describe("voice settings page", () => {
     rules,
     secretStored = false,
     active = true,
+    ownVoice = true,
+    voiceStatus = status,
   }: {
     rules: string[];
     secretStored?: boolean;
     active?: boolean;
+    /** The provider speaks by itself, like Twilio. */
+    ownVoice?: boolean;
+    voiceStatus?: typeof status;
   }) =>
     renderPlugin({
       ui: <VoiceSettingsPage />,
@@ -208,11 +215,11 @@ describe("voice settings page", () => {
                 active,
                 configured: true,
                 supportsTest: true,
-                usesPlatformSpeech: false,
+                usesPlatformSpeech: !ownVoice,
               },
             ],
           }),
-          getVoiceStatus: status,
+          getVoiceStatus: voiceStatus,
           getProviderConfig: async () => ({
             providerId: "fake",
             displayName: "Fake",
@@ -260,6 +267,23 @@ describe("voice settings page", () => {
     await waitFor(() =>
       expect(stored.queryByPlaceholderText("••••••••")).not.toBeNull(),
     );
+  });
+
+  it("reports a missing voice only for a provider that speaks with ours", async () => {
+    const voiceStatus = async () => ({
+      ...(await status()),
+      tts: { available: false, engineId: null, reason: "No voice is installed." },
+    });
+    const rules = [MANAGE, READ, OPERATE, PROVIDER];
+    const sip = await renderHome({ rules, ownVoice: false, voiceStatus });
+    expect(await sip.findByText("Calls have no voice")).toBeTruthy();
+    cleanup();
+    const twilio = await renderHome({ rules, voiceStatus });
+    await waitFor(() => expect(twilio.queryByText("Password")).not.toBeNull());
+    await waitFor(() =>
+      expect(twilio.calls.some((call) => call.procedure === "getVoiceStatus")).toBe(true),
+    );
+    expect(twilio.queryByText("Calls have no voice")).toBeNull();
   });
 
   // Regression (fin/3): a new installation opened with the first provider of

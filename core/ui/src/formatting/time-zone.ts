@@ -196,6 +196,29 @@ export function zoneOffsetMs({
   return asUtc - Math.floor(t / 1000) * 1000;
 }
 
+/**
+ * The instant (ms epoch) of a wall-clock time in `zone`, the reverse of
+ * {@link zonedParts}. Where the clocks change it answers as `new Date(...)`
+ * does: a time that is skipped moves forward, a time that occurs twice is the
+ * first one.
+ */
+export function instantOfZonedParts({
+  parts,
+  zone,
+}: {
+  parts: Omit<ZonedParts, "second">;
+  zone: string | undefined;
+}): number {
+  const wall = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+  const dayMs = 24 * 60 * 60 * 1000;
+  const before = zoneOffsetMs({ t: wall - dayMs, zone });
+  const after = zoneOffsetMs({ t: wall + dayMs, zone });
+  for (const offset of [before, after]) {
+    if (zoneOffsetMs({ t: wall - offset, zone }) === offset) return wall - offset;
+  }
+  return wall - before;
+}
+
 /** The instant of the zone's midnight at or before `t`. */
 export function startOfZonedDay({
   t,

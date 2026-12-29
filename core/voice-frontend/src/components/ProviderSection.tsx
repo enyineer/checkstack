@@ -39,7 +39,7 @@ function ProviderForm({
   const client = usePluginClient(VoiceApi);
   const view = client.getProviderConfig.useGatedQuery(
     { providerId: provider.id },
-    { gcTime: 0 },
+    { gcTime: 0, keepOnError: true },
   );
   const [value, setValue] = React.useState<Record<string, unknown>>();
   const save = client.setProviderConfig.useGatedMutation({
@@ -151,7 +151,7 @@ function ProviderForm({
 /** The phone provider settings: which provider places calls and its credentials. */
 export function ProviderSection(): React.ReactElement {
   const client = usePluginClient(VoiceApi);
-  const providers = client.listProviders.useGatedQuery({}, { gcTime: 0 });
+  const providers = client.listProviders.useGatedQuery({}, { gcTime: 0, keepOnError: true });
   const status = client.getVoiceStatus.useGatedQuery();
   const [selectedId, setSelectedId] = React.useState<string>();
   const { readiness, step: voiceStep } = useVoiceRequirement();
@@ -178,7 +178,9 @@ export function ProviderSection(): React.ReactElement {
   const selected =
     list.find((p) => p.id === selectedId) ?? list.find((p) => p.active);
   const tts = status.state === "ready" ? status.data.tts : undefined;
-  const statusFailed = status.state === "error";
+  // A provider with its own voice places calls without one of ours.
+  const needsVoice = list.some((p) => p.active && p.usesPlatformSpeech);
+  const statusFailed = needsVoice && status.state === "error";
 
   return (
     <div className="space-y-4">
@@ -191,7 +193,7 @@ export function ProviderSection(): React.ReactElement {
           </AlertDescription>
         </Alert>
       )}
-      {tts && !tts.available && (
+      {needsVoice && tts && !tts.available && (
         <Alert tone="danger">
           <AlertTitle>Calls have no voice</AlertTitle>
           <AlertDescription>

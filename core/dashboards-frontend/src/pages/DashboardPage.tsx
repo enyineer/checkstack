@@ -121,7 +121,7 @@ export const DashboardPage: React.FC = () => {
   // gcTime 0: edit mode seeds a draft from this query; never serve a stale copy.
   const read = client.getDashboard.useGatedQuery(
     { id: dashboardId },
-    { enabled: dashboardId !== "", gcTime: 0 },
+    { enabled: dashboardId !== "", gcTime: 0, keepOnError: true },
   );
   const dashboard = read.state === "ready" ? read.data : undefined;
   // The system name only labels the page (no label without it).

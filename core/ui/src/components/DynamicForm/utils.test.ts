@@ -1,3 +1,4 @@
+import { renderTemplatePreview } from "@checkstack/template-engine";
 import { describe, expect, it } from "bun:test";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
@@ -360,6 +361,53 @@ describe("parseFormData", () => {
 
   it("should handle value containing literal equals", () => {
     expect(parseFormData("expr=a=b")).toEqual([{ key: "expr", value: "a=b" }]);
+  });
+});
+
+describe("form data with templates and loose text", () => {
+  const roundTrip = (value: string) => {
+    const pairs = [{ key: "a", value }];
+    expect(parseFormData(serializeFormData(pairs))).toEqual(pairs);
+    return serializeFormData(pairs);
+  };
+
+  it("keeps a template and encodes its value when it is filled in", () => {
+    const stored = roundTrip("Down: {{ trigger.payload.title }} & more");
+    expect(stored).toBe("a=Down%3A%20{{ trigger.payload.title | urlencode }}%20%26%20more");
+    expect(
+      renderTemplatePreview({
+        value: stored,
+        context: { trigger: { payload: { title: "a&b=c" } } },
+      }),
+    ).toBe("a=Down%3A%20a%26b%3Dc%20%26%20more");
+  });
+
+  it("shows a template exactly as it was typed, at every step", () => {
+    const typed = '{{ a == "x&y" ? b : c  }}';
+    for (let end = 1; end <= typed.length; end++) roundTrip(typed.slice(0, end));
+    expect(
+      renderTemplatePreview({ value: roundTrip(typed), context: { a: "x&y", b: "1 2" } }),
+    ).toBe("a=1%202");
+    roundTrip("{{ name | upper }}");
+    // Braces inside a quoted string do not end the expression.
+    expect(roundTrip('{{ name | default("}}&") }}')).toBe('a={{ name | default("}}&") | urlencode }}');
+    roundTrip("{{ it's }} & more");
+    roundTrip("{{ (a || b) }}");
+    roundTrip("{{}}");
+  });
+
+  it("reads a plus as a space and takes text that is not encoded as it stands", () => {
+    expect(parseFormData("q=hello+world")).toEqual([{ key: "q", value: "hello world" }]);
+    expect(parseFormData("progress=100%&b=%20")).toEqual([
+      { key: "progress", value: "100%" },
+      { key: "b", value: " " },
+    ]);
+  });
+
+  it("does not take text that is not encoded for form data", () => {
+    expect(detectEditorType("progress=100%", ["raw", "formdata"])).toBe("raw");
+    expect(detectEditorType("a={{ x && y == 1 }}", ["raw", "formdata"])).toBe("formdata");
+    expect(detectEditorType("{{ x == 1 }}", ["raw", "formdata"])).toBe("raw");
   });
 });
 

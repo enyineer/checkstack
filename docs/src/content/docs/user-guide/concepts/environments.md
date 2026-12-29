@@ -75,7 +75,7 @@ See the [GitOps kinds reference](/checkstack/user-guide/reference/gitops-kinds/)
 
 The **Environment** picker limits a page to one environment. The top bar shows it on the pages it has an effect on: Home, **Systems** and a system's page, **Problems**, **Health checks**, **Anomalies**, **Logs, metrics and traces** and the dependency map. **All environments** removes the filter. The choice is part of the URL (`?env=<id>`, or `?env=all`), so a shared link opens with the same environment, and it follows you to the next page that uses the picker.
 
-Without a choice in the URL, the picker starts on your own default environment, else on the organization's default. Pick an environment and click **Make this my default** to save your own. The default applies everywhere the app opens without `?env=`, including wall and kiosk views (`?kiosk`), which have no top bar.
+Without a choice in the URL, the picker starts on your own default environment, else on the organization's default. Pick an environment and click **Make this my default** to save your own. The default applies everywhere the app opens without `?env=`, including wall and kiosk views (`?kiosk`), which have no top bar. When an environment is deleted, it stops being the default of everyone who chose it.
 
 ### Set the organization default
 

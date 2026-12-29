@@ -14,6 +14,7 @@ import {
   REPEAT_MODE_LABELS,
   WINDOW_REFIRE_LABELS,
   optionsOf,
+  clampMaxRuns,
   usesMaxRuns,
 } from "./select-options";
 
@@ -61,5 +62,9 @@ describe("editor select labels", () => {
     expect(usesMaxRuns({ mode: "queued" })).toBe(true);
     expect(usesMaxRuns({ mode: "single" })).toBe(false);
     expect(usesMaxRuns({ mode: "restart" })).toBe(false);
+  });
+
+  it("keeps max runs within what can be stored", () => {
+    expect(["", "0", "12", "5000"].map((text) => clampMaxRuns({ text }))).toEqual([1, 1, 12, 1000]);
   });
 });

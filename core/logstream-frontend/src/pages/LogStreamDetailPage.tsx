@@ -59,7 +59,7 @@ export function LogStreamDetailPage() {
   // (see the query-invalidation rule for init-once editor loaders).
   const streamQuery = client.getStream.useGatedQuery(
     { id: streamId ?? "" },
-    { enabled: !!streamId, gcTime: 0 },
+    { enabled: !!streamId, gcTime: 0, keepOnError: true },
   );
   const stream = readyData(streamQuery);
 

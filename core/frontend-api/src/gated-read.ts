@@ -72,13 +72,15 @@ export interface ReadQuerySnapshot<TData> {
  * PURE: the state of a read from its access verdict and query snapshot.
  * Precedence: a read the caller disabled and never loaded is `idle`; then the
  * access verdict (`loading`, `denied`); then a failure (`error` wins over stale
- * data: a failed refresh is not a current answer); then `ready`.
+ * data: a failed refresh is not a current answer, unless the caller asked to
+ * keep it for a form); then `ready`.
  */
 export function resolveReadState<TData>({
   callerEnabled,
   allowed,
   accessLoading,
   scope,
+  keepOnError = false,
   query,
 }: {
   /** The caller's own `enabled` option resolved to a boolean. */
@@ -86,6 +88,8 @@ export function resolveReadState<TData>({
   allowed: boolean;
   accessLoading: boolean;
   scope: ReadCoverage;
+  /** See `GatedReadOptions.keepOnError`. */
+  keepOnError?: boolean;
   query: ReadQuerySnapshot<TData>;
 }): ReadState<TData> {
   if (!callerEnabled && query.data === undefined && !query.isError) {
@@ -94,7 +98,8 @@ export function resolveReadState<TData>({
   if (!allowed) {
     return accessLoading ? { state: "loading" } : { state: "denied" };
   }
-  if (query.isError) {
+  const kept = keepOnError && query.data !== undefined && !isRefusal(query.error);
+  if (query.isError && !kept) {
     return { state: "error", error: query.error ?? new Error("The read failed") };
   }
   if (query.data === undefined) return { state: "loading" };

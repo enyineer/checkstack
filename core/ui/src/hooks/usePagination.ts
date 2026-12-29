@@ -23,7 +23,7 @@ export interface PaginationState {
   setPage: (page: number) => void;
   /** Change items per page (resets to page 1) */
   setLimit: (limit: number) => void;
-  /** Update total count from query response */
+  /** Update total count from query response; a page past the end becomes the last one */
   setTotal: (total: number) => void;
   /** Go to next page */
   nextPage: () => void;
@@ -103,9 +103,15 @@ export function usePagination({
     setPageState(1); // Reset to first page when limit changes
   }, []);
 
-  const setTotal = useCallback((newTotal: number) => {
-    setTotalState(newTotal);
-  }, []);
+  const setTotal = useCallback(
+    (newTotal: number) => {
+      setTotalState(newTotal);
+      // A shorter list (another filter, a deleted row, an old link) may end
+      // before this page: show its last page, not an empty one.
+      setPageState((p) => Math.min(p, Math.max(1, Math.ceil(newTotal / limit))));
+    },
+    [limit],
+  );
 
   const nextPage = useCallback(() => {
     if (hasNext) {

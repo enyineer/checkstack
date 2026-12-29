@@ -178,6 +178,9 @@ export function createVoiceRouter(
   deps: VoiceRouterDeps,
 ): ContractRouter<typeof voiceContract> {
   const { flows, calls, providers, providerConfig } = deps;
+  const usesPlatformSpeech = (providerId: string | undefined): boolean =>
+    providerId !== undefined &&
+    providers.get(providerId)?.capabilities?.usesPlatformSpeech === true;
   const clock = deps.now ?? (() => new Date());
   // A preview costs CPU seconds on this server: one at a time, a couple may wait.
   const previewGate = createGate({ limit: 1, queue: 2 });
@@ -381,11 +384,13 @@ export function createVoiceRouter(
       async ({ context }): Promise<VoiceStatus> => {
         const userId = callerId({ context });
         const tts = await deps.ttsStatus();
+        const activeId = await providerConfig.getActiveId();
         return {
           tts: tts.available
             ? { available: true, engineId: tts.engineId }
             : { available: false, engineId: tts.engineId, reason: tts.reason },
-          activeProviderId: (await providerConfig.getActiveId()) ?? null,
+          activeProviderId: activeId ?? null,
+          activeProviderUsesPlatformSpeech: usesPlatformSpeech(activeId),
           hasPhoneNumber:
             (await savedNumber({
               rpcClientAsUser: deps.rpcClientAsUser,
@@ -423,8 +428,7 @@ export function createVoiceRouter(
         entries,
         entryId: input.entryId,
         activeProviderUsesPlatformSpeech:
-          activeId !== undefined &&
-          providers.get(activeId)?.capabilities?.usesPlatformSpeech === true,
+          usesPlatformSpeech(activeId),
       });
       if (!decision.allowed)
         throw new ORPCError("BAD_REQUEST", {

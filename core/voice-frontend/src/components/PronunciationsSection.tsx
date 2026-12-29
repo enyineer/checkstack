@@ -312,8 +312,8 @@ export function PronunciationsView({
 export function PronunciationsSection(): React.ReactElement {
   const client = usePluginClient(VoiceApi);
   const confirm = useConfirm();
-  const list = client.listPronunciations.useGatedQuery({}, { gcTime: 0 });
-  const library = client.getSpeechLibrary.useGatedQuery({}, { gcTime: 0 });
+  const list = client.listPronunciations.useGatedQuery({}, { gcTime: 0, keepOnError: true });
+  const library = client.getSpeechLibrary.useGatedQuery({}, { gcTime: 0, keepOnError: true });
   const add = client.addPronunciation.useGatedMutation({
     toast: {
       ok: doneText({ thing: "Pronunciation", done: "created" }),

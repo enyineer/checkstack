@@ -21,7 +21,7 @@ const variantsOf = (node: Node): JsonSchemaProperty[] =>
   node?.oneOf ?? node?.anyOf ?? [];
 
 /** The object schema a value belongs to, through a union's discriminator. */
-function objectNode(node: Node, value: unknown): Node {
+export function objectNode(node: Node, value: unknown): Node {
   const variants = variantsOf(node);
   if (variants.length === 0) return node;
   const objects = variants.filter((variant) => variant.properties);

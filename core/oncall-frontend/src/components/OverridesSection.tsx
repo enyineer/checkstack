@@ -23,7 +23,7 @@ import {
 } from "../schedule.logic";
 import { UserPicker } from "./UserPicker";
 
-/** In the viewer's own zone, like the date fields below. */
+/** In the display time zone, like the date fields below. */
 const formatRange = ({ start, end }: { start: Date; end: Date }): string =>
   `${formatWeekdayDateTime({ value: start })} to ${formatWeekdayDateTime({ value: end })}`;
 

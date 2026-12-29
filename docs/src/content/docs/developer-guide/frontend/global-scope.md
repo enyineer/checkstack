@@ -98,7 +98,7 @@ Invalid values are ignored as if absent. The pure helpers `readScopeParams` and 
 ## Defaults and stickiness
 
 - **Time range.** Without `from` / `to` in the URL the range is `DEFAULT_TIME_RANGE` (`now-24h` to `now`) and relative ranges refresh every `DEFAULT_REFRESH_SECONDS` (30) seconds, unless the page registered its own defaults.
-- **Environment.** Without `env` in the URL the page uses the default environment: the user's own (stored by the navigation plugin) or else the organization's (`isDefault` on an environment, owned by the catalog). `env=all` overrides both.
+- **Environment.** Without `env` in the URL the page uses the default environment: the user's own (stored by the navigation plugin) or else the organization's (`isDefault` on an environment, owned by the catalog). `env=all` overrides both. An environment that no longer exists, or that the user may not see, counts as not chosen once the catalog has reported its list with `useReportEnvironmentDirectory`: narrowing to it would hide every problem.
 - **Sticky values.** A value the user chose (or arrived with in the URL) carries onto the next page that uses that control and whose URL has none. Links therefore never need to carry the scope. Only routes that declare a control get the sticky value written into their URL. On other pages `environmentId` stays the chosen environment, so the counts in the sidebar do not change on the way.
 - **Pause.** The freshness marker in the top bar pauses and resumes. An absolute range (two fixed dates) is always paused. While paused the refresh tick stops and signal-driven query invalidations are buffered until the user resumes.
 

@@ -12,5 +12,5 @@ export function useCapabilityCatalog({
   enabled = true,
 }: { enabled?: boolean } = {}) {
   const authClient = usePluginClient(AuthApi);
-  return authClient.getCapabilities.useGatedQuery({}, { enabled });
+  return authClient.getCapabilities.useGatedQuery({}, { enabled, keepOnError: true });
 }

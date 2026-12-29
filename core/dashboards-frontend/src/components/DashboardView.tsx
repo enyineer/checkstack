@@ -200,7 +200,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   };
 
-  useSaveShortcut({ onSave: save, enabled: editing && editingPanelId === null });
+  useSaveShortcut({ onSave: save, pending: saving, enabled: editing && editingPanelId === null });
 
   const openViewer = (panelId: string | null) => {
     // Home holds several dashboards (panel ids repeat across them): open the

@@ -5,7 +5,7 @@
  * Returns are typed against the public `Automation` shape from
  * `@checkstack/automation-common`, with parsed `definition`.
  */
-import { and, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import {
   readScopeSql,
   type OutboxExecutor,
@@ -326,16 +326,21 @@ export function createAutomationStore(
       const whereExpr =
         conditions.length > 0 ? and(...conditions) : undefined;
 
+      // Pages only fit together in a fixed order; without one a changed row
+      // moves, and a reader of all pages misses it or sees it twice.
+      const order = [asc(sql`lower(${automations.name})`), asc(automations.id)];
       const rows = whereExpr
         ? await db
             .select()
             .from(automations)
             .where(whereExpr)
+            .orderBy(...order)
             .limit(limit)
             .offset(offset)
         : await db
             .select()
             .from(automations)
+            .orderBy(...order)
             .limit(limit)
             .offset(offset);
 

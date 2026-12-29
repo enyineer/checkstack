@@ -256,8 +256,9 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
 // ─── numeric_state ─────────────────────────────────────────────────────
 
 type NumericOp = NumericOperator;
+type NumericBounds = Pick<NumericStateCondition["numeric_state"], "above" | "below">;
 
-function numericOpOf(c: NumericStateCondition["numeric_state"]): NumericOp {
+function numericOpOf(c: NumericBounds): NumericOp {
   if (c.above !== undefined && c.below !== undefined) return "between";
   if (c.below !== undefined) return "below";
   return "above";
@@ -270,9 +271,16 @@ const NumericStateBody: React.FC<{
   completionProvider: TemplateCompletionProvider;
 }> = ({ value, onChange, variableNodes, completionProvider }) => {
   const ns = value.numeric_state;
-  const op = numericOpOf(ns);
-  const patch = (next: Partial<NumericStateCondition["numeric_state"]>) =>
-    onChange({ numeric_state: { ...ns, ...next } });
+  // An emptied bound is not another comparison: the operator chosen here stays
+  // for as long as the bounds are the ones written here. Bounds that came from
+  // elsewhere (undo, YAML) decide it themselves.
+  const [own, setOwn] = React.useState<{ op: NumericOp } & NumericBounds>();
+  const op = own && own.above === ns.above && own.below === ns.below ? own.op : numericOpOf(ns);
+  const patch = (next: Partial<NumericStateCondition["numeric_state"]>, nextOp = op) => {
+    const merged = { ...ns, ...next };
+    setOwn({ op: nextOp, above: merged.above, below: merged.below });
+    onChange({ numeric_state: merged });
+  };
 
   return (
     <div className="space-y-2 border-l border-border pl-3">
@@ -302,11 +310,11 @@ const NumericStateBody: React.FC<{
           onValueChange={(next) => {
             // Reset to a clean shape for the chosen operator.
             if (next === "above") {
-              patch({ above: ns.above ?? 0, below: undefined });
+              patch({ above: ns.above ?? 0, below: undefined }, next);
             } else if (next === "below") {
-              patch({ above: undefined, below: ns.below ?? 0 });
+              patch({ above: undefined, below: ns.below ?? 0 }, next);
             } else {
-              patch({ above: ns.above ?? 0, below: ns.below ?? 0 });
+              patch({ above: ns.above ?? 0, below: ns.below ?? 0 }, "between");
             }
           }}
         >

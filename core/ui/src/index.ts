@@ -498,6 +498,7 @@ export {
   useInitOnceForKey,
 } from "./hooks/useInitOnceForKey";
 export * from "./hooks/useEditorForm";
+export * from "./hooks/useTextDraft";
 export { useFormErrors, type FormErrors } from "./hooks/useFormErrors";
 export {
   useSeedFormOnOpen,

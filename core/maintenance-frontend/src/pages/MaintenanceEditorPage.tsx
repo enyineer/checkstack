@@ -116,7 +116,7 @@ const MaintenanceEditorPageContent: React.FC = () => {
   // cached pre-save copy while the refetch races the one-shot seed.
   const maintenanceRead = client.getMaintenance.useGatedQuery(
     { id: maintenanceId ?? "" },
-    { enabled: !!maintenanceId, gcTime: 0 },
+    { enabled: !!maintenanceId, gcTime: 0, keepOnError: true },
   );
   const maintenance = readyData(maintenanceRead) ?? undefined;
   useBreadcrumbLabel({
@@ -279,7 +279,8 @@ function MaintenanceEditorForm({
       updateMutation.mutate({
         id: maintenance.id,
         title: draft.title.trim(),
-        description: draft.description || undefined,
+        // `null` clears it; leaving it out would keep the stored text.
+        description: draft.description.trim() || null,
         suppressNotifications: draft.suppressNotifications,
         startAt: draft.startAt,
         endAt: draft.endAt,
@@ -297,7 +298,7 @@ function MaintenanceEditorForm({
       teamId: draft.ownerTeamId ?? undefined,
     });
   };
-  useSaveShortcut({ onSave: save, enabled: gate.allowed });
+  useSaveShortcut({ onSave: save, pending: saving, enabled: gate.allowed });
 
   const discard = () => {
     setDraft(baseline);

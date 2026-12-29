@@ -7,6 +7,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  useTextDraft,
 } from "@checkstack/ui";
 import { AlertTriangle, CheckCircle2, MinusCircle, XCircle } from "lucide-react";
 import type { AssertableFieldDto, RuleState } from "@checkstack/common";
@@ -47,6 +48,12 @@ export function RuleValueInput({
 }): React.ReactElement | null {
   const kind: ValueInputKind = valueInputKind({ field, operator: rule.operator, jsonPath: rule.jsonPath });
   const label = "Expected value";
+  const typed = useTextDraft({
+    value: rule.value ?? undefined,
+    toText: valueToInputText,
+    parse: (text) => valueFromInputText({ text, kind }),
+    onValueChange: onChange,
+  });
   switch (kind) {
     case "none": {
       return null;
@@ -99,9 +106,12 @@ export function RuleValueInput({
             id={a11y.id}
             ref={a11y.controlRef}
             inputMode={numeric ? "decimal" : undefined}
-            value={valueToInputText(rule.value)}
-            onChange={(event) => onChange(valueFromInputText({ text: event.target.value, kind }))}
-            onBlur={a11y.onBlur}
+            value={typed.text}
+            onChange={(event) => typed.setText(event.target.value)}
+            onBlur={() => {
+              typed.settle();
+              a11y.onBlur();
+            }}
             disabled={a11y.disabled}
             placeholder={kind === "pattern" ? "pattern, e.g. ^ok" : numeric ? "number" : "value"}
             aria-label={label}

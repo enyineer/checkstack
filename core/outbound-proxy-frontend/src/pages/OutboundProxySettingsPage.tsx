@@ -27,7 +27,7 @@ export function OutboundProxySettingsPage(): React.ReactElement {
   // `gcTime: 0`: the mirror editor seeds its draft from this read once.
   const settingsRead = client.getOutboundProxySettings.useGatedQuery(
     {},
-    { gcTime: 0 },
+    { gcTime: 0, keepOnError: true },
   );
   const described = readyData(
     client.describeTrustedCertificates.useGatedQuery(),

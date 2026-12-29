@@ -15,6 +15,7 @@ import {
   stageRow,
   stagedSystemRows,
   systemWrites,
+  unstageSaved,
   type AssignmentRow,
 } from "./staged-systems.logic";
 
@@ -233,5 +234,38 @@ describe("describeStagedSystems", () => {
     expect(describeStagedSystems({ server, staged, satelliteName: () => "Frankfurt" })).toEqual([
       "Add Test 2: paused; runs from Frankfurt.",
     ]);
+  });
+});
+
+describe("unstageSaved", () => {
+  const paused = (row: AssignmentRow): AssignmentRow => ({ ...row, enabled: false });
+  const [s1, s2] = server as [AssignmentRow, AssignmentRow];
+  const added = newRow({ systemId: "s3", systemName: "New" });
+  const sent = { rows: { s1: paused(s1), s3: added }, removed: ["s2"] };
+  const savedSystemIds = new Set(["s1", "s2", "s3"]);
+  const after = (current: typeof sent) =>
+    unstageSaved({ current, sent, server, savedSystemIds });
+
+  it("clears what was written and keeps what failed", () => {
+    expect(after(sent)).toEqual(NO_STAGED_SYSTEMS);
+    expect(
+      unstageSaved({ current: sent, sent, server, savedSystemIds: new Set(["s1"]) }),
+    ).toEqual({ rows: { s3: added }, removed: ["s2"] });
+  });
+
+  it("keeps what was changed while the save ran", () => {
+    const later = { ...paused(s1), includeLocal: false };
+    expect(after({ rows: { s1: later, s3: paused(added) }, removed: ["s2"] })).toEqual({
+      rows: { s1: later, s3: paused(added) },
+      removed: [],
+    });
+  });
+
+  it("keeps an undo and a removal made while the save ran", () => {
+    // s1 back to what it was, the new s3 taken off, the removed s2 put back.
+    expect(after({ rows: {} as typeof sent.rows, removed: [] })).toEqual({
+      rows: { s1, s2 },
+      removed: ["s3"],
+    });
   });
 });

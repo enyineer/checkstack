@@ -76,7 +76,7 @@ export const SystemCreatePage: React.FC = () => {
   // from cache (gcTime 0, see the query-invalidation rule).
   const sourceRead = client.getSystem.useGatedQuery(
     { systemId: cloneFrom ?? "" },
-    { enabled: !!cloneFrom, gcTime: 0 },
+    { enabled: !!cloneFrom, gcTime: 0, keepOnError: true },
   );
   const title = cloneFrom ? "Duplicate system" : "New system";
 
@@ -179,7 +179,7 @@ const SystemCreateForm: React.FC<{
       }
     }
   };
-  useSaveShortcut({ onSave: () => void save() });
+  useSaveShortcut({ onSave: () => void save(), pending: createSystem.isPending });
 
   const cancel = async () => {
     if (await guard.confirmDiscard()) {

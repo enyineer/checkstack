@@ -63,6 +63,7 @@ export const SkillEditorPage: React.FC = () => {
   const skillsRead = client.listSkills.useGatedQuery(undefined, {
     enabled: skillId !== undefined,
     gcTime: 0,
+    keepOnError: true,
   });
   const skills = readyData(skillsRead)?.skills;
   // A built-in skill ships with Checkstack; there is nothing to edit.
@@ -157,7 +158,7 @@ const SkillForm: React.FC<{ skill?: AiSkill }> = ({ skill }) => {
       ]);
     }
   };
-  useSaveShortcut({ onSave: () => void save(), enabled: true });
+  useSaveShortcut({ onSave: () => void save(), pending: saving, enabled: true });
 
   const cancel = async () => {
     if (await guard.confirmDiscard()) {

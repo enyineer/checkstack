@@ -98,13 +98,13 @@ export const RoleEditorPage: React.FC = () => {
 
   // The editor seeds its draft once from this read: no stale cache entry may
   // race that seed after a save (gcTime 0).
-  const rolesRead = authClient.getRoles.useGatedQuery({}, { gcTime: 0 });
+  const rolesRead = authClient.getRoles.useGatedQuery({}, { gcTime: 0, keepOnError: true });
   const catalogRead = useCapabilityCatalog();
-  const accessRulesRead = authClient.getAccessRules.useGatedQuery({});
+  const accessRulesRead = authClient.getAccessRules.useGatedQuery({}, { keepOnError: true });
   // The admin's own roles lock editing one of them (no self-escalation).
   const usersRead = authClient.getUsers.useGatedQuery(
     {},
-    { enabled: canReadUsers.allowed && isEdit },
+    { enabled: canReadUsers.allowed && isEdit, keepOnError: true },
   );
 
   const reads: GatedRead<unknown>[] = [
@@ -332,7 +332,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
       },
     });
   };
-  useSaveShortcut({ onSave: save });
+  useSaveShortcut({ onSave: save, pending: flow.saving });
 
   const nameError = showErrors ? issues.find((issue) => issue.anchor === ROLE_NAME_FIELD_ID) : undefined;
   const availableRules = accessRulesList

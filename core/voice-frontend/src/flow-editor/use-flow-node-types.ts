@@ -22,7 +22,7 @@ export function useFlowNodeTypesRead(): {
   nodeTypes: FlowNodeTypes | undefined;
 } {
   const client = usePluginClient(VoiceApi);
-  const read = client.listFlowNodeTypes.useGatedQuery({});
+  const read = client.listFlowNodeTypes.useGatedQuery({}, { keepOnError: true });
   const extensions = useSlotExtensions(FlowNodeEditorSlot);
   const types = read.state === "ready" ? read.data.nodeTypes : undefined;
   const nodeTypes = React.useMemo(

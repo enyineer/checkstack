@@ -119,6 +119,14 @@ export function createInMemoryNavigationStore({
       remove((row) => row.userId === userId);
       preferences.delete(userId);
     },
+
+    async forgetEnvironments({ ids }) {
+      for (const stored of preferences.values()) {
+        if (stored.defaultEnvironmentId !== null && ids.includes(stored.defaultEnvironmentId)) {
+          stored.defaultEnvironmentId = null;
+        }
+      }
+    },
   };
 
   return {

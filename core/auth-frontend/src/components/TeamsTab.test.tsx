@@ -2,7 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 import { fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { createGateHarness } from "@checkstack/test-utils-frontend";
+import { createGateHarness, typeInto } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import { ConfirmProvider, getShellScrollElement, PageLayout, ToastProvider } from "@checkstack/ui";
 import { expectPresent } from "./access/test-dom";
@@ -157,7 +157,10 @@ describe("TeamsTab", () => {
     const name = screen().getByLabelText(/^Name/);
     fireEvent.change(name, { target: { value: "Payments and refunds" } });
     fireEvent.keyUp(name);
+    // An emptied description is cleared, not left as it was.
+    typeInto({ element: screen().getByLabelText(/^Description/), value: "" });
     fireEvent.click(await screen().findByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(harness.calls).toHaveLength(1));
+    expect(harness.calls[0]?.input).toMatchObject({ name: "Payments and refunds", description: null });
   });
 });

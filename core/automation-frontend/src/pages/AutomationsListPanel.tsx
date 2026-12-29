@@ -1,6 +1,7 @@
 import { GIT_MANAGED_REASON, useProvenanceLocks } from "@checkstack/gitops-frontend";
 import React from "react";
 import { AutomationsEmptyState } from "../components/AutomationsEmptyState";
+import { useAllAutomations } from "../use-all-automations";
 import { useRunNames } from "./use-run-names";
 import { RunStatusPill } from "./run-status-pill";
 import { useNavigate, useSearchParams } from "react-router";
@@ -109,22 +110,14 @@ const AutomationListContent: React.FC = () => {
       : readSystemFilterName({ searchParams, systemId: systemFilter });
   const confirm = useConfirm();
 
-  // The loader input depends on the status filter, so the cache key changes
-  // when the filter changes. Build the input once and derive the exact oRPC
-  // query key from it so the optimistic patch addresses the same cache entry.
-  // See `docs/.../frontend/optimistic-updates.md` for the query-key contract.
-  const listInput = React.useMemo(
-    () => ({
-      limit: 100,
-      offset: 0,
+  // Every page of the list: search and grouping work over all automations, so
+  // none may be missing from what was loaded.
+  const { query, cached: cachedList } = useAllAutomations({
+    filters: {
       ...(statusFilter === undefined ? {} : { status: statusFilter }),
       ...(systemFilter === undefined ? {} : { systemId: systemFilter }),
-    }),
-    [statusFilter, systemFilter],
-  );
-
-  const query = client.listAutomations.useGatedQuery(listInput);
-  const cachedList = client.listAutomations.useCachedRead(listInput);
+    },
+  });
 
   // Toggle is a cheap, low-risk per-row flip — apply the optimistic pattern so
   // the switch flips on click instead of after the round-trip:
@@ -180,7 +173,11 @@ const AutomationListContent: React.FC = () => {
   // Rows for the access check and grouping; the list itself renders inside
   // the QueryBoundary below, which handles denied / error / empty.
   const items = readyData(query)?.items;
-  const automations = React.useMemo(() => items ?? [], [items]);
+  const automations = React.useMemo(
+    // A row that moved while the pages were read comes twice.
+    () => [...new Map((items ?? []).map((item) => [item.id, item])).values()],
+    [items],
+  );
   // Nothing exists yet: a search and filters would have nothing to narrow.
   const nothingYet =
     items?.length === 0 && !filters.active && systemFilter === undefined;

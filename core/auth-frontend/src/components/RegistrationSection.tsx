@@ -19,7 +19,7 @@ export function RegistrationSection(): React.ReactElement {
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
   const settingsRead = authClient.getRegistrationSettings.useGatedQuery(
     {},
-    { gcTime: 0 },
+    { gcTime: 0, keepOnError: true },
   );
   const saveMutation = authClient.setRegistrationStatus.useMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the registration settings" },

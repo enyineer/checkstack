@@ -67,7 +67,7 @@ export const DeliveryChannelSetupPage: React.FC = () => {
   const client = usePluginClient(NotificationApi);
   // `gcTime: 0`: the page seeds its draft from this read once, so a cached
   // pre-save copy must never race that seed when the page is reopened.
-  const strategiesRead = client.getDeliveryStrategies.useGatedQuery({}, { gcTime: 0 });
+  const strategiesRead = client.getDeliveryStrategies.useGatedQuery({}, { gcTime: 0, keepOnError: true });
   const strategies = readyData(strategiesRead) as DeliveryStrategy[] | undefined;
   const strategy = strategies?.find((entry) => entry.qualifiedId === strategyId);
 

@@ -148,7 +148,8 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
       updateTeamMutation.mutate({
         id: editingTeam.id,
         name: formName,
-        description: formDescription || undefined,
+        // `null` clears it; leaving it out would keep the stored text.
+        description: formDescription.trim() || null,
       });
     } else {
       createTeamMutation.mutate({

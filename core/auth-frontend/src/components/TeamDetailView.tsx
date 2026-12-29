@@ -52,7 +52,7 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
 }) => {
   const authClient = usePluginClient(AuthApi);
 
-  const team = authClient.getTeam.useGatedQuery({ teamId });
+  const team = authClient.getTeam.useGatedQuery({ teamId }, { keepOnError: true });
   const grants = authClient.listSubjectRelations.useGatedQuery({ teamId });
   const coverage = authClient.getTeamCoverage.useGatedQuery({ teamId });
   const kinds = authClient.getResourceKinds.useGatedQuery({});

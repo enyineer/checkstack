@@ -13,7 +13,6 @@ import {
   useInfiniteQuery,
   keepPreviousData,
   type InfiniteData,
-  type QueryClient,
   useMutation,
   useQueryClient,
   type UseMutationOptions,
@@ -22,6 +21,7 @@ import {
 import { signalScopeMeta } from "@checkstack/signal-common/host";
 import { useApi } from "./api-context";
 import { backoffMs } from "./backoff";
+import { cachedReadOf } from "./cached-read";
 import {
   rpcApiRef,
   accessApiRef,
@@ -641,28 +641,6 @@ export function readQueryOptions<TInput, TOutput>({
   return { queryKey, queryFn: () => proc.call(input) };
 }
 
-/** The {@link CachedRead} of one query key. */
-function cachedReadOf<TOutput>({
-  queryClient,
-  queryKey,
-}: {
-  queryClient: QueryClient;
-  queryKey: readonly unknown[];
-}): CachedRead<TOutput> {
-  return {
-    patch: async (update) => {
-      await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData<TOutput>(queryKey);
-      if (previous === undefined) return () => {};
-      queryClient.setQueryData<TOutput>(queryKey, update(previous));
-      return () => {
-        queryClient.setQueryData<TOutput>(queryKey, previous);
-      };
-    },
-    invalidate: () => queryClient.invalidateQueries({ queryKey }),
-  };
-}
-
 /** Creates the hooks of a procedure from its operationType. */
 function createProcedureHook<TInput, TOutput>(
   proc: ProcedureUtils<ClientContext, TInput, TOutput, Error>,
@@ -821,12 +799,14 @@ function gatedReadOf<TOutput>({
   procedure,
   gate,
   callerEnabled,
+  keepOnError,
   fire,
   query,
 }: {
   procedure: ProcedureWithMeta;
   gate: ReturnType<AccessApi["useProcedureAccess"]>;
   callerEnabled: boolean | undefined;
+  keepOnError?: boolean;
   /** The query may be sent (the gate allows it and the caller enabled it). */
   fire: boolean;
   query: ReadQuerySnapshot<TOutput> & {
@@ -847,6 +827,7 @@ function gatedReadOf<TOutput>({
     allowed: gate.allowed,
     accessLoading: gate.loading,
     scope: readScopeOfProcedure({ procedure, viaGlobalRule: gate.viaGlobalRule }),
+    ...(keepOnError === undefined ? {} : { keepOnError }),
     query,
   });
   const { failure } = gate;
@@ -899,6 +880,7 @@ function useGatedRead<TOutput>({
     procedure,
     gate,
     callerEnabled: options?.enabled,
+    keepOnError: options?.keepOnError,
     fire,
     query,
   });

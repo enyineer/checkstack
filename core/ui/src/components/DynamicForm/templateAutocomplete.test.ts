@@ -4,6 +4,7 @@ import {
   detectRawTemplateContext,
   filterTemplatePropertiesByQuery,
   splitTemplateLabel,
+  templateSuggestions,
 } from "./templateAutocomplete";
 
 const PROPS: TemplateProperty[] = [
@@ -88,5 +89,15 @@ describe("detectRawTemplateContext", () => {
   it("ignores a span that spilled across a newline", () => {
     const text = "{{ x\nmore";
     expect(detectRawTemplateContext(text, text.length).isInTemplate).toBe(false);
+  });
+});
+
+describe("templateSuggestions", () => {
+  it("inserts the reference that exists at run time, found by either name", () => {
+    for (const query of [" artifact.find", "artifacts.find"]) {
+      const [first] = templateSuggestions({ properties: PROPS, query });
+      expect(first?.text).toBe("{{artifacts.find_existing.issue_search.found}}");
+      expect(first?.filterText.startsWith(`{{${query}`)).toBe(true);
+    }
   });
 });

@@ -106,8 +106,18 @@ export const HealthCheckRunsPanel: React.FC<{
   };
   const acrossChecks = configurationId === undefined;
   // The page across all checks has the environment switch; a check's own does not.
-  const { environmentId } = useGlobalScope();
+  const { environmentId, explicit } = useGlobalScope();
   const environmentFilter = acrossChecks ? environmentId : undefined;
+  // Another environment is another list: start at its first page. The default
+  // environment arrives a moment after the page, which nobody chose.
+  const chosenEnvironment = explicit.environment ? environmentFilter : undefined;
+  const lastChosenEnvironment = React.useRef(chosenEnvironment);
+  const { setPage } = pagination;
+  React.useEffect(() => {
+    if (lastChosenEnvironment.current === chosenEnvironment) return;
+    lastChosenEnvironment.current = chosenEnvironment;
+    setPage(1);
+  }, [chosenEnvironment, setPage]);
   // `readyData`: the check filter's options only (no filter for a caller who
   // cannot list checks).
   const configurations = readyData(

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   catalogDraftIssues,
   catalogDraftPayload,
+  catalogUpdatePayload,
   catalogFieldAnchors,
   customFieldReferences,
   customFieldsSummary,
@@ -122,6 +123,14 @@ describe("catalogDraftPayload", () => {
         },
       }),
     ).toEqual({ name: "Payments", metadata: { region: "eu" } });
+  });
+});
+
+describe("catalogUpdatePayload", () => {
+  test("clears an emptied description instead of leaving the stored one", () => {
+    const draft = { name: "Payments", description: "  ", fields: [] };
+    expect(catalogUpdatePayload({ draft })).toEqual({ name: "Payments", description: null, metadata: {} });
+    expect(catalogUpdatePayload({ draft: { ...draft, description: " Cards " } }).description).toBe("Cards");
   });
 });
 

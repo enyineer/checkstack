@@ -32,6 +32,13 @@ export interface StructuredFieldProps {
   /** Problems reported for the saved value (the server's zod issues). */
   issues?: readonly StructuredFieldIssue[];
   disabled?: boolean;
+  /**
+   * What is wrong with the text, or undefined once it is fine. While it is
+   * wrong the value is still the one from before, so the form must not save.
+   */
+  onProblem?: (message?: string) => void;
+  /** The problem the form already shows for this field, so it is not said twice. */
+  shownError?: string;
 }
 
 const FORMATS = [
@@ -58,6 +65,8 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
   errorId,
   issues = [],
   disabled,
+  onProblem,
+  shownError,
 }) => {
   const empty = propSchema.type === "array" ? [] : {};
   const [format, setFormat] = React.useState<StructuredFormat>("json");
@@ -117,6 +126,17 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
     onChange(parsed.value);
   };
 
+  const unsaved =
+    syntax ??
+    (problems[0] && problemLine({ problem: problems[0], propSchema, label }));
+  const reportRef = React.useRef(onProblem);
+  reportRef.current = onProblem;
+  React.useEffect(() => {
+    if (unsaved === undefined) return;
+    reportRef.current?.(unsaved);
+    return () => reportRef.current?.();
+  }, [unsaved]);
+
   const switchFormat = (next: StructuredFormat) => {
     const parsed = parseStructured({ text, format });
     if (!parsed.ok) {
@@ -134,7 +154,7 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
     ...new Set(
       [...problems, ...issues].map((problem) => problemLine({ problem, propSchema, label })),
     ),
-  ];
+  ].filter((line) => line !== shownError);
 
   return (
     <div className="space-y-2">
@@ -157,7 +177,7 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
         aria-describedby={[errorId, listed.length > 0 ? problemsId : undefined].filter(Boolean).join(" ") || undefined}
         className={cn("min-h-40 font-mono text-xs", syntax !== undefined && "border-destructive")}
       />
-      {syntax && (
+      {syntax && syntax !== shownError && (
         <p role="alert" className="text-xs font-medium text-destructive">
           {syntax}
         </p>
