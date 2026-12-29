@@ -14,8 +14,8 @@ function readStatus(state: Record<string, unknown> | null): string | null {
   return typeof status === "string" ? status : null;
 }
 
-/** Whether a status is an outage. `unknown` (nothing measured) is not. */
-function isDown(status: string): boolean {
+/** Whether a health status is an outage. `unknown` (nothing measured) is not. */
+export function isDownHealthStatus(status: string): boolean {
   return status === "degraded" || status === "unhealthy";
 }
 
@@ -54,13 +54,13 @@ export function classifyHealthChange(changed: {
   const previousStatus = readStatus(changed.prev);
   const newStatus = readStatus(changed.next);
   const bothPresent = previousStatus !== null && newStatus !== null;
-  const degraded = bothPresent && !isDown(previousStatus) && isDown(newStatus);
+  const degraded = bothPresent && !isDownHealthStatus(previousStatus) && isDownHealthStatus(newStatus);
   const recovered =
     bothPresent &&
-    !isDown(newStatus) &&
+    !isDownHealthStatus(newStatus) &&
     // The first healthy result of an unmeasured system counts too: it ends
     // whatever was opened while its health was not known.
-    (isDown(previousStatus) ||
+    (isDownHealthStatus(previousStatus) ||
       (previousStatus !== "healthy" && newStatus === "healthy"));
   return {
     systemId,
