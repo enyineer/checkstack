@@ -805,6 +805,7 @@ describe("notification router · notifyFollowers (audience sink retry)", () => {
   const notify = (
     router: ReturnType<typeof createNotificationRouter>,
     idempotencyKey: string | undefined,
+    externalBody?: string | null,
   ) =>
     call(
       router.notifyFollowers,
@@ -813,6 +814,7 @@ describe("notification router · notifyFollowers (audience sink retry)", () => {
         about: ABOUT_SYSTEM_1,
         title: "Heads up",
         body: "Something happened",
+        externalBody,
         subjects: SUBJECTS_FIXTURE,
         idempotencyKey,
       },
@@ -863,6 +865,31 @@ describe("notification router · notifyFollowers (audience sink retry)", () => {
     expect(scenario.flakyEvents).toHaveLength(1);
     // Still exactly one user row across both attempts.
     expect(notificationRows(capture).map((r) => r.userId)).toEqual(["user-1"]);
+  });
+
+  it("sends readers without an account the external body, or nothing when it is null", async () => {
+    const bodiesFor = async (externalBody: string | null | undefined) => {
+      const scenario = buildSinkScenario();
+      scenario.setFlakyDown(false);
+      const { db, capture } = createDispatchDb({
+        follows: [followRow({ userId: "user-1" })],
+      });
+      const router = buildRouterForDispatch({
+        db,
+        signalService: makeSignalService(),
+        getAudienceSinks: () => scenario.sinks,
+        audienceClaims: sharedAudienceClaims(),
+      });
+      await notify(router, "evt-1", externalBody);
+      // A follower with an account always gets the real body.
+      expect(notificationRows(capture).map((r) => r.body)).toEqual([
+        "Something happened",
+      ]);
+      return scenario.deliveredEvents.map((event) => event.body);
+    };
+    expect(await bodiesFor(undefined)).toEqual(["Something happened"]);
+    expect(await bodiesFor("Public part")).toEqual(["Public part"]);
+    expect(await bodiesFor(null)).toEqual([]);
   });
 
   it("does not throw for a key-less dispatch (a retry could not dedupe)", async () => {

@@ -235,6 +235,7 @@ function build({ world }: { world: World }) {
       },
     ),
     getMaintenance: mock(async (id: string) => rows.get(id)),
+    getManyEntityStates: async () => ({}),
     updateMaintenance: mock(async (input: { id: string }) => rows.get(input.id)),
     closeMaintenance: mock(async (id: string) => {
       const found = rows.get(id);
@@ -280,7 +281,7 @@ function build({ world }: { world: World }) {
     signalService: { broadcast: mock(async () => {}) } as never,
     catalogClient: { getSystem: mock(async () => undefined) } as never,
     notificationClient: { notifyFollowers: mock(async () => {}) } as never,
-    authClient: { getUserById: async () => undefined } as never,
+    authClient: { getUserById: async () => undefined, listPrivateObjectIds: async () => [] } as never,
     logger: createMockRpcContext().logger,
     cache: {
       invalidateForMutation: async () => {

@@ -44,6 +44,10 @@ export const maintenances = pgTable("maintenances", {
   status: maintenanceStatusEnum("status").notNull().default("scheduled"),
   startAt: timestamp("start_at").notNull(),
   endAt: timestamp("end_at").notNull(),
+  // When new times last put the window back to `scheduled` (null = never).
+  // Timeline entries from before it belong to an earlier schedule and say
+  // nothing about the current status.
+  rescheduledAt: timestamp("rescheduled_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

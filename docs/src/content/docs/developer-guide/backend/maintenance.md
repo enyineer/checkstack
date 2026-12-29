@@ -12,7 +12,7 @@ Every write path announces `core.resource.created|updated|deleted` for `maintena
 | Write | Event | `changedFields` |
 | --- | --- | --- |
 | create | `created` | none |
-| edit title, description, schedule, systems, suppression | `updated` | the fields sent |
+| edit title, description, schedule, systems, suppression | `updated` | the fields sent (plus `updates` and `status` when the new times put the window back to `scheduled`) |
 | add, edit or delete a timeline update | `updated` | `updates` (plus `status` when the header status changed) |
 | add, edit or remove a link | `updated` | `links` |
 | close (single or bulk) | `updated` | `updates` (plus `status` when it changed) |
@@ -42,13 +42,17 @@ const payload = {
 | Hook | Fires when |
 | --- | --- |
 | `maintenance.window.started` | the window goes `in_progress` from any other status: its scheduled start (the per-minute status-transition job), or a person starting it |
-| `maintenance.window.ended` | a scheduled or running window becomes `completed` (its scheduled end, a manual or bulk close, or a status update), or a running window is `cancelled`. `endedEarly` is true when this happens before `endAt` |
+| `maintenance.window.ended` | a scheduled or running window becomes `completed` (its scheduled end, a manual or bulk close, or a status update), or a running window is `cancelled` or moved to a later start (`status` is then `scheduled`, `startAt` and `endAt` are the times it ran under). `endedEarly` is true when this happens before `endAt` |
 
 Canceling a window that never started, and any change that leaves the status where it was, announces nothing.
 
 ### Once per cluster
 
 The emitter is the code that flips the stored status. It locks the window row (`SELECT ... FOR UPDATE`), reads the previous status, writes the new one and announces only if the status really changed. A retried job run, a second pod or a repeated manual action reads the already flipped status and emits nothing, so each transition fires exactly once however many pods run the job.
+
+### Rescheduled windows
+
+When new times put a window back to `scheduled`, `maintenances.rescheduled_at` records the moment. Editing or deleting a timeline entry re-derives the stored status from the latest status entry since then, and from `scheduled` when there is none. The status-transition job dates its entry and the hook's `occurredAt` at the planned time, but never before the reschedule or the latest status entry, so the timeline of a running window always ends with its start.
 
 ## Automation triggers
 

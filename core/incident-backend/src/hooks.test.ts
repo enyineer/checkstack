@@ -4,6 +4,7 @@ import type { Hook } from "@checkstack/common";
 import {
   incidentHooks,
   incidentResourceTypes,
+  systemIdsOfIncidentEvent,
 } from "@checkstack/incident-common";
 import {
   emitIncidentLifecycle,
@@ -204,6 +205,27 @@ describe("announceInTransaction", () => {
       "updates",
     ]);
     expect(emitted.every((event) => event.tx === TX)).toBe(true);
+  });
+
+  it("updated names the systems the change took off the incident", async () => {
+    const { emitted, emitHook } = recorder();
+    const announce = announceInTransaction({
+      emitHook,
+      event: "updated",
+      before: incident,
+    });
+    await announce({ tx: TX, incident: { ...incident, systemIds: ["sys-2", "sys-3"] } });
+    const payload = incidentHooks.updated.payload.parse(emitted[1]!.payload);
+    expect(payload.systemIds).toEqual(["sys-2", "sys-3"]);
+    expect(payload.removedSystemIds).toEqual(["sys-1"]);
+    expect(systemIdsOfIncidentEvent(payload)).toEqual(["sys-2", "sys-3", "sys-1"]);
+
+    const grown = recorder();
+    await announceInTransaction({ emitHook: grown.emitHook, event: "updated", before: incident })({
+      tx: TX,
+      incident: { ...incident, systemIds: ["sys-1", "sys-2", "sys-3"] },
+    });
+    expect(grown.emitted[1]!.payload).not.toHaveProperty("removedSystemIds");
   });
 
   it("updated without a `before` announces just `extra`; no change announces nothing", async () => {

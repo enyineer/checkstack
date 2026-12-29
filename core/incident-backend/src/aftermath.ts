@@ -1,15 +1,18 @@
 import type { SignalService } from "@checkstack/signal-common";
 import type { CatalogApi } from "@checkstack/catalog-common";
+import type { AuthApi } from "@checkstack/auth-common";
 import type { InferClient, Logger } from "@checkstack/common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import {
   INCIDENT_UPDATED,
+  systemIdsOfIncidentEvent,
   type IncidentStatus,
   type IncidentWithSystems,
 } from "@checkstack/incident-common";
 import type { IncidentCache } from "./cache";
 import {
   incidentChangedFields,
+  removedSystemIdsOf,
   type ComparableIncident,
   type IncidentChange,
 } from "./hooks";
@@ -58,6 +61,8 @@ export interface IncidentAftermath {
     extra?: readonly string[];
     verb?: Exclude<IncidentVerb, "created">;
     message?: string;
+    /** Who may read `message`; defaults to everyone. */
+    visibility?: "public" | "logged_in";
   }): Promise<void>;
 }
 
@@ -65,12 +70,14 @@ export function createIncidentAftermath({
   signalService,
   catalogClient,
   notificationClient,
+  authClient,
   logger,
   cache,
 }: {
   signalService: SignalService;
   catalogClient: InferClient<typeof CatalogApi>;
   notificationClient: InferClient<typeof NotificationApi>;
+  authClient: Pick<InferClient<typeof AuthApi>, "listPrivateObjectIds">;
   logger: Logger;
   cache: Pick<IncidentCache, "invalidateForMutation">;
 }): IncidentAftermath {
@@ -95,14 +102,17 @@ export function createIncidentAftermath({
     incident,
     verb,
     message,
+    visibility,
   }: {
     incident: IncidentWithSystems;
     verb: IncidentVerb;
     message: string | undefined;
+    visibility?: "public" | "logged_in";
   }) =>
     notifyAffectedSystems({
       catalogClient,
       notificationClient,
+      authClient,
       logger,
       incidentId: incident.id,
       incidentTitle: incident.title,
@@ -111,13 +121,20 @@ export function createIncidentAftermath({
       action: verb,
       severity: incident.severity,
       updateMessage: message,
+      updateVisibility: visibility,
     });
 
   const refresh: IncidentAftermath["refresh"] = async ({ change }) => {
     const { incident } = change;
+    // A system the incident no longer affects reads differently too.
+    const systemIds = systemIdsOfIncidentEvent({
+      systemIds: incident.systemIds,
+      removedSystemIds:
+        change.event === "updated" ? change.removedSystemIds : [],
+    });
     await cache.invalidateForMutation({
       incidentId: incident.id,
-      systemIds: incident.systemIds,
+      systemIds,
     });
     const action =
       change.event === "updated"
@@ -130,7 +147,7 @@ export function createIncidentAftermath({
       signal: INCIDENT_UPDATED,
       payload: {
         incidentId: incident.id,
-        systemIds: incident.systemIds,
+        systemIds,
         action,
       },
     });
@@ -152,7 +169,7 @@ export function createIncidentAftermath({
       await updateFollowLabel(incident);
       await notify({ incident, verb: "created", message });
     },
-    async changed({ before, incident, extra = [], verb, message }) {
+    async changed({ before, incident, extra = [], verb, message, visibility }) {
       await refresh({
         change: {
           event: "updated",
@@ -160,12 +177,13 @@ export function createIncidentAftermath({
           changedFields: before
             ? incidentChangedFields({ before, after: incident, extra })
             : extra,
+          removedSystemIds: removedSystemIdsOf({ before, after: incident }),
         },
       });
       if (before?.title !== undefined && before.title !== incident.title) {
         await updateFollowLabel(incident);
       }
-      if (verb) await notify({ incident, verb, message });
+      if (verb) await notify({ incident, verb, message, visibility });
     },
   };
 }

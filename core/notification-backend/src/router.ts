@@ -503,6 +503,8 @@ export const createNotificationRouter = ({
     input: {
       title: string;
       body: string;
+      /** What these readers get instead of `body`; null = they are not told. */
+      externalBody?: string | null;
       details?: NotificationDetails;
       importance?: "info" | "warning" | "critical";
       about: Array<{ targetTypeId: string; resourceKey: string; parents?: Array<{ targetTypeId: string; resourceKey: string }> }>;
@@ -513,6 +515,9 @@ export const createNotificationRouter = ({
       idempotencyKey?: string;
     };
   }): Promise<string[]> => {
+    const body =
+      input.externalBody === undefined ? input.body : input.externalBody;
+    if (body === null) return [];
     const sinks = getAudienceSinks();
     if (sinks.length === 0) return [];
     // Each sink is scoped by its own resource type; the dispatcher narrows the
@@ -521,7 +526,7 @@ export const createNotificationRouter = ({
       title: input.title,
       // Readers outside the app have no saved time zone.
       body: bodyWithTimes({
-        body: input.body,
+        body,
         details: input.details,
         timeZone: "UTC",
         now: new Date(),

@@ -119,7 +119,7 @@ function buildRouter({ readable }: { readable: string[] }) {
       upsertNotificationResource: async () => ({ success: true }),
       removeNotificationResource: async () => ({ removedFollows: 0 }),
     } as unknown as Parameters<typeof createRouter>[0]["notificationClient"],
-    authClient: { getUserById: async () => undefined } as unknown as Parameters<
+    authClient: { getUserById: async () => undefined, listPrivateObjectIds: async () => [] } as unknown as Parameters<
       typeof createRouter
     >[0]["authClient"],
     logger: createMockRpcContext().logger,

@@ -43,6 +43,8 @@ import {
   maintenanceHooks,
   maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
+import { actualEndOf } from "./actual-end";
+import { automaticTransitionTime, isPutBackToScheduled } from "./reschedule";
 import { classifyWindowTransition } from "./window-transition";
 import type {
   MaintenanceWithSystems,
@@ -102,8 +104,15 @@ interface StatusFlip {
  * Derive a maintenance's header status from its timeline: the `statusChange` of
  * the MOST RECENT status-bearing update (message-only updates are ignored), so
  * the header always follows the newest update that actually declared a status.
- * Returns undefined when no update carries a status. Runs on the passed `tx` so
- * an edit/delete re-derivation is atomic with the write that triggered it.
+ * Returns undefined when no update carries a status.
+ *
+ * Entries from before the window was put back to `scheduled` by new times belong
+ * to the earlier schedule and are ignored; without a later one the window is
+ * `scheduled`. So removing the entry that records the new schedule does not
+ * bring back the old start or end.
+ *
+ * Locks the window row, so the job cannot flip the status between this read and
+ * the write that follows from it. Runs on the passed `tx` so an edit/delete re-derivation is atomic with the write that triggered it.
  * Centralized so `editUpdate` and `deleteUpdate` can never diverge on how
  * "current status" is resolved.
  */
@@ -111,6 +120,12 @@ async function deriveStatusFromTimeline(
   tx: MaintenanceTx,
   maintenanceId: string,
 ): Promise<MaintenanceStatus | undefined> {
+  const [window] = await tx
+    .select({ rescheduledAt: maintenances.rescheduledAt })
+    .from(maintenances)
+    .where(eq(maintenances.id, maintenanceId))
+    .for("update");
+  const rescheduledAt = window?.rescheduledAt ?? undefined;
   const [latest] = await tx
     .select({ statusChange: maintenanceUpdates.statusChange })
     .from(maintenanceUpdates)
@@ -118,12 +133,21 @@ async function deriveStatusFromTimeline(
       and(
         eq(maintenanceUpdates.maintenanceId, maintenanceId),
         isNotNull(maintenanceUpdates.statusChange),
+        rescheduledAt
+          ? gte(maintenanceUpdates.createdAt, rescheduledAt)
+          : undefined,
       ),
     )
     .orderBy(desc(maintenanceUpdates.createdAt), desc(maintenanceUpdates.id))
     .limit(1);
-  return latest?.statusChange ?? undefined;
+  return latest?.statusChange ?? (rescheduledAt ? "scheduled" : undefined);
 }
+
+/** A window the status-transition job has to start or complete. */
+export type DueMaintenance = MaintenanceWithSystems & {
+  /** When the transition counts as having happened. */
+  transitionAt: Date;
+};
 
 /** Filters shared by the maintenance list and its id-only twin. */
 export interface MaintenanceListFilters {
@@ -894,10 +918,16 @@ export class MaintenanceService {
   }
 
   /**
-   * Update an existing maintenance
+   * Update an existing maintenance.
+   *
+   * New times can put a running or completed window back to `scheduled` (see
+   * {@link isPutBackToScheduled}). That is recorded on the timeline, like every
+   * other status change, and the status-transition job starts the window again
+   * at its new start.
    */
   async updateMaintenance(
     input: UpdateMaintenanceInput,
+    userId?: string,
   ): Promise<MaintenanceWithSystems | undefined> {
     const [existing] = await this.db
       .select()
@@ -936,6 +966,10 @@ export class MaintenanceService {
     // the maintenance with ALL system associations wiped. The lifecycle event
     // is recorded in the same transaction.
     await this.db.transaction(async (tx) => {
+      // Before the new times and systems are written: the window that stops
+      // here is the one that was running.
+      const flip = await this.putBackToScheduled({ tx, input, userId });
+
       await tx
         .update(maintenances)
         .set(updateData)
@@ -960,12 +994,75 @@ export class MaintenanceService {
           tx,
           event: "updated",
           ids: [input.id],
-          changedFields,
+          changedFields: statusFlipFields({
+            flip,
+            base: flip ? [...changedFields, "updates"] : changedFields,
+          }),
         });
       }
+      await this.announceWindowFlip({ tx, flip });
     });
 
     return (await this.getMaintenance(input.id))!;
+  }
+
+  /**
+   * Put a window back to `scheduled` when the times in `input` ask for it, with
+   * the timeline entry that says so. The row is locked first, so the job that
+   * starts and completes windows cannot change the status in between.
+   */
+  private async putBackToScheduled({
+    tx,
+    input,
+    userId,
+  }: {
+    tx: MaintenanceTx;
+    input: UpdateMaintenanceInput;
+    userId: string | undefined;
+  }): Promise<StatusFlip | undefined> {
+    if (input.startAt === undefined && input.endAt === undefined) return;
+    const [locked] = await tx
+      .select({
+        status: maintenances.status,
+        startAt: maintenances.startAt,
+        endAt: maintenances.endAt,
+      })
+      .from(maintenances)
+      .where(eq(maintenances.id, input.id))
+      .for("update");
+    if (
+      !locked ||
+      !isPutBackToScheduled({
+        status: locked.status,
+        previous: locked,
+        next: {
+          startAt: input.startAt ?? locked.startAt,
+          endAt: input.endAt ?? locked.endAt,
+        },
+        now: new Date(),
+      })
+    ) {
+      return;
+    }
+    const flip = await this.flipStatus({
+      tx,
+      maintenanceId: input.id,
+      to: "scheduled",
+    });
+    const rescheduledAt = new Date();
+    await tx
+      .update(maintenances)
+      .set({ rescheduledAt })
+      .where(eq(maintenances.id, input.id));
+    await tx.insert(maintenanceUpdates).values({
+      id: generateId(),
+      maintenanceId: input.id,
+      createdAt: rescheduledAt,
+      message: "Maintenance rescheduled",
+      statusChange: "scheduled",
+      createdBy: userId,
+    });
+    return flip;
   }
 
   /**
@@ -1552,8 +1649,12 @@ export class MaintenanceService {
    * filter used by {@link getMaintenancesForSystem} is wrong here. Because
    * every non-cancelled status is returned by pure time overlap, the subtracted
    * amount is stable (monotonic) as a window moves `scheduled -> in_progress ->
-   * completed`. Overlap test: `startAt <= to AND endAt >= from`. Reads the
-   * shared, durable tables so the answer is identical on every pod. Returns one
+   * completed`. Overlap test: `startAt <= to AND endAt >= from`.
+   *
+   * `endAt` of a window that was closed early is the moment it was closed (see
+   * {@link actualEndOf}), not the planned end: what happens after the work is
+   * done is not maintenance. A window closed before it started covers nothing
+   * and is left out. Reads the shared, durable tables so the answer is identical on every pod. Returns one
    * entry per requested system that has at least one overlapping window.
    */
   async getMaintenanceWindowsForRange({
@@ -1603,12 +1704,49 @@ export class MaintenanceService {
           rows.map((m) => m.id),
         );
 
+        const completedIds = rows
+          .filter((m) => m.status === "completed")
+          .map((m) => m.id);
+        const statusEntries = new Map<
+          string,
+          { statusChange: MaintenanceStatus; createdAt: Date }[]
+        >();
+        if (completedIds.length > 0) {
+          const entries = await tx
+            .select({
+              maintenanceId: maintenanceUpdates.maintenanceId,
+              statusChange: maintenanceUpdates.statusChange,
+              createdAt: maintenanceUpdates.createdAt,
+            })
+            .from(maintenanceUpdates)
+            .where(
+              and(
+                inArray(maintenanceUpdates.maintenanceId, completedIds),
+                isNotNull(maintenanceUpdates.statusChange),
+              ),
+            )
+            .orderBy(asc(maintenanceUpdates.createdAt), asc(maintenanceUpdates.id));
+          for (const { maintenanceId, statusChange, createdAt } of entries) {
+            if (!statusChange) continue;
+            const list = statusEntries.get(maintenanceId) ?? [];
+            list.push({ statusChange, createdAt });
+            statusEntries.set(maintenanceId, list);
+          }
+        }
+
         const requested = new Set(systemIds);
         const result: Record<string, MaintenanceWithSystems[]> = {};
         for (const m of rows) {
+          const endAt = actualEndOf({
+            endAt: m.endAt,
+            statusEntries: statusEntries.get(m.id) ?? [],
+          });
+          const closedEarly = endAt < m.endAt;
+          if (closedEarly && (endAt <= m.startAt || endAt < from)) continue;
           const affectedSystems = systemsByMaintenance.get(m.id) ?? [];
           const withSystems: MaintenanceWithSystems = {
             ...withEffectiveStatus({ row: m, now: new Date() }),
+            endAt,
             description: m.description ?? undefined,
             systemIds: affectedSystems,
           };
@@ -1625,10 +1763,57 @@ export class MaintenanceService {
   }
 
   /**
+   * Windows a job run is about to move on, each with its systems and the time
+   * the transition is recorded with (see {@link automaticTransitionTime}).
+   */
+  private async toDueMaintenances({
+    tx,
+    rows,
+    plannedAt,
+  }: {
+    tx: ScopedQueryRunner<typeof schema>;
+    rows: (typeof maintenances.$inferSelect)[];
+    plannedAt: "startAt" | "endAt";
+  }): Promise<DueMaintenance[]> {
+    if (rows.length === 0) return [];
+    const ids = rows.map((m) => m.id);
+    const systemsByMaintenance = await this.getSystemsByMaintenance(tx, ids);
+    const latestEntries = await tx
+      .selectDistinctOn([maintenanceUpdates.maintenanceId], {
+        maintenanceId: maintenanceUpdates.maintenanceId,
+        createdAt: maintenanceUpdates.createdAt,
+      })
+      .from(maintenanceUpdates)
+      .where(
+        and(
+          inArray(maintenanceUpdates.maintenanceId, ids),
+          isNotNull(maintenanceUpdates.statusChange),
+        ),
+      )
+      .orderBy(
+        asc(maintenanceUpdates.maintenanceId),
+        desc(maintenanceUpdates.createdAt),
+      );
+    const latestAt = new Map(
+      latestEntries.map((entry) => [entry.maintenanceId, entry.createdAt]),
+    );
+    return rows.map((m) => ({
+      ...m,
+      description: m.description ?? undefined,
+      systemIds: systemsByMaintenance.get(m.id) ?? [],
+      transitionAt: automaticTransitionTime({
+        plannedAt: m[plannedAt],
+        rescheduledAt: m.rescheduledAt,
+        latestStatusEntryAt: latestAt.get(m.id),
+      }),
+    }));
+  }
+
+  /**
    * Get maintenances that should transition from 'scheduled' to 'in_progress'.
    * These are maintenances where status = 'scheduled' AND startAt <= now.
    */
-  async getMaintenancesToStart(): Promise<MaintenanceWithSystems[]> {
+  async getMaintenancesToStart(): Promise<DueMaintenance[]> {
     const now = new Date();
 
     // One SET LOCAL for the read fan-out. System associations are fetched in a
@@ -1644,18 +1829,7 @@ export class MaintenanceService {
 
         // Filter in JS since Drizzle SQL comparison can be tricky with dates
         const startable = rows.filter((m) => m.startAt <= now);
-        if (startable.length === 0) return [];
-
-        const systemsByMaintenance = await this.getSystemsByMaintenance(
-          tx,
-          startable.map((m) => m.id),
-        );
-
-        return startable.map((m) => ({
-          ...m,
-          description: m.description ?? undefined,
-          systemIds: systemsByMaintenance.get(m.id) ?? [],
-        }));
+        return this.toDueMaintenances({ tx, rows: startable, plannedAt: "startAt" });
       },
     });
   }
@@ -1664,7 +1838,7 @@ export class MaintenanceService {
    * Get maintenances that should transition from 'in_progress' to 'completed'.
    * These are maintenances where status = 'in_progress' AND endAt <= now.
    */
-  async getMaintenancesToComplete(): Promise<MaintenanceWithSystems[]> {
+  async getMaintenancesToComplete(): Promise<DueMaintenance[]> {
     const now = new Date();
 
     // One SET LOCAL for the read fan-out. System associations are fetched in a
@@ -1680,18 +1854,7 @@ export class MaintenanceService {
 
         // Filter in JS for those that have ended
         const completable = rows.filter((m) => m.endAt <= now);
-        if (completable.length === 0) return [];
-
-        const systemsByMaintenance = await this.getSystemsByMaintenance(
-          tx,
-          completable.map((m) => m.id),
-        );
-
-        return completable.map((m) => ({
-          ...m,
-          description: m.description ?? undefined,
-          systemIds: systemsByMaintenance.get(m.id) ?? [],
-        }));
+        return this.toDueMaintenances({ tx, rows: completable, plannedAt: "endAt" });
       },
     });
   }

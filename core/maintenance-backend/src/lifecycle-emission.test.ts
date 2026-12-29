@@ -568,6 +568,66 @@ describe("maintenance.window.started and ended", () => {
   });
 });
 
+describe("new times that put a window back to scheduled", () => {
+  const later = () => ({
+    startAt: new Date(Date.now() + 86_400_000),
+    endAt: new Date(Date.now() + 90_000_000),
+  });
+
+  it("a running window ends, is recorded on the timeline, and is atomic with the edit", async () => {
+    const h = harness({ maintenance: windowRow({ status: "in_progress" }) });
+    const before = { ...h.state.maintenance };
+    await h.service.updateMaintenance({ id: "m1", ...later() }, "user-1");
+
+    expect(h.state.maintenance?.status).toBe("scheduled");
+    expect(h.state.updates).toEqual([
+      expect.objectContaining({
+        message: "Maintenance rescheduled",
+        statusChange: "scheduled",
+        createdBy: "user-1",
+      }),
+    ]);
+    expect(h.ids()).toEqual([
+      coreHooks.resourceUpdated.id,
+      maintenanceHooks.windowEnded.id,
+    ]);
+    expect(h.emitted[0].payload.changedFields).toEqual([
+      "startAt",
+      "endAt",
+      "updates",
+      "status",
+    ]);
+    // The window that ended is the one that was running, not the new one.
+    expect(maintenanceHooks.windowEnded.payload.parse(h.emitted[1].payload)).toMatchObject({
+      startAt: (before.startAt as Date).toISOString(),
+      status: "scheduled",
+      endedEarly: true,
+    });
+    expectAtomic(h);
+  });
+
+  it("a completed window reopens without a window moment: the job starts it", async () => {
+    const h = harness({ maintenance: windowRow({ status: "completed" }) });
+    await h.service.updateMaintenance({ id: "m1", ...later() });
+    expect(h.state.maintenance?.status).toBe("scheduled");
+    expect(h.ids()).toEqual([coreHooks.resourceUpdated.id]);
+  });
+
+  it("saving a running window with the times it has changes no status", async () => {
+    const running = windowRow({ status: "in_progress" });
+    const h = harness({ maintenance: running });
+    await h.service.updateMaintenance({
+      id: "m1",
+      title: "New",
+      startAt: running.startAt,
+      endAt: running.endAt,
+    });
+    expect(h.state.maintenance?.status).toBe("in_progress");
+    expect(h.state.updates).toEqual([]);
+    expect(h.ids()).toEqual([coreHooks.resourceUpdated.id]);
+  });
+});
+
 describe("classifyWindowTransition", () => {
   const cases: [MaintenanceStatus, MaintenanceStatus, "started" | "ended" | undefined][] = [
     ["scheduled", "in_progress", "started"],
@@ -576,6 +636,7 @@ describe("classifyWindowTransition", () => {
     ["in_progress", "completed", "ended"],
     ["scheduled", "completed", "ended"],
     ["in_progress", "cancelled", "ended"],
+    ["in_progress", "scheduled", "ended"],
     ["scheduled", "cancelled", undefined],
     ["completed", "completed", undefined],
     ["cancelled", "completed", undefined],

@@ -320,7 +320,7 @@ function build({ world }: { world: World }) {
     eventBus: { emit: mock(async () => {}) } as never,
     catalogClient: { getSystem: mock(async () => undefined) } as never,
     notificationClient: { notifyFollowers: mock(async () => {}) } as never,
-    authClient: { getUserById: async () => undefined } as never,
+    authClient: { getUserById: async () => undefined, listPrivateObjectIds: async () => [] } as never,
     logger: createMockRpcContext().logger,
     cache: {
       invalidateForMutation: async () => {

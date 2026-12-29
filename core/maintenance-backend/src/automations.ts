@@ -60,7 +60,7 @@ import type { MaintenanceService } from "./service";
 import {
   maintenanceChangeToPayload,
   maintenanceEntity,
-  toMaintenanceEntityState,
+  readMaintenanceEntityState,
   writeMaintenanceEntity,
   type MaintenanceEntityState,
 } from "./entity";
@@ -164,7 +164,7 @@ export const maintenanceWindowEndedTrigger = defineTrigger({
   id: "window_ended",
   label: "Maintenance window ended",
   description:
-    "Fires once when a maintenance window ends: its scheduled end, or it was closed or canceled while running. `endedEarly` tells the two apart",
+    "Fires once when a maintenance window ends: its scheduled end, or it was closed, canceled or moved to a later start while running. `endedEarly` tells whether it ended before its scheduled end",
   category: "Maintenance",
   icon: "CalendarCheck",
   payloadSchema: windowEndedPayloadSchema,
@@ -725,7 +725,10 @@ export function createMaintenanceActions(
             planMaintenanceCreate({ config }),
             maintenanceId,
           );
-          return toMaintenanceEntityState(created);
+          return readMaintenanceEntityState({
+            service: deps.service,
+            written: created,
+          });
         },
       });
       await follow({
@@ -838,7 +841,10 @@ export function createMaintenanceActions(
             throw new Error(`Maintenance not found: ${config.maintenanceId}`);
           }
           updated = result;
-          return toMaintenanceEntityState(updated);
+          return readMaintenanceEntityState({
+            service: deps.service,
+            written: updated,
+          });
         },
       });
       await follow({
@@ -894,7 +900,10 @@ export function createMaintenanceActions(
         }),
       });
       if (refused) return refused;
-      const before = await deps.service.getMaintenance(config.maintenanceId);
+      // The STORED status: the status a window reads as follows the clock.
+      const before = await deps.service.getManyEntityStates([
+        config.maintenanceId,
+      ]);
       // Drive the update through the reactive `maintenance` entity (§10.2):
       // `apply` posts the update row + (optionally) flips status, then
       // re-reads the post-write state. The deriver fires `maintenance.updated`
@@ -920,7 +929,10 @@ export function createMaintenanceActions(
               `Maintenance ${config.maintenanceId} not found after update`,
             );
           }
-          return toMaintenanceEntityState(refreshed);
+          return readMaintenanceEntityState({
+            service: deps.service,
+            written: refreshed,
+          });
         },
       }).catch((error) => {
         // The "vanished mid-write" case is a soft failure for the action, not
@@ -942,7 +954,7 @@ export function createMaintenanceActions(
             maintenance: saved,
             action: config.statusChange === "completed" ? "closed" : "updated",
             verb: timelineVerb({
-              previousStatus: before?.status,
+              previousStatus: before[config.maintenanceId]?.status,
               statusChange: config.statusChange,
             }),
             message: config.message,
@@ -1004,7 +1016,10 @@ export function createMaintenanceActions(
             planSetSystem({ config, startAt }),
             maintenanceId,
           );
-          return toMaintenanceEntityState(created);
+          return readMaintenanceEntityState({
+            service: deps.service,
+            written: created,
+          });
         },
       });
       await follow({
@@ -1081,7 +1096,10 @@ export function createMaintenanceActions(
             closed = await deps.service.closeMaintenance(window.id, message);
             // Fall back to the pre-close window so the diff is a no-op when the
             // row vanished mid-write (the loop just skips it below).
-            return toMaintenanceEntityState(closed ?? window);
+            return readMaintenanceEntityState({
+              service: deps.service,
+              written: closed ?? window,
+            });
           },
         });
         if (!closed) continue;

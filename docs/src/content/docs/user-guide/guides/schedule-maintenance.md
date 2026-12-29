@@ -84,7 +84,8 @@ If plans change:
 
 - **Cancel** - delete the maintenance from the list. It moves to the trash and no longer silences anything.
 - **Extend** - edit the maintenance, push out the end time, save. If the window is already `in_progress`, extending keeps suppression active until the new end time.
-- **Reschedule** - edit start and end while still `scheduled`. Once a window has started, you cannot move the start time backward.
+- **Reschedule** - edit start and end. If the window is already running, moving its start to later puts it back to `scheduled`: suppression lifts at once and comes back at the new start.
+- **Reopen** - edit a completed window so that it ends in the future. It runs again.
 
 ## 8. Resolve the window
 

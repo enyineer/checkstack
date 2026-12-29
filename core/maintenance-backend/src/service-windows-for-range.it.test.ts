@@ -161,6 +161,35 @@ describe.skipIf(!isIntegrationEnabled())(
       ]);
     });
 
+    // ── Early close ─────────────────────────────────────────────────────────
+    it("ends a window that was closed early when it was closed, and drops one closed before it started", async () => {
+      const window = { status: "completed", startAt: at("2026-06-10T10:00:00Z"), endAt: at("2026-06-10T14:00:00Z"), systemIds: ["sys-a"] };
+      const close = (id: string, createdAt: string) =>
+        pool.query(
+          `INSERT INTO maintenance_updates (id, maintenance_id, message, status_change, created_at)
+           VALUES ($1, $2, 'done', 'completed', $3)`,
+          [`u-${id}`, id, createdAt],
+        );
+      await insertMaintenance({ id: "early", ...window });
+      await close("early", "2026-06-10T10:20:00Z");
+      await insertMaintenance({ id: "on-time", ...window });
+      await close("on-time", "2026-06-10T14:00:30Z");
+      await insertMaintenance({ id: "never-started", ...window });
+      await close("never-started", "2026-06-09T08:00:00Z");
+
+      const read = (from: Date) =>
+        service.getMaintenanceWindowsForRange({ systemIds: ["sys-a"], from, to: TO });
+      const ends = Object.fromEntries(
+        ((await read(FROM))["sys-a"] ?? []).map((m) => [m.id, m.endAt.toISOString()]),
+      );
+      expect(ends).toEqual({
+        early: "2026-06-10T10:20:00.000Z",
+        "on-time": "2026-06-10T14:00:00.000Z",
+      });
+      // Closed before the range begins: it does not reach into it any more.
+      expect(idsFor(await read(at("2026-06-10T11:00:00Z")), "sys-a")).toEqual(["on-time"]);
+    });
+
     // ── Grouping ────────────────────────────────────────────────────────────
     it("groups windows per requested system, keeps full membership, and omits unrequested/empty systems", async () => {
       const win = { startAt: at("2026-06-10T00:00:00Z"), endAt: at("2026-06-12T00:00:00Z"), status: "completed" };

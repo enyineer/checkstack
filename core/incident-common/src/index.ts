@@ -67,6 +67,7 @@ export {
   type IncidentUpdatedPayload,
   type IncidentResolvedPayload,
   type IncidentDeletedPayload,
+  systemIdsOfIncidentEvent,
 } from "./hooks";
 export { IncidentActionsSlot, IncidentDetailsSlot } from "./slots";
 export {

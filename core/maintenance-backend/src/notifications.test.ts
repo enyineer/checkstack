@@ -56,6 +56,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "DB Upgrade",
@@ -79,6 +80,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "Test",
@@ -99,6 +101,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "Test",
@@ -121,6 +124,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "Test",
@@ -143,6 +147,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "Test",
@@ -173,6 +178,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-42",
         maintenanceTitle: "Test",
@@ -198,6 +204,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "Test",
@@ -232,6 +239,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "DB Upgrade",
@@ -247,6 +255,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "DB Upgrade",
@@ -264,6 +273,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "DB Upgrade",
@@ -281,6 +291,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "DB Upgrade",
@@ -301,6 +312,7 @@ describe("notifyAffectedSystems (maintenance)", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         maintenanceId: "maint-1",
         maintenanceTitle: "Test",
@@ -327,6 +339,7 @@ describe("notifyAffectedSystems does not leak the mention scheme", () => {
     await notifyAffectedSystems({
       catalogClient: catalog as never,
       notificationClient: notify as never,
+      authClient: { listPrivateObjectIds: async () => [] } as never,
       logger: logger as never,
       maintenanceId: "maint-1",
       maintenanceTitle: "DB Upgrade",
@@ -367,6 +380,7 @@ describe("maintenance notification threads", () => {
         await notifyAffectedSystems({
           catalogClient: mockCatalogClient as never,
           notificationClient: mockNotificationClient as never,
+          authClient: { listPrivateObjectIds: async () => [] } as never,
           logger: mockLogger as never,
           maintenanceId: "maint-1",
           maintenanceTitle: "DB Upgrade",
@@ -443,5 +457,58 @@ describe("maintenance follow resource lifecycle", () => {
       targetTypeId: "maintenance.maintenance",
       resource: { resourceKey: "m-9", displayLabel: "DB upgrade" },
     });
+  });
+});
+
+describe("what readers without an account are told", () => {
+  const externalBody = async ({
+    privateIds = async () => [],
+    ...input
+  }: {
+    action: "updated" | "completed";
+    updateVisibility?: "public" | "logged_in";
+    privateIds?: () => Promise<string[]>;
+  }) => {
+    const notify = createMockNotificationClient();
+    await notifyAffectedSystems({
+      catalogClient: createMockCatalogClient() as never,
+      notificationClient: notify as never,
+      authClient: { listPrivateObjectIds: privateIds } as never,
+      logger: createMockLogger() as never,
+      maintenanceId: "x-1",
+      maintenanceTitle: "Checkout",
+      systemIds: ["sys-1"],
+      updateMessage: "customer X",
+      ...input,
+    });
+    const [payload] = notify.notifyFollowers.mock.calls[0] as unknown as [
+      { body: string; externalBody: string | null },
+    ];
+    // Followers with an account always get the message.
+    expect(payload.body).toContain("customer X");
+    return payload.externalBody;
+  };
+
+  it("the same body for a public update", async () => {
+    expect(await externalBody({ action: "updated" })).toContain("customer X");
+  });
+
+  it("nothing for a signed-in-only note, and only the status when it changed one", async () => {
+    const updateVisibility = "logged_in";
+    expect(await externalBody({ action: "updated", updateVisibility })).toBeNull();
+    const body = await externalBody({ action: "completed", updateVisibility });
+    expect(body).toContain("has been completed.");
+    expect(body).not.toContain("customer X");
+  });
+
+  it("nothing about a private maintenance, or while its privacy cannot be read", async () => {
+    for (const privateIds of [
+      async () => ["x-1"],
+      async () => {
+        throw new Error("auth is down");
+      },
+    ]) {
+      expect(await externalBody({ action: "completed", privateIds })).toBeNull();
+    }
   });
 });

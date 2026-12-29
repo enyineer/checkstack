@@ -3,6 +3,7 @@ import {
   catalogRoutes,
   createSystemSubject,
 } from "@checkstack/catalog-common";
+import type { AuthApi } from "@checkstack/auth-common";
 import type { InferClient, Logger } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import type {
@@ -16,6 +17,7 @@ import {
   maintenanceAlertType,
   maintenanceFollowSubject,
   maintenanceTarget,
+  maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
 import {
   buildMaintenanceNotificationBody,
@@ -46,6 +48,7 @@ export function buildMaintenanceAbout({
 export async function notifyAffectedSystems(props: {
   catalogClient: InferClient<typeof CatalogApi>;
   notificationClient: InferClient<typeof NotificationApi>;
+  authClient: Pick<InferClient<typeof AuthApi>, "listPrivateObjectIds">;
   logger: Logger;
   maintenanceId: string;
   maintenanceTitle: string;
@@ -69,9 +72,15 @@ export async function notifyAffectedSystems(props: {
    * User-supplied, so it is always sanitized before it reaches a markdown body.
    */
   updateMessage?: string;
+  /**
+   * Who may read `updateMessage`; defaults to everyone. Readers without an
+   * account never get the message of a `logged_in` update.
+   */
+  updateVisibility?: "public" | "logged_in";
 }): Promise<void> {
   const {
     notificationClient,
+    authClient,
     logger,
     maintenanceId,
     maintenanceTitle,
@@ -82,6 +91,7 @@ export async function notifyAffectedSystems(props: {
     startAt,
     endAt,
     updateMessage,
+    updateVisibility = "public",
   } = props;
   void props.catalogClient;
 
@@ -106,7 +116,22 @@ export async function notifyAffectedSystems(props: {
     }),
   );
 
-  const messageSuffix = buildUpdateMessageSuffix({ message: updateMessage });
+  const bodyWith = (message: string | undefined) =>
+    buildMaintenanceNotificationBody({
+      maintenanceTitle,
+      actionText,
+      description,
+      updateMessageSuffix: buildUpdateMessageSuffix({ message }),
+    });
+
+  // A note for signed-in readers is no news to anybody else, but the status it
+  // came with is.
+  const messageIsPublic = updateVisibility === "public";
+  const externalBody =
+    (messageIsPublic || action !== "updated") &&
+    (await isPublicMaintenance({ authClient, logger, maintenanceId }))
+      ? bodyWith(messageIsPublic ? updateMessage : undefined)
+      : null;
 
   try {
     await notificationClient.notifyFollowers({
@@ -116,12 +141,8 @@ export async function notifyAffectedSystems(props: {
         systemIds: uniqueSystemIds,
       }),
       title: `Maintenance ${actionText}: ${maintenanceTitle}`,
-      body: buildMaintenanceNotificationBody({
-        maintenanceTitle,
-        actionText,
-        description,
-        updateMessageSuffix: messageSuffix,
-      }),
+      body: bodyWith(updateMessage),
+      externalBody,
       details: maintenanceNotificationDetails({ startAt, endAt }),
       importance: "info",
       action: { label: "View maintenance", url: maintenanceDetailPath },
@@ -136,6 +157,34 @@ export async function notifyAffectedSystems(props: {
       `Failed to notify followers for maintenance ${maintenanceId}:`,
       error,
     );
+  }
+}
+
+/**
+ * Whether people without an account may hear about this maintenance: not when a
+ * team made it private. The public status page asks the same question before it
+ * lists one. When the answer cannot be read, it is no.
+ */
+async function isPublicMaintenance({
+  authClient,
+  logger,
+  maintenanceId,
+}: {
+  authClient: Pick<InferClient<typeof AuthApi>, "listPrivateObjectIds">;
+  logger: Logger;
+  maintenanceId: string;
+}): Promise<boolean> {
+  try {
+    const privateIds = await authClient.listPrivateObjectIds({
+      objectType: maintenanceResourceTypes.maintenance,
+    });
+    return !privateIds.includes(maintenanceId);
+  } catch (error) {
+    logger.warn(
+      `Status page subscribers are not told about maintenance ${maintenanceId}: could not read whether it is private:`,
+      error,
+    );
+    return false;
   }
 }
 

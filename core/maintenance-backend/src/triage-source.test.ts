@@ -1,6 +1,9 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { MaintenanceWithSystems } from "@checkstack/maintenance-common";
-import type { SystemAccessResolver } from "@checkstack/triage-backend-api";
+import {
+  createGuestPrincipal,
+  type SystemAccessResolver,
+} from "@checkstack/triage-backend-api";
 import {
   createMaintenanceTaskSource,
   createMaintenanceTriageSource,
@@ -8,6 +11,17 @@ import {
   deriveUpcomingMaintenanceTasks,
   deriveMaintenanceTriageDrafts,
 } from "./triage-source";
+
+/** Everybody may read every window, except the ones in `hidden`. */
+const authHiding = (...hidden: string[]) => {
+  const visible = async ({ objectIds }: { objectIds: string[] }) =>
+    objectIds.filter((id) => !hidden.includes(id));
+  return {
+    getAnonymousAccessRules: async () => ["maintenance.maintenance.read"],
+    filterPublicObjectIds: visible,
+    listAccessibleObjectIds: visible,
+  };
+};
 
 const NOW = new Date("2026-06-01T12:00:00.000Z");
 
@@ -129,6 +143,7 @@ describe("createMaintenanceTaskSource (handler-enforced authz)", () => {
   const source = createMaintenanceTaskSource({
     service,
     resolver,
+    auth: authHiding(),
     now: () => NOW,
   });
 
@@ -231,6 +246,7 @@ describe("upcoming maintenance for readers", () => {
     const source = createMaintenanceTaskSource({
       service: { listMaintenances: async () => windows },
       resolver,
+      auth: authHiding(),
       now: () => NOW,
     });
     const reader = await source.readForPrincipal({
@@ -254,5 +270,43 @@ describe("upcoming maintenance for readers", () => {
       "w-1",
       "upcoming:w-2",
     ]);
+  });
+
+  test("leaves out a window the caller may not read, on a system they may", async () => {
+    const source = createMaintenanceTaskSource({
+      service: { listMaintenances: async () => windows },
+      resolver: { accessibleSystemIds: async ({ systemIds }) => systemIds },
+      auth: authHiding("w-1"),
+      now: () => NOW,
+    });
+    const idsFor = async (
+      principal: Parameters<typeof source.readForPrincipal>[0]["principal"],
+    ) =>
+      (await source.readForPrincipal({ principal, systemIds: null })).tasks.map(
+        (t) => t.localId,
+      );
+    const rules = ["catalog.system.read", "maintenance.maintenance.manage"];
+    expect(await idsFor({ type: "user", id: "r", accessRules: rules })).toEqual([
+      "upcoming:w-3",
+      "upcoming:w-2",
+    ]);
+    expect(await idsFor(createGuestPrincipal({ accessRules: ["catalog.system.read"] }))).toEqual([
+      "upcoming:w-3",
+      "upcoming:w-2",
+    ]);
+    // A token of a user whose teams see the windows, without maintenance access.
+    expect(
+      await idsFor({
+        type: "user",
+        id: "r",
+        accessRules: ["catalog.system.read"],
+        credential: {
+          kind: "oauth-token",
+          scopes: [],
+          grantedRules: ["catalog.system.read"],
+          maxEffect: "read",
+        },
+      }),
+    ).toEqual([]);
   });
 });

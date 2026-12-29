@@ -266,7 +266,7 @@ export const maintenanceContract = {
       effect: "read",
       callAssistant: true,
       description:
-        "List the maintenance windows overlapping a time range for several systems, keyed by system id. Useful to check what was or will be under maintenance when investigating an outage. Get the system ids from {{tool:catalog.listSystems}}.",
+        "List the maintenance windows overlapping a time range for several systems, keyed by system id. The end of a window that was closed early is when it was closed. Useful to check what was or will be under maintenance when investigating an outage. Get the system ids from {{tool:catalog.listSystems}}.",
     },
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
@@ -336,6 +336,7 @@ export const maintenanceContract = {
       sideEffects: [
         "Fires the maintenance updated trigger when state changed.",
         "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
+        "New times can put the window back to scheduled: a running one that now starts later, or a completed one that now ends in the future.",
       ],
       notes: [
         "Subscribers are not notified of an edit; post an update with `addUpdate` to tell them.",

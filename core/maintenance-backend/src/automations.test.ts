@@ -125,6 +125,8 @@ function makeService(args: {
   getMaintenanceReturn?: FakeMaintenance | undefined;
   activeForSystem?: FakeMaintenance[];
   closeReturn?: FakeMaintenance | undefined;
+  /** The status the database holds; the rows carry the one the clock says. */
+  storedStatus?: MaintenanceEntityState["status"];
 }): MaintenanceService & {
   createMock: ReturnType<typeof mock>;
   updateMock: ReturnType<typeof mock>;
@@ -158,6 +160,20 @@ function makeService(args: {
     getMaintenance: getMock,
     getMaintenancesForSystem: activeMock,
     closeMaintenance: closeMock,
+    getManyEntityStates: async (ids: string[]) =>
+      args.storedStatus
+        ? Object.fromEntries(
+            ids.map((id) => [
+              id,
+              {
+                status: args.storedStatus,
+                systemIds: ["sys-1"],
+                startAt: "2026-05-29T11:00:00.000Z",
+                endAt: "2026-05-29T12:00:00.000Z",
+              },
+            ]),
+          )
+        : {},
     createMock,
     updateMock,
     addUpdateMock,
@@ -333,6 +349,27 @@ describe("maintenance.set_system", () => {
   });
 });
 
+describe("the state a write reports", () => {
+  it("is the stored one, so a window that starts now is not started twice", async () => {
+    const entityHandle = makeEntityHandle();
+    const [, , , setSystem] = createMaintenanceActions({
+      // The row reads as running: its start has passed. The job has not
+      // started it yet.
+      service: makeService({
+        rowToReturn: { ...sampleRow, status: "in_progress" },
+        storedStatus: "scheduled",
+      }),
+      entityHandle,
+    });
+    await setSystem!.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { systemId: "sys-1", durationMinutes: 60 } as never,
+    });
+    expect(entityHandle.mutates[0]!.next.status).toBe("scheduled");
+  });
+});
+
 describe("maintenance.clear_system", () => {
   it("closes every active window for the system + mirrors one state per close", async () => {
     const window1 = { ...sampleRow, id: "m-1", status: "completed" };
@@ -422,6 +459,7 @@ describe("what follows an automation's write (caches, open pages, followers)", (
           },
           upsertNotificationResource: async () => {},
         } as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger,
       }),
     });
@@ -474,6 +512,18 @@ describe("what follows an automation's write (caches, open pages, followers)", (
     });
     expect(changes[0]!.action).toBe("closed");
     expect(told).toHaveLength(1);
+  });
+
+  it("names a start the clock had already reached by the stored status", async () => {
+    const { told } = await run({
+      actionIndex: 2,
+      service: makeService({
+        getMaintenanceReturn: { ...sampleRow, status: "in_progress" },
+        storedStatus: "scheduled",
+      }),
+      config: { maintenanceId: "m-1", message: "go", statusChange: "in_progress" },
+    });
+    expect(told).toEqual([expect.stringContaining("Maintenance started")]);
   });
 
   it("reports one change per closed window and none on a miss", async () => {

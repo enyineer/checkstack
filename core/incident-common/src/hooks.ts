@@ -42,6 +42,11 @@ export const incidentUpdatedPayloadSchema = z.object({
    * `updates` / `links` when the timeline or the links changed.
    */
   changedFields: z.array(z.string()).optional(),
+  /**
+   * Systems this change took off the incident; they are no longer in
+   * `systemIds`. Omitted when none were.
+   */
+  removedSystemIds: z.array(z.string()).optional(),
 });
 export type IncidentUpdatedPayload = z.infer<typeof incidentUpdatedPayloadSchema>;
 
@@ -50,6 +55,20 @@ export type IncidentResolvedPayload = z.infer<typeof incidentResolvedPayloadSche
 
 export const incidentDeletedPayloadSchema = z.object(incidentFactsShape);
 export type IncidentDeletedPayload = z.infer<typeof incidentDeletedPayloadSchema>;
+
+/**
+ * Every system an incident event changes something for: the affected ones, and
+ * the ones the incident stopped affecting.
+ */
+export function systemIdsOfIncidentEvent({
+  systemIds,
+  removedSystemIds = [],
+}: {
+  systemIds: readonly string[];
+  removedSystemIds?: readonly string[];
+}): string[] {
+  return [...new Set([...systemIds, ...removedSystemIds])];
+}
 
 export const incidentHooks = {
   created: defineHook({

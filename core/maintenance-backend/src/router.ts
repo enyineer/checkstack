@@ -39,7 +39,7 @@ import type {
 import type { MaintenanceCache } from "./cache";
 import {
   removeMaintenanceEntity,
-  toMaintenanceEntityState,
+  readMaintenanceEntityState,
   writeMaintenanceEntity,
   type MaintenanceEntityState,
 } from "./entity";
@@ -86,6 +86,7 @@ export function createRouter({
     signalService,
     catalogClient,
     notificationClient,
+    authClient,
     logger,
     cache,
   });
@@ -156,7 +157,10 @@ export function createRouter({
         closed = await service.closeMaintenance(id, message, userId);
         // A race could delete the maintenance between probe and write; fall
         // back to the pre-write snapshot so the entity diff is a no-op.
-        return toMaintenanceEntityState(closed ?? existing);
+        return readMaintenanceEntityState({
+          service,
+          written: closed ?? existing,
+        });
       },
     });
     if (!closed) return { status: "notFound" };
@@ -380,7 +384,10 @@ export function createRouter({
           opts: { actor: resolveActor(context.user) },
           apply: async () => {
             result = await service.createMaintenance(input, maintenanceId);
-            return toMaintenanceEntityState(result);
+            return readMaintenanceEntityState({
+              service,
+              written: result,
+            });
           },
         });
 
@@ -421,6 +428,8 @@ export function createRouter({
         // `apply` performs the REAL update (the plugin's own db/tx) and returns
         // the new reactive state. The deriver fires `maintenance.updated` from
         // the resulting change.
+        const userId =
+          context.user && "id" in context.user ? context.user.id : undefined;
         let result!: NonNullable<
           Awaited<ReturnType<typeof service.updateMaintenance>>
         >;
@@ -429,12 +438,15 @@ export function createRouter({
           maintenanceId: input.id,
           opts: { actor: resolveActor(context.user) },
           apply: async () => {
-            const updated = await service.updateMaintenance(input);
+            const updated = await service.updateMaintenance(input, userId);
             if (!updated) {
               throw notFound({ what: "Maintenance" });
             }
             result = updated;
-            return toMaintenanceEntityState(result);
+            return readMaintenanceEntityState({
+              service,
+              written: result,
+            });
           },
         });
 
@@ -448,11 +460,13 @@ export function createRouter({
       const userId =
         context.user && "id" in context.user ? context.user.id : undefined;
 
-      // Get previous status before update for comparison
-      const previousMaintenance = input.statusChange
-        ? await service.getMaintenance(input.maintenanceId)
-        : undefined;
-      const previousStatus = previousMaintenance?.status;
+      // The STORED status before the update. The status a window reads as
+      // follows the clock, so by the time the scheduled job posts "started" or
+      // "completed" it already reads that way.
+      const stored = input.statusChange
+        ? await service.getManyEntityStates([input.maintenanceId])
+        : {};
+      const previousStatus = stored[input.maintenanceId]?.status;
 
       // Drive the update through the reactive `maintenance` entity (§10.2).
       // `apply` posts the update row + (optionally) flips status in the
@@ -473,7 +487,10 @@ export function createRouter({
           if (!maintenance) {
             throw notFound({ what: "Maintenance" });
           }
-          return toMaintenanceEntityState(maintenance);
+          return readMaintenanceEntityState({
+            service,
+            written: maintenance,
+          });
         },
       });
 
@@ -497,6 +514,7 @@ export function createRouter({
                   statusChange: input.statusChange,
                 }),
           message: input.message,
+          visibility: input.visibility === "logged_in" ? "logged_in" : "public",
         });
       }
       return result;
@@ -550,7 +568,10 @@ export function createRouter({
           if (!maintenance) {
             throw notFound({ what: "Maintenance" });
           }
-          return toMaintenanceEntityState(maintenance);
+          return readMaintenanceEntityState({
+            service,
+            written: maintenance,
+          });
         },
       });
       if (!updateResult || !maintenance) {
@@ -585,7 +606,10 @@ export function createRouter({
           if (!maintenance) {
             throw notFound({ what: "Maintenance" });
           }
-          return toMaintenanceEntityState(maintenance);
+          return readMaintenanceEntityState({
+            service,
+            written: maintenance,
+          });
         },
       });
       if (maintenance) {

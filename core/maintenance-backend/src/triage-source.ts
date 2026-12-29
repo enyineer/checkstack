@@ -1,4 +1,5 @@
 import { countLabel, resolveRoute } from "@checkstack/common";
+import { credentialCoversRule } from "@checkstack/backend-api";
 import { catalogAccess } from "@checkstack/catalog-common";
 import {
   deriveMaintenanceSignals,
@@ -14,6 +15,7 @@ import {
 } from "@checkstack/triage-common";
 import {
   filterAccessibleIds,
+  isGuestPrincipal,
   signalToDraft,
   type SystemAccessResolver,
   type TriageChangeNotifier,
@@ -21,6 +23,7 @@ import {
   type TriageTaskDraft,
   type TriageTaskSource,
 } from "@checkstack/triage-backend-api";
+import { readableMaintenanceIds } from "./system-read-filter";
 
 /**
  * The triage issue kind this plugin reports.
@@ -248,6 +251,8 @@ export function deriveUpcomingMaintenanceTasks({
  * - `maintenance.upcoming`: the next windows within 7 days on systems the
  *   principal can READ (global `catalog.system.read` or a team grant), so
  *   everyone sees what is coming, not only the managers.
+ * Both leave out a window the principal may not read itself: a team can make
+ * a window private on a system everybody sees.
  * Triage hands in the Home scope and environment as `systemIds` (maintenance
  * windows have no environment of their own: a window applies wherever one of
  * its systems exists). Enforces its own access (triage passes the principal).
@@ -255,10 +260,12 @@ export function deriveUpcomingMaintenanceTasks({
 export function createMaintenanceTaskSource({
   service,
   resolver,
+  auth,
   now = () => new Date(),
 }: {
   service: ScheduledMaintenanceReader;
   resolver: SystemAccessResolver;
+  auth: Parameters<typeof readableMaintenanceIds>[0]["auth"];
   now?: () => Date;
 }): TriageTaskSource {
   return {
@@ -266,10 +273,24 @@ export function createMaintenanceTaskSource({
     label: "Maintenance",
     kinds: [MAINTENANCE_SOON_TASK_KIND, MAINTENANCE_UPCOMING_TASK_KIND],
     readForPrincipal: async ({ principal, systemIds }) => {
-      const maintenances = await service.listMaintenances({
-        status: "scheduled",
-      });
       const at = now();
+      const all = await service.listMaintenances({ status: "scheduled" });
+      const scheduled = all.filter((m) => {
+        const startsIn = new Date(m.startAt).getTime() - at.getTime();
+        return startsIn >= 0 && startsIn <= MAINTENANCE_UPCOMING_MS;
+      });
+      const readableIds = credentialCoversRule({
+        user: principal,
+        rule: maintenanceAccess.maintenance.read.qualifiedId,
+      })
+        ? await readableMaintenanceIds({
+            // The guest is an anonymous visitor, not an account.
+            user: isGuestPrincipal(principal) ? undefined : principal,
+            auth,
+            ids: scheduled.map((m) => m.id),
+          })
+        : new Set<string>();
+      const maintenances = scheduled.filter((m) => readableIds.has(m.id));
       const candidates = deriveMaintenanceSoonTasks({
         maintenances,
         systemIds,
@@ -288,24 +309,10 @@ export function createMaintenanceTaskSource({
         .map(({ maintenanceId: _maintenanceId, ...task }) => task);
 
       // Upcoming windows for readers of the affected systems.
-      const horizonSystemIds = [
-        ...new Set(
-          maintenances
-            .filter((m) => {
-              const startsIn = new Date(m.startAt).getTime() - at.getTime();
-              return (
-                m.status === "scheduled" &&
-                startsIn >= 0 &&
-                startsIn <= MAINTENANCE_UPCOMING_MS
-              );
-            })
-            .flatMap((m) => m.systemIds),
-        ),
-      ];
       const readable = await filterAccessibleIds({
         principal,
         accessRule: catalogAccess.system.read,
-        ids: horizonSystemIds,
+        ids: [...new Set(maintenances.flatMap((m) => m.systemIds))],
         resolver,
       });
       const upcoming = deriveUpcomingMaintenanceTasks({

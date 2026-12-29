@@ -321,6 +321,7 @@ export default createBackendPlugin({
             signalService,
             catalogClient,
             notificationClient,
+            authClient,
             logger,
             cache,
           }),

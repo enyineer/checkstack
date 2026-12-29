@@ -98,7 +98,20 @@ export type IncidentChange =
       incident: IncidentFacts;
       /** Fields that changed; empty = nothing changed, nothing is emitted. */
       changedFields: readonly string[];
+      /** Systems the change took off the incident. */
+      removedSystemIds?: readonly string[];
     };
+
+/** The systems of `before` that `after` no longer affects. */
+export function removedSystemIdsOf({
+  before,
+  after,
+}: {
+  before: Pick<IncidentFacts, "systemIds"> | undefined;
+  after: Pick<IncidentFacts, "systemIds">;
+}): string[] {
+  return (before?.systemIds ?? []).filter((id) => !after.systemIds.includes(id));
+}
 
 /**
  * THE single place incident lifecycle is announced, so the RPC router, the bulk
@@ -167,7 +180,13 @@ export async function emitIncidentLifecycle({
         ? emitHook({ hook: incidentHooks.resolved, payload: facts, tx })
         : emitHook({
             hook: incidentHooks.updated,
-            payload: { ...facts, changedFields: [...change.changedFields] },
+            payload: {
+              ...facts,
+              changedFields: [...change.changedFields],
+              ...(change.removedSystemIds?.length
+                ? { removedSystemIds: [...change.removedSystemIds] }
+                : {}),
+            },
             tx,
           }));
       return;
@@ -229,6 +248,7 @@ export function announceInTransaction({
           changedFields: before
             ? incidentChangedFields({ before, after: incident, extra })
             : [...extra],
+          removedSystemIds: removedSystemIdsOf({ before, after: incident }),
         },
         tx,
       });

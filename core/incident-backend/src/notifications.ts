@@ -3,6 +3,7 @@ import {
   catalogRoutes,
   createSystemSubject,
 } from "@checkstack/catalog-common";
+import type { AuthApi } from "@checkstack/auth-common";
 import type { InferClient, Logger } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import type {
@@ -17,6 +18,7 @@ import {
   incidentAlertType,
   incidentFollowSubject,
   incidentTarget,
+  incidentResourceTypes,
 } from "@checkstack/incident-common";
 
 /**
@@ -44,6 +46,7 @@ export function buildIncidentAbout({
 export async function notifyAffectedSystems(props: {
   catalogClient: InferClient<typeof CatalogApi>;
   notificationClient: InferClient<typeof NotificationApi>;
+  authClient: Pick<InferClient<typeof AuthApi>, "listPrivateObjectIds">;
   logger: Logger;
   incidentId: string;
   incidentTitle: string;
@@ -58,9 +61,15 @@ export async function notifyAffectedSystems(props: {
    * User-supplied, so it is always sanitized before it reaches a markdown body.
    */
   updateMessage?: string;
+  /**
+   * Who may read `updateMessage`; defaults to everyone. Readers without an
+   * account never get the message of a `logged_in` update.
+   */
+  updateVisibility?: "public" | "logged_in";
 }): Promise<void> {
   const {
     notificationClient,
+    authClient,
     logger,
     incidentId,
     incidentTitle,
@@ -69,6 +78,7 @@ export async function notifyAffectedSystems(props: {
     action,
     severity,
     updateMessage,
+    updateVisibility = "public",
   } = props;
   void props.catalogClient;
 
@@ -94,14 +104,25 @@ export async function notifyAffectedSystems(props: {
     }),
   );
 
-  const messageSuffix = buildUpdateMessageSuffix({ message: updateMessage });
+  const bodyWith = (message: string | undefined) =>
+    `Incident **"${incidentTitle}"** has been ${actionText}.${buildUpdateMessageSuffix({ message })}`;
+
+  // A note for signed-in readers is no news to anybody else, but the status it
+  // came with is.
+  const messageIsPublic = updateVisibility === "public";
+  const externalBody =
+    (messageIsPublic || action !== "updated") &&
+    (await isPublicIncident({ authClient, logger, incidentId }))
+      ? bodyWith(messageIsPublic ? updateMessage : undefined)
+      : null;
 
   try {
     await notificationClient.notifyFollowers({
       alertTypeId: incidentAlertType.id,
       about: buildIncidentAbout({ incidentId, systemIds: uniqueSystemIds }),
       title: `Incident ${actionText}: ${incidentTitle}`,
-      body: `Incident **"${incidentTitle}"** has been ${actionText}.${messageSuffix}`,
+      body: bodyWith(updateMessage),
+      externalBody,
       importance,
       action: { label: "View incident", url: incidentDetailPath },
       collapseKey: incidentCollapseKey(incidentId),
@@ -124,6 +145,34 @@ export async function notifyAffectedSystems(props: {
       `Failed to notify followers for incident ${incidentId}:`,
       error,
     );
+  }
+}
+
+/**
+ * Whether people without an account may hear about this incident: not when a
+ * team made it private. The public status page asks the same question before it
+ * lists one. When the answer cannot be read, it is no.
+ */
+async function isPublicIncident({
+  authClient,
+  logger,
+  incidentId,
+}: {
+  authClient: Pick<InferClient<typeof AuthApi>, "listPrivateObjectIds">;
+  logger: Logger;
+  incidentId: string;
+}): Promise<boolean> {
+  try {
+    const privateIds = await authClient.listPrivateObjectIds({
+      objectType: incidentResourceTypes.incident,
+    });
+    return !privateIds.includes(incidentId);
+  } catch (error) {
+    logger.warn(
+      `Status page subscribers are not told about incident ${incidentId}: could not read whether it is private:`,
+      error,
+    );
+    return false;
   }
 }
 
