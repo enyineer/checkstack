@@ -47,8 +47,8 @@ export interface WidgetResolveContext {
   /**
    * The PUBLIC name of each system the PAGE names anywhere (system id -> label),
    * gathered from every block whose widget declares
-   * {@link StatusWidgetType.publicSystemLabels} (the system-health widget's
-   * per-system label). A widget that prints a system name (incident and
+   * {@link StatusWidgetType.publicSystemLabels} (every built-in block with a
+   * label for a system does). A widget that prints a system name (incident and
    * maintenance feeds) uses it BEFORE the catalog name, so one system never
    * reads "Checkout" in one block and its internal slug in another. Undefined
    * when the context was built without the page layout.

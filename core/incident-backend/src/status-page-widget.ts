@@ -204,6 +204,7 @@ const incidents = defineWidgetType({
   // This widget surfaces the INCIDENT category: a page emails incident
   // subscribers about a system only when this widget shows it.
   subscriptionCategory: { id: "incident", label: "Incidents" },
+  publicSystemLabels: ({ config }) => config.systemLabels,
   // Send-time scoping for the subscriber fan-out uses the SAME expansion as the
   // DTO resolve, so a page never emails about a system its widget does not show.
   resolveScopedSystems: ({ config, ctx }) => effectiveScope(config, ctx),

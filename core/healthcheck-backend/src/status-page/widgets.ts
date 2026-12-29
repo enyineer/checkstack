@@ -603,6 +603,8 @@ const uptime = defineWidgetType({
     systemIds: [c.systemId],
   })),
   subscriptionCategory: HEALTH_SUBSCRIPTION,
+  publicSystemLabels: ({ config }) =>
+    config.label ? { [config.systemId]: config.label } : {},
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await uptimeScopedIds(config, ctx)),
   async resolveScopedSystemsDetailed({ config: c, ctx }) {

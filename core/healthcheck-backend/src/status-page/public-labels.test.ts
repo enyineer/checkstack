@@ -98,6 +98,40 @@ describe("one public name per system on the whole page", () => {
   });
 });
 
+describe("a label typed in the uptime block names the system on the whole page", () => {
+  it("a banner before it offers the label, never the catalog name", async () => {
+    const widgets = new Map<string, WidgetTypeDefinition>();
+    registerHealthcheckStatusWidgets({ register: (def) => widgets.set(def.id, def) });
+    const banner = { systemIds: ["s1"] };
+    const uptime = { systemId: "s1", days: 30, label: "Payments" };
+    const layout: Array<[string, unknown]> = [["banner", banner], ["uptime", uptime]];
+    const publicSystemLabels = Object.assign(
+      {},
+      ...layout.map(([id, config]) => widgets.get(id)?.publicSystemLabels?.({ config })),
+    );
+    const named = await widgets.get("banner")?.resolveScopedSystemsDetailed?.({
+      config: banner,
+      ctx: {
+        rpcClient: stubRpcClient({
+          forPlugin: () => ({
+            listSystems: async () => ({
+              systems: [{ id: "s1", name: "pay-svc-prod-3.internal" }],
+            }),
+          }),
+        }),
+        cache: ({ loader }) => loader(),
+        locale: "en",
+        now: new Date(0),
+        publicSystemLabels,
+      },
+    });
+    expect(named).toEqual([{ id: "s1", name: "Payments" }]);
+    expect(
+      widgets.get("uptime")?.publicSystemLabels?.({ config: { systemId: "s1", days: 30 } }),
+    ).toEqual({});
+  });
+});
+
 describe("what subscribers are told about a status change", () => {
   it("names the system and its state in the page's words, nothing else", () => {
     const messages = (["unhealthy", "degraded", "healthy"] as const).map(
