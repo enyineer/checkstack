@@ -179,7 +179,7 @@ const SystemCreateForm: React.FC<{
       }
     }
   };
-  useSaveShortcut({ onSave: () => void save() });
+  useSaveShortcut({ onSave: () => void save(), pending: createSystem.isPending });
 
   const cancel = async () => {
     if (await guard.confirmDiscard()) {

@@ -380,7 +380,7 @@ function ScheduleEditorForm({
         : {}),
     });
   };
-  useSaveShortcut({ onSave: save, enabled: gate.allowed });
+  useSaveShortcut({ onSave: save, pending: saving, enabled: gate.allowed });
 
   const cancel = async () => {
     if (!(await guard.confirmDiscard())) return;

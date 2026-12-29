@@ -260,7 +260,7 @@ export const SystemSettingsTab: React.FC<{
   const canEdit = canManageSystem && !isGitOpsLocked;
   const about = useSystemAboutEditor({ system });
   const canEditAbout = about.allowed && !isGitOpsLocked;
-  useSaveShortcut({ onSave: () => void about.save(), enabled: canEditAbout });
+  useSaveShortcut({ onSave: () => void about.save(), pending: about.saving, enabled: canEditAbout });
   const deleteSystem = client.deleteSystem.useGatedMutation({
     toast: { ok: doneText({ thing: "System", done: "deleted" }), fail: "Could not delete the system" },
     gateInput: { id: system.id },

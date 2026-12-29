@@ -58,7 +58,7 @@ function DemoEditor({ mode }: { mode: "create" | "edit" }) {
     if (issues.length > 0) editor.jumpTo(issues[0]!.anchor);
     else setSaved(true);
   };
-  useSaveShortcut({ onSave: save });
+  useSaveShortcut({ onSave: save, pending: false });
   const [tried, setTried] = React.useState(false);
   return (
     <div className="bg-background p-6">

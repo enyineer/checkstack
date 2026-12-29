@@ -256,7 +256,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
       createMutation.mutate(createIncidentInput({ draft, fromProblemIds }));
     }
   };
-  useSaveShortcut({ onSave: save });
+  useSaveShortcut({ onSave: save, pending: mutation.isPending });
 
   const discard = async () => {
     const ok = await confirm.confirmDiscard();

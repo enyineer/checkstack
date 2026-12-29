@@ -214,7 +214,7 @@ const ProviderEditorForm: React.FC<{
     if (provider) updateMutation.mutate({ id: provider.id, config: prepared.config });
     else createMutation.mutate({ type: activeType.id, config: prepared.config });
   };
-  useSaveShortcut({ onSave: save, enabled: allowed });
+  useSaveShortcut({ onSave: save, pending: saving, enabled: allowed });
 
   const leave = async () => {
     if (await guard.confirmDiscard()) void navigate(providersPath());

@@ -332,7 +332,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
       },
     });
   };
-  useSaveShortcut({ onSave: save });
+  useSaveShortcut({ onSave: save, pending: flow.saving });
 
   const nameError = showErrors ? issues.find((issue) => issue.anchor === ROLE_NAME_FIELD_ID) : undefined;
   const availableRules = accessRulesList

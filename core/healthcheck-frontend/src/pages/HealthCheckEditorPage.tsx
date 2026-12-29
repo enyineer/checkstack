@@ -939,7 +939,7 @@ const HealthCheckEditorPageContent = () => {
   };
 
   // Keyboard: Ctrl/Cmd+S saves (the kit's shortcut), Ctrl/Cmd+Enter tests.
-  useSaveShortcut({ onSave: () => void save(), settling: collectorsLoading });
+  useSaveShortcut({ onSave: () => void save(), pending: saving, settling: collectorsLoading });
   const runTestRef = React.useRef(runTest);
   runTestRef.current = runTest;
   React.useEffect(() => {

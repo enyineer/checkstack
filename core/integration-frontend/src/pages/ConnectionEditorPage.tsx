@@ -297,7 +297,7 @@ const ConnectionEditorForm: React.FC<{
       createMutation.mutate({ providerId: provider.qualifiedId, name: name.trim(), config: prepared.config });
     }
   };
-  useSaveShortcut({ onSave: save, enabled: allowed });
+  useSaveShortcut({ onSave: save, pending: saving, enabled: allowed });
 
   const leave = async () => {
     if (await guard.confirmDiscard()) backToList();

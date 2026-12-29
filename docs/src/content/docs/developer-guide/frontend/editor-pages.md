@@ -37,7 +37,7 @@ export const fooRoutes = createRoutes({
 | `EditorSectionIndex` | The sticky index of sections with blocker counts, drawn by `EditorBody`. Shown from 1440px. It is a navigation column (`data-nav-column="editor-section-index"`): beside the sidebar it makes two, the most a page may show. |
 | `EditorSectionJump` | The section index of a phone: one **Go to section** button with a menu, with the sections and blocker counts of `EditorSectionIndex`. Hidden from the `md` breakpoint. Put it above the first section of a long editor. |
 | `EditorSaveBar` | The sticky bar: what the save does, the blockers as jump links after the first save attempt, Cancel, Discard and the one Save. A page whose draft goes live in a second step puts that button in `publish`. `warning` replaces the summary line for something that does not block saving; `warningAnchor` makes it a link to where it is solved. |
-| `useSaveShortcut({ onSave })` | Ctrl or Cmd + S saves. |
+| `useSaveShortcut({ onSave, pending })` | Ctrl or Cmd + S saves. `pending` is the same value the save bar gets: a press while a save runs, or a held key, does not save twice. |
 | `issueCountsBySection`, `editorSectionAnchor` | The pure rules behind the components. |
 
 ```tsx
@@ -67,7 +67,7 @@ export function FooEditorPage() {
     if (issues.length > 0) return editor.jumpTo(issues[0].anchor);
     createFoo.mutate(draft);
   };
-  useSaveShortcut({ onSave: save });
+  useSaveShortcut({ onSave: save, pending: createFoo.isPending });
 
   return (
     <PageLayout title="New foo" maxWidth="full">

@@ -433,7 +433,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
       });
     }
   };
-  useSaveShortcut({ onSave: save, enabled: secret === undefined });
+  useSaveShortcut({ onSave: save, pending: saving, enabled: secret === undefined });
 
   const cancel = async () => {
     if (await guard.confirmDiscard()) leave();

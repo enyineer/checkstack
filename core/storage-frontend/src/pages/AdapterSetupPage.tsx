@@ -265,7 +265,7 @@ const AdapterSetupForm: React.FC<{
     }
     saveMutation.mutate({ adapterId: adapter.id, config: prepared.config });
   };
-  useSaveShortcut({ onSave: () => void save(), enabled: allowed && withForm });
+  useSaveShortcut({ onSave: () => void save(), pending: saveMutation.isPending, enabled: allowed && withForm });
 
   const resetKey = JSON.stringify(value);
   const onTest = async () => {

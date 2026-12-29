@@ -232,7 +232,7 @@ const EnvironmentForm: React.FC<{
       }
     }
   };
-  useSaveShortcut({ onSave: () => void save(), enabled: !locked });
+  useSaveShortcut({ onSave: () => void save(), pending: saving, enabled: !locked });
 
   const cancel = async () => {
     if (await guard.confirmDiscard()) {

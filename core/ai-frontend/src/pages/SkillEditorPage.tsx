@@ -157,7 +157,7 @@ const SkillForm: React.FC<{ skill?: AiSkill }> = ({ skill }) => {
       ]);
     }
   };
-  useSaveShortcut({ onSave: () => void save(), enabled: true });
+  useSaveShortcut({ onSave: () => void save(), pending: saving, enabled: true });
 
   const cancel = async () => {
     if (await guard.confirmDiscard()) {

@@ -125,7 +125,7 @@ export const StatusPageCreatePage: React.FC = () => {
       ]);
     }
   };
-  useSaveShortcut({ onSave: () => void save() });
+  useSaveShortcut({ onSave: () => void save(), pending: createMutation.isPending });
 
   const leave = async () => {
     if (await guard.confirmDiscard()) {

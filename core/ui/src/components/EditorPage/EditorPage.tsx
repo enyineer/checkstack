@@ -43,7 +43,7 @@ import {
  * @example
  * const sections = [{ id: "basics", title: "Basics" }, { id: "schedule", title: "Schedule" }];
  * const editor = useEditorSections({ prefix: "mt", sections, issues });
- * useSaveShortcut({ onSave: save });
+ * useSaveShortcut({ onSave: save, pending: create.isPending });
  * <PageLayout title="Schedule maintenance" maxWidth="full">
  *   <EditorBody index={editor.indexProps}>
  *     <EditorSection {...editor.sectionProps("basics")} summary="...">...</EditorSection>
@@ -477,25 +477,40 @@ export function useEditorSections<Id extends string>({
   };
 }
 
-/** Ctrl/Cmd+S runs `onSave` (capture phase, so a focused control does not also act). */
+/**
+ * Ctrl/Cmd+S runs `onSave` (capture phase, so a focused control does not also
+ * act). One press is one save: a held key does not repeat it, and a press while
+ * a save is still running does nothing, like the disabled Save button.
+ */
 export function useSaveShortcut({
   onSave,
+  pending,
   enabled = true,
   settling = false,
 }: {
   onSave: () => void;
+  /** A save is running: the same value the {@link EditorSaveBar} gets. */
+  pending: boolean;
   enabled?: boolean;
   /** Same as `settling` of {@link EditorSaveBar}. */
   settling?: boolean;
 }): void {
-  const save = useAfterValidatorLoad(onSave, { hold: settling });
+  // Checked when the save runs, not when the key went down: a press can wait
+  // for the validator while another save starts.
+  const save = useAfterValidatorLoad(
+    () => {
+      if (!pending) onSave();
+    },
+    { hold: settling },
+  );
   React.useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
       if (!isSaveShortcut(event)) return;
+      // Also for a repeated press, or the browser opens its own save dialog.
       event.preventDefault();
       event.stopPropagation();
-      save();
+      if (!event.repeat) save();
     };
     globalThis.addEventListener("keydown", onKey, { capture: true });
     return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
