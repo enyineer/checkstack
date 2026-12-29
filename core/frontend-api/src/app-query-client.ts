@@ -72,9 +72,14 @@ function withDefaults({ config }: { config: QueryClientConfig }): QueryClientCon
  * the list stays without it until the page is reloaded. This client lets the
  * first answer in, so the page is not kept waiting, and then invalidates that
  * query once more.
+ *
+ * `cancelRefetch: false` works the same way for a query that has data: the
+ * running fetch finishes and its answer is shown, then the query is asked once
+ * more. Without that, changes that arrive faster than a slow read answers would
+ * cancel it every time, and the page would never update.
  */
 export class AppQueryClient extends QueryClient {
-  /** First loads that will be invalidated again, so a burst causes one refetch. */
+  /** Running fetches that will be followed by another, so a burst causes one refetch. */
   readonly #followUps = new WeakMap<Query, Promise<void>>();
 
   constructor(config: QueryClientConfig = {}) {
@@ -85,22 +90,24 @@ export class AppQueryClient extends QueryClient {
     filters?: InvalidateQueryFilters<TTaggedQueryKey>,
     options?: InvalidateOptions,
   ): Promise<void> {
-    const firstLoads = this.getQueryCache()
+    const kept = this.getQueryCache()
       .findAll(filters)
       .filter(
-        (query) => query.state.fetchStatus !== "idle" && query.state.data === undefined,
+        (query) =>
+          query.state.fetchStatus !== "idle" &&
+          (query.state.data === undefined || options?.cancelRefetch === false),
       );
     const invalidated = super.invalidateQueries(filters, options);
-    if (firstLoads.length === 0) return invalidated;
+    if (kept.length === 0) return invalidated;
     return Promise.all([
       invalidated,
-      ...firstLoads.map((query) =>
-        this.#invalidateAfterFirstLoad({ query, refetchType: filters?.refetchType }),
+      ...kept.map((query) =>
+        this.#invalidateAfterFetch({ query, refetchType: filters?.refetchType }),
       ),
     ]).then(() => {});
   }
 
-  #invalidateAfterFirstLoad({
+  #invalidateAfterFetch({
     query,
     refetchType,
   }: {
@@ -109,20 +116,19 @@ export class AppQueryClient extends QueryClient {
   }): Promise<void> {
     const planned = this.#followUps.get(query);
     if (planned) return planned;
-    const followUp = Promise.resolve(query.promise).then(
-      () => {
-        this.#followUps.delete(query);
-        return super.invalidateQueries({
-          queryKey: query.queryKey,
-          exact: true,
-          refetchType,
-        });
-      },
-      // The load failed: there is no old answer, and a retry asks anew.
-      () => {
-        this.#followUps.delete(query);
-      },
-    );
+    const again = () => {
+      this.#followUps.delete(query);
+      return super.invalidateQueries(
+        { queryKey: query.queryKey, exact: true, refetchType },
+        // A fetch that already replaced the awaited one is newer than the change.
+        { cancelRefetch: false },
+      );
+    };
+    const followUp = Promise.resolve(query.promise).then(again, () => {
+      if (query.state.data !== undefined) return again();
+      // The first load failed: there is no old answer, and a retry asks anew.
+      this.#followUps.delete(query);
+    });
     this.#followUps.set(query, followUp);
     return followUp;
   }

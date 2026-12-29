@@ -13,8 +13,8 @@ import {
   type InvalidationCoalescer,
 } from "./invalidation-coalescer";
 import {
+  invalidateTarget,
   invalidationBucketKey,
-  queryMatchesResource,
   resolveEnvelopeResourceId,
   type InvalidationTarget,
 } from "./signal-invalidation";
@@ -29,11 +29,10 @@ import {
  *
  * During active health checking, many `healthcheck` signals arrive in a short
  * burst; without coalescing each one invalidates `[["healthcheck"]]` and every
- * catalog subscriber refetches `getBulkSystemHealthStatus`, with rapid
- * successive invalidations cancelling the in-flight fetch (503s) and refetching
- * again. 300ms collapses such a burst into a single trailing refetch while
- * staying well below human-perceptible latency, so an isolated lone signal
- * still refreshes the UI within a third of a second.
+ * catalog subscriber refetches `getBulkSystemHealthStatus` over and over. 300ms
+ * collapses such a burst into a single trailing refetch while staying well below
+ * human-perceptible latency, so an isolated lone signal still refreshes the UI
+ * within a third of a second.
  */
 const INVALIDATION_WINDOW_MS = 300;
 
@@ -74,8 +73,8 @@ const INVALIDATION_MAX_WAIT_MS = 2000;
  * two seconds), while distinct resources stay
  * independent (stream A's burst never collapses stream B's, nor degrades into a
  * blanket invalidation). Invalidation is idempotent, so this is
- * correctness-preserving - it only removes redundant, mutually-cancelling
- * in-flight refetches.
+ * correctness-preserving - it only removes redundant refetches. A refetch that
+ * still runs is never canceled (see {@link invalidateTarget}).
  *
  * Renders nothing. Mount once near the QueryClientProvider so its useQueryClient
  * call resolves to the same client used by the rest of the app.
@@ -99,24 +98,8 @@ export function SignalAutoInvalidator(): React.ReactNode {
       maxWaitMs: INVALIDATION_MAX_WAIT_MS,
       scheduler: globalTimerScheduler,
       keyOf: invalidationBucketKey,
-      flush: ({ job }) => {
-        const { pluginId, resourceId } = job;
-        if (resourceId === undefined) {
-          queryClientRef.current.invalidateQueries({ queryKey: [[pluginId]] });
-          return;
-        }
-        // Resource-scoped: restrict to the plugin's cache with the queryKey
-        // filter (AND semantics), then keep only queries matching this resource
-        // or the whole-plugin opt-in.
-        queryClientRef.current.invalidateQueries({
-          queryKey: [[pluginId]],
-          predicate: (query) =>
-            queryMatchesResource({
-              query: { queryHash: query.queryHash, meta: query.meta },
-              resourceId,
-            }),
-        });
-      },
+      flush: ({ job }) =>
+        void invalidateTarget({ queryClient: queryClientRef.current, target: job }),
     });
   }
 
