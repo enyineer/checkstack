@@ -1,5 +1,10 @@
 import { pluginError } from "@checkstack/common/host";
-import { DEFAULT_MAX_REQUEST_BODY_BYTES } from "@checkstack/backend-api";
+import {
+  DEFAULT_MAX_PROCEDURE_BODY_BYTES,
+  DEFAULT_MAX_REQUEST_BODY_BYTES,
+} from "@checkstack/backend-api";
+import type { MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 
 type HttpHandler = (req: Request) => Promise<Response>;
 
@@ -24,9 +29,15 @@ export function setHandlerBodyLimit({
   limits.set(handler, maxBodyBytes);
 }
 
+/** Core routes that are neither a procedure nor a plugin handler and take a file. */
+const CORE_UPLOAD_PATHS = new Set(["/api/pluginmanager/upload-tarball"]);
+
 /**
  * The largest body `pathname` accepts: what the longest-prefix plugin handler
- * opted into (never below the default), else the platform default.
+ * declared, else the default of a handler; and for everything no handler serves,
+ * the default of a procedure. A procedure's body is read and parsed before
+ * anything knows who the caller is, and parsed JSON takes many times its size,
+ * so that limit is small.
  */
 export function bodyLimitFor({
   handlers,
@@ -44,8 +55,25 @@ export function bodyLimitFor({
       limit: limits.get(handler) ?? DEFAULT_MAX_REQUEST_BODY_BYTES,
     };
   }
-  return Math.max(
-    best?.limit ?? DEFAULT_MAX_REQUEST_BODY_BYTES,
-    DEFAULT_MAX_REQUEST_BODY_BYTES,
-  );
+  // A discovery document takes no body worth more than a procedure's.
+  if (best && !pathname.startsWith("/.well-known/")) return best.limit;
+  return CORE_UPLOAD_PATHS.has(pathname)
+    ? DEFAULT_MAX_REQUEST_BODY_BYTES
+    : DEFAULT_MAX_PROCEDURE_BODY_BYTES;
+}
+
+/**
+ * Refuses a body over `limitFor(pathname)`: a declared length before a byte is
+ * read, a chunked body as soon as it is over.
+ */
+export function createBodyLimitMiddleware({
+  limitFor,
+}: {
+  limitFor: (pathname: string) => number;
+}): MiddlewareHandler {
+  return (c, next) =>
+    bodyLimit({
+      maxSize: limitFor(new URL(c.req.raw.url).pathname),
+      onError: (context) => context.json({ error: "Payload Too Large" }, 413),
+    })(c, next);
 }

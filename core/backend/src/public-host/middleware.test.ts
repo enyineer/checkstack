@@ -15,12 +15,12 @@ const registry = {
 };
 
 /** Minimal Hono Context stub exposing only what the middleware touches. */
-function fakeCtx(host: string | undefined, path: string) {
+function fakeCtx(host: string | undefined, path: string, forwarded?: string) {
   let notFound = false;
   const c = {
     req: {
       header: (name: string) =>
-        name.toLowerCase() === "host" ? host : undefined,
+        ({ host, "x-forwarded-host": forwarded })[name.toLowerCase()],
       path,
     },
     notFound: () => {
@@ -31,10 +31,15 @@ function fakeCtx(host: string | undefined, path: string) {
   return { c, didNotFound: () => notFound };
 }
 
-async function run(host: string | undefined, path: string, primaryHost = "app.acme.com") {
+async function run(
+  host: string | undefined,
+  path: string,
+  primaryHost = "app.acme.com",
+  forwarded?: string,
+) {
   const mw = createHostRoutingMiddleware({ registry, primaryHost });
   const next = mock(async () => {});
-  const { c, didNotFound } = fakeCtx(host, path);
+  const { c, didNotFound } = fakeCtx(host, path, forwarded);
   await mw(c, next);
   return { passed: next.mock.calls.length === 1, blocked: didNotFound() };
 }
@@ -42,6 +47,26 @@ async function run(host: string | undefined, path: string, primaryHost = "app.ac
 describe("createHostRoutingMiddleware", () => {
   it("passes through on the primary host without resolving", async () => {
     expect(await run("app.acme.com", "/api/statuspage/listStatusPages")).toEqual({
+      passed: true,
+      blocked: false,
+    });
+  });
+
+  it("holds on a public domain whichever header names it, whatever the other one says", async () => {
+    const path = "/api/catalog/listSystems";
+    for (const [host, forwarded] of [
+      ["status.acme.com", "x.invalid"],
+      ["status.acme.com", "app.acme.com"],
+      ["app.acme.com", "status.acme.com"],
+      ["checkstack:3000", "x.invalid, status.acme.com"],
+      ["checkstack:3000", "a.invalid, b.invalid, c.invalid, d.invalid, e.invalid, status.acme.com"],
+    ]) {
+      expect(await run(host, path, "app.acme.com", forwarded)).toEqual({
+        passed: false,
+        blocked: true,
+      });
+    }
+    expect(await run("checkstack:3000", path, "app.acme.com", "app.acme.com")).toEqual({
       passed: true,
       blocked: false,
     });

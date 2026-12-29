@@ -62,7 +62,7 @@ location / {
 The same applies to any other proxy (HAProxy, Apache, a cloud L7 load balancer): if it rewrites the `Host` header, it must forward the original host in `X-Forwarded-Host`.
 
 > [!CAUTION]
-> If your edge rewrites `Host` to the upstream **and** sends no `X-Forwarded-Host`, the visitor's hostname is lost before it reaches Checkstack, and custom domains cannot work - the page renders as the admin app. This is the one edge setting custom domains depend on. Checkstack reads `X-Forwarded-Host` first (first hop of a comma list), then falls back to `Host`.
+> If your edge rewrites `Host` to the upstream **and** sends no `X-Forwarded-Host`, the visitor's hostname is lost before it reaches Checkstack, and custom domains cannot work - the page renders as the admin app. This is the one edge setting custom domains depend on. Checkstack looks at both headers: as soon as one of them names a status page domain, only that page is served, whatever the other one says.
 
 ## 5. Terminate TLS at your edge
 

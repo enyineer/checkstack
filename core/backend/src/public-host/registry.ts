@@ -27,13 +27,8 @@ export function normalizeHost(raw: string | null | undefined): string | null {
  * (first hop) and falls back to `Host`, so a custom domain still resolves to its
  * status page behind such a proxy.
  *
- * This MUST match how the backend derives `requestOrigin` (which already honors
- * `X-Forwarded-Host`): if routing used the raw `Host` while origin used the
- * forwarded host, a request behind a Host-rewriting proxy would resolve to the
- * INTERNAL host for routing (no public match -> the admin bundle is served) even
- * though the browser is on the custom domain. That mismatch made custom domains
- * load the admin app in production while every test - which sends `Host`
- * directly, with no proxy in front - passed.
+ * Only for asking ABOUT a domain. What a request may reach is decided by
+ * {@link matchPublicRequest}, which does not trust one header over the other.
  *
  * `header` is the request's header getter (e.g. Hono's `c.req.header`), taken as
  * a function so the resolver is pure and unit-testable without a live request.
@@ -44,6 +39,55 @@ export function resolveRequestHost(
   const forwarded = header("x-forwarded-host");
   const firstHop = forwarded?.split(",")[0]?.trim();
   return normalizeHost(firstHop || header("host"));
+}
+
+/** More hops than any real proxy chain; each unknown host costs a lookup. */
+const MAX_REQUEST_HOSTS = 5;
+
+/**
+ * Every host a request names: the raw `Host` and each hop of
+ * `X-Forwarded-Host`, which a visitor can send too when the edge passes it on.
+ * The last hop comes first: a proxy appends, so the first ones are the visitor's.
+ */
+function requestHosts(
+  header: (name: string) => string | null | undefined,
+): { raw: string; host: string }[] {
+  const hosts = new Map<string, string>();
+  const forwarded = header("x-forwarded-host")?.split(",").toReversed() ?? [];
+  for (const value of [header("host") ?? "", ...forwarded]) {
+    const host = normalizeHost(value);
+    if (host && !hosts.has(host)) hosts.set(host, value.trim());
+  }
+  return [...hosts]
+    .slice(0, MAX_REQUEST_HOSTS)
+    .map(([host, raw]) => ({ host, raw }));
+}
+
+/**
+ * The public surface a request belongs to, or null for the app itself.
+ *
+ * The lockdown holds as soon as ANY host of the request is a public domain: an
+ * edge may put that domain in `Host` or in `X-Forwarded-Host`, and the other
+ * header is then the internal address or whatever the visitor sent. A visitor
+ * can only lock themselves out with it, never open the app on a public domain.
+ *
+ * `rawHost` is the matching host as the request wrote it (with its port).
+ */
+export async function matchPublicRequest({
+  registry,
+  primaryHost,
+  header,
+}: {
+  registry: Pick<PublicHostRegistry, "resolve">;
+  primaryHost: string | null;
+  header: (name: string) => string | null | undefined;
+}): Promise<{ match: PublicHostMatch; rawHost: string } | null> {
+  for (const { raw, host } of requestHosts(header)) {
+    if (host === primaryHost) continue;
+    const match = await registry.resolve(host);
+    if (match) return { match, rawHost: raw };
+  }
+  return null;
 }
 
 interface CacheEntry {
