@@ -141,8 +141,8 @@ export function anomalyProblemReport({
 }
 
 /**
- * Report one anomaly edge to its problem. Fail-soft: the anomaly row is
- * already written, and a lost report must never fail the detector run.
+ * Report one anomaly edge to its problem and say whether that worked. It never
+ * throws: a lost report must not fail the detector run.
  */
 export async function reportAnomalyProblem({
   problems,
@@ -153,7 +153,7 @@ export async function reportAnomalyProblem({
   problems: AnomalyProblemReporter;
   catalogClient: Pick<InferClient<typeof CatalogApi>, "getSystem">;
   logger: Logger;
-}): Promise<void> {
+}): Promise<boolean> {
   try {
     const system = await catalogClient.getSystem({ systemId: input.systemId });
     await problems.report(
@@ -164,11 +164,13 @@ export async function reportAnomalyProblem({
         observedAt: new Date(),
       }),
     );
+    return true;
   } catch (error) {
     logger.warn(
       `Failed to report anomaly ${input.edge} for ${input.systemId} (${input.fieldPath})`,
       error,
     );
+    return false;
   }
 }
 

@@ -2,6 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
   cleanup,
+  fireEvent,
   mockApi,
   renderPlugin,
   userPersona,
@@ -162,6 +163,81 @@ describe("System hub anomalies tab body", () => {
     await settle();
     expect(view.queryByText("Mute all")).toBeNull();
     expect(anomalyCalls({ calls: view.calls, procedure: "getAnomalies" })).toBe(0);
+  });
+});
+
+describe("a mute made while the check had one item of its type", () => {
+  const SHARED = "collectors.http.request.latencyMs";
+  const ITEM = "collectors.http.request#item-2.latencyMs";
+  const anomaly = {
+    id: "an-1",
+    systemId: "sys-1",
+    configurationId: "check-1",
+    environmentId: null,
+    fieldPath: ITEM,
+    kind: "spike",
+    state: "anomaly",
+    direction: "above",
+    observedValue: "720",
+    baselineValue: 300,
+    deviation: 2.9,
+    startedAt: "2026-01-01T00:00:00.000Z",
+    confirmedAt: "2026-01-01T00:05:00.000Z",
+    recoveredAt: null,
+    suppressedAt: null,
+  } as unknown as AnomalyDto;
+
+  const setup = () => {
+    const mutes = new Set([SHARED]);
+    const anomalyApi = mockApi(AnomalyApi, {
+      getAnomalies: async ({ state }) =>
+        state === undefined || state === "anomaly" ? [anomaly] : [],
+      listAnomalyNotificationMutes: async () =>
+        [...mutes].map((fieldPath) => ({
+          systemId: "sys-1",
+          fieldPath,
+          mutedAt: "2026-01-01T00:00:00.000Z",
+        })),
+      unmuteAnomalyNotification: async ({ fieldPath = "" }) => {
+        mutes.delete(fieldPath);
+        return { success: true };
+      },
+      muteAnomalyNotification: async ({ fieldPath = "" }) => {
+        mutes.add(fieldPath);
+        return { success: true };
+      },
+    });
+    return { mutes, anomalyApi };
+  };
+
+  it("shows on the item in the anomalies tab, and can be removed there", async () => {
+    const { mutes, anomalyApi } = setup();
+    const view = await renderPlugin({
+      plugin,
+      extension: "anomaly.system-tab.anomalies",
+      extensionProps: { system },
+      apis: [
+        anomalyApi,
+        mockApi(CatalogApi, { listSystemEnvironments: async () => [] }),
+        mockApi(HealthCheckApi, { getSystemAssociations: async () => [] }),
+      ],
+    });
+    fireEvent.click(await view.findByRole("button", { name: "Unmute" }));
+    expect(await view.findByRole("button", { name: "Mute" })).toBeTruthy();
+    expect([...mutes]).toEqual([]);
+  });
+
+  it("shows once in the Follow menu, and can be removed there", async () => {
+    const { mutes, anomalyApi } = setup();
+    const view = await renderPlugin({
+      ui: <AnomalyFieldMuteList resourceKey="sys-1" />,
+      apis: [anomalyApi],
+    });
+    await view.findByRole("button", { name: /^Unmute / });
+    expect(view.getAllByRole("button", { name: /^(Unmute|Mute) (?!system)/ })).toHaveLength(1);
+    fireEvent.click(view.getByRole("button", { name: /^Unmute / }));
+    expect(await view.findByRole("button", { name: /^Mute (?!system)/ })).toBeTruthy();
+    expect([...mutes]).toEqual([]);
   });
 });
 

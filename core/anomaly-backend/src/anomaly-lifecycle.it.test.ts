@@ -55,7 +55,13 @@ const collectorRegistry = {
 
 const logger = { debug() {}, info() {}, warn() {}, error() {} };
 const cache = { get: async () => undefined, set: async () => {} };
-const catalogClient = { getSystem: async () => ({ name: "Checkout" }) };
+let catalogFails = false;
+const catalogClient = {
+  getSystem: async () => {
+    if (catalogFails) throw new Error("catalog is down");
+    return { name: "Checkout" };
+  },
+};
 
 let testDb: TestDb<typeof schema>;
 let broadcasts: { newState: string }[] = [];
@@ -175,6 +181,7 @@ describe.skipIf(!isIntegrationEnabled())("the life of an anomaly (shared Postgre
       await testDb.db.delete(table);
     }
     broadcasts = [];
+    catalogFails = false;
     problems = createInMemoryProblems({ kind: metricAnomalyProblem, notify: async () => {} });
   });
 
@@ -266,6 +273,27 @@ describe.skipIf(!isIntegrationEnabled())("the life of an anomaly (shared Postgre
       });
       await run({ latencyMs: 900 });
       expect(await statesOf()).toEqual(["recovered"]);
+    });
+
+    it("keeps the anomaly open until its problem could be closed", async () => {
+      await setBaseline({ mean: 100 });
+      await run({ latencyMs: 900, times: 5 });
+      const problemStates = () => problems.problems().map(({ state }) => state);
+      expect(problemStates()).toEqual(["open"]);
+      await new AnomalyService(testDb.db).updateAnomalyConfig(CHECK, {
+        ...settings,
+        enabled: false,
+      });
+
+      catalogFails = true;
+      expect(await settle()).toEqual({ closed: 0 });
+      await run({ latencyMs: 900 });
+      expect(await statesOf()).toEqual(["anomaly"]);
+
+      catalogFails = false;
+      expect(await settle()).toEqual({ closed: 1 });
+      expect(await statesOf()).toEqual(["recovered"]);
+      expect(problemStates()).not.toContain("open");
     });
 
     it("leaves anomalies alone while their settings cannot be read", async () => {

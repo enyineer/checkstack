@@ -931,17 +931,6 @@ export class AnomalyService {
   }
 
   /**
-   * For a given (system, fieldPath), return the set of userIds that have
-   * muted notifications. A row with empty fieldPath ("") for the system
-   * counts as a mute regardless of which field triggered the dispatch.
-   * Used by the notification dispatcher to populate `excludeUserIds`.
-   *
-   * `candidateUserIds` is optional — when omitted, returns every user
-   * that ever muted this (system, field). The notification backend
-   * intersects against actual followers anyway, so a broader exclude
-   * set is harmless.
-   */
-  /**
    * Whether the message about an anomaly goes out under the settings of this
    * moment, and whether the value is watched at all by now.
    */
@@ -1004,6 +993,17 @@ export class AnomalyService {
     return row;
   }
 
+  /**
+   * For a given (system, fieldPath), return the set of userIds that have
+   * muted notifications. A row with empty fieldPath ("") for the system
+   * counts as a mute regardless of which field triggered the dispatch.
+   * Used by the notification dispatcher to populate `excludeUserIds`.
+   *
+   * `candidateUserIds` is optional — when omitted, returns every user
+   * that ever muted this (system, field). The notification backend
+   * intersects against actual followers anyway, so a broader exclude
+   * set is harmless.
+   */
   async getMutedUserIds({
     systemId,
     fieldPath,

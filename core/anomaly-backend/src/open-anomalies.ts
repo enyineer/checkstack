@@ -118,18 +118,36 @@ async function removeRow({
 /**
  * End an open anomaly of a value nobody watches anymore: no later run will ever
  * say it is normal again. A suspicion goes away, a confirmed anomaly recovers
- * and its problem closes.
+ * and its problem closes. Returns whether the anomaly is closed: when its
+ * problem could not be closed, both stay open and the next run or the hourly
+ * analyzer tries again.
  */
 export async function closeUnwatchedAnomaly({
   row,
   ...deps
-}: AnomalyLifecycleDeps & { row: AnomalyRow }): Promise<void> {
-  if (row.state === "recovered") return;
+}: AnomalyLifecycleDeps & { row: AnomalyRow }): Promise<boolean> {
+  if (row.state === "recovered") return true;
   if (row.state === "suspicious") {
     await removeRow({ row, deps });
     await announceState({ row, newState: "cleared", deps });
-    return;
+    return true;
   }
+  // The problem first: nothing looks at a recovered row again.
+  const problemClosed = await reportAnomalyProblem({
+    edge: "unwatched",
+    anomalyKind: row.kind,
+    systemId: row.systemId,
+    environmentId: row.environmentId,
+    configurationId: row.configurationId,
+    fieldPath: row.fieldPath,
+    observedValue: row.observedValue,
+    baselineMean: row.baselineValue ?? 0,
+    startedAt: row.startedAt,
+    problems: deps.problems,
+    catalogClient: deps.catalogClient,
+    logger: deps.logger,
+  });
+  if (!problemClosed) return false;
   await deps.entityWriter.write({
     id: row.id,
     apply: async ({ tx }) => {
@@ -146,20 +164,7 @@ export async function closeUnwatchedAnomaly({
     },
   });
   await announceState({ row, newState: "recovered", deps });
-  await reportAnomalyProblem({
-    edge: "unwatched",
-    anomalyKind: row.kind,
-    systemId: row.systemId,
-    environmentId: row.environmentId,
-    configurationId: row.configurationId,
-    fieldPath: row.fieldPath,
-    observedValue: row.observedValue,
-    baselineMean: row.baselineValue ?? 0,
-    startedAt: row.startedAt,
-    problems: deps.problems,
-    catalogClient: deps.catalogClient,
-    logger: deps.logger,
-  });
+  return true;
 }
 
 /** Remove an open anomaly and its problem: the check or check item is gone. */
@@ -231,8 +236,7 @@ export async function settleOpenAnomalies({
       ),
     });
     if (watched) continue;
-    await closeUnwatchedAnomaly({ row, ...deps });
-    closed += 1;
+    if (await closeUnwatchedAnomaly({ row, ...deps })) closed += 1;
   }
   return { closed };
 }
