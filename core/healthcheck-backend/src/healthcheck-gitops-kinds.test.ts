@@ -1177,6 +1177,16 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
   });
 
   it("an empty list unassigns every check, an omitted one changes nothing", async () => {
+    mockService.configs.push({
+      id: "hc-config-1",
+      name: "DB Check",
+      strategyId: "test.strategy",
+      config: {},
+      intervalSeconds: 60,
+      paused: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     const ext = buildExtension();
     const sync = (extensionSpec: Parameters<typeof ext.reconcile>[0]["extensionSpec"]) =>
       ext.reconcile({
@@ -1188,7 +1198,7 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
         },
         extensionSpec,
         entityId: "sys-123",
-        context: contextWithRefs,
+        context: { ...mockContext, resolveEntityRef: async () => "hc-config-1" },
       });
 
     await sync([{ ref: { kind: "Healthcheck", name: "db-check" } }]);
