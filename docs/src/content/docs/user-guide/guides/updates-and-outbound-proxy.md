@@ -33,7 +33,7 @@ When a newer release is available and **Notify admins** is on, every user holdin
 
 **Settings > Platform > Outbound network** configures how Checkstack reaches the public internet. The proxy applies to every outbound download and call: file downloads, the update check and usage reports (when you opted in to usage reporting). It does not affect calls to internal services. The page also holds trusted certificates and download mirrors; see [Running in a corporate network](/checkstack/user-guide/guides/running-in-a-corporate-network/).
 
-- **Proxy URL** - the proxy for outbound calls. The URL often carries credentials, so it is stored encrypted and never shown again; leave the field empty to keep the current value.
+- **Proxy URL** - the proxy for outbound calls. The URL often carries credentials, so it is stored encrypted and never shown again; leave the field empty to keep the current value, or click **Clear** to remove the stored proxy.
 - **Bypass proxy for** - a comma-separated list of hosts or domains that connect directly, without the proxy, for example `localhost, .internal`.
 
 If no proxy is set here, Checkstack falls back to the standard environment variables, so a proxy configured for the whole container also works:

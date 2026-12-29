@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { CHANGES_SAVED } from "@checkstack/common";
 import {
   readyData,
@@ -10,14 +10,15 @@ import {
   sandboxFormValueToPolicyInput,
   sandboxPolicyForm,
   sandboxPolicyToFormValue,
+  type SandboxPolicyFormValue,
 } from "@checkstack/script-packages-common";
 import {
   QueryErrorState,
   SchemaForm,
   SettingsPageLayout,
-  useEditorForm,
+  followLoaded,
+  useInitOnceForKey,
 } from "@checkstack/ui";
-import { DEFAULT_SANDBOX_FORM } from "./sandbox-settings.logic";
 
 const TITLE = "Script safety";
 
@@ -30,18 +31,27 @@ const SettingsContent: React.FC = () => {
     },
   });
 
-  // gcTime 0: the form seeds once from this read (see query-invalidation). A
-  // save invalidates it, so a fresh `dataUpdatedAt` seeds the form again.
+  // gcTime 0: the form never opens on an old cached policy (see
+  // query-invalidation).
   const policyRead = client.getSandboxPolicy.useGatedQuery(undefined, {
     gcTime: 0,
   });
-  const policyUpdatedAt =
-    policyRead.state === "ready" ? policyRead.dataUpdatedAt : 0;
-  const { form, setForm, data: policy } = useEditorForm({
-    data: readyData(policyRead),
-    key: () => policyUpdatedAt,
-    toForm: sandboxPolicyToFormValue,
-    initial: DEFAULT_SANDBOX_FORM,
+  const policy = readyData(policyRead);
+  const stored = useMemo(
+    () => (policy ? sandboxPolicyToFormValue(policy) : undefined),
+    [policy],
+  );
+  const [form, setForm] = useState<SandboxPolicyFormValue | undefined>();
+  const [seen, setSeen] = useState<SandboxPolicyFormValue | undefined>();
+  useInitOnceForKey({
+    value: stored,
+    // By content: the read also runs again when the window gets the focus, and
+    // that must not throw away what the person is typing.
+    key: useMemo(() => JSON.stringify(stored), [stored]),
+    onInit: (next) => {
+      setForm(form && seen ? followLoaded({ draft: form, before: seen, next }) : next);
+      setSeen(next);
+    },
   });
 
   // A failed read must never open the form on its safe defaults: saving them
@@ -57,15 +67,14 @@ const SettingsContent: React.FC = () => {
       </SettingsPageLayout>
     );
   }
-  const stored = policy ? sandboxPolicyToFormValue(policy) : undefined;
 
   return (
     <SettingsPageLayout
       title={TITLE}
       allowed={policyRead.state !== "denied"}
-      loading={stored === undefined && policyRead.state !== "denied"}
+      loading={form === undefined && policyRead.state !== "denied"}
     >
-      {stored && (
+      {stored && form && (
         <SchemaForm
           form={sandboxPolicyForm}
           value={form}
@@ -76,7 +85,11 @@ const SettingsContent: React.FC = () => {
           card
           requireChanges
           onSubmit={async (parsed) => {
-            await saveMutation.mutateAsync(sandboxFormValueToPolicyInput(parsed));
+            const saved = await saveMutation.mutateAsync(
+              sandboxFormValueToPolicyInput(parsed),
+            );
+            // The server tidies what was typed (the address list, for example).
+            setForm(sandboxPolicyToFormValue(saved));
           }}
         />
       )}

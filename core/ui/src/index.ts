@@ -292,6 +292,7 @@ export {
 export * from "./components/SettingsPageLayout";
 export {
   SettingsForm,
+  followLoaded,
   type SettingsFormProps,
 } from "./components/SettingsForm";
 export * from "./components/PluginConfigForm";

@@ -2,6 +2,8 @@ import { implement } from "@orpc/server";
 import type { AnyContractProcedure } from "@orpc/contract";
 import type { z } from "zod";
 import type { SettingsDefinition } from "@checkstack/common";
+import { schemaHasSecret } from "@checkstack/common/host";
+import { storedSecretFieldsOf } from "./config-secrets";
 import type { SettingsService } from "./config-service";
 import type { AuthUser } from "./types";
 import {
@@ -81,12 +83,23 @@ export function createSettingsRouter<
     }
   >;
 
-  const redact = async (settings: SettingsService) =>
-    settings.getRedacted(definition);
+  const redact = (settings: SettingsService) => settings.getRedacted(definition);
+  /** The redacted value plus which secrets are stored (see `SettingsReadOf`). */
+  const read = async (settings: SettingsService) => {
+    const redacted = await redact(settings);
+    if (!schemaHasSecret(definition.schema)) return redacted;
+    return {
+      ...redacted,
+      storedSecretFields: storedSecretFieldsOf({
+        schema: definition.schema,
+        data: await settings.find(definition),
+      }),
+    };
+  };
 
   return {
     [names.get]: os[names.get].handler(async () => {
-      return redact(await getSettings());
+      return read(await getSettings());
     }),
     [names.update]: os[names.update].handler(async ({ input, context }) => {
       const settings = await getSettings();
@@ -101,9 +114,8 @@ export function createSettingsRouter<
       }
       const value = await settings.update({ def: definition, patch });
       await onChange?.({ value });
-      const redacted = await redact(settings);
-      await afterChange?.({ redacted });
-      return redacted;
+      await afterChange?.({ redacted: await redact(settings) });
+      return read(settings);
     }),
   };
 }

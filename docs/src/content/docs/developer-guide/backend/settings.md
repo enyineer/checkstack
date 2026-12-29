@@ -104,6 +104,8 @@ const save = client.setRetentionSettings.useMutation();
 </QueryBoundary>;
 ```
 
+When the settings have a `secret()` field, the get and update procedures also return `storedSecretFields`, the names of the secrets that hold a value. Pass it on (`storedSecretFields={value.storedSecretFields}`): each stored secret is then shown as stored, with **Clear** to remove it. A saved secret leaves the form.
+
 The form ends with one **Save changes** button, off until something changed. A settings page whose form is not built from a schema ends with `SettingsSaveBar`, which draws the same button and **Discard**:
 
 ```tsx
