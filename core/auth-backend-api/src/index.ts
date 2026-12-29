@@ -10,6 +10,7 @@ export * from "./link-flow";
 export * from "./oauth-urls";
 export {
   CLIENT_IP_HEADER,
+  clientIpForLimits,
   resolveClientIp,
   trustedProxyHopsFromEnv,
 } from "./client-ip";

@@ -18,6 +18,11 @@ export interface RoleEditorState {
   basePreset: RoleBasePreset;
   selected: ReadonlySet<string>;
   extraRules: readonly string[];
+  /**
+   * Stored removals the catalog does not list, because their plugin is not
+   * loaded. They are saved back, or the role would gain them with the plugin.
+   */
+  unlistedRemoved: readonly string[];
 }
 
 /** What the editor opens for. */
@@ -63,6 +68,7 @@ export function seedRoleEditorState({
       basePreset: "none",
       selected: new Set(),
       extraRules: [],
+      unlistedRemoved: [],
     };
   }
   const name =
@@ -85,11 +91,20 @@ export function seedRoleEditorState({
         isAdmin ? all : basePresetIds({ catalog, basePreset }),
       ),
       extraRules: [],
+      unlistedRemoved: [],
     };
   }
 
   const base = new Set(basePresetIds({ catalog, basePreset: role.basePreset }));
-  const selected = new Set([...base, ...role.capabilities.added]);
+  const listed = new Set(
+    catalog.groups.flatMap((group) => group.capabilities.map(({ id }) => id)),
+  );
+  // Only the role that holds unlisted grants may keep them; a copy cannot.
+  const keepsUnlisted = mode === "edit";
+  const selected = new Set([
+    ...base,
+    ...role.capabilities.added.filter((id) => keepsUnlisted || listed.has(id)),
+  ]);
   for (const id of role.capabilities.removed) selected.delete(id);
   return {
     name,
@@ -97,6 +112,9 @@ export function seedRoleEditorState({
     basePreset: role.basePreset,
     selected,
     extraRules: role.extraRules,
+    unlistedRemoved: keepsUnlisted
+      ? role.capabilities.removed.filter((id) => !listed.has(id))
+      : [],
   };
 }
 
@@ -141,9 +159,12 @@ export function toCapabilityDraft({
     draft: {
       basePreset: state.basePreset,
       added: [...state.selected],
-      removed: basePresetIds({ catalog, basePreset: state.basePreset }).filter(
-        (id) => !state.selected.has(id),
-      ),
+      removed: [
+        ...basePresetIds({ catalog, basePreset: state.basePreset }).filter(
+          (id) => !state.selected.has(id),
+        ),
+        ...state.unlistedRemoved,
+      ],
     },
     registry,
   });

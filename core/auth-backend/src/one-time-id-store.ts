@@ -1,4 +1,4 @@
-import { lt, sql } from "drizzle-orm";
+import { lt, lte, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 
@@ -35,7 +35,9 @@ export async function consumeOneTimeId({
     .onConflictDoUpdate({
       target: schema.consumedOneTimeId.key,
       set: { expiresAt: sql`excluded.expires_at` },
-      setWhere: sql`${schema.consumedOneTimeId.expiresAt} <= ${now}`,
+      // Through the column, so the date is written the way it was stored (UTC),
+      // whatever time zone the process runs in.
+      setWhere: lte(schema.consumedOneTimeId.expiresAt, now),
     })
     .returning({ key: schema.consumedOneTimeId.key });
   return { firstUse: rows.length > 0 };

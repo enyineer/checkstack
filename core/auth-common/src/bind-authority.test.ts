@@ -1,17 +1,26 @@
 import { describe, expect, test } from "bun:test";
 import { isApplicationBindable } from "./bind-authority";
 
+/** Without teams, unless a test names them. */
+const bindable = (
+  args: Pick<
+    Parameters<typeof isApplicationBindable>[0],
+    "appAccessRules" | "callerAccessRules"
+  > &
+    Partial<Parameters<typeof isApplicationBindable>[0]>,
+) => isApplicationBindable({ appTeamIds: [], callerTeamIds: [], ...args });
+
 describe("isApplicationBindable", () => {
   test("admin caller (*) may bind any application", () => {
     expect(
-      isApplicationBindable({
+      bindable({
         appAccessRules: ["incident.incident.manage", "notification.send"],
         callerAccessRules: ["*"],
       }),
     ).toBe(true);
     // even an app that itself holds `*`
     expect(
-      isApplicationBindable({
+      bindable({
         appAccessRules: ["*"],
         callerAccessRules: ["*"],
       }),
@@ -20,7 +29,7 @@ describe("isApplicationBindable", () => {
 
   test("non-admin caller cannot bind an app holding * (escalation)", () => {
     expect(
-      isApplicationBindable({
+      bindable({
         appAccessRules: ["*"],
         callerAccessRules: ["incident.incident.manage"],
       }),
@@ -29,7 +38,7 @@ describe("isApplicationBindable", () => {
 
   test("bindable when the app's rules are a subset of the caller's", () => {
     expect(
-      isApplicationBindable({
+      bindable({
         appAccessRules: ["notification.send"],
         callerAccessRules: ["notification.send", "incident.incident.manage"],
       }),
@@ -38,7 +47,7 @@ describe("isApplicationBindable", () => {
 
   test("not bindable when the app holds a rule the caller lacks (escalation)", () => {
     expect(
-      isApplicationBindable({
+      bindable({
         appAccessRules: ["notification.send", "catalog.system.manage"],
         callerAccessRules: ["notification.send"],
       }),
@@ -47,7 +56,7 @@ describe("isApplicationBindable", () => {
 
   test("an app with no rules is bindable by anyone", () => {
     expect(
-      isApplicationBindable({ appAccessRules: [], callerAccessRules: [] }),
+      bindable({ appAccessRules: [], callerAccessRules: [] }),
     ).toBe(true);
   });
 });
@@ -55,7 +64,7 @@ describe("isApplicationBindable", () => {
 describe("isApplicationBindable - level implication", () => {
   test("a caller holding x.manage may bind an app holding x.read and x.operate", () => {
     expect(
-      isApplicationBindable({
+      bindable({
         appAccessRules: ["a.thing.read", "a.thing.operate"],
         callerAccessRules: ["a.thing.manage"],
       }),
@@ -64,10 +73,24 @@ describe("isApplicationBindable - level implication", () => {
 
   test("a caller holding only x.read may not bind an app holding x.manage", () => {
     expect(
-      isApplicationBindable({
+      bindable({
         appAccessRules: ["a.thing.manage"],
         callerAccessRules: ["a.thing.read"],
       }),
     ).toBe(false);
+  });
+});
+
+describe("isApplicationBindable - teams", () => {
+  const rules = { appAccessRules: ["a.thing.read"], callerAccessRules: ["a.thing.read"] };
+  test("needs the caller to be in every team of the application", () => {
+    expect(bindable({ ...rules, appTeamIds: ["t1"], callerTeamIds: ["t1", "t2"] })).toBe(true);
+    expect(bindable({ ...rules, appTeamIds: ["t1", "t3"], callerTeamIds: ["t1"] })).toBe(false);
+    expect(bindable({ ...rules, appTeamIds: ["t1"], callerTeamIds: [] })).toBe(false);
+  });
+  test("an administrator may bind it whatever its teams", () => {
+    expect(
+      bindable({ ...rules, callerAccessRules: ["*"], appTeamIds: ["t1"], callerTeamIds: [] }),
+    ).toBe(true);
   });
 });

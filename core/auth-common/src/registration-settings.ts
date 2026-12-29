@@ -23,8 +23,14 @@ export const registrationSettings = defineSettings({
       .describe(
         "When on, anyone who can open Checkstack can create an account and gets the Viewer role. This also covers the first sign-in through a method such as GitHub, LDAP or SAML. When off, only people who already have an account can sign in.",
       ),
+    allowPasswordForProviderUsers: z
+      .boolean()
+      .default(false)
+      .describe(
+        "When on, somebody who signs in through a provider such as LDAP, SAML or GitHub can add a password with Forgot password. That password keeps working after the provider removes them.",
+      ),
   }),
-  default: { allowRegistration: false },
+  default: { allowRegistration: false, allowPasswordForProviderUsers: false },
   access: authAccess.registration,
   names: { get: "getRegistrationSettings", update: "setRegistrationStatus" },
   ai: {

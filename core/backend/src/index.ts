@@ -1,5 +1,5 @@
 import { noBackendExportError } from "./plugin-manager/register-plugin";
-import { hostServices, installProcessErrorHandlers } from "@checkstack/backend-api/host";
+import { hostServices, installProcessErrorHandlers, stampPeerIp } from "@checkstack/backend-api/host";
 import { parseInstanceNamespace, createInstanceRuntime, type WsConnectionHandlers } from "@checkstack/backend-api/host";
 import type { Server } from "bun";
 import { type Context, Hono } from "hono";
@@ -1577,6 +1577,7 @@ const fetch = async (
   server: Server<ServerWsData>
 ): Promise<Response | undefined> => {
   const url = new URL(req.url);
+  stampPeerIp({ headers: req.headers, peerIp: server.requestIP(req)?.address });
 
   // Platform endpoints (/.checkstack/*) bypass the boot gate so orchestrators
   // can poll a booting process. Everything else waits until plugin routes

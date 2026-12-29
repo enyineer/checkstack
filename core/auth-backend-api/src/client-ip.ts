@@ -1,3 +1,6 @@
+import { isIP } from "node:net";
+import { PEER_IP_HEADER } from "@checkstack/backend-api";
+
 /**
  * Client-IP resolution for rate limiting and session metadata.
  *
@@ -23,8 +26,8 @@ export const TRUSTED_PROXY_HOPS_ENV = "CHECKSTACK_TRUSTED_PROXY_HOPS";
 
 /**
  * Header Checkstack sets (and always overwrites) on requests it hands to
- * better-auth, carrying the client IP resolved by {@link resolveClientIp}. It
- * is only consulted by better-auth when trusted-proxy mode is enabled.
+ * better-auth, carrying the client IP resolved by {@link clientIpForLimits}. It
+ * is the only header better-auth reads the address from.
  */
 export const CLIENT_IP_HEADER = "x-checkstack-client-ip";
 
@@ -78,4 +81,32 @@ export function resolveClientIp({
   if (forwarded.length === 0) return undefined;
   const index = Math.max(0, forwarded.length - trustedProxyHops);
   return forwarded[index];
+}
+
+/** A plain address out of a header entry (`1.2.3.4:5678`, `[2001:db8::1]:443`). */
+function plainIp(entry: string | undefined): string | undefined {
+  if (!entry) return undefined;
+  const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(entry)?.[1];
+  const withPort = /^(\d+\.\d+\.\d+\.\d+):\d+$/.exec(entry)?.[1];
+  const ip = bracketed ?? withPort ?? entry;
+  return isIP(ip) === 0 ? undefined : ip;
+}
+
+/**
+ * The address an IP-based limit counts a request against: the client IP of
+ * {@link resolveClientIp}, else the address the connection came from. A request
+ * without a usable header must not share one counter with everybody else, or a
+ * few people signing in at once lock each other out.
+ */
+export function clientIpForLimits({
+  headers,
+  trustedProxyHops,
+}: {
+  headers: Headers;
+  trustedProxyHops: number | undefined;
+}): string | undefined {
+  return (
+    plainIp(resolveClientIp({ headers, trustedProxyHops })) ??
+    plainIp(headers.get(PEER_IP_HEADER) ?? undefined)
+  );
 }

@@ -199,6 +199,19 @@ const UpsertExternalUserInputSchema = z.object({
    * A placeholder is never marked verified.
    */
   emailIsPlaceholder: z.boolean().optional(),
+  /**
+   * Other ids an earlier version of the strategy may have stored for this same,
+   * already authenticated identity (the LDAP plugin stored the name as it was
+   * typed). Tried in order, without regard to letter case, only when
+   * `accountId` itself is unknown; the found account then answers to
+   * `accountId`. Never pass an id the directory did not confirm.
+   */
+  previousAccountIds: z.array(ResourceIdSchema).max(5).optional(),
+  /**
+   * `false` signs in only somebody who already has an account (or gets one
+   * linked); an unknown person is refused instead of created.
+   */
+  createIfMissing: z.boolean().optional(),
 });
 
 const UpsertExternalUserOutputSchema = z.discriminatedUnion("outcome", [
@@ -817,7 +830,8 @@ export const authContract = {
     docs: {
       summary: "Delete a user account and its sessions",
       sideEffects: [
-        "Deletes the user, their role memberships, sessions and sign-in accounts in one transaction.",
+        "Deletes the user, their role memberships, sessions, sign-in accounts, personal access tokens, connected AI tools and the OAuth clients they registered in one transaction. Open browsers are signed out at once.",
+        "API applications the user created keep working and are now listed as created by the caller.",
         "Emits the user-deleted hook so other plugins clean up their per-user data (notification preferences, theme, and so on).",
       ],
       notes: [
@@ -1509,6 +1523,14 @@ export const authContract = {
       errors: [
         { code: "NOT_FOUND", when: "No strategy has this id." },
         {
+          code: "FORBIDDEN",
+          when: "The caller is not a full administrator and changes the configuration of an external or OAuth method.",
+        },
+        {
+          code: "BAD_REQUEST",
+          when: "The server address changed but a stored secret (such as the bind password) was not entered again.",
+        },
+        {
           code: "PRECONDITION_FAILED",
           when: "Disabling would leave no administrator with a connected, enabled sign-in method (lockout guard). Connect another method first, or use the break-glass CLI.",
         },
@@ -1523,6 +1545,10 @@ export const authContract = {
     },
     userType: "user",
     access: [authAccess.strategies],
+    accessNote: {
+      summary:
+        "Changing the configuration of an external or OAuth sign-in method needs full administrator rights, because it decides who gets in and with which roles. Other callers can only switch the method on or off. A stored secret has to be entered again when the server address changes.",
+    },
   })
     .route({ method: "PATCH" })
     .input(
@@ -1976,6 +2002,7 @@ export const authContract = {
       ],
       notes: [
         "The full secret is returned once and cannot be read again; use `regenerateApplicationSecret` to replace it.",
+        "Refused when the default Applications role holds an access rule the caller does not hold.",
       ],
       idempotent: false,
     },
@@ -2175,7 +2202,7 @@ export const authContract = {
       label: "List bindable applications",
       effect: "read",
       description:
-        "List the applications the caller may bind as an automation service account (those whose access is a subset of the caller's). Set includeAccessRules to also return each application's effective rules.",
+        "List the applications the caller may bind as an automation service account (those whose access rules and teams are a subset of the caller's). Set includeAccessRules to also return each application's effective rules.",
     },
     userType: "user",
     access: [],
@@ -2249,7 +2276,7 @@ export const authContract = {
       label: "Get team",
       effect: "read",
       description:
-        "Get one team with its members and managers. Find the team id with {{tool:auth.getTeams}}.",
+        "Get one team with its members, managers and applications. Find the team id with {{tool:auth.getTeams}}.",
     },
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -2272,6 +2299,10 @@ export const authContract = {
           ),
           managers: z.array(
             z.object({ id: ResourceIdSchema, name: z.string(), email: z.string() }),
+          ),
+          /** API applications in the team; they hold its roles like a member. */
+          applications: z.array(
+            z.object({ id: ResourceIdSchema, name: z.string() }),
           ),
         })
         .optional(),
@@ -2430,6 +2461,74 @@ export const authContract = {
     .route({ method: "DELETE" })
     .input(z.object({ teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."), userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
+    .output(z.void()),
+
+  addApplicationToTeam: proc({
+    docs: {
+      summary: "Add an application to a team",
+      sideEffects: [
+        "The application holds the team's roles from its next request on, on private resources too.",
+        "Automations that run as the application get the same access.",
+      ],
+      notes: [
+        "Also needs the global team manage rule or being a manager of this team.",
+        "Refused when the application holds access rules, or is in a team, that the caller does not have.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      label: "Add application to team",
+      effect: "mutate",
+      description:
+        "Add an API application (service account) to a team, so it can use what the team can, for example a CI key for one team's systems. Find the application id with {{tool:auth.getApplications}} and the team id with {{tool:auth.getTeams}}.",
+    },
+    userType: "user",
+    interactiveOnly: true,
+    access: [authAccess.applications],
+    accessNote: {
+      summary:
+        "besides the rule, the caller must be a global `auth.teams.manage` holder " +
+        "or a MANAGER of the team in `teamId`, and must hold every access rule and " +
+        "team the application already has (a `*` administrator may add any).",
+    },
+  })
+    .input(z.object({
+      teamId: ResourceIdSchema.describe("Team id, from auth.getTeams."),
+      applicationId: ResourceIdSchema.describe("Application id, from auth.getApplications."),
+    }))
+    .output(z.void()),
+
+  removeApplicationFromTeam: proc({
+    docs: {
+      summary: "Remove an application from a team",
+      sideEffects: [
+        "The application, and automations that run as it, lose the team's access.",
+      ],
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      label: "Remove application from team",
+      effect: "destructive",
+      description:
+        "Remove an API application (service account) from a team, revoking the access the team gives it. Find the applications of a team with {{tool:auth.getTeam}}.",
+    },
+    userType: "authenticated",
+    interactiveOnly: true,
+    access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
+    accessNote: {
+      summary:
+        "a service, a global `auth.teams.manage` holder, or a MANAGER of the team " +
+        "in `teamId`. Enforced by `assertTeamManagementAccess`.",
+    },
+  })
+    .route({ method: "DELETE" })
+    .input(z.object({
+      teamId: ResourceIdSchema.describe("Team id, from auth.getTeams."),
+      applicationId: ResourceIdSchema.describe("Application id, from auth.getTeam."),
+    }))
     .output(z.void()),
 
   addTeamManager: proc({
@@ -3673,6 +3772,46 @@ export const authContract = {
   })
     .input(z.object({ subject: z.string().min(1).max(512) }))
     .output(z.object({ allowed: z.boolean() })),
+
+  /**
+   * Take one login attempt for a subject BEFORE checking the password, in one
+   * step with the decision, so parallel attempts cannot pass the cap together
+   * (`checkLoginThrottle` followed by `recordLoginFailure` can). Call
+   * `releaseLoginAttempt` for every outcome other than a wrong password.
+   */
+  reserveLoginAttempt: proc({
+    docs: {
+      summary: "Take one login attempt for a subject before checking the password (auth strategies only)",
+      description: "Counts the attempt and decides in one step, shared by every pod. Give the attempt back with `releaseLoginAttempt` unless the password was wrong.",
+      sideEffects: [
+        "Increments the shared attempt counter for the subject, unless the subject is already at the limit.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+    serviceScope: ["auth-*"],
+  })
+    .input(z.object({ subject: z.string().min(1).max(512) }))
+    .output(z.object({ allowed: z.boolean() })),
+
+  /** Give back an attempt taken with `reserveLoginAttempt` that was not a wrong password. */
+  releaseLoginAttempt: proc({
+    docs: {
+      summary: "Give back a login attempt that did not fail on a wrong password (auth strategies only)",
+      sideEffects: [
+        "Decrements the shared attempt counter for the subject, never below zero.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+    serviceScope: ["auth-*"],
+  })
+    .input(z.object({ subject: z.string().min(1).max(512) }))
+    .output(z.void()),
 
   /**
    * Atomically mark a one-time identifier (e.g. a SAML assertion fingerprint)

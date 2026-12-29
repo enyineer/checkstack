@@ -250,3 +250,4 @@ export {
   type PluginInstallerExtensionPoint,
 } from "./plugin-source";
 export * from "./staleness";
+export { PEER_IP_HEADER } from "./peer-ip";

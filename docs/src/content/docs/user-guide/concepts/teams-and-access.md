@@ -83,7 +83,7 @@ Roles answer "what kinds of things may you do?" Teams answer "to which resources
 
 A team carries:
 
-- A list of **members**, by user or application ID.
+- A list of **members**: people, and API applications that then have the same roles.
 - A list of **team managers**, who can manage that team's membership and managers without holding global admin.
 - A list of **roles on resources**: "this team is a `<role>` of `<resource>`".
 
@@ -223,7 +223,7 @@ A few patterns that show up often:
 | **Settings > Organization > Teams and access > Visitors** (`/settings/access/guests`) | Choose what visitors who are not signed in can see, with a review before it applies. (Admin.) |
 | **Settings > Organization > Teams and access > Access checker** (`/settings/access/checker`) | Ask why a user, application, team, role or guest can or cannot do something. |
 | **Settings > Organization > Teams and access > Teams** (`/settings/access/teams`) | The first tab of Teams and access, shown to people who can change teams: `auth.teams.manage` holders and managers of at least one team. A plain team member does not see the page; **Settings > Personal > Profile** lists their teams and their role in each instead. The tab lists the teams you can see - every team with `auth.teams.read`, otherwise just the ones you manage - with the number of members and of systems each one looks after (sortable). Create teams (admin) and open one to see its page (see [The team page](#the-team-page)). |
-| **Settings > Organization > Teams and access > Applications** (`/settings/access/applications`) | Issue API keys, assign them roles and team memberships. (Admin.) |
+| **Settings > Organization > Teams and access > Applications** (`/settings/access/applications`) | Issue API keys and assign them roles. (Admin.) Teams are assigned on the team page. |
 | **A system's page > Settings tab > Access** | See which teams look after the system and their roles, add or remove teams, change a role and mark the system private. Owners of the system and admins can edit; everyone else sees the grants and who to ask. |
 | **A resource's page -> Who can manage this** | See who can change a resource (and the people by name), and (with the Owner role or admin) grant a team access to it. The same editor appears on health-check configurations, incidents and maintenances. |
 
@@ -233,7 +233,7 @@ Open a team from the list (the address becomes `/settings/access/teams?team=<id>
 
 1. **Systems this team looks after.** Each system with the team's role on it (Viewer, Responder, Editor or Owner). If you may share a system (you are an admin, may manage all systems through your role or your own team is its Owner) you can change the role, remove the system, or add another system with a role. Systems you cannot share show the role as a badge. Lowering or removing your own team's last Owner or Editor role asks for confirmation first, because you could not undo it yourself.
 2. **Also covers.** Counts of what the team reaches through those systems: incidents, health checks, SLOs, streams, dashboards, status pages and dependencies. Nothing to configure here; it shows what the roles above already imply.
-3. **Members and managers.** The people and applications on the team, and its managers.
+3. **Members and managers**, then **Applications.** The people on the team, its managers, and the API applications that can do what the team can.
 4. **Channels and Following.** Shown to the team's managers and notification admins: the team's shared notification channels and what the team follows. See [Send a team's alerts to a shared channel](/checkstack/user-guide/guides/team-channels/).
 5. **Direct access and creation rights.** Roles granted straight on one incident, one check or any other non-system object, plus which resource types the team may create. A grant on something that has since been deleted reads "Deleted incident" (or the matching type) with a remove button for administrators, never a raw id. Checkstack also removes such leftovers by itself: deleting an object releases its grants, and a safe background sweep at startup and every six hours clears the rest.
 

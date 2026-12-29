@@ -204,6 +204,7 @@ function buildAuth(db: Db) {
     db,
     logger: silentLogger,
     baseUrl: "https://checkstack.example",
+    mayAddPassword: async () => true,
     readLinkUserId: async () => socialConnect.userId,
     onSessionsRevoked: noRevokedSessions,
   });
@@ -396,6 +397,7 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(next).toEqual({
           kind: "signed-in",
           userId: user,
+          accountId: "jane",
           created: false,
           linked: false,
           revokedSessionIds: [],

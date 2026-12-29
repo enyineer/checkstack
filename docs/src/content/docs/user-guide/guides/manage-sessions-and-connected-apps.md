@@ -28,7 +28,7 @@ Click **Revoke** next to the entry and confirm.
 Click **Sign out of all other sessions** and confirm. This signs out every other browser session and revokes every connected app, including apps with offline access. The browser you are using stays signed in.
 
 > [!TIP]
-> If you think your password or a device was compromised, change your password first, then use **Sign out of all other sessions**. A password reset through **Forgot password** also signs out every browser session.
+> If you think your password or a device was compromised, change your password first, then use **Sign out of all other sessions**. A password reset through **Forgot password** does more: it signs out every browser session, revokes your personal access tokens and disconnects your AI tools.
 
 ## Manage another user's sessions (admins)
 

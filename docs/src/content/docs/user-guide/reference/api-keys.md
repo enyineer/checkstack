@@ -18,7 +18,7 @@ External applications provide programmatic access to the Checkstack API for non-
 3. Enter a name and optional description
 4. **Copy the secret immediately** - it will never be shown again
 
-New applications are automatically assigned the `applications` role. Assign additional roles via the inline checkboxes in the Applications table.
+New applications are automatically assigned the `applications` role. If your administrators gave that role permissions, you can only create an application when you hold them yourself. Assign additional roles via the inline checkboxes in the Applications table.
 
 ## Token format
 
@@ -44,9 +44,14 @@ Use the **Replace secret** button on the Applications table to replace a key. Th
 
 ## Team assignments
 
-Applications can be assigned to teams for resource-level access control. When an application is a member of a team, it can access resources that team has been granted access to.
+An application in a team can do what the team can, on private systems too. Use this to give a CI key or an automation's service account one team's systems instead of a role that covers everything.
 
-The same Teams page that manages user assignments handles applications - add the application as a team member.
+1. Open **Settings > Organization > Teams and access > Teams** and open the team.
+2. Under **Applications**, choose the application in **Add an application**. It has the team's access from its next request on.
+
+You need to be allowed to manage applications and to manage the team, and the application must not be able to do more than you. A manager of the team can take an application out again with **Remove**.
+
+Only members of all its teams (and administrators) can edit the application, replace its secret or let an automation run as it.
 
 ## Security best practices
 

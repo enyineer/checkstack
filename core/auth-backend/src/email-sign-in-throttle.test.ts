@@ -7,7 +7,7 @@ import {
   createEmailSignInThrottlePlugin,
   emailSignInThrottleKey,
   isFailedCredentialSignIn,
-  recordEmailSignInOutcome,
+  settleEmailSignIn,
   shouldRefuseEmailSignIn,
 } from "./email-sign-in-throttle";
 
@@ -52,15 +52,15 @@ describe("isFailedCredentialSignIn", () => {
 
 describe("shouldRefuseEmailSignIn", () => {
   it("refuses once the email is over the failure cap", async () => {
-    const isAllowed = mock(async () => false);
+    const reserve = mock(async () => false);
     expect(
       await shouldRefuseEmailSignIn({
         body: { email: "Victim@Example.com", password: "x" },
-        isAllowed,
+        reserve,
         logger: silentLogger,
       }),
     ).toBe(true);
-    expect(isAllowed).toHaveBeenCalledWith(
+    expect(reserve).toHaveBeenCalledWith(
       emailSignInThrottleKey({ email: "victim@example.com" }),
     );
   });
@@ -69,22 +69,22 @@ describe("shouldRefuseEmailSignIn", () => {
     expect(
       await shouldRefuseEmailSignIn({
         body: { email: "a@b.c", password: "x" },
-        isAllowed: async () => true,
+        reserve: async () => true,
         logger: silentLogger,
       }),
     ).toBe(false);
   });
 
   it("does not throttle a body without an email (better-auth rejects it)", async () => {
-    const isAllowed = mock(async () => false);
+    const reserve = mock(async () => false);
     expect(
       await shouldRefuseEmailSignIn({
         body: { password: "x" },
-        isAllowed,
+        reserve,
         logger: silentLogger,
       }),
     ).toBe(false);
-    expect(isAllowed).not.toHaveBeenCalled();
+    expect(reserve).not.toHaveBeenCalled();
   });
 
   it("fails open when the throttle store errors (IP limiter still applies)", async () => {
@@ -92,7 +92,7 @@ describe("shouldRefuseEmailSignIn", () => {
     expect(
       await shouldRefuseEmailSignIn({
         body: { email: "a@b.c" },
-        isAllowed: () => Promise.reject(new Error("db down")),
+        reserve: () => Promise.reject(new Error("db down")),
         logger: { warn },
       }),
     ).toBe(false);
@@ -100,37 +100,44 @@ describe("shouldRefuseEmailSignIn", () => {
   });
 });
 
-describe("recordEmailSignInOutcome", () => {
-  it("records a failed sign-in against the normalized email", async () => {
-    const recordFailure = mock(async () => {});
-    await recordEmailSignInOutcome({
+describe("settleEmailSignIn", () => {
+  const settle = async (returned: unknown) => {
+    const release = mock(async () => {});
+    await settleEmailSignIn({
       body: { email: "Bob@Example.com" },
-      returned: new APIError("UNAUTHORIZED"),
-      recordFailure,
+      returned,
+      release,
       logger: silentLogger,
     });
-    expect(recordFailure).toHaveBeenCalledWith(
-      emailSignInThrottleKey({ email: "bob@example.com" }),
-    );
+    return release;
+  };
+
+  it("keeps the attempt of a wrong email/password", async () => {
+    expect(await settle(new APIError("UNAUTHORIZED"))).not.toHaveBeenCalled();
   });
 
-  it("never counts a successful sign-in", async () => {
-    const recordFailure = mock(async () => {});
-    await recordEmailSignInOutcome({
-      body: { email: "bob@example.com" },
-      returned: { redirect: false, token: "t", user: { id: "u" } },
-      recordFailure,
-      logger: silentLogger,
-    });
-    expect(recordFailure).not.toHaveBeenCalled();
+  it("keeps nothing extra for our own refusal: it took no attempt", async () => {
+    expect(await settle(new APIError("TOO_MANY_REQUESTS"))).not.toHaveBeenCalled();
+  });
+
+  it("gives the attempt of a success or another refusal back", async () => {
+    for (const returned of [
+      { redirect: false, token: "t", user: { id: "u" } },
+      new APIError("FORBIDDEN"),
+      new APIError("BAD_REQUEST"),
+    ]) {
+      expect(await settle(returned)).toHaveBeenCalledWith(
+        emailSignInThrottleKey({ email: "bob@example.com" }),
+      );
+    }
   });
 
   it("swallows a store error so the sign-in response is unchanged", async () => {
     const warn = mock(() => {});
-    await recordEmailSignInOutcome({
+    await settleEmailSignIn({
       body: { email: "bob@example.com" },
-      returned: new APIError("UNAUTHORIZED"),
-      recordFailure: () => Promise.reject(new Error("db down")),
+      returned: { token: "t" },
+      release: () => Promise.reject(new Error("db down")),
       logger: { warn },
     });
     expect(warn).toHaveBeenCalledTimes(1);
@@ -139,8 +146,8 @@ describe("recordEmailSignInOutcome", () => {
 
 describe("createEmailSignInThrottlePlugin", () => {
   const plugin = createEmailSignInThrottlePlugin({
-    isAllowed: async () => true,
-    recordFailure: async () => {},
+    reserve: async () => true,
+    release: async () => {},
     logger: silentLogger,
   });
 

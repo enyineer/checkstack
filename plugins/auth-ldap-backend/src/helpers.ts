@@ -50,6 +50,48 @@ export const buildLdapSearchFilter = ({
   return template.replaceAll("{0}", () => escaped);
 };
 
+/** Ids longer than this do not fit an account id. */
+const MAX_ACCOUNT_ID_LENGTH = 200;
+
+/**
+ * The account id of an authenticated directory entry: its username attribute in
+ * lower case. Directories match a username without regard to letter case, and a
+ * filter may match on more than one attribute, so the name as it was typed is
+ * not an identity. An entry without the attribute falls back to the typed name.
+ *
+ * `previousAccountIds` are the ids this entry may already be stored under:
+ * earlier versions recorded the name as it was typed.
+ */
+export const ldapAccountIds = ({
+  entry,
+  usernameAttribute,
+  typedUsername,
+}: {
+  entry: Record<string, unknown>;
+  usernameAttribute: string;
+  typedUsername: string;
+}): { accountId: string; previousAccountIds: string[] } => {
+  const wanted = usernameAttribute.trim().toLowerCase();
+  const raw = Object.entries(entry).find(
+    ([key]) => key.toLowerCase() === wanted,
+  )?.[1];
+  // Values of a multi-valued attribute have no order, so sort them.
+  const values = (Array.isArray(raw) ? raw : [raw])
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.trim().toLowerCase())
+    .filter((value) => value !== "" && value.length <= MAX_ACCOUNT_ID_LENGTH)
+    .toSorted();
+  const typed = typedUsername.trim().toLowerCase();
+  const accountId = values[0] ?? typed;
+  const known = [accountId, typed, typedUsername.toLowerCase(), ...values];
+  return {
+    accountId,
+    previousAccountIds: [...new Set(known)]
+      .filter((value) => value.length <= MAX_ACCOUNT_ID_LENGTH)
+      .slice(0, 5),
+  };
+};
+
 /** Single message for "user not found" AND "wrong password" (no enumeration). */
 export const INVALID_CREDENTIALS_MESSAGE = "Username or password is not right.";
 

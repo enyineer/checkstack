@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/server";
 import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
 import { authUpgradeNotices } from "./upgrade-notices";
 import { legacyApi } from "./legacy-api";
@@ -5,7 +6,7 @@ import { mcp } from "@better-auth/mcp";
 import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 import { buildAuthGuidance } from "./ai/guidance";
 import { createProposeRoleTool } from "./ai/propose-role-tool";
-import { buildMcpProviderOptions } from "./mcp-provider-options";
+import { buildMcpProviderOptions, mcpUnavailableReason } from "./mcp-provider-options";
 import { betterAuth } from "better-auth";
 import type { BetterAuthPlugin } from "better-auth/types";
 import * as socialProviderFactories from "better-auth/social-providers";
@@ -65,6 +66,8 @@ import { seedSystemRoles, syncAccessRulesToDb } from "./access-rule-sync";
 import { carryOverRenamedPluginAccess } from "./renamed-plugins";
 import { selectAccessRulesToRemove } from "./plugin-access-rule-cleanup";
 import { createAuthCache, type AuthCache } from "./auth-cache";
+import { createConsentGuardPlugin, UNUSED_OAUTH_PATHS } from "./consent-guard";
+import { createPasswordReset } from "./password-reset";
 import { createSocialLinkingHooks } from "./social-account-linking";
 import { createLinkByCodeService } from "./link-by-code";
 import { createLinkCodeChannelRegistry } from "./link-code-channels";
@@ -72,7 +75,7 @@ import {
   authStrategyExtensionPoint,
   linkCodeChannelExtensionPoint,
   CLIENT_IP_HEADER,
-  resolveClientIp,
+  clientIpForLimits,
   trustedProxyHopsFromEnv,
   type AuthStrategy,
 } from "@checkstack/auth-backend-api";
@@ -101,9 +104,9 @@ import {
   verifyPersonalAccessToken,
 } from "./personal-access-tokens";
 import {
-  isLoginAllowed,
+  releaseLoginAttempt,
+  reserveLoginAttempt,
   pruneExpiredLoginThrottleRows,
-  recordLoginFailure,
 } from "./login-throttle";
 import { createEmailSignInThrottlePlugin } from "./email-sign-in-throttle";
 import { pruneExpiredOneTimeIds } from "./one-time-id-store";
@@ -140,17 +143,18 @@ const ORPHAN_SWEEP_LOCK_KEY = "auth.orphan-grant-sweep";
 const AUTH_SETTINGS_RECONCILE_INTERVAL_MS = 60_000;
 
 /**
- * Client IP for the DCR rate-limit key. Default: first `X-Forwarded-For` entry
- * (historical); with `CHECKSTACK_TRUSTED_PROXY_HOPS` set, the entry written by
- * the outermost trusted proxy (see `client-ip.ts`).
+ * Hand better-auth the client IP in a header we ALWAYS overwrite (a value the
+ * client sent is discarded). See `client-ip.ts` for how it is chosen.
  */
-function clientIpOf(req: Request): string {
-  return (
-    resolveClientIp({
-      headers: req.headers,
-      trustedProxyHops: trustedProxyHopsFromEnv(),
-    }) ?? "unknown"
-  );
+function withClientIp(incoming: Request): Request {
+  const headers = new Headers(incoming.headers);
+  const clientIp = clientIpForLimits({
+    headers: incoming.headers,
+    trustedProxyHops: trustedProxyHopsFromEnv(),
+  });
+  if (clientIp) headers.set(CLIENT_IP_HEADER, clientIp);
+  else headers.delete(CLIENT_IP_HEADER);
+  return new Request(incoming, { headers });
 }
 
 export default createBackendPlugin({
@@ -673,10 +677,20 @@ export default createBackendPlugin({
           return allowRegistration;
         };
 
+        /** Live: may somebody who signs in through a provider add a password? */
+        const mayAddPasswordLive = async (): Promise<boolean> => {
+          const { allowPasswordForProviderUsers } = await settings.get(registrationSettings);
+          return allowPasswordForProviderUsers;
+        };
+
         const trustedProxyHops = trustedProxyHopsFromEnv();
         if (trustedProxyHops !== undefined) {
           logger.info(
             `Trusted-proxy mode: client IP = X-Forwarded-For entry ${trustedProxyHops} from the right (CHECKSTACK_TRUSTED_PROXY_HOPS).`,
+          );
+        } else if (process.env.NODE_ENV === "production") {
+          logger.warn(
+            "CHECKSTACK_TRUSTED_PROXY_HOPS is not set: sign-in limits count the first X-Forwarded-For entry, which a client can choose, or the address of the connection. Behind a reverse proxy, set it to the number of proxies.",
           );
         }
 
@@ -684,6 +698,7 @@ export default createBackendPlugin({
           db: database,
           logger,
           baseUrl: process.env.BASE_URL,
+          mayAddPassword: mayAddPasswordLive,
           onSessionsRevoked: (sessionIds) =>
             resolvedAuthCache.markSessionsRevoked(sessionIds),
         });
@@ -733,6 +748,15 @@ export default createBackendPlugin({
               "BETTER_AUTH_SECRET environment variable is not defined.",
             );
           }
+
+          const passwordReset = createPasswordReset({
+            db: database as SafeDatabase<typeof schema>,
+            sendTransactional: (input) => clients.notification.sendTransactional(input),
+            baseUrl,
+            logger,
+            authCache: resolvedAuthCache,
+            mayCreatePassword: mayAddPasswordLive,
+          });
 
           const checkstackBridge = {
             id: "checkstack-bridge",
@@ -793,7 +817,17 @@ export default createBackendPlugin({
           };
 
           // AI platform OAuth AS + MCP server settings (off by default).
-          const mcpEnabled = mcpOAuthConfig.enabled;
+          // A stored "on" this address does not support (BASE_URL changed) must
+          // not keep the whole backend from starting.
+          const mcpProblem = mcpOAuthConfig.enabled
+            ? mcpUnavailableReason({ baseUrl })
+            : undefined;
+          if (mcpProblem !== undefined) {
+            logger.error(
+              `AI tools cannot connect: BASE_URL is ${baseUrl}, and connections need an https address (${mcpProblem}). Everything else works. Change BASE_URL or turn the setting off.`,
+            );
+          }
+          const mcpEnabled = mcpOAuthConfig.enabled && mcpProblem === undefined;
           mcpOAuthEnabled = mcpEnabled;
 
           // The OAuth AS + MCP plugin. Enabled only when an operator opts in.
@@ -805,6 +839,7 @@ export default createBackendPlugin({
           // separate shared-Postgres counter enforced below.
           const aiOAuthPlugins = mcpEnabled
             ? [
+                createConsentGuardPlugin(),
                 jwt({ disableSettingJwtHeader: true }),
                 mcp(
                   buildMcpProviderOptions({
@@ -836,7 +871,7 @@ export default createBackendPlugin({
             // OAuth/MCP clients must use the OAuth 2.1 `/oauth2/token` endpoint;
             // the standalone JWT endpoint and response header are not part of
             // that flow and would expose a second token surface.
-            disabledPaths: mcpEnabled ? ["/token"] : [],
+            disabledPaths: mcpEnabled ? ["/token", ...UNUSED_OAUTH_PATHS] : [],
             database: drizzleAdapter(database, {
               provider: "pg",
               schema: { ...schema },
@@ -850,18 +885,16 @@ export default createBackendPlugin({
             rateLimit: {
               customStorage: createBetterAuthRateLimitStore({ db: database }),
             },
-            // Opt-in trusted-proxy mode: the HTTP handler below resolves the
-            // client IP (rightmost-trusted X-Forwarded-For entry) and passes it
-            // in a header it always overwrites, so better-auth's own limiter
-            // keys on the real client instead of a spoofable entry. Unset =
-            // better-auth's default IP handling (unchanged).
-            ...(trustedProxyHops === undefined
-              ? {}
-              : {
-                  advanced: {
-                    ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
-                  },
-                }),
+            advanced: {
+              // The HTTP handler below resolves the client IP and passes it in a
+              // header it always overwrites. better-auth on its own reads only a
+              // single-entry X-Forwarded-For and otherwise counts every client
+              // in ONE bucket.
+              ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+              // Ending all sessions of a user reads them first (each one is
+              // marked ended); the default stops after 100.
+              database: { defaultFindManyLimit: 10_000 },
+            },
             session: {
               cookieCache: {
                 enabled: true,
@@ -877,33 +910,11 @@ export default createBackendPlugin({
               disableSignUp: !registrationAllowed,
               minPasswordLength: 8,
               maxPasswordLength: 128,
-              // A password reset is often the response to a compromise: end
-              // every existing session of that user.
+              // Ends the sessions in the same transaction as the password
+              // write; `onPasswordReset` ends the rest.
               revokeSessionsOnPasswordReset: true,
-              sendResetPassword: async ({ user, token }) => {
-                // Send password reset notification via all enabled strategies
-                // Using void to prevent timing attacks revealing email existence
-                const notificationClient = clients.notification;
-                const resetUrl = `${baseUrl}/auth/reset-password?token=${encodeURIComponent(
-                  token,
-                )}`;
-
-                void notificationClient.sendTransactional({
-                  userId: user.id,
-                  notification: {
-                    title: "Password reset request",
-                    body: `You requested to reset your password. Click the button below to set a new password. This link will expire in 1 hour.\n\nIf you didn't request this, please ignore this message or contact support if you're concerned.`,
-                    action: {
-                      label: "Reset password",
-                      url: resetUrl,
-                    },
-                  },
-                });
-
-                logger.debug(
-                  `Password reset email sent to user: ${user.id}`,
-                );
-              },
+              sendResetPassword: passwordReset.sendResetPassword,
+              onPasswordReset: passwordReset.onPasswordReset,
               resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
             },
             socialProviders,
@@ -987,6 +998,14 @@ export default createBackendPlugin({
                     });
                   },
                 },
+                // Every way better-auth itself ends a session (sign-out, a
+                // password change or reset, its revoke endpoints) passes here,
+                // so a cookie-cached copy ends with the row.
+                delete: {
+                  after: async (session) => {
+                    await resolvedAuthCache.markSessionsRevoked([session.id]);
+                  },
+                },
               },
             },
             account: {
@@ -1012,10 +1031,8 @@ export default createBackendPlugin({
               // Per-email failure throttle on /sign-in/email, independent of
               // the (spoofable-by-default) client IP. Shared-DB counter.
               createEmailSignInThrottlePlugin({
-                isAllowed: (key) => isLoginAllowed({ db: database, key }),
-                recordFailure: async (key) => {
-                  await recordLoginFailure({ db: database, key });
-                },
+                reserve: (key) => reserveLoginAttempt({ db: database, key }),
+                release: (key) => releaseLoginAttempt({ db: database, key }),
                 logger,
               }),
               ...aiOAuthPlugins,
@@ -1152,7 +1169,18 @@ export default createBackendPlugin({
         // The registration and MCP get / update procedures are served by the
         // platform; a saved change reloads authentication on every pod.
         env.registerSettings({ definition: registrationSettings, onChange: reloadAuth });
-        env.registerSettings({ definition: mcpOAuthSettings, onChange: reloadAuth });
+        env.registerSettings({
+          definition: mcpOAuthSettings,
+          beforeChange: ({ patch }) => {
+            if (patch.enabled !== true) return;
+            const baseUrl = process.env.BASE_URL ?? "";
+            if (mcpUnavailableReason({ baseUrl }) === undefined) return;
+            throw new ORPCError("PRECONDITION_FAILED", {
+              message: `AI tools can only connect to an https address. BASE_URL is ${baseUrl || "not set"}. Serve Checkstack over https and change BASE_URL first.`,
+            });
+          },
+          onChange: reloadAuth,
+        });
         rpc.registerRouter({ router: authRouter, contract: authContract, legacyApi });
 
         // 5. Register Better Auth native handler.
@@ -1164,26 +1192,14 @@ export default createBackendPlugin({
         // straight through.
         rpc.registerHttpHandler({
           handler: async (incoming: Request) => {
-          // Trusted-proxy mode: hand better-auth the resolved client IP in a
-          // header we ALWAYS overwrite (a client-sent value is discarded).
-          let req = incoming;
-          if (trustedProxyHops !== undefined) {
-            const headers = new Headers(incoming.headers);
-            const clientIp = resolveClientIp({
-              headers: incoming.headers,
-              trustedProxyHops,
-            });
-            if (clientIp) headers.set(CLIENT_IP_HEADER, clientIp);
-            else headers.delete(CLIENT_IP_HEADER);
-            req = new Request(incoming, { headers });
-          }
+          const req = withClientIp(incoming);
           const url = new URL(req.url);
           if (
             req.method === "POST" &&
             url.pathname.endsWith("/oauth2/register")
           ) {
             const cfg = await settings.get(mcpOAuthSettings);
-            const ip = clientIpOf(req);
+            const ip = req.headers.get(CLIENT_IP_HEADER) ?? "unknown";
             const result = await checkRateLimit({
               db: database as SafeDatabase<typeof schema>,
               key: `dcr:${ip}`,
@@ -1211,11 +1227,11 @@ export default createBackendPlugin({
         // `/.well-known/oauth-authorization-server/api/auth`), so they never
         // reach the `/api/auth` mount above. better-auth's OAuth provider + MCP
         // plugins answer these from their `onRequest` hooks (which run before
-        // the basePath check), so the ORIGINAL request is forwarded unchanged.
+        // the basePath check), so the ORIGINAL address is kept.
         // While the MCP server is disabled the plugins are not installed and
         // better-auth answers 404, which tells a client "no OAuth here".
         for (const wellKnownPath of OAUTH_DISCOVERY_WELL_KNOWN_PATHS) {
-          rpc.registerWellKnownHandler({ handler: async (req: Request) => auth!.handler(req), path: wellKnownPath }
+          rpc.registerWellKnownHandler({ handler: async (req: Request) => auth!.handler(withClientIp(req)), path: wellKnownPath }
           );
         }
 
@@ -1416,10 +1432,6 @@ export default createBackendPlugin({
           database: database as SafeDatabase<typeof schema>,
           logger,
           accessRules: allAccessRules,
-          fullSync: true,
-          // Shared cache: a later pod's boot runs this against a warm cluster
-          // cache, so evict when the sync actually mutates a role's grants
-          // (idempotent no-change = no evict).
           authCache: resolvedAuthCache,
           getCapabilities,
         });

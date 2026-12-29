@@ -112,8 +112,8 @@ export async function loadRoleGrantRows({
       })
       .from(schema.roleCapability)
       .where(inArray(schema.roleCapability.roleId, ids)),
-    // The join to access_rule drops raw grants of rules no plugin registers any
-    // more (mid-cleanup rows), exactly as the old single-table read did.
+    // The join to access_rule drops raw grants whose rule row is gone (its plugin
+    // is being uninstalled). Rules of a plugin that is only not loaded stay.
     runner
       .select({
         roleId: schema.roleAccessRule.roleId,

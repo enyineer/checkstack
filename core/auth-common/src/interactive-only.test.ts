@@ -10,6 +10,7 @@ import { authContract } from "./rpc-contract";
  * list does so here, on purpose.
  */
 const INTERACTIVE_ONLY = [
+  "addApplicationToTeam",
   "addTeamManager",
   "addUserToTeam",
   "createApplication",
@@ -21,6 +22,7 @@ const INTERACTIVE_ONLY = [
   "listPersonalAccessTokens",
   "markEmailVerified",
   "regenerateApplicationSecret",
+  "removeApplicationFromTeam",
   "removeTeamManager",
   "removeUserFromTeam",
   "reportLinkRequestNotMe",

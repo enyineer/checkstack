@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   isPlaceholderEmail,
@@ -851,6 +851,8 @@ export type ExternalLoginOutcome =
   | {
       kind: "signed-in";
       userId: string;
+      /** The id the external account is stored under. */
+      accountId: string;
       created: boolean;
       linked: boolean;
       /**
@@ -870,7 +872,73 @@ export type ExternalLoginOutcome =
       linkFlowToken: string | undefined;
     }
   | { kind: "refused"; reason: "intent-invalid" | "identity-owned-by-other-user" }
-  | { kind: "registration-disabled" };
+  | { kind: "registration-disabled" }
+  /** Unknown person, and the strategy does not create accounts. */
+  | { kind: "no-account" };
+
+/**
+ * The account an authenticated external identity already has: the exact id, else
+ * the first of `previousAccountIds` that matches without regard to letter case.
+ * An account found under another id than `accountId` moves to it, so the person
+ * is recognized from then on; one that differs only in case keeps its id (pods
+ * of an older version compare exactly).
+ */
+async function findExternalAccount({
+  db,
+  providerId,
+  accountId,
+  previousAccountIds,
+  now,
+}: {
+  db: Db;
+  providerId: string;
+  accountId: string;
+  previousAccountIds: readonly string[];
+  now: Date;
+}): Promise<{ userId: string; accountId: string } | undefined> {
+  const [exact] = await db
+    .select({ userId: schema.account.userId, accountId: schema.account.accountId })
+    .from(schema.account)
+    .where(
+      and(
+        eq(schema.account.providerId, providerId),
+        eq(schema.account.accountId, accountId),
+      ),
+    )
+    .limit(1);
+  if (exact) return exact;
+  const candidates = [
+    ...new Set(previousAccountIds.map((id) => id.toLowerCase())),
+  ];
+  if (candidates.length === 0) return undefined;
+  const lowered = sql<string>`lower(${schema.account.accountId})`;
+  const rows = await db
+    .select({
+      id: schema.account.id,
+      userId: schema.account.userId,
+      accountId: schema.account.accountId,
+    })
+    .from(schema.account)
+    .where(
+      and(
+        eq(schema.account.providerId, providerId),
+        inArray(lowered, candidates),
+      ),
+    )
+    .orderBy(asc(schema.account.createdAt), asc(schema.account.id));
+  const found = candidates
+    .map((candidate) =>
+      rows.find((row) => row.accountId.toLowerCase() === candidate),
+    )
+    .find((row) => row !== undefined);
+  if (!found) return undefined;
+  if (found.accountId.toLowerCase() === accountId.toLowerCase()) return found;
+  await db
+    .update(schema.account)
+    .set({ accountId, updatedAt: now })
+    .where(eq(schema.account.id, found.id));
+  return { userId: found.userId, accountId };
+}
 
 /**
  * Resolve an external sign-in to a user and apply the side effects of the
@@ -887,6 +955,8 @@ export async function applyExternalLogin({
   issuer,
   linkIntent: presentedIntent,
   emailIsPlaceholder,
+  previousAccountIds = [],
+  createIfMissing = true,
   isRegistrationAllowed,
   now = new Date(),
 }: {
@@ -900,6 +970,10 @@ export async function applyExternalLogin({
   /** A Connect: the token plus its browser binding (`bindLinkIntent`). */
   linkIntent: BoundLinkIntent | undefined;
   emailIsPlaceholder: boolean;
+  /** Ids an earlier version stored for this identity (any letter case). */
+  previousAccountIds?: readonly string[] | undefined;
+  /** `false`: refuse an unknown person instead of creating a user. */
+  createIfMissing?: boolean;
   isRegistrationAllowed: () => Promise<boolean>;
   now?: Date;
 }): Promise<ExternalLoginOutcome> {
@@ -914,16 +988,13 @@ export async function applyExternalLogin({
     : undefined;
   const linkIntent: LinkIntentFact = consumed?.fact ?? { kind: "none" };
 
-  const [accountRow] = await db
-    .select({ userId: schema.account.userId })
-    .from(schema.account)
-    .where(
-      and(
-        eq(schema.account.providerId, providerId),
-        eq(schema.account.accountId, accountId),
-      ),
-    )
-    .limit(1);
+  const accountRow = await findExternalAccount({
+    db,
+    providerId,
+    accountId,
+    previousAccountIds,
+    now,
+  });
 
   let emailMatch: { userId: string; invitedPending: boolean } | undefined;
   if (!accountRow && linkIntent.kind === "none") {
@@ -943,11 +1014,14 @@ export async function applyExternalLogin({
     emailMatch,
   });
 
+  if (decision.kind === "create" && !createIfMissing) {
+    return { kind: "no-account" };
+  }
   const outcome = await executeDecision({
     db,
     decision,
     providerId,
-    accountId,
+    accountId: accountRow?.accountId ?? accountId,
     email,
     name,
     password,
@@ -995,6 +1069,7 @@ async function executeDecision({
       return {
         kind: "signed-in",
         userId: decision.userId,
+        accountId,
         created: false,
         linked: false,
         revokedSessionIds: [],
@@ -1079,6 +1154,7 @@ async function executeDecision({
       return {
         kind: "signed-in",
         userId,
+        accountId,
         created: false,
         linked: true,
         revokedSessionIds,
@@ -1113,6 +1189,7 @@ async function executeDecision({
       return {
         kind: "signed-in",
         userId,
+        accountId,
         created: true,
         linked: false,
         revokedSessionIds: [],

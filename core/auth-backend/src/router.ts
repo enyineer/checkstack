@@ -88,6 +88,7 @@ import { RoleMembershipStore } from "./role-membership-store";
 import { type AuthCache, createNoopAuthCache } from "./auth-cache";
 import {
   assertCallerHoldsRules,
+  assertCallerInTeamsOf,
   assertMayRemoveRoles,
   isWildcardOrService,
   mayActAsUser,
@@ -125,7 +126,13 @@ import {
 } from "@checkstack/auth-backend-api";
 import type { LinkByCodeService } from "./link-by-code";
 import {
+  assertMayConfigureStrategy,
+  assertSecretsStayWithDestination,
+} from "./strategy-config-guard";
+import {
   isLoginAllowed,
+  releaseLoginAttempt as releaseLoginAttemptRow,
+  reserveLoginAttempt as reserveLoginAttemptRow,
   loginThrottleKey,
   recordLoginFailure as recordLoginFailureRow,
 } from "./login-throttle";
@@ -144,6 +151,7 @@ import {
 } from "./pick-resources";
 import {
   createAccountSessionService,
+  revokeEveryCredentialOfUser,
   type AccountSessionService,
 } from "./account-sessions";
 import { revokeAccountSession, signOutEverywhere } from "./session-revocation";
@@ -641,27 +649,46 @@ export const createAuthRouter = (
       });
     }
 
-    // Delete user and all related records in a transaction
-    // Foreign keys are set to "ON DELETE no action", so we must manually delete related records
-    await internalDb.transaction(async (tx) => {
+    // Delete user and all related records in a transaction. Several foreign keys
+    // are "ON DELETE no action", so what refers to the user goes first
+    // (`delete-user.it.test.ts` fails when a new one is forgotten).
+    const revokedSessionIds = await internalDb.transaction(async (tx) => {
       // Delete user roles (via the store, which owns writes to `user_role`, and
-      // which refuses the last administrator under a lock). No
-      // cache broadcast: a deleted user can never authenticate, so a stale
-      // user -> roles entry is never read and expires via the TTL.
+      // which refuses the last administrator under a lock).
       await roleMembershipStore.deleteUserMemberships({
         runner: tx,
         userId: id,
       });
 
-      // Delete sessions
-      await tx.delete(schema.session).where(eq(schema.session.userId, id));
+      const { browserSessionIds } = await revokeEveryCredentialOfUser({
+        tx,
+        userId: id,
+        now: new Date(),
+      });
+      await tx
+        .delete(schema.oauthClient)
+        .where(eq(schema.oauthClient.userId, id));
+
+      // An API application outlives the person who created it: other systems
+      // use it. The administrator who deletes the account takes it over.
+      if (isRealUser(context.user)) {
+        await tx
+          .update(schema.application)
+          .set({ createdById: context.user.id })
+          .where(eq(schema.application.createdById, id));
+      }
 
       // Delete accounts
       await tx.delete(schema.account).where(eq(schema.account.userId, id));
 
       // Finally, delete the user
       await tx.delete(schema.user).where(eq(schema.user.id, id));
+      return browserSessionIds;
     });
+    // A browser of the deleted user still holds a signed copy of its session,
+    // and the shared cache their roles: end both now, not when they expire.
+    await authCache.markSessionsRevoked(revokedSessionIds);
+    await authCache.invalidateUserRoles(id);
 
     // Emit hook for cross-plugin cleanup (notifications, theme preferences, etc.)
     await context.emitHook({
@@ -744,7 +771,7 @@ export const createAuthRouter = (
         draft,
         registry,
         accessRules: accessRuleRegistry.getAccessRules(),
-        existingExtraRules: [],
+        current: undefined,
       }),
     });
     // Escalation guard: a role manager cannot mint a role carrying access they
@@ -821,7 +848,7 @@ export const createAuthRouter = (
             draft: requested,
             registry,
             accessRules: accessRuleRegistry.getAccessRules(),
-            existingExtraRules: current.extraRules,
+            current,
           }),
         });
         // Delegation guard: a non-`*` role manager may only ADD access they
@@ -1069,15 +1096,43 @@ export const createAuthRouter = (
       id: strategy.id,
       config: strategy.config,
     })) as Record<string, unknown> | undefined;
+    if (config) {
+      await assertSecretsStayWithDestination({ strategy, stored, incoming: config });
+    }
     return runStrategyTest({ strategy, draft: config, stored });
   });
 
-  const updateStrategy = os.updateStrategy.handler(async ({ input }) => {
+  const updateStrategy = os.updateStrategy.handler(async ({ input, context }) => {
     const { id, enabled, config } = input;
     const strategy = strategyRegistry.get({ id });
 
     if (!strategy) {
       throw notFound({ what: "Strategy", id: id });
+    }
+
+    // A stored row that cannot be read (after a changed encryption key) counts
+    // as no configuration, so an administrator can still replace it.
+    let storedIsReadable = true;
+    if (config) {
+      let stored: Record<string, unknown> | undefined;
+      try {
+        stored = (await configService.get({
+          id: strategy.id,
+          config: strategy.config,
+        })) as Record<string, unknown> | undefined;
+      } catch (error) {
+        storedIsReadable = false;
+        logger.error(
+          `Sign-in method ${strategy.id}: the stored settings cannot be read and are replaced as a whole: ${extractErrorMessage(error)}`,
+        );
+      }
+      assertMayConfigureStrategy({
+        caller: context.user,
+        strategy,
+        stored,
+        incoming: config,
+      });
+      await assertSecretsStayWithDestination({ strategy, stored, incoming: config });
     }
 
     // Lockout guard: turning a strategy off must leave at least one platform
@@ -1100,7 +1155,14 @@ export const createAuthRouter = (
 
     // Save strategy configuration (if provided)
     if (config) {
-      await configService.set({ id: id, config: strategy.config, data: config });
+      await configService.set({
+        id: id,
+        config: strategy.config,
+        data: config,
+        // Nobody can tell where an unreadable secret was meant to go, so none
+        // is carried over: it has to be entered again.
+        complete: !storedIsReadable,
+      });
     }
 
     // Save enabled state separately in meta config
@@ -1616,6 +1678,8 @@ export const createAuthRouter = (
         managedRoleIds,
         linkIntent,
         emailIsPlaceholder,
+        previousAccountIds,
+        createIfMissing,
       } = input;
 
       // The identity is recorded under the caller's OWN strategy: a plugin
@@ -1643,9 +1707,17 @@ export const createAuthRouter = (
         issuer: legacyLocalAccountIssuer(providerId),
         linkIntent,
         emailIsPlaceholder: emailIsPlaceholder ?? false,
+        previousAccountIds,
+        createIfMissing: createIfMissing ?? true,
         isRegistrationAllowed: () => isRegistrationAllowed(settings),
       });
 
+      if (outcome.kind === "no-account") {
+        throw new ORPCError("FORBIDDEN", {
+          message:
+            "You have no account here yet. Ask an administrator to add you.",
+        });
+      }
       if (outcome.kind === "registration-disabled") {
         throw new ORPCError("FORBIDDEN", {
           message: "Registration is disabled. Please contact an administrator.",
@@ -1778,7 +1850,9 @@ export const createAuthRouter = (
               runner: tx,
               userId,
               reason: "directory-roles-added",
-              keepAccount: { providerId, accountId },
+              // The id the account is stored under, which may differ from
+              // the asserted one in letter case.
+              keepAccount: { providerId, accountId: outcome.accountId },
             }),
           );
           await authCache.markSessionsRevoked(takeover.revokedSessionIds);
@@ -2329,7 +2403,7 @@ export const createAuthRouter = (
 
   /**
    * Throw FORBIDDEN unless the caller holds every access rule the application
-   * currently has (skipped for `*` admins and services, saving the lookup).
+   * currently has and is in each of its teams (skipped for `*` admins and services, saving the lookup).
    */
   const assertMayModifyApplication = async ({
     caller,
@@ -2347,6 +2421,11 @@ export const createAuthRouter = (
     assertCallerHoldsRules({
       caller,
       rules: principal?.accessRules ?? [],
+      action: "modify this application",
+    });
+    assertCallerInTeamsOf({
+      caller,
+      applicationTeamIds: principal?.teamIds ?? [],
       action: "modify this application",
     });
   };
@@ -2389,14 +2468,22 @@ export const createAuthRouter = (
         });
       }
 
+      // Default role for all applications. It is editable, so it can hold more
+      // than the caller does.
+      const defaultRole = APPLICATIONS_ROLE_ID;
+      if (!isWildcardOrService(context.user)) {
+        assertCallerHoldsRules({
+          caller: context.user,
+          rules: await resolveRoleRules([defaultRole]),
+          action: "create an application",
+        });
+      }
+
       const id = crypto.randomUUID();
       const secret = generateSecret();
       // Hash with bcrypt via better-auth's hashPassword
       const secretHash = await hashPassword(secret);
       const now = new Date();
-
-      // Default role for all applications
-      const defaultRole = APPLICATIONS_ROLE_ID;
 
       await internalDb.transaction(async (tx) => {
         // Create application
@@ -2607,8 +2694,8 @@ export const createAuthRouter = (
   );
 
   // List applications the caller may bind as an automation's service account.
-  // An app is bindable only when its access rules are a subset of the caller's
-  // (no privilege escalation); `*`-holders may bind anything.
+  // An app is bindable only when its access rules and teams are a subset of the
+  // caller's (no privilege escalation); `*`-holders may bind anything.
   const getBindableApplications = os.getBindableApplications.handler(
     async ({ input, context }) => {
       // The picker (UI) only needs id/name/description; the AI propose /
@@ -2642,6 +2729,17 @@ export const createAuthRouter = (
         getCapabilities,
       );
 
+      const teamsByApp = new Map<string, string[]>();
+      for (const row of await internalDb.select().from(schema.applicationTeam)) {
+        teamsByApp.set(row.applicationId, [
+          ...(teamsByApp.get(row.applicationId) ?? []),
+          row.teamId,
+        ]);
+      }
+      const callerTeamIds = isRealUser(context.user)
+        ? (context.user.teamIds ?? [])
+        : [];
+
       const bindable: {
         id: string;
         name: string;
@@ -2656,6 +2754,8 @@ export const createAuthRouter = (
           !isApplicationBindable({
             appAccessRules: appRules,
             callerAccessRules: callerRules,
+            appTeamIds: teamsByApp.get(app.id) ?? [],
+            callerTeamIds,
           })
         ) {
           continue;
@@ -2819,6 +2919,15 @@ export const createAuthRouter = (
             .where(inArray(schema.user.id, userIds))
         : [];
     const userMap = new Map(users.map((u) => [u.id, u]));
+    const applications = await internalDb
+      .select({ id: schema.application.id, name: schema.application.name })
+      .from(schema.applicationTeam)
+      .innerJoin(
+        schema.application,
+        eq(schema.application.id, schema.applicationTeam.applicationId),
+      )
+      .where(eq(schema.applicationTeam.teamId, team.id))
+      .orderBy(schema.application.name, schema.application.id);
 
     return {
       id: team.id,
@@ -2830,6 +2939,7 @@ export const createAuthRouter = (
       managers: managerRows
         .map((m) => userMap.get(m.userId))
         .filter((u): u is NonNullable<typeof u> => u !== undefined),
+      applications,
     };
   });
 
@@ -2943,6 +3053,49 @@ export const createAuthRouter = (
             eq(schema.userTeam.teamId, input.teamId),
           ),
         );
+    },
+  );
+
+  const addApplicationToTeam = os.addApplicationToTeam.handler(
+    async ({ input: { teamId, applicationId }, context }) => {
+      await assertTeamManagementAccess({ user: context.user, teamId, internalDb });
+      const [[team], [application]] = await Promise.all([
+        internalDb
+          .select({ id: schema.team.id })
+          .from(schema.team)
+          .where(eq(schema.team.id, teamId))
+          .limit(1),
+        internalDb
+          .select({ id: schema.application.id })
+          .from(schema.application)
+          .where(eq(schema.application.id, applicationId))
+          .limit(1),
+      ]);
+      if (!team) throw notFound({ what: "Team", id: teamId });
+      if (!application) throw notFound({ what: "Application", id: applicationId });
+      // The same guard as every other change of an application's authority.
+      await assertMayModifyApplication({ caller: context.user, applicationId });
+      await internalDb
+        .insert(schema.applicationTeam)
+        .values({ applicationId, teamId })
+        .onConflictDoNothing();
+      context.logger.info(`Added application ${applicationId} to team ${teamId}`);
+    },
+  );
+
+  // Taking access away needs no authority over the application.
+  const removeApplicationFromTeam = os.removeApplicationFromTeam.handler(
+    async ({ input: { teamId, applicationId }, context }) => {
+      await assertTeamManagementAccess({ user: context.user, teamId, internalDb });
+      await internalDb
+        .delete(schema.applicationTeam)
+        .where(
+          and(
+            eq(schema.applicationTeam.applicationId, applicationId),
+            eq(schema.applicationTeam.teamId, teamId),
+          ),
+        );
+      context.logger.info(`Removed application ${applicationId} from team ${teamId}`);
     },
   );
 
@@ -4322,6 +4475,33 @@ export const createAuthRouter = (
     },
   );
 
+  const reserveLoginAttempt = os.reserveLoginAttempt.handler(
+    async ({ input, context }) => {
+      const pluginId = callerPluginIdOf(context.user);
+      const allowed = await reserveLoginAttemptRow({
+        db: internalDb,
+        key: loginThrottleKey({
+          strategyId: throttleScopeOf({ pluginId }),
+          subject: input.subject,
+        }),
+      });
+      return { allowed };
+    },
+  );
+
+  const releaseLoginAttempt = os.releaseLoginAttempt.handler(
+    async ({ input, context }) => {
+      const pluginId = callerPluginIdOf(context.user);
+      await releaseLoginAttemptRow({
+        db: internalDb,
+        key: loginThrottleKey({
+          strategyId: throttleScopeOf({ pluginId }),
+          subject: input.subject,
+        }),
+      });
+    },
+  );
+
   const consumeOneTimeId = os.consumeOneTimeId.handler(
     async ({ input, context }) => {
       const pluginId = servicePluginIdOf(context.user);
@@ -4606,6 +4786,8 @@ export const createAuthRouter = (
     getOwnStrategyConfig,
     checkLoginThrottle,
     recordLoginFailure,
+    reserveLoginAttempt,
+    releaseLoginAttempt,
     consumeOneTimeId,
     // Teams
     getTeams,
@@ -4615,6 +4797,8 @@ export const createAuthRouter = (
     deleteTeam,
     addUserToTeam,
     removeUserFromTeam,
+    addApplicationToTeam,
+    removeApplicationFromTeam,
     addTeamManager,
     removeTeamManager,
     listObjectRelations,

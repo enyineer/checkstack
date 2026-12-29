@@ -12,9 +12,10 @@ import { validate } from "@authenio/samlify-node-xmllint";
  * malformed-assertion attacks: a document with an unexpected element, a
  * duplicated `Signature` or a misplaced `Assertion` is rejected before any
  * signature or claim is evaluated. It sits on top of the checks
- * `parseLoginResponse` still enforces (signature against the identity
- * provider's certificate, issuer, audience, time conditions, destination) and
- * the XXE-safe XML parser samlify configures by default.
+ * `parseLoginResponse` enforces (signature against the identity provider's
+ * certificate, issuer, time conditions) and the XXE-safe XML parser samlify
+ * configures by default. samlify does NOT check for whom the assertion was
+ * issued; the ACS does that with `assertionAddressProblem`.
  *
  * The backing package, `@authenio/samlify-node-xmllint` (MIT), runs libxml2
  * compiled to JavaScript, so it needs no Java runtime or native binary.

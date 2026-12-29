@@ -108,7 +108,7 @@ For a forgotten admin password where you're the only admin: if you have the cred
 ## How do I disable a compromised user?
 
 1. Open **Settings > Organization > Teams and access > Users** (`/settings/access/users`).
-2. Find the user and use the **Delete user** action. Deleting removes their access rules everywhere and invalidates their sessions.
+2. Find the user and use the **Delete user** action. Deleting removes their access everywhere at once: sessions, access tokens, connected AI tools, roles and teams. API applications they created keep working and now belong to you, so replace the secret of any application whose key they may still know.
 
 If you only want to lock them out temporarily without losing their team memberships, remove them from every team they belong to (**Settings > Organization > Teams and access > Teams**). They keep the row but lose all access.
 

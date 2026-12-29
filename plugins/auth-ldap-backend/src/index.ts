@@ -9,7 +9,6 @@ import {
   linkPendingResponse,
   redirectToAuthError,
   signInErrorMessage,
-  SignInRefusedError,
   resolveClientIp,
   trustedProxyHopsFromEnv,
   type AuthStrategy,
@@ -21,12 +20,13 @@ import {
   type BoundLinkIntent,
 } from "@checkstack/auth-common";
 import { z } from "zod";
-import { Client as LdapClient } from "ldapts";
+import { Client as LdapClient, SizeLimitExceededError } from "ldapts";
 import { hashPassword } from "better-auth/crypto";
 import {
   buildLdapSearchFilter,
   extractGroups,
   INVALID_CREDENTIALS_MESSAGE,
+  ldapAccountIds,
   ldapLoginBodySchema,
   TOO_MANY_ATTEMPTS_MESSAGE,
 } from "./helpers";
@@ -181,7 +181,8 @@ const _ldapConfigV2 = z.object({
 
 // LDAP Configuration Schema V3 - Adds group-to-role mapping
 const ldapConfigV3 = z.object({
-  url: configString({})
+  // The bind password goes here, so changing it asks for the password again.
+  url: configString({ "x-destination": true })
     .url()
     .max(2048)
     .default("ldaps://ldap.example.com:636")
@@ -371,14 +372,20 @@ const ldapConfigV5 = defineForm(
       label: "Search filter",
       description: "LDAP search filter, {0} will be replaced with username",
       help: {
-        summary: "Use (uid={0}) for OpenLDAP and (sAMAccountName={0}) for Active Directory.",
+        summary:
+          "Use (uid={0}) for OpenLDAP and (sAMAccountName={0}) for Active Directory. The filter must match one person only: a sign-in that matches several entries is refused.",
       },
       placeholder: "(uid={0})",
       section: "users",
     }),
     usernameAttribute: field.ui(ldapV4Shape.usernameAttribute, {
       label: "Username attribute",
-      description: "The LDAP attribute that holds the username people sign in with.",
+      description:
+        "The LDAP attribute that identifies a person. Use uid for OpenLDAP and sAMAccountName for Active Directory.",
+      help: {
+        summary:
+          "Checkstack recognizes a returning person by this value, without regard to letter case. Choose an attribute that is unique and that people cannot change themselves. An entry without it is recognized by the name that was typed.",
+      },
       placeholder: "uid",
       section: "users",
     }),
@@ -613,6 +620,18 @@ export default createBackendPlugin({
 
         // Create auth client once for reuse
 
+        /**
+         * A filter that matches several people cannot say who is signing in:
+         * trying the password on one of them would sign in whoever the
+         * directory happened to list first.
+         */
+        const refuseAmbiguous = ({ username }: { username: string }) => {
+          logger.error(
+            `LDAP sign-in refused: the user search filter matches more than one entry for "${username}". Make the filter match a unique attribute, or narrow the base DN.`,
+          );
+          return { success: false as const, reason: "error" as const };
+        };
+
         // Helper function to authenticate against LDAP. `reason` separates a
         // credential failure (counted by the throttle, generic message) from
         // an operational error (directory unreachable, misconfiguration).
@@ -625,7 +644,12 @@ export default createBackendPlugin({
           username: string;
           password: string;
         }): Promise<
-          | { success: true; userAttributes: Record<string, unknown> }
+          | {
+              success: true;
+              userAttributes: Record<string, unknown>;
+              accountId: string;
+              previousAccountIds: string[];
+            }
           | { success: false; reason: "invalid-credentials" | "error" }
         > => {
           try {
@@ -663,10 +687,12 @@ export default createBackendPlugin({
                 );
               }
 
+              // Two entries are enough to know that the name is ambiguous.
               const searchResult = await client.search(ldapConfig.baseDN, {
                 filter: searchFilter,
                 scope: "sub",
                 attributes: searchAttributes,
+                sizeLimit: 2,
               });
 
               if (
@@ -678,9 +704,7 @@ export default createBackendPlugin({
               }
 
               if (searchResult.searchEntries.length > 1) {
-                logger.warn(
-                  `Multiple LDAP entries found for username: ${username}`,
-                );
+                return refuseAmbiguous({ username });
               }
 
               const userEntry = searchResult.searchEntries[0];
@@ -727,11 +751,24 @@ export default createBackendPlugin({
                 }
               }
 
-              return { success: true, userAttributes: attributes };
+              return {
+                success: true,
+                userAttributes: attributes,
+                ...ldapAccountIds({
+                  entry: userEntry,
+                  usernameAttribute: ldapConfig.usernameAttribute,
+                  typedUsername: username,
+                }),
+              };
             } finally {
               await client.unbind();
             }
           } catch (error) {
+            // More matches than asked for: some directories answer with the
+            // error instead of the entries they found.
+            if (error instanceof SizeLimitExceededError) {
+              return refuseAmbiguous({ username });
+            }
             logger.error("LDAP authentication error:", error);
             return { success: false, reason: "error" };
           }
@@ -740,12 +777,14 @@ export default createBackendPlugin({
         // Helper function to create or update user via RPC
         const syncUser = async ({
           ldapConfig,
-          username,
+          accountId,
+          previousAccountIds,
           ldapAttributes,
           linkIntent,
         }: {
           ldapConfig: LdapConfig;
-          username: string;
+          accountId: string;
+          previousAccountIds: string[];
           ldapAttributes: Record<string, unknown>;
           linkIntent: BoundLinkIntent | undefined;
         }): Promise<
@@ -760,7 +799,7 @@ export default createBackendPlugin({
           // No mail attribute: a placeholder that is never marked verified.
           const emailIsPlaceholder = !directoryEmail;
           const email =
-            directoryEmail || `${username}@${LDAP_PLACEHOLDER_EMAIL_DOMAIN}`;
+            directoryEmail || `${accountId}@${LDAP_PLACEHOLDER_EMAIL_DOMAIN}`;
 
           // Build name from available attributes
           let name: string;
@@ -776,18 +815,7 @@ export default createBackendPlugin({
               ldapAttributes[mapping.lastName]
             }`;
           } else {
-            name = username;
-          }
-
-          // Check if auto-creation is disabled and user doesn't exist
-          // (a Connect never creates a user, so it skips this check).
-          if (!ldapConfig.autoCreateUsers && !linkIntent) {
-            const existingUser = await authClient.findUserByEmail({ email });
-            if (!existingUser) {
-              throw new SignInRefusedError(
-                "You have no account here yet. Ask an administrator to add you.",
-              );
-            }
+            name = accountId;
           }
 
           // Extract groups and map to roles if enabled
@@ -840,7 +868,11 @@ export default createBackendPlugin({
             email,
             name,
             providerId: "ldap",
-            accountId: username,
+            accountId,
+            previousAccountIds,
+            // Whoever has an account signs in, whatever address the directory
+            // gives; only an unknown person needs one created.
+            createIfMissing: ldapConfig.autoCreateUsers,
             password: hashedPassword,
             autoUpdateUser: ldapConfig.autoUpdateUsers,
             syncRoles,
@@ -887,7 +919,9 @@ export default createBackendPlugin({
 
             // Per-username throttle (shared across pods): generous enough that
             // a real user never hits it, but caps online password guessing.
-            const throttle = await authClient.checkLoginThrottle({
+            // The attempt is taken before the directory is asked, so parallel
+            // attempts cannot pass the cap together.
+            const throttle = await authClient.reserveLoginAttempt({
               subject: username,
             });
             if (!throttle.allowed) {
@@ -902,9 +936,13 @@ export default createBackendPlugin({
               password,
             });
 
+            // Only a wrong password counts.
+            if (authResult.success || authResult.reason === "error") {
+              await authClient.releaseLoginAttempt({ subject: username });
+            }
+
             if (!authResult.success) {
               if (authResult.reason === "invalid-credentials") {
-                await authClient.recordLoginFailure({ subject: username });
                 return redirectToAuthError({ message: INVALID_CREDENTIALS_MESSAGE });
               }
               return redirectToAuthError({ message: "LDAP authentication failed. Please try again later or contact an administrator.", });
@@ -933,7 +971,8 @@ export default createBackendPlugin({
             // Sync user to database
             const synced = await syncUser({
               ldapConfig,
-              username,
+              accountId: authResult.accountId,
+              previousAccountIds: authResult.previousAccountIds,
               ldapAttributes: authResult.userAttributes,
               linkIntent: boundIntent,
             });

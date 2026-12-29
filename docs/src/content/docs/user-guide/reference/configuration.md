@@ -45,7 +45,7 @@ See [Health probes](/checkstack/user-guide/reference/health-probes/#graceful-shu
 |----------|----------|---------|--------------|
 | `BETTER_AUTH_SECRET` | yes | none | Signs session cookies and OAuth state. Must be at least 32 characters. Used by `core/auth-backend` and the SAML plugin. Treat this like a JWT signing key: rotating it logs every user out. |
 | `PUBLIC_URL` | no (SAML only) | falls back to `BASE_URL` | Optional override the SAML plugin uses to build identity-provider callback URLs. Only set this if the public URL exposed to your IdP differs from `BASE_URL` (rare). |
-| `CHECKSTACK_TRUSTED_PROXY_HOPS` | no | unset | Number of reverse proxies in front of Checkstack. When set to a positive integer, the client IP for rate limiting and session records is the N-th `X-Forwarded-For` entry from the right instead of the client-supplied first entry. Unset keeps the previous behavior. See [Client IP behind reverse proxies](/checkstack/user-guide/reference/authentication-strategies/#client-ip-behind-reverse-proxies). |
+| `CHECKSTACK_TRUSTED_PROXY_HOPS` | no | unset | Number of reverse proxies in front of Checkstack. When set to a positive integer, the client IP for rate limiting and session records is the N-th `X-Forwarded-For` entry from the right instead of the client-supplied first entry. Unset uses that first entry, or the address of the connection without a proxy, and logs a warning in production. See [Client IP behind reverse proxies](/checkstack/user-guide/reference/authentication-strategies/#client-ip-behind-reverse-proxies). |
 
 For the strategy-by-strategy walkthrough (credential, GitHub OAuth, SAML, LDAP, group mapping) see [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
 

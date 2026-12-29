@@ -25,7 +25,7 @@ Configure these SAML settings:
 
 | Field | Value |
 |-------|-------|
-| **Single sign on URL** | `https://<your-checkstack-host>/api/auth/sso/saml/callback` |
+| **Single sign on URL** | `https://<your-checkstack-host>/api/auth-saml/saml/acs` |
 | **Audience URI (SP Entity ID)** | `checkstack` (default; can be customized in step 4) |
 | **Name ID format** | `EmailAddress` |
 | **Application username** | `Email` |
@@ -60,7 +60,7 @@ The SAML strategy supports both metadata-URL and manual configuration. Pick one:
 
 - **IdP Metadata URL** - paste the metadata URL you copied from Okta.
 
-Checkstack fetches the metadata at boot and extracts the Entity ID, SSO URL, and certificate. Rotating the IdP certificate happens transparently as long as the metadata URL keeps serving the new one.
+Checkstack fetches the metadata when somebody signs in and extracts the Entity ID, SSO URL, and certificate. Rotating the IdP certificate happens transparently as long as the metadata URL keeps serving the new one: the metadata is read again every hour, and right after you save the method.
 
 ### Option B: Manual entry
 
@@ -72,6 +72,9 @@ Checkstack fetches the metadata at boot and extracts the Entity ID, SSO URL, and
 
 - **SP Entity ID** - default `checkstack`. Must match the Audience URI configured in Okta.
 - **Want Assertions Signed** - leave `true` unless your IdP cannot sign assertions.
+
+> [!IMPORTANT]
+> Checkstack accepts only an assertion that was issued for it: the audience must be the **SP Entity ID**, and the recipient must be the **ACS URL** shown on the setup page. If a sign-in ends with "Your identity provider sent a sign-in that is not for this Checkstack", compare these two values with your IdP. The backend log names the value that did not match. The ACS URL is built from `BASE_URL`, so that has to be the address people use.
 
 ### Attribute mapping
 

@@ -819,9 +819,25 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       ]);
     });
 
-    test("a token with no choice (issued before the feature) uses the ceiling", async () => {
-      // managerPrincipal carries no marker: it reads as `all` and the ceiling
-      // applies, so a non-destructive ceiling still lists mutate but not delete.
+    test("an OAuth token that names no level is read-only", async () => {
+      const { handler } = buildHarness({
+        principal: {
+          ...managerPrincipal,
+          credential: {
+            kind: "oauth-token",
+            scopes: ["checkstack:read", "incident.incident.manage"],
+            grantedRules: managerPrincipal.accessRules ?? [],
+            maxEffect: "destructive",
+          },
+        },
+        policy: "all",
+      });
+      expect(await listNames(handler)).toEqual(["incident_list"]);
+    });
+
+    test("a principal without an OAuth token uses the ceiling", async () => {
+      // No connection, so nobody chose a level: only the ceiling applies:
+      // a non-destructive one still lists mutate but not delete.
       const { handler } = buildHarness({
         principal: managerPrincipal,
         policy: "non-destructive",

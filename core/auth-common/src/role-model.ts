@@ -314,8 +314,10 @@ export interface RoleDraftIssue {
  *
  * - `knownRuleIds`: every rule id registered on this instance.
  * - `inertPublicRuleIds`: for the Anonymous role, rules NO public endpoint uses
- *   (granting them has no effect). Only NEW additions are reported: pass
- *   `existingExtraRules` so grandfathered rules never wedge an existing role.
+ *   (granting them has no effect).
+ * - `existingExtraRules` / `existingCapabilities`: what the role already stores.
+ *   Only NEW additions are reported: a role keeps the grants of a plugin that is
+ *   not loaded, so they must not block every other change to it.
  */
 export function validateRoleDraft({
   draft,
@@ -323,12 +325,14 @@ export function validateRoleDraft({
   knownRuleIds,
   anonymousUsableRuleIds,
   existingExtraRules = [],
+  existingCapabilities = { added: [], removed: [] },
 }: {
   draft: RoleDraft;
   registry: CapabilityRegistry;
   knownRuleIds: ReadonlySet<string>;
   anonymousUsableRuleIds?: ReadonlySet<string>;
   existingExtraRules?: readonly string[];
+  existingCapabilities?: Readonly<Record<"added" | "removed", readonly string[]>>;
 }): RoleDraftIssue[] {
   const issues: RoleDraftIssue[] = [];
   const known = new Map<string, CapabilityDefinition>();
@@ -340,6 +344,7 @@ export function validateRoleDraft({
     const path = `addedCapabilities.${index}`;
     const capability = known.get(id);
     if (!capability) {
+      if (existingCapabilities.added.includes(id)) continue;
       issues.push({
         code: "unknown-capability",
         path,
@@ -366,7 +371,7 @@ export function validateRoleDraft({
     }
   }
   for (const [index, id] of draft.removed.entries()) {
-    if (!known.has(id)) {
+    if (!known.has(id) && !existingCapabilities.removed.includes(id)) {
       issues.push({
         code: "unknown-capability",
         path: `removedCapabilities.${index}`,
@@ -387,6 +392,7 @@ export function validateRoleDraft({
   }
 
   for (const [index, ruleId] of draft.extraRules.entries()) {
+    if (existingExtraRules.includes(ruleId)) continue;
     const path = `extraRules.${index}`;
     if (!knownRuleIds.has(ruleId)) {
       issues.push({
@@ -400,8 +406,7 @@ export function validateRoleDraft({
     if (
       draft.kind === "anonymous" &&
       anonymousUsableRuleIds &&
-      !anonymousUsableRuleIds.has(ruleId) &&
-      !existingExtraRules.includes(ruleId)
+      !anonymousUsableRuleIds.has(ruleId)
     ) {
       issues.push({
         code: "inert-public-rule",
@@ -448,9 +453,11 @@ export function validateRoleDraft({
 }
 
 /**
- * Normalize a draft for storage: unknown ids dropped, `added` limited to what
- * the base preset does not already contain, `removed` limited to what it does,
- * both sorted and de-duplicated.
+ * Normalize a draft for storage: `added` limited to what the base preset does
+ * not already contain, `removed` limited to what it does, both sorted and
+ * de-duplicated. An id the registry does not know stays: it may belong to a
+ * plugin that is not loaded right now, and {@link validateRoleDraft} refuses new
+ * ones.
  */
 export function normalizeRoleCapabilityDraft({
   draft,
@@ -463,10 +470,10 @@ export function normalizeRoleCapabilityDraft({
   const knownIds = new Set(list.map((capability) => capability.id));
   const base = new Set(basePresetCapabilityIds({ basePreset: draft.basePreset, registry }));
   const added = [...new Set(draft.added)]
-    .filter((id) => knownIds.has(id) && !base.has(id))
+    .filter((id) => !base.has(id))
     .toSorted();
   const removed = [...new Set(draft.removed)]
-    .filter((id) => knownIds.has(id) && base.has(id))
+    .filter((id) => !knownIds.has(id) || base.has(id))
     .toSorted();
   return { basePreset: draft.basePreset, added, removed };
 }

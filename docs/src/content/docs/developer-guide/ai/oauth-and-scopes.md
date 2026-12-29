@@ -33,7 +33,7 @@ Three further scopes carry the **write level** a user chose for one connection. 
 - `checkstack:write:safe` - non-destructive (create and update, never delete or revoke).
 - `checkstack:write` - everything (it doubles as the write bundle and the `all` marker).
 
-A client is granted exactly one of them (plus its rule scopes). A token with none of them reads as `all` when it was granted an `operate` or `manage` rule by name, and as `none` otherwise; both are capped at the admin ceiling. See [MCP server](/checkstack/developer-guide/ai/mcp-server/) for how the choice and the ceiling combine.
+A client is granted exactly one of them (plus its rule scopes). A token with none of them is read-only. The consent endpoint refuses an approval that names no scopes, or that grants an `operate` or `manage` rule without a level that allows changes. The level is always capped at the admin ceiling. See [MCP server](/checkstack/developer-guide/ai/mcp-server/) for how the choice and the ceiling combine.
 
 Bundles are expanded from the live access-rule catalog before any intersection, so a bundle can only ever narrow. They never drift, because they are derived from the catalog rather than a hand-maintained list.
 

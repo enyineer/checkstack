@@ -264,6 +264,135 @@ export const extractGroups = ({
   return [];
 };
 
+/** The method every web browser sign-in uses (SAML profiles, 4.1.4.2). */
+const BEARER_METHOD = "urn:oasis:names:tc:SAML:2.0:cm:bearer";
+
+/** The `InResponseTo` of every subject confirmation in a verified assertion ("" for none). */
+export const assertionInResponseTo = ({
+  assertionXml,
+}: {
+  assertionXml: string;
+}): string[] =>
+  subjectConfirmations({ assertionXml }).map(
+    (confirmation) => confirmation.inResponseTo ?? "",
+  );
+
+interface SubjectConfirmation {
+  method: string | undefined;
+  recipient: string | undefined;
+  notOnOrAfter: string | undefined;
+  inResponseTo: string | undefined;
+}
+
+const subjectConfirmations = ({
+  assertionXml,
+}: {
+  assertionXml: string;
+}): SubjectConfirmation[] => {
+  const { confirmations } = samlify.Extractor.extract(assertionXml, [
+    {
+      key: "confirmations",
+      localPath: ["Assertion", "Subject", "SubjectConfirmation"],
+      attributes: [],
+      context: true,
+    },
+  ]);
+  return toStrings(confirmations).map((xml) => {
+    const dataPath = ["SubjectConfirmation", "SubjectConfirmationData"];
+    const found = samlify.Extractor.extract(xml, [
+      { key: "method", localPath: ["SubjectConfirmation"], attributes: ["Method"] },
+      { key: "recipient", localPath: dataPath, attributes: ["Recipient"] },
+      { key: "notOnOrAfter", localPath: dataPath, attributes: ["NotOnOrAfter"] },
+      { key: "inResponseTo", localPath: dataPath, attributes: ["InResponseTo"] },
+    ]);
+    return {
+      method: toStrings(found.method)[0],
+      recipient: toStrings(found.recipient)[0],
+      notOnOrAfter: toStrings(found.notOnOrAfter)[0],
+      inResponseTo: toStrings(found.inResponseTo)[0],
+    };
+  });
+};
+
+/**
+ * Whether an assertion was issued for THIS service provider and this endpoint.
+ *
+ * samlify checks the signature, the issuer and the validity window, but not for
+ * whom the assertion was issued. An identity provider signs assertions for all
+ * of its applications with the same key, so without this check an assertion for
+ * any other application would sign its holder in here. SAML 2.0 (profiles,
+ * 4.1.4.3) requires both:
+ *
+ * - every `AudienceRestriction` names our entity ID, and there is at least one;
+ * - a bearer `SubjectConfirmation` names our ACS URL as `Recipient` and has a
+ *   `NotOnOrAfter` that is still ahead.
+ *
+ * `assertionXml` must be the signature-verified assertion. Returns the reason
+ * for the log, or undefined when the assertion is addressed to us.
+ */
+export const assertionAddressProblem = ({
+  assertionXml,
+  responseXml,
+  spEntityId,
+  acsUrl,
+  now = new Date(),
+}: {
+  assertionXml: string;
+  /** The whole response, for its (unsigned) `Destination`. */
+  responseXml: string;
+  spEntityId: string;
+  acsUrl: string;
+  now?: Date;
+}): string | undefined => {
+  const { restrictions } = samlify.Extractor.extract(assertionXml, [
+    {
+      key: "restrictions",
+      localPath: ["Assertion", "Conditions", "AudienceRestriction"],
+      attributes: [],
+      context: true,
+    },
+  ]);
+  const audiences = toStrings(restrictions).map((xml) => {
+    const { audience } = samlify.Extractor.extract(xml, [
+      {
+        key: "audience",
+        localPath: ["AudienceRestriction", "Audience"],
+        attributes: [],
+      },
+    ]);
+    return toStrings(audience).map((value) => value.trim());
+  });
+  if (audiences.length === 0) {
+    return "the assertion names no audience";
+  }
+  if (!audiences.every((allowed) => allowed.includes(spEntityId))) {
+    return `the assertion is for the audience ${audiences.flat().join(", ")}, not for ${spEntityId}`;
+  }
+
+  const bearer = subjectConfirmations({ assertionXml }).filter(
+    (confirmation) => confirmation.method === BEARER_METHOD,
+  );
+  if (bearer.length === 0) return "the assertion has no bearer confirmation";
+  const forUs = bearer.filter((confirmation) => confirmation.recipient === acsUrl);
+  if (forUs.length === 0) {
+    return `the assertion is for the recipient ${bearer.map((c) => c.recipient ?? "(none)").join(", ")}, not for ${acsUrl}`;
+  }
+  const isCurrent = forUs.some((confirmation) => {
+    const until = parseDate(confirmation.notOnOrAfter);
+    return until !== undefined && until.getTime() > now.getTime();
+  });
+  if (!isCurrent) return "the assertion's confirmation has expired";
+
+  const { destination } = samlify.Extractor.extract(responseXml, [
+    { key: "destination", localPath: ["Response"], attributes: ["Destination"] },
+  ]);
+  const [sentTo] = toStrings(destination);
+  if (sentTo !== undefined && sentTo !== acsUrl) {
+    return `the response is for the destination ${sentTo}, not for ${acsUrl}`;
+  }
+  return undefined;
+};
+
 /** Minimum time a consumed assertion stays blocked (covers clock drift). */
 const MIN_REPLAY_RETENTION_MS = 5 * 60 * 1000;
 /** Retention when the assertion carries no expiry at all. */
@@ -281,13 +410,20 @@ const assertionExtractSchema = z
       })
       .partial()
       .optional(),
+    // samlify answers `[]` for an assertion without an AuthnStatement and one
+    // record per statement when there are several.
     sessionIndex: z
-      .object({
-        authnInstant: z.string().optional(),
-        sessionNotOnOrAfter: z.string().optional(),
-        sessionIndex: z.string().optional(),
-      })
-      .partial()
+      .preprocess(
+        (value) => (Array.isArray(value) ? value[0] : value),
+        z
+          .object({
+            authnInstant: z.string().optional(),
+            sessionNotOnOrAfter: z.string().optional(),
+            sessionIndex: z.string().optional(),
+          })
+          .partial()
+          .optional(),
+      )
       .optional(),
   })
   .loose();
@@ -354,6 +490,29 @@ export const IDP_METADATA_FETCH_TIMEOUT_MS = 10_000;
 /** How long fetched IdP metadata is reused before it is fetched again. */
 export const IDP_METADATA_CACHE_TTL_MS = 60 * 60 * 1000;
 
+/**
+ * Whether `xml` is identity provider metadata a sign-in can use: samlify can
+ * read it, it names the provider and it offers a sign-on address. An endpoint
+ * that answers 200 with a login or maintenance page does not pass.
+ */
+export const isUsableIdpMetadata = ({ xml }: { xml: string }): boolean => {
+  try {
+    const { entityMeta } = samlify.IdentityProvider({ metadata: xml });
+    const signOn: unknown = entityMeta.getSingleSignOnService("redirect");
+    const hasSignOn =
+      typeof signOn === "string"
+        ? signOn !== ""
+        : typeof signOn === "object" && signOn !== null && Object.keys(signOn).length > 0;
+    return Boolean(entityMeta.getEntityID()) && hasSignOn;
+  } catch {
+    return false;
+  }
+};
+
+/** The cache key of one metadata URL. */
+export const idpMetadataCacheKey = ({ url }: { url: string }): string =>
+  `idp-metadata:${createHash("sha256").update(url).digest("hex")}`;
+
 /** The subset of the platform cache provider this module needs. */
 export interface MetadataCache {
   get<T>(key: string): Promise<T | undefined>;
@@ -381,9 +540,11 @@ export const fetchIdpMetadata = async ({
   timeoutMs?: number;
   ttlMs?: number;
 }): Promise<string> => {
-  const key = `idp-metadata:${createHash("sha256").update(url).digest("hex")}`;
+  const key = idpMetadataCacheKey({ url });
   const cached = await cache?.get<string>(key).catch(() => {});
-  if (typeof cached === "string" && cached.length > 0) return cached;
+  if (typeof cached === "string" && isUsableIdpMetadata({ xml: cached })) {
+    return cached;
+  }
 
   const response = await fetchImpl(url, {
     signal: AbortSignal.timeout(timeoutMs),
@@ -392,6 +553,8 @@ export const fetchIdpMetadata = async ({
     throw new Error(`Failed to fetch IdP metadata: ${response.status}`);
   }
   const xml = await response.text();
-  await cache?.set(key, xml, ttlMs).catch(() => {});
+  // Only a usable document is kept: one bad answer from the identity provider
+  // would otherwise block every sign-in until the cached copy expires.
+  if (isUsableIdpMetadata({ xml })) await cache?.set(key, xml, ttlMs).catch(() => {});
   return xml;
 };

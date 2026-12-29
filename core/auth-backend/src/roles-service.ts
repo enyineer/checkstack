@@ -227,13 +227,14 @@ export function validateDefinitionDraft({
   draft,
   registry,
   accessRules,
-  existingExtraRules,
+  current,
 }: {
   kind: "custom" | "anonymous";
   draft: RoleDefinitionDraft;
   registry: readonly CapabilityDefinition[];
   accessRules: readonly RegisteredRule[];
-  existingExtraRules: readonly string[];
+  /** What the role stores now; undefined for a new role. */
+  current: RoleDefinitionDraft | undefined;
 }): RoleDraftIssue[] {
   const roleDraft: RoleDraft = {
     kind,
@@ -249,7 +250,8 @@ export function validateDefinitionDraft({
     anonymousUsableRuleIds: new Set(
       accessRules.filter((rule) => rule.anonymousUsable).map((rule) => rule.id),
     ),
-    existingExtraRules,
+    existingExtraRules: current?.extraRules,
+    existingCapabilities: current,
   });
 }
 
@@ -421,7 +423,7 @@ export async function previewRoleChange({
     draft: next,
     registry,
     accessRules,
-    existingExtraRules: current.extraRules,
+    current,
   });
 
   const after = summarizeAccess({ draft: next, registry });

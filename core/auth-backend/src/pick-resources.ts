@@ -136,8 +136,11 @@ export async function linkedChildIds({
   return new Set([...children.values()].flat());
 }
 
-/** The most matches fetched from a resolver for one page of an "all" scope. */
-export const PICK_FETCH_CAP = 500;
+/**
+ * The most matches fetched from a resolver for an "all" scope: far more than an
+ * instance holds, so a list is complete. It only bounds the memory of one call.
+ */
+export const PICK_FETCH_CAP = 100_000;
 
 interface Resource {
   id: string;
@@ -145,15 +148,20 @@ interface Resource {
 }
 
 function byName(a: Resource, b: Resource): number {
-  return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+  return (
+    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) ||
+    // Equal names keep their place on every page.
+    (a.id < b.id ? -1 : 1)
+  );
 }
 
 /**
- * One page of pickable resources. For an "all" scope the resolver's search
- * is over-fetched (enough to fill the page after dropping excluded ids);
- * for an "ids" scope only the scoped ids are resolved, then matched by name.
- * Either way the filter runs BEFORE paging, so a page never comes back short
- * because of hidden rows.
+ * One page of pickable resources. Every page is cut from the same complete,
+ * sorted list: a resolver's search promises no order, so a page of a limited
+ * search would skip some resources and repeat others. For an "all" scope that is
+ * every match (id and name only); for an "ids" scope only the scoped ids are
+ * resolved, then matched by name. Either way the filter runs BEFORE paging, so a
+ * page never comes back short because of hidden rows.
  */
 export async function pickPage({
   scope,
@@ -172,8 +180,7 @@ export async function pickPage({
 }): Promise<{ items: Resource[]; hasMore: boolean }> {
   let matches: Resource[];
   if (scope.kind === "all") {
-    const want = Math.min(offset + limit + 1 + scope.except.size, PICK_FETCH_CAP);
-    const found = await search({ query, limit: want });
+    const found = await search({ query, limit: PICK_FETCH_CAP });
     matches = found.filter((item) => !scope.except.has(item.id)).toSorted(byName);
   } else {
     if (scope.ids.size === 0) return { items: [], hasMore: false };

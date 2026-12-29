@@ -58,7 +58,7 @@ export const authCapabilities = defineCapabilities({
     manageSignIn: {
       title: "Manage sign-in settings",
       description:
-        "Set up how people sign in, who may create an account and which AI tools may connect.",
+        "Turn sign-in methods on and off, and decide who may create an account and which AI tools may connect. Only an administrator can change the settings of an external sign-in method.",
       level: "admin",
       rules: [authAccess.strategies, authAccess.registration],
     },

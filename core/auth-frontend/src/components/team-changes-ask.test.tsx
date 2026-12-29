@@ -41,6 +41,7 @@ const show = (ui: React.ReactElement) =>
   );
 
 const { TeamSystemsSection } = await import("./TeamSystemsSection");
+const { TeamApplicationsSection } = await import("./TeamApplicationsSection");
 const { TeamMembersSection } = await import("./TeamMembersSection");
 const { TeamResourceGrantsEditor } = await import("./TeamResourceGrantsEditor");
 const { TeamCreateGrantsEditor } = await import("./TeamCreateGrantsEditor");
@@ -128,6 +129,46 @@ describe("a team's access never changes without a question that says who loses w
       button: "Remove member",
       procedure: "removeUserFromTeam",
     });
+  });
+
+  it("asks before an application is removed", async () => {
+    show(
+      <TeamApplicationsSection
+        teamId="t1"
+        teamName="Payments"
+        applications={[{ id: "a1", name: "CI" }]}
+        canManageThisTeam
+      />,
+    );
+    click("Remove CI from team");
+    await asksThenSends({
+      title: "Remove CI from Payments?",
+      effect: "the automations that run as it lose the access",
+      button: "Remove application",
+      procedure: "removeApplicationFromTeam",
+    });
+  });
+
+  it("offers applications only to someone who may manage them and this team", async () => {
+    harness.setQueryData({ "auth.getApplications": [{ id: "a2", name: "Deploy bot", roles: [] }] });
+    const section = (canManageThisTeam: boolean) => (
+      <TeamApplicationsSection
+        teamId="t1"
+        teamName="Payments"
+        applications={[]}
+        canManageThisTeam={canManageThisTeam}
+      />
+    );
+    holds(authAccess.applications);
+    show(section(true));
+    expectPresent(await screen().findByLabelText("Add an application"));
+    cleanup();
+    show(section(false));
+    expect(screen().queryByLabelText("Add an application")).toBeNull();
+    cleanup();
+    holds();
+    show(section(true));
+    expect(screen().queryByLabelText("Add an application")).toBeNull();
   });
 
   it("asks before something else is removed", async () => {

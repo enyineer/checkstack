@@ -140,6 +140,7 @@ describe("rows written before the settings migration still load", () => {
     });
     expect(await settings.get(registrationSettings)).toEqual({
       allowRegistration: false,
+      allowPasswordForProviderUsers: false,
     });
   });
 

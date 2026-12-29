@@ -77,12 +77,10 @@ describe("write-tools level scopes", () => {
     expect(writeToolsLevelFromScopes(scopes)).toBe(level);
   });
 
-  test("a token with no level scope reads as what its scopes allow", () => {
-    // The write scope, or a rule that changes things: capped at the ceiling.
+  test("a token with no level scope is read-only, whatever rules it names", () => {
     expect(writeToolsLevelFromScopes(["checkstack:read", "checkstack:write"])).toBe("all");
-    expect(writeToolsLevelFromScopes(["incident.incident.operate"])).toBe("all");
-    expect(writeToolsLevelFromScopes(["catalog.system.manage"])).toBe("all");
-    // Nothing that changes things was granted, so nothing may change.
+    expect(writeToolsLevelFromScopes(["incident.incident.operate"])).toBe("none");
+    expect(writeToolsLevelFromScopes(["catalog.system.manage"])).toBe("none");
     expect(writeToolsLevelFromScopes(["checkstack:read"])).toBe("none");
     expect(writeToolsLevelFromScopes(["openid", "catalog.system.read"])).toBe("none");
     expect(writeToolsLevelFromScopes([])).toBe("none");

@@ -87,29 +87,7 @@ export function consentWriteLevelOptions({
     }));
 }
 
-/**
- * The scopes to grant on the consent screen: the requested scopes without any
- * write-level marker, plus the marker for the chosen level when the client
- * requested it. Only originally requested scopes are returned, because
- * better-auth rejects a granted scope the client did not ask for.
- */
-export function consentGrantedScopes({
-  requestedScopes,
-  level,
-}: {
-  requestedScopes: readonly string[];
-  level: McpWriteToolsPolicy;
-}): string[] {
-  const withoutMarkers = requestedScopes.filter(
-    (scope) => !MCP_WRITE_TOOLS_LEVEL_SCOPES.includes(scope),
-  );
-  const marker = writeToolsLevelScope(level);
-  return requestedScopes.includes(marker)
-    ? [...withoutMarkers, marker]
-    : withoutMarkers;
-}
-
-/** The scopes the consent screen shows: the requested ones without the markers. */
+/** The scopes the consent screen shows: the ones it grants without the marker. */
 export function displayScopes(scopes: readonly string[]): string[] {
   return scopes.filter(
     (scope) => !MCP_WRITE_TOOLS_LEVEL_SCOPES.includes(scope),

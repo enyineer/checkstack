@@ -98,3 +98,4 @@ export * from "./strategy-kind";
 
 export { authStrategyRegistry } from "./config-registry";
 export * from "./slots";
+export { consentScopeProblem, scopesAtWriteLevel } from "./mcp-consent";

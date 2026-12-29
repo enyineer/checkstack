@@ -88,20 +88,23 @@ export async function seedSystemRoles({
  *
  * - `seedSystemRoles` creates the built-in roles idempotently.
  * - `syncAccessRulesToDb` upserts every registered rule into `access_rule` (the
- *   FK target of raw role grants). With `fullSync` it also removes orphan rules
- *   (no longer registered by any plugin). Until an administrator chooses what
+ *   FK target of raw role grants). Until an administrator chooses what
  *   visitors see, it grants the public default rules to the `anonymous` role
- *   (see `grantPublicDefaults`). The presets (Admin, Viewer, Responder, Editor) hold no
- *   stored rule rows: they are computed live from the capability registry, so a
- *   new plugin's capabilities and rules appear in them with no sync.
+ *   (see `grantPublicDefaults`), for a plugin installed at runtime too, so what
+ *   the Visitors page says does not change at a restart. The presets (Admin,
+ *   Viewer, Responder, Editor) hold no stored rule rows: they are computed live
+ *   from the capability registry, so a new plugin's capabilities and rules
+ *   appear in them with no sync.
+ *
+ * A stored rule that this pod does not know is NOT removed here: its plugin may
+ * be installed but not loaded this time, or the rule may belong to the newer
+ * release other pods already run. Removing it would take it from every role for
+ * good. The rules of a removed plugin go with `coreHooks.pluginDeregistered`.
  *
  * Cache invalidation: the auth caches are SHARED across pods (see
- * `auth-cache.ts`), so a later pod's boot runs `fullSync` against a cache the
- * running pods already warmed. When a fullSync actually changes a role's grants
- * (an orphan cleanup, or a new public default granted to `anonymous`) it must
- * evict the affected shared entries or those pods keep the stale grant until the
- * TTL. Pass `authCache` so it can; the sync is idempotent, so an unchanged
- * fullSync evicts nothing.
+ * `auth-cache.ts`), so a later pod syncs against a cache the running pods
+ * already warmed. Pass `authCache`, so a new public default evicts the affected
+ * entries; an unchanged sync evicts nothing.
  *
  * RUNTIME mutations of these tables (role edits, user role changes) go through
  * `RoleMembershipStore`, which welds the write to its cache invalidation.
@@ -110,7 +113,6 @@ export async function syncAccessRulesToDb({
   database,
   logger,
   accessRules,
-  fullSync = false,
   authCache,
   getCapabilities,
 }: {
@@ -121,7 +123,6 @@ export async function syncAccessRulesToDb({
     description?: string;
     isPublic?: boolean;
   }[];
-  fullSync?: boolean;
   /**
    * Shared auth cache, to evict `role -> rules` / anonymous entries when the
    * sync actually mutates a role's grants.
@@ -144,79 +145,15 @@ export async function syncAccessRulesToDb({
       });
   }
 
-  // Orphans are only known when we have ALL access rules, not just those of one
-  // plugin from a hook. The public defaults of a plugin installed at runtime
-  // open right away, so what the Visitors page says does not change at a restart.
-  if (!fullSync) {
-    const granted = await grantPublicDefaults({
-      database,
-      logger,
-      accessRules,
-      getCapabilities: getCapabilities ?? (() => []),
-    });
-    if (granted && authCache) {
-      await authCache.invalidateRoleAccessRules(ANONYMOUS_ROLE_ID);
-      await authCache.invalidateAnonymousAccessRules();
-    }
-    return;
-  }
-
-  // Cleanup orphan access rules (no longer registered by any plugin)
-  const registeredIds = new Set(accessRules.map((r) => r.id));
-  const allDbAccessRules = await database.select().from(schema.accessRule);
-  const orphanAccessRules = allDbAccessRules.filter(
-    (p) => !registeredIds.has(p.id),
-  );
-
-  // An orphan cleanup removes `role_access_rule` rows across ALL roles for the
-  // removed rule, so it may have dropped a grant from `anonymous` / a custom
-  // role - conservatively treat any orphan removal as a grant change so the
-  // shared cache is evicted below.
-  const orphansRemoved = orphanAccessRules.length > 0;
-
-  if (orphansRemoved) {
-    logger.debug(
-      `🧹 Removing ${orphanAccessRules.length} orphan access rule(s)...`,
-    );
-    for (const orphan of orphanAccessRules) {
-      // Delete role_access_rule entries and "admin removed this default"
-      // markers first (FKs don't cascade)
-      await database
-        .delete(schema.roleAccessRule)
-        .where(eq(schema.roleAccessRule.accessRuleId, orphan.id));
-      await database
-        .delete(schema.disabledDefaultAccessRule)
-        .where(eq(schema.disabledDefaultAccessRule.accessRuleId, orphan.id));
-      await database
-        .delete(schema.disabledPublicDefaultAccessRule)
-        .where(
-          eq(schema.disabledPublicDefaultAccessRule.accessRuleId, orphan.id),
-        );
-      // Then delete the access rule itself
-      await database
-        .delete(schema.accessRule)
-        .where(eq(schema.accessRule.id, orphan.id));
-      logger.debug(`   -> Removed orphan access rule: ${orphan.id}`);
-    }
-  }
-
-  const anonGrantsChanged = await grantPublicDefaults({
+  const granted = await grantPublicDefaults({
     database,
     logger,
     accessRules,
     getCapabilities: getCapabilities ?? (() => []),
   });
-
-  // Evict the SHARED auth caches only for what actually changed. An unchanged
-  // idempotent fullSync (the common later-pod / redeploy case) evicts nothing.
-  if (authCache) {
-    if (orphansRemoved) {
-      await authCache.invalidateRoleAccessRules();
-    }
-    if (orphansRemoved || anonGrantsChanged) {
-      await authCache.invalidateRoleAccessRules(ANONYMOUS_ROLE_ID);
-      await authCache.invalidateAnonymousAccessRules();
-    }
+  if (granted && authCache) {
+    await authCache.invalidateRoleAccessRules(ANONYMOUS_ROLE_ID);
+    await authCache.invalidateAnonymousAccessRules();
   }
 }
 

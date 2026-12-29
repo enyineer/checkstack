@@ -173,3 +173,4 @@ export {
   writeGlobalSandboxDefault,
 } from "./script-sandbox/global-default";
 export { logSandboxCapabilitiesAtStartup } from "./script-sandbox/observability";
+export { stampPeerIp } from "./peer-ip";

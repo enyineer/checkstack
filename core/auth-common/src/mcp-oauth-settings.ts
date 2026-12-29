@@ -84,16 +84,12 @@ export function writeToolsLevelScope(level: McpWriteToolsPolicy): string {
   return MCP_WRITE_TOOLS_SCOPES[level];
 }
 
-/** A scope that names one operate / manage access rule. */
-const isWriteRuleScope = (scope: string): boolean =>
-  scope.endsWith(".operate") || scope.endsWith(".manage");
-
 /**
- * The write level a token's granted scopes encode. Without a level scope (a
- * client that asked for no level, or a token issued before the per-connection
- * choice existed) it is what the user did agree to: `all` when a rule that
- * changes things was granted, otherwise `none`. The admin ceiling caps it either
- * way.
+ * The write level a token's granted scopes encode. Without a level scope it is
+ * `none`: an approval that lets a connection change things always names its
+ * level (`consentScopeProblem`), and a client can later ask for a part of what
+ * was approved, without the marker and without a new question. The admin ceiling
+ * caps the level either way.
  */
 export function writeToolsLevelFromScopes(
   scopes: readonly string[],
@@ -102,8 +98,7 @@ export function writeToolsLevelFromScopes(
   if (scopes.includes(MCP_WRITE_TOOLS_SCOPES["non-destructive"])) {
     return "non-destructive";
   }
-  if (scopes.includes(MCP_WRITE_TOOLS_SCOPES.all)) return "all";
-  return scopes.some((scope) => isWriteRuleScope(scope)) ? "all" : "none";
+  return scopes.includes(MCP_WRITE_TOOLS_SCOPES.all) ? "all" : "none";
 }
 
 /**

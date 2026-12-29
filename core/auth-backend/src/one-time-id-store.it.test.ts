@@ -63,6 +63,31 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(replay.firstUse).toBe(false);
     });
 
+    it.each(["Asia/Tokyo", "America/Los_Angeles"])(
+      "rejects a replay when the process runs in %s",
+      async (zone) => {
+        const previous = process.env.TZ;
+        process.env.TZ = zone;
+        try {
+          const now = new Date("2026-06-02T12:00:00.000Z");
+          const use = (at: Date) =>
+            consumeOneTimeId({
+              db: podA.db,
+              key: `auth-saml:${zone}`,
+              expiresAt: new Date(at.getTime() + 5 * 60_000),
+              now: at,
+            });
+          expect((await use(now)).firstUse).toBe(true);
+          expect((await use(now)).firstUse).toBe(false);
+          // Past its end the id is free again.
+          expect((await use(new Date(now.getTime() + 6 * 60_000))).firstUse).toBe(true);
+        } finally {
+          if (previous === undefined) delete process.env.TZ;
+          else process.env.TZ = previous;
+        }
+      },
+    );
+
     it("lets exactly one of two concurrent consumers through", async () => {
       const now = new Date("2026-06-02T12:00:00.000Z");
       const expiresAt = new Date("2026-06-02T12:05:00.000Z");

@@ -6,9 +6,9 @@ import type { AuthCache } from "./auth-cache";
 import * as schema from "./schema";
 
 /**
- * These lock in the SHARED-cache invalidation the fullSync path must perform when
+ * These lock in the SHARED-cache invalidation the sync must perform when
  * a public-default change actually mutates the anonymous role's grants (a later
- * pod's boot / a redeploy runs fullSync against a cache the cluster already
+ * pod's boot / a redeploy syncs against a cache the cluster already
  * warmed). The DB is a sequential mock driven by the function's deterministic
  * query order; we assert only on the invalidation calls, not the SQL.
  */
@@ -44,11 +44,10 @@ function makeRecordingAuthCache() {
 /**
  * A chainable mock DB whose SELECTs resolve, in call order, from `selectResults`;
  * inserts/updates/deletes are no-op awaitables (and `.onConflictDoNothing()` is
- * supported). The function's query order for a fullSync of a single public rule:
- *   1. all accessRule (orphans; the rules themselves are upserted)
- *   2. the anonymous role row, locked: has an administrator chosen?
- *   3. disabledPublicDefaultAccessRule
- *   4-6. the anonymous role's definition: role row, role_capability rows,
+ * supported). The function's query order for a sync of a single public rule:
+ *   1. the anonymous role row, locked: has an administrator chosen?
+ *   2. disabledPublicDefaultAccessRule
+ *   3-5. the anonymous role's definition: role row, role_capability rows,
  *        role_access_rule rows (issued in parallel, in that order)
  */
 function createSeqMockDb(selectResults: unknown[][]): SafeDatabase<typeof schema> {
@@ -101,16 +100,15 @@ const pubCapabilities = defineCapabilities({
   },
 });
 
-describe("syncAccessRulesToDb fullSync cache invalidation", () => {
+describe("syncAccessRulesToDb cache invalidation", () => {
   it("invalidates the anonymous entry when a new public default is granted", async () => {
-    // New rule (not in DB), no orphans, anonymous holds nothing yet.
+    // New rule (not in DB), anonymous holds nothing yet.
     const db = createSeqMockDb([
-      [{ id: "x.pub.read" }], // 1. all accessRule -> no orphans
-      NOT_CHOSEN, // 2.
-      [], // 3. disabledPublicDefaultAccessRule
-      [{ id: "anonymous", basePreset: "none" }], // 4. anonymous role row
-      [], // 5. its capabilities
-      [], // 6. its raw rules -> lacks the rule (will insert -> changed)
+      NOT_CHOSEN, // 1.
+      [], // 2. disabledPublicDefaultAccessRule
+      [{ id: "anonymous", basePreset: "none" }], // 3. anonymous role row
+      [], // 4. its capabilities
+      [], // 5. its raw rules -> lacks the rule (will insert -> changed)
     ]);
     const { authCache, calls } = makeRecordingAuthCache();
 
@@ -118,7 +116,6 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
       database: db,
       logger: silentLogger,
       accessRules: [{ id: "x.pub.read", isPublic: true }],
-      fullSync: true,
       authCache,
     });
 
@@ -129,14 +126,13 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
     ]);
   });
 
-  it("evicts nothing on an idempotent fullSync (everything already granted)", async () => {
+  it("evicts nothing on an idempotent sync (everything already granted)", async () => {
     const db = createSeqMockDb([
-      [{ id: "x.pub.read" }], // 1. all accessRule -> no orphans
-      NOT_CHOSEN, // 2.
-      [], // 3. disabledPublicDefaultAccessRule
-      [{ id: "anonymous", basePreset: "none" }], // 4. anonymous role row
-      [], // 5. its capabilities
-      [{ roleId: "anonymous", accessRuleId: "x.pub.read" }], // 6. already has it
+      NOT_CHOSEN, // 1.
+      [], // 2. disabledPublicDefaultAccessRule
+      [{ id: "anonymous", basePreset: "none" }], // 3. anonymous role row
+      [], // 4. its capabilities
+      [{ roleId: "anonymous", accessRuleId: "x.pub.read" }], // 5. already has it
     ]);
     const { authCache, calls } = makeRecordingAuthCache();
 
@@ -144,7 +140,6 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
       database: db,
       logger: silentLogger,
       accessRules: [{ id: "x.pub.read", isPublic: true }],
-      fullSync: true,
       authCache,
     });
 
@@ -153,7 +148,6 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
 
   it("does not grant a public default the Anonymous role already holds through a capability", async () => {
     const db = createSeqMockDb([
-      [{ id: "x.pub.read" }],
       NOT_CHOSEN,
       [],
       [{ id: "anonymous", basePreset: "none" }],
@@ -166,7 +160,6 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
       database: db,
       logger: silentLogger,
       accessRules: [{ id: "x.pub.read", isPublic: true }],
-      fullSync: true,
       authCache,
       getCapabilities: () => Object.values(pubCapabilities),
     });
@@ -178,25 +171,23 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
     ["an administrator chose", [{ accessChosenAt: new Date() }], []],
     ["a pod of an older release recorded a removed default", NOT_CHOSEN, [{ id: "x.other.read" }]],
   ])("opens nothing once %s", async (_, role, removedDefaults) => {
-    const db = createSeqMockDb([[{ id: "x.pub.read" }], role, removedDefaults, [], [], []]);
+    const db = createSeqMockDb([role, removedDefaults, [], [], []]);
     const { authCache, calls } = makeRecordingAuthCache();
     await syncAccessRulesToDb({
       database: db,
       logger: silentLogger,
       accessRules: [{ id: "x.pub.read", isPublic: true }],
-      fullSync: true,
       authCache,
     });
     expect(calls).toEqual([]);
   });
 
   it("does not throw when no authCache is provided", async () => {
-    const db = createSeqMockDb([[{ id: "x.pub.read" }], NOT_CHOSEN, [], [], [], []]);
+    const db = createSeqMockDb([NOT_CHOSEN, [], [], [], []]);
     await syncAccessRulesToDb({
       database: db,
       logger: silentLogger,
       accessRules: [{ id: "x.pub.read", isPublic: true }],
-      fullSync: true,
     });
     // No assertion needed: reaching here without throwing is the check.
     expect(true).toBe(true);

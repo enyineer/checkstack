@@ -211,40 +211,6 @@ describe("Auth Router", () => {
     ).rejects.toThrow("Admin role");
   });
 
-  it("deleteUser cascades to delete related records", async () => {
-    const context = createMockRpcContext({ user: mockUser });
-    const userId = "user-to-delete";
-
-    // Track which tables had delete called on them
-    const deletedTables: unknown[] = [];
-    const mockTx: unknown = {
-      execute: mock(() => Promise.resolve([])),
-      select: mock(() => ({ from: mock(() => createChain([])) })),
-      delete: mock((table: unknown) => {
-        deletedTables.push(table); // Track table
-        return {
-          where: mock(() => Promise.resolve()),
-        };
-      }),
-    };
-
-    mockDb.transaction.mockImplementationOnce((cb: (tx: unknown) => unknown) =>
-      cb(mockTx),
-    );
-
-    await call(router.deleteUser, { id: userId }, { context });
-
-    // Verify transaction was used
-    expect(mockDb.transaction).toHaveBeenCalled();
-
-    // Verify all related tables were deleted in order
-    expect(deletedTables).toHaveLength(4);
-    expect(deletedTables.includes(schema.userRole)).toBe(true);
-    expect(deletedTables.includes(schema.session)).toBe(true);
-    expect(deletedTables.includes(schema.account)).toBe(true);
-    expect(deletedTables.includes(schema.user)).toBe(true);
-  });
-
   it("getRoles returns all roles with accesss", async () => {
     const context = createMockRpcContext({ user: mockUser });
     mockDb.select.mockImplementationOnce(() => ({

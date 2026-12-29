@@ -23,6 +23,9 @@ describe("safeReturnPath", () => {
       "javascript:alert(1)",
       "dashboards/abc",
       "/foo\nbar",
+      "/.//evil.example/login",
+      "/x/..//evil.example",
+      "/%2e//evil.example",
     ]) {
       expect(of(value)).toBe("/");
     }

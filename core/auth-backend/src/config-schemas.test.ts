@@ -70,13 +70,14 @@ describe("registrationSettings", () => {
   test("registration is off by default", () => {
     expect(registrationSettings.schema.parse({})).toEqual({
       allowRegistration: false,
+      allowPasswordForProviderUsers: false,
     });
   });
 
   test("registration can be turned on", () => {
     expect(
       registrationSettings.schema.parse({ allowRegistration: true }),
-    ).toEqual({ allowRegistration: true });
+    ).toEqual({ allowRegistration: true, allowPasswordForProviderUsers: false });
   });
 
   test("rejects a non-boolean allowRegistration", () => {

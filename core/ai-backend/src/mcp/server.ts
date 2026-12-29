@@ -267,9 +267,10 @@ function withInputSchemas({
 }
 
 /**
- * The write level of a connection, from the scopes of its OAuth token (see
- * `writeToolsLevelFromScopes` for a token without a level). Any other principal
- * reads as `all`, which the MCP handler then caps at the admin ceiling.
+ * The write level the user chose for the connection, from the scopes of its
+ * OAuth token; a token that names no level is read-only. Only a principal
+ * without an OAuth token, for which no level was ever chosen, reads as `all`,
+ * which the MCP handler then caps at the admin ceiling.
  */
 function readConnectionWriteTools(principal: AuthUser): McpWriteToolsPolicy {
   if (principal.type !== "user" || principal.credential?.kind !== "oauth-token") return "all";
@@ -372,6 +373,8 @@ export function createMcpRequestHandler({
   /**
    * The write level this request may use: the level the user chose for the
    * connection (carried on the OAuth principal), capped at the admin ceiling.
+   * A principal without an OAuth token has no such choice, so only the ceiling
+   * applies to it. An OAuth token that names no level is read-only.
    */
   const readPolicy = async (
     principal: AuthUser,

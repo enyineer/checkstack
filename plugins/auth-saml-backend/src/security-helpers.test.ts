@@ -2,8 +2,15 @@ import { describe, expect, it, mock } from "bun:test";
 import {
   assertionReplayKey,
   fetchIdpMetadata,
+  idpMetadataCacheKey,
   type MetadataCache,
 } from "./helpers";
+
+const USABLE_METADATA = `<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="https://idp.example.com">
+  <IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+    <SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://idp.example.com/sso"/>
+  </IDPSSODescriptor>
+</EntityDescriptor>`;
 
 const now = new Date("2026-06-02T12:00:00.000Z");
 
@@ -77,6 +84,13 @@ describe("assertionReplayKey", () => {
   });
 });
 
+describe("assertionReplayKey for an assertion without an AuthnStatement", () => {
+  it("still blocks a second use", () => {
+    // samlify answers `[]` when the assertion has no AuthnStatement.
+    expect(assertionReplayKey({ extract: { ...extract, sessionIndex: [] }, now })?.id).toBeString();
+  });
+});
+
 describe("fetchIdpMetadata", () => {
   const memoryCache = (): MetadataCache & { store: Map<string, unknown> } => {
     const store = new Map<string, unknown>();
@@ -91,7 +105,7 @@ describe("fetchIdpMetadata", () => {
 
   it("fetches once and serves later calls from the cache", async () => {
     const cache = memoryCache();
-    const fetchImpl = mock(async () => new Response("<xml/>"));
+    const fetchImpl = mock(async () => new Response(USABLE_METADATA));
     const first = await fetchIdpMetadata({
       url: "https://idp.example.com/md",
       cache,
@@ -102,16 +116,43 @@ describe("fetchIdpMetadata", () => {
       cache,
       fetchImpl,
     });
-    expect(first).toBe("<xml/>");
-    expect(second).toBe("<xml/>");
+    expect(first).toBe(USABLE_METADATA);
+    expect(second).toBe(USABLE_METADATA);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a maintenance page", "<html><body>Back soon</body></html>"],
+    ["an empty answer", ""],
+    ["text that is not XML", "temporarily unavailable"],
+    [
+      "metadata without a sign-on address",
+      `<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="https://idp.example.com"/>`,
+    ],
+  ])("does not keep %s, so the next sign-in reads the metadata again", async (_what, body) => {
+    const cache = memoryCache();
+    const answers = [body, USABLE_METADATA];
+    const fetchImpl = mock(async () => new Response(answers.shift()));
+    const url = "https://idp.example.com/md";
+    await fetchIdpMetadata({ url, cache, fetchImpl });
+    expect(cache.store.size).toBe(0);
+    expect(await fetchIdpMetadata({ url, cache, fetchImpl })).toBe(USABLE_METADATA);
+  });
+
+  it("ignores an unusable copy an older version kept", async () => {
+    const cache = memoryCache();
+    const url = "https://idp.example.com/md";
+    cache.store.set(idpMetadataCacheKey({ url }), "<html/>");
+    expect(
+      await fetchIdpMetadata({ url, cache, fetchImpl: async () => new Response(USABLE_METADATA) }),
+    ).toBe(USABLE_METADATA);
   });
 
   it("passes an abort signal (timeout) to fetch", async () => {
     const fetchImpl = mock(
       async (_url: string, init?: RequestInit) => {
         expect(init?.signal).toBeInstanceOf(AbortSignal);
-        return new Response("<xml/>");
+        return new Response(USABLE_METADATA);
       },
     );
     await fetchIdpMetadata({

@@ -72,7 +72,14 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
 
 #### Password reset and registration
 
-- A successful password reset signs the user out of every existing session.
+- A successful password reset ends every other access to the account: browser
+  sessions, personal access tokens and connected AI tools.
+- **Forgot password** always gives the same answer. Somebody who signs in only
+  through a provider (LDAP, SAML, GitHub) gets no message, because a password
+  would keep working after the provider removes them. To allow it, turn on
+  **Allow password for provider users** under
+  **Settings > Organization > Sign-in > Registration**. Each password added this
+  way is recorded in the identity audit log.
 - Changing your email address in your profile marks the new address as
   unverified. It becomes verified again when you sign in through a company
   identity provider (LDAP, SAML, GitHub) that asserts exactly that address, or
@@ -180,7 +187,8 @@ Checkstack supports LDAP and Active Directory authentication:
 | `Bind DN` | Service account for searching users |
 | `Bind Password` | Service account password |
 | `Base DN` | Search base (e.g., `ou=users,dc=example,dc=com`) |
-| `Search Filter` | User search filter (e.g., `(uid={0})` or `(sAMAccountName={0})`) |
+| `Search Filter` | User search filter (e.g., `(uid={0})` or `(sAMAccountName={0})`). It must match one entry; several matches are refused |
+| `Username attribute` | Identifies a returning person, in any letter case (e.g., `uid` or `sAMAccountName`) |
 
 #### Protection of LDAP sign-in
 
@@ -192,7 +200,7 @@ Checkstack supports LDAP and Active Directory authentication:
 - Failed logins are counted per username in a shared database table. After 30
   failed attempts within 15 minutes, further attempts for that username are
   refused until the window ends. Successful logins are never counted, so normal
-  use never hits the limit.
+  use never hits the limit. Attempts sent at the same moment count together.
 
 ## How a sign-in finds its account
 
@@ -276,10 +284,9 @@ If a mapping contains a role ID that no longer exists in Checkstack:
 
 ## Client IP behind reverse proxies
 
-By default, IP-based rate limits use the first entry of `X-Forwarded-For`. That
-entry is written by the client, so behind a proxy chain a client can choose the
-IP its requests are counted against. If you know how many reverse proxies sit in
-front of Checkstack, set `CHECKSTACK_TRUSTED_PROXY_HOPS`:
+IP-based rate limits need the address of the person, not of your proxy. Without
+a proxy, Checkstack uses the address the connection comes from. Behind reverse
+proxies, set `CHECKSTACK_TRUSTED_PROXY_HOPS` to how many there are:
 
 ```env
 # One reverse proxy (e.g. nginx or a cloud load balancer) in front of Checkstack
@@ -289,9 +296,10 @@ CHECKSTACK_TRUSTED_PROXY_HOPS=1
 With `N` trusted hops, Checkstack uses the `N`-th `X-Forwarded-For` entry counted
 from the right (the address your outermost trusted proxy saw) for the sign-in
 rate limiter, the dynamic client registration limiter, and the IP recorded on
-sessions. Leave it unset to keep the previous behavior. Set it too high and
-clients can again pick their IP; set it too low and all clients share the IP of
-one of your proxies.
+sessions. While it is unset, Checkstack uses the first `X-Forwarded-For` entry,
+which the client writes itself, and logs a warning at startup in production. Set
+it too high and clients can again pick their IP; set it too low and all clients
+share the IP of one of your proxies.
 
 ## API tokens (External applications)
 
@@ -305,7 +313,10 @@ Delegated administrators (users without the full `*` admin grant) can only hand
 out authority they hold themselves: they can only assign roles, add access
 rules to roles, and edit or regenerate the secret of applications whose access
 rules they already hold, and they cannot remove the admin role from an
-administrator.
+administrator. They can switch sign-in methods on and off, but only a full
+administrator can change the settings of an external method (LDAP, SAML, GitHub
+or another provider), because those settings decide who gets in and with which
+roles.
 
 See [API keys](/checkstack/user-guide/reference/api-keys/) for the full operator walkthrough and [Public REST API](/checkstack/user-guide/reference/public-rest-api/) for the wire format.
 

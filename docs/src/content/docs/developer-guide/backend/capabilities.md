@@ -212,6 +212,8 @@ const issues = validateRoleDraft({
 // [] when valid; otherwise [{ code, path, message, fix }, ...]
 ```
 
+A role keeps the capabilities and rules of a plugin that is not loaded right now. When you change an existing role, pass what it stores as `existingCapabilities` and `existingExtraRules`: ids that are not registered are then accepted if the role already holds them, and refused if they are new.
+
 Escalation protection: a caller may only grant capabilities (and raw rules) they hold themselves, and cannot change a role they hold.
 
 ### Guest presets

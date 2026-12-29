@@ -360,9 +360,9 @@ export class RoleMembershipStore {
 
   /**
    * Delete all of a user's role memberships, using the caller's
-   * transaction/runner so it joins the user-deletion transaction. No cache
-   * invalidation: a deleted user can never authenticate, so a stale
-   * `user -> roles` entry is never read and expires via the TTL.
+   * transaction/runner so it joins the user-deletion transaction. The caller
+   * invalidates the `user -> roles` entry after the commit: a browser of the
+   * deleted user may still present a valid session copy.
    *
    * Throws for the last administrator, whose account therefore cannot be
    * deleted: the caller's transaction rolls back.

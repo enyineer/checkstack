@@ -3,11 +3,10 @@ import { Link, useSearchParams } from "react-router";
 import { CircleAlert, ShieldCheck } from "lucide-react";
 import { userFacingErrorText } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { AuthApi } from "@checkstack/auth-common";
+import { AuthApi, scopesAtWriteLevel } from "@checkstack/auth-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
 import { getAuthClientLazy } from "../lib/auth-client";
 import {
-  consentGrantedScopes,
   consentWriteLevelOptions,
   displayScopes,
   hasSignedOAuthQuery,
@@ -21,6 +20,7 @@ import {
   CardFooter,
   Badge,
   IdText,
+  QueryErrorState,
   RadioGroup,
   RadioGroupItem,
   Spinner,
@@ -64,12 +64,9 @@ export const OAuthConsentPage = () => {
 
   const requestedScopes = request?.scopes ?? [];
   const clientId = request?.clientId;
-  const shownScopes = displayScopes(requestedScopes);
-
   // The admin ceiling: the most any connection may change. Read from the
-  // signed-in user's own connection info (a plain user read). While it loads we
-  // do not offer a write level; a failed read leaves the connection read-only,
-  // the safe default.
+  // signed-in user's own connection info (a plain user read). Until it is known
+  // the connection cannot be allowed: the page could not say what it may change.
   // false-all-clear-safe: the "names nothing in particular" line reflects the request's
   // query string, not this read; a failed read only hides the write-level
   // options, it never claims the account has nothing.
@@ -87,6 +84,12 @@ export const OAuthConsentPage = () => {
   // its marker). The selection is derived from state, so it stays valid while
   // the ceiling loads and the options appear.
   const selectedLevel = writeLevel ?? options[0]?.level;
+  // Exactly what Allow grants; also what the page lists.
+  const grantedScopes = scopesAtWriteLevel({
+    scopes: requestedScopes,
+    level: selectedLevel ?? "none",
+  });
+  const shownScopes = displayScopes(grantedScopes);
 
   // The client's self-registered display name (DCR `client_name`), so the user
   // sees "Claude Code" rather than a random client id. It is asserted by the
@@ -114,26 +117,12 @@ export const OAuthConsentPage = () => {
   const submit = async (accept: boolean) => {
     setError(undefined);
     setLoading(accept ? "accept" : "deny");
-    // Grant the requested scopes with the chosen write-level marker. Only send
-    // `scope` when there is something to narrow: better-auth rejects a granted
-    // scope the client did not request, and an empty string would do that.
-    const grantedScopes = accept
-      ? consentGrantedScopes({
-          requestedScopes,
-          level: selectedLevel ?? "none",
-        })
-      : [];
     try {
       const res = await getAuthClientLazy().$fetch("/oauth2/consent", {
         method: "POST",
-        body: accept
-          ? {
-              accept,
-              ...(grantedScopes.length > 0
-                ? { scope: grantedScopes.join(" ") }
-                : {}),
-            }
-          : { accept },
+        // Always name the scopes: without them the server would grant
+        // everything the app asked for.
+        body: accept ? { accept, scope: grantedScopes.join(" ") } : { accept },
       });
       if (res.error) {
         setError(
@@ -196,7 +185,7 @@ export const OAuthConsentPage = () => {
 
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">
-              It can act in your name. This is what it asks for:
+              It can act in your name. This is what it gets:
             </p>
             {shownScopes.length > 0 ? (
               <div className="flex flex-wrap gap-2">
@@ -208,7 +197,9 @@ export const OAuthConsentPage = () => {
               </div>
             ) : (
               <p className="text-sm text-muted-foreground italic">
-                It names nothing in particular.
+                {ceiling !== undefined && grantedScopes.length === 0
+                  ? "Nothing. It asks only to change things, and this connection may not."
+                  : "It names nothing in particular."}
               </p>
             )}
             <p className="text-xs text-muted-foreground pt-2">
@@ -220,11 +211,17 @@ export const OAuthConsentPage = () => {
             <legend className="text-sm font-medium">
               What may this connection change?
             </legend>
-            {ceiling === undefined ? (
+            {connectionInfo.state === "error" ? (
+              <QueryErrorState
+                error={connectionInfo.error}
+                onRetry={() => void connectionInfo.refetch()}
+                resource="what this connection may change"
+              />
+            ) : ceiling === undefined ? (
               <Spinner label="Loading options..." />
             ) : options.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                This connection can only read: it did not ask to change anything.
+                This connection can only read.
               </p>
             ) : (
               <div className="space-y-2">
@@ -266,7 +263,11 @@ export const OAuthConsentPage = () => {
           <Button
             variant="primary"
             className="flex-1"
-            disabled={loading !== undefined}
+            disabled={
+              loading !== undefined ||
+              ceiling === undefined ||
+              grantedScopes.length === 0
+            }
             onClick={() => submit(true)}
           >
             {loading === "accept" ? "Allowing..." : "Allow"}
