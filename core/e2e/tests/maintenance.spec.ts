@@ -206,7 +206,9 @@ test.describe("maintenance windows", () => {
       page.getByRole("dialog", { name: "Discard changes?" }),
     ).toHaveCount(0);
 
-    // The new window shows in the list with its title and system.
+    // The new window shows in the list with its title and system. A window that
+    // crosses midnight is long enough to push the systems off a narrower list.
+    await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto("/maintenance", { timeout: 30_000 });
     const row = listRow({ page, text: WINDOW_TITLE });
     await expect(row).toBeVisible();
