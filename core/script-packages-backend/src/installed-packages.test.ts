@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { installedPackages, repairState } from "./installed-packages";
+import { installedPackages, repairResolver, repairState } from "./installed-packages";
 
 const spec = (name: string, version: string, enabled = true) => ({
   name,
@@ -44,12 +44,57 @@ describe("installedPackages", () => {
     for (const allowed of [
       [spec("a", "1.1.0")],
       [spec("a", "1.0.0"), spec("new", "1.0.0")],
+      // Switched off after the last installation: scripts still use it.
+      [spec("a", "1.0.0"), spec("dep", "2.0.0", false)],
       [],
     ]) {
       expect(() =>
         installedPackages({ bunLock: null, manifest, allowed }),
       ).toThrow(/Install now/);
     }
+  });
+});
+
+describe("repairResolver", () => {
+  const repair = ({
+    bunLock,
+    resolved,
+  }: {
+    bunLock: string | null;
+    resolved: string[];
+  }) =>
+    repairResolver({
+      resolver: {
+        resolve: async () => ({
+          bunLock: "lock",
+          packages: resolved.map((name) => ({
+            entry: entry(name, "2.0.0"),
+            blob: new Uint8Array(),
+          })),
+        }),
+      },
+      installState: {
+        load: async () => ({
+          lockfileHash: "h",
+          status: "ready",
+          manifest: [entry("a", "1.0.0"), entry("b", "1.0.0")],
+          bunLock,
+          totalSizeBytes: 0,
+          lastInstalledAt: null,
+          errorMessage: null,
+        }),
+      },
+    }).resolve({ packages: [], ignoreScripts: true });
+
+  test("refuses to drop an installed package that left the allowlist", async () => {
+    await expect(repair({ bunLock: null, resolved: ["a"] })).rejects.toThrow(/Install now/);
+  });
+
+  test("passes the result on when every name is still there, or a lockfile is stored", async () => {
+    const same = await repair({ bunLock: null, resolved: ["a", "b", "c"] });
+    expect(same.packages).toHaveLength(3);
+    const locked = await repair({ bunLock: "{}", resolved: ["a"] });
+    expect(locked.packages).toHaveLength(1);
   });
 });
 
