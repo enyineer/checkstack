@@ -122,12 +122,16 @@ describe("createIncidentTaskSource (handler-enforced authz)", () => {
         userId,
         systemIds,
         action,
+        hasGlobalAccess,
       }: {
         userId: string;
         systemIds: string[];
         action: "read" | "operate" | "manage";
+        hasGlobalAccess: boolean;
       }) =>
-        userId === "u" && action !== "read"
+        hasGlobalAccess
+          ? systemIds
+          : userId === "u" && action !== "read"
           ? systemIds.filter((id) => id === "inc-2")
           : [],
     ),

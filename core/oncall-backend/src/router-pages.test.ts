@@ -134,8 +134,8 @@ function build({
     systemIdsOfTeams: async () => ["st1"],
   };
   const systemAccess: SystemAccessResolver = {
-    accessibleSystemIds: async ({ systemIds }) =>
-      systemIds.filter((id) => readableSystems.includes(id)),
+    accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) =>
+      hasGlobalAccess ? systemIds : systemIds.filter((id) => readableSystems.includes(id)),
   };
   const router = createOncallRouter({
     service: service as never,

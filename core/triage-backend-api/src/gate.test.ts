@@ -1,11 +1,13 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { AuthUser } from "@checkstack/backend-api";
+import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { defineAccessRule } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import {
   createGuestPrincipal,
+  createSystemAccessResolver,
   filterAccessibleIds,
   gateSources,
+  GUEST_PRINCIPAL_ID,
   isGuestPrincipal,
   principalGrantedRuleIds,
   type GateInput,
@@ -53,10 +55,20 @@ const app: AuthUser = {
 const service: AuthUser = { type: "service", pluginId: "ai" };
 
 /** Grants: s1 on healthcheck.status, stream-2 on logstream.stream. */
-function resolverWithGrants(): SystemAccessResolver & {
-  calls: Array<{ resourceType: string; systemIds: string[] }>;
+function resolverWithGrants({
+  privateIds = [],
+}: { privateIds?: string[] } = {}): SystemAccessResolver & {
+  calls: Array<{
+    resourceType: string;
+    systemIds: string[];
+    hasGlobalAccess: boolean;
+  }>;
 } {
-  const calls: Array<{ resourceType: string; systemIds: string[] }> = [];
+  const calls: Array<{
+    resourceType: string;
+    systemIds: string[];
+    hasGlobalAccess: boolean;
+  }> = [];
   const grants: Record<string, string[]> = {
     "healthcheck.status": ["s1"],
     "logstream.stream": ["stream-2"],
@@ -67,11 +79,17 @@ function resolverWithGrants(): SystemAccessResolver & {
       async ({
         resourceType,
         systemIds,
+        hasGlobalAccess,
       }: {
         resourceType: string;
         systemIds: string[];
+        hasGlobalAccess: boolean;
       }) => {
-        calls.push({ resourceType, systemIds });
+        calls.push({ resourceType, systemIds, hasGlobalAccess });
+        // Auth answers a global holder with everything but private objects.
+        if (hasGlobalAccess) {
+          return systemIds.filter((id: string) => !privateIds.includes(id));
+        }
         return systemIds.filter((id: string) =>
           grants[resourceType]?.includes(id),
         );
@@ -110,7 +128,7 @@ describe("guest principal (anonymous visitor)", () => {
       ],
     );
     // A guest never triggers a team-grant lookup (the resolver would grant s1).
-    expect(resolver.calls).toEqual([]);
+    expect(resolver.calls.every((call) => call.hasGlobalAccess)).toBe(true);
   });
 
   it("an Anonymous role without the rule sees nothing at all", async () => {
@@ -142,12 +160,63 @@ describe("guest principal (anonymous visitor)", () => {
       resolver,
     });
     expect(all).toEqual({ accessible: true, ids: ["s1", "s2"] });
-    expect(resolver.calls).toEqual([]);
+    expect(resolver.calls.every((call) => call.hasGlobalAccess)).toBe(true);
   });
 });
 
 describe("gateSources", () => {
-  it("global rule holder: sees every system, no team lookup", async () => {
+  it("hides team-private objects from a global rule holder and a guest, not from a service", async () => {
+    const guest = createGuestPrincipal({
+      accessRules: ["healthcheck.status.read"],
+    });
+    for (const [principal, seen] of [
+      [globalUser, ["s2"]],
+      [guest, ["s2"]],
+      [service, ["s1", "s2"]],
+    ] as const) {
+      const resolver = resolverWithGrants({ privateIds: ["s1"] });
+      const [health] = await gateSources({ principal, inputs, resolver });
+      expect(health.accessible).toBe(true);
+      expect(health.drafts.map((x) => x.systemId)).toEqual([...seen]);
+      const filtered = await filterAccessibleIds({
+        principal,
+        accessRule: hcRule,
+        ids: ["s1", "s2"],
+        resolver,
+      });
+      expect(filtered).toEqual({ accessible: true, ids: [...seen] });
+    }
+  });
+
+  it("the auth backed resolver answers a guest from the public objects only", async () => {
+    const asked: string[] = [];
+    const authClient = {
+      listPrivateObjectIds: async ({ objectType }: { objectType: string }) => {
+        asked.push(objectType);
+        return ["secret"];
+      },
+      listAccessibleObjectIds: async () => {
+        throw new Error("a guest has no grants to look up");
+      },
+    };
+    const resolver = createSystemAccessResolver({
+      forPlugin: () => authClient,
+    } as unknown as RpcClient);
+    const ask = (hasGlobalAccess: boolean) =>
+      resolver.accessibleSystemIds({
+        userId: GUEST_PRINCIPAL_ID,
+        userType: "user",
+        resourceType: "incident.incident",
+        systemIds: ["open", "secret"],
+        action: "read",
+        hasGlobalAccess,
+      });
+    expect(await ask(true)).toEqual(["open"]);
+    expect(await ask(false)).toEqual([]);
+    expect(asked).toEqual(["incident.incident"]);
+  });
+
+  it("global rule holder: sees every system that is not private", async () => {
     const resolver = resolverWithGrants();
     const out = await gateSources({ principal: globalUser, inputs, resolver });
     expect(out.map((r) => [r.sourceId, r.accessible, r.drafts.length])).toEqual(
@@ -156,7 +225,7 @@ describe("gateSources", () => {
         ["logstream", true, 2],
       ],
     );
-    expect(resolver.calls).toEqual([]);
+    expect(resolver.calls.every((call) => call.hasGlobalAccess)).toBe(true);
   });
 
   it("service principal: sees everything", async () => {
@@ -289,13 +358,17 @@ describe("filterAccessibleIds (task-source authz)", () => {
         resourceType,
         systemIds,
         action,
+        hasGlobalAccess,
       }: {
         userId: string;
         resourceType: string;
         systemIds: string[];
         action: "read" | "operate" | "manage";
+        hasGlobalAccess: boolean;
       }) =>
-        userId === "u-team" &&
+        hasGlobalAccess
+          ? systemIds
+          : userId === "u-team" &&
         resourceType === "incident.incident" &&
         action === "manage"
           ? systemIds.filter((id) => id === "i2")

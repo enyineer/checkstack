@@ -71,7 +71,7 @@ function setup({
     registry,
     cache: { read: ({ load }) => load(), evict: async () => {} },
     store,
-    resolver: { accessibleSystemIds: async () => [] },
+    resolver: { accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) => (hasGlobalAccess ? systemIds : []) },
     emitChanged: () => {},
     logger: { warn: () => {} },
     now: () => NOW,

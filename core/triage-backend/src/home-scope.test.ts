@@ -37,7 +37,7 @@ function setup({
   // would show more; a team member only reads through grants).
   const grants = ["s1", "s2"];
   const resolver: SystemAccessResolver = {
-    accessibleSystemIds: async ({ systemIds }) => systemIds.filter((id) => grants.includes(id)),
+    accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) => hasGlobalAccess ? systemIds : systemIds.filter((id) => grants.includes(id)),
   };
   registry.setDirectory({ directory: {
       systemsListHref: "/systems",
