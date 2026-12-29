@@ -11,6 +11,7 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import { SYSTEM_ACTOR, Versioned, secret, type InferClient } from "@checkstack/common";
 import {
+  SYSTEM_SITUATION_CHANGED,
   catalogResourceTypes,
   type CatalogApi,
   type Environment,
@@ -23,7 +24,7 @@ import {
   type CollectorRegistry,
   type HealthCheckRegistry,
 } from "@checkstack/healthcheck-backend-api";
-import type { StateThresholds } from "@checkstack/healthcheck-common";
+import { SYSTEM_STATUS_CHANGED, type StateThresholds } from "@checkstack/healthcheck-common";
 import {
   createMockLogger,
   createMockSignalService,
@@ -66,7 +67,8 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
   /** What the check's target does. */
   let connect: () => Promise<void> = async () => {};
   let events: Array<{ id: string; from: string | undefined; to: string }> = [];
-  let sendFails = false;
+  /** Whether no change can be sent, or only that of one entity. */
+  let sendFails: boolean | { id: string } = false;
   const logger = createMockLogger();
   const cache = createStubHealthCheckCache();
   const signalService = createMockSignalService();
@@ -108,7 +110,7 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
       const before = (await previous?.()) ?? (await createHealthEntityRead({ service })([id]))[id];
       const next = await apply();
       if (before && before.status !== next.status) {
-        if (sendFails) throw new Error("queue unavailable");
+        if (typeof sendFails === "object" ? sendFails.id === id : sendFails) throw new Error("queue unavailable");
         events.push({ id, from: before.status, to: next.status });
       }
       return next;
@@ -481,6 +483,23 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
         sendFails = false;
         await recompute(true);
         expect(events).toEqual([leftProd, { id: SYSTEM, from: "unhealthy", to: "healthy" }]);
+      });
+
+      it("open pages follow the system although the environment's change could not be sent", async () => {
+        await failingInProd({ selection: null });
+        await query("UPDATE health_check_system_environments SET environment_ids = $1", [
+          JSON.stringify(["staging"]),
+        ]);
+        signalService.clearRecordedSignals();
+        const told = () => signalService.getRecordedSignals().map(({ signal }) => signal.id);
+        sendFails = { id: leftProd.id };
+        await expect(recompute(true)).rejects.toThrow("queue unavailable");
+        expect(events).toEqual([{ id: SYSTEM, from: "unhealthy", to: "healthy" }]);
+        expect(told()).toEqual([SYSTEM_STATUS_CHANGED.id, SYSTEM_SITUATION_CHANGED.id]);
+        sendFails = false;
+        await recompute(true);
+        expect(events).toEqual([{ id: SYSTEM, from: "unhealthy", to: "healthy" }, leftProd]);
+        expect(told()).toHaveLength(2);
       });
 
       it("a deleted environment no longer counts, also as the only one of the system", async () => {

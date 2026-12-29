@@ -532,7 +532,6 @@ export async function recomputeSystemRollupHealth(args: {
       }
     }
     const { newState, lastAnnounced } = await recompute();
-    if (throwOnFailure && sendError !== undefined) throw sendError;
 
     // The runs behind this recompute are already stored, so the change shows
     // against what was last announced, not against a second computation. A
@@ -566,6 +565,9 @@ export async function recomputeSystemRollupHealth(args: {
         },
       });
     }
+    // Only now: when the system's own event was sent and another one was not,
+    // the retry sees no change of the system and would tell the pages nothing.
+    if (throwOnFailure && sendError !== undefined) throw sendError;
     return { previousStatus: previousState.status, newStatus: newState.status };
   } catch (error) {
     // A recompute failure must never break the pause/resume RPC. The
