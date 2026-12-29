@@ -45,7 +45,6 @@ export {
   DEFAULT_NOTIFICATION_POLICY,
   DEFAULT_RETENTION_CONFIG,
   DEFAULT_STATE_THRESHOLDS,
-  MAX_CONSECUTIVE_FAILURE_COUNT,
   evaluatedRunCount,
   resolveStateThresholds,
   stateThresholdProblems,

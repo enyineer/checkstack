@@ -53,9 +53,6 @@ export const SatelliteLogBatchItemSchema = z.object({
 });
 export type SatelliteLogBatchItem = z.infer<typeof SatelliteLogBatchItemSchema>;
 
-/** The whole "logstream" telemetry batch payload: an array of per-token items. */
-export const SatelliteLogBatchSchema = z.array(SatelliteLogBatchItemSchema);
-
 /**
  * The batch as core reads it. The lines stay unchecked here: a batch carries
  * lines of many applications, so one that cannot be read must not cost the
