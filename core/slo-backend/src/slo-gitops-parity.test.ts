@@ -169,8 +169,6 @@ describe("SLO writes: router and GitOps share one path", () => {
         payload: {
           systemId: SYSTEM_ID,
           objectiveId: created.id,
-          budgetRemainingPercent: 30,
-          isBreaching: false,
         },
       },
     ]);
@@ -248,8 +246,6 @@ describe("SLO writes: router and GitOps share one path", () => {
         payload: {
           systemId: SYSTEM_ID,
           objectiveId: "slo-1",
-          budgetRemainingPercent: 100,
-          isBreaching: false,
         },
       },
     ]);

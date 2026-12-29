@@ -471,14 +471,11 @@ export class SloEngine {
         `SLO ${objective.id}: incident-forced downtime started (source=${source})`,
       );
 
-      const status = await this.computeStatus({ objective });
       await this.signalService.broadcast({
         signal: SLO_STATUS_CHANGED,
         payload: {
           systemId,
           objectiveId: objective.id,
-          budgetRemainingPercent: status.errorBudgetRemainingPercent,
-          isBreaching: status.isBreaching,
         },
       });
     }
@@ -510,7 +507,7 @@ export class SloEngine {
   }
 
   /**
-   * Close every open downtime event for a system, then recompute + broadcast
+   * Close every open downtime event for a system, then broadcast
    * `SLO_STATUS_CHANGED` for each affected objective. Source-agnostic: it closes
    * healthcheck- and incident-sourced events alike (the CALLER decides that the
    * system is healthy). No-op when there are no open events.
@@ -532,20 +529,14 @@ export class SloEngine {
       );
     }
 
-    // Recompute and broadcast status for all affected objectives
+    // Tell readers that the affected objectives changed
     const objectiveIds = [...new Set(openEvents.map((e) => e.objectiveId))];
     for (const objectiveId of objectiveIds) {
-      const objective = await this.service.getObjective({ id: objectiveId });
-      if (!objective) continue;
-
-      const status = await this.computeStatus({ objective });
       await this.signalService.broadcast({
         signal: SLO_STATUS_CHANGED,
         payload: {
           systemId,
           objectiveId,
-          budgetRemainingPercent: status.errorBudgetRemainingPercent,
-          isBreaching: status.isBreaching,
         },
       });
     }

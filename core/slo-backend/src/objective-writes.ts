@@ -41,8 +41,8 @@ export interface SloObjectiveWrites {
   get: (args: { id: string }) => Promise<SloObjective | undefined>;
 }
 
-/** The engine surface the write path needs (reconcile + status). */
-export type SloWriteEngine = Pick<SloEngine, "reconcileObjective" | "computeStatus">;
+/** The engine surface the write path needs. */
+export type SloWriteEngine = Pick<SloEngine, "reconcileObjective">;
 /** The service surface the write path needs. */
 export type SloWriteService = Pick<
   SloService,
@@ -123,7 +123,6 @@ export function createSloObjectiveWrites({
   const reconcileAndAnnounce = async (objective: SloObjective) => {
     // If the system is already down with no open event, open one now.
     await engine.reconcileObjective({ objective });
-    const status = await engine.computeStatus({ objective });
     await cache.invalidateForMutation({
       objectiveId: objective.id,
       systemId: objective.systemId,
@@ -133,8 +132,6 @@ export function createSloObjectiveWrites({
       payload: {
         systemId: objective.systemId,
         objectiveId: objective.id,
-        budgetRemainingPercent: status.errorBudgetRemainingPercent,
-        isBreaching: status.isBreaching,
       },
     });
   };
@@ -228,8 +225,6 @@ export function createSloObjectiveWrites({
           payload: {
             systemId: existing.systemId,
             objectiveId: existing.id,
-            budgetRemainingPercent: 100,
-            isBreaching: false,
           },
         });
       }

@@ -10,7 +10,7 @@ import { loadSignals } from "./persisted-ids-signals";
 
 /** Payload fields that hold a name, a text or a measured value. */
 const CONTENT_FIELD =
-  /(name|title|body|text|message|error|label|region|url|latency\w*|mean|stdDev|value)$/i;
+  /(name|title|body|text|message|error|label|region|url|latency\w*|mean|stdDev|value|percent|remaining|breaching)$/i;
 
 /** Signals that carry content on purpose. */
 const ALLOWED: ReadonlySet<string> = new Set([

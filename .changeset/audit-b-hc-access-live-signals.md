@@ -6,12 +6,14 @@
 "@checkstack/metricstream-common": major
 "@checkstack/tracestream-common": major
 "@checkstack/automation-common": major
+"@checkstack/slo-common": major
 "@checkstack/healthcheck-backend": patch
 "@checkstack/satellite-backend": patch
 "@checkstack/anomaly-backend": patch
 "@checkstack/logstream-backend": patch
 "@checkstack/metricstream-backend": patch
 "@checkstack/tracestream-backend": patch
+"@checkstack/slo-backend": patch
 "@checkstack/dashboard-frontend": patch
 ---
 
@@ -23,4 +25,5 @@ BREAKING CHANGES:
 - `SATELLITE_STATUS_CHANGED` no longer carries `name` and `region`. Read them with `listSatellites`.
 - `ANOMALY_BASELINE_UPDATED` no longer carries `mean`, `stdDev` and `sampleCount`. Read them with `getAnomalyBaselines`.
 - `LOGSTREAM_IMPORTANT_EVENT`, `METRICSTREAM_IMPORTANT_EVENT` and `TRACESTREAM_IMPORTANT_EVENT` no longer carry `title`. Read the events of the stream.
+- `SLO_STATUS_CHANGED` no longer carries `budgetRemainingPercent` and `isBreaching`. Read them with `getObjective`.
 - `AUTOMATION_RUN_COMPLETED` no longer declares `errorMessage`, which was never sent. Read the run.
