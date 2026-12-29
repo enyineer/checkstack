@@ -21,12 +21,7 @@ import type {
 import { countLabel, extractErrorMessage } from "@checkstack/common";
 import { ResultBuffer } from "./result-buffer";
 import { capabilityPayloadVersion } from "./capability-payload-version";
-
-interface ManifestEntryWire {
-  name: string;
-  version: string;
-  integrity: string;
-}
+import type { ManifestReply } from "./satellite-script-packages";
 
 interface SatelliteClientConfig {
   coreUrl: string;
@@ -108,7 +103,7 @@ export class SatelliteClient {
   // core reply arrives. Keyed by lockfileHash (manifest) / integrity (blob).
   private readonly pendingManifest = new Map<
     string,
-    (entries: ManifestEntryWire[]) => void
+    (manifest: ManifestReply) => void
   >();
   private readonly pendingBlob = new Map<
     string,
@@ -161,15 +156,15 @@ export class SatelliteClient {
   requestManifest(
     lockfileHash: string,
     timeoutMs = 30_000,
-  ): Promise<ManifestEntryWire[]> {
+  ): Promise<ManifestReply> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pendingManifest.delete(lockfileHash);
         reject(new Error(`Manifest request timed out for ${lockfileHash}`));
       }, timeoutMs);
-      this.pendingManifest.set(lockfileHash, (entries) => {
+      this.pendingManifest.set(lockfileHash, (manifest) => {
         clearTimeout(timer);
-        resolve(entries);
+        resolve(manifest);
       });
       this.sendMessage({
         type: "request_script_package_manifest",
@@ -487,7 +482,7 @@ export class SatelliteClient {
         // unknown/forged key can never dispatch to an unexpected target.
         const resolveManifest = this.pendingManifest.get(msg.lockfileHash);
         this.pendingManifest.delete(msg.lockfileHash);
-        if (typeof resolveManifest === "function") resolveManifest(msg.entries);
+        if (typeof resolveManifest === "function") resolveManifest({ entries: msg.entries, bunLock: msg.bunLock });
         break;
       }
 

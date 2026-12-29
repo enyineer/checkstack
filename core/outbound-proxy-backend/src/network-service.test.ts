@@ -45,9 +45,11 @@ const FAST = {
 function build({
   store,
   secrets = {},
+  tuning = FAST,
 }: {
   store: ReturnType<typeof createConfigStore>;
   secrets?: Record<string, string>;
+  tuning?: typeof FAST;
 }) {
   return createNetworkService({
     loadConfig: store.load,
@@ -60,7 +62,7 @@ function build({
     },
     listArtifacts: () => [],
     userAgent: () => "checkstack-test",
-    tuning: FAST,
+    tuning,
     sleep: async () => {},
   });
 }
@@ -512,6 +514,66 @@ describe("retries and resume", () => {
     );
     expect(sha256Of(bytes)).toBe(SHA);
     expect(bytes.length).toBe(BODY.length);
+  });
+});
+
+describe("slow but steady downloads", () => {
+  const SIZE = 12_000;
+  const file = makeBody(SIZE);
+  /** Sends `file` from the asked offset, one part every 40 ms, `parts` per answer. */
+  const steady = ({ parts, ranges }: { parts: number; ranges: boolean }) => {
+    const seen: number[] = [];
+    const server = serve({
+      fetch(request) {
+        const range = ranges ? request.headers.get("range") : null;
+        const from = range ? Number(/\d+/.exec(range)![0]) : 0;
+        seen.push(from);
+        let sent = 0;
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            async pull(controller) {
+              await Bun.sleep(40);
+              if (sent === parts) return controller.error(new Error("drop"));
+              const at = from + sent * 1000;
+              controller.enqueue(file.slice(at, at + 1000));
+              sent += 1;
+              if (at + 1000 >= SIZE) controller.close();
+            },
+          }),
+          { status: range ? 206 : 200 },
+        );
+      },
+    });
+    const download = async () =>
+      readAll(
+        await build({
+          store: createConfigStore(),
+          tuning: { ...FAST, connectTimeoutMs: 200 },
+        }).fetchVerified({
+          url: `http://127.0.0.1:${server.port}/model.bin`,
+          sha256: sha256Of(file),
+          size: SIZE,
+        }),
+      );
+    return { seen, download };
+  };
+
+  it("lets a body take longer than the time to the headers", async () => {
+    const { seen, download } = steady({ parts: 12, ranges: false });
+    expect((await download()).length).toBe(SIZE);
+    expect(seen).toEqual([0]);
+  });
+
+  it("keeps resuming while every connection brings new bytes", async () => {
+    const { seen, download } = steady({ parts: 1, ranges: true });
+    expect((await download()).length).toBe(SIZE);
+    expect(seen).toHaveLength(12);
+  });
+
+  it("gives up when resuming brings nothing new", async () => {
+    const { seen, download } = steady({ parts: 1, ranges: false });
+    await expect(download()).rejects.toThrow();
+    expect(seen.length).toBeLessThanOrEqual(FAST.maxResumes + 1);
   });
 });
 

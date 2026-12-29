@@ -81,10 +81,11 @@ export interface SatelliteScriptPackageSink {
     status: "pending" | "syncing" | "ready" | "error";
     errorMessage?: string;
   }): Promise<void>;
-  /** Manifest entries for a lockfile hash (for satellite delta diffing). */
-  getManifest(input: {
-    lockfileHash: string;
-  }): Promise<{ name: string; version: string; integrity: string }[]>;
+  /** Manifest entries and lockfile for a lockfile hash. */
+  getManifest(input: { lockfileHash: string }): Promise<{
+    entries: { name: string; version: string; integrity: string }[];
+    bunLock?: string;
+  }>;
   /** One content-addressed blob as base64, or null if not found. */
   getBlobBase64(input: { integrity: string }): Promise<string | null>;
 }
@@ -612,14 +613,13 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
           break;
         }
         case "request_script_package_manifest": {
-          const entries =
-            (await this.scriptPackageSink?.getManifest({
-              lockfileHash: parsed.lockfileHash,
-            })) ?? [];
+          const manifest = (await this.scriptPackageSink?.getManifest({
+            lockfileHash: parsed.lockfileHash,
+          })) ?? { entries: [] };
           this.sendMessage(ws, {
             type: "script_package_manifest",
             lockfileHash: parsed.lockfileHash,
-            entries,
+            ...manifest,
           });
           break;
         }

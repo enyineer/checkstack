@@ -5,7 +5,11 @@ import type { AccessRule } from "./access-utils";
 import type { Text } from "./text";
 import { Versioned } from "./config-versioning";
 import type { MigrationChain } from "./migration";
-import { redactSchema, secretsOptionalSchema } from "./secret-schema";
+import {
+  redactSchema,
+  schemaHasSecret,
+  secretsOptionalSchema,
+} from "./secret-schema";
 import { partialUpdate } from "./partial-update";
 
 /**
@@ -140,6 +144,16 @@ export type SettingsStoreDefinition<T extends z.ZodObject = z.ZodObject> = Pick<
 /** The shape a read returns: the settings without their secret fields. */
 export type RedactedOf<T extends z.ZodObject> = z.infer<T>;
 
+/**
+ * What the get and update procedures return: the settings without their secret
+ * values and, for settings that have a secret field, the names of those that
+ * hold a stored value. A page passes them to its form, which then offers to
+ * keep, replace or clear each one.
+ */
+export type SettingsReadOf<T extends z.ZodObject> = RedactedOf<T> & {
+  storedSecretFields?: string[];
+};
+
 type UpdateInputOf<T extends z.ZodObject> = Partial<z.infer<T>>;
 
 export type ProceduresOf<
@@ -147,9 +161,9 @@ export type ProceduresOf<
   TGet extends string,
   TUpdate extends string,
 > = {
-  [P in TGet]: GetProcedure<RedactedOf<T>>;
+  [P in TGet]: GetProcedure<SettingsReadOf<T>>;
 } & {
-  [P in TUpdate]: UpdateProcedure<UpdateInputOf<T>, RedactedOf<T>>;
+  [P in TUpdate]: UpdateProcedure<UpdateInputOf<T>, SettingsReadOf<T>>;
 };
 
 function buildGetProcedure<Redacted>({
@@ -261,13 +275,24 @@ export function defineSettings<
     const inputSchema = partialUpdate(
       z.object((secretsOptionalSchema(schema) as z.ZodObject).shape),
     );
+    const readSchema = (
+      schemaHasSecret(schema)
+        ? z.object({
+            ...(redactSchema(schema) as z.ZodObject).shape,
+            storedSecretFields: z
+              .array(z.string())
+              .optional()
+              .describe("The secret fields that hold a stored value."),
+          })
+        : redactedSchema
+    ) as z.ZodType<SettingsReadOf<TSchema>, SettingsReadOf<TSchema>>;
     procedures = {
       [names.get]: buildGetProcedure({
         access: read,
         title: ai.get.title,
         description: ai.get.description,
         settingsId: id,
-        output: redactedSchema,
+        output: readSchema,
         readScope: options.readScope ?? "global",
       }),
       [names.update]: buildUpdateProcedure({
@@ -279,7 +304,7 @@ export function defineSettings<
           UpdateInputOf<TSchema>,
           UpdateInputOf<TSchema>
         >,
-        output: redactedSchema,
+        output: readSchema,
         interactiveOnly: options.updateInteractiveOnly,
       }),
     };

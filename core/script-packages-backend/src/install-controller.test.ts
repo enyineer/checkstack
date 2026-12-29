@@ -6,6 +6,7 @@ import type {
   InstallerLock,
 } from "./install-state-store";
 
+const LOCK = "the lockfile";
 const entry: ManifestEntry = { name: "a", version: "1.0.0", integrity: "sha-a" };
 
 function fakeState(): {
@@ -20,6 +21,7 @@ function fakeState(): {
         status: "idle",
         lockfileHash: null,
         manifest: [],
+        bunLock: null,
         totalSizeBytes: 0,
         lastInstalledAt: null,
         errorMessage: null,
@@ -75,7 +77,12 @@ function baseDeps(
   const deps: InstallControllerDeps = {
     installState: store,
     installerLock: makeSharedInstallerLock(calls),
-    resolver: { resolve: async () => [{ entry, blob: new Uint8Array(10) }] },
+    resolver: {
+      resolve: async () => ({
+        packages: [{ entry, blob: new Uint8Array(10) }],
+        bunLock: LOCK,
+      }),
+    },
     blobStore: {
       find: async () => undefined,
       put: async () => {},
@@ -136,7 +143,10 @@ describe("runInstallNow", () => {
     const slowResolver = {
       resolve: async () => {
         await new Promise((r) => setTimeout(r, 10));
-        return [{ entry, blob: new Uint8Array(10) }];
+        return {
+          packages: [{ entry, blob: new Uint8Array(10) }],
+          bunLock: LOCK,
+        };
       },
     };
 
@@ -169,9 +179,10 @@ describe("runInstallNow", () => {
   test("blocks + records error when over the size cap", async () => {
     const { deps, emitted, stateCalls } = baseDeps({
       resolver: {
-        resolve: async () => [
-          { entry, blob: new Uint8Array(400 * 1024 * 1024) },
-        ],
+        resolve: async () => ({
+          packages: [{ entry, blob: new Uint8Array(400 * 1024 * 1024) }],
+          bunLock: LOCK,
+        }),
       },
     });
     const out = await runInstallNow(deps);

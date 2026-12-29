@@ -1,11 +1,20 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { computeLockfileHash, packDir } from "@checkstack/script-packages-backend";
 import {
   SatelliteScriptPackages,
   type SatelliteScriptPackagesDeps,
 } from "./satellite-script-packages";
+
+/** A base64 archive holding one empty directory. */
+async function fakeArchive(storeRoot: string): Promise<string> {
+  const parentDir = path.dirname(storeRoot);
+  await mkdir(path.join(parentDir, "leftpad@0.0.1@@@1"), { recursive: true });
+  const bytes = await packDir({ parentDir, entryName: "leftpad@0.0.1@@@1" });
+  return Buffer.from(bytes).toString("base64");
+}
 
 describe("SatelliteScriptPackages", () => {
   let storeRoot: string;
@@ -28,9 +37,9 @@ describe("SatelliteScriptPackages", () => {
   ): SatelliteScriptPackagesDeps {
     return {
       storeRoot,
-      requestManifest: async () => [
-        { name: "leftpad", version: "0.0.1", integrity: "sha-1" },
-      ],
+      requestManifest: async () => ({
+        entries: [{ name: "leftpad", version: "0.0.1", integrity: "sha-1" }],
+      }),
       requestBlob: async () => null,
       reportState: (state) => reports.push(state),
       ...overrides,
@@ -68,12 +77,10 @@ describe("SatelliteScriptPackages", () => {
     });
     const sp = new SatelliteScriptPackages(
       makeDeps({
-        requestManifest: async (hash) => {
+        requestManifest: async () => {
           manifestCalls++;
           if (manifestCalls === 1) await gate; // hold the first reconcile
-          // Fail fast (no blob) so we don't hit real materialization.
-          if (hash === "h1" || hash === "h2") return [];
-          return [];
+          return { entries: [] };
         },
         requestBlob: async () => null,
       }),
@@ -85,27 +92,47 @@ describe("SatelliteScriptPackages", () => {
     release?.();
     await Promise.all([first, second]);
 
-    // The empty-manifest path materializes an empty tree; both hashes
-    // requested a manifest exactly once each (no duplicate work for h1).
-    expect(manifestCalls).toBeGreaterThanOrEqual(1);
+    expect(manifestCalls).toBe(2);
     // Final desired hash (h2) is what we converged toward.
-    const lastReport = reports.at(-1);
-    expect(lastReport?.lockfileHash).toBe("h2");
-    // Deliberate starvation ceiling (~2x worst observed): this test runs in
-    // ~250ms in isolation, but it serializes TWO reconciles (the second held
-    // behind the first's gated manifest request) each doing tmpdir tree
-    // materialization - under the parallel suite's FS/event-loop saturation
-    // that chain was starved to 71.9s past the 30s default. The assertions,
-    // not the clock, carry the correctness; the ceiling only bounds a hang.
-  }, { timeout: 150_000 });
-
-  test("empty manifest reconciles to ready (no blobs to pull)", async () => {
-    const sp = new SatelliteScriptPackages(
-      makeDeps({ requestManifest: async () => [] }),
-    );
-    await sp.reconcile("hash-empty");
-    // Empty manifest -> bun install --offline with no deps -> ready.
-    const status = reports.at(-1)?.status ?? "missing";
-    expect(["ready", "error"]).toContain(status);
+    expect(reports.at(-1)?.lockfileHash).toBe("h2");
   });
+
+  test("an empty package set installs, an empty answer for another set does not", async () => {
+    const sp = new SatelliteScriptPackages(
+      makeDeps({ requestManifest: async () => ({ entries: [] }) }),
+    );
+    await sp.reconcile("hash-of-packages");
+    expect(reports.at(-1)?.status).toBe("error");
+    await sp.reconcile(computeLockfileHash([]));
+    expect(reports.at(-1)?.status).toBe("ready");
+  }, 60_000);
+
+  test("does not build a tree from a package list whose lockfile is missing", async () => {
+    const sp = new SatelliteScriptPackages(
+      makeDeps({ requestBlob: async () => await fakeArchive(storeRoot) }),
+    );
+    await sp.reconcile("lock-1");
+    expect(reports.at(-1)).toMatchObject({
+      status: "error",
+      errorMessage: expect.stringContaining("lockfile of lock-1 is missing"),
+    });
+  });
+
+  test("tries a failed install again by itself", async () => {
+    let online = false;
+    const sp = new SatelliteScriptPackages(
+      makeDeps({
+        retryMs: 5,
+        requestManifest: async () => {
+          if (!online) throw new Error("connection lost");
+          return { entries: [] };
+        },
+      }),
+    );
+    const hash = computeLockfileHash([]);
+    await sp.reconcile(hash);
+    expect(reports.at(-1)?.status).toBe("error");
+    online = true;
+    while (sp.currentReadyHash !== hash) await Bun.sleep(5);
+  }, 60_000);
 });

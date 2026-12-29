@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { z } from "zod";
-import { defineAccessRule, defineSettings, secret, testPluginMetadata } from "@checkstack/common";
+import { SECRET_CLEAR_SENTINEL, defineAccessRule, defineSettings, secret, testPluginMetadata } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import { createSettingsRouter } from "./settings-router";
 import { createSettingsService } from "./settings-service";
@@ -93,12 +93,42 @@ describe("createSettingsRouter", () => {
     expect(await call(router.getDemo, {}, { context })).toEqual({
       enabled: false,
       days: 7,
+      storedSecretFields: [],
     });
     store.set("demo.settings", { enabled: true, days: 3, token: "sk" });
     expect(await call(router.getDemo, {}, { context })).toEqual({
       enabled: true,
       days: 3,
+      storedSecretFields: ["token"],
     });
+  });
+
+  it("keeps, replaces and clears a secret and says which are stored", async () => {
+    const { config, store } = memoryConfig();
+    const router = createSettingsRouter({
+      definition: demoSettings,
+      getSettings: async () => createSettingsService({ config }),
+    }) as Record<string, never>;
+    const update = async (patch: Record<string, unknown>) => {
+      const result = (await call(router.setDemo, patch, { context })) as {
+        storedSecretFields: string[];
+      };
+      expect(result).not.toHaveProperty("token");
+      return result.storedSecretFields;
+    };
+    expect(await update({ token: "sk" })).toEqual(["token"]);
+    expect(await update({ token: "" })).toEqual(["token"]);
+    expect(store.get("demo.settings")).toMatchObject({ token: "sk" });
+    expect(await update({ token: SECRET_CLEAR_SENTINEL })).toEqual([]);
+    expect(store.get("demo.settings")).not.toHaveProperty("token");
+    // Settings without a secret do not mention any.
+    const nested = createSettingsRouter({
+      definition: nestedSettings,
+      getSettings: async () => createSettingsService({ config }),
+    }) as Record<string, never>;
+    expect(await call(nested.getNested, {}, { context })).not.toHaveProperty(
+      "storedSecretFields",
+    );
   });
 
   it("merges a partial patch, validates the whole value and fires onChange once", async () => {
@@ -112,7 +142,11 @@ describe("createSettingsRouter", () => {
       },
     }) as Record<string, never>;
     const result = await call(router.setDemo, { enabled: true }, { context });
-    expect(result).toEqual({ enabled: true, days: 7 });
+    expect(result).toEqual({
+      enabled: true,
+      days: 7,
+      storedSecretFields: [],
+    });
     expect(store.get("demo.settings")).toMatchObject({ enabled: true, days: 7 });
     expect(changes).toHaveLength(1);
 

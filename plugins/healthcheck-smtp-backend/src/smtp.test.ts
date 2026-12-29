@@ -177,6 +177,22 @@ describe("SMTP transport-failure vs metric", () => {
   });
 });
 
+describe("SMTP replies without an end", () => {
+  it("fails the run within the timeout when lines keep coming", async () => {
+    const { port } = await startServer({
+      handler: ({ line, socket }) => {
+        if (!line.startsWith("EHLO")) return;
+        const timer = setInterval(() => socket.write("250-more\r\n"), 100);
+        socket.on("close", () => clearInterval(timer));
+        return;
+      },
+    });
+    const started = performance.now();
+    await expect(connect({ port, extra: { timeout: 1000 } })).rejects.toThrow(/Timed out/);
+    expect(performance.now() - started).toBeLessThan(4000);
+  });
+});
+
 describe("SMTP auth and envelope", () => {
   it("AUTH LOGIN works when only LOGIN is offered, and 535 is a metric", async () => {
     const steps: string[] = [];

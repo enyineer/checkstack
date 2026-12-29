@@ -191,3 +191,20 @@ describe("s3 backend against a fake S3", () => {
     expect(normalizePrefix({ prefix: undefined })).toBe("");
   });
 });
+
+it("does not build an AWS address from something that is no region", () => {
+  const options = {
+    bucket: "bkt",
+    forcePathStyle: true,
+    accessKeyId: "a",
+    secretAccessKey: "b",
+  };
+  for (const region of ["x@other.test/", "x.other.test#", "a/b"]) {
+    expect(() => createS3Client({ ...options, region })).toThrow(/AWS region/);
+  }
+  expect(() => createS3Client({ ...options, region: "eu-west-1" })).not.toThrow();
+  // With an endpoint the region is only a label.
+  expect(() =>
+    createS3Client({ ...options, region: "my region", endpoint: "https://minio.test" }),
+  ).not.toThrow();
+});

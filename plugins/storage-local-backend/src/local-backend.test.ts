@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -63,6 +63,36 @@ describe("local folder backend", () => {
     expect(
       await backend.head({ namespace: "models", sha256: data.sha256 }),
     ).toEqual({ size: 12 });
+  });
+
+  it("refuses an object the disk took only in part, and replaces a partial one", async () => {
+    // A file size limit stands in for a full disk: the write is cut short.
+    const script = `
+      import { bytesToStream, sha256Hex } from "@checkstack/storage-backend-api";
+      import { createLocalBackend } from "./local-backend";
+      const bytes = new Uint8Array(1500);
+      await createLocalBackend({ root: process.env.STORAGE_ROOT }).put({
+        namespace: "models", sha256: sha256Hex({ bytes }), size: 1500,
+        contentType: "text/plain", body: bytesToStream({ bytes }),
+      });
+      console.log("stored");`;
+    const child = Bun.spawnSync({
+      cmd: ["sh", "-c", 'ulimit -f 2 && exec "$0" -e "$1"', process.execPath, script],
+      cwd: import.meta.dir,
+      env: { ...process.env, STORAGE_ROOT: root },
+    });
+    expect(child.stdout.toString()).toBe("");
+    expect(child.exitCode).not.toBe(0);
+
+    const backend = createLocalBackend({ root });
+    const bytes = new Uint8Array(1500);
+    const data = { bytes, sha256: sha256Hex({ bytes }), size: 1500 };
+    const id = { namespace: "models", sha256: data.sha256 };
+    expect(await backend.head(id)).toBeUndefined();
+    await mkdir(path.dirname(objectPath({ root, ...id })), { recursive: true });
+    await writeFile(objectPath({ root, ...id }), bytes.subarray(0, 1024));
+    await put({ backend, data });
+    expect(await backend.head(id)).toEqual({ size: 1500 });
   });
 
   it("keeps nothing - no final file, no temp file - when the SHA-256 is wrong", async () => {

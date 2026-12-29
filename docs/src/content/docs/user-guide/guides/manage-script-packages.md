@@ -44,7 +44,21 @@ Switch a package off to leave it out of the next installation without deleting t
 
 ## Use your own npm registry
 
-If your packages come from an internal registry or proxy (e.g. Artifactory), open **More settings > npm registry** and enter its **Address** and, for private packages, an **Access token**. The token is encrypted and never shown again; the page only says whether one is saved. Registries for single scopes such as `@acme` can be set through the API (`setRegistryConfig`).
+If your packages come from an internal registry or proxy (e.g. Artifactory), open **More settings > npm registry** and enter its **Address** and, for private packages, an **Access token**. The token is encrypted and never shown again; the page only says whether one is saved. When you change the address, enter the token again: a saved token is never sent to a new address.
+
+Registries for single scopes such as `@acme` can be set through the API (`setRegistryConfig`). A scoped registry on the same host uses the same token. On another host it needs its own `authToken`:
+
+```json
+{
+  "scopedRegistries": [
+    {
+      "scope": "@acme",
+      "registryUrl": "https://npm.pkg.github.com/",
+      "authToken": "<token>"
+    }
+  ]
+}
+```
 
 The central server is the only host that contacts the registry. Satellites and other servers get the packages from the central server, so an internally-reachable registry works even when satellites cannot reach it.
 
@@ -54,13 +68,14 @@ Packages are stored like all other files of Checkstack. **More settings > Where 
 
 ## See the packages on satellites
 
-After an installation, each server and satellite gets only the packages it is missing. **More settings > Packages on satellites** shows each satellite's status. A satellite that cannot install them reports an error and its scripts fail clearly on a package import rather than silently using a stale set.
+After an installation, each server and satellite gets only the packages it is missing. One that cannot get them tries again by itself, and keeps using the packages it already has. **More settings > Packages on satellites** shows each satellite's status. A satellite that cannot install them reports an error and its scripts fail clearly on a package import rather than silently using a stale set.
 
 ## Watch for security problems
 
 Allowed packages, and the packages they need, run inside your scripts. A security problem can become known long after you installed a version. **Security check** watches for this.
 
-- Once a day, `bun audit` compares the installed packages with the public list of known security problems. It never runs code of a package.
+- Once a day, `bun audit` compares the installed packages with the public list of known security problems. It never runs code of a package. A change in **Allowed packages** counts only after you installed it.
+- When a check cannot get an answer from the registry, the page shows the error and keeps the earlier findings.
 - Every finding is listed with its package, severity, affected versions and a link to the details.
 - Each finding of medium, high or critical severity is a [problem](/checkstack/user-guide/concepts/problems/). Every holder of `script-packages.script-packages.manage` is notified once when it appears, once if it gets worse and once when a check no longer finds it. A daily run that finds the same set sends nothing.
 - Click **Check now** to check at once. The list updates when the check is done. While packages are being installed, a check does not start; the page says so.

@@ -1,3 +1,4 @@
+import { sandboxPolicySchema } from "@checkstack/common";
 import {
   afterAll,
   afterEach,
@@ -356,5 +357,35 @@ describe("defaultEsmScriptRunner injected env", () => {
     } finally {
       delete process.env.__CS_TEST_BACKEND_SECRET;
     }
+  });
+});
+
+describe("defaultEsmScriptRunner timeouts", () => {
+  afterEach(() => {
+    resetSandboxPolicyProvider();
+  });
+
+  it("stops everything the script started, also without a namespace", async () => {
+    registerSandboxPolicyProvider(async () =>
+      sandboxPolicySchema.parse({
+        filesystem: { mode: "off" },
+        network: { mode: "unrestricted", denyLinkLocalAndMetadata: false },
+        privilege: { mode: "inherit" },
+        onUnavailable: "degrade",
+      }),
+    );
+    const seconds = `30.${Math.floor(Math.random() * 1_000_000) + 1}`;
+    const result = await defaultEsmScriptRunner.run({
+      script: `Bun.spawn(["sleep", "${seconds}"]); await new Promise(() => setInterval(() => {}, 1000));`,
+      context: {},
+      timeoutMs: 1500,
+    });
+    expect(result.timedOut).toBe(true);
+    await Bun.sleep(100);
+    const survivors = Bun.spawnSync(["ps", "-A", "-o", "args="])
+      .stdout.toString()
+      .split("\n")
+      .filter((line) => line.startsWith(`sleep ${seconds}`));
+    expect(survivors).toEqual([]);
   });
 });

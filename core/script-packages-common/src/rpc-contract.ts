@@ -384,7 +384,16 @@ export const scriptPackagesContract = {
           .describe("Lockfile hash from script-packages.getInstallState."),
       }),
     )
-    .output(z.object({ entries: z.array(ManifestEntrySchema) })),
+    .output(
+      z.object({
+        entries: z.array(ManifestEntrySchema),
+        /**
+         * The lockfile a host installs from, so every package gets the version
+         * the central server resolved for it. Absent for an older install.
+         */
+        bunLock: z.string().optional(),
+      }),
+    ),
 
   /**
    * Download one content-addressed blob (zstd-compressed) by integrity hash.

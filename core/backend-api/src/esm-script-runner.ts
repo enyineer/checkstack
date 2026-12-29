@@ -1,5 +1,5 @@
 import { spawn, type Subprocess } from "bun";
-import { trackSubprocess } from "./tracked-subprocess";
+import { killDetachedChild, trackSubprocess } from "./tracked-subprocess";
 import { realpathSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { detectSandboxCapabilities } from "./script-sandbox/capabilities";
 import { readCappedOutput } from "./script-sandbox/capped-output";
+import { createEgressStaging } from "./script-sandbox/egress-staging";
 import { pickSafeEnv } from "./script-sandbox/env-guard";
 import { truncateCapturedOutput } from "./script-sandbox/output-truncation";
 import {
@@ -417,6 +418,10 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
     // `onUnavailable`.
     const { policy, failedClosed } = await resolveActiveSandboxPolicy();
 
+    // The egress ruleset lives outside the scratch dir, which the script can
+    // write to.
+    const egress = await createEgressStaging({ policy, caps });
+
     const sessionId = randomUUID();
     const markerStart = `##__CS_SCRIPT_RESULT_${sessionId}_START__##`;
     const markerEnd = `##__CS_SCRIPT_RESULT_${sessionId}_END__##`;
@@ -440,16 +445,6 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         ? undefined
         : path.join(resolutionRoot, "node_modules");
 
-    // Path at which we stage the network egress nftables ruleset (consumed by
-    // `nsjail --nftables_file`, or the rootless launcher's fail-closed `nft
-    // -f`). Resolved on the host before the namespace is entered, so a path
-    // inside the per-run dir is fine.
-    const nftRulesetPath = path.join(tmpDir, "egress.nft");
-    // Path at which we stage the rootless egress launcher script (slirp4netns +
-    // the fail-closed nft filter) when the network decision picks the rootless
-    // path. Same per-run dir.
-    const rootlessLauncherPath = path.join(tmpDir, "rootless-egress.sh");
-
     let hardening;
     try {
       hardening = buildSpawnHardening({
@@ -469,8 +464,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
           // child cannot exec the runtime.
           interpreterPath: realpathSync(process.execPath),
         },
-        nftRulesetPath,
-        rootlessLauncherPath,
+        nftRulesetPath: egress.nftRulesetPath,
         // The ESM runner execs a Bun/Node interpreter that honors
         // NODE_OPTIONS=--max-old-space-size, so the per-run JS-heap memory cap
         // IS applied here (unlike the shell runner).
@@ -486,10 +480,11 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         });
       }
     } catch (error) {
+      await rm(tmpDir, { recursive: true, force: true }).catch(() => {
+        // Best-effort: nothing was written yet; the OS reaps any straggler.
+      });
+      await egress.dispose();
       if (error instanceof SandboxUnavailableError) {
-        await rm(tmpDir, { recursive: true, force: true }).catch(() => {
-          // Best-effort: nothing was written yet; the OS reaps any straggler.
-        });
         return {
           stdout: "",
           stderr: "",
@@ -531,7 +526,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
     const timeoutPromise = new Promise<never>((_, reject) => {
       timeoutHandle = setTimeout(() => {
         timedOut = true;
-        proc?.kill();
+        killDetachedChild({ proc });
         reject(new Error("__TIMEOUT__"));
       }, timeoutMs);
     });
@@ -562,19 +557,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
       // degradation the package feature requires.
       await writeFile(bunfigPath, '[install]\nauto = "disable"\n', "utf8");
 
-      // Stage the network egress ruleset (if the sandbox produced one) so the
-      // wrapper can install it inside the child's net namespace.
-      if (hardening.nftRuleset !== undefined) {
-        await writeFile(nftRulesetPath, hardening.nftRuleset, "utf8");
-      }
-      // Stage the rootless egress launcher (slirp4netns orchestration) when the
-      // sandbox picked the rootless path. The prelude execs it as `sh <path>`.
-      if (hardening.rootlessLauncher !== undefined) {
-        await writeFile(rootlessLauncherPath, hardening.rootlessLauncher, {
-          encoding: "utf8",
-          mode: 0o700,
-        });
-      }
+      await egress.write({ hardening });
 
       await writeFile(userScriptPath, userSource, "utf8");
       await writeFile(
@@ -612,6 +595,8 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         // observability-only. See wrapper.ts.
         stdout: "pipe",
         stderr: "pipe",
+        // Its own process group, so a timeout reaches everything it started.
+        detached: true,
       }));
 
       let stdout: string;
@@ -633,7 +618,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
               stdout: captureProc.stdout as ReadableStream<Uint8Array>,
               stderr: captureProc.stderr as ReadableStream<Uint8Array>,
               maxOutputBytes: hardening.maxOutputBytes,
-              onExceeded: () => captureProc.kill(),
+              onExceeded: () => killDetachedChild({ proc: captureProc }),
             }),
             captureProc.exited,
           ]),
@@ -741,17 +726,17 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
       // Order matters:
       //   1. Clear the timer (otherwise a fast script leaks an
       //      event-loop handle for up to `timeoutMs`).
-      //   2. Kill any straggler subprocess. `.kill()` is idempotent on
-      //      an already-exited process.
+      //   2. Kill the process group: the script and anything it left running.
       //   3. Remove the tempdir last — after the subprocess can no
       //      longer be touching its files.
       if (timeoutHandle !== undefined) {
         clearTimeout(timeoutHandle);
       }
-      proc?.kill();
+      killDetachedChild({ proc });
       await rm(tmpDir, { recursive: true, force: true }).catch(() => {
         // Best-effort. Anything left in /tmp will be reaped by the OS.
       });
+      await egress.dispose();
     }
   },
 };

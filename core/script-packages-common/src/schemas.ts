@@ -61,13 +61,17 @@ export const SearchPackagesInputSchema = z.object({
 });
 
 /**
- * One live search hit. `version` is relaxed to a plain string in the OUTPUT
- * so a valid-but-unusual registry version is surfaced as a suggestion rather
- * than dropped - strict `PackageVersionSchema` validation still applies on
- * `addPackage`.
+ * A package name or version as a registry reports it. Registries hold names
+ * from before today's rules (`JSONStream`) and versions with both a prerelease
+ * and a build part (`1.0.0-rc.1+build.5`), so what comes OUT is only bounded in
+ * length. What an admin adds goes through the strict schemas above.
  */
+export const RegistryPackageNameSchema = z.string().min(1).max(214);
+export const RegistryPackageVersionSchema = z.string().min(1).max(256);
+
+/** One live search hit. */
 export const PackageSearchHitSchema = z.object({
-  name: PackageNameSchema,
+  name: RegistryPackageNameSchema,
   version: z.string().optional(),
   description: z.string().optional(),
 });
@@ -90,6 +94,47 @@ export const GetPackageVersionsOutputSchema = z.object({
 
 // ─── Registry config ─────────────────────────────────────────────────────
 
+/** The host a registry token is meant for: scheme, name and port. */
+export function sameRegistryOrigin(a: string, b: string): boolean {
+  const [first, second] = [a, b].map((url) =>
+    URL.canParse(url) ? new URL(url).origin : undefined,
+  );
+  return first !== undefined && first === second;
+}
+
+/**
+ * What a saved registry token was entered for: host and path, because one host
+ * can serve the registries of several owners. A closing slash means nothing.
+ */
+export function registryAddress(url: string): string {
+  if (!URL.canParse(url)) return url;
+  const { origin, pathname, search } = new URL(url);
+  return `${origin}${pathname.replace(/\/$/, "")}${search}`;
+}
+
+/**
+ * A value written to `.npmrc`. A line break would start a new setting, and `$`
+ * is read as the start of an environment variable.
+ */
+const isNpmrcSafe = (value: string): boolean => !/[$\s]/.test(value);
+
+/** A registry address as an admin enters it. */
+export const RegistryUrlInputSchema = z
+  .string()
+  .max(2000)
+  .url()
+  .refine((url) => /^https?:/i.test(url), "Enter an http or https address")
+  .refine(isNpmrcSafe, "The address must not contain spaces or $");
+
+/** A registry token as an admin enters it. Empty clears the stored one. */
+export const RegistryTokenInputSchema = z
+  .string()
+  .max(4096)
+  .refine(
+    isNpmrcSafe,
+    "The token must not contain spaces, line breaks or $. Enter the token itself, not the name of a variable.",
+  );
+
 /** A scoped-registry override: `@scope` → registry URL. */
 export const ScopedRegistrySchema = z.object({
   scope: z
@@ -97,6 +142,18 @@ export const ScopedRegistrySchema = z.object({
     .max(214)
     .regex(/^@[a-z0-9-~][a-z0-9-._~]*$/, "Scope must look like @acme"),
   registryUrl: z.string().max(2000).url(),
+  /** True when this registry has a token of its own (never the value). */
+  hasAuthToken: z.boolean().optional(),
+});
+
+/** A scoped registry as an admin sets it, with its write-only token. */
+export const ScopedRegistryInputSchema = ScopedRegistrySchema.omit({
+  hasAuthToken: true,
+}).extend({
+  registryUrl: RegistryUrlInputSchema,
+  authToken: RegistryTokenInputSchema.optional().describe(
+    "Auth token of this registry, write-only. Needed when it is on another host than the main registry. Omit to keep the stored one; an empty string clears it.",
+  ),
 });
 
 /**
@@ -120,14 +177,10 @@ export type RegistryConfig = z.infer<typeof RegistryConfigSchema>;
 
 /** Input for `setRegistryConfig`: an omitted field keeps its value. The token is write-only. */
 export const SetRegistryConfigInputSchema = z.object({
-  registryUrl: z
-    .string()
-    .url()
-    .max(2000)
-    .optional()
+  registryUrl: RegistryUrlInputSchema.optional()
     .describe("URL of the npm registry packages are installed from."),
   scopedRegistries: z
-    .array(ScopedRegistrySchema)
+    .array(ScopedRegistryInputSchema)
     .max(50)
     .optional()
     .describe("Per-scope registry overrides, for example @acme."),
@@ -139,19 +192,17 @@ export const SetRegistryConfigInputSchema = z.object({
    * New auth token. Omit to leave the existing secret untouched; pass an
    * empty string to clear it. Never echoed back.
    */
-  authToken: z
-    .string()
-    .max(4096)
-    .optional()
-    .describe("Registry auth token, write-only. Empty string clears it."),
+  authToken: RegistryTokenInputSchema.optional().describe(
+    "Registry auth token, write-only. Empty string clears it. Required again when registryUrl moves to another host.",
+  ),
 });
 
 // ─── Lockfile manifest ─────────────────────────────────────────────────────
 
 /** One resolved package in the lockfile manifest. */
 export const ManifestEntrySchema = z.object({
-  name: PackageNameSchema,
-  version: PackageVersionSchema,
+  name: RegistryPackageNameSchema,
+  version: RegistryPackageVersionSchema,
   /** Integrity hash (sri, e.g. `sha512-...`) - the content-addressed key. */
   integrity: z.string().min(1),
   /**

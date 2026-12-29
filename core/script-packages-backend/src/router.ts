@@ -22,6 +22,7 @@ import {
   createAuditStore,
 } from "./stores";
 import { createInstallStateStore } from "./install-state-store";
+import { applyRegistryConfig } from "./registry-config-update";
 import { resolveRegistryRequestConfig } from "./registry-request-config";
 import {
   searchPackages as registrySearchPackages,
@@ -154,24 +155,17 @@ export function createScriptPackagesRouter({
     getRegistryConfig: os.getRegistryConfig.handler(async () => registry.get()),
 
     setRegistryConfig: os.setRegistryConfig.handler(async ({ input }) => {
-      // Store the token (if provided) in the secrets platform's internal
-      // secrets and persist the stable marker as the "secret ref".
-      // `undefined` leaves the existing token; "" clears it.
-      let authSecretRef: string | null | undefined;
-      if (input.authToken !== undefined) {
-        if (input.authToken.length > 0) {
-          authSecretRef = await registryToken.store(input.authToken);
-        } else {
-          await registryToken.clear();
-          authSecretRef = null;
-        }
-      }
-      await registry.set({
-        registryUrl: input.registryUrl,
-        scopedRegistries: input.scopedRegistries,
-        ignoreScripts: input.ignoreScripts,
-        authSecretRef,
+      const { registryUrl } = await registry.get();
+      const change = await applyRegistryConfig({
+        stored: {
+          registryUrl,
+          authSecretRef: await registry.authSecretRef(),
+          scopedRegistries: await registry.scopedRegistries(),
+        },
+        input,
+        registryToken,
       });
+      await registry.set(change);
       return registry.get();
     }),
 
@@ -224,7 +218,11 @@ export function createScriptPackagesRouter({
     }),
 
     // ─── Authoring / runtime ──────────────────────────────────────────────
-    getInstallState: os.getInstallState.handler(async () => installState.load()),
+    getInstallState: os.getInstallState.handler(async () => {
+      // The lockfile is for hosts only; they get it with the manifest.
+      const { bunLock: _bunLock, ...state } = await installState.load();
+      return state;
+    }),
 
     getManifest: os.getManifest.handler(async ({ input }) => {
       const state = await installState.load();
@@ -234,7 +232,10 @@ export function createScriptPackagesRouter({
         // pull against the current manifest.
         return { entries: [] };
       }
-      return { entries: state.manifest };
+      return {
+        entries: state.manifest,
+        ...(state.bunLock ? { bunLock: state.bunLock } : {}),
+      };
     }),
 
     downloadBlob: os.downloadBlob.handler(async ({ input }) => {

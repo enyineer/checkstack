@@ -109,6 +109,65 @@ describe("net-probe-utils", () => {
     ).rejects.toThrow(/denied egress range/);
   });
 
+  /** A server that answers every connection with `talk`, and a reader on it. */
+  const readerOf = async (talk: (socket: net.Socket) => void) => {
+    const port = await freePort();
+    const server = net.createServer((socket) => {
+      socket.on("error", () => {});
+      talk(socket);
+    });
+    await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
+    cleanups.push(() => server.close());
+    const { socket } = await connectGuardedTcp({ host: "127.0.0.1", port, timeoutMs: 3000 });
+    cleanups.push(() => socket.destroy());
+    return { reader: new SocketLineReader(socket), socket };
+  };
+
+  for (const [name, chunk] of [
+    ["one endless line", "x".repeat(64 * 1024)],
+    ["endless lines", "250-more\r\n".repeat(8 * 1024)],
+  ] as const) {
+    it(`gives up on ${name} and drops the connection`, async () => {
+      const { reader, socket } = await readerOf((server) => {
+        const timer = setInterval(() => server.write(chunk), 1);
+        server.on("close", () => clearInterval(timer));
+      });
+      const reading = reader.readReply({ timeoutMs: 8000, isLast: () => false });
+      await expect(reading).rejects.toThrow(/does not end|more data/);
+      expect(socket.destroyed).toBe(true);
+    });
+  }
+
+  it("drops a server that floods while nobody reads", async () => {
+    const { reader, socket } = await readerOf((server) => {
+      server.write("x\r\n".repeat(700_000));
+    });
+    await new Promise<void>((resolve) => socket.once("close", () => resolve()));
+    await expect(reader.readLine({ timeoutMs: 1000 })).rejects.toThrow(/more data/);
+  });
+
+  it("limits the time of the whole reply, not of each line", async () => {
+    const { reader } = await readerOf((server) => {
+      const timer = setInterval(() => server.write("250-still here\r\n"), 40);
+      server.on("close", () => clearInterval(timer));
+    });
+    const started = performance.now();
+    await expect(
+      reader.readReply({ timeoutMs: 300, isLast: () => false }),
+    ).rejects.toThrow("Timed out after 300ms");
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it("reads one reply and leaves the next, for as long as the server talks", async () => {
+    const { reader } = await readerOf((server) => {
+      server.write("a\r\n.\r\nnext\r\n");
+    });
+    expect(
+      await reader.readReply({ timeoutMs: 1000, isLast: (line) => line === "." }),
+    ).toEqual(["a", "."]);
+    expect(await reader.readLine({ timeoutMs: 1000 })).toBe("next");
+  });
+
   it("times out waiting for a silent server and reports a closed connection", async () => {
     const port = await freePort();
     const server = net.createServer((socket) => {

@@ -86,12 +86,13 @@ export async function openPop3Session({
     return parseStatus({ line: await read() });
   };
   const readMulti = async (): Promise<string[]> => {
-    const lines: string[] = [];
-    for (;;) {
-      const line = await read();
-      if (line === ".") return lines;
-      lines.push(line.startsWith("..") ? line.slice(1) : line);
-    }
+    const lines = await reader.readReply({
+      timeoutMs: options.timeoutMs,
+      isLast: (line) => line === ".",
+    });
+    return lines
+      .slice(0, -1)
+      .map((line) => (line.startsWith("..") ? line.slice(1) : line));
   };
   const capa = async (): Promise<string[]> => {
     const status = await send({ line: "CAPA" });

@@ -15,6 +15,10 @@ import {
 import type { StorageSizeClass } from "@checkstack/storage-common";
 import type { AdapterConfigStore } from "./adapter-config";
 import type { AdapterRegistry } from "./adapter-registry";
+import {
+  resolveAdapterSecrets,
+  type AdapterSecretResolver,
+} from "./adapter-secrets";
 import type { ConnectionPool } from "./connection-pool";
 import type { NamespaceRegistry } from "./namespace-registry";
 import type { ObjectIndex } from "./object-index";
@@ -36,10 +40,12 @@ export interface ConnectedAdapter {
 export function createAdapterConnector({
   registry,
   configs,
+  secrets,
   pool,
 }: {
   registry: AdapterRegistry;
   configs: AdapterConfigStore;
+  secrets: AdapterSecretResolver;
   pool: ConnectionPool;
 }) {
   return async function connect({
@@ -57,7 +63,15 @@ export function createAdapterConnector({
       });
     }
     try {
-      return { adapter, backend: await pool.acquire({ adapter, config }) };
+      const resolved = await resolveAdapterSecrets({
+        secrets,
+        adapter,
+        config,
+      });
+      return {
+        adapter,
+        backend: await pool.acquire({ adapter, config: resolved }),
+      };
     } catch (error) {
       throw new StorageAdapterUnavailableError({ adapterId, cause: error });
     }
@@ -151,12 +165,12 @@ export function createStorageService({
         const present = holder
           ? await holder.backend.head({ namespace, sha256 }).catch(() => {})
           : undefined;
-        if (present) {
+        if (present?.size === existing.size) {
           if (isReadableStream(body)) await body.cancel().catch(() => {});
           return existing;
         }
         warn(
-          `Storage object ${namespace}/${sha256} is indexed on "${existing.adapterId}" but missing there; storing it again.`,
+          `Storage object ${namespace}/${sha256} is indexed on "${existing.adapterId}" but ${present ? "incomplete" : "missing"} there; storing it again.`,
         );
       }
 
@@ -258,7 +272,8 @@ export function createStorageService({
         () => {},
       );
       if (!holder) return false;
-      return (await holder.backend.head({ namespace, sha256 })) !== undefined;
+      const present = await holder.backend.head({ namespace, sha256 });
+      return present?.size === row.size;
     },
 
     async delete({ namespace, sha256 }) {

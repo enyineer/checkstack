@@ -163,6 +163,9 @@ export interface TcpSocket {
 
 export type SocketFactory = () => TcpSocket;
 
+/** The most of a server's data a banner check keeps. */
+export const MAX_BANNER_CHARS = 1024 * 1024;
+
 /**
  * Default factory using Bun.connect.
  *
@@ -202,8 +205,14 @@ export const defaultSocketFactory: SocketFactory = () => {
                 connectedSocket = sock;
                 succeed();
               },
-              data(_sock, data) {
-                dataBuffer += data.toString();
+              data(sock, data) {
+                if (dataBuffer.length >= MAX_BANNER_CHARS) return;
+                dataBuffer = (dataBuffer + data.toString()).slice(
+                  0,
+                  MAX_BANNER_CHARS,
+                );
+                // Enough for any banner: hang up so the server stops sending.
+                if (dataBuffer.length >= MAX_BANNER_CHARS) sock.terminate();
               },
               error(_sock, error) {
                 fail(error);

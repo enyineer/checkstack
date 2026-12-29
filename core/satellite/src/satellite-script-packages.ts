@@ -1,21 +1,25 @@
 import {
+  computeLockfileHash,
   reconcileToHash,
   createReconcileFsDeps,
   packageSync,
 } from "@checkstack/script-packages-backend";
 import { extractErrorMessage } from "@checkstack/common";
 
-interface ManifestEntryWire {
-  name: string;
-  version: string;
-  integrity: string;
+/** How long to wait before a failed install is tried again. */
+const RETRY_MS = 30_000;
+
+export interface ManifestReply {
+  entries: { name: string; version: string; integrity: string }[];
+  /** The lockfile to install from; an older core does not send it. */
+  bunLock?: string;
 }
 
 export interface SatelliteScriptPackagesDeps {
   /** Package-store root on this satellite (`<dataDir>/script-packages`). */
   storeRoot: string;
   /** Fetch the manifest for a hash from core (over WS). */
-  requestManifest(lockfileHash: string): Promise<ManifestEntryWire[]>;
+  requestManifest(lockfileHash: string): Promise<ManifestReply>;
   /** Fetch one blob (base64) from core (over WS); null if core lacks it. */
   requestBlob(integrity: string): Promise<string | null>;
   /** Report reconcile state back to core for the admin UI. */
@@ -29,6 +33,8 @@ export interface SatelliteScriptPackagesDeps {
     error: (msg: string) => void;
     debug: (msg: string) => void;
   };
+  /** Wait before a failed install is tried again. Injectable for tests. */
+  retryMs?: number;
 }
 
 /**
@@ -49,6 +55,7 @@ export class SatelliteScriptPackages {
   private readyHash: string | null | undefined;
   private lastError: string | undefined;
   private requestedHash: string | null | undefined;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(deps: SatelliteScriptPackagesDeps) {
     this.deps = deps;
@@ -69,6 +76,7 @@ export class SatelliteScriptPackages {
    * concurrent requests to the latest desired hash.
    */
   async reconcile(lockfileHash: string | null): Promise<void> {
+    clearTimeout(this.retryTimer);
     this.requestedHash = lockfileHash;
     this.pendingHash = lockfileHash;
     if (this.running) return;
@@ -98,7 +106,12 @@ export class SatelliteScriptPackages {
 
     this.deps.reportState({ lockfileHash, status: "syncing" });
     try {
-      const manifest = await this.deps.requestManifest(lockfileHash);
+      const { entries, bunLock } =
+        await this.deps.requestManifest(lockfileHash);
+      // Core answers with nothing when it has moved on to another install.
+      if (entries.length === 0 && lockfileHash !== computeLockfileHash([])) {
+        throw new Error(`Core has no package list for ${lockfileHash}.`);
+      }
       const reconcileDeps = createReconcileFsDeps({
         storeRoot: this.deps.storeRoot,
         logger: this.deps.logger
@@ -118,7 +131,12 @@ export class SatelliteScriptPackages {
         },
       });
 
-      await reconcileToHash({ lockfileHash, manifest, deps: reconcileDeps });
+      await reconcileToHash({
+        lockfileHash,
+        manifest: entries,
+        bunLock: bunLock ?? null,
+        deps: reconcileDeps,
+      });
       this.readyHash = lockfileHash;
       this.lastError = undefined;
       this.deps.reportState({ lockfileHash, status: "ready" });
@@ -133,6 +151,13 @@ export class SatelliteScriptPackages {
       this.deps.logger?.error(
         `Script-package reconcile to ${lockfileHash} failed: ${this.lastError}`,
       );
+      // Core only asks again when something changes, so try again by itself.
+      this.retryTimer = setTimeout(() => {
+        if (this.requestedHash === lockfileHash) {
+          void this.reconcile(lockfileHash);
+        }
+      }, this.deps.retryMs ?? RETRY_MS);
+      this.retryTimer.unref();
     }
   }
 }

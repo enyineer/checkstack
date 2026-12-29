@@ -19,6 +19,7 @@ import {
   type StorageSizeClass,
 } from "@checkstack/storage-common";
 import type { AdapterRegistry } from "./adapter-registry";
+import type { AdapterSettingsChange } from "./adapter-secret-access";
 
 /**
  * Where the settings live, all in Postgres through the platform config service
@@ -43,9 +44,9 @@ const adapterConfigId = ({ adapterId }: { adapterId: string }) =>
   `adapter.${adapterId}`;
 
 /**
- * What a save stores: the stored settings with the submitted ones on top. A
- * blank or absent secret keeps its stored value, at any depth, and the clear
- * sentinel removes it; a blank other field keeps its stored value too.
+ * What a save stores: the submitted settings, which are complete. Only a secret
+ * cannot be read back, so a blank or absent one keeps its stored value, at any
+ * depth, and the clear sentinel removes it. Any other blank field is empty.
  */
 export function mergeAdapterInput({
   schema,
@@ -63,10 +64,19 @@ export function mergeAdapterInput({
   );
   return mergeConfigSecrets({
     schema,
-    incoming: { ...stored, ...provided },
+    incoming: provided,
     stored,
   });
 }
+
+/**
+ * Rejects when the caller may not make this change. It runs on the very saved
+ * settings the input is completed with, so a save in between cannot slip past.
+ * Every call on behalf of a person passes it.
+ */
+export type AuthorizeSettings = (
+  change: AdapterSettingsChange,
+) => Promise<void>;
 
 export interface AdapterConfigStore {
   /** The adapter a size class stores on, and why it is (not) usable. */
@@ -96,15 +106,17 @@ export interface AdapterConfigStore {
   }): Promise<Record<string, unknown> | undefined>;
   /** The secret settings that hold a saved value. */
   storedSecretFields(args: { adapterId: string }): Promise<string[]>;
-  /** Validate and save (a blank secret keeps the stored one). */
+  /** Validate and save complete settings (a blank secret keeps the stored one). */
   save(args: {
     adapterId: string;
     input: Record<string, unknown>;
+    authorize?: AuthorizeSettings;
   }): Promise<void>;
-  /** The settings a connection test should use: stored merged with unsaved input. */
+  /** The settings a connection test should use: the unsaved input, else the stored ones. */
   candidate(args: {
     adapterId: string;
     input?: Record<string, unknown>;
+    authorize?: AuthorizeSettings;
   }): Promise<Record<string, unknown> | undefined>;
   /**
    * Rewrite the saved settings that still name an adapter by its bare id
@@ -331,13 +343,12 @@ export function createAdapterConfigStore({
       return redacted as Record<string, unknown> | undefined;
     },
 
-    async save({ adapterId, input }) {
+    async save({ adapterId, input, authorize }) {
       const adapter = requireAdapter({ adapterId });
-      const merged = mergeAdapterInput({
-        schema: adapter.config.schema,
-        stored: await load({ adapterId }),
-        input,
-      });
+      const { schema } = adapter.config;
+      const stored = await load({ adapterId });
+      await authorize?.({ schema, stored, incoming: input });
+      const merged = mergeAdapterInput({ schema, stored, input });
       const parsed = adapter.config.safeValidate(merged);
       if (!parsed.success) {
         throw new AdapterConfigError({
@@ -357,14 +368,14 @@ export function createAdapterConfigStore({
       });
     },
 
-    async candidate({ adapterId, input }) {
+    async candidate({ adapterId, input, authorize }) {
       const adapter = requireAdapter({ adapterId });
+      const { schema } = adapter.config;
       const stored = await load({ adapterId });
-      const merged = mergeAdapterInput({
-        schema: adapter.config.schema,
-        stored,
-        input: input ?? {},
-      });
+      if (input) await authorize?.({ schema, stored, incoming: input });
+      const merged = input
+        ? mergeAdapterInput({ schema, stored, input })
+        : (stored ?? {});
       const parsed = adapter.config.safeValidate(merged);
       if (!parsed.success) {
         throw new AdapterConfigError({
@@ -379,7 +390,7 @@ export function createAdapterConfigStore({
       return parsed.data;
     },
 
-/** Boot step: read every saved config once (see `healStoredConfigs`). */
+    /** Boot step: read every saved config once (see `healStoredConfigs`). */
     async heal({ advisoryLock, logger }) {
       await healStoredConfigs({
         owner: "storage",

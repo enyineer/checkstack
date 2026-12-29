@@ -40,6 +40,7 @@ import {
   useUnsavedChangesGuard,
   type JsonSchema,
 } from "@checkstack/ui";
+import { useSecretNames } from "@checkstack/secrets-frontend";
 import {
   hasSettings,
   keptSecretKeys,
@@ -162,6 +163,7 @@ const AdapterSetupForm: React.FC<{
 }> = ({ adapter, inUseFor, storedFiles, allowed }) => {
   const navigate = useNavigate();
   const client = usePluginClient(StorageApi);
+  const { secretNames } = useSecretNames();
   const schema = adapter.configSchema as JsonSchema;
   const withForm = hasSettings({ schema: adapter.configSchema });
   const kept = useMemo(
@@ -275,10 +277,26 @@ const AdapterSetupForm: React.FC<{
         message: "Fix the highlighted settings, then test again.",
       };
     }
-    const result = await testMutation.mutateAsync({
-      adapterId: adapter.id,
-      ...(withForm ? { config: prepared.config } : {}),
-    });
+    let result: ProbeResult;
+    try {
+      result = await testMutation.mutateAsync({
+        adapterId: adapter.id,
+        ...(withForm ? { config: prepared.config } : {}),
+      });
+    } catch (error) {
+      // Such as a saved key that has to be entered again for a new address.
+      const { fieldErrors: mapped, message } = configSaveErrors({
+        schema,
+        error,
+        fallback: "The test could not run. Try again.",
+      });
+      setFieldErrors(mapped);
+      return {
+        ok: false,
+        message: message ?? "Fix the highlighted settings, then test again.",
+      };
+    }
+    setFieldErrors({});
     setProbe({ key: resetKey, result });
     return probeToTestResult({ result });
   };
@@ -338,6 +356,7 @@ const AdapterSetupForm: React.FC<{
                 }}
                 fieldErrors={fieldErrors}
                 keepExistingSecretFields={kept}
+                secretNames={secretNames}
                 idPrefix={FIELD_PREFIX}
               />
             </EditorSection>

@@ -24,6 +24,12 @@ export interface ResolvedPackage {
   blob: Uint8Array;
 }
 
+export interface Resolution {
+  packages: ResolvedPackage[];
+  /** The portable `bun.lock` hosts install from; null without packages. */
+  bunLock: string | null;
+}
+
 export interface Resolver {
   /**
    * Run the registry-facing resolve+install for the enabled allowlist and
@@ -32,7 +38,7 @@ export interface Resolver {
   resolve(input: {
     packages: PackageSpec[];
     ignoreScripts: boolean;
-  }): Promise<ResolvedPackage[]>;
+  }): Promise<Resolution>;
 }
 
 /**
@@ -68,6 +74,8 @@ export interface BlobIndex {
 export interface InstallResult {
   lockfileHash: string;
   manifest: ManifestEntry[];
+  /** The `bun.lock` hosts install from; null without packages. */
+  bunLock: string | null;
   totalSizeBytes: number;
   /** Integrities that were newly published (not already in the store). */
   publishedIntegrities: string[];
@@ -91,7 +99,10 @@ export async function performInstall({
   blobStore: BlobPublisher;
   blobIndex: BlobIndex;
 }): Promise<InstallResult> {
-  const resolved = await resolver.resolve({ packages, ignoreScripts });
+  const { packages: resolved, bunLock } = await resolver.resolve({
+    packages,
+    ignoreScripts,
+  });
 
   const manifest: ManifestEntry[] = [];
   const publishedIntegrities: string[] = [];
@@ -129,8 +140,9 @@ export async function performInstall({
   }
 
   return {
-    lockfileHash: computeLockfileHash(manifest),
+    lockfileHash: computeLockfileHash(manifest, bunLock),
     manifest,
+    bunLock,
     totalSizeBytes,
     publishedIntegrities,
   };

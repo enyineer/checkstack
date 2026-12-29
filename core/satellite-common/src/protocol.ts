@@ -503,6 +503,12 @@ const ScriptPackageManifestMessageSchema = z.object({
   type: z.literal("script_package_manifest"),
   lockfileHash: z.string(),
   entries: z.array(ManifestEntryWireSchema),
+  /**
+   * The lockfile to install from, so every package gets the version the
+   * central server resolved for it. Optional for version-skew safety: an older
+   * core omits it, and an install made before it was stored has none.
+   */
+  bunLock: z.string().optional(),
 });
 
 /** Core reply to `request_script_package_blob` (base64 compressed bytes). */

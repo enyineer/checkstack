@@ -12,7 +12,7 @@ Health checks that speak a TCP protocol themselves (mail, directory, messaging, 
 | `resolveGuardedTarget({ host })` | Resolves a host and refuses cloud metadata and link-local targets. Returns the validated address to pin to. |
 | `connectGuardedTcp`, `connectGuardedTls` | Open a plain or implicit-TLS connection to the validated address, with a timeout. |
 | `upgradeToTls({ socket, host, trust })` | The STARTTLS or STLS upgrade of a connected socket. An untrusted certificate rejects. |
-| `SocketLineReader` | Reads CRLF lines. `detach()` reports bytes the server sent before the handshake, so a plaintext injection attempt is refused. |
+| `SocketLineReader` | Reads CRLF lines. `readReply({ timeoutMs, isLast })` reads one multi-line reply with one timeout for the whole reply. A server that sends more than 1 MB or 1,000 lines fails the read. `detach()` reports bytes the server sent before the handshake, so a plaintext injection attempt is refused. |
 | `describeTlsPeer({ socket })` | Protocol, cipher, verification result and certificate fields of a finished handshake. |
 
 Libraries that open their own connection (`imapflow`, `ldapts`, `mqtt`, `ws`) are given the validated address instead of the host name, plus the original name for SNI and certificate verification, so they cannot be redirected by a second DNS answer.

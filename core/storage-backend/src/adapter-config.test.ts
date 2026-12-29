@@ -18,7 +18,49 @@ import {
 const owner = { pluginId: MEMORY_ADAPTER_PLUGIN_ID };
 
 describe("adapter settings", () => {
-  it("keeps a stored value when the input leaves it blank", () => {
+  it("empties a cleared field, for the save and for the connection test", async () => {
+    const registry = createAdapterRegistry();
+    registry.register({
+      adapter: createMemoryAdapter({
+        id: "s3",
+        settings: z.object({
+          endpoint: z.url().optional(),
+          prefix: z.string().optional(),
+          region: z.string().default("us-east-1"),
+          bucket: z.string(),
+          key: secret(),
+        }),
+      }).adapter,
+      owner,
+    });
+    const configs = createAdapterConfigStore({
+      config: createMemoryConfig(),
+      registry,
+    });
+    const adapterId = memoryAdapterId({ id: "s3" });
+    await configs.save({
+      adapterId,
+      input: {
+        endpoint: "https://minio:9000",
+        prefix: "old/",
+        region: "eu",
+        bucket: "a",
+        key: "k",
+      },
+    });
+    const input = { endpoint: "", prefix: null, bucket: "b", key: "" };
+    const expected = { region: "us-east-1", bucket: "b", key: "k" };
+    expect(await configs.candidate({ adapterId, input })).toEqual(expected);
+    await configs.save({ adapterId, input });
+    expect(await configs.load({ adapterId })).toEqual(expected);
+    // Without input the test uses what is saved.
+    expect(await configs.candidate({ adapterId })).toEqual(expected);
+    await expect(
+      configs.save({ adapterId, input: { ...input, bucket: "" } }),
+    ).rejects.toThrow(/bucket/);
+  });
+
+  it("keeps a stored secret when the input leaves it blank", () => {
     expect(
       mergeAdapterInput({
         schema: z.object({ secret: secret(), bucket: z.string() }),

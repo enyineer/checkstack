@@ -1,4 +1,3 @@
-import type { QueryClient } from "@tanstack/react-query";
 import {
   PLUGIN_SIGNAL_SCOPE,
   SIGNAL_SCOPE_META_KEY,

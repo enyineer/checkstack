@@ -438,6 +438,53 @@ describe("Settings > Storage > one option", () => {
     expect(view.calls.some((call) => call.procedure === "selectAdapter")).toBe(false);
   });
 
+  it("asks on the field for a saved key that a new address needs again", async () => {
+    const message = "Enter this again or clear it.";
+    const refuse = async () => {
+      throw Object.assign(new Error(`Invalid settings: key: ${message}`), {
+        data: {
+          code: "CONFIG_VALIDATION",
+          issues: [{ path: ["key"], message }],
+        },
+      });
+    };
+    const view = await renderPlugin({
+      ui: <AdapterSetup adapterId="s3" />,
+      as: admin,
+      apis: [
+        mockApi(StorageApi, {
+          getOverview: async () =>
+            overview({
+              adapters: [
+                adapter({
+                  id: "s3",
+                  displayName: "S3",
+                  configSchema: {
+                    type: "object",
+                    properties: {
+                      key: {
+                        type: "string",
+                        title: "Access key",
+                        "x-secret": true,
+                      },
+                    },
+                  },
+                  storedSecretFields: ["key"],
+                }),
+              ],
+            }),
+          testAdapter: refuse,
+        }),
+      ],
+    });
+    const run = await view.findByRole("button", { name: "Run test" });
+    await act(async () => run.click());
+    expect(await view.findByText(message)).toBeTruthy();
+    expect(
+      view.getByText("Fix the highlighted settings, then test again."),
+    ).toBeTruthy();
+  });
+
   it("names the failing step of a connection test and the message it gave", async () => {
     const view = await renderPlugin({
       ui: <AdapterSetup adapterId="local" />,

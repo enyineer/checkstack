@@ -82,7 +82,10 @@ function compareAdvisories(a: AuditAdvisory, b: AuditAdvisory): number {
 
 export function parseBunAudit(stdout: string): ParseAuditResult {
   const trimmed = stdout.trim();
-  if (trimmed.length === 0) return { advisories: [] };
+  // A clean tree prints `{}`. No output means Bun could not ask the registry.
+  if (trimmed.length === 0) {
+    throw new Error("bun audit printed no result.");
+  }
 
   let json: unknown;
   try {

@@ -182,6 +182,20 @@ describe("storage service", () => {
     expect(warnings.some((w) => w.includes("missing there"))).toBe(true);
   });
 
+  it("re-stores an object the adapter holds only in part", async () => {
+    const { service, pg, warnings } = setup();
+    const data = payload({ text: "whole" });
+    const id = { namespace: "storage-small", sha256: data.sha256 };
+    await service.put({ ...id, size: data.size, body: data.stream() });
+    for (const [key, bytes] of pg.store.objects) {
+      pg.store.objects.set(key, bytes.subarray(0, 2));
+    }
+    expect(await service.has(id)).toBe(false);
+    await service.put({ ...id, size: data.size, body: data.stream() });
+    expect(await service.has(id)).toBe(true);
+    expect(warnings.some((w) => w.includes("incomplete there"))).toBe(true);
+  });
+
   it("rejects an unknown namespace", async () => {
     const { service } = setup();
     await expect(

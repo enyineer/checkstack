@@ -68,7 +68,7 @@ describe("probeAdapter", () => {
   it("passes with the common ok/message/durationMs fields plus its steps", async () => {
     const result = await probeAdapter({
       adapter: adapterOf({ connect: async () => memoryBackend() }),
-      config: {},
+      config: async () => ({}),
       podId: "pod-a",
     });
     expect(result.ok).toBe(true);
@@ -89,7 +89,7 @@ describe("probeAdapter", () => {
       adapter: adapterOf({
         connect: async () => memoryBackend({ failPut: true }),
       }),
-      config: {},
+      config: async () => ({}),
       podId: "pod-a",
     });
     expect(result).toMatchObject({
@@ -107,7 +107,7 @@ describe("probeAdapter", () => {
           throw new Error("bad credentials");
         },
       }),
-      config: {},
+      config: async () => ({}),
       podId: "pod-a",
     });
     expect(result.ok).toBe(false);
@@ -122,7 +122,7 @@ describe("probeAdapter", () => {
           throw new Error("getaddrinfo ENOTFOUND s3.example.com");
         },
       }),
-      config: {},
+      config: async () => ({}),
       podId: "pod-a",
     });
     expect(result.message).toBe(
@@ -141,7 +141,7 @@ describe("probeAdapter", () => {
           close: () => void (closed += 1),
         }),
       }),
-      config: {},
+      config: async () => ({}),
       podId: "pod-a",
     });
     expect(result.ok).toBe(true);

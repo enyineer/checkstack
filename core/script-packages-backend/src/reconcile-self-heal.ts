@@ -29,6 +29,7 @@ export async function reconcileWithSelfHeal({
 }: {
   /** Reconcile against the CURRENT durable state (reloads it each call). */
   reconcile(): Promise<void>;
+  /** Resolve the INSTALLED packages again (never the edited allowlist). */
   reinstall(): Promise<{ started: boolean; reason?: string }>;
   logger?: { warn(msg: string): void };
   /** How long to wait for a pod that is already repairing. */
@@ -67,41 +68,63 @@ export async function reconcileWithSelfHeal({
 /**
  * Startup backstop: bring this pod to the durable desired state.
  *
- * - `ready`: reconcile (with the stale-manifest self-heal).
+ * - A stored lockfile hash is what is installed, also while a newer install
+ *   runs or after one failed, so the pod always reconciles to it.
  * - `error` / `installing`: a previous install failed or its pod died, and
- *   nothing else will ever retry it, so retry once per boot. The installer
- *   advisory lock inside `reinstall` is the stampede guard: with N pods only
- *   one installs, the rest get `started: false` and carry on. After a
- *   successful install the fresh state is reconciled.
- * - otherwise nothing to do.
+ *   nothing else will ever retry it, so `retryInstall` runs what the admin
+ *   asked for once per boot. The installer advisory lock inside it is the
+ *   stampede guard: with N pods only one installs, the rest get
+ *   `started: false` and carry on. After a successful install the fresh state
+ *   is reconciled.
+ * - `incompleteLockfile`: the stored state does not say which version belongs
+ *   where, so `repair` resolves the installed packages again, once per boot
+ *   until it works.
  */
 export async function convergeOnStartup({
   loadStatus,
   reconcile,
-  reinstall,
+  repair,
+  retryInstall,
   logger,
 }: {
-  loadStatus(): Promise<{ status: string; hasLockfile: boolean }>;
+  loadStatus(): Promise<{
+    status: string;
+    hasLockfile: boolean;
+    incompleteLockfile?: boolean;
+  }>;
   reconcile(): Promise<void>;
-  reinstall(): Promise<{ started: boolean; reason?: string }>;
-  logger?: { warn(msg: string): void; debug?(msg: string): void };
+  /** Install the packages that are installed again. */
+  repair(): Promise<{ started: boolean; reason?: string }>;
+  /** Install the current allowlist, as the unfinished install wanted to. */
+  retryInstall(): Promise<{ started: boolean; reason?: string }>;
+  logger?: { warn(msg: string): void };
 }): Promise<void> {
-  const { status, hasLockfile } = await loadStatus();
-  if (status === "error" || status === "installing") {
+  const { status, hasLockfile, incompleteLockfile } = await loadStatus();
+  const unfinished = status === "error" || status === "installing";
+
+  let failure: unknown;
+  if (hasLockfile) {
+    try {
+      await reconcileWithSelfHeal({ reconcile, reinstall: repair, logger });
+    } catch (error) {
+      // A new install below may bring what is missing.
+      failure = error;
+    }
+  }
+  if (unfinished || incompleteLockfile) {
     logger?.warn(
-      `Script-package install state is "${status}" at startup; retrying the install once.`,
+      unfinished
+        ? `Script-package install state is "${status}" at startup; retrying the install once.`
+        : "The installed script packages are resolved again, because an earlier version did not store which version of a package belongs where.",
     );
-    const outcome = await reinstall();
-    if (!outcome.started) {
-      logger?.debug?.(
-        `Startup install retry skipped: ${outcome.reason ?? "unknown reason"}`,
-      );
+    const outcome = await (unfinished ? retryInstall() : repair());
+    if (outcome.started) {
+      await reconcileWithSelfHeal({ reconcile, reinstall: repair, logger });
       return;
     }
-    await reconcileWithSelfHeal({ reconcile, reinstall, logger });
-    return;
+    logger?.warn(
+      `The script packages were not installed again: ${outcome.reason ?? "unknown reason"}`,
+    );
   }
-  if (status === "ready" && hasLockfile) {
-    await reconcileWithSelfHeal({ reconcile, reinstall, logger });
-  }
+  if (failure !== undefined) throw failure;
 }

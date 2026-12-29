@@ -45,9 +45,9 @@ export interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> {
   /**
    * The secret fields that really hold a stored value. Only these show the
    * "stored, leave empty to keep" state; a never-saved secret shows an empty
-   * input. The redacted read cannot tell the two apart, so a caller that
-   * knows (a stored-secret list from its API) passes it; without it no secret
-   * claims to be stored (a blank secret still keeps the stored one on save).
+   * input. The get procedure of settings with a secret returns the list as
+   * `storedSecretFields`: pass it, or the page has no way to remove a stored
+   * secret (without it no secret claims to be stored).
    */
   storedSecretFields?: readonly string[];
 }
@@ -74,19 +74,44 @@ export function storedSettingsSecrets({
  * others take the new value. Without it an untouched form would count as
  * edited. Pure.
  */
-export function followLoaded({
+export function followLoaded<T extends Record<string, unknown>>({
   draft,
   before,
   next,
 }: {
-  draft: Record<string, unknown>;
-  before: Record<string, unknown>;
-  next: Record<string, unknown>;
-}): Record<string, unknown> {
+  draft: T;
+  before: T;
+  next: T;
+}): T {
   const edited = Object.entries(draft).filter(([key, value]) =>
     isDirty({ value: { value }, initialValue: { value: before[key] } }),
   );
   return { ...next, ...Object.fromEntries(edited) };
+}
+
+/** The draft without typed secrets and "clear" marks. Pure. */
+export function withoutSecrets({
+  schema,
+  value,
+}: {
+  schema: z.ZodObject;
+  value: Record<string, unknown>;
+}): Record<string, unknown> {
+  const strip = (node: unknown, path: string[]): unknown => {
+    if (Array.isArray(node)) {
+      return node.map((item, index) => strip(item, [...path, String(index)]));
+    }
+    if (typeof node !== "object" || node === null) return node;
+    return Object.fromEntries(
+      Object.entries(node).flatMap(([key, child]) => {
+        const at = [...path, key];
+        return isSecretFieldPath({ schema, path: at.join(".") })
+          ? []
+          : [[key, strip(child, at)]];
+      }),
+    );
+  };
+  return strip(value, []) as Record<string, unknown>;
 }
 
 /** The form definition of a settings schema (sections come from `defineForm`). */
@@ -104,7 +129,8 @@ function settingsForm<S extends z.ZodObject>(schema: S): FormDefinition<S> {
  * rendering it this way.
  *
  * Secret fields render as write-only inputs and are never part of the loaded
- * value; leaving one blank keeps the stored secret.
+ * value; leaving one blank keeps the stored secret, and a saved one leaves the
+ * form once `onSave` resolves.
  */
 export function SettingsForm<S extends z.ZodObject>({
   settings,
@@ -164,6 +190,11 @@ export function SettingsForm<S extends z.ZodObject>({
         onDiscard={() => setDraft(loaded)}
         onSubmit={async (parsed) => {
           await onSave(parsed);
+          // The next read never returns a secret, so a saved one has to leave
+          // the form here: it would stay on screen and count as an edit.
+          setDraft((current) =>
+            current && withoutSecrets({ schema: settings.schema, value: current }),
+          );
         }}
         pending={pending}
         requireChanges

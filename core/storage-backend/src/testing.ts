@@ -187,6 +187,10 @@ export async function createTestFolderStorage({
   const headless = createHeadlessStorageService({
     db,
     config,
+    secrets: {
+      // The folder adapter has no secret settings.
+      resolveBySchema: async ({ value }) => ({ resolved: value, warnings: [] }),
+    },
     adapters: [createTestFolderAdapter()],
     owner,
   });

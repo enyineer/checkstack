@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { TcpHealthCheckStrategy, defaultSocketFactory } from "./strategy";
+import {
+  MAX_BANNER_CHARS,
+  TcpHealthCheckStrategy,
+  defaultSocketFactory,
+} from "./strategy";
 
 /**
  * Regression tests for the REAL Bun.connect-backed socket factory.
@@ -95,6 +99,38 @@ describe("defaultSocketFactory (real Bun.connect)", () => {
       expect(result.connected).toBe(true);
       expect(result.banner).toContain("SSH-2.0-test");
     } finally {
+      listener.stop(true);
+    }
+  });
+
+  it("keeps a bounded part of an endless banner and hangs up", async () => {
+    let closed = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const chunk = "x".repeat(256 * 1024);
+    const listener = Bun.listen({
+      hostname: "127.0.0.1",
+      port: 0,
+      socket: {
+        open(sock) {
+          timer = setInterval(() => sock.write(chunk), 2);
+        },
+        data() {},
+        close() {
+          closed = true;
+          clearInterval(timer);
+        },
+      },
+    });
+    const socket = defaultSocketFactory();
+    try {
+      await socket.connect({ host: "127.0.0.1", port: listener.port });
+      for (let i = 0; i < 100 && !closed; i++) await flush();
+      expect(closed).toBe(true);
+      const banner = await socket.read(1000);
+      expect(banner?.length).toBe(MAX_BANNER_CHARS);
+    } finally {
+      clearInterval(timer);
+      socket.close();
       listener.stop(true);
     }
   });

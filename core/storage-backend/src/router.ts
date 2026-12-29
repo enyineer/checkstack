@@ -1,9 +1,19 @@
 import { ORPCError } from "@orpc/server";
-import { implementContract } from "@checkstack/backend-api";
+import { implementContract, type RpcContext } from "@checkstack/backend-api";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import { storageContract } from "@checkstack/storage-common";
-import { AdapterConfigError, type AdapterConfigStore } from "./adapter-config";
+import {
+  AdapterConfigError,
+  type AdapterConfigStore,
+  type AuthorizeSettings,
+} from "./adapter-config";
+import { assertAdapterSecretUse } from "./adapter-secret-access";
 import type { AdapterRegistry } from "./adapter-registry";
+import type { RegisteredStorageAdapter } from "@checkstack/storage-backend-api";
+import {
+  resolveAdapterSecrets,
+  type AdapterSecretResolver,
+} from "./adapter-secrets";
 import { storedAfterCleanup } from "./class-release";
 import { runGc, type GcDeps } from "./gc";
 import { startMove, type MoveDeps } from "./move";
@@ -18,6 +28,7 @@ import type { PodReportStore } from "./visibility";
 export interface StorageRouterDeps {
   registry: AdapterRegistry;
   configs: AdapterConfigStore;
+  secrets: AdapterSecretResolver;
   namespaces: NamespaceRegistry;
   index: ObjectIndex;
   moves: MoveStore;
@@ -42,6 +53,22 @@ async function validated<T>({ run }: { run: () => Promise<T> }): Promise<T> {
     throw error;
   }
 }
+
+/** What the caller may do with secrets in the settings of `adapter`. */
+const secretUseOf =
+  ({
+    adapter,
+    context,
+  }: {
+    adapter: RegisteredStorageAdapter;
+    context: RpcContext;
+  }): AuthorizeSettings =>
+  (change) =>
+    assertAdapterSecretUse({
+      ...change,
+      context,
+      what: `${resolveText(adapter.label)} settings`,
+    });
 
 export function createStorageRouter(deps: StorageRouterDeps) {
   const os = implementContract(storageContract);
@@ -71,22 +98,27 @@ export function createStorageRouter(deps: StorageRouterDeps) {
       }),
     ),
 
-    saveAdapterConfig: os.saveAdapterConfig.handler(async ({ input }) => {
+    saveAdapterConfig: os.saveAdapterConfig.handler(async ({ input, context }) => {
       const adapter = requireAdapter({ adapterId: input.adapterId });
       await validated({
         run: () =>
-          configs.save({ adapterId: input.adapterId, input: input.config }),
+          configs.save({
+            adapterId: input.adapterId,
+            input: input.config,
+            authorize: secretUseOf({ adapter, context }),
+          }),
       });
       return describeAdapter({ adapter, configs });
     }),
 
-    testAdapter: os.testAdapter.handler(async ({ input }) => {
+    testAdapter: os.testAdapter.handler(async ({ input, context }) => {
       const adapter = requireAdapter({ adapterId: input.adapterId });
       const config = await validated({
         run: () =>
           configs.candidate({
             adapterId: input.adapterId,
             ...(input.config ? { input: input.config } : {}),
+            authorize: secretUseOf({ adapter, context }),
           }),
       });
       if (config === undefined) {
@@ -96,7 +128,12 @@ export function createStorageRouter(deps: StorageRouterDeps) {
           steps: [],
         };
       }
-      return probeAdapter({ adapter, config, podId: deps.podId });
+      return probeAdapter({
+        adapter,
+        config: () =>
+          resolveAdapterSecrets({ secrets: deps.secrets, adapter, config }),
+        podId: deps.podId,
+      });
     }),
 
     selectAdapter: os.selectAdapter.handler(async ({ input }) => {

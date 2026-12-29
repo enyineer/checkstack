@@ -1,6 +1,7 @@
 import type { NetworkPolicy } from "@checkstack/common";
 import type { MacvlanAddressing, SandboxCapabilities } from "./capabilities";
 import { isIP } from "node:net";
+import { SLIRP4NETNS_DNS } from "./sandbox-resolv-conf";
 
 /**
  * Network egress control (plan §5.3 / §6 D3).
@@ -151,12 +152,18 @@ export function buildEgressNftRules({
   allow,
   denyMetadata,
   extraDeny = [],
+  allowDnsForwarder = false,
 }: {
   mode: "allowlist" | "metadata-only";
   allow: string[];
   denyMetadata: boolean;
   /** Further CIDRs dropped before any accept (a deny beats an allow). */
   extraDeny?: readonly string[];
+  /**
+   * Keep slirp4netns' DNS forwarder reachable when a deny range covers it. Only
+   * for open egress: an allowlist grants a resolver explicitly or not at all.
+   */
+  allowDnsForwarder?: boolean;
 }): string {
   // Every entry is interpolated into the ruleset TEXT, so an entry that is not
   // a plain address / CIDR (a stray `}` or newline) could rewrite the rules and
@@ -204,6 +211,12 @@ export function buildEgressNftRules({
     "table inet checkstack_egress {",
     "  chain output {",
     "    type filter hook output priority 0; policy accept;",
+    ...(allowDnsForwarder
+      ? [
+          `    ip daddr ${SLIRP4NETNS_DNS} udp dport 53 accept`,
+          `    ip daddr ${SLIRP4NETNS_DNS} tcp dport 53 accept`,
+        ]
+      : []),
     ...blockLines,
     ...allowLines,
     "  }",
@@ -298,6 +311,7 @@ export function buildNetworkLayer({
         allow: [],
         denyMetadata: policy.denyLinkLocalAndMetadata,
         extraDeny,
+        allowDnsForwarder: plumbing.path === "rootless",
       });
       return plumbing.path === "macvlan"
         ? {

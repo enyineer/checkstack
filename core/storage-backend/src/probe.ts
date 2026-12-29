@@ -66,7 +66,8 @@ export async function probeAdapter({
   podId,
 }: {
   adapter: RegisteredStorageAdapter;
-  config: unknown;
+  /** Read inside the connect step, so a missing secret is reported as its failure. */
+  config: () => Promise<unknown>;
   podId: string;
 }): Promise<ProbeResult> {
   const started = performance.now();
@@ -80,14 +81,14 @@ async function runProbeSteps({
   podId,
 }: {
   adapter: RegisteredStorageAdapter;
-  config: unknown;
+  config: () => Promise<unknown>;
   podId: string;
 }): Promise<ProbeResult> {
   const steps: ProbeStep[] = [];
   const backend = await timed<StorageBackend>({
     name: "connect",
     steps,
-    run: async () => adapter.connect({ config }),
+    run: async () => adapter.connect({ config: await config() }),
   });
   if (!backend) return summarize({ steps });
   try {

@@ -15,7 +15,9 @@ export function ProxySection({
   saving,
   onSave,
 }: {
-  value: Partial<OutboundProxySettings> | undefined;
+  value:
+    | (Partial<OutboundProxySettings> & { storedSecretFields?: string[] })
+    | undefined;
   saving: boolean;
   onSave: (
     patch: Pick<OutboundProxySettings, "proxyUrl" | "noProxy">,
@@ -32,8 +34,10 @@ export function ProxySection({
         <SettingsForm
           settings={outboundProxySettings}
           value={value}
+          storedSecretFields={value?.storedSecretFields}
           onSave={(next) =>
-            onSave({ proxyUrl: next.proxyUrl, noProxy: next.noProxy })
+            // A field the update leaves out keeps its value: send the empty text.
+            onSave({ proxyUrl: next.proxyUrl, noProxy: next.noProxy ?? "" })
           }
           pending={saving}
           idPrefix="proxy-"

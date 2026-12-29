@@ -34,6 +34,13 @@ export const scriptPackages = pgTable("script_packages", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+/** One scoped registry as stored; its token is a secret ref, never the value. */
+export interface StoredScopedRegistry {
+  scope: string;
+  registryUrl: string;
+  authSecretRef?: string;
+}
+
 /** Singleton registry config. Auth token is a connection-store secret ref. */
 export const scriptPackageRegistryConfig = pgTable(
   "script_package_registry_config",
@@ -43,7 +50,7 @@ export const scriptPackageRegistryConfig = pgTable(
       .notNull()
       .default("https://registry.npmjs.org/"),
     scopedRegistries: jsonb("scoped_registries")
-      .$type<{ scope: string; registryUrl: string }[]>()
+      .$type<StoredScopedRegistry[]>()
       .notNull()
       .default([]),
     /** Secret ref into the connection-store; never the plaintext token. */
@@ -63,6 +70,8 @@ export const scriptPackageInstallState = pgTable(
     /** Desired lockfile hash every host reconciles to. */
     lockfileHash: text("lockfile_hash"),
     manifest: jsonb("manifest").$type<ManifestEntry[]>().notNull().default([]),
+    /** The `bun.lock` hosts install from; null for an older install. */
+    bunLock: text("bun_lock"),
     totalSizeBytes: bigint("total_size_bytes", { mode: "number" })
       .notNull()
       .default(0),

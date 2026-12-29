@@ -3,6 +3,7 @@ import { CHANGES_SAVED } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   ScriptPackagesApi,
+  registryAddress,
   type RegistryConfig,
 } from "@checkstack/script-packages-common";
 import {
@@ -38,6 +39,12 @@ export const RegistrySettings: React.FC<{ config: RegistryConfig }> = ({
     initial: { registryUrl: "", ignoreScripts: true, token: "" },
   });
   const { registryUrl, ignoreScripts, token } = editor.form;
+
+  // The server never sends a saved token to another address.
+  const needsToken =
+    config.hasAuthToken &&
+    token === "" &&
+    registryAddress(config.registryUrl) !== registryAddress(registryUrl.trim());
 
   const onSave = async () => {
     const saved = await editor.submit((form) =>
@@ -95,7 +102,13 @@ export const RegistrySettings: React.FC<{ config: RegistryConfig }> = ({
             autoComplete="off"
             value={token}
             onChange={(event) => editor.patch({ token: event.target.value })}
-            placeholder={config.hasAuthToken ? "Saved. Leave empty to keep it." : undefined}
+            placeholder={
+              needsToken
+                ? "Enter it again for the new address"
+                : config.hasAuthToken
+                  ? "Saved. Leave empty to keep it."
+                  : undefined
+            }
           />
         </FormRow>
       )}
@@ -119,7 +132,13 @@ export const RegistrySettings: React.FC<{ config: RegistryConfig }> = ({
           pending={save.isPending}
           onSave={() => void onSave()}
           onDiscard={editor.reset}
-          blockedReason={registryUrl.trim() === "" ? "Enter the address" : undefined}
+          blockedReason={
+            registryUrl.trim() === ""
+              ? "Enter the address"
+              : needsToken
+                ? "Enter the access token for the new address, or remove the saved one first"
+                : undefined
+          }
         >
           {config.hasAuthToken && (
             <Button

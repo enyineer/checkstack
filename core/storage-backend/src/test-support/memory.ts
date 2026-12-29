@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type ConfigService } from "@checkstack/backend-api";
+import { visitConfigSecrets, type ConfigService } from "@checkstack/backend-api";
 import { qualifyId, Versioned } from "@checkstack/common";
 import {
   Sha256Accumulator,
@@ -10,6 +10,7 @@ import {
   type StorageBackend,
   type StoredObject,
 } from "@checkstack/storage-backend-api";
+import type { AdapterSecretResolver } from "../adapter-secrets";
 import type { ObjectIndex } from "../object-index";
 
 const rowKey = ({ namespace, sha256 }: { namespace: string; sha256: string }) =>
@@ -99,6 +100,27 @@ export function createMemoryObjectIndex(): ObjectIndex & {
       }
       return [...out.values()];
     },
+  };
+}
+
+/** Replaces `${{ secrets.NAME }}` in secret fields with the given values. */
+export function memorySecrets(
+  values: Record<string, string>,
+): AdapterSecretResolver {
+  return {
+    resolveBySchema: async ({ value, schema }) => ({
+      resolved: (await visitConfigSecrets({
+        schema,
+        data: value,
+        visit: async ({ value: text }) =>
+          text.replaceAll(/\$\{\{ secrets\.(\w+) \}\}/g, (_, name: string) => {
+            const secret = values[name];
+            if (secret === undefined) throw new Error(`Secret not found: ${name}`);
+            return secret;
+          }),
+      })) as typeof value,
+      warnings: [],
+    }),
   };
 }
 

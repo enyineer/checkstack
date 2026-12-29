@@ -1,0 +1,1 @@
+ALTER TABLE "script_package_install_state" ADD COLUMN "bun_lock" text;
