@@ -1,6 +1,7 @@
 /**
  * Behavior tests for the healthcheck automation triggers + actions.
  */
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { triggerPayloadSchema } from "@checkstack/automation-backend-api";
 import { describe, expect, it, mock } from "bun:test";
 import { coreHooks } from "@checkstack/backend-api";
@@ -28,6 +29,7 @@ import type { HealthCheckService } from "./service";
 const logger = createMockLogger() as Logger;
 
 const ctxBase = {
+  runAsAccess: fakeRunAsAccess(),
   runId: "run-1",
   automationId: "auto-1",
   contextKey: null,
@@ -493,5 +495,67 @@ describe("health-check actions config field help", () => {
     for (const { schema, fields } of cases) {
       expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
     }
+  });
+});
+
+describe("health check steps are held to the service account's access", () => {
+  const steps = ["run_now", "enable_assignment", "disable_assignment"];
+  const run = async (
+    id: string,
+    runAsAccess: ReturnType<typeof fakeRunAsAccess> | undefined,
+  ) => {
+    const { actions, setAssignmentEnabled, enqueueMock } = dryRunSetup({
+      assigned: true,
+    });
+    const action = actions.find((candidate) => candidate.id === id)!;
+    const dryRun = await action.dryRun!({ ...dryCtx, runAsAccess });
+    const result = await action.execute({ ...dryCtx, runAsAccess });
+    return {
+      ok: [dryRun.ok, result.ok],
+      text: `${dryRun.error} ${result.error}`,
+      writes:
+        setAssignmentEnabled.mock.calls.length + enqueueMock.mock.calls.length,
+    };
+  };
+
+  for (const id of steps) {
+    it(`${id} runs with a team role on the system`, async () => {
+      const verdict = await run(
+        id,
+        fakeRunAsAccess({
+          accessRules: [],
+          roles: { "catalog.system:sys-1": id === "run_now" ? "operate" : "manage" },
+        }),
+      );
+      expect(verdict.ok).toEqual([true, true]);
+      expect(verdict.writes).toBeGreaterThan(0);
+    });
+
+    it(`${id} changes nothing for anybody else`, async () => {
+      for (const access of [
+        undefined,
+        fakeRunAsAccess({
+          accessRules: ["healthcheck.healthcheck.read", "catalog.system.read"],
+        }),
+        fakeRunAsAccess({
+          accessRules: [],
+          roles: { "catalog.system:sys-2": "manage" },
+        }),
+        fakeRunAsAccess({ privateObjects: ["catalog.system:sys-1"] }),
+      ]) {
+        const verdict = await run(id, access);
+        expect(verdict.ok).toEqual([false, false]);
+        expect(verdict.writes).toBe(0);
+        expect(verdict.text).not.toContain("HTTP check");
+      }
+    });
+  }
+
+  it("running a check needs less than turning it on or off", async () => {
+    const operator = fakeRunAsAccess({
+      accessRules: ["healthcheck.healthcheck.operate", "catalog.system.read"],
+    });
+    expect((await run("run_now", operator)).ok).toEqual([true, true]);
+    expect((await run("enable_assignment", operator)).ok).toEqual([false, false]);
   });
 });

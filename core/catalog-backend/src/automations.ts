@@ -27,9 +27,9 @@ import {
   type EmitHookFn,
 } from "@checkstack/backend-api";
 import { configString, Versioned, withConfigMeta } from "@checkstack/common";
-import { catalogResourceTypes } from "@checkstack/catalog-common";
+import { catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
 import type { DefinedAction } from "@checkstack/automation-backend-api";
-import { defineAction, defineEntityTrigger, dryRunPlan, dryRunProblems, type EntityHandle } from "@checkstack/automation-backend-api";
+import { defineAction, defineEntityTrigger, dryRunPlan, dryRunProblems, refusedBy, runAsProblems, type EntityHandle } from "@checkstack/automation-backend-api";
 import type { EntityService } from "./services/entity-service";
 import type { createCatalogCache } from "./cache";
 import {
@@ -234,7 +234,12 @@ export function createCatalogActions(
     }),
     produces: systemRecordArtifactType,
     // Reads the system, writes nothing: reports the metadata diff.
-    dryRun: async ({ config }) => {
+    dryRun: async ({ config, runAsAccess }) => {
+      const denied = await runAsProblems({
+        runAsAccess,
+        requires: [{ rule: catalogAccess.system.manage, ids: [config.systemId] }],
+      });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const existing = await deps.entityService.getSystem(config.systemId);
       if (!existing) {
         return dryRunProblems({
@@ -261,7 +266,14 @@ export function createCatalogActions(
         },
       });
     },
-    execute: async ({ config, logger, runId }) => {
+    execute: async ({ config, logger, runId, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await runAsProblems({
+          runAsAccess,
+          requires: [{ rule: catalogAccess.system.manage, ids: [config.systemId] }],
+        }),
+      });
+      if (refused) return refused;
       const existing = await deps.entityService.getSystem(config.systemId);
       if (!existing) {
         return {

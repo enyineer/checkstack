@@ -8,6 +8,7 @@
  * "missing system" failure path, and the "race-deleted mid-update"
  * failure path.
  */
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { describe, expect, it, mock } from "bun:test";
 import { coreHooks } from "@checkstack/backend-api";
 import { toJsonSchema } from "@checkstack/common";
@@ -31,6 +32,7 @@ import type { createCatalogCache } from "./cache";
 const logger = createMockLogger() as Logger;
 
 const ctxBase = {
+  runAsAccess: fakeRunAsAccess(),
   runId: "run-1",
   automationId: "auto-1",
   contextKey: null,
@@ -615,6 +617,53 @@ describe("catalog actions config field help", () => {
     ];
     for (const { schema, fields } of cases) {
       expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
+  });
+});
+
+describe("update_metadata is held to the service account's access", () => {
+  const run = async (runAsAccess: ReturnType<typeof fakeRunAsAccess> | undefined) => {
+    const row = { id: "sys-1", name: "API", metadata: { tier: "gold" } };
+    const fx = makeFixture({ initialRow: row });
+    const action = createCatalogActions({
+      entityService: fx.service,
+      cache: fx.cache,
+      getSystemEntity: fx.getSystemEntity,
+    })[0]!;
+    const context = {
+      ...ctxBase,
+      runAsAccess,
+      consumedArtifacts: {},
+      config: { systemId: "sys-1", strategy: "merge", metadata: { a: 1 } } as never,
+    };
+    const dryRun = await action.dryRun!(context);
+    const result = await action.execute(context);
+    return {
+      ok: [dryRun.ok, result.ok],
+      text: JSON.stringify([dryRun, result]),
+      writes: fx.updateSystemMock.mock.calls.length,
+    };
+  };
+
+  it("writes with the rule or a team role on the system", async () => {
+    for (const access of [
+      fakeRunAsAccess({ accessRules: ["catalog.system.manage"] }),
+      fakeRunAsAccess({ accessRules: [], roles: { "catalog.system:sys-1": "manage" } }),
+    ]) {
+      expect(await run(access)).toMatchObject({ ok: [true, true], writes: 1 });
+    }
+  });
+
+  it("neither writes nor shows the system otherwise", async () => {
+    for (const access of [
+      undefined,
+      fakeRunAsAccess({ accessRules: ["catalog.system.read"] }),
+      fakeRunAsAccess({ accessRules: [], roles: { "catalog.system:sys-2": "manage" } }),
+      fakeRunAsAccess({ privateObjects: ["catalog.system:sys-1"] }),
+    ]) {
+      const refused = await run(access);
+      expect(refused).toMatchObject({ ok: [false, false], writes: 0 });
+      expect(refused.text).not.toContain("gold");
     }
   });
 });

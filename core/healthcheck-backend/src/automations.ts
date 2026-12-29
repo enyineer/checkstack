@@ -38,10 +38,11 @@ import {
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InferClient } from "@checkstack/common";
 import {
+  catalogAccess,
   catalogResourceTypes,
   type CatalogApi,
 } from "@checkstack/catalog-common";
-import type { DefinedAction, DefinedTrigger, EntityChangeOf } from "@checkstack/automation-backend-api";
+import type { DefinedAction, DefinedTrigger, EntityChangeOf, RunAsAccess, RunAsRequirement } from "@checkstack/automation-backend-api";
 import {
   defineAction,
   defineTrigger,
@@ -49,12 +50,15 @@ import {
   numericStatePayloadFields,
   dryRunPlan,
   dryRunProblems,
+  refusedBy,
+  runAsProblems,
   defineEntityTrigger,
   type AnyEntityTriggerSpec,
   type EntityChangePayloadMapper,
 } from "@checkstack/automation-backend-api";
 import { extractNumericField, numericFieldProblem } from "./numeric-field";
 import {
+  healthCheckAccess,
   healthCheckResourceTypes,
   HealthCheckStatusSchema,
   SystemHealthStatusSchema,
@@ -445,6 +449,28 @@ export interface HealthCheckActionDeps {
   emitHook: EmitHookFn;
 }
 
+/** What the service account needs to run a system's checks now. */
+const runNowRequires = (systemId: string): RunAsRequirement[] => [
+  {
+    rule: healthCheckAccess.configuration.operate,
+    parentType: catalogResourceTypes.system,
+    ids: [systemId],
+  },
+];
+
+/**
+ * What it needs to change a system's assignments: the gate of the RPC
+ * `associateSystem`, which also asks for the system itself.
+ */
+const assignmentRequires = (systemId: string): RunAsRequirement[] => [
+  {
+    rule: healthCheckAccess.configuration.manage,
+    parentType: catalogResourceTypes.system,
+    ids: [systemId],
+  },
+  { rule: catalogAccess.system.manage, ids: [systemId] },
+];
+
 /** The one-off jobs `run_now` enqueues, one per effective environment slice. */
 export function planRunNowJobs({
   config,
@@ -478,10 +504,17 @@ export function createHealthCheckActions(
   const dryRunToggle = async ({
     config,
     enabled,
+    runAsAccess,
   }: {
     config: z.infer<typeof assignmentToggleConfigSchema>;
     enabled: boolean;
+    runAsAccess: RunAsAccess | undefined;
   }) => {
+    const denied = await runAsProblems({
+      runAsAccess,
+      requires: assignmentRequires(config.systemId),
+    });
+    if (denied.length > 0) return dryRunProblems<AssignmentArtifact>({ problems: denied });
     const assignment = await lookupAssignment(config);
     if (!assignment) {
       return dryRunProblems<AssignmentArtifact>({
@@ -514,7 +547,12 @@ export function createHealthCheckActions(
     produces: assignmentArtifactType,
     // Resolves the environment slices (read-only) and reports the jobs that
     // would be enqueued. Enqueues nothing.
-    dryRun: async ({ config, logger }) => {
+    dryRun: async ({ config, logger, runAsAccess }) => {
+      const denied = await runAsProblems({
+        runAsAccess,
+        requires: runNowRequires(config.systemId),
+      });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const assignment = await lookupAssignment(config);
       if (!assignment) {
         return dryRunProblems({
@@ -535,7 +573,14 @@ export function createHealthCheckActions(
         payload: { queue: HEALTH_CHECK_QUEUE, jobs },
       });
     },
-    execute: async ({ config, logger }) => {
+    execute: async ({ config, logger, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await runAsProblems({
+          runAsAccess,
+          requires: runNowRequires(config.systemId),
+        }),
+      });
+      if (refused) return refused;
       const queue = deps.queueManager.getQueue<HealthCheckJobPayload>(
         HEALTH_CHECK_QUEUE,
       );
@@ -577,8 +622,16 @@ export function createHealthCheckActions(
     config: new Versioned({ version: 1, schema: assignmentToggleConfigSchema }),
     produces: assignmentArtifactType,
     // Reads the assignment and reports the before -> after; changes nothing.
-    dryRun: async ({ config }) => dryRunToggle({ config, enabled: true }),
-    execute: async ({ config, logger }) => {
+    dryRun: async ({ config, runAsAccess }) =>
+      dryRunToggle({ config, enabled: true, runAsAccess }),
+    execute: async ({ config, logger, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await runAsProblems({
+          runAsAccess,
+          requires: assignmentRequires(config.systemId),
+        }),
+      });
+      if (refused) return refused;
       const updated = await deps.service.setAssignmentEnabled(
         config.systemId,
         config.configurationId,
@@ -635,8 +688,16 @@ export function createHealthCheckActions(
     config: new Versioned({ version: 1, schema: assignmentToggleConfigSchema }),
     produces: assignmentArtifactType,
     // Reads the assignment and reports the before -> after; changes nothing.
-    dryRun: async ({ config }) => dryRunToggle({ config, enabled: false }),
-    execute: async ({ config, logger }) => {
+    dryRun: async ({ config, runAsAccess }) =>
+      dryRunToggle({ config, enabled: false, runAsAccess }),
+    execute: async ({ config, logger, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await runAsProblems({
+          runAsAccess,
+          requires: assignmentRequires(config.systemId),
+        }),
+      });
+      if (refused) return refused;
       const updated = await deps.service.setAssignmentEnabled(
         config.systemId,
         config.configurationId,
