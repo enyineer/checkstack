@@ -167,14 +167,14 @@ export const dependencyTriggers: DefinedTrigger[] = [
 const impactTypeSchema = withConfigMeta(
   {
     schema: ImpactTypeSchema.describe(
-    "How the target is affected when the source is affected — `critical` propagates the upstream's status (degraded → degraded, down → down), `degraded` always pulls the downstream to degraded, `informational` warns only.",
+    "How the source is affected when the target has a problem: `critical` passes the target's status on (degraded → degraded, down → down), `degraded` always pulls the source to degraded, `informational` warns only.",
   ),
     meta: {
       "x-enum-labels": IMPACT_TYPE_LABELS,
       "x-help": {
-        summary: "How much a problem upstream changes the target's shown status.",
+        summary: "How much a problem of the target changes the source's shown status.",
         details:
-          "Pick critical only for a hard dependency the target cannot work without. informational is a safe start: it adds a warning without changing any status.",
+          "Pick critical only for a hard dependency the source cannot work without. informational is a safe start: it adds a warning without changing any status.",
         example: "degraded",
       },
     },
@@ -185,39 +185,39 @@ const dependencyCreateConfigSchema = z.object({
   sourceSystemId: configString({
     "x-resource": { type: catalogResourceTypes.system, action: "read" },
     "x-help": {
-      summary: "The system that is depended on (upstream), for example a database.",
+      summary: "The system that relies on the target (downstream), for example the app using a database.",
       details:
         "Pick a system or use a template such as {{ trigger.payload.systemId }}. Swapping source and target reverses which way problems spread.",
     },
   })
     .min(1)
     .max(200)
-    .describe("The upstream system the target depends on")
+    .describe("The downstream system that depends on the target")
     .meta({ title: "Source system" }),
   targetSystemId: configString({
     "x-resource": { type: catalogResourceTypes.system, action: "read" },
     "x-help": {
-      summary: "The system that relies on the source (downstream), for example the app using that database.",
+      summary: "The system that is depended on (upstream), for example that database.",
       details:
         "A pair that already has a dependency, or one that would form a loop, is rejected. Turn on continue on error if the automation can run twice for the same pair.",
     },
   })
     .min(1)
     .max(200)
-    .describe("The downstream system that depends on the source")
+    .describe("The upstream system the source depends on")
     .meta({ title: "Target system" }),
   impactType: impactTypeSchema,
   transitive: configBoolean({
     "x-help": {
       summary: "Also pass on problems from systems further up the chain.",
       details:
-        "With it on, if the source's own upstream fails, the target is affected too. Leave it off when only a direct outage matters.",
+        "With it on, a failure of something the target itself depends on affects the source too. Leave it off when only a direct outage matters.",
       docsPath: docsPath({ slug: APP_DOC_SLUGS.systemsAndGroups }),
     },
   })
     .optional()
     .default(false)
-    .describe("Also propagate impact through the source's own dependencies"),
+    .describe("Also propagate impact through the target's own dependencies"),
   label: z
     .string()
     .max(200)
@@ -383,7 +383,7 @@ export function createDependencyActions(
       }
       if (problems.length > 0) return dryRunProblems({ problems });
       return dryRunPlan({
-        summary: `Would add a ${config.impactType} dependency: ${config.targetSystemId} depends on ${config.sourceSystemId}.`,
+        summary: `Would add a ${config.impactType} dependency: ${config.sourceSystemId} depends on ${config.targetSystemId}.`,
         payload: request,
       });
     },
@@ -449,7 +449,7 @@ export function createDependencyActions(
         });
       }
       return dryRunPlan({
-        summary: `Would delete the ${existing.impactType} dependency ${existing.id} (${existing.targetSystemId} depends on ${existing.sourceSystemId}).`,
+        summary: `Would delete the ${existing.impactType} dependency ${existing.id} (${existing.sourceSystemId} depends on ${existing.targetSystemId}).`,
         payload: {
           before: {
             dependencyId: existing.id,

@@ -151,7 +151,6 @@ function world() {
     warningService: {} as never,
     catalogClient: {} as never,
     healthCheckClient: {} as never,
-    logger: createMockLogger(),
   });
   const extension = buildSystemDependenciesExtension({
     getService: () => store,

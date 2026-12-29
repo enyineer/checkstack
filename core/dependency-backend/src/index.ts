@@ -1,8 +1,9 @@
 import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
-import { dependencyAlertType, dependencyHooks } from "@checkstack/dependency-common";
+import { dependencyAlertType } from "@checkstack/dependency-common";
 import * as schema from "./schema";
 import {
+  OUTWARD_STALE_AFTER_SECONDS,
   type EmitHookFn,
   type SafeDatabase,
 } from "@checkstack/backend-api";
@@ -54,7 +55,11 @@ import {
   HEALTH_ENTITY_KIND,
   classifyHealthChange,
 } from "@checkstack/healthcheck-backend-api";
-import { evaluateAndNotifyDownstream } from "./notifications";
+import {
+  evaluateAndNotifyDownstream,
+  sendImpactNotification,
+} from "./notifications";
+import { impactNotificationHook } from "./impact-notification-hook";
 import {
   dependencyEdgeEntity,
   createDependencyEntityRead,
@@ -104,6 +109,7 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         signalService: coreServices.signalService,
         auth: coreServices.auth,
+        advisoryLock: coreServices.advisoryLock,
       },
       init: async ({ clients: { catalog: catalogClient, healthCheck: healthCheckClient },
         logger,
@@ -204,7 +210,6 @@ export default createBackendPlugin({
           warningService,
           catalogClient,
           healthCheckClient,
-          logger,
         });
         rpc.registerRouter({ router, contract: dependencyContract, legacyApi });
 
@@ -218,7 +223,6 @@ export default createBackendPlugin({
             warningService,
             catalogClient,
             healthCheckClient,
-            logger,
             notifier: triageNotifier,
           }),
         );
@@ -276,6 +280,9 @@ export default createBackendPlugin({
         database,
         logger,
         emitHook,
+        onHook,
+        auth,
+        advisoryLock,
         signalService: rawSignalService,
         initResult,
       }) => {
@@ -283,25 +290,6 @@ export default createBackendPlugin({
         storedEmitHook = emitHook;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const signalService = notifyingSignals(rawSignalService);
-        // Bound callback that fires `dependency.impact.propagated`
-        // when `evaluateAndNotifyDownstream` reports actual downstream
-        // state transitions. Local so we don't pass the full
-        // `emitHook` into helper modules that should only know about
-        // the one hook they fire.
-        const emitImpactPropagated = (event: {
-          sourceSystemId: string;
-          affectedSystems: Array<{
-            systemId: string;
-            previousState: string | null;
-            newState: string | null;
-          }>;
-          timestamp: string;
-        }) =>
-          emitHook({
-            hook: dependencyHooks.impactPropagated,
-            payload: event,
-            occurredAt: new Date(event.timestamp),
-          });
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new DependencyService(typedDb, {
           onLinksChanged: () => dependencyRegistration.linksChanged(),
@@ -332,7 +320,6 @@ export default createBackendPlugin({
             systemIds,
             catalogClient,
             healthCheckClient,
-            logger,
           });
         }
 
@@ -361,70 +348,51 @@ export default createBackendPlugin({
           },
         });
 
-        // Upstream health DEGRADED → evaluate downstream dependents
+        // Any change of an upstream's status can move the impact on its
+        // dependents: worse, better, or measured for the first time. One
+        // handler, so the same change is never evaluated twice.
         onEntityChanged({
           kind: HEALTH_ENTITY_KIND,
           handler: async (change) => {
-            const { systemId, degraded, previousStatus, newStatus } =
+            const { systemId, previousStatus, newStatus } =
               classifyHealthChange(change);
-            if (!degraded) return;
+            if (previousStatus === newStatus) return;
             logger.debug(
-              `Upstream ${systemId} degraded (${previousStatus} → ${newStatus}), evaluating downstream dependencies`,
+              `Upstream ${systemId} changed (${previousStatus} → ${newStatus}), evaluating downstream dependencies`,
             );
             await evaluateAndNotifyDownstream({
               changedSystemId: systemId,
               db: typedDb,
+              advisoryLock,
               dependencyService: service,
               warningService,
               fetchSystemStatuses,
-              catalogClient,
-              notificationClient,
               maintenanceClient,
               incidentClient,
               signalService,
               logger,
-              emitImpactPropagated,
+              emitHook,
               occurredAt: new Date(change.occurredAt),
             });
           },
           delivery: {
             mode: "work-queue",
             workerGroup: "dependency-notification-evaluator",
+            maxRetries: 8,
             // Keeps the stored state right, but tells nobody when it is late.
             staleAfterSeconds: "never",
           },
         });
 
-        // Upstream health RECOVERED → evaluate downstream dependents
-        onEntityChanged({
-          kind: HEALTH_ENTITY_KIND,
-          handler: async (change) => {
-            const { systemId, recovered } = classifyHealthChange(change);
-            if (!recovered) return;
-            logger.debug(
-              `Upstream ${systemId} recovered, evaluating downstream dependencies`,
-            );
-            await evaluateAndNotifyDownstream({
-              changedSystemId: systemId,
-              db: typedDb,
-              dependencyService: service,
-              warningService,
-              fetchSystemStatuses,
-              catalogClient,
-              notificationClient,
-              maintenanceClient,
-              incidentClient,
-              signalService,
-              logger,
-              emitImpactPropagated,
-              occurredAt: new Date(change.occurredAt),
-            });
-          },
-          delivery: {
+        onHook({
+          hook: impactNotificationHook,
+          listener: (notification) =>
+            sendImpactNotification({ notification, auth, notificationClient }),
+          options: {
             mode: "work-queue",
-            workerGroup: "dependency-notification-recovery",
-            // Like the evaluator above.
-            staleAfterSeconds: "never",
+            workerGroup: "dependency-impact-notification",
+            maxRetries: 8,
+            staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
           },
         });
 

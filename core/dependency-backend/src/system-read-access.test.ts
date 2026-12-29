@@ -95,7 +95,6 @@ function scenario() {
         }),
       ),
     } as never,
-    logger: createMockRpcContext().logger,
   });
   /** A global reader of dependencies AND systems (no team role). */
   const globalReader = world.caller({

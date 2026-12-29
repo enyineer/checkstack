@@ -345,13 +345,25 @@ export function createTriageService({
         resourceType: source.resourceType,
       })),
     });
+    // An issue that names the system causing it says that system exists and how
+    // it is doing, so it is for readers of BOTH systems. The affected system is
+    // then counted as "a problem you cannot see", never as healthy.
+    const readable = gated.some((result) =>
+      result.drafts.some((draft) => draft.causedBySystemId !== undefined),
+    )
+      ? await readableSystemIds({ principal })
+      : null;
+    const mayReadCause = ({ causedBySystemId }: TriageIssueDraft): boolean =>
+      causedBySystemId === undefined ||
+      readable === null ||
+      readable.has(causedBySystemId);
     for (const [index, result] of gated.entries()) {
       if (result.accessible) {
         checkedSources.push(result.sourceId);
         gatedSources.push({
           sourceId: result.sourceId,
           kinds: ok[index].kinds,
-          drafts: result.drafts,
+          drafts: result.drafts.filter((draft) => mayReadCause(draft)),
         });
       } else {
         inaccessibleSources.push(result.sourceId);

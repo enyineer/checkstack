@@ -1,9 +1,9 @@
-import { describe, test, expect } from "bun:test";
+import { describe, test, expect, mock } from "bun:test";
 import {
   buildNotificationTitle,
   buildNotificationBody,
+  sendImpactNotification,
 } from "../src/notifications";
-import type { SystemNotificationEntry } from "../src/notifications";
 import type { DerivedState } from "@checkstack/dependency-common";
 
 describe("Dependency Notification Sidecar", () => {
@@ -262,5 +262,61 @@ describe("Dependency Notification Sidecar", () => {
         expect(body).toContain("Upstream DB");
       });
     }
+  });
+});
+
+describe("sendImpactNotification", () => {
+  const notification = {
+    id: "n1",
+    changedSystemId: "falcon",
+    systemId: "checkout",
+    systemName: "Checkout",
+    derivedState: "down" as const,
+    upstreams: [
+      { systemId: "falcon", systemName: "Project Falcon DB" },
+      { systemId: "api", systemName: "Public API" },
+    ],
+  };
+
+  async function send({ publicIds }: { publicIds: string[] }) {
+    const notifyFollowers = mock(async (_input: unknown) => ({
+      notifiedCount: 1,
+    }));
+    await sendImpactNotification({
+      notification,
+      auth: {
+        filterPublicObjectIds: async ({ objectIds }) =>
+          objectIds.filter((id) => publicIds.includes(id)),
+      },
+      notificationClient: { notifyFollowers },
+    });
+    expect(notifyFollowers).toHaveBeenCalledTimes(1);
+    return notifyFollowers.mock.calls[0]?.[0] as {
+      title: string;
+      body: string;
+      importance: string;
+      action: { url: string };
+      idempotencyKey: string;
+    };
+  }
+
+  test("names a dependency everyone may read and links to it", async () => {
+    const sent = await send({ publicIds: ["falcon", "api"] });
+    expect(sent.body).toContain("Project Falcon DB, Public API");
+    expect(sent.action.url).toContain("falcon");
+    expect(sent.importance).toBe("critical");
+    expect(sent.idempotencyKey).toBe("dependency-impact:n1");
+  });
+
+  test("never names or links a team-private dependency", async () => {
+    const sent = await send({ publicIds: ["api"] });
+    expect(sent.title + sent.body).not.toContain("Falcon");
+    expect(sent.body).toContain("(Public API)");
+    expect(sent.action.url).toContain("checkout");
+
+    const neutral = await send({ publicIds: [] });
+    expect(neutral.body).toBe(
+      "A dependency is down. **Checkout** counts as down too.",
+    );
   });
 });

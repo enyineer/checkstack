@@ -294,6 +294,46 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
     expect(out.healthy.count).toBe(1);
   });
 
+  it("leaves out an issue caused by a system the caller cannot read", async () => {
+    const hcDrafts: TriageIssueDraft[] = [
+      {
+        systemId: "s1",
+        dedupeKey: "hidden",
+        causedBySystemId: "hidden",
+        severity: "error",
+        title: "Project Falcon DB is down",
+      },
+      {
+        systemId: "s3",
+        dedupeKey: "s1",
+        causedBySystemId: "s1",
+        severity: "error",
+        title: "Checkout is down",
+      },
+    ];
+    const { service } = setup({
+      hcDrafts,
+      directoryExtras: readableOnly(["s1", "s3"]),
+    });
+    const guest = createGuestPrincipal({
+      accessRules: ["triage.issues.read", "healthcheck.status.read"],
+    });
+    for (const principal of [admin, guest]) {
+      const out = await service.getIssues({ principal, input: {} });
+      expect(JSON.stringify(out)).not.toContain("Falcon");
+      expect(JSON.stringify(out)).not.toContain("hidden");
+      expect(out.groups.map((g) => g.systemId)).toEqual(["s3"]);
+      // s1 has a problem the caller cannot see, so it is not counted as up.
+      expect(out.healthy.count).toBe(0);
+    }
+    const reader = setup({
+      hcDrafts,
+      directoryExtras: readableOnly(["s1", "s3", "hidden"]),
+    });
+    const full = await reader.service.getIssues({ principal: admin, input: {} });
+    expect(JSON.stringify(full)).toContain("Project Falcon DB is down");
+  });
+
   it("a named system the caller cannot read yields nothing", async () => {
     const { service } = setup({ directoryExtras: readableOnly(["s1"]) });
     const out = await service.getIssues({

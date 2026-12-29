@@ -61,7 +61,9 @@ const ISSUES_ACCESS_NOTE =
   "still counts as checked when such a caller holds a grant on any object of " +
   "its type); anyone else sees nothing from that " +
   "source, which is then listed in inaccessibleSources instead of read as clear. " +
-  "Every issue is also intersected with the systems the caller may read. An " +
+  "Every issue is also intersected with the systems the caller may read, and an " +
+  "issue caused by another system is left out unless the caller may read that " +
+  "system too. An " +
   "anonymous visitor (the Anonymous role must hold the issues rule) gets the " +
   "same per-source gate with no team grants: only sources whose own rule the " +
   "Anonymous role holds, only systems that are not team-private, no issue " +

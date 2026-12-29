@@ -1,4 +1,4 @@
-import type { InferClient, Logger } from "@checkstack/common";
+import type { InferClient } from "@checkstack/common";
 import {
   defineTriageIssueKind,
   type TriageIssueDraft,
@@ -11,7 +11,6 @@ import {
 } from "@checkstack/triage-backend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
-import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
 import {
   dependencyAccess,
   deriveDependencySignals,
@@ -19,10 +18,8 @@ import {
   pluginMetadata,
 } from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
-import type {
-  SystemStatus,
-  WarningEvaluationService,
-} from "./services/warning-evaluation-service";
+import { buildSystemStatuses } from "./services/fetch-system-statuses";
+import type { WarningEvaluationService } from "./services/warning-evaluation-service";
 
 /**
  * The triage issue kind this plugin reports.
@@ -90,96 +87,22 @@ export function deriveDependencyTriageDrafts({
  * It evaluates dependency warnings for ALL systems globally from the shared,
  * durable `dependencies` table (so the answer is identical on every pod) and
  * derives one issue per affected upstream. Triage gates the result on
- * `dependency.read` (global rule or a team grant on the system).
+ * `dependency.read` (global rule or a team grant on the system) and drops the
+ * issues whose `causedBySystemId` the caller cannot read.
  */
 export function createDependencyTriageSource({
   service,
   warningService,
   catalogClient,
   healthCheckClient,
-  logger,
   notifier,
 }: {
   service: DependencyService;
   warningService: WarningEvaluationService;
   catalogClient: InferClient<typeof CatalogApi>;
   healthCheckClient: InferClient<typeof HealthCheckApi>;
-  logger: Logger;
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
-  /**
-   * Build system statuses for warning evaluation across the given systems.
-   * Mirrors the router/afterPluginsReady `fetchSystemStatuses` helpers: it
-   * combines catalog system names with bulk health status, defaulting to
-   * operational when health data is unavailable.
-   */
-  async function fetchSystemStatuses(
-    systemIds: string[],
-  ): Promise<Map<string, SystemStatus>> {
-    const statuses = new Map<string, SystemStatus>();
-    const { systems } = await catalogClient.listSystems();
-    const systemMap = new Map(systems.map((s) => [s.id, s]));
-
-    try {
-      const { statuses: healthStatuses } =
-        await healthCheckClient.getBulkSystemHealthStatus({ systemIds });
-
-      for (const systemId of systemIds) {
-        const system = systemMap.get(systemId);
-        if (!system) continue;
-
-        const healthStatus = healthStatuses[systemId];
-        if (healthStatus) {
-          let overallStatus: "operational" | "degraded" | "down" =
-            "operational";
-          if (healthStatus.status === "unhealthy") {
-            overallStatus = "down";
-          } else if (healthStatus.status === "degraded") {
-            overallStatus = "degraded";
-          }
-
-          statuses.set(systemId, {
-            systemId,
-            systemName: system.name,
-            status: overallStatus,
-            // A check that has never run says nothing about the dependency, so
-            // it is dropped rather than counted as passing.
-            healthCheckStatuses: healthStatus.checkStatuses
-              .filter(
-                (cs): cs is typeof cs & { status: HealthCheckStatus } =>
-                  cs.status !== "unknown",
-              )
-              .map((cs) => ({
-                healthCheckId: cs.configurationId,
-                status: cs.status,
-              })),
-          });
-        } else {
-          statuses.set(systemId, {
-            systemId,
-            systemName: system.name,
-            status: "operational",
-          });
-        }
-      }
-    } catch (error) {
-      logger.debug(
-        `Failed to bulk-fetch health statuses for triage issues: ${String(error)}`,
-      );
-      for (const systemId of systemIds) {
-        const system = systemMap.get(systemId);
-        if (!system) continue;
-        statuses.set(systemId, {
-          systemId,
-          systemName: system.name,
-          status: "operational",
-        });
-      }
-    }
-
-    return statuses;
-  }
-
   /**
    * Evaluate dependency warnings for EVERY system that participates in a
    * dependency edge. There is no per-system input here: the contributor reports
@@ -202,7 +125,11 @@ export function createDependencyTriageSource({
     }
     const systemIds = [...allSystemIds];
 
-    const statuses = await fetchSystemStatuses(systemIds);
+    const statuses = await buildSystemStatuses({
+      systemIds,
+      catalogClient,
+      healthCheckClient,
+    });
     const warningMap = warningService.evaluateWarnings({
       systemIds,
       allDependencies: allDeps,

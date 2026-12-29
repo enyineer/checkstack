@@ -9,7 +9,7 @@ import type {
   SystemStatus,
 } from "./services/warning-evaluation-service";
 import type { InferClient } from "@checkstack/common";
-import { extractErrorMessage, type Logger } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
@@ -32,14 +32,12 @@ export function createRouter({
   warningService,
   catalogClient,
   healthCheckClient,
-  logger,
 }: {
   service: DependencyService;
   lifecycle: DependencyLifecycle;
   warningService: WarningEvaluationService;
   catalogClient: InferClient<typeof CatalogApi>;
   healthCheckClient: InferClient<typeof HealthCheckApi>;
-  logger: Logger;
 }) {
   /**
    * Fetch system statuses (incl. per-environment slices) for warning
@@ -53,7 +51,6 @@ export function createRouter({
       systemIds,
       catalogClient,
       healthCheckClient,
-      logger,
     });
   }
 

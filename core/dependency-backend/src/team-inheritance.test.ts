@@ -73,7 +73,6 @@ function build({ world }: { world: InheritanceWorld }) {
     warningService: {} as never,
     catalogClient: {} as never,
     healthCheckClient: {} as never,
-    logger,
   });
   return { router, edges, service };
 }
