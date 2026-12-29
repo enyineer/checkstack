@@ -23,7 +23,53 @@ export function createDirectAcknowledge({
   logger: Logger;
   now?: () => Date;
 }): DirectAcknowledgeService {
+  /** The stored button of `actionId`, when it was made for this channel and person and still works. */
+  const readHandle = async ({
+    actionId,
+    strategyQualifiedId,
+    userId,
+    at,
+  }: {
+    actionId: string;
+    strategyQualifiedId: string;
+    userId: string;
+    at: Date;
+  }) => {
+    const handle = UUID_PATTERN.test(actionId)
+      ? await interactions.getAction({ id: actionId })
+      : undefined;
+    return handle &&
+      handle.strategyQualifiedId === strategyQualifiedId &&
+      handle.recipientUserId === userId &&
+      handle.expiresAt > at
+      ? handle
+      : undefined;
+  };
+
   return {
+    async isStillNeeded({ actionId, strategyQualifiedId, userId }) {
+      try {
+        const handle = await readHandle({
+          actionId,
+          strategyQualifiedId,
+          userId,
+          at: now(),
+        });
+        if (!handle) return true;
+        const action = acknowledgeActions.get(handle.actionId);
+        if (!action?.isStillNeeded) return true;
+        const params = await readAckParams({ action, stored: handle });
+        return params.ok
+          ? await action.isStillNeeded({ params: params.params })
+          : true;
+      } catch (error) {
+        logger.warn(
+          `[direct-acknowledge] Could not tell whether ${strategyQualifiedId} is still needed: ${extractErrorMessage(error)}`,
+        );
+        return true;
+      }
+    },
+
     async acknowledge({ actionId, strategyQualifiedId, userId, replayKey }) {
       const at = now();
       try {
@@ -37,15 +83,13 @@ export function createDirectAcknowledge({
             message: "This answer was already processed.",
           };
         }
-        const handle = UUID_PATTERN.test(actionId)
-          ? await interactions.getAction({ id: actionId })
-          : undefined;
-        if (
-          !handle ||
-          handle.strategyQualifiedId !== strategyQualifiedId ||
-          handle.recipientUserId !== userId ||
-          handle.expiresAt <= at
-        ) {
+        const handle = await readHandle({
+          actionId,
+          strategyQualifiedId,
+          userId,
+          at,
+        });
+        if (!handle) {
           return {
             status: "expired",
             message: "This button has expired.",

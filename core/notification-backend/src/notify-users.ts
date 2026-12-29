@@ -32,6 +32,7 @@ export interface NotifyUsersInput {
   idempotencyKey: string;
   acknowledge?: FanOutAcknowledge;
   callFlowId?: string;
+  teamId?: string;
 }
 
 export interface NotifyUsersDelivery {
@@ -175,6 +176,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
               importance,
               urgency: input.urgency,
               ...(input.callFlowId ? { callFlowId: input.callFlowId } : {}),
+              ...(input.teamId ? { teamId: input.teamId } : {}),
             },
             preparedConfigs,
             qualifiedAction,

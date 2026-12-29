@@ -6,6 +6,7 @@ import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { Logger } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 import {
+  createDeliveryReports,
   dispatchWithAttempt,
   recordDeliveryAttempt,
   type SendableStrategy,
@@ -530,5 +531,78 @@ describe("dispatchWithAttempt failure kind", () => {
       },
     });
     expect(failed[0]).not.toHaveProperty("failure");
+  });
+});
+
+describe("a channel that learns the outcome later", () => {
+  const subject = { notificationId: "n-1", strategyQualifiedId: "x.phone" };
+
+  function sink() {
+    const events: Array<Record<string, unknown>> = [];
+    return {
+      events,
+      hookSink: {
+        onDelivered: async (event: Record<string, unknown>) => {
+          events.push({ kind: "delivered", ...event });
+        },
+        onFailed: async (event: Record<string, unknown>) => {
+          events.push({ kind: "failed", ...event });
+        },
+      },
+    };
+  }
+
+  it("records nothing while the result is pending", async () => {
+    const { inserts, db } = createInsertCapturingDb();
+    const { events, hookSink } = sink();
+    const result = await dispatchWithAttempt({
+      database: db as never,
+      logger: makeLogger(),
+      strategy: {
+        qualifiedId: subject.strategyQualifiedId,
+        send: async () => ({ ok: true, pending: true }),
+      },
+      sendContext: emptySendContext as never,
+      notificationId: subject.notificationId,
+      hookSink,
+    });
+    expect(result).toMatchObject({ ok: true });
+    expect(inserts).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it("records what the channel reports, once per report", async () => {
+    const { inserts, db } = createInsertCapturingDb();
+    const { events, hookSink } = sink();
+    const reports = createDeliveryReports({
+      database: db as never,
+      logger: makeLogger(),
+      getHookSink: () => hookSink,
+    });
+    await reports.report({
+      ...subject,
+      result: { ok: false, error: "The line was busy" },
+      willRetry: true,
+      durationMs: 1000,
+    });
+    await reports.report({
+      ...subject,
+      result: { ok: true },
+      willRetry: false,
+      durationMs: 2000,
+    });
+    expect(inserts.map((insert) => insert.values[0])).toEqual([
+      {
+        ...subject,
+        status: "failure",
+        errorMessage: "The line was busy",
+        durationMs: 1000,
+      },
+      { ...subject, status: "success", errorMessage: null, durationMs: 2000 },
+    ]);
+    expect(events).toMatchObject([
+      { kind: "failed", errorMessage: "The line was busy", willRetry: true },
+      { kind: "delivered" },
+    ]);
   });
 });

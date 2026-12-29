@@ -779,6 +779,9 @@ export const notificationContract = {
           .max(100)
           .optional()
           .describe("Opaque call flow id the voice channel plays for this message."),
+        teamId: ResourceIdSchema.optional().describe(
+          "The team responsible for what the message is about. The voice channel uses that team's default call flow when callFlowId names none.",
+        ),
       }),
     )
     .output(

@@ -49,6 +49,7 @@ export * from "./strategy-extension-point";
 export * from "./message-format";
 export * from "./identity";
 export * from "./acknowledge";
+export * from "./delivery-report";
 export * from "./direct-acknowledge";
 export {
   type NotificationReadPrincipal,

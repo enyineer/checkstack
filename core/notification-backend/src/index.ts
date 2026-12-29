@@ -3,6 +3,7 @@ import { DeliveryRetryPayloadSchema, deliveryRetryJobId, deliveryRetryWorker, ty
 import {
   createWebhookFetch,
   defineNotificationStrategy,
+  deliveryReportServiceRef,
   directAcknowledgeServiceRef,
   notificationAcknowledgeActionExtensionPoint,
   notificationAudienceExtensionPoint,
@@ -10,6 +11,7 @@ import {
   notificationHooks,
   notificationResourceAccessExtensionPoint,
   notificationStrategyExtensionPoint,
+  type DeliveryReportService,
   type DirectAcknowledgeService,
 } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
@@ -102,7 +104,10 @@ import {
   routeDigestDelivery,
 } from "./digest-flush";
 import { buildNotificationGuidance } from "./guidance";
-import type { DispatchAttemptHookSink } from "./delivery-attempts";
+import {
+  createDeliveryReports,
+  type DispatchAttemptHookSink,
+} from "./delivery-attempts";
 
 import { createNotificationStrategyRegistry } from "./strategy-registry";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
@@ -159,7 +164,22 @@ export default createBackendPlugin({
         }
         return directAcknowledge.acknowledge(args);
       },
+      isStillNeeded: async (args) =>
+        directAcknowledge ? directAcknowledge.isStillNeeded(args) : true,
     },
+    });
+
+    let deliveryReports: DeliveryReportService | undefined;
+    env.registerService({
+      ref: deliveryReportServiceRef,
+      impl: {
+        report: (args) => {
+          if (!deliveryReports) {
+            throw new Error("notification: delivery reports not initialized yet");
+          }
+          return deliveryReports.report(args);
+        },
+      },
     });
 
     // Register static access rules
@@ -279,6 +299,11 @@ export default createBackendPlugin({
         const digestStore = createDigestStore({ db });
         const threadStore = createThreadStore({ db });
         const interactionStore = createInteractionStore({ db });
+        deliveryReports = createDeliveryReports({
+          database: db,
+          logger,
+          getHookSink: () => dispatchHookSinkRef.current,
+        });
         directAcknowledge = createDirectAcknowledge({
           interactions: interactionStore,
           acknowledgeActions,

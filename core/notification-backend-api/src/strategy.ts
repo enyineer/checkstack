@@ -183,6 +183,11 @@ export interface NotificationPayload {
    * (the voice platform owns the flows). Other channels ignore it.
    */
   callFlowId?: string;
+  /**
+   * The team responsible for what the message is about. A voice channel uses
+   * that team's default call flow; other channels ignore it.
+   */
+  teamId?: string;
 }
 
 /**
@@ -258,6 +263,12 @@ export type NotificationFailureKind =
 export interface NotificationDeliveryResult {
   /** Whether the notification was sent successfully */
   ok: boolean;
+  /**
+   * With `ok: true`: the message was accepted but may still not arrive (a phone
+   * call that is only queued). Nothing is recorded as delivered; the channel
+   * reports the outcome through the delivery report service.
+   */
+  pending?: true;
   /** Strategy-specific external message ID for tracking */
   externalId?: string;
   /**

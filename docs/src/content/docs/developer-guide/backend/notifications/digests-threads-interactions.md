@@ -160,7 +160,7 @@ const outcome = await directAcknowledge.acknowledge({
 });
 ```
 
-It runs the stored action AS the handle's recipient, so the owning plugin enforces the same access rules as the UI. A handle minted for someone else, for another channel, or an expired one is refused. `NotificationSendContext.notificationId` lets a strategy key its delivery on the notification so a retried delivery is idempotent. The voice platform uses this: see [Voice platform](/checkstack/developer-guide/backend/voice/).
+It runs the stored action AS the handle's recipient, so the owning plugin enforces the same access rules as the UI. A handle minted for someone else, for another channel, or an expired one is refused. `NotificationSendContext.notificationId` lets a strategy key its delivery on the notification so a retried delivery is idempotent. A channel that delivers later can first ask `directAcknowledge.isStillNeeded({ actionId, strategyQualifiedId, userId })`: it is false when somebody already took care of the alert, and true whenever that cannot be told. An acknowledge action answers it with its optional `isStillNeeded({ params })`. The voice platform uses this: see [Voice platform](/checkstack/developer-guide/backend/voice/).
 
 ## Test it
 
