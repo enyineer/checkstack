@@ -41,13 +41,13 @@ import {
   dependencyEntityTriggers,
   dependencyTriggers,
 } from "./automations";
-import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
+import { CatalogApi, catalogResourceTypes, catalogSystemResource } from "@checkstack/catalog-common";
 import { HealthCheckApi, healthStatusToKind } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import {
-  CATALOG_SYSTEM_ENTITY_KIND,
+  onCatalogResourceDeleted,
   systemHubExtensionPoint,
 } from "@checkstack/catalog-backend-api";
 import { createDependencyHubContributor } from "./system-hub";
@@ -279,8 +279,8 @@ export default createBackendPlugin({
       afterPluginsReady: async ({ clients: { catalog: catalogClient, healthCheck: healthCheckClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient },
         database,
         logger,
-        emitHook,
         onHook,
+        emitHook,
         auth,
         advisoryLock,
         signalService: rawSignalService,
@@ -323,31 +323,21 @@ export default createBackendPlugin({
           });
         }
 
-        // Cross-plugin consumers now react to the reactive `catalog-system`
-        // / `health` ENTITY changes via `onEntityChanged` instead of the
-        // (being-removed) catalog/healthcheck hooks (§10.5). All keep
-        // `work-queue` delivery: cleanup + downstream-propagation are
-        // side-effecting writes that must run exactly once per cluster, not
-        // per-instance (broadcast would re-run them N times).
-
-        // Subscribe to catalog system deletion (tombstone) to clean up edges
-        onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            if (change.next !== null) return; // tombstone only
-            const systemId = change.id;
+        // A deleted system takes its edges with it.
+        onCatalogResourceDeleted({
+          onHook,
+          resourceType: catalogResourceTypes.system,
+          workerGroup: "dependency-system-cleanup",
+          handler: async ({ id: systemId }) => {
             logger.debug(
               `Cleaning up dependencies for deleted system: ${systemId}`,
             );
             await removeSystemEdges({ service, emitHook, systemId });
           },
-          delivery: {
-            mode: "work-queue",
-            workerGroup: "dependency-system-cleanup",
-            staleAfterSeconds: "never",
-          },
         });
 
+        // Once per cluster (`work-queue`): telling the dependents is a side effect.
+        //
         // Any change of an upstream's status can move the impact on its
         // dependents: worse, better, or measured for the first time. One
         // handler, so the same change is never evaluated twice.

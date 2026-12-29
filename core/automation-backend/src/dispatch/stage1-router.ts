@@ -34,6 +34,7 @@ import {
   DISPATCH_QUEUE_NAME,
   payloadDriftMessage,
 } from "./stage2-dispatch";
+import { cancelEndedDwells } from "./dwell";
 import { isTooLate } from "./staleness";
 import type { DispatchDeps } from "./types";
 
@@ -82,12 +83,14 @@ export async function routeEntityChange(args: {
       changed,
     };
     await queue.enqueue({ data: job, options: {
-      // One in-flight wake per (lock, ref) — a duplicate change for the same
-      // ref collapses onto the same job id.
-      jobId: `wake:${lock.id}:${ref}`,
+      // One wake per (lock, change). Two changes of one ref are two wakes: the
+      // first may have read the state before the second was written.
+      jobId: `wake:${lock.id}:${ref}:${changed.changeId ?? changed.occurredAt}`,
     } });
     enqueued.push(job);
   }
+
+  await cancelEndedDwells({ deps, changed });
 
   const eventIds = changeDerivers.derive(changed);
 

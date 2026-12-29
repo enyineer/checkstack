@@ -17,9 +17,6 @@
       "path": "../auth-common"
     },
     {
-      "path": "../automation-backend-api"
-    },
-    {
       "path": "../backend-api"
     },
     {

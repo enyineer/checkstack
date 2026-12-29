@@ -724,7 +724,7 @@ describe("buildPendingIndexesOnline with a column the batch adds", () => {
     );
     expect(fs.readFileSync(path.join(dir, "0001_b.sql"), "utf8")).toBe(
       [
-        'ALTER TABLE "t" ADD COLUMN IF NOT EXISTS "k" text;',
+        '\n-- Ran ahead of this migration.\nSELECT 1;\n',
         '\nCREATE UNIQUE INDEX IF NOT EXISTS "t_k_uq" ON "t" USING btree ("a","k") WHERE k IS NOT NULL;',
       ].join(BREAK),
     );

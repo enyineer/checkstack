@@ -36,6 +36,7 @@ import {
   automationRuns,
   automationWaitLocks,
   automationWakeIndex,
+  automationDwellTimers,
 } from "../schema";
 import { createRunStore } from "../dispatch/run-state";
 
@@ -70,6 +71,7 @@ describe.skipIf(!isIntegrationEnabled())(
           automationWaitLocks,
           automationRunState,
           automationWakeIndex,
+          automationDwellTimers,
         },
       });
       return createRunStore(db);

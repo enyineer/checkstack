@@ -14,6 +14,7 @@ import {
   resolveText,
   type Logger,
 } from "@checkstack/common";
+import { stringLeaves } from "./string-leaves";
 import { maskSecrets } from "@checkstack/secrets-common";
 import {
   integrationContract,
@@ -58,11 +59,12 @@ async function runProviderConnectionTest({
       try {
         return await testConnection.call(provider, { config });
       } catch (error) {
-        const values: string[] = [];
-        collectStringLeaves(config, values);
         return {
           ok: false,
-          message: maskSecrets({ text: extractErrorMessage(error), values }),
+          message: maskSecrets({
+            text: extractErrorMessage(error),
+            values: stringLeaves(config),
+          }),
         };
       }
     },
@@ -421,21 +423,5 @@ export function createIntegrationRouter(deps: RouterDeps) {
         message: extractErrorMessage(error, "Failed to fetch options"),
       });
     }
-  }
-}
-
-/**
- * Collect every string leaf in a JSON-like value into `out`. Used to build
- * a per-call secret mask set from a resolved/submitted connection config so
- * a provider error echoing a credential can be redacted before it crosses
- * back to the browser. Mirrors the dispatch engine's run-secret capture.
- */
-function collectStringLeaves(value: unknown, out: string[]): void {
-  if (typeof value === "string") {
-    out.push(value);
-  } else if (Array.isArray(value)) {
-    for (const v of value) collectStringLeaves(v, out);
-  } else if (value !== null && typeof value === "object") {
-    for (const v of Object.values(value)) collectStringLeaves(v, out);
   }
 }

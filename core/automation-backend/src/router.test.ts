@@ -924,6 +924,29 @@ describe("Automation Router", () => {
     });
   });
 
+  it("leaves an automation from a Git repository to its repository", async () => {
+    const { id } = await h.automationStore.create({
+      name: "From Git",
+      status: "enabled",
+      definition: sampleDefinition,
+      runAs: "app-test",
+    });
+    const isLocked = mock(async () => true);
+    const context = { ...h.context, gitopsLock: { isLocked } };
+    for (const write of [
+      call(h.router.toggleAutomation, { id, enabled: false }, { context }),
+      call(h.router.updateAutomation, { id, name: "Renamed" }, { context }),
+      call(h.router.deleteAutomation, { id }, { context }),
+    ]) {
+      await expect(write).rejects.toThrow("Automation is managed in Git");
+    }
+    expect(isLocked).toHaveBeenCalledWith({ kind: "Automation", entityId: id });
+    expect(await h.automationStore.getById(id)).toMatchObject({
+      name: "From Git",
+      status: "enabled",
+    });
+  });
+
   describe("toggleAutomation", () => {
     it("disables an enabled row", async () => {
       const created = await h.automationStore.create({
@@ -1178,6 +1201,11 @@ describe("Automation Router", () => {
           },
         ]) as never,
       );
+      h.db.update.mockReturnValueOnce({
+        set: () => ({
+          where: () => ({ returning: async () => [{ id: "r1" }] }),
+        }),
+      } as never);
       const res = await call(
         h.router.cancelRun,
         { id: "r1", automationId: "a1" },
@@ -1191,6 +1219,24 @@ describe("Automation Router", () => {
           .getRecordedSignalsById(AUTOMATION_RUN_COMPLETED.id)[0]
           ?.payload,
       ).toMatchObject({ runId: "r1", status: "cancelled" });
+    });
+
+    it("leaves a run that ended by itself meanwhile as it ended", async () => {
+      h.db.select.mockReturnValueOnce(
+        fluentSelect([{ id: "r1", automationId: "a1", status: "running" }]) as never,
+      );
+      h.db.update.mockReturnValueOnce({
+        set: () => ({ where: () => ({ returning: async () => [] }) }),
+      } as never);
+      const res = await call(
+        h.router.cancelRun,
+        { id: "r1", automationId: "a1" },
+        { context: h.context },
+      );
+      expect(res.success).toBe(true);
+      expect(
+        h.signalService.getRecordedSignalsById(AUTOMATION_RUN_COMPLETED.id),
+      ).toEqual([]);
     });
   });
 
@@ -1327,6 +1373,8 @@ describe("Automation Router", () => {
         .mockImplementationOnce(() => fluentSelect(artifactRows));
       h.dispatchDeps.runStateStore.load = mock(async () => ({
         scopeSnapshot: { vars: { count: 2 } },
+        iterationScopes: {},
+        owner: null,
         lastActionPath: null,
         lastHeartbeatAt: new Date(),
       }));
@@ -1398,6 +1446,8 @@ describe("Automation Router", () => {
           .mockImplementationOnce(() => fluentSelect(artifactRows));
       h.dispatchDeps.runStateStore.load = mock(async () => ({
         scopeSnapshot: { vars: { secretToken: "v-1", count: 1 } },
+        iterationScopes: {},
+        owner: null,
         lastActionPath: null,
         lastHeartbeatAt: new Date(),
       }));

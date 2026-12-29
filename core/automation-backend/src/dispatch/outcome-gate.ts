@@ -318,12 +318,19 @@ export interface EvaluateOutcomeGateArgs {
    * re-arms the trigger.
    */
   readable: boolean;
+  /** The delivery the gate decides for, see `settleLatch`. */
+  dispatchKey?: string;
 }
 
+/**
+ * Whether an outcome trigger fires. Skips only what is decided; an error of the
+ * reads behind the decision (membership, states, latch) is thrown, so the event
+ * is delivered again instead of being lost.
+ */
 export async function evaluateOutcomeGate(
   args: EvaluateOutcomeGateArgs,
 ): Promise<OutcomeGateResult> {
-  const { deps, automation, trigger, triggerId, source, basePayload, readable } =
+  const { deps, automation, trigger, triggerId, source, basePayload, readable, dispatchKey } =
     args;
   const outcomeDeps = deps.outcomes;
   if (!outcomeDeps) return skip("Outcome triggers are not available.");
@@ -349,92 +356,14 @@ export async function evaluateOutcomeGate(
     return skip(`The outcome parameters are invalid: ${extractErrorMessage(error)}`);
   }
 
-  try {
-    const reader = await outcomeDeps.readerForApplication(automation.runAs);
-    const outcomeInfo = { id: outcome.qualifiedId, params };
+  const reader = await outcomeDeps.readerForApplication(automation.runAs);
+  const outcomeInfo = { id: outcome.qualifiedId, params };
 
-    if (source.kind === "membership") {
-      // Only aggregates depend on who is in the target.
-      if (behavior === "each") {
-        return skip("Membership changes only re-evaluate behavior first / all.");
-      }
-      return await settleAggregate({
-        deps,
-        outcomeDeps,
-        outcome,
-        automation,
-        trigger,
-        triggerId,
-        behavior,
-        params,
-        reader,
-        payload: {
-          ...basePayload,
-          outcome: outcomeInfo,
-          target: { matchedBy: [source.change.dimension] },
-        },
-        readable,
-      });
-    }
-
-    const { changed } = source;
-    const prev = changed.prev;
-    const next = changed.next;
-    const anchor = outcome.anchor({
-      entityId: changed.id,
-      state: next ?? prev ?? {},
-    });
-    const membership = await evaluateMembership({
-      outcome,
-      target,
-      anchor,
-      outcomeDeps,
-      reader,
-    });
-    if (!membership.matched) return skip(membership.reason);
-
-    const payload = {
-      ...basePayload,
-      entity: { kind: changed.kind, id: changed.id },
-      outcome: outcomeInfo,
-      target: { matchedBy: membership.matchedBy },
-      // Where the instance sits in the target: becomes the run's subject
-      // ("This run's system"). Only the anchor systems the run-as can read
-      // and the target matched.
-      anchor: {
-        systemIds: membership.systemIds,
-        ...(anchor.environmentId === undefined
-          ? {}
-          : { environmentId: anchor.environmentId }),
-      },
-    };
-
-    if (outcome.shape === "event") {
-      if (!readable) return skip(UNREADABLE_CHANGE_SKIP);
-      return outcome.matches({ changed, params })
-        ? { fire: true, payload, contextKey: changed.id, reason: "The event matched." }
-        : skip("The change does not match the outcome.");
-    }
-
-    const before = holdsSafely(outcome, prev, params);
-    const after = holdsSafely(outcome, next, params);
-    if (before === after) {
-      return skip(
-        after ? "The outcome already held." : "The outcome does not hold.",
-      );
-    }
-
+  if (source.kind === "membership") {
+    // Only aggregates depend on who is in the target.
     if (behavior === "each") {
-      if (after && !readable) return skip(UNREADABLE_CHANGE_SKIP);
-      return after
-        ? { fire: true, payload, contextKey: changed.id, reason: "The outcome started to hold." }
-        : {
-            fire: false,
-            reason: "The outcome stopped holding.",
-            cancelDwellContextKey: changed.id,
-          };
+      return skip("Membership changes only re-evaluate behavior first / all.");
     }
-
     return await settleAggregate({
       deps,
       outcomeDeps,
@@ -445,12 +374,88 @@ export async function evaluateOutcomeGate(
       behavior,
       params,
       reader,
-      payload,
+      payload: {
+        ...basePayload,
+        outcome: outcomeInfo,
+        target: { matchedBy: [source.change.dimension] },
+      },
       readable,
+      dispatchKey,
     });
-  } catch (error) {
-    return skip(`The outcome gate failed: ${extractErrorMessage(error)}`);
   }
+
+  const { changed } = source;
+  const prev = changed.prev;
+  const next = changed.next;
+  const anchor = outcome.anchor({
+    entityId: changed.id,
+    state: next ?? prev ?? {},
+  });
+  const membership = await evaluateMembership({
+    outcome,
+    target,
+    anchor,
+    outcomeDeps,
+    reader,
+  });
+  if (!membership.matched) return skip(membership.reason);
+
+  const payload = {
+    ...basePayload,
+    entity: { kind: changed.kind, id: changed.id },
+    outcome: outcomeInfo,
+    target: { matchedBy: membership.matchedBy },
+    // Where the instance sits in the target: becomes the run's subject
+    // ("This run's system"). Only the anchor systems the run-as can read
+    // and the target matched.
+    anchor: {
+      systemIds: membership.systemIds,
+      ...(anchor.environmentId === undefined
+        ? {}
+        : { environmentId: anchor.environmentId }),
+    },
+  };
+
+  if (outcome.shape === "event") {
+    if (!readable) return skip(UNREADABLE_CHANGE_SKIP);
+    return outcome.matches({ changed, params })
+      ? { fire: true, payload, contextKey: changed.id, reason: "The event matched." }
+      : skip("The change does not match the outcome.");
+  }
+
+  const before = holdsSafely(outcome, prev, params);
+  const after = holdsSafely(outcome, next, params);
+  if (before === after) {
+    return skip(
+      after ? "The outcome already held." : "The outcome does not hold.",
+    );
+  }
+
+  if (behavior === "each") {
+    if (after && !readable) return skip(UNREADABLE_CHANGE_SKIP);
+    return after
+      ? { fire: true, payload, contextKey: changed.id, reason: "The outcome started to hold." }
+      : {
+          fire: false,
+          reason: "The outcome stopped holding.",
+          cancelDwellContextKey: changed.id,
+        };
+  }
+
+  return await settleAggregate({
+    deps,
+    outcomeDeps,
+    outcome,
+    automation,
+    trigger,
+    triggerId,
+    behavior,
+    params,
+    reader,
+    payload,
+    readable,
+    dispatchKey,
+  });
 }
 
 async function settleAggregate({
@@ -465,6 +470,7 @@ async function settleAggregate({
   reader,
   payload,
   readable,
+  dispatchKey,
 }: {
   deps: DispatchDeps;
   outcomeDeps: OutcomeDispatchDeps;
@@ -477,6 +483,7 @@ async function settleAggregate({
   reader: TargetReader;
   payload: Record<string, unknown>;
   readable: boolean;
+  dispatchKey: string | undefined;
 }): Promise<OutcomeGateResult> {
   const target = trigger.target;
   if (!target) return skip("The trigger does not say which systems it is about.");
@@ -510,6 +517,7 @@ async function settleAggregate({
       triggerId,
       fingerprint,
       met: verdict.met,
+      dispatchKey,
     });
     const members = `${verdict.holding} of ${verdict.total} targeted instances hold`;
     if (fired) {

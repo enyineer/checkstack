@@ -25,6 +25,7 @@ import {
   TeamOwnershipPicker,
   teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
+import { GitOpsLockBanner, useProvenanceLock } from "@checkstack/gitops-frontend";
 import {
   NotFound,
   EditorBody,
@@ -88,6 +89,8 @@ const SloEditorPageContent: React.FC = () => {
     gateInput: { id: sloId ?? "" },
   });
   const gate = mode === "create" ? createMutation : updateMutation;
+  // An SLO from a Git repository is changed there; the backend refuses a save.
+  const lock = useProvenanceLock({ kind: "SLO", entityId: sloId });
 
   // Seeded once: a later `?system=` change does not reset the draft.
   const [initial] = useState(() => sloEditorInitialValue({ initialSystemId }));
@@ -194,7 +197,7 @@ const SloEditorPageContent: React.FC = () => {
       setSaving(false);
     }
   };
-  useSaveShortcut({ onSave: () => void save(), enabled: gate.allowed });
+  useSaveShortcut({ onSave: () => void save(), enabled: gate.allowed && !lock.isLocked });
 
   const title = editorTitle({ kind: "SLO", mode, name: identity });
   const subtitle =
@@ -210,7 +213,7 @@ const SloEditorPageContent: React.FC = () => {
       backTo={{ label: "SLOs", to: resolveRoute(sloRoutes.routes.overview) }}
     />
   );
-  if (mode === "edit" && (editor.isLoading || gate.accessLoading)) {
+  if (mode === "edit" && (editor.isLoading || gate.accessLoading || lock.isLoading)) {
     return (
       <PageLayout title={title} loading>
         <div />
@@ -250,89 +253,96 @@ const SloEditorPageContent: React.FC = () => {
       allowed={gate.allowed}
     >
       <EditorBody index={editorSections.indexProps}>
-        <FormError>{submitError}</FormError>
-        <EditorSection
-          {...editorSections.sectionProps("scope")}
-          summary={scopeSummary}
-          description={
-            mode === "create"
-              ? "The whole system, or one of its health checks. You cannot change this later."
-              : "Fixed when the SLO was created."
-          }
-        >
-          {mode === "create" ? (
-            <SchemaForm form={sloScopeForm} {...formProps} />
-          ) : (
-            <FactList
-              layout="stacked"
-              columns={2}
-              facts={[
-                { label: "System", value: systemName ?? HIDDEN_SYSTEM_LABEL },
-                {
-                  label: "Measures",
-                  value: describeMeasures({
-                    healthCheckConfigurationId:
-                      editor.data?.objective.healthCheckConfigurationId ??
-                      null,
-                    checkName:
-                      editor.data?.status.healthCheckConfigurationName ??
-                      checkNames.get(
-                        editor.data?.objective.healthCheckConfigurationId ??
-                          "",
-                      ),
-                  }),
-                },
-              ]}
-            />
-
-          )}
-        </EditorSection>
-        <EditorSection
-          {...editorSections.sectionProps("objective")}
-          summary={targetSummary}
-          description="How often it must be up, and over which period."
-        >
-          <SchemaForm form={sloTargetForm} {...formProps} />
-          <Panel surface="inset" className="text-sm text-muted-foreground" aria-live="polite">
-            {targetSummary}.
-          </Panel>
-        </EditorSection>
-        <EditorSection
-          {...editorSections.sectionProps("budget")}
-          summary={sloBudgetSummary({ value })}
-          description="Which downtime counts, and when the page of the SLO shows a warning."
-        >
-          <SchemaForm form={sloBudgetForm} {...formProps} />
-        </EditorSection>
-        {mode === "create" && (
-          <EditorSection
-            {...editorSections.sectionProps("ownership")}
-            summary={ownerTeamId ? owningTeamSummary({ teamId: ownerTeamId }) : "Follows its system"}
-            description="An SLO follows its system: the teams that manage the system manage the SLO. Pick a team only to give it an owner of its own."
-          >
-            <TeamOwnershipPicker
-              value={ownerTeamId}
-              onChange={(id) => {
-                setOwnerTeamId(id);
-                setOwnerTeamError(null);
-              }}
-              allowGlobal
-              error={ownerTeamError}
-            />
-          </EditorSection>
+        {lock.isLocked && lock.provenance && (
+          <GitOpsLockBanner provenance={lock.provenance} />
         )}
-        <EditorSaveBar
-          mode={mode}
-          createLabel="Create SLO"
-          summary={[`${targetSummary}.`, `Measures ${scopeSummary}.`]}
-          issues={problems}
-          dirty={editor.dirty}
-          pending={saving}
-          onSave={() => void save()}
-          onDiscard={mode === "edit" ? editor.reset : undefined}
-          onCancel={() => void navigate(backHref)}
-          onJump={editorSections.jumpTo}
-        />
+        <FormError>{submitError}</FormError>
+        <fieldset disabled={lock.isLocked} className="contents">
+          <EditorSection
+            {...editorSections.sectionProps("scope")}
+            summary={scopeSummary}
+            description={
+              mode === "create"
+                ? "The whole system, or one of its health checks. You cannot change this later."
+                : "Fixed when the SLO was created."
+            }
+          >
+            {mode === "create" ? (
+              <SchemaForm form={sloScopeForm} {...formProps} />
+            ) : (
+              <FactList
+                layout="stacked"
+                columns={2}
+                facts={[
+                  { label: "System", value: systemName ?? HIDDEN_SYSTEM_LABEL },
+                  {
+                    label: "Measures",
+                    value: describeMeasures({
+                      healthCheckConfigurationId:
+                        editor.data?.objective.healthCheckConfigurationId ??
+                        null,
+                      checkName:
+                        editor.data?.status.healthCheckConfigurationName ??
+                        checkNames.get(
+                          editor.data?.objective.healthCheckConfigurationId ??
+                            "",
+                        ),
+                    }),
+                  },
+                ]}
+              />
+
+            )}
+          </EditorSection>
+          <EditorSection
+            {...editorSections.sectionProps("objective")}
+            summary={targetSummary}
+            description="How often it must be up, and over which period."
+          >
+            <SchemaForm form={sloTargetForm} {...formProps} />
+            <Panel surface="inset" className="text-sm text-muted-foreground" aria-live="polite">
+              {targetSummary}.
+            </Panel>
+          </EditorSection>
+          <EditorSection
+            {...editorSections.sectionProps("budget")}
+            summary={sloBudgetSummary({ value })}
+            description="Which downtime counts, and when the page of the SLO shows a warning."
+          >
+            <SchemaForm form={sloBudgetForm} {...formProps} />
+          </EditorSection>
+          {mode === "create" && (
+            <EditorSection
+              {...editorSections.sectionProps("ownership")}
+              summary={ownerTeamId ? owningTeamSummary({ teamId: ownerTeamId }) : "Follows its system"}
+              description="An SLO follows its system: the teams that manage the system manage the SLO. Pick a team only to give it an owner of its own."
+            >
+              <TeamOwnershipPicker
+                value={ownerTeamId}
+                onChange={(id) => {
+                  setOwnerTeamId(id);
+                  setOwnerTeamError(null);
+                }}
+                allowGlobal
+                error={ownerTeamError}
+              />
+            </EditorSection>
+          )}
+        </fieldset>
+        {!lock.isLocked && (
+          <EditorSaveBar
+            mode={mode}
+            createLabel="Create SLO"
+            summary={[`${targetSummary}.`, `Measures ${scopeSummary}.`]}
+            issues={problems}
+            dirty={editor.dirty}
+            pending={saving}
+            onSave={() => void save()}
+            onDiscard={mode === "edit" ? editor.reset : undefined}
+            onCancel={() => void navigate(backHref)}
+            onJump={editorSections.jumpTo}
+          />
+        )}
       </EditorBody>
     </PageLayout>
   );

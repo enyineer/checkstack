@@ -315,6 +315,12 @@ describe("ConnectionStore", () => {
       expect(found).toBeDefined();
       expect(found?.name).toBe("Full Credentials Connection");
       expect(found?.config.apiKey).toBe("secret-api-key"); // Not redacted
+
+      // Only the credential is one; without its provider everything may be.
+      expect(connectionStore.getSecretValues(found!)).toEqual(["secret-api-key"]);
+      expect(
+        connectionStore.getSecretValues({ ...found!, providerId: "gone.provider" }),
+      ).toEqual(["https://creds.atlassian.net", "secret-api-key"]);
     });
   });
 

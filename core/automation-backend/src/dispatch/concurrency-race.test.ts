@@ -5,7 +5,7 @@ import type { AutomationStore } from "../automation-store";
 import { createActionRegistry } from "../action-registry";
 import { recoverStalledRun, resumeRun } from "./engine";
 import { handleTriggerFiring } from "./trigger-subscriber";
-import { makeDispatchDeps, makeRecordingAction, testPlugin } from "./test-fixtures";
+import { makeDispatchDeps, runStateSnapshot, makeRecordingAction, testPlugin } from "./test-fixtures";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 
 const EVENT = "test.event";
@@ -91,27 +91,6 @@ describe("M1 — concurrency check-then-create race (single mode)", () => {
 
 // ─── Resume-vs-recover same-run race ─────────────────────────────────────
 
-/**
- * Wrap a recover the way `stalled-sweeper.ts` does: acquire the per-run
- * advisory lock FIRST, then recover, releasing in a finally. The lock is the
- * cross-path arbiter — the SAME `Set`-backed advisory-lock fake (one Set
- * across both paths) is what makes "exactly one executes" hold across a
- * sweeper-recover racing a wake-driven resume / a second sweeper.
- */
-async function sweeperRecover(
-  deps: DispatchDeps,
-  args: { runId: string; automation: LoadedAutomation },
-): Promise<{ acted: boolean }> {
-  const lock = await deps.runStateStore.tryAdvisoryLock(args.runId);
-  if (!lock) return { acted: false }; // another instance already on it
-  try {
-    await recoverStalledRun(deps, args);
-    return { acted: true };
-  } finally {
-    await lock.release();
-  }
-}
-
 /** An automation: one recording action, gated behind a wait, then another. */
 function recoverableAutomation(actionsReg: ReturnType<typeof createActionRegistry>): {
   auto: LoadedAutomation;
@@ -135,7 +114,7 @@ function recoverableAutomation(actionsReg: ReturnType<typeof createActionRegistr
   };
 }
 
-describe("M2 — resume-vs-recover same-run race (shared advisory lock)", () => {
+describe("M2 — resume-vs-recover same-run race (run ownership)", () => {
   it("two sweeper recoveries of one stalled run: exactly one executes", async () => {
     const actionsReg = createActionRegistry();
     const { auto, recorded } = recoverableAutomation(actionsReg);
@@ -156,23 +135,23 @@ describe("M2 — resume-vs-recover same-run race (shared advisory lock)", () => 
       startedAt: new Date(),
       finishedAt: null,
     });
-    state.states.set(runId, {
-      scopeSnapshot: { trigger: { id: "t", event: EVENT, payload: {} } },
-      lastActionPath: null, // crashed before the first step → from the top
-      lastHeartbeatAt: new Date(Date.now() - 10 * 60_000),
-    });
+    state.states.set(
+      runId,
+      runStateSnapshot({
+        scopeSnapshot: { trigger: { id: "t", event: EVENT, payload: {} } },
+        // crashed before the first step → from the top
+        lastHeartbeatAt: new Date(Date.now() - 10 * 60_000),
+      }),
+    );
 
-    // Two pods sweep the same stalled run at once; the shared `locks` Set
-    // (state.locks) arbitrates.
-    const [a, b] = await Promise.all([
-      sweeperRecover(deps, { runId, automation: auto }),
-      sweeperRecover(deps, { runId, automation: auto }),
+    // Two pods sweep the same stalled run at once; its owner arbitrates.
+    await Promise.all([
+      recoverStalledRun(deps, { runId, automation: auto }),
+      recoverStalledRun(deps, { runId, automation: auto }),
     ]);
 
-    expect([a.acted, b.acted].filter(Boolean)).toHaveLength(1);
     expect(recorded()).toBe(1); // the action ran exactly once
     expect(runs.runs.get(runId)!.status).toBe("success");
-    expect(state.locks.size).toBe(0); // lock released by the winner
   });
 
   it("a resume racing a recover for the same waiting run: the wake wins, recover no-ops", async () => {
@@ -215,11 +194,13 @@ describe("M2 — resume-vs-recover same-run race (shared advisory lock)", () => 
       startedAt: new Date(),
       finishedAt: null,
     });
-    state.states.set(runId, {
-      scopeSnapshot: { trigger: { id: "t", event: EVENT, payload: {} } },
-      lastActionPath: "actions[0]",
-      lastHeartbeatAt: new Date(),
-    });
+    state.states.set(
+      runId,
+      runStateSnapshot({
+        scopeSnapshot: { trigger: { id: "t", event: EVENT, payload: {} } },
+        lastActionPath: "actions[0]",
+      }),
+    );
     await deps.runStore.createWaitLock({
       runId,
       actionPath: "actions[0]",
@@ -230,11 +211,7 @@ describe("M2 — resume-vs-recover same-run race (shared advisory lock)", () => 
       timeoutAt: null,
     });
 
-    // `recoverStalledRun` is invoked DIRECTLY (not under the sweeper lock
-    // wrapper) — faithful to production, where the sweeper only ever
-    // *recovers* `running` runs and never competes for a `waiting` run's
-    // lock (it filters on status and runs the wait paths first). So recover
-    // here must refuse on its own status / wait-lock guard, leaving the
+    // Recover must refuse on its own status / wait-lock guard, leaving the
     // wake-driven `resumeRun` to own + complete the run.
     const [resumeOut, recoverOut] = await Promise.all([
       resumeRun(deps, {
@@ -251,6 +228,5 @@ describe("M2 — resume-vs-recover same-run race (shared advisory lock)", () => 
     expect(recording.calls).toHaveLength(1);
     expect(resumeOut.status).toBe("success");
     expect(runs.runs.get(runId)!.status).toBe("success");
-    expect(state.locks.size).toBe(0);
   });
 });

@@ -21,6 +21,12 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../gitops-common"
+    },
+    {
+      "path": "../gitops-frontend"
+    },
+    {
       "path": "../healthcheck-common"
     },
     {

@@ -434,7 +434,7 @@ The `contains` filter returns `true` when a string contains the substring, or an
 
 ### for: dwell
 
-Fire only if the matched state still holds after a duration. Accepts a single-unit duration (`{ seconds }`, `{ minutes }`, `{ hours }`) or `{ template }` rendering to seconds. Restart-safe and idempotent - a re-fire while armed preserves the original deadline.
+Fire only if the matched state still holds after a duration. Accepts a single-unit duration (`{ seconds }`, `{ minutes }`, `{ hours }`) or `{ template }` rendering to seconds. Restart-safe and idempotent - a re-fire while armed preserves the original deadline. For `healthcheck.system_degraded` the state holds until the system is healthy again, also when it gets worse in between.
 
 ```yaml
 triggers:

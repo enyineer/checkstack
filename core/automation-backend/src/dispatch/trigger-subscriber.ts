@@ -11,7 +11,6 @@ import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
  * are woken up.
  */
 import type {
-  AutomationMode,
   EntityChanged,
   Trigger,
 } from "@checkstack/automation-common";
@@ -32,7 +31,9 @@ import type {
 } from "@checkstack/automation-backend-api";
 import { evaluate, parseCondition } from "@checkstack/template-engine";
 
-import { dispatchTrigger, resumeRun } from "./engine";
+import { prepareRun, resumeRun } from "./engine";
+import { forEachSettled } from "./for-each-settled";
+import { loadAutomation } from "./load-automation";
 import { resolveRunSubject } from "./run-subject";
 import {
   entityOfChange,
@@ -49,17 +50,18 @@ import { buildInitialScope, seedContextArtifacts } from "./scope";
 import { enrichRunScopeWithOutcomes, enrichScopeWithState } from "./state-scope";
 import { outcomeConditionsIn } from "../outcomes/outcome-conditions";
 import { isTooLate } from "./staleness";
-import { armDwell, type StartRunFromDwell } from "./dwell";
+import { armDwell, stateHolds, type StartRunFromDwell } from "./dwell";
 import {
   evaluateOutcomeGate,
   OUTCOME_ARMED_STATUS,
   type OutcomeSource,
 } from "./outcome-gate";
 import type { EntityReadArgs } from "../entity/registry";
-import type {
-  DispatchDeps,
-  LoadedAutomation,
-  LoadedWaitLock,
+import {
+  DwellGoneError,
+  type DispatchDeps,
+  type LoadedAutomation,
+  type LoadedWaitLock,
 } from "./types";
 
 /**
@@ -359,7 +361,10 @@ export async function fireForAutomation({
   automationId: string;
   triggerId: string;
 }): Promise<boolean> {
-  const automation = await args.automationStore.getById(automationId);
+  const automation = await loadAutomation({
+    automationStore: args.automationStore,
+    automationId,
+  });
   const trigger = automation?.definition.triggers.find(
     (declared) =>
       declared.event === args.qualifiedEventId &&
@@ -372,23 +377,21 @@ export async function fireForAutomation({
   const contextKey =
     (await registered?.contextKey?.({ payload: args.triggerPayload })) ?? null;
   // Fires on a schedule with no acting caller: the system is the actor.
-  await wakeWaitingRuns({ ...args, actor: SYSTEM_ACTOR, contextKey });
-  await maybeStartRun({
-    deps: args.deps,
-    automation: {
-      id: automation.id,
-      name: automation.name,
-      status: automation.status,
-      definition: automation.definition,
-      runAs: automation.runAs ?? null,
-    },
-    trigger,
-    triggerPayload: args.triggerPayload,
-    actor: SYSTEM_ACTOR,
-    contextKey,
-    eventId: args.qualifiedEventId,
-    deliveryId: args.deliveryId,
-  });
+  const steps = [
+    () => wakeWaitingRuns({ ...args, actor: SYSTEM_ACTOR, contextKey }),
+    () =>
+      maybeStartRun({
+        deps: args.deps,
+        automation,
+        trigger,
+        triggerPayload: args.triggerPayload,
+        actor: SYSTEM_ACTOR,
+        contextKey,
+        eventId: args.qualifiedEventId,
+        deliveryId: args.deliveryId,
+      }),
+  ];
+  await forEachSettled({ items: steps, run: (step) => step() });
   return true;
 }
 
@@ -440,8 +443,11 @@ export async function handleTriggerFiring(
   args: HandleTriggerFiringArgs,
 ): Promise<WorkOutcome> {
   // ── Step 1: resume any waiting runs ──
-  await wakeWaitingRuns(args);
-  if (args.occurredAt && isTooLate({ since: args.occurredAt })) return "stale";
+  const steps: Array<() => Promise<void>> = [() => wakeWaitingRuns(args)];
+  if (args.occurredAt && isTooLate({ since: args.occurredAt })) {
+    await forEachSettled({ items: steps, run: (step) => step() });
+    return "stale";
+  }
 
   // ── Step 2: route to fresh runs for automations referencing this event ──
   // Resolve the enabled automations referencing this event ONCE and reuse the
@@ -458,43 +464,43 @@ export async function handleTriggerFiring(
     for (const trigger of automation.definition.triggers.filter(
       (t) => t.event === args.qualifiedEventId,
     )) {
-      await maybeStartRun({
-        deps: args.deps,
-        automation,
-        trigger,
-        triggerPayload: args.triggerPayload,
-        actor: args.actor,
-        contextKey: args.contextKey,
-        eventId: args.qualifiedEventId,
-        deliveryId: args.deliveryId,
-      });
+      steps.push(() =>
+        maybeStartRun({
+          deps: args.deps,
+          automation,
+          trigger,
+          triggerPayload: args.triggerPayload,
+          actor: args.actor,
+          contextKey: args.contextKey,
+          eventId: args.qualifiedEventId,
+          deliveryId: args.deliveryId,
+        }),
+      );
     }
   }
 
   // ── Step 3: eager inverse-cancel ──
-  // A state-change event may be the natural inverse of an armed dwell
-  // (e.g. `system.healthy` cancels a `system.degraded` + for: dwell on
-  // the same automation + system). The expiry re-confirm would catch
+  // A state-change event may be the natural inverse of an armed dwell on the
+  // same automation + system. The expiry re-confirm would catch
   // this anyway, but cancelling now deletes the dwell row so its queue
   // job no-ops promptly instead of waking and re-checking later.
-  await cancelStaleDwells(args, matches);
+  steps.push(() => cancelStaleDwells(args, matches));
+  await forEachSettled({ items: steps, run: (step) => step() });
 }
 
 /**
  * For every automation referencing the firing event with a `for:` dwell
- * armed on the same context key, re-confirm the system's current status;
- * if it no longer matches the dwell's `armedStatus`, cancel the dwell.
+ * armed on the same context key, cancel the dwell when its state ended.
  * Bounded to the matching automations and skipped entirely when no
- * health client is wired (nothing to re-confirm against).
+ * health client is wired (nothing to re-confirm against). The dwells of
+ * entity-driven triggers end in Stage 1 (`cancelEndedDwells`).
  */
 async function cancelStaleDwells(
   args: HandleTriggerFiringArgs,
   matches: LoadedAutomation[],
 ): Promise<void> {
-  const client = args.deps.healthStateProvider;
-  if (!client || args.contextKey === null) return;
+  if (!args.deps.healthStateProvider || args.contextKey === null) return;
 
-  let currentStatus: string | undefined;
   for (const automation of matches) {
     for (const trigger of automation.definition.triggers) {
       if (!trigger.for) continue;
@@ -505,30 +511,12 @@ async function cancelStaleDwells(
         args.contextKey,
       );
       // Outcome dwells re-confirm through the outcome, not the health status.
-      if (
-        !dwell ||
-        dwell.armedStatus === null ||
-        dwell.armedStatus === OUTCOME_ARMED_STATUS
-      ) {
-        continue;
-      }
+      if (!dwell || dwell.armedStatus === OUTCOME_ARMED_STATUS) continue;
 
-      // Resolve current status once per firing (cheap memoized lookup).
-      if (currentStatus === undefined) {
-        try {
-          const state = await client.getHealthState({
-            systemId: args.contextKey,
-          });
-          currentStatus = state.status;
-        } catch {
-          return; // can't re-confirm — leave the dwell for expiry.
-        }
-      }
-
-      if (currentStatus !== dwell.armedStatus) {
+      if ((await stateHolds({ deps: args.deps, dwell })) === false) {
         await args.deps.dwellStore.delete(dwell.id);
         args.deps.logger.debug(
-          `Canceled dwell ${dwell.id} (${automation.id}/${triggerId}): system ${args.contextKey} left status "${dwell.armedStatus}" (now "${currentStatus}")`,
+          `Canceled dwell ${dwell.id} (${automation.id}/${triggerId}): system ${args.contextKey} left status "${dwell.armedStatus}"`,
         );
       }
     }
@@ -540,15 +528,16 @@ async function wakeWaitingRuns(args: HandleTriggerFiringArgs): Promise<void> {
     args.qualifiedEventId,
     args.contextKey,
   );
-  for (const lock of matches) {
-    await resumeTriggerWait({ ...args, lock });
-  }
+  await forEachSettled({
+    items: matches,
+    run: (lock) => resumeTriggerWait({ ...args, lock }),
+  });
 }
 
 /**
  * Resume ONE run suspended on `wait_for_trigger` with the event that
- * satisfied it: evaluate the lock's filter against the event, then delete the
- * lock and resume the run with the event as `trigger.payload`. Shared by the
+ * satisfied it: evaluate the lock's filter against the event, then
+ * resume the run with the event as `trigger.payload`. Shared by the
  * hook / setup path (`handleTriggerFiring`) and the entity path (Stage 2's
  * wake job, routed by Stage 1 for entity-driven trigger events), so a wait on
  * either kind of trigger behaves the same.
@@ -569,12 +558,15 @@ export async function resumeTriggerWait(args: {
   // Load the automation so we have the definition to resume against.
   const run = await args.deps.runStore.loadRun(lock.runId);
   if (!run) return;
-  const automation = await args.automationStore.getById(run.automationId);
+  const automation = await loadAutomation({
+    automationStore: args.automationStore,
+    automationId: run.automationId,
+  });
   if (!automation) return;
 
   const runAs = await resolveRunAsAccount({
     deps: args.deps,
-    runAs: automation.runAs ?? null,
+    runAs: automation.runAs,
   });
   // An event the service account may not read is not the one waited for.
   // Without an account, `resumeRun` ends the run and says why.
@@ -625,13 +617,7 @@ export async function resumeTriggerWait(args: {
   await resumeRun(args.deps, {
     runId: lock.runId,
     waitLockId: lock.id,
-    automation: {
-      id: automation.id,
-      name: automation.name,
-      status: automation.status,
-      definition: automation.definition,
-      runAs: automation.runAs ?? null,
-    },
+    automation,
     waitedAtPath: lock.actionPath,
     dueAt: args.occurredAt,
     payload,
@@ -664,21 +650,23 @@ export async function startRunsForAutomationEvent(args: {
   /** See {@link HandleTriggerFiringArgs.deliveryId}. */
   deliveryId?: string;
 }): Promise<void> {
-  for (const trigger of args.automation.definition.triggers.filter(
-    (t) => t.event === args.eventId,
-  )) {
-    await maybeStartRun({
-      deps: args.deps,
-      automation: args.automation,
-      trigger,
-      triggerPayload: args.triggerPayload,
-      actor: args.actor,
-      contextKey: args.contextKey,
-      eventId: args.eventId,
-      outcomeSource: args.outcomeSource,
-      deliveryId: args.deliveryId,
-    });
-  }
+  await forEachSettled({
+    items: args.automation.definition.triggers.filter(
+      (t) => t.event === args.eventId,
+    ),
+    run: (trigger) =>
+      maybeStartRun({
+        deps: args.deps,
+        automation: args.automation,
+        trigger,
+        triggerPayload: args.triggerPayload,
+        actor: args.actor,
+        contextKey: args.contextKey,
+        eventId: args.eventId,
+        outcomeSource: args.outcomeSource,
+        deliveryId: args.deliveryId,
+      }),
+  });
 }
 
 interface MaybeStartRunArgs {
@@ -765,6 +753,7 @@ async function applyOutcomeGate({
     source: input.outcomeSource,
     basePayload: input.triggerPayload,
     readable,
+    dispatchKey: dispatchKeyOf({ deliveryId: input.deliveryId, triggerId }),
   });
   if (!verdict.fire) {
     if (verdict.cancelDwellContextKey !== undefined && input.trigger.for) {
@@ -884,6 +873,21 @@ async function startAdmittedRun({
     triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
   });
 
+  // The event is not dropped without a trace: a failed run says why.
+  const recordProblem = (problem: string) =>
+    respectConcurrencyMode({
+      deps: args.deps,
+      automation: args.automation,
+      triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
+      eventId: args.eventId,
+      triggerPayload: args.triggerPayload,
+      actor: args.actor,
+      contextKey: args.contextKey,
+      dispatchKey,
+      runAs,
+      problem,
+    });
+
   // Trigger-level filter gates BOTH the immediate run and arming a dwell.
   // (Conditions, by contrast, gate the run itself and are evaluated at
   // fire time so a dwell re-checks them after the duration.)
@@ -913,8 +917,8 @@ async function startAdmittedRun({
         args.deps.filters,
       );
     } catch (error) {
-      args.deps.logger.warn(
-        `Trigger filter failed to evaluate; skipping firing: ${extractErrorMessage(error)}`,
+      await recordProblem(
+        `The filter of the trigger could not be evaluated: ${extractErrorMessage(error)}`,
       );
       return;
     }
@@ -940,9 +944,8 @@ async function startAdmittedRun({
       ...args,
       runAsAccess: runAs.access,
     });
-    let fired: boolean;
-    try {
-      fired = await args.deps.windowStore.recordAndCount({
+    // An error is thrown: the event is counted when it is delivered again.
+    const fired = await args.deps.windowStore.recordAndCount({
         automationId: args.automation.id,
         triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
         eventId: args.eventId,
@@ -953,19 +956,13 @@ async function startAdmittedRun({
         threshold: args.trigger.window.count,
         refire: args.trigger.window.refire,
       });
-    } catch (error) {
-      args.deps.logger.warn(
-        `Trigger window gate failed; skipping firing: ${extractErrorMessage(error)}`,
-      );
-      return;
-    }
     if (!fired) return;
   }
 
   // `for:` dwell — arm (or re-arm) instead of starting the run now. The
   // run starts only if the matched state still holds after the duration.
   if (args.trigger.for) {
-    await armDwell({
+    const { problem } = await armDwell({
       deps: args.deps,
       automation: args.automation,
       trigger: args.trigger,
@@ -976,7 +973,13 @@ async function startAdmittedRun({
       actor: args.actor,
       // Outcome dwells re-confirm through the outcome at expiry.
       armedStatus: registered?.outcome ? OUTCOME_ARMED_STATUS : undefined,
+      changed:
+        args.outcomeSource?.kind === "change"
+          ? args.outcomeSource.changed
+          : undefined,
     });
+    if (problem === undefined) return;
+    await recordProblem(problem);
     return;
   }
 
@@ -1070,7 +1073,7 @@ export const startRunRespectingMode: StartRunFromDwell = async (args) => {
         outcomeConditionsIn(condition).map((found) => found.body),
       ),
     });
-    for (const condition of args.automation.definition.conditions) {
+    for (const [index, condition] of args.automation.definition.conditions.entries()) {
       try {
         const pass = evaluateCondition(
           condition,
@@ -1078,46 +1081,44 @@ export const startRunRespectingMode: StartRunFromDwell = async (args) => {
           args.deps.filters,
         );
         if (!pass) return;
-      } catch {
+      } catch (error) {
+        // Not "the condition is not met": the automation would never run, and
+        // nothing would say why.
+        await respectConcurrencyMode({
+          ...args,
+          problem: `Condition ${index + 1} could not be evaluated: ${extractErrorMessage(error)}`,
+        });
         return;
       }
     }
   }
 
-  await respectConcurrencyMode({
-    deps: args.deps,
-    automationId: args.automation.id,
-    mode: args.automation.definition.mode,
-    maxRuns: args.automation.definition.max_runs,
-    triggerId: args.triggerId,
-    triggerEventId: args.eventId,
-    triggerPayload: args.triggerPayload,
-    actor: args.actor,
-    contextKey: args.contextKey,
-    dispatchKey: args.dispatchKey,
-    automation: args.automation,
-    runAs,
-  });
+  await respectConcurrencyMode(args);
 };
 
-interface RespectConcurrencyArgs {
-  deps: DispatchDeps;
-  automationId: string;
-  automation: LoadedAutomation;
-  mode: AutomationMode;
-  maxRuns: number;
-  triggerId: string;
-  triggerEventId: string;
-  triggerPayload: Record<string, unknown>;
-  actor: Actor;
-  contextKey: string | null;
-  dispatchKey: string | undefined;
-  runAs: RunAsAccount;
+interface RespectConcurrencyArgs
+  extends Omit<Parameters<StartRunFromDwell>[0], "trigger"> {
+  /** See `DispatchTriggerArgs.problem`; such a run is recorded in any mode. */
+  problem?: string;
 }
 
 async function respectConcurrencyMode(
   args: RespectConcurrencyArgs,
 ): Promise<void> {
+  const { deps, automation } = args;
+  const prepared = await prepareRun(deps, {
+    automation,
+    triggerId: args.triggerId,
+    triggerEventId: args.eventId,
+    payload: args.triggerPayload,
+    actor: args.actor,
+    contextKey: args.contextKey,
+    dispatchKey: args.dispatchKey,
+    dwellId: args.dwellId,
+    runAs: args.runAs,
+    problem: args.problem,
+  });
+
   // Per the automation's concurrency scope, the active-run bucket is
   // either the whole automation (`undefined` → no context filter) or just
   // the incoming context key. Passing `undefined` keeps the original
@@ -1131,45 +1132,60 @@ async function respectConcurrencyMode(
   // (two trigger events, a dwell-fire racing a fresh fire, or two pods) can
   // both read "no active run" and both `dispatchTrigger`, double-running a
   // `single`-mode automation. The lock is keyed on (automationId, scope) so
-  // it doesn't serialize unrelated automations or distinct context keys.
-  const lockKey = `automation.concurrency:${args.automationId}:${
+  // it doesn't serialize unrelated automations or distinct context keys, and it
+  // ends with the insert: a run that executes is an active run the next event
+  // sees, and a lock held that long would exhaust the lock connections.
+  const lockKey = `automation.concurrency:${automation.id}:${
     scopeKey ?? "@@all"
   }`;
-  const run = args.deps.withConcurrencyLock
-    ? <T>(fn: () => Promise<T>) => args.deps.withConcurrencyLock!(lockKey, fn)
-    : <T>(fn: () => Promise<T>) => fn();
-
-  await run(async () => {
-    await respectConcurrencyModeInner(args, scopeKey);
-  });
+  const create = () => createRunIfAllowed({ args, scopeKey, create: prepared.create });
+  const runId = await (deps.withConcurrencyLock
+    ? deps.withConcurrencyLock(lockKey, create)
+    : create());
+  if (runId === undefined) return;
+  try {
+    await prepared.execute({ runId });
+  } catch (error) {
+    // The event is handled, the run exists. The sweeper continues it.
+    deps.logger.warn(
+      `Run ${runId} of automation ${automation.id} was interrupted and will be continued: ${extractErrorMessage(error)}`,
+    );
+  }
 }
 
-async function respectConcurrencyModeInner(
-  args: RespectConcurrencyArgs,
-  scopeKey: string | null | undefined,
-): Promise<void> {
+/** Create the run unless the mode says no. Runs under the concurrency lock. */
+async function createRunIfAllowed({
+  args,
+  scopeKey,
+  create,
+}: {
+  args: RespectConcurrencyArgs;
+  scopeKey: string | null | undefined;
+  create: () => Promise<string>;
+}): Promise<string | undefined> {
+  const { id: automationId, definition } = args.automation;
   // Before the mode: `restart` would cancel the very run this delivery started.
   if (
     args.dispatchKey !== undefined &&
     (await args.deps.runStore.hasRunFor({
-      automationId: args.automationId,
+      automationId,
       dispatchKey: args.dispatchKey,
     }))
   ) {
     args.deps.logger.debug(
-      `Skipping trigger for ${args.automationId}: this delivery already started its run`,
+      `Skipping trigger for ${automationId}: this delivery already started its run`,
     );
     return;
   }
-  switch (args.mode) {
+  switch (args.problem === undefined ? definition.mode : undefined) {
     case "single": {
       const active = await args.deps.runStore.hasActiveRun(
-        args.automationId,
+        automationId,
         scopeKey,
       );
       if (active) {
         args.deps.logger.debug(
-          `Skipping trigger for ${args.automationId} — single mode and a run is active`,
+          `Skipping trigger for ${automationId} — single mode and a run is active`,
         );
         return;
       }
@@ -1177,12 +1193,12 @@ async function respectConcurrencyModeInner(
     }
     case "parallel": {
       const count = await args.deps.runStore.countActiveRuns(
-        args.automationId,
+        automationId,
         scopeKey,
       );
-      if (count >= args.maxRuns) {
+      if (count >= definition.max_runs) {
         args.deps.logger.debug(
-          `Skipping trigger for ${args.automationId} — parallel limit reached (${count}/${args.maxRuns})`,
+          `Skipping trigger for ${automationId} — parallel limit reached (${count}/${definition.max_runs})`,
         );
         return;
       }
@@ -1194,37 +1210,34 @@ async function respectConcurrencyModeInner(
       // follow-up. Behavior stays correct (no double-fire) under the
       // existing work-queue mode.
       const count = await args.deps.runStore.countActiveRuns(
-        args.automationId,
+        automationId,
         scopeKey,
       );
-      if (count >= args.maxRuns) return;
+      if (count >= definition.max_runs) return;
       break;
     }
     case "restart": {
       const cancelled = await args.deps.runStore.cancelActiveRuns(
-        args.automationId,
+        automationId,
         "restart — superseded by newer trigger",
         scopeKey,
       );
       if (cancelled.length > 0) {
         args.deps.logger.debug(
-          `Restart mode: canceled ${cancelled.length} prior run(s) for ${args.automationId}`,
+          `Restart mode: canceled ${cancelled.length} prior run(s) for ${automationId}`,
         );
       }
       break;
     }
   }
 
-  await dispatchTrigger(args.deps, {
-    automation: args.automation,
-    triggerId: args.triggerId,
-    triggerEventId: args.triggerEventId,
-    payload: args.triggerPayload,
-    actor: args.actor,
-    contextKey: args.contextKey,
-    dispatchKey: args.dispatchKey,
-    runAs: args.runAs,
-  });
+  try {
+    return await create();
+  } catch (error) {
+    if (!(error instanceof DwellGoneError)) throw error;
+    args.deps.logger.debug(`Skipping trigger for ${automationId}: ${error.message}`);
+    return;
+  }
 }
 
 // Suppress unused warning for renderString — the helper is exported via

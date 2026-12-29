@@ -8,7 +8,7 @@ import type { MaintenanceChange } from "./aftermath";
  * showing the dead system.
  *
  * Extracted from `index.ts` so the behavior is unit-tested without booting the
- * plugin. `index.ts` subscribes it to the `catalog-system` entity tombstone in
+ * plugin. `index.ts` subscribes it to the `coreHooks.resourceDeleted` event in
  * `work-queue` mode (the cleanup is a write that must run once per cluster).
  */
 export function createSystemDeletedCleanup({

@@ -10,13 +10,13 @@ import {
   type SafeDatabase,
   namesToResources,
 } from "@checkstack/backend-api";
-import { entityExtensionPoint } from "@checkstack/automation-backend-api";
-import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
+import { onCatalogResourceDeleted } from "@checkstack/catalog-backend-api";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
 import {
+  catalogResourceTypes,
   catalogSystemResource,
   filterCatalogIdsForCaller,
 } from "@checkstack/catalog-common";
@@ -296,9 +296,9 @@ dashboardRegistration.linksChanged();
       afterPluginsReady: async ({ clients,
         database,
         logger,
+        onHook,
         emitHook,
       }) => {
-        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
@@ -321,18 +321,13 @@ dashboardRegistration.linksChanged();
           logger.debug(`Removed Home pins of deleted user ${userId}`);
         },
         });
-        // A deleted system takes its dashboards with it. `work-queue` delivery
-        // runs the cleanup exactly once per cluster, not once per pod.
-        onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            if (change.next !== null) return; // tombstones only
-            await removeDashboardsOfDeletedSystem({ service, systemId: change.id, emitHook, logger });
-          },
-          delivery: {
-            mode: "work-queue",
-            workerGroup: "dashboards-system-cleanup",
-            staleAfterSeconds: "never",
+        // A deleted system takes its dashboards with it.
+        onCatalogResourceDeleted({
+          onHook,
+          resourceType: catalogResourceTypes.system,
+          workerGroup: "dashboards-system-cleanup",
+          handler: async ({ id }) => {
+            await removeDashboardsOfDeletedSystem({ service, systemId: id, emitHook, logger });
           },
         });
       },

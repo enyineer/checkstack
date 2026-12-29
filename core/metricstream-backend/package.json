@@ -30,7 +30,6 @@
   "dependencies": {
     "@checkstack/ai-backend-api": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
-    "@checkstack/automation-backend-api": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",

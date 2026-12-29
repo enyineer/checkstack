@@ -8,9 +8,8 @@
  * which re-evaluates the condition one last time and then applies the
  * continue/fail-on-timeout policy.
  *
- * Idempotent: `checkWaitUntil` deletes the lock before resuming and
- * `resumeRun` takes the per-run advisory lock, so a wake that already
- * resumed the run makes this a no-op (`loadWaitLock` finds nothing).
+ * Idempotent: `resumeRun` claims the run and deletes the lock, so a wake that
+ * already resumed the run makes this a no-op (`loadWaitLock` finds nothing).
  * Mirrors the delay / dwell consumer wiring.
  */
 import type { WorkerDefinition } from "@checkstack/backend-api";
@@ -23,6 +22,7 @@ import {
   checkWaitUntil,
   type WaitTimeoutJob,
 } from "./engine";
+import { automationOfWait } from "./resume-wait";
 import { isTooLate } from "./staleness";
 import type { DispatchDeps } from "./types";
 
@@ -48,34 +48,10 @@ export function createWaitTimeoutQueueWorker(
         );
         return;
       }
-      const run = await args.deps.runStore.loadRun(runId);
-      if (!run) {
-        await args.deps.runStore.deleteWaitLock(waitLockId);
-        return;
-      }
-      const automation = await args.automationStore.getById(run.automationId);
-      if (!automation) {
-        await args.deps.runStore.deleteWaitLock(waitLockId);
-        await args.deps.runStore.updateRunStatus(
-          runId,
-          "failed",
-          "automation deleted while run was suspended on wait_until",
-        );
-        await args.deps.runStateStore.clear(runId);
-        return;
-      }
+      const automation = await automationOfWait({ ...args, lock });
+      if (!automation) return;
 
-      await checkWaitUntil(args.deps, {
-        runId,
-        waitLockId,
-        automation: {
-          id: automation.id,
-          name: automation.name,
-          status: automation.status,
-          definition: automation.definition,
-          runAs: automation.runAs ?? null,
-        },
-      });
+      await checkWaitUntil(args.deps, { runId, waitLockId, automation });
       return lock.timeoutAt && isTooLate({ since: lock.timeoutAt })
         ? "stale"
         : undefined;

@@ -9,10 +9,15 @@
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import { Versioned } from "@checkstack/common";
-import { mergeConfigSecrets, storedSecretFieldsOf } from "@checkstack/backend-api";
+import {
+  listConfigSecrets,
+  mergeConfigSecrets,
+  storedSecretFieldsOf,
+} from "@checkstack/backend-api";
 import type { AdvisoryLockService, ConfigService } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import type { IntegrationProviderRegistry } from "./provider-registry";
+import { stringLeaves } from "./string-leaves";
 import {
   parseConnectionConfig,
   type ConnectionStore,
@@ -527,6 +532,17 @@ export function createConnectionStore(
           providerId: registered.qualifiedId,
         }),
       };
+    },
+
+    getSecretValues({ providerId, config }) {
+      const provider = providerRegistry.getProvider(providerId);
+      // Without the provider nothing says which values are secret.
+      return provider
+        ? listConfigSecrets({
+            schema: provider.config.schema,
+            data: config,
+          }).flatMap(({ value }) => stringLeaves(value))
+        : stringLeaves(config);
     },
 
     async createConnection({ providerId, name, config }) {

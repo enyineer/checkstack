@@ -101,7 +101,7 @@ export interface DispatchDeps {
   artifactReadScopeFor?: (applicationId: string) => Promise<ReadScope>;
   /** Persistence backend for runs / steps / wait locks. */
   runStore: RunStore;
-  /** Per-run scope snapshot + heartbeat + advisory-lock helpers. */
+  /** Per-run scope snapshot, ownership and heartbeat. */
   runStateStore: RunStateStore;
   /**
    * Queue manager for crash-safe time-based suspension (`delay` action)
@@ -270,6 +270,8 @@ export interface RunIdentity {
 export interface DispatchContext {
   deps: DispatchDeps;
   run: RunIdentity;
+  /** This execution of the run; shared by every nested context. */
+  execution: RunExecution;
   payload: Record<string, unknown>;
   /** Mutable variable scope. Modified by `variables` / `repeat`. */
   scope: Record<string, unknown>;
@@ -286,6 +288,23 @@ export interface DispatchContext {
   runAsAccess: RunAsAccess | undefined;
 }
 
+/**
+ * One execution (walk) of a run. Nested contexts share the object, so what one
+ * parallel branch records here is seen by the others.
+ */
+export interface RunExecution {
+  /** Token this execution owns the run with (`automation_run_state.owner`). */
+  owner: string;
+  /** Set once the run was canceled or taken over: nothing further may start. */
+  halted: boolean;
+  /** Scope outside every `repeat` iteration. */
+  rootScope: Record<string, unknown>;
+  /** Scope of each `repeat` iteration in progress, by its sequence path. */
+  iterationScopes: Record<string, Record<string, unknown>>;
+  /** The step this execution runs again instead of continuing after it. */
+  retryPath?: string;
+}
+
 // ─── Run-store interface ─────────────────────────────────────────────────
 
 /**
@@ -294,17 +313,27 @@ export interface DispatchContext {
  */
 export interface RunStore {
   // Runs
+  /**
+   * Insert the run and its initial state in one transaction, so a run never
+   * exists without what a recovery needs. With `dwellId` the dwell that starts
+   * it is deleted in the same transaction; throws {@link DwellGoneError} when
+   * the dwell is gone already.
+   */
   createRun(input: CreateRunInput): Promise<string>;
   /** Whether a delivery already started a run (`automation_runs.dispatch_key`). */
   hasRunFor(args: {
     automationId: string;
     dispatchKey: string;
   }): Promise<boolean>;
+  /**
+   * Move an ACTIVE run (pending, running, waiting) to `status`. False when the
+   * run has ended already: a terminal status is never overwritten.
+   */
   updateRunStatus(
     runId: string,
     status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped",
     errorMessage?: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
   loadRun(runId: string): Promise<LoadedRun | undefined>;
   /**
    * Replace the run's stored subject (the systems it is about). Used when a
@@ -386,6 +415,17 @@ export interface RunStore {
    */
   findWaitLocksByRun(runId: string): Promise<LoadedWaitLock[]>;
   deleteWaitLock(id: string): Promise<void>;
+  /**
+   * Record that a wait is over. The first wake counts; a later one changes
+   * nothing. Undefined when the lock is gone.
+   */
+  markWaitLockWoken(input: {
+    id: string;
+    wokenAt: Date;
+    payload?: Record<string, unknown>;
+  }): Promise<LoadedWaitLock | undefined>;
+  /** Woken locks of runs that wait: a wake nobody continued. */
+  findWokenWaitLocks(): Promise<LoadedWaitLock[]>;
   sweepExpiredWaitLocks(now: Date): Promise<LoadedWaitLock[]>;
 }
 
@@ -399,8 +439,20 @@ export interface CreateRunInput {
   contextKey: string | null;
   /** See `automation_runs.dispatch_key`. */
   dispatchKey?: string;
+  /** The dwell this run is for; it ends with the run's creation. */
+  dwellId?: string;
+  /** The execution that starts the run, and the scope it starts with. */
+  initialState?: { owner: string; scopeSnapshot: Record<string, unknown> };
   /** The systems the run is about, resolved at run start (see `resolveRunSubject`). Default: empty. */
   subject?: RunSubject;
+}
+
+/** The dwell a run was to be started for has been fired or canceled already. */
+export class DwellGoneError extends Error {
+  constructor({ dwellId }: { dwellId: string }) {
+    super(`Dwell ${dwellId} is gone`);
+    this.name = "DwellGoneError";
+  }
 }
 
 export interface LoadedRun {
@@ -440,7 +492,7 @@ export interface LoadedStep {
   finishedAt: Date | null;
 }
 
-export type WaitLockKind = "trigger" | "delay" | "until";
+export type WaitLockKind = "trigger" | "delay" | "until" | "retry";
 
 /**
  * Persisted config for a `kind: "until"` wait lock. The condition can be a
@@ -491,6 +543,9 @@ export interface LoadedWaitLock {
   filterTemplate: string | null;
   timeoutAt: Date | null;
   waitConfig: UntilWaitConfig | null;
+  /** When the wait was over, once it is (see `markWaitLockWoken`). */
+  wokenAt: Date | null;
+  wakePayload: Record<string, unknown> | null;
   createdAt: Date;
 }
 
@@ -508,6 +563,8 @@ export interface UpsertDwellInput {
   payloadVersion?: number;
   actorSnapshot: Record<string, unknown>;
   fireAt: Date;
+  /** Replace a dwell that was armed before this time. */
+  restartBefore?: Date;
 }
 
 export interface LoadedDwell {
@@ -551,16 +608,18 @@ export interface DwellStore {
    * `(automationId, triggerId, contextKey)` key.
    *
    *   - No row exists → INSERT with the supplied `fireAt` + snapshot.
-   *   - A row already exists → preserve it UNCHANGED (same `fireAt`).
+   *   - A row already exists → preserve it UNCHANGED (same `fireAt`), unless it
+   *     was armed before `restartBefore`: what it waited on ended in between.
    *
    * This is the correct `for:` semantic: a re-fire while the dwell is
    * still armed must NOT push the deadline forward, or a continuously
    * re-firing trigger (e.g. a level-triggered numeric_state) would never
-   * elapse. A genuine recover-then-recur deletes the row first (via
-   * inverse-cancel / re-confirm), so a fresh window starts then.
+   * elapse.
    */
   arm(input: UpsertDwellInput): Promise<ArmDwellResult>;
   load(id: string): Promise<LoadedDwell | undefined>;
+  /** Every dwell armed for a context key, across automations. */
+  findByContextKey(contextKey: string): Promise<LoadedDwell[]>;
   /** Look up the single dwell for a key, if armed. */
   findByKey(
     automationId: string,
@@ -568,17 +627,11 @@ export interface DwellStore {
     contextKey: string | null,
   ): Promise<LoadedDwell | undefined>;
   /**
-   * Delete one dwell (cancellation / fire). Idempotent. Returns `true`
-   * only if THIS call deleted the row, so a caller can use the delete as
-   * an atomic claim: whoever gets `true` owns the fire, racing callers
-   * (a second pod, or the sweeper vs the queue consumer) get `false`.
+   * Delete one dwell (canceled, or decided not to fire). Idempotent. Returns
+   * `true` only if THIS call deleted the row. A dwell that starts a run is
+   * deleted by `RunStore.createRun` instead, together with the insert.
    */
   delete(id: string): Promise<boolean>;
-  /**
-   * Put a claimed dwell back under its id, when firing it failed: its queue job
-   * and the sweeper then find it again. A newer dwell of the same key wins.
-   */
-  restore(dwell: LoadedDwell): Promise<void>;
   /** Delete by key (early cancel on the inverse signal). Idempotent. */
   deleteByKey(
     automationId: string,

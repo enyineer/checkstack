@@ -67,16 +67,16 @@ actions:
       systemIds: ["{{ trigger.payload.systemId }}"]
 ```
 
-`for:` accepts a single-unit duration (`{ seconds }`, `{ minutes }`, or `{ hours }`) or `{ template }` rendering to a number of seconds.
+`for:` accepts a single-unit duration (`{ seconds }`, `{ minutes }`, or `{ hours }`) or `{ template }` rendering to a number of seconds. The template sees the trigger (`trigger.payload`, `trigger.id`). A duration that does not evaluate to a number above 0 leaves a failed run with the reason.
 
 How it works:
 
-- When the trigger fires and its `filter` passes, the engine arms a row in `automation_dwell_timers` (unique on `(automationId, triggerId, contextKey)`), snapshotting the system's current status, and enqueues an `automation-dwell` wake job with the matching delay. No run starts yet. Arming is idempotent: a re-fire while the dwell is still armed PRESERVES the original deadline rather than pushing it, so the window measures "continuously matched since first arm" (HA semantics). This is essential for continuously-firing triggers like a level-triggered `numeric_state` - pushing the deadline on every check would mean it never elapses. A genuine recover-then-recur deletes the row first (re-confirm / inverse-cancel), so a fresh window starts then.
-- At expiry the dwell re-confirms the system is STILL in the status it was in when armed (via the health-state provider). Only then does it evaluate the automation's pre-run conditions and start the run. A recovery within the window therefore cancels the pending fire even without an explicit inverse event.
-- Cancellation is DB-side: deleting the dwell row makes the queue job no-op when it pops (queue jobs are not cancellable). A state-change event that contradicts an armed dwell (`healthcheck.system_healthy` after a `healthcheck.system_degraded` dwell on the same system) eagerly deletes the row.
+- When the trigger fires and its `filter` passes, the engine arms a row in `automation_dwell_timers` (unique on `(automationId, triggerId, contextKey)`), snapshotting the system's current status, and enqueues an `automation-dwell` wake job with the matching delay. No run starts yet. Arming is idempotent: a re-fire while the dwell is still armed PRESERVES the original deadline rather than pushing it, so the window measures "continuously matched since first arm". This is essential for continuously-firing triggers like a level-triggered `numeric_state` - pushing the deadline on every check would mean it never elapses. A genuine recover-then-recur starts a fresh window.
+- At expiry the dwell re-confirms that what armed it still holds. An entity trigger says what that is with `stillHolds`: `healthcheck.system_degraded` holds for as long as the system is not healthy, so a system that goes from degraded to down keeps its deadline. A trigger without `stillHolds` compares the system's health status with the one it was armed in. Only then does the engine evaluate the automation's pre-run conditions and start the run.
+- Cancellation is DB-side: deleting the dwell row makes the queue job no-op when it pops (queue jobs are not cancellable). An entity change after which `stillHolds` is false deletes the row at once.
 
 > [!IMPORTANT]
-> The dwell row is the source of truth; the queue job is just the wake signal. If the job is lost (process restart, queue backend loss), the stalled sweeper catches the expired row and fires it. Both paths are idempotent via delete-on-fire, so a dwell fires at most once.
+> The dwell row is the source of truth; the queue job is just the wake signal. If the job is lost (process restart, queue backend loss), the stalled sweeper catches the expired row and fires it. The row is deleted in the transaction that creates the run, so a dwell fires once, and a failure on the way leaves it to be tried again.
 
 ## numeric_state trigger
 
@@ -279,4 +279,4 @@ actions:
 - Works nested inside `choose` / `parallel` / `repeat` - the engine resumes through the same remainder mechanism as every other suspend.
 
 > [!IMPORTANT]
-> Like every suspend, `wait_until` survives a restart: the wait lock + wake-index rows are the source of truth, an `ENTITY_CHANGED` is the wake signal, and the stalled sweeper applies the timeout policy as a backstop if the timer job is lost. Resumes take the per-run advisory lock, so a wake and a sweep can't double-resume. For the full mechanism, see [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).
+> Like every suspend, `wait_until` survives a restart: the wait lock + wake-index rows are the source of truth, an `ENTITY_CHANGED` is the wake signal, and the stalled sweeper applies the timeout policy as a backstop if the timer job is lost. A resume takes the lease of the run, so a wake and a sweep can't double-resume. A wake that arrives while the run is still about to suspend is kept and continues it right after. For the full mechanism, see [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).

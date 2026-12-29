@@ -8,6 +8,7 @@ import { createRunStore } from "./run-state";
 
 function fakeDb({ contextKey }: { contextKey: string | null }) {
   const db = {
+    transaction: (run: (tx: unknown) => unknown) => run(db),
     insert() {
       return {
         values(v: Record<string, unknown>) {

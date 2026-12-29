@@ -198,6 +198,7 @@ export const dependencyContract = {
     // afterwards. (An `idParam` would wrongly look for a `dependency` grant
     // keyed by the system id, which never exists.)
     instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "sourceSystemId" },
+    gitops: { kind: "System", idParam: "sourceSystemId" },
     accessNote: {
       summary:
         "the caller must also be able to MANAGE the target catalog system (NOT_FOUND when it cannot be read, FORBIDDEN when it is readable but not manageable), because the edge inherits access through both of its systems.",
@@ -263,6 +264,7 @@ export const dependencyContract = {
     // OR a team Editor/Owner role on EVERY system it connects (source AND
     // target). The edge inherits through both systems (configuration kind).
     instanceAccess: { by: "id", idParam: "id" },
+    gitops: { kind: "System", idParam: "systemId" },
   })
     .route({ method: "PATCH" })
     .input(UpdateDependencyInputSchema)
@@ -294,6 +296,7 @@ export const dependencyContract = {
     // OR a team Editor/Owner role on EVERY system it connects (source AND
     // target). The edge inherits through both systems (configuration kind).
     instanceAccess: { by: "id", idParam: "id" },
+    gitops: { kind: "System", idParam: "systemId" },
     deletes: { resourceType: dependencyResourceTypes.dependency, idParam: "id" },
   })
     .route({ method: "DELETE" })

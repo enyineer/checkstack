@@ -10,7 +10,7 @@ import {
   triageIssueSourceExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
-import { catalogSystemResource } from "@checkstack/catalog-common";
+import { catalogResourceTypes, catalogSystemResource } from "@checkstack/catalog-common";
 import {
   sloResource,
   sloCapabilities,
@@ -55,7 +55,7 @@ import {
   incidentHooks,
 } from "@checkstack/incident-common";
 import {
-  CATALOG_SYSTEM_ENTITY_KIND,
+  onCatalogResourceDeleted,
   defineSituationRelay,
   systemHubExtensionPoint,
   withSystemSituationRelay,
@@ -453,6 +453,7 @@ export default createBackendPlugin({
       afterPluginsReady: async ({ clients: { dependency: dependencyClient, healthCheck: healthCheckClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient, catalog: catalogClient },
         database,
         logger,
+        onHook,
         emitHook,
         signalService: rawSignalService,
         eventBus,
@@ -702,21 +703,19 @@ export default createBackendPlugin({
         });
 
         // =====================================================================
-        // Subscribe to catalog system deletion (tombstone) for cleanup
+        // A deleted system takes its objectives and achievements with it
         // =====================================================================
-        onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            // Only react to a tombstone (delete), not create/update.
-            if (change.next !== null) return;
-            const systemId = change.id;
+        onCatalogResourceDeleted({
+          onHook,
+          resourceType: catalogResourceTypes.system,
+          workerGroup: "slo-system-cleanup",
+          handler: async ({ id: systemId }) => {
             logger.debug(
               `Cleaning up SLO data for deleted system: ${systemId}`,
             );
             await deleteObjectivesOfSystem({ service, emitHook, systemId });
             await service.deleteAchievementsForSystem({ systemId });
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-system-cleanup", staleAfterSeconds: "never" },
         });
 
         // =====================================================================

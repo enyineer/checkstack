@@ -1038,7 +1038,6 @@
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/ai-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
-        "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/catalog-backend-api": "workspace:*",
@@ -2021,7 +2020,6 @@
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
-        "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -2223,7 +2221,6 @@
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
-        "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -3488,6 +3485,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/gitops-frontend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/maintenance-common": "workspace:*",
         "@checkstack/notification-frontend": "workspace:*",
@@ -3501,6 +3499,7 @@
         "lucide-react": "^1.91.0",
       },
       "devDependencies": {
+        "@checkstack/gitops-common": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
@@ -4033,7 +4032,6 @@
         "@checkstack/ai-backend": "workspace:*",
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
-        "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -4712,7 +4710,6 @@
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
-        "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/backstage-common": "workspace:*",
         "@checkstack/catalog-backend-api": "workspace:*",
@@ -5322,9 +5319,9 @@
       "version": "0.0.0",
       "dependencies": {
         "@checkstack/auth-backend-api": "workspace:*",
-        "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/catalog-backend-api": "workspace:*",
+        "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/healthcheck-backend-api": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",

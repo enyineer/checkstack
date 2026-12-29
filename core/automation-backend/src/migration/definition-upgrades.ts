@@ -30,7 +30,7 @@ import {
 import { type Logger } from "@checkstack/common";
 
 import {
-  AutomationDefinitionSchema,
+  StoredAutomationDefinitionSchema,
   automationResourceTypes,
   type AutomationDefinition,
 } from "@checkstack/automation-common";
@@ -314,7 +314,7 @@ export async function runDefinitionUpgradeMigration({
     // The column holds an AutomationDefinition: write the upgraded JSON only
     // once it validates. A row that still fails stays as it was (it already
     // failed to load before the upgrade), so nothing is lost.
-    const upgraded = AutomationDefinitionSchema.safeParse(outcome.definition);
+    const upgraded = StoredAutomationDefinitionSchema.safeParse(outcome.definition);
     if (!upgraded.success) {
       logger.info(
         `definition upgrade skipped on automation ${row.id} (${row.name}): the upgraded definition does not validate (${upgraded.error.issues

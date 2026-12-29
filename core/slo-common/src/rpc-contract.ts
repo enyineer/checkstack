@@ -247,6 +247,7 @@ export const sloContract = {
     userType: "authenticated",
     access: [sloAccess.slo.manage],
     instanceAccess: { by: "id", idParam: "id" },
+    gitops: { kind: "SLO", idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateSloObjectiveInputSchema)
@@ -277,6 +278,7 @@ export const sloContract = {
     userType: "authenticated",
     access: [sloAccess.slo.manage],
     instanceAccess: { by: "id", idParam: "id" },
+    gitops: { kind: "SLO", idParam: "id" },
     deletes: { resourceType: sloResourceTypes.slo, idParam: "id" },
   })
     .route({ method: "DELETE" })

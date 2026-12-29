@@ -132,7 +132,7 @@ import {
   registerHealthcheckGitOpsDocumentation,
 } from "./healthcheck-gitops-kinds";
 import {
-  CATALOG_SYSTEM_ENTITY_KIND,
+  onCatalogResourceDeleted,
   systemHubExtensionPoint,
 } from "@checkstack/catalog-backend-api";
 import { createHealthcheckHubContributor } from "./system-hub/contributor";
@@ -141,7 +141,7 @@ import { satelliteHooks } from "@checkstack/satellite-common";
 import { createSatelliteCheckBridge } from "./satellite-bridge";
 import type { SatelliteReadinessReader } from "./satellite-readiness-guard";
 import { createAutomationHealthStateProvider } from "./automation-health-state";
-import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
+import { CatalogApi, catalogResourceTypes, catalogSystemResource } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
@@ -1050,22 +1050,18 @@ export default createBackendPlugin({
           logger,
         });
 
-        // React to catalog system deletion (tombstone) via the reactive
-        // `catalog-system` entity instead of the (removed) `system.deleted`
-        // hook (§10.4). `work-queue` delivery preserved: association cleanup
-        // must run once per cluster, not per-instance.
-        entityPoint.onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            if (change.next !== null) return; // tombstone only
-            const systemId = change.id;
+        // A deleted system takes its health check associations with it.
+        onCatalogResourceDeleted({
+          onHook,
+          resourceType: catalogResourceTypes.system,
+          workerGroup: "system-cleanup",
+          handler: async ({ id: systemId }) => {
             logger.debug(
               `Cleaning up health check associations for deleted system: ${systemId}`,
             );
             await service.removeAllSystemAssociations(systemId);
             await cache.invalidateSystem(systemId);
           },
-          delivery: { mode: "work-queue", workerGroup: "system-cleanup", staleAfterSeconds: "never" },
         });
 
         // Push fresh assignments to connected satellites whenever they change.

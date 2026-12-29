@@ -7,9 +7,8 @@ import { extractErrorMessage } from "@checkstack/common";
 /**
  * Automatic online index builds for plugin migrations.
  *
- * Drizzle runs every pending migration of a plugin inside ONE transaction, so a
- * plain `CREATE INDEX` on an existing (large) table holds a write-blocking lock
- * for the whole build. Committed migrations are append-only and are written as
+ * A migration runs inside a transaction, so a plain `CREATE INDEX` on an
+ * existing (large) table holds a write-blocking lock for the whole build. Committed migrations are append-only and are written as
  * ordinary drizzle-generated SQL, so the runner fixes this at runtime instead:
  *
  * 1. find the plain `CREATE [UNIQUE] INDEX` statements in the PENDING
@@ -20,9 +19,9 @@ import { extractErrorMessage } from "@checkstack/common";
  *    when the index is built,
  * 3. build each index with `CREATE INDEX CONCURRENTLY IF NOT EXISTS` OUTSIDE
  *    any transaction (writers are not blocked), and
- * 4. rewrite those statements to their `IF NOT EXISTS` form in the runtime
- *    COPY of the migrations folder, so the transactional migration is a no-op
- *    for them.
+ * 4. rewrite the index statements to their `IF NOT EXISTS` form in the runtime
+ *    COPY of the migrations folder, and take the ADD COLUMN out of it, so the
+ *    transactional migration is a no-op for them.
  *
  * A UNIQUE index is the exception when a pending statement writes the table's
  * rows before the index is created (a renumbering, a de-duplication): the index
@@ -44,6 +43,9 @@ import { extractErrorMessage } from "@checkstack/common";
  */
 
 const STATEMENT_BREAKPOINT = "--> statement-breakpoint";
+
+/** Stands in for a statement that ran ahead of its migration. */
+const ALREADY_RAN = "\n-- Ran ahead of this migration.\nSELECT 1;\n";
 
 const IDENTIFIER = String.raw`(?:"(?:[^"]|"")+"|[A-Za-z_][A-Za-z0-9_$]*)`;
 const QUALIFIED = String.raw`${IDENTIFIER}(?:\s*\.\s*${IDENTIFIER})?`;
@@ -328,7 +330,7 @@ export interface PendingAddColumn {
   tag: string;
   statementIndex: number;
   columnName: string;
-  /** `ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...`: run early AND in the copy. */
+  /** `ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...`, so it can run again. */
   idempotentSql: string;
 }
 
@@ -872,12 +874,14 @@ export async function buildPendingIndexesOnline({
       logger,
     });
     // A column that ran early is committed: the migration must not add it
-    // again, whatever happens to the index below.
+    // again, whatever happens to the index below. Not even as `IF NOT EXISTS`:
+    // an ALTER TABLE locks the table for reads too, also when it changes
+    // nothing, and a migration often fills the new column next.
     for (const column of columns.ran) {
       rewrites.push({
         tag: column.tag,
         statementIndex: column.statementIndex,
-        sql: column.idempotentSql,
+        sql: ALREADY_RAN,
       });
     }
     if (!columns.ready) continue;

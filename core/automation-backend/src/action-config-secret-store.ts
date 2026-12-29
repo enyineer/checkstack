@@ -9,6 +9,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { runUpgradeStep } from "@checkstack/backend-api";
 import type {
   AdvisoryLockService,
   SafeDatabase,
@@ -17,6 +18,7 @@ import type { Logger } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import {
   AutomationDefinitionSchema,
+  StoredAutomationDefinitionSchema,
   type Automation,
   type AutomationDefinition,
 } from "@checkstack/automation-common";
@@ -193,6 +195,32 @@ export function withActionConfigSecrets({
 }
 
 /**
+ * How long after the start {@link backfillActionConfigSecrets} runs. An instance
+ * of a release that knows no markers would send them instead of the credential,
+ * so the rewrite waits until a rolling upgrade is over. A literal works as
+ * before until then.
+ */
+const BACKFILL_DELAY_MS = 10 * 60_000;
+
+/** Runs {@link backfillActionConfigSecrets} once {@link BACKFILL_DELAY_MS} is over. */
+export function scheduleActionConfigSecretBackfill({
+  delayMs = BACKFILL_DELAY_MS,
+  ...args
+}: Omit<Parameters<typeof backfillActionConfigSecrets>[0], "logger"> & {
+  logger: Pick<Logger, "debug" | "info" | "warn" | "error">;
+  delayMs?: number;
+}): void {
+  const run = () =>
+    runUpgradeStep({
+      name: "Moving inline secrets of automations into the secret store",
+      logger: args.logger,
+      run: () => backfillActionConfigSecrets(args),
+    });
+  // Never keeps a stopping process alive.
+  setTimeout(() => void run(), delayMs).unref();
+}
+
+/**
  * One-time (idempotent) boot backfill: move inline action-config secrets that
  * pre-date this channel out of stored automation definitions into the internal
  * secret store. Rows already holding only markers / references are untouched,
@@ -237,7 +265,7 @@ export async function backfillActionConfigSecrets({
             .from(automations)
             .where(eq(automations.id, id));
           if (!row) return;
-          const parsed = AutomationDefinitionSchema.safeParse(row.definition);
+          const parsed = StoredAutomationDefinitionSchema.safeParse(row.definition);
           if (!parsed.success) return;
           const prepared = await secrets.prepare({
             automationId: id,

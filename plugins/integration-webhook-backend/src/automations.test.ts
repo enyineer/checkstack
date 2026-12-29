@@ -232,6 +232,24 @@ describe("webhook.send", () => {
     expect(result.error).toMatch(/429/);
   });
 
+  it("understands a Retry-After date", async () => {
+    fetchFixture = setupFetchSequence([
+      {
+        status: 503,
+        raw: "",
+        headers: { "Retry-After": new Date(Date.now() + 120_000).toUTCString() },
+      },
+    ]);
+    const result = await webhookSendAction.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { ...baseConfig, retryOnStatus: [503] },
+    });
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.retryAfterMs).toBeGreaterThan(100_000);
+    expect(result.retryAfterMs).toBeLessThanOrEqual(120_000);
+  });
+
   it("defaults retryAfterMs to 30s when Retry-After is missing", async () => {
     fetchFixture = setupFetchSequence([
       { status: 503, raw: "unavailable" },

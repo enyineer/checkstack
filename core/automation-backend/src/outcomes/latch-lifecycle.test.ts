@@ -226,14 +226,14 @@ describe("target membership changes", () => {
 
     // Nothing holds yet: no run.
     expect(
-      await handleTargetMembershipChanged({ deps: h.deps, automationStore: store, change, logger }),
+      await handleTargetMembershipChanged({ deps: h.deps, automationStore: store, change }),
     ).toBe(1);
     expect(h.runs.runs.size).toBe(0);
 
     // The unhealthy s3 joins the group: first fires (once).
     groups.entries.g_pay!.systems.push("s3");
-    await handleTargetMembershipChanged({ deps: h.deps, automationStore: store, change, logger });
-    await handleTargetMembershipChanged({ deps: h.deps, automationStore: store, change, logger });
+    await handleTargetMembershipChanged({ deps: h.deps, automationStore: store, change });
+    await handleTargetMembershipChanged({ deps: h.deps, automationStore: store, change });
     const runs = [...h.runs.runs.values()];
     expect(runs.map((r) => r.automationId)).toEqual(["first"]);
     expect(runs[0]?.triggerEventId).toBe(HEALTH_OUTCOME_ID);
@@ -245,7 +245,7 @@ describe("target membership changes", () => {
 
     // s3 leaves again: the latch re-arms without firing.
     groups.entries.g_pay!.systems.pop();
-    await handleTargetMembershipChanged({ deps: h.deps, automationStore: store, change, logger });
+    await handleTargetMembershipChanged({ deps: h.deps, automationStore: store, change });
     expect(h.latchStore.rows.size).toBe(0);
     expect(h.runs.runs.size).toBe(1);
   });

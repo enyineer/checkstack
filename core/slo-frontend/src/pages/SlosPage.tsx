@@ -1,3 +1,4 @@
+import { GIT_MANAGED_REASON, useProvenanceLocks } from "@checkstack/gitops-frontend";
 import React, { useEffect, useMemo } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import {
@@ -149,6 +150,7 @@ const SlosPageContent: React.FC = () => {
       .toSorted((a, b) => compareSloRows({ a, b }));
   }, [objectives, systems, systemFilter, checkNames]);
 
+  const { getLock } = useProvenanceLocks();
   const confirm = useConfirm();
   const navigate = useNavigate();
 
@@ -246,11 +248,15 @@ const SlosPageContent: React.FC = () => {
         ),
       },
     ],
-    actions: (row) =>
-      canAccess(row.objective.id)
+    actions: (row) => {
+      const disabledReason = getLock({ kind: "SLO", entityId: row.objective.id }).isLocked
+        ? GIT_MANAGED_REASON
+        : undefined;
+      return canAccess(row.objective.id)
         ? {
             primary: {
               kind: "edit",
+              disabledReason,
               to: resolveRoute(sloRoutes.routes.edit, {
                 sloId: row.objective.id,
               }),
@@ -258,6 +264,7 @@ const SlosPageContent: React.FC = () => {
             more: [
               {
                 kind: "delete",
+                disabledReason,
                 onClick: () =>
                   void requestDelete({
                     id: row.objective.id,
@@ -266,7 +273,8 @@ const SlosPageContent: React.FC = () => {
               },
             ],
           }
-        : undefined,
+        : undefined;
+    },
   };
 
   return (

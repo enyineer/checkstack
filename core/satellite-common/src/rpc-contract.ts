@@ -122,6 +122,7 @@ export const satelliteContract = {
     },
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],
+    gitops: { kind: "Satellite", idParam: "id" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema }))
@@ -146,6 +147,7 @@ export const satelliteContract = {
     }),
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],
+    gitops: { kind: "Satellite", idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(

@@ -99,7 +99,7 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(third).toBe(false);
     });
 
-    it("restore puts a claimed dwell back, unless a newer one is armed", async () => {
+    it("arming keeps the deadline, unless the dwell is from an earlier period", async () => {
       const store = createDwellStore(
         drizzle({ client: pool, schema: { automationDwellTimers } }),
       );
@@ -107,30 +107,31 @@ describe.skipIf(!isIntegrationEnabled())(
       await pool.query(
         `INSERT INTO automations (id, name, definition)
            VALUES ($1, $2, $3)`,
-        [automationId, "IT dwell restore", JSON.stringify({})],
+        [automationId, "IT dwell restart", JSON.stringify({})],
       );
-      const arm = () =>
+      const arm = (restartBefore?: Date) =>
         store.arm({
           automationId,
           triggerId: "trigger-1",
           eventId: "incident.incident.created",
-          contextKey: null,
+          contextKey: "sys-restart",
           armedStatus: "degraded",
           payloadSnapshot: { hello: "world" },
           actorSnapshot: { kind: "system" },
           fireAt: new Date(Date.now() + 60_000),
+          restartBefore,
         });
-      const { id } = await arm();
-      const claimed = (await store.load(id))!;
-      await store.delete(id);
-      await store.restore(claimed);
-      expect(await store.load(id)).toEqual(claimed);
+      const first = await arm();
+      expect(await arm(new Date(Date.now() - 60_000))).toMatchObject({
+        id: first.id,
+        created: false,
+      });
 
-      await store.delete(id);
-      const newer = await arm();
-      await store.restore(claimed);
-      expect(await store.load(id)).toBeUndefined();
-      expect(await store.load(newer.id)).toBeDefined();
+      const next = await arm(new Date(Date.now() + 60_000));
+      expect(next.created).toBe(true);
+      expect(
+        (await store.findByContextKey("sys-restart")).map(({ id }) => id),
+      ).toEqual([next.id]);
     });
   },
 );

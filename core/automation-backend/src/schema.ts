@@ -341,7 +341,9 @@ export const automationWaitLocks = pgTable(
      * Discriminator:
      *   - "trigger" — wait_for_trigger (woken by a matching event)
      *   - "delay"   — queue-backed sleep
-     *   - "until"   — wait_until: polled condition re-check on an interval
+     *   - "until"   — wait_until: re-checked when its state changes
+     *   - "retry"   — a step that failed for now and runs again (the path is the
+     *                 step itself, not one that is done)
      */
     kind: text("kind").notNull().default("trigger"),
     /**
@@ -368,6 +370,14 @@ export const automationWaitLocks = pgTable(
      * regardless, so a lost re-check job still self-heals.
      */
     timeoutAt: timestamp("timeout_at"),
+    /**
+     * Set once the wait is over: when that was. The run continues from here as
+     * soon as nothing else executes it, so a wake that comes while another
+     * branch still runs is not lost.
+     */
+    wokenAt: timestamp("woken_at"),
+    /** The event that ended the wait, for `resume.payload`. */
+    wakePayload: jsonb("wake_payload").$type<Record<string, unknown>>(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => ({
@@ -411,7 +421,21 @@ export const automationRunState = pgTable(
     scopeSnapshot: jsonb("scope_snapshot")
       .notNull()
       .$type<Record<string, unknown>>(),
+    /**
+     * The scope of every `repeat` iteration in progress, by the path of its
+     * step list. Variables and step results of an iteration live here, not in
+     * `scopeSnapshot`.
+     */
+    iterationScopes: jsonb("iteration_scopes").$type<
+      Record<string, Record<string, unknown>>
+    >(),
     lastActionPath: text("last_action_path"),
+    /**
+     * Who executes the run right now (a random token per execution), renewed
+     * with `lastHeartbeatAt`. Null while the run waits. An execution that finds
+     * another owner, or no row, stops.
+     */
+    owner: text("owner"),
     lastHeartbeatAt: timestamp("last_heartbeat_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -444,8 +468,8 @@ export const automationRunState = pgTable(
  *   - `payloadSnapshot` / `actorSnapshot` — the firing event's payload +
  *     actor, replayed into the run when the dwell fires.
  *
- * Unique on `(automationId, triggerId, contextKey)` so a re-fire re-arms
- * the same row (pushes `fireAt`) rather than stacking duplicate timers.
+ * Unique on `(automationId, triggerId, contextKey)` so a re-fire keeps
+ * the armed row rather than stacking duplicate timers.
  */
 export const automationDwellTimers = pgTable(
   "automation_dwell_timers",
@@ -463,7 +487,8 @@ export const automationDwellTimers = pgTable(
     /** Durable context key (typically the systemId). Nullable. */
     contextKey: text("context_key"),
     /**
-     * Status the system was in when the dwell armed. The expiry
+     * Status the system was in when the dwell armed. For a trigger that does
+     * not say itself when its state still holds (`stillHolds`), the expiry
      * re-confirm fires the run only if the system is still in this
      * status. Null when no live status was resolvable at arm time
      * (re-confirm then proceeds without a status gate).
@@ -498,6 +523,8 @@ export const automationDwellTimers = pgTable(
     ),
     /** Powers the sweeper's expired-dwell scan. */
     fireAtIdx: index("automation_dwell_timers_fire_at_idx").on(t.fireAt),
+    /** Powers the cancellation when the entity a dwell is about changes. */
+    contextIdx: index("automation_dwell_timers_context_idx").on(t.contextKey),
     /** Powers cleanup of dwells for a deleted/disabled automation. */
     automationIdx: index("automation_dwell_timers_automation_idx").on(
       t.automationId,
@@ -715,10 +742,25 @@ export const automationTargetLatches = pgTable(
     triggerId: text("trigger_id").notNull(),
     /** Hash of the trigger's event, target, behavior and config. */
     fingerprint: text("fingerprint").notNull(),
+    /** The delivery that set the latch; delivered again, it may still fire. */
+    dispatchKey: text("dispatch_key"),
     /** When the aggregate became met and the trigger fired. */
     latchedAt: timestamp("latched_at").defaultNow().notNull(),
   },
   (t) => ({
     pk: primaryKey({ columns: [t.automationId, t.triggerId] }),
   }),
+);
+
+/**
+ * Webhook subscriptions of older releases that were converted to an automation
+ * once. The automation itself is no record of that: it can be deleted, and must
+ * then not come back on the next start.
+ */
+export const automationConvertedSubscriptions = pgTable(
+  "automation_converted_subscriptions",
+  {
+    subscriptionId: text("subscription_id").primaryKey(),
+    convertedAt: timestamp("converted_at").defaultNow().notNull(),
+  },
 );

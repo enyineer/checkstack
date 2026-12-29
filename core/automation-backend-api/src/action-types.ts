@@ -478,6 +478,15 @@ export interface TriggerDefinition<
   entityKind?: string;
 
   /**
+   * Whether what an entity-driven trigger is about is (still) true of the
+   * entity in `state`. Not set by plugins directly; declare it on
+   * `defineEntityTrigger`.
+   */
+  stillHolds?(args: {
+    state: Record<string, unknown>;
+    payload: TPayload;
+  }): boolean;
+  /**
    * Set when the trigger is a compiled OUTCOME (see
    * `outcomes/outcome-compiler.ts`): the dispatch gate then decides firing
    * from the trigger's `target` / `behavior` instead of `evaluateConfig`.
@@ -584,7 +593,10 @@ export interface DryRunReport {
  *   `produces` schema) and continues dispatch.
  * - `success: false` triggers either a halt or, if the action has
  *   `continue_on_error: true`, logged-and-skipped behavior.
- * - `retryAfterMs` is honored by the queue when set.
+ * - `ok: false` with `retryAfterMs` runs `execute` AGAIN after that time: the
+ *   run waits meanwhile, for at most one hour, and the step is tried again at
+ *   most three times before it fails. Set it only when repeating the action is
+ *   safe. An `error` with `retryable: false` fails the step at once.
  */
 export interface ActionResult<TArtifact = unknown> {
   ok: boolean;

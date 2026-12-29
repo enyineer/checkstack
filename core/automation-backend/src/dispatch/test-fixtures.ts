@@ -19,6 +19,7 @@ import {
 import { createTriggerRegistry, type TriggerRegistry } from "../trigger-registry";
 import type { ArtifactStore, PersistedArtifact } from "../artifact-store";
 
+import { DwellGoneError } from "./types";
 import type {
   CreateRunInput,
   CreateStepInput,
@@ -36,6 +37,9 @@ import type {
 } from "./types";
 import type { RunStateSnapshot, RunStateStore } from "./run-state-store";
 
+const isActive = (run: LoadedRun) =>
+  ["pending", "running", "waiting"].includes(run.status);
+
 export function createInMemoryRunStore(opts?: {
   /**
    * Called with the ids of runs cancelled by `cancelActiveRuns`, so a
@@ -44,6 +48,10 @@ export function createInMemoryRunStore(opts?: {
    * run-state in the same operation.
    */
   onCancel?: (cancelledRunIds: string[]) => void;
+  /** Called with the initial state `createRun` stores with the run. */
+  onCreate?: (args: { runId: string } & NonNullable<CreateRunInput["initialState"]>) => void;
+  /** Delete the dwell a run is for; false when it is gone. */
+  takeDwell?: (dwellId: string) => boolean;
 }): {
   store: RunStore;
   runs: Map<string, LoadedRun>;
@@ -89,6 +97,9 @@ export function createInMemoryRunStore(opts?: {
       return dispatchKeys.has(`${automationId}:${dispatchKey}`);
     },
     async createRun(input: CreateRunInput): Promise<string> {
+      if (input.dwellId !== undefined && opts?.takeDwell?.(input.dwellId) === false) {
+        throw new DwellGoneError({ dwellId: input.dwellId });
+      }
       if (input.dispatchKey !== undefined) {
         dispatchKeys.add(`${input.automationId}:${input.dispatchKey}`);
       }
@@ -106,6 +117,7 @@ export function createInMemoryRunStore(opts?: {
         startedAt: new Date(),
         finishedAt: null,
       });
+      if (input.initialState) opts?.onCreate?.({ runId: id, ...input.initialState });
       return id;
     },
     async updateRunSubject(runId, subject) {
@@ -114,7 +126,7 @@ export function createInMemoryRunStore(opts?: {
     },
     async updateRunStatus(runId, status, errorMessage) {
       const r = runs.get(runId);
-      if (!r) return;
+      if (!r || !isActive(r)) return false;
       r.status = status;
       r.errorMessage = errorMessage ?? null;
       r.finishedAt = ["success", "failed", "cancelled", "skipped"].includes(
@@ -122,6 +134,7 @@ export function createInMemoryRunStore(opts?: {
       )
         ? new Date()
         : null;
+      return true;
     },
     async loadRun(runId) {
       return runs.get(runId);
@@ -227,6 +240,8 @@ export function createInMemoryRunStore(opts?: {
         filterTemplate: input.filterTemplate,
         timeoutAt: input.timeoutAt,
         waitConfig: input.waitConfig ?? null,
+        wokenAt: null,
+        wakePayload: null,
         createdAt: new Date(),
       });
       return id;
@@ -243,6 +258,8 @@ export function createInMemoryRunStore(opts?: {
         filterTemplate: null,
         timeoutAt: input.timeoutAt,
         waitConfig: input.waitConfig,
+        wokenAt: null,
+        wakePayload: null,
         createdAt: new Date(),
       });
       wakeRefs.set(id, new Set(input.wakeRefs));
@@ -281,6 +298,18 @@ export function createInMemoryRunStore(opts?: {
     async deleteWaitLock(id) {
       waitLocks.delete(id);
       wakeRefs.delete(id);
+    },
+    async markWaitLockWoken({ id, wokenAt, payload }) {
+      const lock = waitLocks.get(id);
+      if (lock && lock.wokenAt === null) {
+        waitLocks.set(id, { ...lock, wokenAt, wakePayload: payload ?? null });
+      }
+      return waitLocks.get(id);
+    },
+    async findWokenWaitLocks() {
+      return [...waitLocks.values()].filter(
+        (lock) => lock.wokenAt !== null && runs.get(lock.runId)?.status === "waiting",
+      );
     },
     async sweepExpiredWaitLocks(now) {
       const expired: LoadedWaitLock[] = [];
@@ -449,72 +478,96 @@ export function createInMemoryArtifactStore(): {
   return { store, artifacts };
 }
 
+/** What a value is once it was stored: a copy. */
+function stored<T>(value: T): T {
+  return structuredClone(value);
+}
+
+/** The state row of a run that waits (or was left behind), to seed a test with. */
+export function runStateSnapshot(
+  overrides: Partial<RunStateSnapshot> = {},
+): RunStateSnapshot {
+  return {
+    scopeSnapshot: {},
+    iterationScopes: {},
+    lastActionPath: null,
+    owner: null,
+    lastHeartbeatAt: new Date(),
+    ...overrides,
+  };
+}
+
 /**
- * @param runs - the run store's `runs` map, so `findStalledRunIds`
- *   faithfully models the real DB join that filters to `status =
- *   'running'`. Without it the fake would skip the status filter and a
- *   test couldn't observe the C1 fix (a `waiting` run must NOT be swept).
+ * @param runs - the run store's `runs` map: ownership and staleness depend on
+ *   the run's status, as in the real store.
+ * @param waitLocks - its wait locks, so a waiting run without one is stalled.
  */
-export function createInMemoryRunStateStore(
-  runs?: Map<string, LoadedRun>,
-): {
+export function createInMemoryRunStateStore({
+  runs,
+  waitLocks,
+}: {
+  runs: Map<string, LoadedRun>;
+  waitLocks: Map<string, LoadedWaitLock>;
+}): {
   store: RunStateStore;
   states: Map<string, RunStateSnapshot>;
-  locks: Set<string>;
 } {
   const states = new Map<string, RunStateSnapshot>();
-  const locks = new Set<string>();
+  const owned = ({ runId, owner }: { runId: string; owner: string }) => {
+    const state = states.get(runId);
+    return state?.owner === owner ? state : undefined;
+  };
 
   const store: RunStateStore = {
-    async upsert(input) {
-      const existing = states.get(input.runId);
-      // Mirror the real store: omitting `lastActionPath` on an existing
-      // row preserves the prior checkpoint; passing it (incl. null) sets it.
-      const lastActionPath =
-        input.lastActionPath === undefined
-          ? (existing?.lastActionPath ?? null)
-          : input.lastActionPath;
-      states.set(input.runId, {
-        scopeSnapshot: input.scopeSnapshot,
-        lastActionPath,
-        lastHeartbeatAt: new Date(),
-      });
-    },
     async load(runId) {
-      return states.get(runId);
+      const state = states.get(runId);
+      return state && { ...state, ...stored({ scopeSnapshot: state.scopeSnapshot, iterationScopes: state.iterationScopes }) };
     },
     async clear(runId) {
       states.delete(runId);
     },
-    async heartbeat(runId) {
-      const s = states.get(runId);
-      if (s) s.lastHeartbeatAt = new Date();
+    async claim({ runId, owner, status, staleBefore }) {
+      const state = states.get(runId);
+      if (!state || runs.get(runId)?.status !== status) return false;
+      const cold = state.lastHeartbeatAt < staleBefore;
+      if (!cold && (status === "running" || state.owner !== null)) return false;
+      states.set(runId, { ...state, owner, lastHeartbeatAt: new Date() });
+      return true;
+    },
+    async renew(input) {
+      const state = owned(input);
+      if (state) state.lastHeartbeatAt = new Date();
+      return state !== undefined;
+    },
+    async release(input) {
+      const state = owned(input);
+      if (state) state.owner = null;
+    },
+    async checkpoint({ scopeSnapshot, iterationScopes, lastActionPath, ...input }) {
+      const state = owned(input);
+      if (!state) return false;
+      Object.assign(state, stored({ scopeSnapshot, iterationScopes }), {
+        lastActionPath: lastActionPath ?? state.lastActionPath,
+        lastHeartbeatAt: new Date(),
+      });
+      return true;
     },
     async findStalledRunIds(threshold) {
-      const ids: string[] = [];
-      for (const [runId, s] of states.entries()) {
-        if (s.lastHeartbeatAt >= threshold) continue;
-        // Faithful model of the DB join: only `running` runs are stalled.
-        if (runs && runs.get(runId)?.status !== "running") continue;
-        ids.push(runId);
-      }
-      return ids;
-    },
-    async tryAdvisoryLock(runId) {
-      if (locks.has(runId)) return null;
-      locks.add(runId);
-      let released = false;
-      return {
-        async release() {
-          if (released) return;
-          released = true;
-          locks.delete(runId);
-        },
-      };
+      return [...runs.values()]
+        .filter((run) => {
+          const lastSign = states.get(run.id)?.lastHeartbeatAt ?? run.startedAt;
+          if (lastSign >= threshold) return false;
+          if (run.status === "running") return true;
+          return (
+            run.status === "waiting" &&
+            ![...waitLocks.values()].some((lock) => lock.runId === run.id)
+          );
+        })
+        .map((run) => run.id);
     },
   };
 
-  return { store, states, locks };
+  return { store, states };
 }
 
 export function createInMemoryDwellStore(): {
@@ -540,7 +593,13 @@ export function createInMemoryDwellStore(): {
       const existing = [...dwells.values()].find((d) =>
         matchesKey(d, input.automationId, input.triggerId, input.contextKey),
       );
-      if (existing) {
+      if (
+        existing &&
+        input.restartBefore &&
+        existing.createdAt < input.restartBefore
+      ) {
+        dwells.delete(existing.id);
+      } else if (existing) {
         return { id: existing.id, created: false, fireAt: existing.fireAt };
       }
       const id = `dwell-${++counter}`;
@@ -572,10 +631,8 @@ export function createInMemoryDwellStore(): {
       // model of the DB's `DELETE ... RETURNING` atomic claim.
       return dwells.delete(id);
     },
-    async restore(dwell) {
-      const { automationId, triggerId, contextKey } = dwell;
-      if (await store.findByKey(automationId, triggerId, contextKey)) return;
-      dwells.set(dwell.id, dwell);
+    async findByContextKey(contextKey) {
+      return [...dwells.values()].filter((d) => d.contextKey === contextKey);
     },
     async deleteByKey(automationId, triggerId, contextKey) {
       for (const [id, d] of dwells.entries()) {
@@ -848,15 +905,21 @@ export function makeDispatchDeps(opts?: {
   const stateHolder: {
     store?: ReturnType<typeof createInMemoryRunStateStore>;
   } = {};
+  const dwells = createInMemoryDwellStore();
   const runs = createInMemoryRunStore({
+    onCreate: ({ runId, owner, scopeSnapshot }) =>
+      stateHolder.store?.states.set(
+        runId,
+        runStateSnapshot({ owner, scopeSnapshot: stored(scopeSnapshot) }),
+      ),
+    takeDwell: (dwellId) => dwells.dwells.delete(dwellId),
     onCancel: (ids) => {
       for (const id of ids) stateHolder.store?.states.delete(id);
     },
   });
   const artifacts = createInMemoryArtifactStore();
-  const state = createInMemoryRunStateStore(runs.runs);
+  const state = createInMemoryRunStateStore(runs);
   stateHolder.store = state;
-  const dwells = createInMemoryDwellStore();
   const windows = createInMemoryWindowStore();
   const queue = createFakeQueueManager();
   const noopLogger = {

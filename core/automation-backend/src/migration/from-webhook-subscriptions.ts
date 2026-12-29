@@ -35,6 +35,9 @@ import { extractErrorMessage, type Logger } from "@checkstack/common";
 
 import * as schema from "../schema";
 
+/** The most the definition allows: an event above it is dropped. */
+const CONVERTED_MAX_RUNS = 1000;
+
 type Db = SafeDatabase<typeof schema>;
 
 export interface LegacySubscription {
@@ -255,8 +258,10 @@ export function buildDefinitionFor(
         config: translated.config,
       },
     ],
-    mode: "single",
-    max_runs: 10,
+    // A subscription delivered every event, also while an earlier delivery was
+    // still being sent or repeated. `single` would drop those.
+    mode: "parallel",
+    max_runs: CONVERTED_MAX_RUNS,
   };
   const parsed = AutomationDefinitionSchema.safeParse(draft);
   if (!parsed.success) {
@@ -278,9 +283,9 @@ export interface RunMigrationArgs {
 }
 
 /**
- * Run the migration once. Idempotent — already-migrated subscriptions
- * are detected via the `managed_by = "migrated-subscription:<id>"`
- * marker on the automation row.
+ * Run the migration once. Idempotent: `automation_converted_subscriptions`
+ * records what was converted, so an automation that was deleted since stays
+ * deleted.
  */
 export async function runWebhookSubscriptionMigration(
   args: RunMigrationArgs,
@@ -309,12 +314,18 @@ export async function runWebhookSubscriptionMigration(
 
   for (const sub of subscriptions) {
     const managedBy = `migrated-subscription:${sub.id}`;
-    const existing = await db
+    const [existing] = await db
       .select({ id: schema.automations.id })
       .from(schema.automations)
       .where(eq(schema.automations.managedBy, managedBy))
       .limit(1);
-    if (existing.length > 0) {
+    if (existing) {
+      // Converted by a release that kept no record: from now on the automation
+      // may be deleted without coming back.
+      await db
+        .insert(schema.automationConvertedSubscriptions)
+        .values({ subscriptionId: sub.id })
+        .onConflictDoNothing();
       skipped += 1;
       continue;
     }
@@ -334,9 +345,15 @@ export async function runWebhookSubscriptionMigration(
     }
 
     try {
-      // One transaction per subscription: the row and its `created` outbox
-      // event commit (or roll back) together.
-      await db.transaction(async (tx) => {
+      // One transaction per subscription: the row, its record and its `created`
+      // outbox event commit (or roll back) together.
+      const converted = await db.transaction(async (tx) => {
+        const [record] = await tx
+          .insert(schema.automationConvertedSubscriptions)
+          .values({ subscriptionId: sub.id })
+          .onConflictDoNothing()
+          .returning();
+        if (!record) return false;
         const [inserted] = await tx
           .insert(schema.automations)
           .values({
@@ -354,7 +371,12 @@ export async function runWebhookSubscriptionMigration(
           ids: inserted ? [inserted.id] : [],
           tx,
         });
+        return true;
       });
+      if (!converted) {
+        skipped += 1;
+        continue;
+      }
       migrated += 1;
       logger.info(
         `migration: migrated subscription ${sub.id} → automation (${sub.name})`,

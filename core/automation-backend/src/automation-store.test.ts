@@ -242,3 +242,30 @@ describe("automation-store list query filter", () => {
     expect(whereArgs).toHaveLength(4);
   });
 });
+
+describe("automation-store reads", () => {
+  const rows = [
+    row({ id: "before-limits", definition: { ...DEFINITION, description: "x".repeat(200_000) } }),
+    row({ id: "broken", name: "Broken", definition: { triggers: "?" } }),
+    row({ id: "fine" }),
+  ];
+  function dbReturning() {
+    const result = Object.assign(Promise.resolve(rows), {
+      where: () => result,
+      orderBy: () => result,
+      limit: () => result,
+      offset: () => result,
+    });
+    return { select: () => ({ from: () => result }) };
+  }
+
+  it("runs the automations from before a limit, and one broken row costs only itself", async () => {
+    const warn = mock();
+    const store = createAutomationStore(dbReturning() as never, { warn });
+    const enabled = await store.listEnabled();
+    expect(enabled.map(({ id }) => id)).toEqual(["before-limits", "fine"]);
+    const triggered = await store.findEnabledByTriggerEvent("incident.incident.created");
+    expect(triggered.map(({ id }) => id)).toEqual(["before-limits", "fine"]);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("Automation broken (Broken) is skipped");
+  });
+});

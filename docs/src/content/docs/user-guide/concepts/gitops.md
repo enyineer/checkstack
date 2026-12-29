@@ -162,7 +162,7 @@ A few honest trade-offs:
 
 - **First-pass setup is faster in the UI.** Click through, get the shape right, and you have something running.
 - **Steady-state management is faster in YAML.** Bulk renames, recurring patterns, and reviewing changes is much nicer through pull requests.
-- **Drift is real.** If someone edits a system in the UI that is GitOps-managed, the next sync will overwrite the UI edit. Decide which resources are GitOps-managed and stick to that.
+- **Drift is real.** A resource that is managed in Git is read-only in the UI, over the API and for the assistant: change its file instead. A system that is managed in Git also has its dependencies and its anomaly settings there. Decide which resources are GitOps-managed and stick to that.
 
 > [!TIP]
 > A reasonable hybrid: declare systems, groups, and health checks in YAML. Leave incidents, maintenances, and team membership in the UI. The former are "long-lived configuration"; the latter are "operational reality" that change too often for git review.

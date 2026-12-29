@@ -4,7 +4,7 @@
  * row is the source of truth; the queue job is just the wake signal and
  * cancellation is a row delete (constraint 2).
  */
-import { and, eq, isNull, lte } from "drizzle-orm";
+import { and, eq, isNull, lt, lte } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 
@@ -50,8 +50,8 @@ export function createDwellStore(db: SafeDatabase<Schema>): DwellStore {
       // Insert-if-absent. A dwell already armed for this key is preserved
       // UNCHANGED — its original `fireAt` stands so the `for:` window
       // measures "continuously matched since first arm", not "since the
-      // most recent matching event". (A genuine recover-then-recur deletes
-      // the row first via inverse-cancel / re-confirm, starting fresh.)
+      // most recent matching event". Only a row from before what it waited on
+      // ended is replaced (`restartBefore`).
 
       // The existence check, the insert-if-absent, and the lost-race re-read
       // run under one SET LOCAL search_path (a single transaction) instead of
@@ -61,6 +61,16 @@ export function createDwellStore(db: SafeDatabase<Schema>): DwellStore {
       return withScopedTransaction({
         db,
         run: async (tx) => {
+          if (input.restartBefore) {
+            await tx
+              .delete(automationDwellTimers)
+              .where(
+                and(
+                  keyWhere(input.automationId, input.triggerId, input.contextKey),
+                  lt(automationDwellTimers.createdAt, input.restartBefore),
+                ),
+              );
+          }
           // Fast path: if a row already exists for the key, return it untouched.
           // (Also covers the null-context-key case where ON CONFLICT can't
           // match, since NULLs are distinct in a Postgres unique index.)
@@ -136,32 +146,15 @@ export function createDwellStore(db: SafeDatabase<Schema>): DwellStore {
       return row ? mapRow(row) : undefined;
     },
 
-    async restore(dwell) {
-      const { automationId, triggerId, contextKey } = dwell;
-      await withScopedTransaction({
-        db,
-        run: async (tx) => {
-          // As in `arm`: without a context key there is no conflict to rely on.
-          const [newer] = await tx
-            .select({ id: automationDwellTimers.id })
-            .from(automationDwellTimers)
-            .where(keyWhere(automationId, triggerId, contextKey))
-            .limit(1);
-          if (newer) return;
-          await tx
-            .insert(automationDwellTimers)
-            .values(dwell)
-            .onConflictDoNothing();
-        },
-      });
+    async findByContextKey(contextKey) {
+      const rows = await db
+        .select()
+        .from(automationDwellTimers)
+        .where(eq(automationDwellTimers.contextKey, contextKey));
+      return rows.map((row) => mapRow(row));
     },
 
     async delete(id) {
-      // `RETURNING id` makes the delete an atomic claim: exactly one
-      // concurrent caller sees a returned row (the row the DB actually
-      // removed), every other caller gets an empty result. `fireDwell`
-      // relies on this so two pods (or the sweeper vs the queue consumer)
-      // can't both fire the same dwell.
       const deleted = await db
         .delete(automationDwellTimers)
         .where(eq(automationDwellTimers.id, id))

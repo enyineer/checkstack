@@ -160,6 +160,35 @@ describe("collectDefinitionIssues", () => {
     expect(issues).toEqual([]);
   });
 
+  it("reports a time zone nobody knows, wherever the condition is", async () => {
+    const time = (timezone?: string) => ({
+      time: { after: "08:00", weekday: [1], ...(timezone ? { timezone } : {}) },
+    });
+    const definition = {
+      ...baseDefinition(),
+      conditions: [time("Europe/Berlin"), time(), { and: [{ not: time("Berlin") }] }],
+      actions: [
+        { choose: [{ when: time("Mars/Base"), sequence: [{ delay: { seconds: 1 } }] }], else: [{ condition: time("CEST+1x") }] },
+      ],
+    };
+    const issues = await collectDefinitionIssues(definition, makeDeps());
+    const zones = issues.filter(({ path }) => path.at(-1) === "timezone");
+    expect(zones.map(({ path }) => path.join("."))).toEqual([
+      "conditions.2.and.0.not.time.timezone",
+      "actions.0.choose.0.when.time.timezone",
+      "actions.0.else.0.condition.time.timezone",
+    ]);
+    expect(zones[0]?.message).toContain("Europe/Berlin");
+  });
+
+  it("applies the size limits to what is saved, not to what is stored", async () => {
+    const definition = { ...baseDefinition(), description: "x".repeat(200_000) };
+    expect(await collectDefinitionIssues(definition, makeDeps())).toHaveLength(1);
+    expect(
+      await collectDefinitionIssues(definition, { ...makeDeps(), stored: true }),
+    ).toEqual([]);
+  });
+
   it("rejects the removed trigger.eventId alias with its path and the fix", async () => {
     const def = baseDefinition({
       conditions: ['trigger.eventId == "test.fired"'],

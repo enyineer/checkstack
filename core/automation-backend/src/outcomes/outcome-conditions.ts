@@ -198,79 +198,108 @@ export interface LocatedOutcomeCondition {
   path: Array<string | number>;
 }
 
+/** A condition that is no and / or / not, with its path. */
+export interface LocatedCondition {
+  condition: ConditionInput;
+  path: Array<string | number>;
+}
+
+function conditionLeavesIn({ condition, path }: LocatedCondition): LocatedCondition[] {
+  if (typeof condition === "string") return [{ condition, path }];
+  if ("and" in condition) {
+    return condition.and.flatMap((child, i) =>
+      conditionLeavesIn({ condition: child, path: [...path, "and", i] }),
+    );
+  }
+  if ("or" in condition) {
+    return condition.or.flatMap((child, i) =>
+      conditionLeavesIn({ condition: child, path: [...path, "or", i] }),
+    );
+  }
+  if ("not" in condition) {
+    return conditionLeavesIn({ condition: condition.not, path: [...path, "not"] });
+  }
+  return [{ condition, path }];
+}
+
 /** Every outcome condition inside one condition (through and / or / not). */
 export function outcomeConditionsIn(
   condition: ConditionInput,
   path: Array<string | number> = [],
 ): LocatedOutcomeCondition[] {
-  const found: LocatedOutcomeCondition[] = [];
-  const walk = (c: ConditionInput, p: Array<string | number>) => {
-    if (typeof c === "string") return;
-    if ("and" in c) {
-      for (const [i, child] of c.and.entries()) walk(child, [...p, "and", i]);
-      return;
-    }
-    if ("or" in c) {
-      for (const [i, child] of c.or.entries()) walk(child, [...p, "or", i]);
-      return;
-    }
-    if ("not" in c) {
-      walk(c.not, [...p, "not"]);
-      return;
-    }
-    if ("outcome" in c) found.push({ body: c.outcome, path: [...p, "outcome"] });
-  };
-  walk(condition, path);
-  return found;
+  return conditionLeavesIn({ condition, path }).flatMap((leaf) =>
+    typeof leaf.condition !== "string" && "outcome" in leaf.condition
+      ? [{ body: leaf.condition.outcome, path: [...leaf.path, "outcome"] }]
+      : [],
+  );
 }
 
-function outcomeConditionsInActions(
+function conditionsInActions(
   actions: ReadonlyArray<ActionInput>,
   basePath: Array<string | number>,
-  found: LocatedOutcomeCondition[],
-): void {
-  for (const [i, action] of actions.entries()) {
+): LocatedCondition[] {
+  return actions.flatMap((action, i): LocatedCondition[] => {
     const path = [...basePath, i];
     if ("choose" in action) {
-      for (const [b, branch] of action.choose.entries()) {
-        found.push(...outcomeConditionsIn(branch.when, [...path, "choose", b, "when"]));
-        outcomeConditionsInActions(branch.sequence, [...path, "choose", b, "sequence"], found);
-      }
-      if (action.else) outcomeConditionsInActions(action.else, [...path, "else"], found);
-    } else if ("condition" in action) {
-      found.push(...outcomeConditionsIn(action.condition, [...path, "condition"]));
-    } else if ("wait_until" in action) {
-      found.push(
-        ...outcomeConditionsIn(action.wait_until.condition, [
-          ...path,
-          "wait_until",
-          "condition",
+      return [
+        ...action.choose.flatMap((branch, b) => [
+          ...conditionLeavesIn({
+            condition: branch.when,
+            path: [...path, "choose", b, "when"],
+          }),
+          ...conditionsInActions(branch.sequence, [...path, "choose", b, "sequence"]),
         ]),
-      );
-    } else if ("repeat" in action) {
-      outcomeConditionsInActions(action.repeat.sequence, [...path, "repeat", "sequence"], found);
-    } else if ("parallel" in action) {
-      outcomeConditionsInActions(action.parallel, [...path, "parallel"], found);
-    } else if ("sequence" in action) {
-      outcomeConditionsInActions(action.sequence, [...path, "sequence"], found);
+        ...conditionsInActions(action.else ?? [], [...path, "else"]),
+      ];
     }
-  }
+    if ("condition" in action) {
+      return conditionLeavesIn({
+        condition: action.condition,
+        path: [...path, "condition"],
+      });
+    }
+    if ("wait_until" in action) {
+      return conditionLeavesIn({
+        condition: action.wait_until.condition,
+        path: [...path, "wait_until", "condition"],
+      });
+    }
+    if ("repeat" in action) {
+      return conditionsInActions(action.repeat.sequence, [...path, "repeat", "sequence"]);
+    }
+    if ("parallel" in action) {
+      return conditionsInActions(action.parallel, [...path, "parallel"]);
+    }
+    if ("sequence" in action) {
+      return conditionsInActions(action.sequence, [...path, "sequence"]);
+    }
+    return [];
+  });
 }
 
 /**
- * Every outcome condition reachable in a definition: the top-level
- * conditions and every condition in the action tree (choose.when, condition
- * steps, wait_until, and inside repeat / parallel / sequence / else).
+ * Every condition reachable in a definition, and / or / not taken apart: the
+ * top-level conditions and every condition in the action tree (choose.when,
+ * condition steps, wait_until, and inside repeat / parallel / sequence / else).
  */
+export function collectConditions(
+  definition: Pick<AutomationDefinition, "conditions" | "actions">,
+): LocatedCondition[] {
+  return [
+    ...definition.conditions.flatMap((condition, i) =>
+      conditionLeavesIn({ condition, path: ["conditions", i] }),
+    ),
+    ...conditionsInActions(definition.actions, ["actions"]),
+  ];
+}
+
+/** Every outcome condition among {@link collectConditions}. */
 export function collectOutcomeConditions(
   definition: Pick<AutomationDefinition, "conditions" | "actions">,
 ): LocatedOutcomeCondition[] {
-  const found: LocatedOutcomeCondition[] = [];
-  for (const [i, condition] of definition.conditions.entries()) {
-    found.push(...outcomeConditionsIn(condition, ["conditions", i]));
-  }
-  outcomeConditionsInActions(definition.actions, ["actions"], found);
-  return found;
+  return collectConditions(definition).flatMap(({ condition, path }) =>
+    outcomeConditionsIn(condition, path),
+  );
 }
 
 // ─── Resolution ────────────────────────────────────────────────────────────

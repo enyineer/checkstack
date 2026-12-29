@@ -1,6 +1,6 @@
 import { coreHooks, createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { entityExtensionPoint } from "@checkstack/automation-backend-api";
-import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
+import { onCatalogResourceDeleted } from "@checkstack/catalog-backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckCollectorExtensionPoint,
   healthCheckStrategyExtensionPoint,
@@ -83,18 +83,17 @@ export default createBackendPlugin({
         });
         return initResult;
       },
-      afterPluginsReady: async ({ initResult, onHook }) => {
-        // A deleted system leaves no endpoint behind. Delivered once per
-        // cluster (work-queue); the sweeper also drops any endpoint whose
-        // assignment is gone, so a missed tombstone is cleaned up later.
-        env.getExtensionPoint(entityExtensionPoint).onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            if (change.next !== null) return; // tombstone only
-            await initResult.store.removeBySystem({ systemId: change.id });
-            initResult.logger.debug(`Removed the push endpoints of deleted system ${change.id}`);
+      afterPluginsReady: async ({ onHook, initResult }) => {
+        // A deleted system leaves no endpoint behind. The sweeper also drops
+        // any endpoint whose assignment is gone.
+        onCatalogResourceDeleted({
+          onHook,
+          resourceType: catalogResourceTypes.system,
+          workerGroup: "system-cleanup",
+          handler: async ({ id }) => {
+            await initResult.store.removeBySystem({ systemId: id });
+            initResult.logger.debug(`Removed the push endpoints of deleted system ${id}`);
           },
-          delivery: { mode: "work-queue", workerGroup: "system-cleanup", staleAfterSeconds: "never" },
         });
         onHook({
           hook: coreHooks.resourceUpdated,

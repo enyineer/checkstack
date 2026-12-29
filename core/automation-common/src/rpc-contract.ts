@@ -269,6 +269,7 @@ export const automationContract = {
     access: [automationAccess.manage],
     // UpdateAutomationInputSchema has `.id` — the automation being updated.
     instanceAccess: { by: "id", idParam: "id" },
+    gitops: { kind: "Automation", idParam: "id" },
     accessNote: {
       summary:
         "additionally, if you change `runAs` - or change the definition of an " +
@@ -323,6 +324,7 @@ export const automationContract = {
     access: [automationAccess.manage],
     // Single-resource pre-check: grants are keyed per-automation id.
     instanceAccess: { by: "id", idParam: "id" },
+    gitops: { kind: "Automation", idParam: "id" },
     deletes: { resourceType: automationResourceTypes.automation, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -362,6 +364,7 @@ export const automationContract = {
     access: [automationAccess.manage],
     // Single-resource pre-check: grants are keyed per-automation id.
     instanceAccess: { by: "id", idParam: "id" },
+    gitops: { kind: "Automation", idParam: "id" },
   })
     .input(
       z.object({

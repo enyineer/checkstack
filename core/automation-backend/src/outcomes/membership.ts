@@ -25,9 +25,7 @@
  */
 import {
   SYSTEM_ACTOR,
-  extractErrorMessage,
   defineHook,
-  type Logger,
 } from "@checkstack/common";
 import {
   TargetMembershipChangedSchema,
@@ -38,6 +36,7 @@ import {
 import type { DispatchJob } from "@checkstack/automation-common";
 import type { AutomationStore } from "../automation-store";
 import { DISPATCH_QUEUE_NAME } from "../dispatch/stage2-dispatch";
+import { forEachSettled } from "../dispatch/for-each-settled";
 import { startRunsForAutomationEvent } from "../dispatch/trigger-subscriber";
 import type { DispatchDeps } from "../dispatch/types";
 
@@ -81,54 +80,57 @@ export function createMembershipChangeEmitter(): {
 
 /**
  * Settle every enabled `first` / `all` outcome trigger after a membership
- * change. Returns how many triggers were evaluated.
+ * change. Returns how many triggers were evaluated. Throws at the end when one
+ * could not be, so the change is delivered again.
  */
 export async function handleTargetMembershipChanged({
   deps,
   automationStore,
   change,
-  logger,
   conditionEntityKinds,
+  deliveryId,
 }: {
   deps: DispatchDeps;
   automationStore: AutomationStore;
   change: TargetMembershipChanged;
-  logger: Logger;
   /**
    * Entity kinds of the outcomes usable as CONDITIONS: waits indexed under
    * their wildcard are woken (see {@link wakeOutcomeWaits}).
    */
   conditionEntityKinds?: ReadonlyArray<string>;
+  /** Identifies the change across redeliveries. */
+  deliveryId?: string;
 }): Promise<number> {
   const outcomes = deps.outcomes;
   if (!outcomes) return 0;
-  try {
+  let evaluated = 0;
+  const wake = async () => {
     await wakeOutcomeWaits({
       deps,
       change,
       conditionEntityKinds: conditionEntityKinds ?? [],
     });
-  } catch (error) {
-    logger.warn(
-      `Waking outcome waits after a ${change.dimension} membership change failed: ${extractErrorMessage(error)}`,
+  };
+  const settle = async () => {
+    const enabled = await automationStore.listEnabled();
+    const triggers = enabled.flatMap((automation) =>
+      [
+        ...new Set(
+          automation.definition.triggers
+            .filter(
+              (t) =>
+                (t.behavior === "first" || t.behavior === "all") &&
+                outcomes.outcomes.getOutcome(t.event) !== undefined,
+            )
+            .map((t) => t.event),
+        ),
+      ].map((eventId) => ({ automation, eventId })),
     );
-  }
-  const enabled = await automationStore.listEnabled();
-  let evaluated = 0;
-  for (const automation of enabled) {
-    const events = new Set(
-      automation.definition.triggers
-        .filter(
-          (t) =>
-            (t.behavior === "first" || t.behavior === "all") &&
-            outcomes.outcomes.getOutcome(t.event) !== undefined,
-        )
-        .map((t) => t.event),
-    );
-    for (const eventId of events) {
-      evaluated++;
-      try {
-        await startRunsForAutomationEvent({
+    evaluated = triggers.length;
+    await forEachSettled({
+      items: triggers,
+      run: ({ automation, eventId }) =>
+        startRunsForAutomationEvent({
           deps,
           automation,
           eventId,
@@ -138,14 +140,11 @@ export async function handleTargetMembershipChanged({
           actor: SYSTEM_ACTOR,
           contextKey: null,
           outcomeSource: { kind: "membership", change },
-        });
-      } catch (error) {
-        logger.warn(
-          `Outcome re-evaluation after a ${change.dimension} membership change failed for ${automation.id}/${eventId}: ${extractErrorMessage(error)}`,
-        );
-      }
-    }
-  }
+          deliveryId,
+        }),
+    });
+  };
+  await forEachSettled({ items: [wake, settle], run: (step) => step() });
   return evaluated;
 }
 

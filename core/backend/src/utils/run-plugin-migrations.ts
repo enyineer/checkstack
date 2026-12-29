@@ -1,7 +1,7 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { migrate as defaultMigrate } from "drizzle-orm/node-postgres/migrator";
 import type { Pool, PoolClient } from "pg";
 import { rootLogger } from "../logger";
+import { migrateOneByOne } from "./migrate-one-by-one";
 import { buildPendingIndexesOnline } from "./online-index-builds";
 import { inspectMigrations, type MigrationDrift } from "./migration-drift";
 import {
@@ -46,7 +46,7 @@ export interface RunPluginMigrationsArgs {
    * connection.
    */
   createMigrationDb?: (client: PoolClient) => MigrationDb;
-  /** Drizzle's migrator. Injectable for tests. */
+  /** Runs the pending migrations. Injectable for tests. */
   migrate?: (
     db: MigrationDb,
     config: { migrationsFolder: string; migrationsSchema: string },
@@ -196,7 +196,7 @@ const defaultRelocateLegacyObjects = async ({
  * ## Online index builds and the migration lock
  *
  * Plain `CREATE INDEX` statements on tables that already exist would block
- * writes for the whole (single-transaction) migration. Before the migrator
+ * writes for the whole migration. Before the migrator
  * runs, {@link buildPendingIndexesOnline} builds them `CONCURRENTLY` outside a
  * transaction and rewrites them to `IF NOT EXISTS` in `migrationsFolder` (the
  * disposable runtime copy). The whole pass runs under a per-schema session
@@ -207,8 +207,8 @@ const defaultRelocateLegacyObjects = async ({
  * The `search_path` must be set on the exact connection the migration
  * statements run on. Setting it at the *session* level on the shared pool does
  * NOT guarantee that, for the same reason session-level advisory locks don't
- * (see `advisory-lock.ts`): Drizzle's `migrate()` wraps all pending migrations
- * in one transaction, and with a `pg.Pool` that transaction can check out a
+ * (see `advisory-lock.ts`): each migration runs in a transaction, and with a
+ * `pg.Pool` that transaction can check out a
  * *different* physical connection than the one the `SET` ran on. Binding the
  * migrator (and the relocation) to ONE pinned client guarantees every statement
  * runs on the connection we prepared.
@@ -218,7 +218,7 @@ export async function runPluginMigrations({
   migrationsFolder,
   migrationsSchema,
   createMigrationDb = (client) => drizzle(client),
-  migrate = defaultMigrate,
+  migrate = migrateOneByOne,
   runtimeInstalled = false,
   relocateLegacyObjects = defaultRelocateLegacyObjects,
   buildIndexesOnline = defaultBuildIndexesOnline,

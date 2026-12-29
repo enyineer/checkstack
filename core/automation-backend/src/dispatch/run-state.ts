@@ -18,12 +18,14 @@ import {
 } from "@checkstack/automation-common";
 
 import {
+  automationDwellTimers,
   automationRunState,
   automationRunSteps,
   automationRuns,
   automationWaitLocks,
   automationWakeIndex,
 } from "../schema";
+import { DwellGoneError } from "./types";
 import type {
   CreateRunInput,
   CreateStepInput,
@@ -44,6 +46,7 @@ type Schema = {
   automationWaitLocks: typeof automationWaitLocks;
   automationRunState: typeof automationRunState;
   automationWakeIndex: typeof automationWakeIndex;
+  automationDwellTimers: typeof automationDwellTimers;
 };
 
 /** The kind-level wildcard ref for a `${kind}:${id}` ref. */
@@ -68,7 +71,8 @@ export interface RunChange {
   triggerEventId?: string | null;
 }
 
-const ACTIVE_STATUSES = ["pending", "running", "waiting"] as const;
+/** A run that has not ended. */
+export const ACTIVE_RUN_STATUSES = ["pending", "running", "waiting"] as const;
 
 /**
  * Predicate for "active runs of this automation". When `contextKey` is
@@ -83,7 +87,7 @@ function activeRunsPredicate(
 ) {
   const conditions = [
     eq(automationRuns.automationId, automationId),
-    inArray(automationRuns.status, [...ACTIVE_STATUSES]),
+    inArray(automationRuns.status, [...ACTIVE_RUN_STATUSES]),
   ];
   if (contextKey !== undefined) {
     conditions.push(
@@ -93,6 +97,23 @@ function activeRunsPredicate(
     );
   }
   return and(...conditions);
+}
+
+/** Delete what a canceled run could continue from. */
+export async function deleteSuspendedState({
+  tx,
+  runIds,
+}: {
+  tx: Pick<SafeDatabase<Schema>, "delete">;
+  runIds: string[];
+}): Promise<void> {
+  if (runIds.length === 0) return;
+  await tx
+    .delete(automationWaitLocks)
+    .where(inArray(automationWaitLocks.runId, runIds));
+  await tx
+    .delete(automationRunState)
+    .where(inArray(automationRunState.runId, runIds));
 }
 
 export function createRunStore(
@@ -124,22 +145,41 @@ export function createRunStore(
   return {
     async createRun(input: CreateRunInput): Promise<string> {
       const subject = normalizeRunSubject(input.subject);
-      const [row] = await db
-        .insert(automationRuns)
-        .values({
-          automationId: input.automationId,
-          triggerId: input.triggerId,
-          triggerEventId: input.triggerEventId,
-          triggerPayload: input.triggerPayload,
-          triggerPayloadVersion: input.triggerPayloadVersion ?? 1,
-          contextKey: input.contextKey,
-          dispatchKey: input.dispatchKey,
-          subject,
-          systemIds: subject.systems,
-          status: "running",
-        })
-        .returning({ id: automationRuns.id });
-      if (!row) throw new Error("createRun: insert returned no rows");
+      const { dwellId, initialState } = input;
+      const row = await db.transaction(async (tx) => {
+        if (dwellId !== undefined) {
+          const deleted = await tx
+            .delete(automationDwellTimers)
+            .where(eq(automationDwellTimers.id, dwellId))
+            .returning({ id: automationDwellTimers.id });
+          if (deleted.length === 0) throw new DwellGoneError({ dwellId });
+        }
+        const [inserted] = await tx
+          .insert(automationRuns)
+          .values({
+            automationId: input.automationId,
+            triggerId: input.triggerId,
+            triggerEventId: input.triggerEventId,
+            triggerPayload: input.triggerPayload,
+            triggerPayloadVersion: input.triggerPayloadVersion ?? 1,
+            contextKey: input.contextKey,
+            dispatchKey: input.dispatchKey,
+            subject,
+            systemIds: subject.systems,
+            status: "running",
+          })
+          .returning({ id: automationRuns.id });
+        if (!inserted) throw new Error("createRun: insert returned no rows");
+        // Nothing to mask yet: the run has not resolved any secret.
+        if (initialState) {
+          await tx.insert(automationRunState).values({
+            runId: inserted.id,
+            scopeSnapshot: initialState.scopeSnapshot,
+            owner: initialState.owner,
+          });
+        }
+        return inserted;
+      });
       automationRunsCounter.current?.increment();
       announce({
         runId: row.id,
@@ -166,7 +206,7 @@ export function createRunStore(
       return rows.length > 0;
     },
 
-    async updateRunStatus(runId, status, errorMessage): Promise<void> {
+    async updateRunStatus(runId, status, errorMessage): Promise<boolean> {
       const isTerminal =
         status === "success" ||
         status === "failed" ||
@@ -185,7 +225,12 @@ export function createRunStore(
           errorMessage: maskedError,
           finishedAt: isTerminal ? new Date() : null,
         })
-        .where(eq(automationRuns.id, runId))
+        .where(
+          and(
+            eq(automationRuns.id, runId),
+            inArray(automationRuns.status, [...ACTIVE_RUN_STATUSES]),
+          ),
+        )
         .returning({
           contextKey: automationRuns.contextKey,
           systemIds: automationRuns.systemIds,
@@ -195,7 +240,7 @@ export function createRunStore(
       // Drop the run's accumulated mask set once it is terminal (memory-only).
       if (isTerminal) secretRegistry?.drop(runId);
       const updated = updatedRows[0];
-      if (!updated) return;
+      if (!updated) return false;
       announce({
         runId,
         automationId: updated.automationId,
@@ -205,6 +250,7 @@ export function createRunStore(
         errorMessage: maskedError,
         triggerEventId: updated.triggerEventId,
       });
+      return true;
     },
 
     async loadRun(runId: string): Promise<LoadedRun | undefined> {
@@ -274,32 +320,25 @@ export function createRunStore(
       reason: string,
       contextKey?: string | null,
     ): Promise<string[]> {
-      const rows = await db
-        .update(automationRuns)
-        .set({
-          status: "cancelled",
-          errorMessage: reason,
-          finishedAt: new Date(),
-        })
-        .where(activeRunsPredicate(automationId, contextKey))
-        .returning({ id: automationRuns.id });
-      const ids = rows.map((r) => r.id);
-      // Tear down the cancelled runs' suspension state in the SAME
-      // operation: delete their wait locks and durable run-state so a
-      // later wake (wakeWaitingRuns / delay-expiry / a racing queue job)
-      // can't resurrect a cancelled run. Mirrors the operator cancelRun
-      // path. (resumeRun also guards on status, but cleaning up here stops
-      // the sweeper from even re-ticking an orphaned lock.)
-      if (ids.length > 0) {
-        await db
-          .delete(automationWaitLocks)
-          .where(inArray(automationWaitLocks.runId, ids));
-        await db
-          .delete(automationRunState)
-          .where(inArray(automationRunState.runId, ids));
-        // Drop each run's in-memory mask set (terminal).
-        for (const id of ids) secretRegistry?.drop(id);
-      }
+      // The status and the teardown commit together: a wake that sees the
+      // canceled status finds no wait lock, and an execution in progress finds
+      // its state row gone before its next step and stops.
+      const ids = await db.transaction(async (tx) => {
+        const rows = await tx
+          .update(automationRuns)
+          .set({
+            status: "cancelled",
+            errorMessage: reason,
+            finishedAt: new Date(),
+          })
+          .where(activeRunsPredicate(automationId, contextKey))
+          .returning({ id: automationRuns.id });
+        const cancelled = rows.map((r) => r.id);
+        await deleteSuspendedState({ tx, runIds: cancelled });
+        return cancelled;
+      });
+      // The mask sets stay: a canceled run may be in the middle of a step here,
+      // whose output is still stored. Its execution drops them when it stops.
       return ids;
     },
 
@@ -518,6 +557,30 @@ export function createRunStore(
       await db.delete(automationWaitLocks).where(eq(automationWaitLocks.id, id));
     },
 
+    async markWaitLockWoken({ id, wokenAt, payload }) {
+      await db
+        .update(automationWaitLocks)
+        .set({ wokenAt, wakePayload: payload })
+        .where(
+          and(eq(automationWaitLocks.id, id), isNull(automationWaitLocks.wokenAt)),
+        );
+      return this.loadWaitLock(id);
+    },
+
+    async findWokenWaitLocks(): Promise<LoadedWaitLock[]> {
+      const rows = await db
+        .select({ lock: automationWaitLocks })
+        .from(automationWaitLocks)
+        .innerJoin(automationRuns, eq(automationRuns.id, automationWaitLocks.runId))
+        .where(
+          and(
+            isNotNull(automationWaitLocks.wokenAt),
+            eq(automationRuns.status, "waiting"),
+          ),
+        );
+      return rows.map((r) => mapWaitLock(r.lock, logger));
+    },
+
     async sweepExpiredWaitLocks(now: Date): Promise<LoadedWaitLock[]> {
       const rows = await db
         .select()
@@ -555,6 +618,8 @@ function mapWaitLock(
       logger,
       context: `Wait lock ${row.id}`,
     }),
+    wokenAt: row.wokenAt,
+    wakePayload: row.wakePayload,
     createdAt: row.createdAt,
   };
 }
