@@ -993,17 +993,10 @@ export function createTriageService({
       // can tell which systems are public, show none (fail closed).
       return isGuestPrincipal(principal) ? new Set() : null;
     }
-    try {
-      const ids = await directory.listReadableSystemIds({ principal });
-      return ids ? new Set(ids) : new Set();
-    } catch (error) {
-      logger.warn(
-        `[triage] readable systems failed: ${extractErrorMessage(error)}`,
-      );
-      // Fail CLOSED: when the directory errors we cannot tell which systems the
-      // caller may read, so none are shown (never "everything").
-      return new Set();
-    }
+    // A failed lookup is thrown: an empty set would show "No problems found"
+    // to someone whose systems are down.
+    const ids = await directory.listReadableSystemIds({ principal });
+    return ids ? new Set(ids) : new Set();
   };
 
   /**
@@ -1295,36 +1288,29 @@ export function createTriageService({
       if (!readable || readable.size === 0) return empty;
       const directory = registry.directory;
       if (!directory) return empty;
-      try {
-        if (directory.searchSystemNames) {
-          const found = await directory.searchSystemNames({
-            systemIds: [...readable],
-            query: (query ?? "").trim(),
-            limit: pageSize,
-            offset: start,
-          });
-          return {
-            systems: found.systems,
-            total: found.total,
-            hasMore: start + found.systems.length < found.total,
-          };
-        }
-        const described = await describe([...readable]);
-        return pageSystemOptions({
-          systems: [...described.entries()].map(([id, d]) => ({
-            id,
-            name: d.name,
-          })),
-          query,
+      if (directory.searchSystemNames) {
+        const found = await directory.searchSystemNames({
+          systemIds: [...readable],
+          query: (query ?? "").trim(),
           limit: pageSize,
           offset: start,
         });
-      } catch (error) {
-        logger.warn(
-          `[triage] wall-link system search failed: ${extractErrorMessage(error)}`,
-        );
-        return empty;
+        return {
+          systems: found.systems,
+          total: found.total,
+          hasMore: start + found.systems.length < found.total,
+        };
       }
+      const described = await describe([...readable]);
+      return pageSystemOptions({
+        systems: [...described.entries()].map(([id, d]) => ({
+          id,
+          name: d.name,
+        })),
+        query,
+        limit: pageSize,
+        offset: start,
+      });
     },
 
     async forgetSystem({ systemId }) {

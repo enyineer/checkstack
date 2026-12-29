@@ -71,7 +71,7 @@ import {
   countLabel,
   extractErrorMessage } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
-import { searchCatalogSystems } from "./system-search";
+import { createSystemMatchReader, searchCatalogSystems } from "./system-search";
 import { createCatalogNotificationAccessResolver } from "./notification-access";
 import { EntityService } from "./services/entity-service";
 import { registerCatalogGitOpsKinds } from "./catalog-gitops-register";
@@ -466,11 +466,11 @@ export default createBackendPlugin({
               id: "systems",
               label: "Systems",
               order: 0, // First: systems are the primary search target
-              search: async ({ query, context: { filterAccessibleIds } }) =>
+              search: ({ query, context }) =>
                 searchCatalogSystems({
-                  systems: await typedDb.select().from(schema.systems),
+                  readMatches: createSystemMatchReader({ db: typedDb }),
                   query,
-                  filterAccessibleIds,
+                  context,
                 }),
             },
           ],

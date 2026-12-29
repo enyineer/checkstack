@@ -90,7 +90,8 @@ interface Harness {
   state: {
     dashboard: Dashboard | undefined;
     canView: boolean;
-    alive: boolean;
+    /** The access lookup fails (auth unreachable) instead of answering. */
+    accessLookupFails: boolean;
     readable: Set<string>;
     cache: Map<string, unknown>;
     reader: DashboardSnapshotReader["read"];
@@ -105,7 +106,7 @@ function harness(initial: Partial<Harness["state"]> = {}): Harness {
   const state: Harness["state"] = {
     dashboard: dashboard([panel({ id: "p1", queries: [query("A")] })]),
     canView: true,
-    alive: true,
+    accessLookupFails: false,
     readable: new Set(["sys-1"]),
     cache: new Map(),
     reader: async ({ systemId }) => {
@@ -130,11 +131,11 @@ function harness(initial: Partial<Harness["state"]> = {}): Harness {
     getDashboard: async () => state.dashboard,
     canViewDashboard: async ({ principal }) => {
       state.viewers.push(principal);
+      if (state.accessLookupFails) throw new Error("auth unreachable");
       return state.canView;
     },
     readableSystemIds: async ({ ids }) =>
       new Set(ids.filter((id) => state.readable.has(id))),
-    accessChecksAlive: async () => state.alive,
     dataSourceSpec: (id) => (id.startsWith("src.") ? spec : undefined),
     snapshotReader: (id) =>
       id === "src.ok" || id === "src.restricted"
@@ -261,8 +262,8 @@ describe("read as the creator", () => {
     expect(result).toEqual({ state: "unavailable", revoke: true });
   });
 
-  it("revokes when the creator lost access and the checks are alive", async () => {
-    const h = harness({ canView: false, alive: true });
+  it("revokes when the creator lost access", async () => {
+    const h = harness({ canView: false });
     const result = await createDashboardWallView(h.deps).read({
       scope,
       creator,
@@ -274,16 +275,18 @@ describe("read as the creator", () => {
     expect(h.reads).toHaveLength(0);
   });
 
-  it("does not revoke when the access checks themselves are down", async () => {
-    const h = harness({ canView: false, alive: false });
-    const result = await createDashboardWallView(h.deps).read({
-      scope,
-      creator,
-      linkName: "TV",
-      now: NOW,
-      readIssues: noIssues,
-    });
-    expect(result).toEqual({ state: "unavailable", revoke: false });
+  it("throws instead of revoking when the access lookup itself fails", async () => {
+    // Triage answers `unavailable` to a throw and keeps the link.
+    const h = harness({ accessLookupFails: true });
+    await expect(
+      createDashboardWallView(h.deps).read({
+        scope,
+        creator,
+        linkName: "TV",
+        now: NOW,
+        readIssues: noIssues,
+      }),
+    ).rejects.toThrow("auth unreachable");
   });
 
   it("hands the reader the issue reader bound to the creator, not a service read", async () => {
