@@ -123,6 +123,7 @@ import {
   CONCURRENCY_MODE_LABELS,
   CONCURRENCY_SCOPE_LABELS,
   optionsOf,
+  clampMaxRuns,
   usesMaxRuns,
 } from "../editor/select-options";
 
@@ -1151,9 +1152,7 @@ const AutomationEditContent: React.FC = () => {
                       max={1000}
                       value={runSettings.max_runs}
                       onChange={(e) => {
-                        setRunSettings({
-                          max_runs: Math.min(1000, Math.max(1, Number(e.target.value))),
-                        });
+                        setRunSettings({ max_runs: clampMaxRuns({ text: e.target.value }) });
                       }}
                       disabled={!canManage || !canChangeRunSettings}
                     />

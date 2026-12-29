@@ -48,6 +48,11 @@ export function usesMaxRuns({ mode }: { mode: AutomationDefinition["mode"] }): b
   return mode === "parallel" || mode === "queued";
 }
 
+/** The typed `max_runs`, within the bounds its schema allows. */
+export function clampMaxRuns({ text }: { text: string }): number {
+  return Math.min(1000, Math.max(1, Number(text)));
+}
+
 export type RepeatModeKind = "count" | "for_each" | "while" | "until";
 
 export const REPEAT_MODE_LABELS: Readonly<Record<RepeatModeKind, SelectOptionLabel>> = {
