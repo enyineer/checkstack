@@ -72,6 +72,7 @@ import { AiSystemScopeRegistry } from "./system-scope";
 import { createChatService } from "./chat/chat-service";
 import type { ChatConnectionResolver } from "./chat/chat-service";
 import { createChatRequestHandler } from "./chat/chat-handler";
+import { createToolInputRedactor } from "./redact-input";
 import { createActiveChatStreams } from "./chat/active-streams";
 import { enforceToolBudget } from "./rate-limit/tool-budget";
 import { enforceSpendCap, recordSpend } from "./rate-limit/spend-ledger";
@@ -283,11 +284,15 @@ export default createBackendPlugin({
         // Phase 3: the audit log + propose/apply token store (the proposed row
         // IS the token). Shared Postgres — scale-correct across pods.
         const store = createAiToolCallStore({ db });
+        const redactInput = createToolInputRedactor({
+          validators: registryValidators,
+        });
         const proposeApply = createProposeApplyService({
           registry,
           resolver,
           store,
           eventBus,
+          redactInput,
         });
 
         // Phase 4: durable conversation + message persistence (shared Postgres,
@@ -657,6 +662,8 @@ export default createBackendPlugin({
           db,
           logger,
           internalUrl,
+          redactInput,
+          turns: chatStreams,
         });
         rpc.registerHttpHandler({
           handler: createChatRequestHandler({

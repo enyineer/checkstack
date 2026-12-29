@@ -222,6 +222,83 @@ async function acceptsOlderShape({
   }
 }
 
+/** Which registered part an opaque config belongs to, and where the input says so. */
+async function resolveConfigType({
+  hint,
+  path,
+  input,
+  validator,
+}: {
+  hint: RegistryConfigHint;
+  path: string[];
+  input: unknown;
+  validator: ConfigRegistryValidator;
+}): Promise<{ typeId?: string; typePath: string[]; missingObjectId?: string }> {
+  const textAt = (at: string[]): string | undefined => {
+    const raw = readPath(input, at);
+    return typeof raw === "string" && raw.length > 0 ? raw : undefined;
+  };
+  if (hint.typeKey !== undefined) {
+    const typePath = [...path.slice(0, -1), hint.typeKey];
+    return { typePath, typeId: textAt(typePath) };
+  }
+  if (hint.typeField !== undefined) {
+    const typePath = hint.typeField.split(".");
+    return { typePath, typeId: textAt(typePath) };
+  }
+  if (hint.objectIdField !== undefined && validator.typeOfObject) {
+    const typePath = hint.objectIdField.split(".");
+    const objectId = textAt(typePath);
+    if (objectId === undefined) return { typePath };
+    const typeId = await validator.typeOfObject({ objectId });
+    return typeId === undefined
+      ? { typePath, missingObjectId: objectId }
+      : { typePath, typeId };
+  }
+  return { typePath: path };
+}
+
+/** One opaque config of an input, with the schema of the part it configures. */
+export interface LocatedRegistryConfig {
+  path: string[];
+  value: unknown;
+  /** Undefined when the part is unknown here: nothing says which fields are secret. */
+  schema: z.ZodType | undefined;
+}
+
+/** Every opaque config an input carries, each with its part's schema. */
+export async function locateRegistryConfigs({
+  fields,
+  input,
+  validators,
+}: {
+  fields: readonly RegistryConfigField[];
+  input: unknown;
+  validators: RegistryConfigValidators | undefined;
+}): Promise<LocatedRegistryConfig[]> {
+  const located: LocatedRegistryConfig[] = [];
+  for (const { path: pattern, hint } of fields) {
+    const validator = validators?.get(hint.registry);
+    for (const path of expandConfigPaths({ input, path: pattern })) {
+      const value = readPath(input, path);
+      if (value === undefined || value === null) continue;
+      const resolved = validator
+        ? await resolveConfigType({ hint, path, input, validator })
+        : undefined;
+      const typeId = resolved?.typeId;
+      located.push({
+        path,
+        value,
+        schema:
+          validator && typeId !== undefined
+            ? validator.schemaOf({ typeId })
+            : undefined,
+      });
+    }
+  }
+  return located;
+}
+
 /**
  * Validate every `registryConfig` field of a (base-validated) procedure input
  * against the part schema its validator resolves. Returns every issue; an
@@ -255,29 +332,18 @@ export async function validateRegistryConfigs({
       continue;
     }
 
-    let typeId: string | undefined;
-    let typePath: string[] = path;
-    if (hint.typeKey !== undefined) {
-      typePath = [...path.slice(0, -1), hint.typeKey];
-      const raw = readPath(input, typePath);
-      typeId = typeof raw === "string" && raw.length > 0 ? raw : undefined;
-    } else if (hint.typeField !== undefined) {
-      typePath = hint.typeField.split(".");
-      const raw = readPath(input, typePath);
-      typeId = typeof raw === "string" && raw.length > 0 ? raw : undefined;
-    } else if (hint.objectIdField !== undefined && validator.typeOfObject) {
-      const idPath = hint.objectIdField.split(".");
-      const objectId = readPath(input, idPath);
-      if (typeof objectId === "string" && objectId.length > 0) {
-        typeId = await validator.typeOfObject({ objectId });
-        if (typeId === undefined) {
-          issues.push({
-            path: idPath,
-            message: `No ${label.toLowerCase()} has the id "${objectId}". Look the id up with the matching list tool and retry.`,
-          });
-          continue;
-        }
-      }
+    const { typeId, typePath, missingObjectId } = await resolveConfigType({
+      hint,
+      path,
+      input,
+      validator,
+    });
+    if (missingObjectId !== undefined) {
+      issues.push({
+        path: typePath,
+        message: `No ${label.toLowerCase()} has the id "${missingObjectId}". Look the id up with the matching list tool and retry.`,
+      });
+      continue;
     }
     if (typeId === undefined) continue;
 

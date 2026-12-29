@@ -12,6 +12,7 @@ import {
   type DuplicateToolCallResult,
   type ValidationFeedbackResult,
 } from "./sdk-tools";
+import { whenInput } from "@checkstack/common";
 
 function tool(
   name: string,
@@ -173,6 +174,30 @@ describe("buildAgentSdkTools — 3-tier gating", () => {
       callbacks: callbacks(),
     });
     expect(Object.keys(sdk)).toEqual(["incident.list"]);
+  });
+});
+
+describe("buildAgentSdkTools: one call of a mutate tool can need a person", () => {
+  test("auto mode applies the harmless input and proposes the other", async () => {
+    const cb = callbacks();
+    const sdk = buildAgentSdkTools({
+      tools: [
+        {
+          ...tool("demo_test", "mutate"),
+          destructiveWhen: whenInput({
+            schema: z.object({ value: z.string() }),
+            is: ({ value }) => value === "with-secret",
+          }),
+        },
+      ],
+      principal,
+      mode: "auto",
+      callbacks: cb,
+    });
+    const options = { toolCallId: "t1", messages: [] };
+    await sdk.demo_test?.execute?.({ value: "plain" }, options);
+    await sdk.demo_test?.execute?.({ value: "with-secret" }, options);
+    expect(cb.calls).toEqual(["budget", "autoApply", "budget", "propose"]);
   });
 });
 

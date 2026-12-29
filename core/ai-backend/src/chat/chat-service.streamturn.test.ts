@@ -55,6 +55,7 @@ mock.module("ai", () => ({
     streamTextCalls.push({ system: args.system, messages: args.messages });
     lastOnFinish = args.onFinish;
     return {
+      consumeStream: async () => {},
       toUIMessageStreamResponse: (opts?: {
         onError?: (error: unknown) => string;
       }) => {
@@ -466,7 +467,7 @@ describe("streamDecision (post-confirm-card acknowledgment)", () => {
 
     // The decision note is delivered to the model (server-derived summary).
     const serialized = JSON.stringify(streamTextCalls[0]?.messages);
-    expect(serialized).toContain("applied successfully");
+    expect(serialized).toContain("it has been carried out");
     expect(serialized).toContain("Create health check");
     expect(serialized).toContain("google-com-http");
 

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { whenInput } from "@checkstack/common";
 import { z } from "zod";
 import type {
   AuthService,
@@ -141,6 +142,7 @@ function createFakeStore(): AiToolCallStore & {
       const updated = {
         ...row,
         status: "applied",
+        proposedPayload: null,
         appliedAt: new Date(),
         appliedByKind: applier.kind,
         appliedById: applier.id,
@@ -148,6 +150,7 @@ function createFakeStore(): AiToolCallStore & {
       rows.set(rowId, updated);
       return updated;
     },
+    async finishProposal() {},
     async recordFailed() {
       return undefined;
     },
@@ -365,6 +368,8 @@ const managerPrincipal: AuthUser = {
     "ai.skill.read",
   ],
 };
+
+process.env.ENCRYPTION_MASTER_KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
 describe("MCP server (stateless Streamable-HTTP)", () => {
   test("initialize returns the protocol version and sends NO session header", async () => {
@@ -693,6 +698,36 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       });
       expect(res.status).toBe(403);
       expect(applied).toHaveLength(0);
+    });
+
+    test("writeTools=non-destructive refuses the calls of a mutate tool that count as destructive", async () => {
+      const { handler, applied } = buildHarness({
+        principal: managerPrincipal,
+        policy: "non-destructive",
+        extraTools: [
+          {
+            ...writeTool({
+              name: "storage_select",
+              rule: "incident.incident.manage",
+              effect: "mutate",
+            }),
+            destructiveWhen: whenInput({
+              schema: z.object({ id: z.string() }),
+              is: ({ id }) => id === "off",
+            }),
+          },
+        ],
+      });
+      const call = (id: string) =>
+        rpc({
+          handler,
+          method: "tools/call",
+          params: { name: "storage_select", arguments: { id } },
+        });
+      const refused = await call("off");
+      expect(refused.res.status).toBe(403);
+      expect(applied).toHaveLength(0);
+      expect((await call("on")).res.status).toBe(200);
     });
 
     test("writeTools=non-destructive lists mutate but not destructive, and refuses destructive calls", async () => {

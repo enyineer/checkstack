@@ -47,6 +47,10 @@ const ProjectResultSchema = z.custom<(output: unknown) => unknown>(
   (value) => typeof value === "function",
   "projectResult must be a function",
 );
+const DestructiveWhenSchema = z.custom<(input: unknown) => boolean>(
+  (value) => typeof value === "function",
+  "destructiveWhen must be a function",
+);
 
 /**
  * Runtime validation of a contract's `ai` metadata. The contract type already
@@ -83,6 +87,7 @@ export const AiExposureSchema = z.union([
     callAssistant: z.literal(true).optional(),
     projectResult: ProjectResultSchema.optional(),
     preview: PreviewSchema.optional(),
+    destructiveWhen: DestructiveWhenSchema.optional(),
   }),
   z.object({ exclude: z.string().trim().min(1) }),
   z.object({ handTool: z.object({ id: z.string().trim().min(1) }) }),
@@ -407,6 +412,8 @@ export function buildProjectedTool({
   );
   const plan = planProjectedInput({ schema: def.inputSchema });
   const input = plan.schema;
+  const destructiveWhen =
+    exposure.effect === "read" ? undefined : exposure.destructiveWhen;
   const teamGate = deriveTeamGate({ procedure });
 
   const tool: RegisteredAiTool = {
@@ -416,6 +423,11 @@ export function buildProjectedTool({
       : exposure.description,
     label: exposure.label,
     effect: exposure.effect,
+    // The contract's check sees the procedure's own input, not the wrapper.
+    destructiveWhen: destructiveWhen
+      ? (toolInput) =>
+          destructiveWhen(unwrapProjectedInput({ plan, input: toolInput }))
+      : undefined,
     input,
     output: def.outputSchema,
     requiredAccessRules,

@@ -99,6 +99,13 @@
       "when": 1797516109629,
       "tag": "0013_drop_dangling_system_references",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798557912779,
+      "tag": "0014_clear_closed_proposals",
+      "breakpoints": true
     }
   ]
 }

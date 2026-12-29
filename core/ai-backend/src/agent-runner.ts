@@ -18,7 +18,8 @@
  * `automation` transport - hand-authored tools and contract-projected ones
  * alike - run through the shared executor (`tool-executor.ts`) with the
  * principal's own client, so handler-side authz applies. Destructive tools are
- * never offered. Only core tools are offered at first; the agent discovers the
+ * never offered, and a mutate call whose input is handled like a destructive one
+ * is refused. Only core tools are offered at first; the agent discovers the
  * rest through `ai.findTools`, exactly as in chat. Mutating tools auto-apply
  * (executed directly via the principal's client); the propose/apply token gate
  * is a chat human gate, intentionally bypassed here (the run is unattended and
@@ -57,7 +58,11 @@ import type {
   OpenAiCompatibleConnection,
   AiToolEffect,
 } from "@checkstack/ai-common";
-import { extractErrorMessage, toJsonSchema } from "@checkstack/common";
+import {
+  aiCallEffect,
+  extractErrorMessage,
+  toJsonSchema,
+} from "@checkstack/common";
 import type { AiToolResolver } from "./resolver";
 import type { AuditPrincipal } from "./propose-apply/store";
 import { buildLanguageModel } from "./chat/llm-provider";
@@ -292,6 +297,14 @@ export function createAgentRunner({
             const message = `Memory save limit for this run reached (${MAX_MEMORY_SAVES_PER_RUN}); not saving again.`;
             toolCalls.push({ tool: t.id, ok: false });
             throw new AgentToolFailureError(message);
+          }
+          // The same call can be harmless with one input and need a person's
+          // yes with another; nobody is here to give it.
+          if (aiCallEffect({ tool: t, input }) === "destructive") {
+            toolCalls.push({ tool: t.id, ok: false });
+            throw new AgentToolFailureError(
+              `"${t.id}" with these arguments needs a person's confirmation, and this run is unattended. Leave this step out and say so in your answer.`,
+            );
           }
           await meter.enforceToolBudget({ principal: billed }).catch((error: unknown) => {
             breach = new Error(extractErrorMessage(error));

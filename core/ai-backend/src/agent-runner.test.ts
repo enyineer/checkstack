@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
+import { whenInput } from "@checkstack/common";
 import { asSchema } from "ai";
 import { z } from "zod";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
@@ -118,6 +119,52 @@ describe("createAgentRunner", () => {
     expect(result.text).toBe("done");
     expect(result.object).toEqual({ severity: "high" });
     expect(result.toolCalls).toEqual([{ tool: "plugin_read", ok: true }]);
+  });
+
+  it("refuses a call that would need a person's yes", async () => {
+    const registry = createAiToolRegistry();
+    const ran: unknown[] = [];
+    registry.register({
+      id: "plugin_test",
+      label: "Test tool",
+      description: "test a draft",
+      effect: "mutate",
+      destructiveWhen: whenInput({
+        schema: z.object({ script: z.string().optional() }),
+        is: ({ script }) => script !== undefined,
+      }),
+      input: z.object({ script: z.string().optional() }),
+      requiredAccessRules: [],
+      dryRun: async () => ({ summary: "s", payload: {} }),
+      execute: async ({ input }) => {
+        ran.push(input);
+        return { ok: true };
+      },
+    } as RegisteredAiTool);
+    const outcomes: string[] = [];
+    const generateText = mock(async (args: { tools?: Record<string, unknown> }) => {
+      const t = args.tools?.["plugin_test"] as {
+        execute: (i: unknown) => Promise<unknown>;
+      };
+      await t.execute({});
+      await t.execute({ script: "x" }).catch((error: Error) => {
+        outcomes.push(error.message);
+      });
+      return { text: "done", usage: {} };
+    });
+    const runner = createAgentRunner({
+      meter: unmetered(),
+      resolver: createAiToolResolver({ registry }),
+      resolveConnection: async () => connection,
+      modelFns: { generateText: generateText as never },
+    });
+    const result = await runner({ principal, rpcClient, connectionId: "conn-1", prompt: "go" });
+    expect(ran).toEqual([{}]);
+    expect(outcomes[0]).toContain("needs a person's confirmation");
+    expect(result.toolCalls).toEqual([
+      { tool: "plugin_test", ok: true },
+      { tool: "plugin_test", ok: false },
+    ]);
   });
 
   it("hands the model a date-safe schema for tools with Date inputs (no throw)", async () => {

@@ -93,4 +93,22 @@ describe("createActiveChatStreams", () => {
     expect(streams.size()).toBe(0);
     expect(upstream.wasCancelled()).toBe(true);
   });
+
+  it("aborts the turns on shutdown and waits until they are stored", async () => {
+    const streams = createActiveChatStreams();
+    const steps: string[] = [];
+    streams.trackTurn(
+      new Promise<void>((resolve) => {
+        streams.signal.addEventListener("abort", () => {
+          steps.push("aborted");
+          setTimeout(() => {
+            steps.push("stored");
+            resolve();
+          }, 10);
+        });
+      }),
+    );
+    await streams.endAll();
+    expect(steps).toEqual(["aborted", "stored"]);
+  });
 });

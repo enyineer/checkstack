@@ -18,10 +18,11 @@ const rpcClient = stubRpcClient({
 });
 
 describe("ai.probeUrl tool", () => {
-  test("is a read tool gated by the chat-read surface", () => {
+  test("needs the operator's yes and is not offered to an unattended run", () => {
     const tool = createProbeUrlTool();
     expect(tool.id).toBe("probeUrl");
-    expect(tool.effect).toBe("read");
+    expect(tool.effect).toBe("mutate");
+    expect(tool.transports).toEqual(["chat", "mcp"]);
     expect(tool.requiredAccessRules).toEqual(["ai.chat.read"]);
   });
 

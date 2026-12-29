@@ -24,6 +24,9 @@ export type ToolDisposition = "auto-run" | "auto-apply" | "propose";
  * the `mutate` branch, so there is no `(effect, mode)` pair that lets a
  * destructive tool reach `auto-apply`. The accompanying tests assert that no
  * mode value changes a destructive tool's `propose` disposition.
+ *
+ * `effect` is the effect of the CALL (`aiCallEffect`), not only the tool's: a
+ * `mutate` tool can declare inputs that are handled like a destructive call.
  */
 export function decideToolDisposition({
   effect,

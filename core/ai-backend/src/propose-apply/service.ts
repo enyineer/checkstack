@@ -1,6 +1,10 @@
-import { extractErrorMessage } from "@checkstack/common";
+import { aiCallEffect, extractErrorMessage } from "@checkstack/common";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
-import type { AiChangeRow, AiPreviewDetail } from "@checkstack/ai-common";
+import type {
+  AiChangeRow,
+  AiPreviewDetail,
+  AiToolEffect,
+} from "@checkstack/ai-common";
 import { changeRowsFor, previewDetailsFor } from "./preview-details";
 import type { AiToolResolver } from "../resolver";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
@@ -9,7 +13,14 @@ import { aiHooks } from "@checkstack/ai-backend-api";
 import { hashToolArgs } from "./args-hash";
 import type { AiToolCallStore, AuditPrincipal } from "./store";
 import { coerceDateValues } from "../chat/model-schema";
+import { scrubContent } from "../chat/scrub-content";
+import {
+  createToolInputRedactor,
+  maskSecretValues,
+  type ToolInputRedactor,
+} from "../redact-input";
 import { executeTool } from "../tool-executor";
+import { openPayload, sealPayload } from "./payload-seal";
 import {
   formatProposalToken,
   nonceMatches,
@@ -41,7 +52,12 @@ export interface ProposeResult {
   token: string;
   /** Human/model-facing one-line summary of what `apply` will do. */
   summary: string;
-  /** The validated, ready-to-apply payload (for the chat confirm card). */
+  /** The effect of THIS call (see `aiCallEffect`). */
+  effect: "mutate" | "destructive";
+  /**
+   * What apply will run, for the card's raw view, with every secret masked. The
+   * real payload never leaves the server.
+   */
   payload: unknown;
   /** What an update changes, in plain words (shown on the card). */
   changes?: AiChangeRow[];
@@ -74,6 +90,11 @@ export interface ProposalDescription {
   conversationId?: string;
   /** The one-line summary captured at propose time (resultSnapshot.summary). */
   summary?: string;
+  /**
+   * What the applied call returned, as the model may see it. Kept for a short
+   * while (`PROPOSAL_RESULT_TTL_MS`), so it can be missing.
+   */
+  result?: unknown;
 }
 
 interface ProposeApplyDeps {
@@ -82,6 +103,8 @@ interface ProposeApplyDeps {
   store: AiToolCallStore;
   /** Optional bus; when present, `ai.toolCalled` is emitted (best-effort). */
   eventBus?: EventBus;
+  /** Finds the secrets in a call's arguments. Default: by schema and field name only. */
+  redactInput?: ToolInputRedactor;
 }
 
 function auditPrincipalOf(principal: AuthUser): AuditPrincipal {
@@ -133,12 +156,14 @@ function emitToolCalled({
   principal,
   transport,
   tool,
+  effect,
   status,
 }: {
   eventBus?: EventBus;
   principal: AuditPrincipal;
   transport: "chat" | "mcp" | "automation";
   tool: RegisteredAiTool;
+  effect: AiToolEffect;
   status: "proposed" | "applied" | "failed";
 }): void {
   if (!eventBus) return;
@@ -151,7 +176,7 @@ function emitToolCalled({
       principalId: principal.id,
       transport,
       toolName: tool.id,
-      effect: tool.effect,
+      effect,
       status,
     },
   });
@@ -173,6 +198,7 @@ export function createProposeApplyService({
   resolver,
   store,
   eventBus,
+  redactInput = createToolInputRedactor(),
 }: ProposeApplyDeps) {
   return {
     async propose({
@@ -230,15 +256,26 @@ export function createProposeApplyService({
         transport,
       });
 
+      const effect =
+        aiCallEffect({ tool, input: parsed.data }) === "destructive"
+          ? "destructive"
+          : "mutate";
+      // Everything below that is shown or kept in the clear goes through this.
+      const { secrets } = await redactInput({
+        schema: tool.input,
+        input: parsed.data,
+      });
+      const summary = maskSecretValues({ value: preview.summary, secrets });
+
       const { row, nonce } = await store.createProposal({
         principal: auditPrincipal,
         transport,
         conversationId,
         toolName,
-        effect: tool.effect,
+        effect,
         argsHash,
-        proposedPayload: preview.payload as Record<string, unknown>,
-        resultSnapshot: { summary: preview.summary },
+        proposedPayload: sealPayload(preview.payload),
+        resultSnapshot: { summary },
       });
 
       emitToolCalled({
@@ -246,18 +283,30 @@ export function createProposeApplyService({
         principal: auditPrincipal,
         transport,
         tool,
+        effect,
         status: "proposed",
       });
 
+      const shownPayload = await redactInput({
+        schema: tool.input,
+        input: preview.payload,
+      });
       return {
         token: formatProposalToken({ rowId: row.id, nonce }),
-        summary: preview.summary,
-        payload: preview.payload,
-        changes: await changeRowsFor({ preview, input: tool.input, rpcClient }),
-        details: await previewDetailsFor({
-          preview,
-          input: tool.input,
-          rpcClient,
+        summary,
+        effect,
+        payload: maskSecretValues({ value: shownPayload.value, secrets }),
+        changes: maskSecretValues({
+          value: await changeRowsFor({ preview, input: tool.input, rpcClient }),
+          secrets,
+        }),
+        details: maskSecretValues({
+          value: await previewDetailsFor({
+            preview,
+            input: tool.input,
+            rpcClient,
+          }),
+          secrets,
         }),
         toolCallId: row.id,
         expiresAt: row.proposalExpiresAt ?? new Date(),
@@ -287,7 +336,7 @@ export function createProposeApplyService({
       ) {
         return undefined;
       }
-      const snapshot = row.resultSnapshot as { summary?: unknown } | null;
+      const snapshot = row.resultSnapshot;
       const summary =
         snapshot && typeof snapshot.summary === "string"
           ? snapshot.summary
@@ -298,6 +347,7 @@ export function createProposeApplyService({
         status: row.status,
         conversationId: row.conversationId ?? undefined,
         summary,
+        result: snapshot?.result,
       };
     },
 
@@ -365,6 +415,18 @@ export function createProposeApplyService({
         );
       }
 
+      // Read before the consume, which clears it. An unreadable payload (the
+      // platform key changed) leaves the proposal open instead of using it up.
+      let storedPayload: unknown;
+      try {
+        storedPayload = openPayload(existing.proposedPayload);
+      } catch {
+        throw new ProposeApplyError(
+          "execute_failed",
+          "This proposal can no longer be read. Ask for the change again.",
+        );
+      }
+
       // Atomic single-use consume: only one caller wins the proposed -> applied
       // transition. A concurrent second apply gets `undefined`. The applier
       // principal is stamped into the row so the audit records WHO applied,
@@ -388,18 +450,37 @@ export function createProposeApplyService({
       // The payload went through a JSON round trip, so ISO date strings are
       // coerced back to `Date`s at the schema's date positions first.
       const repared = tool.input.safeParse(
-        coerceDateValues(consumed.proposedPayload, tool.input),
+        coerceDateValues(storedPayload, tool.input),
       );
-      if (!repared.success) {
+      const fail = async (message: string): Promise<ProposeApplyError> => {
         emitToolCalled({
           eventBus,
           principal: auditPrincipal,
           transport: consumed.transport,
           tool,
+          effect: consumed.effect,
           status: "failed",
         });
-        throw new ProposeApplyError(
-          "execute_failed",
+        // Best-effort: the caller must get the tool's error, not the log's.
+        try {
+          const { secrets } = await redactInput({
+            schema: tool.input,
+            input: storedPayload,
+          });
+          await store.finishProposal({
+            rowId: consumed.id,
+            outcome: {
+              ok: false,
+              error: maskSecretValues({ value: message, secrets }),
+            },
+          });
+        } catch {
+          // The row keeps saying the proposal was used, which is true.
+        }
+        return new ProposeApplyError("execute_failed", message);
+      };
+      if (!repared.success) {
+        throw await fail(
           `Stored proposal payload for ${tool.id} no longer matches its input schema: ${repared.error.message}`,
         );
       }
@@ -408,7 +489,7 @@ export function createProposeApplyService({
         // The shared executor re-applies the transport restriction and the
         // access gate, then runs the tool as the principal through the
         // user-scoped client. The payload was validated above.
-        const { output: result } = await executeTool({
+        const { output: result, modelOutput } = await executeTool({
           tool,
           input: repared.data,
           principal,
@@ -422,19 +503,28 @@ export function createProposeApplyService({
           principal: auditPrincipal,
           transport: consumed.transport,
           tool,
+          effect: consumed.effect,
           status: "applied",
         });
+        // The assistant answers the approval in a turn of its own, maybe on
+        // another server, and needs what the call returned to do so.
+        if (consumed.conversationId) {
+          await store
+            .finishProposal({
+              rowId: consumed.id,
+              outcome: {
+                ok: true,
+                resultSnapshot: scrubContent({
+                  ...consumed.resultSnapshot,
+                  ...(modelOutput === undefined ? {} : { result: modelOutput }),
+                }),
+              },
+            })
+            .catch(() => {});
+        }
         return { toolCallId: consumed.id, result };
       } catch (error) {
-        emitToolCalled({
-          eventBus,
-          principal: auditPrincipal,
-          transport: consumed.transport,
-          tool,
-          status: "failed",
-        });
-        throw new ProposeApplyError(
-          "execute_failed",
+        throw await fail(
           extractErrorMessage(error, "Apply failed during execute."),
         );
       }

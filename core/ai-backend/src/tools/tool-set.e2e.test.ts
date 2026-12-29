@@ -56,13 +56,13 @@ describe("ai-backend's own platform tool set", () => {
     );
   });
 
-  test("every own tool is a read tool gated by the broad chat-read surface", () => {
+  test("every own tool is gated by the broad chat-read surface, and only the probe is not a read", () => {
     // ai-backend's own tools are all platform read tools (docs + probe). A
     // service-client fan-out read tool would need an in-execute re-check; these
     // touch only bundled docs or an outbound fetch, so chat-read is the gate.
     const registry = buildOwnRegistry();
     for (const tool of registry.getTools()) {
-      expect(tool.effect).toBe("read");
+      expect(tool.effect).toBe(tool.id.endsWith("probeUrl") ? "mutate" : "read");
       expect(tool.requiredAccessRules).toContain(CHAT_READ_RULE);
     }
   });
