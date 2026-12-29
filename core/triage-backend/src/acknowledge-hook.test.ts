@@ -53,8 +53,24 @@ describe("triage.acknowledgeSystem hook", () => {
         userId: "u1",
         userName: "Ada",
         acknowledgedAt: "2026-12-09T00:00:00.000Z",
+        source: "home",
       },
     });
+  });
+
+  it("tells an answer to one alert apart from an acknowledgement on Home", async () => {
+    const emitHook = mock(async () => {});
+    const { router, context } = build({ emitHook });
+    await call(
+      router.acknowledgeSystem,
+      { systemId: "s1", source: "alert" },
+      { context },
+    );
+    expect(emitHook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ source: "alert" }),
+      }),
+    );
   });
 
   it("a failing emit does not fail the acknowledge", async () => {

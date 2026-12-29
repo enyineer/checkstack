@@ -46,7 +46,7 @@ function harness({
     onlyIfUnset: boolean;
   }> = [];
   const homeAcks: Array<{ userId: string; systemId: string }> = [];
-  const state = { chain, failNotify: false, namesDown: false, emitDown: false, problemOpen: true, removedUsers: new Set<string>() };
+  const state = { chain, failNotify: false, namesDown: false, emitDown: false, problemOpen: true, operators: new Set(["alice", "bob"]), removedUsers: new Set<string>() };
 
   const resolveOnCall = async (): Promise<ResolvedOnCall> => ({
     attached: true,
@@ -108,6 +108,7 @@ function harness({
     setResponder: async (args) => {
       responders.push(args);
     },
+    mayOperatePages: async ({ userId }) => state.operators.has(userId),
     acknowledgeOnHome: async (args) => {
       homeAcks.push(args);
     },
@@ -467,6 +468,8 @@ describe("escalation across delayed steps", () => {
       await h.service.acknowledgeForSystem({
         systemId: "sys-1",
         userId: "alice",
+        acknowledgedAt: new Date("2026-03-01T10:01:00Z"),
+        source: "home",
       }),
     ).toBe(1);
     expect(h.homeAcks).toEqual([]);
@@ -529,6 +532,44 @@ describe("escalation across delayed steps", () => {
     expect(await h.service.resolveForIncident({ incidentId: "inc-1" })).toBe(0);
   });
 
+  test("answering one alert leaves the system's other alerts to their people", async () => {
+    const h = harness({ chain });
+    await open(h, { problemId: "p1" });
+    const other = await open(h, { problemId: "p2" });
+    if (other.kind !== "opened") throw new Error("expected opened");
+    // What Home announces after the first alert was answered.
+    expect(
+      await h.service.acknowledgeForSystem({
+        systemId: "sys-1",
+        userId: "alice",
+        acknowledgedAt: new Date("2026-03-01T10:01:00Z"),
+        source: "alert",
+      }),
+    ).toBe(0);
+    expect(h.store.pages.get(other.pageId)!.status).toBe("open");
+  });
+
+  test("Home acknowledges only what was open then and what the person may answer", async () => {
+    const h = harness({ chain });
+    const r = await open(h);
+    if (r.kind !== "opened") throw new Error("expected opened");
+    const onHome = (args: { userId: string; at: string }) =>
+      h.service.acknowledgeForSystem({
+        systemId: "sys-1",
+        userId: args.userId,
+        acknowledgedAt: new Date(args.at),
+        source: "home",
+      });
+    // Opened after the acknowledgement: nobody has seen this one.
+    expect(await onHome({ userId: "alice", at: "2026-03-01T09:59:00Z" })).toBe(0);
+    // May acknowledge problems, but not respond to on-call alerts.
+    expect(await onHome({ userId: "viewer", at: "2026-03-01T10:01:00Z" })).toBe(0);
+    expect(h.store.pages.get(r.pageId)!.status).toBe("open");
+    // Notified of this alert: may answer it without the capability.
+    h.state.operators.clear();
+    expect(await onHome({ userId: "alice", at: "2026-03-01T10:01:00Z" })).toBe(1);
+  });
+
   test("Home acknowledging a system acknowledges its open pages once", async () => {
     const h = harness({ chain });
     await open(h);
@@ -536,12 +577,16 @@ describe("escalation across delayed steps", () => {
       await h.service.acknowledgeForSystem({
         systemId: "sys-1",
         userId: "alice",
+        acknowledgedAt: new Date("2026-03-01T10:01:00Z"),
+        source: "home",
       }),
     ).toBe(1);
     expect(
       await h.service.acknowledgeForSystem({
         systemId: "sys-1",
         userId: "bob",
+        acknowledgedAt: new Date("2026-03-01T10:01:00Z"),
+        source: "home",
       }),
     ).toBe(0);
   });

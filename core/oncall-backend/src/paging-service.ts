@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
+import type { AcknowledgeSource } from "@checkstack/triage-common";
 import type { Hook } from "@checkstack/common";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import {
@@ -206,6 +207,14 @@ export interface PagingDeps {
       () => Promise<void>
     >;
   };
+  /**
+   * Whether the person may respond to on-call alerts of the system (the operate
+   * rule, or the Responder role of a team on it). Throws when it cannot be told.
+   */
+  mayOperatePages(args: {
+    userId: string;
+    systemId: string;
+  }): Promise<boolean>;
   /** Announce it in the transaction: a failure rolls the change back. */
   emit<T>(hook: Hook<T>, payload: T, tx: OncallTransaction): Promise<void>;
   schedule: {
@@ -1195,18 +1204,39 @@ export class PagingService {
     });
   }
 
-  /** Home triage acknowledged the system: its open pages are acknowledged too. */
+  /**
+   * Home triage acknowledged the system: its open pages are acknowledged too,
+   * those that were open at that time and that the user may answer (they may
+   * operate on-call alerts of the system, or were notified of this one).
+   * Answering ONE alert also acknowledges on Home, but no other alert.
+   */
   async acknowledgeForSystem({
     systemId,
     userId,
+    acknowledgedAt,
+    source,
   }: {
     systemId: string;
     userId: string;
+    acknowledgedAt: Date;
+    source: AcknowledgeSource;
   }): Promise<number> {
-    const pages = await this.deps.store.activePagesOfSystem({ systemId });
+    if (source === "alert") return 0;
+    const active = await this.deps.store.activePagesOfSystem({ systemId });
+    const pages = active.filter(
+      (page) => page.status === "open" && page.openedAt <= acknowledgedAt,
+    );
+    if (pages.length === 0) return 0;
+    const mayOperate = await this.deps.mayOperatePages({ userId, systemId });
+    const notified = mayOperate
+      ? new Set<string>()
+      : await this.deps.store.pageIdsNotifiedTo({
+          userId,
+          pageIds: pages.map((page) => page.id),
+        });
     let acknowledged = 0;
     for (const page of pages) {
-      if (page.status !== "open") continue;
+      if (!mayOperate && !notified.has(page.id)) continue;
       if (
         (await this.acknowledge({ pageId: page.id, userId, via: "triage" })) ===
         "done"

@@ -240,7 +240,12 @@ export default createBackendPlugin({
           const asUser = await rpcClientAsUser({ userId });
           await asUser
             .forPlugin(TriageApi)
-            .acknowledgeSystem({ systemId, ...(note === undefined ? {} : { note }) });
+            .acknowledgeSystem({
+              systemId,
+              // The caller answered an alert of its own.
+              source: "alert",
+              ...(note === undefined ? {} : { note }),
+            });
         };
 
         const probes = createWallLinkProbeStore({ db });

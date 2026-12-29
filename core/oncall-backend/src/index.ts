@@ -340,6 +340,13 @@ export default createBackendPlugin({
           logger,
         });
 
+        /** Of these users, the ones holding the operate rule through their roles. */
+        const usersWithOperate = ({ userIds }: { userIds: string[] }) =>
+          auth.filterUsersByAccessRule({
+            userIds,
+            accessRule: oncallAccess.page.operate.qualifiedId,
+          });
+
         const paging: PagingService = new PagingService({
           store: pageStore,
           sync: pagingSync,
@@ -373,6 +380,18 @@ export default createBackendPlugin({
               userId,
               onlyIfUnset,
             });
+          },
+          mayOperatePages: async ({ userId, systemId }) => {
+            const operators = await usersWithOperate({ userIds: [userId] });
+            const reachable = await auth.listAccessibleObjectIds({
+              userId,
+              userType: "user",
+              objectType: catalogResourceTypes.system,
+              objectIds: [systemId],
+              action: "operate",
+              hasGlobalAccess: operators.includes(userId),
+            });
+            return reachable.includes(systemId);
           },
           // Triage owns the acknowledge capability: it runs the same
           // authorization as the Acknowledge button, as this user.
@@ -550,11 +569,7 @@ export default createBackendPlugin({
             systemAccess: createSystemAccessResolver(rpcClient),
             secretNames: () =>
               rpcClient.forPlugin(SecretsApi).listSecretNames(),
-            usersWithOperate: ({ userIds }) =>
-              auth.filterUsersByAccessRule({
-                userIds,
-                accessRule: oncallAccess.page.operate.qualifiedId,
-              }),
+            usersWithOperate,
             usersWithTeamOperate: async ({ userIds, systemIds }) => {
               const holdsGrant = async (userId: string): Promise<boolean> => {
                 if (systemIds === null) {
@@ -899,8 +914,13 @@ export default createBackendPlugin({
         // Home triage "Acknowledge" for a system acknowledges its open pages.
         onHook({
           hook: triageHooks.systemAcknowledged,
-          listener: async ({ systemId, userId }) => {
-            await paging.acknowledgeForSystem({ systemId, userId });
+          listener: async ({ systemId, userId, acknowledgedAt, source }) => {
+            await paging.acknowledgeForSystem({
+              systemId,
+              userId,
+              acknowledgedAt: new Date(acknowledgedAt),
+              source,
+            });
           },
           options: { mode: "work-queue", workerGroup: "oncall-triage-ack", maxRetries: LISTENER_RETRIES, staleAfterSeconds: "never" },
         });

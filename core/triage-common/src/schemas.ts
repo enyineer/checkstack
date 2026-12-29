@@ -462,6 +462,10 @@ export const GetIssueCountOutputSchema = z.object({
 });
 export type GetIssueCountOutput = z.infer<typeof GetIssueCountOutputSchema>;
 
+/** Where a system was acknowledged: on Home, or by answering one on-call alert. */
+export const AcknowledgeSourceSchema = z.enum(["home", "alert"]);
+export type AcknowledgeSource = z.infer<typeof AcknowledgeSourceSchema>;
+
 export const AcknowledgeSystemInputSchema = z.object({
   systemId: SystemIdInput,
   note: z
@@ -469,6 +473,9 @@ export const AcknowledgeSystemInputSchema = z.object({
     .max(280)
     .optional()
     .describe("Optional short note shown next to who is handling it."),
+  source: AcknowledgeSourceSchema.default("home").describe(
+    "Leave it out. `alert` says that one on-call alert was answered, so the system's other alerts keep escalating.",
+  ),
 });
 export const AcknowledgeSystemOutputSchema = z.object({
   acknowledgement: TriageAcknowledgementSchema,

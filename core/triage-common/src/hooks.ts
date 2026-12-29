@@ -1,3 +1,4 @@
+import { AcknowledgeSourceSchema } from "./schemas";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook } from "@checkstack/common";
@@ -23,6 +24,11 @@ export const triageHooks = {
       userName: z.string(),
       /** ISO 8601. */
       acknowledgedAt: z.string(),
+      /**
+       * `alert` when somebody answered one on-call alert: that says nothing
+       * about the system's other alerts.
+       */
+      source: AcknowledgeSourceSchema,
     }),
   }),
 } as const;
