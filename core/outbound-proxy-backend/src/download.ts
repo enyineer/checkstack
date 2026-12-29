@@ -22,7 +22,7 @@ import { candidatesFor, TransportFailure, type Transport } from "./transport";
 export interface DownloadTuning {
   /** Attempts per candidate URL before moving to the next one. */
   maxAttemptsPerCandidate: number;
-  /** Resumes of one interrupted transfer before giving up. */
+  /** Resumes in a row that bring no new bytes before giving up. */
   maxResumes: number;
   baseDelayMs: number;
   maxDelayMs: number;
@@ -158,22 +158,28 @@ export function createDownloader({
     signal: AbortSignal | undefined;
   }): Promise<RequestOutcome & { viaProxy: boolean }> {
     let viaProxy = false;
+    const connect = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const { headers, credentialHeaders } = await headersFor({
         candidate,
         config,
         range,
       });
-      const timeout = AbortSignal.timeout(tuning.connectTimeoutMs);
-      const combined =
-        signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
+      timer = setTimeout(
+        () => connect.abort(new DOMException("No answer.", "TimeoutError")),
+        tuning.connectTimeoutMs,
+      );
       const result = await transport.request({
         config,
         request: {
           url: candidate.url,
           method,
           headers,
-          signal: combined,
+          signal:
+            signal === undefined
+              ? connect.signal
+              : AbortSignal.any([signal, connect.signal]),
           credentialHeaders,
         },
       });
@@ -207,6 +213,9 @@ export function createDownloader({
         error: classifyTransportError({ error, viaProxy }),
         viaProxy,
       };
+    } finally {
+      // The signal also covers the body, which has its own stall timeout.
+      clearTimeout(timer);
     }
   }
 
@@ -486,6 +495,7 @@ export function createDownloader({
           }
           hash.update(chunk);
           delivered += chunk.byteLength;
+          resumes = 0;
           controller.enqueue(chunk);
           progress();
           return;
