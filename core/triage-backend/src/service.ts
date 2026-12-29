@@ -985,6 +985,13 @@ export function createTriageService({
       checkedSources: collected.checkedSources,
       inaccessibleSources: collected.inaccessibleSources,
       failedSources: collected.failedSources,
+      failedSourcesForVisitors: registry.sources
+        .filter(
+          ({ id, kinds }) =>
+            collected.failedSources.includes(id) &&
+            kinds.some((kind) => kind.countsForVisitors),
+        )
+        .map(({ id }) => id),
       sourceLabels: labelSources([
         ...collected.checkedSources,
         ...collected.inaccessibleSources,

@@ -334,6 +334,38 @@ describe("buildTileModels: aggregated _type unwrapping", () => {
     });
     expect(tile.latestText).toBe("105 ms");
   });
+
+  test("a bucket that measured nothing draws no point and keeps the last value", () => {
+    const tiles = buildTileModels({
+      fields: [
+        field({ name: "avgUsedPercent", chartType: "line", unit: "%" }),
+        field({ name: "maxUsedPercent", chartType: "line", unit: "%" }),
+      ],
+      buckets: [
+        bucket({
+          hour: 0,
+          fields: {
+            avgUsedPercent: { _type: "average", _sum: 160, _count: 2, avg: 80 },
+            maxUsedPercent: { _type: "minmax", min: 70, max: 80 },
+          },
+        }),
+        bucket({
+          hour: 1,
+          fields: {
+            avgUsedPercent: { _type: "average", _sum: 0, _count: 0, avg: 0 },
+            maxUsedPercent: { _type: "minmax", min: 0, max: 0, _empty: true },
+          },
+        }),
+      ],
+      baselines: [],
+      instanceKey: INSTANCE,
+    });
+    expect(tiles).toHaveLength(2);
+    for (const tile of tiles) {
+      expect(tile.sparkValues).toEqual([80]);
+      expect(tile.latestText).toBe("80%");
+    }
+  });
 });
 
 describe("orderTiles", () => {

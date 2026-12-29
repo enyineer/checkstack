@@ -33,6 +33,8 @@ Each run is merged into the current bucket with `mergeResult({ existing, run })`
 
 > [!NOTE]
 > The `merge*` helpers take one object: `mergeAverage({ existing, value })`, `mergeRate({ existing, success })`, `mergeCounter({ existing, increment })`, `mergeMinMax({ existing, value })`. When buckets are combined, the platform calls `aggregatedResult.mergeAggregatedStates({ a, b })`, which uses the state mergers (`mergeAverageStates({ a, b })` and so on) of your fields.
+>
+> Pass `undefined` for a run that did not measure the value, never 0. A bucket in which no run measured it then shows no value in the charts.
 
 ## Retention job
 

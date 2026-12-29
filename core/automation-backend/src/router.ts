@@ -904,7 +904,6 @@ export function createAutomationRouter(deps: RouterDeps) {
         payload: {
           runId: result.runId,
           automationId: automation.id,
-          status: result.status as AutomationRun["status"],
         },
       });
 
@@ -1164,7 +1163,6 @@ export function createAutomationRouter(deps: RouterDeps) {
         payload: {
           runId: input.id,
           automationId: run.automationId,
-          status: "cancelled",
         },
       });
 

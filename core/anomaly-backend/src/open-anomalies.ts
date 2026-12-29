@@ -86,17 +86,15 @@ export async function forgetSettledLevel({
 
 async function announceState({
   row,
-  newState,
   deps,
 }: {
   row: Pick<AnomalyRow, "id" | "systemId">;
-  newState: "recovered" | "cleared";
   deps: AnomalyLifecycleDeps;
 }): Promise<void> {
   await deps.routerCache?.invalidateAnomalies();
   await deps.signalService?.broadcast({
     signal: ANOMALY_STATE_CHANGED,
-    payload: { systemId: row.systemId, anomalyId: row.id, newState },
+    payload: { systemId: row.systemId, anomalyId: row.id },
   });
 }
 
@@ -127,7 +125,7 @@ export async function closeUnwatchedAnomaly({
   if (row.state === "recovered") return;
   if (row.state === "suspicious") {
     await removeRow({ row, deps });
-    await announceState({ row, newState: "cleared", deps });
+    await announceState({ row, deps });
     return;
   }
   await deps.entityWriter.write({
@@ -145,7 +143,7 @@ export async function closeUnwatchedAnomaly({
         .where(eq(schema.anomalies.id, row.id));
     },
   });
-  await announceState({ row, newState: "recovered", deps });
+  await announceState({ row, deps });
   await reportAnomalyProblem({
     edge: "unwatched",
     anomalyKind: row.kind,
@@ -176,7 +174,7 @@ async function removeUnmeasuredAnomaly({
     anomalyKind: row.kind,
   });
   await removeRow({ row, deps });
-  await announceState({ row, newState: "cleared", deps });
+  await announceState({ row, deps });
 }
 
 /**
@@ -316,7 +314,7 @@ export async function removeCheckAnomalies({
   });
   for (const row of rows) {
     await removeRow({ row, deps });
-    if (row.state !== "recovered") await announceState({ row, newState: "cleared", deps });
+    if (row.state !== "recovered") await announceState({ row, deps });
   }
   if (rows.length > 0) await deps.routerCache?.invalidateAnomalies();
 }

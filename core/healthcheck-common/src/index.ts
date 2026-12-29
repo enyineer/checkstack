@@ -221,7 +221,6 @@ export * from "./status-page-widgets";
 // `HealthCheckStrategyDto` and `CollectorDto` are the single source of truth in
 // `./schemas` (inferred from their Zod schemas) and re-exported above.
 
-import { SystemHealthStatusSchema } from "./schemas";
 
 // `HealthCheckConfiguration` is inferred from `HealthCheckConfigurationSchema`
 // in `./schemas` (re-exported above) - one source of truth for the shape.
@@ -269,7 +268,8 @@ export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
 });
 
 /**
- * Broadcast when a system's overall health status transitions.
+ * Broadcast when a system's overall health status transitions. It says which
+ * system, not how it is: every signed-in browser receives it.
  * Only fires on actual status changes (e.g. healthy → degraded, unhealthy → healthy),
  * NOT on every individual health check run. Use this for coarse-grained reactivity
  * like dashboard badges and dependency map node statuses.
@@ -280,16 +280,7 @@ export const SYSTEM_STATUS_CHANGED = createSignal({
   accessRule: healthCheckAccess.status,
   id: "system.status_changed",
   scope: "plugin",
-  payloadSchema: z.object({
-    systemId: z.string(),
-    /**
-     * Either side may be `unknown`: a system whose checks have never run has no
-     * measured status, so its first result is a genuine `unknown -> healthy`
-     * transition that consumers should see.
-     */
-    previousStatus: SystemHealthStatusSchema,
-    newStatus: SystemHealthStatusSchema,
-  }),
+  payloadSchema: z.object({ systemId: z.string() }),
 });
 
 /**

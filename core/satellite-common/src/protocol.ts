@@ -273,14 +273,15 @@ const ResultMessageSchema = z.object({
   /** Structured run result — typed to enforce parity with the local executor */
   result: SatelliteRunResultSchema.optional(),
   /**
-   * When the run finished, by the satellite's OWN clock. The core uses it only
-   * for an agent that sends no `ageMs`: a satellite's clock may be wrong.
+   * When the run finished, by the satellite's OWN clock, which may be wrong.
+   * The core dates the run by `ageMs`, never by this.
    */
   executedAt: z.string(),
   /**
    * How long ago the run finished when this message was sent, measured with a
    * monotonic clock. The core subtracts it from its own time, so a result that
    * waited for a reconnect keeps its place whatever the satellite's clock says.
+   * Without it the run is dated by its arrival.
    */
   ageMs: z.number().min(0).optional(),
   /**

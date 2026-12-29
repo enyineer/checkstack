@@ -63,7 +63,7 @@ Visitors need no account and see only what you published. An administrator can c
 | **Partial outage** | Some of the systems are down. |
 | **Major outage** | It is down. |
 | **Maintenance** | Planned work is going on. |
-| **No data** | Nothing has been measured yet. |
+| **No data** | Nothing has been measured yet, or Checkstack cannot read the open incidents and maintenances right now. A known problem still shows. |
 
 The status comes from your health checks, open incidents and maintenances, including those of a system it depends on. Internal signals do not change it: a missed SLO, an anomaly, a log, metric or trace alert, or a failed automation stays inside Checkstack. So a system can read **Degraded, SLO missed** for your team while visitors see **Operational**, because the service works and only your own target is missed. If something visitors should know about is not covered by a check, open an incident.
 

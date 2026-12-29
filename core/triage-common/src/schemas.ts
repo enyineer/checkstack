@@ -412,6 +412,11 @@ export const GetIssuesOutputSchema = z.object({
   /** Sources that errored: also not reflected in `groups`. */
   failedSources: z.array(z.string()),
   /**
+   * Of `failedSources`, those with a kind of issue that counts for visitors. When
+   * one is named here, no `visitorStatus` proves that a system works.
+   */
+  failedSourcesForVisitors: z.array(z.string()).optional(),
+  /**
    * Human label (the source's title, e.g. "Dependency problems") for every id in
    * `checkedSources`, `inaccessibleSources` and `failedSources`, so a client can
    * say "Not checked: Dependency problems" instead of showing raw ids.

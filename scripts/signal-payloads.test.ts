@@ -5,12 +5,12 @@ import { loadSignals } from "./persisted-ids-signals";
 /**
  * Guard: a broadcast reaches every signed-in browser, also of people who may
  * not see the object. Its payload names objects by id and never carries their
- * names, texts or measured values; a page reads those through the API.
+ * names, texts, statuses or measured values; a page reads those through the API.
  */
 
-/** Payload fields that hold a name, a text or a measured value. */
+/** Payload fields that hold a name, a text, a status or a measured value. */
 const CONTENT_FIELD =
-  /(name|title|body|text|message|error|label|region|url|latency\w*|mean|stdDev|value|percent|remaining|breaching)$/i;
+  /(name|title|body|text|message|error|label|region|url|latency\w*|mean|stdDev|value|percent|remaining|breaching|status|state)$/i;
 
 /** Signals that carry content on purpose. */
 const ALLOWED: ReadonlySet<string> = new Set([
@@ -26,7 +26,7 @@ const PayloadSchema = z.object({
 });
 
 describe("signal payloads", () => {
-  test("carry ids, never names, texts or values", async () => {
+  test("carry ids, never names, texts, statuses or values", async () => {
     const signals = await loadSignals();
     expect(signals.length).toBeGreaterThan(10);
     const offending = signals.flatMap(({ id, payloadSchema }) =>

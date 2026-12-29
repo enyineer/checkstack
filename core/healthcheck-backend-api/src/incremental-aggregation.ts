@@ -199,6 +199,11 @@ export const minMaxStateSchema = z.object({
   _type: z.literal("minmax"),
   min: z.number(),
   max: z.number(),
+  /**
+   * Internal: set while no value was merged yet, so that `min` and `max` are
+   * placeholders and not a measured 0.
+   */
+  _empty: z.literal(true).optional(),
 });
 
 /**
@@ -227,14 +232,12 @@ export function mergeMinMax({
 }): MinMaxState {
   if (value === undefined) {
     // No new value, return existing with _type or initial state
-    return {
-      _type: "minmax",
-      min: existing?.min ?? 0,
-      max: existing?.max ?? 0,
-    };
+    return existing
+      ? { _type: "minmax", ...existing }
+      : { _type: "minmax", min: 0, max: 0, _empty: true };
   }
 
-  if (existing === undefined) {
+  if (existing === undefined || existing._empty) {
     // First value
     return { _type: "minmax", min: value, max: value };
   }
@@ -336,6 +339,8 @@ export function mergeMinMaxStates({
   a: MinMaxStateInput;
   b: MinMaxStateInput;
 }): MinMaxState {
+  if (a._empty) return { _type: "minmax", ...b };
+  if (b._empty) return { _type: "minmax", ...a };
   return {
     _type: "minmax",
     min: Math.min(a.min, b.min),

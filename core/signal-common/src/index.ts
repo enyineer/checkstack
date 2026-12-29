@@ -210,7 +210,7 @@ export interface SignalService {
    * ```typescript
    * await signalService.broadcast({
    *   signal: SYSTEM_STATUS_CHANGED,
-   *   payload: { systemId, previousStatus: "healthy", newStatus: "unhealthy" },
+   *   payload: { systemId },
    * });
    * ```
    */

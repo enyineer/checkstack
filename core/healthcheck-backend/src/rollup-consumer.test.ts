@@ -226,16 +226,7 @@ describe("setupRollupConsumer rollup recompute", () => {
       systemId: "s1",
       sourceId: "healthcheck",
     });
-    const payload = h.broadcast.mock.calls[0]![0].payload as {
-      systemId: string;
-      previousStatus: string;
-      newStatus: string;
-    };
-    expect(payload).toEqual({
-      systemId: "s1",
-      previousStatus: "healthy",
-      newStatus: "unhealthy",
-    });
+    expect(h.broadcast.mock.calls[0]![0].payload).toEqual({ systemId: "s1" });
   });
 
   it("does NOT broadcast the frontend signal when the rollup status is unchanged", async () => {

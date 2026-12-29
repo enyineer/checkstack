@@ -1,7 +1,6 @@
 import { createSignal } from "@checkstack/signal-common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
-import { RunStatusSchema } from "./schemas";
 
 /**
  * Fired when an automation definition is created, updated, or deleted.
@@ -18,7 +17,8 @@ export const AUTOMATION_DEFINITION_CHANGED = createSignal({
 });
 
 /**
- * Fired when a run transitions to a terminal state.
+ * Fired when a run transitions to a terminal state. It says which run, not how
+ * it ended: every signed-in browser receives it.
  */
 export const AUTOMATION_RUN_COMPLETED = createSignal({
   plugin: pluginMetadata,
@@ -27,6 +27,5 @@ export const AUTOMATION_RUN_COMPLETED = createSignal({
   payloadSchema: z.object({
     runId: z.string(),
     automationId: z.string(),
-    status: RunStatusSchema,
   }),
 });

@@ -272,7 +272,6 @@ export async function evaluateDrift({
           payload: {
             systemId,
             anomalyId: inserted.id,
-            newState: "suspicious",
           },
         });
       }
@@ -306,7 +305,6 @@ export async function evaluateDrift({
             payload: {
               systemId,
               anomalyId: existing.id,
-              newState: "anomaly",
             },
           });
           await signalService.broadcast({
@@ -389,7 +387,6 @@ export async function evaluateDrift({
             payload: {
               systemId,
               anomalyId: existing.id,
-              newState: "recovered",
             },
           });
         }
@@ -450,7 +447,6 @@ export async function evaluateDrift({
         payload: {
           systemId,
           anomalyId: existing.id,
-          newState: "cleared",
         },
       });
     }
@@ -484,7 +480,6 @@ export async function evaluateDrift({
         payload: {
           systemId,
           anomalyId: existing.id,
-          newState: "recovered",
         },
       });
     }

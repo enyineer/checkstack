@@ -627,7 +627,6 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     expect((broadcastArgs[0] as { payload: Record<string, unknown> }).payload).toMatchObject({
       systemId,
       anomalyId: "anomaly-transient",
-      newState: "cleared",
     });
   });
 
@@ -967,7 +966,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     expect(broadcast).toHaveBeenCalledTimes(1);
     const broadcastArgs = (broadcast as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
     const broadcastPayload = (broadcastArgs[0] as { payload: Record<string, unknown> }).payload;
-    expect(broadcastPayload).toMatchObject({ systemId, newState: "suspicious" });
+    expect(broadcastPayload).toMatchObject({ systemId });
   });
 
   test("broadcasts signal on confirmation transition", async () => {
@@ -1002,7 +1001,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     expect(broadcast).toHaveBeenCalledTimes(1);
     const broadcastArgs = (broadcast as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
     const broadcastPayload = (broadcastArgs[0] as { payload: Record<string, unknown> }).payload;
-    expect(broadcastPayload).toMatchObject({ newState: "anomaly" });
+    expect(broadcastPayload).toMatchObject({ systemId });
   });
 
   test("broadcasts signal on recovery", async () => {
@@ -1037,7 +1036,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     expect(broadcast).toHaveBeenCalledTimes(1);
     const broadcastArgs = (broadcast as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
     const broadcastPayload = (broadcastArgs[0] as { payload: Record<string, unknown> }).payload;
-    expect(broadcastPayload).toMatchObject({ newState: "recovered" });
+    expect(broadcastPayload).toMatchObject({ systemId });
   });
 
   // ─── PART A: self-resolution (settled at a new level) ─────────────────

@@ -9,6 +9,12 @@ import {
   type DashboardWallPayload,
   type Panel,
 } from "@checkstack/dashboards-common";
+import { catalogAccess, filterCatalogIdsForCaller } from "@checkstack/catalog-common";
+import {
+  createInheritanceWorld,
+  PRIVATE_MARKER,
+  teamRole,
+} from "@checkstack/test-utils-backend";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
 import type {
   TriageWallCreator,
@@ -326,6 +332,45 @@ describe("read as the creator", () => {
     const payload = await readPayload(h);
     const states = payload.snapshots[0]?.queries.map((q) => q.state.status);
     expect(states).toEqual(["ok", "restricted"]);
+  });
+
+  it("restricts a team-private system although the creator holds the global rule", async () => {
+    const h = harness({
+      dashboard: dashboard([
+        panel({
+          id: "p1",
+          queries: [
+            query("A", "src.ok", "open"),
+            query("B", "src.ok", "private"),
+          ],
+        }),
+      ]),
+    });
+    const access = createInheritanceWorld({
+      childType: "dashboards.dashboard",
+      kind: "operational",
+    });
+    access.setTeams({ userId: creator.id, teamIds: [] });
+    access.setSystemTuples({
+      systemId: "private",
+      tuples: [PRIVATE_MARKER, teamRole({ teamId: "red", role: "viewer" })],
+    });
+    // The same system filter as the plugin's own wiring.
+    h.deps.readableSystemIds = ({ principal, ids }) =>
+      filterCatalogIdsForCaller({
+        user: principal,
+        auth: access.auth,
+        kind: "system",
+        ids,
+      });
+    const payload = await readPayload(h, {
+      ...creator,
+      accessRules: [catalogAccess.system.read.qualifiedId],
+      teamIds: [],
+    });
+    const states = payload.snapshots[0]?.queries.map((q) => q.state.status);
+    expect(states).toEqual(["ok", "restricted"]);
+    expect(h.reads).toEqual([{ systemId: "open" }]);
   });
 
   it("shows a data source without a reader as unsupported", async () => {

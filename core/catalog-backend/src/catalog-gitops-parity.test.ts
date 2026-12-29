@@ -544,10 +544,12 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
       // The outbox event is recorded INSIDE the delete's transaction
       // (the entity `apply`), before the tombstone and the side effects.
       "hook:core.resource.deleted:sys-1",
-      "entity.tombstone:system:sys-1",
-      "notification.remove:catalog.system:sys-1",
+      // The caches are dropped first, so whoever reacts to the tombstone
+      // reads the catalog without the system.
       "cache.topology",
       "cache.contacts:sys-1",
+      "entity.tombstone:system:sys-1",
+      "notification.remove:catalog.system:sys-1",
       "signal:catalog.changed:system:deleted:sys-1",
       // N4: the declared `deletes` releases the team grants on both paths.
       "grants.release:catalog.system:sys-1",

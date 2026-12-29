@@ -189,10 +189,7 @@ export function createSatelliteLifecycle(deps: SatelliteLifecycleDeps) {
       // Signal status change (satellite gone)
       await signalService.broadcast({
         signal: SATELLITE_STATUS_CHANGED,
-        payload: {
-          satelliteId: id,
-          status: "offline",
-        },
+        payload: { satelliteId: id },
       });
       await runDeclared({
         caller,

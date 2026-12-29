@@ -42,7 +42,7 @@ interface MockData {
   groups?: Record<string, string[]>;
   /**
    * systemId -> its triage issues (scope + status). When set, the mocked
-   * `triage.getIssues` answers; when absent it is missing (triage not installed).
+   * `triage.getIssues` answers; when absent the call fails.
    */
   issues?: Record<
     string,
@@ -58,6 +58,8 @@ interface MockData {
     string,
     Array<{ systemId: string; status: StatusKind; visitorStatus?: StatusKind; since: null }>
   >;
+  /** The sources triage could not read. */
+  failedSources?: { forVisitors: string[]; other?: string[] };
   /** systemIds with an in-progress maintenance (the no-triage fallback). */
   maintenance?: string[];
 }
@@ -115,6 +117,11 @@ function makeCtx(args: {
     ...(data.issues
       ? {
           getIssues: async ({ systemIds }: { systemIds: string[] }) => ({
+            failedSources: [
+              ...(data.failedSources?.forVisitors ?? []),
+              ...(data.failedSources?.other ?? []),
+            ],
+            failedSourcesForVisitors: data.failedSources?.forVisitors ?? [],
             groups: systemIds.flatMap((systemId) => {
               const issues = data.issues?.[systemId];
               return issues
@@ -248,6 +255,7 @@ function makeCtx(args: {
 // stage-sys: staging only (checks unhealthy).
 // both-sys: prod + staging (prod healthy, staging unhealthy).
 const DATA: MockData = {
+  issues: {},
   envSystems: {
     prod: ["prod-sys", "both-sys"],
     stage: ["stage-sys", "both-sys"],
@@ -577,10 +585,10 @@ describe("health widgets — the app's one status rule", () => {
     expect(result.systems.map((s) => s.status)).toEqual(["operational"]);
   });
 
-  test("without triage the page falls back to health plus maintenance", async () => {
+  test("without triage only a known problem or maintenance is shown, never operational", async () => {
     const widget = widgetsById().get("systemHealth")!;
     const ctx = makeCtx({
-      data: { ...DATA, overrides: {}, maintenance: ["prod-sys"] },
+      data: { ...DATA, issues: undefined, overrides: {}, maintenance: ["prod-sys"] },
     });
     const result = (await widget.resolvePublic({
       config: { items: [{ systemId: "prod-sys" }, { systemId: "both-sys" }] },
@@ -588,6 +596,39 @@ describe("health widgets — the app's one status rule", () => {
     })) as { systems: Array<{ status: string }> };
     expect(result.systems.map((s) => s.status)).toEqual([
       "maintenance",
+      "unknown",
+    ]);
+  });
+
+  test("a system is not called operational while its incidents cannot be read", async () => {
+    const statusesWith = async (failedSources: MockData["failedSources"]) => {
+      const ctx = makeCtx({
+        data: {
+          ...ISSUE_DATA,
+          issues: { "prod-sys": [{ environmentId: null, status: "degraded" }] },
+          failedSources,
+        },
+      });
+      const systemIds = ["prod-sys", "both-sys"];
+      const rows = (await widgetsById().get("systemHealth")!.resolvePublic({
+        config: { items: systemIds.map((systemId) => ({ systemId })) },
+        ctx,
+      })) as { systems: Array<{ status: string }> };
+      const banner = (await widgetsById().get("banner")!.resolvePublic({
+        config: { systemIds: ["both-sys"] },
+        ctx,
+      })) as { status: string };
+      return [...rows.systems.map((system) => system.status), banner.status];
+    };
+    expect(await statusesWith({ forVisitors: ["incident.issues"] })).toEqual([
+      "degraded",
+      "unknown",
+      "unknown",
+    ]);
+    // An internal source does not change what visitors see, so its failure neither.
+    expect(await statusesWith({ forVisitors: [], other: ["slo.issues"] })).toEqual([
+      "degraded",
+      "operational",
       "operational",
     ]);
   });

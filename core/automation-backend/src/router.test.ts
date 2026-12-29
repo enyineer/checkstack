@@ -1241,7 +1241,7 @@ describe("Automation Router", () => {
         h.signalService
           .getRecordedSignalsById(AUTOMATION_RUN_COMPLETED.id)[0]
           ?.payload,
-      ).toMatchObject({ runId: "r1", status: "cancelled" });
+      ).toEqual({ runId: "r1", automationId: "a1" });
     });
 
     it("leaves a run that ended by itself meanwhile as it ended", async () => {

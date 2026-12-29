@@ -103,7 +103,7 @@ export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
 ```
 
 > [!WARNING]
-> `broadcast` reaches every signed-in user, whatever their access. `accessRule` limits anonymous visitors only. Put ids in the payload, never names, titles or values: a person who may not read the object still receives them. To reach only the people who may read an object, use [`sendToAuthorizedUsers`](#to-the-users-who-may-read-an-object). `scripts/signal-payloads.test.ts` fails on a payload field that holds a name, a text or a measured value.
+> `broadcast` reaches every signed-in user, whatever their access. `accessRule` limits anonymous visitors only. Put ids in the payload, never names, titles, statuses or values: a person who may not read the object still receives them. To reach only the people who may read an object, use [`sendToAuthorizedUsers`](#to-the-users-who-may-read-an-object). `scripts/signal-payloads.test.ts` fails on a payload field that holds a name, a text, a status or a measured value.
 
 Each pod decides for its own anonymous sockets (anonymous sockets join `signals:broadcast:anonymous`, signed-in ones `signals:broadcast`), reading the Anonymous role's rules from the shared platform cache only while an anonymous socket is open. If the rules cannot be read, the signal is not sent to anonymous sockets (fail closed).
 

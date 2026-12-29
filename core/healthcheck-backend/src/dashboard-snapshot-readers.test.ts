@@ -1,11 +1,17 @@
 import { describe, expect, it } from "bun:test";
-import type { RpcClient } from "@checkstack/backend-api";
+import { filterReadableObjectIds, type RpcClient } from "@checkstack/backend-api";
+import { healthCheckAccess, healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
 import {
   healthMetricsSnapshotReader,
   healthStatusSnapshotReader,
 } from "./dashboard-snapshot-readers";
-import { stubRpcClient } from "@checkstack/test-utils-backend";
+import {
+  createInheritanceWorld,
+  PRIVATE_MARKER,
+  stubRpcClient,
+  teamRole,
+} from "@checkstack/test-utils-backend";
 
 const checkStatus = {
   configurationId: "c",
@@ -66,13 +72,37 @@ function creatorReader({
 
 type ReadArgs = Parameters<typeof healthStatusSnapshotReader.read>[0];
 
-/** The platform's gate for a creator who may see every check but the private ones. */
-const gateHiding =
-  (...privateIds: string[]): ReadArgs["gate"] =>
-  async ({ resourceType, ids }) =>
-    resourceType === "healthcheck.healthcheck"
-      ? ids.filter((id) => !privateIds.includes(id))
-      : [];
+/**
+ * The platform's real decision for a creator who holds the global status rule.
+ * The private checks belong to a team the creator is not in.
+ */
+function gateHiding(...privateIds: string[]): ReadArgs["gate"] {
+  const world = createInheritanceWorld({
+    childType: healthCheckResourceTypes.configuration,
+    kind: "operational",
+  });
+  world.setTeams({ userId: "creator", teamIds: [] });
+  for (const childId of privateIds) {
+    world.setChildTuples({
+      childId,
+      tuples: [PRIVATE_MARKER, teamRole({ teamId: "red", role: "viewer" })],
+    });
+  }
+  return async ({ accessRule, resourceType, ids }) => {
+    const readable = await filterReadableObjectIds({
+      user: {
+        type: "user",
+        id: "creator",
+        accessRules: [healthCheckAccess.status.qualifiedId],
+      },
+      auth: world.auth,
+      objectType: resourceType ?? "",
+      rule: accessRule,
+      ids,
+    });
+    return ids.filter((id) => readable.has(id));
+  };
+}
 
 const statusPanel = ({
   readIssues = async () => [],

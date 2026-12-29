@@ -318,8 +318,8 @@ export function createCatalogActions(
         // in the `entity_transitions` rows + the cluster-wide `ENTITY_CHANGED`.
         opts: { runId },
         // The write and the outbox event share ONE transaction.
-        apply: () =>
-          deps.entityService.inTransaction({
+        apply: async () => {
+          const state = await deps.entityService.inTransaction({
             run: async ({ tx, store }) => {
               const row = await store.updateSystemMetadata({
                 id: config.systemId,
@@ -343,7 +343,11 @@ export function createCatalogActions(
                 metadata: row?.metadata ?? existing.metadata,
               });
             },
-          }),
+          });
+          // Right after the commit, before anybody reacts to the recorded event.
+          if (captured.row) await deps.cache.invalidateTopology();
+          return state;
+        },
       });
       const updated = captured.row;
       if (!updated) {
@@ -353,7 +357,6 @@ export function createCatalogActions(
         };
       }
 
-      await deps.cache.invalidateTopology();
       await deps.broadcastChanged({
         entity: "system",
         action: "updated",

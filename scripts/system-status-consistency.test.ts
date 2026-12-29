@@ -288,6 +288,7 @@ function statusPageSurface(scenario: Scenario): PublicStatus {
   return resolvePublicSystemStatus({
     health: HEALTH_KIND[scenario.health],
     issues: visitorIssues({ issues: group?.issues ?? [] }),
+    issuesComplete: true,
   });
 }
 

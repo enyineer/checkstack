@@ -119,9 +119,17 @@ describe("mergeMinMax", () => {
     expect(result).toEqual({ _type: "minmax", min: 50, max: 50 });
   });
 
-  it("returns initial state when undefined value passed to undefined", () => {
-    const result = mergeMinMax({ existing: undefined, value: undefined });
-    expect(result).toEqual({ _type: "minmax", min: 0, max: 0 });
+  it("marks a state without any value as empty", () => {
+    const first = mergeMinMax({ existing: undefined, value: undefined });
+    const second = mergeMinMax({ existing: first, value: undefined });
+    expect(first).toEqual({ _type: "minmax", min: 0, max: 0, _empty: true });
+    expect(second).toEqual(first);
+  });
+
+  it("starts from the first value, not from the 0 of an empty state", () => {
+    const empty = mergeMinMax({ existing: undefined, value: undefined });
+    const state = mergeMinMax({ existing: empty, value: 50 });
+    expect(state).toEqual({ _type: "minmax", min: 50, max: 50 });
   });
 
   it("updates min when new value is lower", () => {
@@ -227,6 +235,14 @@ describe("mergeRateStates", () => {
 });
 
 describe("mergeMinMaxStates", () => {
+  it("ignores an empty state on either side", () => {
+    const empty = mergeMinMax({ existing: undefined, value: undefined });
+    const measured = mergeMinMax({ existing: undefined, value: -5 });
+    expect(mergeMinMaxStates({ a: empty, b: measured })).toEqual(measured);
+    expect(mergeMinMaxStates({ a: measured, b: empty })).toEqual(measured);
+    expect(mergeMinMaxStates({ a: empty, b: empty })).toEqual(empty);
+  });
+
   it("takes min of mins and max of maxes", () => {
     const a = { min: 10, max: 50 };
     const b = { min: 5, max: 100 };

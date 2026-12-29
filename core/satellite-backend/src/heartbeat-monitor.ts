@@ -136,10 +136,7 @@ export class HeartbeatMonitor {
         this.broadcastedOffline.add(row.id);
         await this.signalService.broadcast({
           signal: SATELLITE_STATUS_CHANGED,
-          payload: {
-            satelliteId: row.id,
-            status: "offline",
-          },
+          payload: { satelliteId: row.id },
         });
       }
 
