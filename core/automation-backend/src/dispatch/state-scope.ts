@@ -135,7 +135,9 @@ export interface EnrichScopeArgs {
  * `uses_state` ids and fold it into `scope.health`. One batched
  * `getBulkHealthState` call. Fail-open: a missing client or a provider
  * error yields an empty `health` namespace and a warn-log — a
- * healthcheck outage never wedges unrelated automations.
+ * healthcheck outage never wedges unrelated automations. Only a failed read of
+ * the service account's access throws: the caller's event is then retried
+ * instead of being judged on state that merely looks unknown.
  *
  * Environment-aware (Phase 3b): a `health` id resolved here may be either the
  * bare `"<systemId>"` (the system ROLLUP) or `"<systemId>::<environmentId>"`
@@ -198,12 +200,13 @@ export async function enrichScopeWithState(
     resolveIds = ids.slice(0, MAX_RESOLVED_SYSTEMS);
   }
 
+  const readableIds = await readableHealthIds({ ids: resolveIds, runAsAccess });
+  if (readableIds.length === 0) {
+    scope.health = emptyNamespace;
+    return scope;
+  }
+
   try {
-    const readableIds = await readableHealthIds({ ids: resolveIds, runAsAccess });
-    if (readableIds.length === 0) {
-      scope.health = emptyNamespace;
-      return scope;
-    }
     const { states } = await client.getBulkHealthState({
       systemIds: readableIds,
       transitionWindowMinutes,
@@ -311,7 +314,8 @@ function stateNamespace(
  * the total resolved set is bounded by {@link MAX_RESOLVED_SYSTEMS} (the
  * runtime backstop). A kind with no resolver, or a resolver error, is
  * fail-open: the kind is left absent and a warn is logged — one kind's
- * outage never wedges unrelated automations.
+ * outage never wedges unrelated automations. A failed read of the service
+ * account's access throws, as in {@link enrichScopeWithState}.
  *
  * This folds ONLY `scope.state.<kind>.<id>`. The rich `scope.health.*`
  * condition snapshot is owned exclusively by `enrichScopeWithState` (the
@@ -358,41 +362,43 @@ export async function enrichScopeWithEntities(
       );
       continue;
     }
+    let resolved: Awaited<ReturnType<EntityKindResolver>>;
     try {
-      const resolved = await resolver(ids);
-      const kindBucket = state[kind] ?? {};
-      for (const [id, entityState] of Object.entries(resolved)) {
-        const requires = readRequirements?.({
-          kind,
-          id,
-          state: entityState,
-          deleted: false,
-        });
-        if (!requires) {
-          logger.warn(
-            `enrichScopeWithEntities: kind "${kind}" does not declare who may read it (readRequires); leaving it unresolved`,
-          );
-          break;
-        }
-        const problems = await runAsProblems({ runAsAccess, requires });
-        if (problems.length > 0) {
-          logger.debug(
-            `enrichScopeWithEntities: leaving ${kind} ${id} unresolved: ${problems.join(" ")}`,
-          );
-          // A value read earlier in the run must not outlive the access.
-          delete kindBucket[id];
-          continue;
-        }
-        kindBucket[id] = entityState;
-      }
-      state[kind] = kindBucket;
+      resolved = await resolver(ids);
     } catch (error) {
       logger.warn(
         `enrichScopeWithEntities: failed to resolve kind "${kind}": ${
           extractErrorMessage(error)
         }`,
       );
+      continue;
     }
+    const kindBucket = state[kind] ?? {};
+    for (const [id, entityState] of Object.entries(resolved)) {
+      const requires = readRequirements?.({
+        kind,
+        id,
+        state: entityState,
+        deleted: false,
+      });
+      if (!requires) {
+        logger.warn(
+          `enrichScopeWithEntities: kind "${kind}" does not declare who may read it (readRequires); leaving it unresolved`,
+        );
+        break;
+      }
+      const problems = await runAsProblems({ runAsAccess, requires });
+      if (problems.length > 0) {
+        logger.debug(
+          `enrichScopeWithEntities: leaving ${kind} ${id} unresolved: ${problems.join(" ")}`,
+        );
+        // A value read earlier in the run must not outlive the access.
+        delete kindBucket[id];
+        continue;
+      }
+      kindBucket[id] = entityState;
+    }
+    state[kind] = kindBucket;
   }
 
   return scope;

@@ -71,10 +71,10 @@ export function createDelayQueueWorker(
         deps: args.deps,
         runAs: automation.runAs ?? null,
       });
-      await args.deps.runStore.deleteWaitLock(waitLockId);
       const dueAt = lock.timeoutAt ?? job.dueAt;
       await resumeRun(args.deps, {
         runId,
+        waitLockId,
         dueAt,
         runAs,
         automation: {

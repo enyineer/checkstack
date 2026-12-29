@@ -228,6 +228,23 @@ describe("enrichScopeWithState", () => {
     expect(await read(undefined)).toEqual([]);
   });
 
+  it("throws when the account's access cannot be read, unlike a provider outage", async () => {
+    await expect(
+      enrichScopeWithState({
+        scope: {},
+        client: makeClient({}).client,
+        logger: noopLogger,
+        contextKey: "sys-1",
+        runAsAccess: {
+          ...fakeRunAsAccess(),
+          accessibleIds: async () => {
+            throw new Error("auth is down");
+          },
+        },
+      }),
+    ).rejects.toThrow("auth is down");
+  });
+
   it("caps the resolved set and warns when over the limit", async () => {
     const big = Array.from(
       { length: MAX_RESOLVED_SYSTEMS + 5 },

@@ -460,6 +460,24 @@ export interface TriggerDefinition<
   reads?(args: { payload: TPayload }): readonly RunAsRequirement[];
 
   /**
+   * The payload as this service account may see it, for a payload that carries
+   * more than `reads` asks for: entries of a summary about objects it may not
+   * read, or detail that needs a higher rule. Runs after `projectPayload`, and
+   * its result is all the run, its filter and its conditions ever get. Let a
+   * failed access read throw: the event is then delivered again.
+   */
+  visiblePayload?(args: {
+    payload: TPayload;
+    runAsAccess: RunAsAccess;
+  }): MaybePromise<TPayload>;
+
+  /**
+   * The entity kind whose changes fire this trigger; `contextKey` is then the
+   * id of the entity. Set by `defineEntityTrigger`, not by plugins.
+   */
+  entityKind?: string;
+
+  /**
    * Set when the trigger is a compiled OUTCOME (see
    * `outcomes/outcome-compiler.ts`): the dispatch gate then decides firing
    * from the trigger's `target` / `behavior` instead of `evaluateConfig`.

@@ -572,6 +572,11 @@ export function createInMemoryDwellStore(): {
       // model of the DB's `DELETE ... RETURNING` atomic claim.
       return dwells.delete(id);
     },
+    async restore(dwell) {
+      const { automationId, triggerId, contextKey } = dwell;
+      if (await store.findByKey(automationId, triggerId, contextKey)) return;
+      dwells.set(dwell.id, dwell);
+    },
     async deleteByKey(automationId, triggerId, contextKey) {
       for (const [id, d] of dwells.entries()) {
         if (matchesKey(d, automationId, triggerId, contextKey)) dwells.delete(id);

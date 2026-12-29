@@ -373,6 +373,36 @@ export async function dispatchTrigger(
   // the run: the trigger payload's `catalog.system` refs (an outcome
   // trigger's anchor, a system trigger's systemId), else empty.
   const subject = resolveRunSubject({ trigger, payload: args.payload });
+  const scope = buildInitialScope({
+    triggerId: args.triggerId,
+    triggerEventId: args.triggerEventId,
+    payload: args.payload,
+    actor: args.actor,
+    startedAt,
+    subject,
+  });
+  // Make what earlier runs produced for this same context (e.g. the incident
+  // opened when this Jira issue was created) referenceable as
+  // `artifacts.<actionId>.*` from the first step on.
+  await seedContextArtifacts({
+    scope,
+    deps,
+    automationId: args.automation.id,
+    contextKey: args.contextKey,
+  });
+  // Pre-resolve live health state into scope before any condition or
+  // template evaluation (the engine is sync, so this is the only place
+  // live state can be fetched). Before the run exists, like the lookup above:
+  // a failed read of the account's access leaves the event to be delivered again.
+  await enrichScopeWithState({
+    scope,
+    client: deps.healthStateProvider,
+    logger: deps.logger,
+    contextKey: args.contextKey,
+    usesState: args.automation.definition.uses_state,
+    transitionWindowMinutes: args.automation.definition.state_window_minutes,
+    runAsAccess: runAs.access,
+  });
   const runId = await deps.runStore.createRun({
     automationId: args.automation.id,
     triggerId: args.triggerId,
@@ -395,40 +425,11 @@ export async function dispatchTrigger(
       startedAt,
     },
     payload: args.payload,
-    scope: buildInitialScope({
-      triggerId: args.triggerId,
-      triggerEventId: args.triggerEventId,
-      payload: args.payload,
-      actor: args.actor,
-      startedAt,
-      subject,
-    }),
+    scope,
     resuming: false,
     runAsAccess: runAs.access,
   };
 
-  // Make what earlier runs produced for this same context (e.g. the incident
-  // opened when this Jira issue was created) referenceable as
-  // `artifacts.<actionId>.*` from the first step on.
-  await seedContextArtifacts({
-    scope: ctx.scope,
-    deps,
-    automationId: args.automation.id,
-    contextKey: args.contextKey,
-  });
-
-  // Pre-resolve live health state into scope before any condition or
-  // template evaluation (the engine is sync, so this is the only place
-  // live state can be fetched). Fail-open inside the helper.
-  await enrichScopeWithState({
-    scope: ctx.scope,
-    client: deps.healthStateProvider,
-    logger: deps.logger,
-    contextKey: args.contextKey,
-    usesState: args.automation.definition.uses_state,
-    transitionWindowMinutes: args.automation.definition.state_window_minutes,
-    runAsAccess: runAs.access,
-  });
   // Outcome conditions anywhere in the definition read their targets' state
   // here, for the same reason (see `enrichScopeWithOutcomes`).
   await enrichRunScopeWithOutcomes({
@@ -477,6 +478,7 @@ async function runAsRefusal({
     deps,
     trigger,
     payload,
+    entity: undefined,
     runAsAccess: undefined,
   });
   return problems.length > 0 ? RUN_AS_UNSET_ERROR : undefined;
@@ -506,6 +508,12 @@ export interface ResumeRunArgs {
    * unwinding nested containers as needed.
    */
   waitedAtPath: string;
+  /**
+   * The wait this resume ends. It is deleted only once everything that can fail
+   * has been read, so a failed resume leaves the wait to be tried again; when it
+   * is gone already, another resume was faster.
+   */
+  waitLockId?: string;
   /**
    * Optional payload of the event that satisfied the wait. Exposed to
    * downstream actions as `resume.payload`.
@@ -580,6 +588,9 @@ export async function resumeRun(
   }
 
   try {
+    if (args.waitLockId && !(await deps.runStore.loadWaitLock(args.waitLockId))) {
+      return { status: run.status };
+    }
     const persisted = await deps.runStateStore.load(args.runId);
     const scope = persisted?.scopeSnapshot
       ? { ...persisted.scopeSnapshot }
@@ -612,6 +623,7 @@ export async function resumeRun(
       automation: args.automation,
     });
 
+    if (args.waitLockId) await deps.runStore.deleteWaitLock(args.waitLockId);
     await deps.runStore.updateRunStatus(args.runId, "running");
     await deps.runStateStore.heartbeat(args.runId);
 
@@ -996,9 +1008,9 @@ export async function checkWaitUntil(
     lock.timeoutAt !== null && lock.timeoutAt.getTime() <= Date.now();
 
   if (satisfied || (timedOut && lock.waitConfig.continueOnTimeout)) {
-    await deps.runStore.deleteWaitLock(args.waitLockId);
     const { status } = await resumeRun(deps, {
       runId: args.runId,
+      waitLockId: args.waitLockId,
       automation: args.automation,
       waitedAtPath: lock.actionPath,
       // The wait was over at its deadline, whatever happened since.

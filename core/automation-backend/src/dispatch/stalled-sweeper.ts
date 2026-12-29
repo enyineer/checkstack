@@ -241,9 +241,9 @@ async function sweepExpiredWaitLocks(
         deps: args.deps,
         runAs: automation.runAs ?? null,
       });
-      await args.deps.runStore.deleteWaitLock(lock.id);
       await resumeRun(args.deps, {
         runId: lock.runId,
+        waitLockId: lock.id,
         runAs,
         automation: {
           id: automation.id,

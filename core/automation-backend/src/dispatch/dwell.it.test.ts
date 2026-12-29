@@ -98,5 +98,39 @@ describe.skipIf(!isIntegrationEnabled())(
       const third = await store.delete(armed.id);
       expect(third).toBe(false);
     });
+
+    it("restore puts a claimed dwell back, unless a newer one is armed", async () => {
+      const store = createDwellStore(
+        drizzle({ client: pool, schema: { automationDwellTimers } }),
+      );
+      const automationId = crypto.randomUUID();
+      await pool.query(
+        `INSERT INTO automations (id, name, definition)
+           VALUES ($1, $2, $3)`,
+        [automationId, "IT dwell restore", JSON.stringify({})],
+      );
+      const arm = () =>
+        store.arm({
+          automationId,
+          triggerId: "trigger-1",
+          eventId: "incident.incident.created",
+          contextKey: null,
+          armedStatus: "degraded",
+          payloadSnapshot: { hello: "world" },
+          actorSnapshot: { kind: "system" },
+          fireAt: new Date(Date.now() + 60_000),
+        });
+      const { id } = await arm();
+      const claimed = (await store.load(id))!;
+      await store.delete(id);
+      await store.restore(claimed);
+      expect(await store.load(id)).toEqual(claimed);
+
+      await store.delete(id);
+      const newer = await arm();
+      await store.restore(claimed);
+      expect(await store.load(id)).toBeUndefined();
+      expect(await store.load(newer.id)).toBeDefined();
+    });
   },
 );

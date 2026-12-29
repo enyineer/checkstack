@@ -35,6 +35,8 @@ import { evaluate, parseCondition } from "@checkstack/template-engine";
 import { dispatchTrigger, resumeRun } from "./engine";
 import { resolveRunSubject } from "./run-subject";
 import {
+  entityOfChange,
+  entityOfPayload,
   eventReadProblems,
   resolveRunAsAccount,
   type RunAsAccount,
@@ -51,6 +53,7 @@ import {
   OUTCOME_ARMED_STATUS,
   type OutcomeSource,
 } from "./outcome-gate";
+import type { EntityReadArgs } from "../entity/registry";
 import type {
   DispatchDeps,
   LoadedAutomation,
@@ -584,28 +587,33 @@ export async function resumeTriggerWait(args: {
       automationId: automation.id,
       eventId: args.qualifiedEventId,
       payload: args.triggerPayload,
-      changed: args.changed,
+      entity: entityOfChange(args.changed),
       runAsAccess: runAs.access,
     }));
   if (!admitted) return;
+  const payload = await visiblePayloadOf({
+    trigger: args.deps.registries.triggers.getTrigger(args.qualifiedEventId),
+    payload: args.triggerPayload,
+    runAsAccess: runAs.access,
+  });
 
   // Evaluate filter template if present.
   if (lock.filterTemplate) {
+    const ctx = buildInitialScope({
+      triggerId: "wait",
+      triggerEventId: args.qualifiedEventId,
+      payload,
+      actor: args.actor,
+      startedAt: new Date(),
+    });
+    await enrichScopeWithState({
+      scope: ctx,
+      client: args.deps.healthStateProvider,
+      logger: args.deps.logger,
+      contextKey: args.contextKey,
+      runAsAccess: runAs.access,
+    });
     try {
-      const ctx = buildInitialScope({
-        triggerId: "wait",
-        triggerEventId: args.qualifiedEventId,
-        payload: args.triggerPayload,
-        actor: args.actor,
-        startedAt: new Date(),
-      });
-      await enrichScopeWithState({
-        scope: ctx,
-        client: args.deps.healthStateProvider,
-        logger: args.deps.logger,
-        contextKey: args.contextKey,
-        runAsAccess: runAs.access,
-      });
       const pass = evaluateCondition(lock.filterTemplate, ctx, args.deps.filters);
       if (!pass) return;
     } catch (error) {
@@ -616,9 +624,9 @@ export async function resumeTriggerWait(args: {
     }
   }
 
-  await args.deps.runStore.deleteWaitLock(lock.id);
   await resumeRun(args.deps, {
     runId: lock.runId,
+    waitLockId: lock.id,
     automation: {
       id: automation.id,
       name: automation.name,
@@ -628,7 +636,7 @@ export async function resumeTriggerWait(args: {
     },
     waitedAtPath: lock.actionPath,
     dueAt: args.occurredAt,
-    payload: args.triggerPayload,
+    payload,
     runAs,
   });
 }
@@ -697,21 +705,21 @@ async function admitEvent({
   automationId,
   eventId,
   payload,
-  changed,
+  entity,
   runAsAccess,
 }: {
   deps: DispatchDeps;
   automationId: string;
   eventId: string;
   payload: Record<string, unknown>;
-  changed?: EntityChanged;
+  entity: EntityReadArgs | undefined;
   runAsAccess: RunAsAccess | undefined;
 }): Promise<boolean> {
   const problems = await eventReadProblems({
     deps,
     trigger: deps.registries.triggers.getTrigger(eventId),
     payload,
-    changed,
+    entity,
     runAsAccess,
   });
   if (problems.length === 0) return true;
@@ -719,6 +727,26 @@ async function admitEvent({
     `Automation ${automationId} does not receive ${eventId}: ${problems.join(" ")}`,
   );
   return false;
+}
+
+/** What the service account sees of an event it may receive (`visiblePayload`). */
+async function visiblePayloadOf({
+  trigger,
+  payload,
+  runAsAccess,
+}: {
+  trigger: RegisteredTrigger | undefined;
+  payload: Record<string, unknown>;
+  runAsAccess: RunAsAccess | undefined;
+}): Promise<Record<string, unknown>> {
+  if (!trigger?.visiblePayload || !runAsAccess) return payload;
+  const visible = await trigger.visiblePayload({ payload, runAsAccess });
+  if (!isPayloadRecord(visible)) {
+    throw new TypeError(
+      `Trigger ${trigger.qualifiedId}: visiblePayload must return an object`,
+    );
+  }
+  return visible;
 }
 
 /** One delivery can match several triggers of an automation: one run for each. */
@@ -737,9 +765,13 @@ function dispatchKeyOf({
  * this change fires, and the run's payload / context key come from the gate.
  * Returns the args to continue with, or undefined to stop.
  */
-async function applyOutcomeGate(
-  input: MaybeStartRunArgs,
-): Promise<MaybeStartRunArgs | undefined> {
+async function applyOutcomeGate({
+  input,
+  readable,
+}: {
+  input: MaybeStartRunArgs;
+  readable: boolean;
+}): Promise<MaybeStartRunArgs | undefined> {
   const triggerId = input.trigger.id ?? deriveTriggerId(input.trigger);
   if (!input.outcomeSource) {
     input.deps.logger.debug(
@@ -754,6 +786,7 @@ async function applyOutcomeGate(
     triggerId,
     source: input.outcomeSource,
     basePayload: input.triggerPayload,
+    readable,
   });
   if (!verdict.fire) {
     if (verdict.cancelDwellContextKey !== undefined && input.trigger.for) {
@@ -779,27 +812,20 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
   const registered = rawInput.deps.registries.triggers.getTrigger(
     rawInput.eventId,
   );
-  // Outcome triggers: the outcome gate replaces the structured config gate.
-  let input: MaybeStartRunArgs = rawInput;
-  if (registered?.outcome) {
-    const gated = await applyOutcomeGate(rawInput);
-    if (!gated) return;
-    input = gated;
-  }
-
   // Structured config gate (e.g. numeric_state's above/below threshold).
   // Runs before the operator's template filter. A registered trigger that
   // declares `evaluateConfig` decides per-automation whether this payload
-  // fires, using the trigger's typed `config`.
+  // fires, using the trigger's typed `config`. For an outcome trigger the
+  // outcome gate below decides instead.
   if (!registered?.outcome && registered?.evaluateConfig) {
     let pass: boolean;
     try {
       pass = await registered.evaluateConfig({
-        payload: input.triggerPayload,
-        config: input.trigger.config,
+        payload: rawInput.triggerPayload,
+        config: rawInput.trigger.config,
       });
     } catch (error) {
-      input.deps.logger.warn(
+      rawInput.deps.logger.warn(
         `Trigger config gate threw; skipping firing: ${extractErrorMessage(error)}`,
       );
       return;
@@ -811,31 +837,70 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
   // the event and live state, so the service account's access comes first. A
   // missing or deleted account goes on: `dispatchTrigger` records why.
   const runAs = await resolveRunAsAccount({
-    deps: input.deps,
-    runAs: input.automation.runAs,
+    deps: rawInput.deps,
+    runAs: rawInput.automation.runAs,
   });
-  if (
-    runAs.state === "found" &&
-    !(await admitEvent({
-      deps: input.deps,
-      automationId: input.automation.id,
-      eventId: input.eventId,
-      payload: input.triggerPayload,
-      changed:
-        input.outcomeSource?.kind === "change"
-          ? input.outcomeSource.changed
+  const readable =
+    runAs.state !== "found" ||
+    (await admitEvent({
+      deps: rawInput.deps,
+      automationId: rawInput.automation.id,
+      eventId: rawInput.eventId,
+      payload: rawInput.triggerPayload,
+      entity: entityOfChange(
+        rawInput.outcomeSource?.kind === "change"
+          ? rawInput.outcomeSource.changed
           : undefined,
+      ),
       runAsAccess: runAs.access,
-    }))
-  ) {
+    }));
+  if (!registered?.outcome) {
+    if (readable) await startAdmittedRun({ input: rawInput, registered, runAs });
     return;
   }
 
+  // After the access check: a gate that fires has claimed the period (`first` /
+  // `all`). The systems it adds to the payload are readable ones.
+  const gated = await applyOutcomeGate({ input: rawInput, readable });
+  if (!gated) return;
+  try {
+    await startAdmittedRun({ input: gated, registered, runAs });
+  } catch (error) {
+    // Give the claim back, so the next delivery can fire. A run that did start
+    // is not started twice (`dispatchKey`).
+    if ((gated.trigger.behavior ?? "each") !== "each") {
+      await gated.deps.outcomes?.latchStore.delete({
+        automationId: gated.automation.id,
+        triggerId: gated.trigger.id ?? deriveTriggerId(gated.trigger),
+      });
+    }
+    throw error;
+  }
+}
+
+/** The rest of {@link maybeStartRun}, for an event the account may receive. */
+async function startAdmittedRun({
+  input,
+  registered,
+  runAs,
+}: {
+  input: MaybeStartRunArgs;
+  registered: RegisteredTrigger | undefined;
+  runAs: RunAsAccount;
+}): Promise<void> {
   // Per-automation payload projection: everything downstream (filter,
   // window, dwell, conditions, the run's `trigger.payload`) sees the
   // projected payload.
-  const args = await projectTriggerPayload({ input, registered });
-  if (!args) return;
+  const projected = await projectTriggerPayload({ input, registered });
+  if (!projected) return;
+  const args: MaybeStartRunArgs = {
+    ...projected,
+    triggerPayload: await visiblePayloadOf({
+      trigger: registered,
+      payload: projected.triggerPayload,
+      runAsAccess: runAs.access,
+    }),
+  };
   const dispatchKey = dispatchKeyOf({
     deliveryId: args.deliveryId,
     triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
@@ -962,18 +1027,29 @@ export const startRunRespectingMode: StartRunFromDwell = async (args) => {
   // A dwell ends long after its event was admitted, and the service account may
   // have lost access since.
   const { runAs } = args;
-  if (
-    !args.admitted &&
-    runAs.state === "found" &&
-    !(await admitEvent({
+  if (!args.admitted && runAs.state === "found") {
+    const trigger = args.deps.registries.triggers.getTrigger(args.eventId);
+    const admitted = await admitEvent({
       deps: args.deps,
       automationId: args.automation.id,
       eventId: args.eventId,
       payload: args.triggerPayload,
+      entity: await entityOfPayload({
+        deps: args.deps,
+        trigger,
+        payload: args.triggerPayload,
+      }),
       runAsAccess: runAs.access,
-    }))
-  ) {
-    return;
+    });
+    if (!admitted) return;
+    args = {
+      ...args,
+      triggerPayload: await visiblePayloadOf({
+        trigger,
+        payload: args.triggerPayload,
+        runAsAccess: runAs.access,
+      }),
+    };
   }
   // Top-level conditions gate the run, evaluated against enriched scope.
   if (args.automation.definition.conditions.length > 0) {
@@ -1198,27 +1274,27 @@ async function resolvePartitionKey(
   const expression = args.trigger.window?.partitionBy;
   if (expression === undefined) return args.contextKey;
 
-  try {
-    const scope = buildInitialScope({
-      triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
-      triggerEventId: args.eventId,
+  const scope = buildInitialScope({
+    triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
+    triggerEventId: args.eventId,
+    payload: args.triggerPayload,
+    actor: args.actor,
+    startedAt: new Date(),
+    subject: resolveRunSubject({
+      trigger: args.deps.registries.triggers.getTrigger(args.eventId),
       payload: args.triggerPayload,
-      actor: args.actor,
-      startedAt: new Date(),
-      subject: resolveRunSubject({
-        trigger: args.deps.registries.triggers.getTrigger(args.eventId),
-        payload: args.triggerPayload,
-      }),
-    });
-    await enrichScopeWithState({
-      scope,
-      client: args.deps.healthStateProvider,
-      logger: args.deps.logger,
-      contextKey: args.contextKey,
-      usesState: args.automation.definition.uses_state,
-      transitionWindowMinutes: args.automation.definition.state_window_minutes,
-      runAsAccess: args.runAsAccess,
-    });
+    }),
+  });
+  await enrichScopeWithState({
+    scope,
+    client: args.deps.healthStateProvider,
+    logger: args.deps.logger,
+    contextKey: args.contextKey,
+    usesState: args.automation.definition.uses_state,
+    transitionWindowMinutes: args.automation.definition.state_window_minutes,
+    runAsAccess: args.runAsAccess,
+  });
+  try {
     const value = evaluate(parseCondition(expression), scope, {
       filters: args.deps.filters,
     });

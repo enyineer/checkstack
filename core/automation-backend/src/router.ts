@@ -92,6 +92,7 @@ import { checkEvent } from "./explain/check-event";
 import { resolveExplainState } from "./explain/explain-state";
 import { resolveExampleScope } from "./example-scope-source";
 import {
+  entityOfPayload,
   eventReadProblems,
   resolveRunAsAccount,
   RUN_AS_DELETED_ERROR,
@@ -1504,6 +1505,11 @@ export function createAutomationRouter(deps: RouterDeps) {
                   deps: dispatchDeps,
                   trigger: triggerRegistry.getTrigger(trigger.event),
                   payload: picked.payload,
+                  entity: await entityOfPayload({
+                    deps: dispatchDeps,
+                    trigger: triggerRegistry.getTrigger(trigger.event),
+                    payload: picked.payload,
+                  }),
                   runAsAccess: runAs.access,
                 }),
           );

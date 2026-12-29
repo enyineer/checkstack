@@ -162,7 +162,7 @@ export type StartRunFromDwell = (args: {
   contextKey: string | null;
   triggerPayload: Record<string, unknown>;
   actor: Actor;
-  /** Set for an immediate run; a dwell is claimed by deleting its row. */
+  /** The delivery or dwell the run is for, so a retry starts it only once. */
   dispatchKey?: string;
   /** The automation's service account, looked up for this event. */
   runAs: RunAsAccount;
@@ -252,29 +252,37 @@ export async function fireDwell(args: FireDwellArgs): Promise<WorkOutcome> {
     return "stale";
   }
 
-  await startRun({
-    deps,
-    automation: loaded,
-    trigger,
-    triggerId: dwell.triggerId,
-    eventId: dwell.eventId,
-    contextKey: dwell.contextKey,
-    runAs,
-    triggerPayload: await migrateTriggerPayload({
-      triggers: deps.registries.triggers,
+  try {
+    await startRun({
+      deps,
+      automation: loaded,
+      trigger,
+      triggerId: dwell.triggerId,
       eventId: dwell.eventId,
-      payload: dwell.payloadSnapshot,
-      storedVersion: dwell.payloadVersion,
-    }),
-    // Parse the stored actor on load — a drifted/hand-edited snapshot
-    // degrades to the system actor (logged) instead of flowing through as
-    // an untyped value.
-    actor: parseActorSnapshot({
-      value: dwell.actorSnapshot,
-      logger: deps.logger,
-      context: `Dwell ${dwell.id}`,
-    }),
-  });
+      contextKey: dwell.contextKey,
+      runAs,
+      dispatchKey: `dwell:${dwell.id}`,
+      triggerPayload: await migrateTriggerPayload({
+        triggers: deps.registries.triggers,
+        eventId: dwell.eventId,
+        payload: dwell.payloadSnapshot,
+        storedVersion: dwell.payloadVersion,
+      }),
+      // Parse the stored actor on load — a drifted/hand-edited snapshot
+      // degrades to the system actor (logged) instead of flowing through as
+      // an untyped value.
+      actor: parseActorSnapshot({
+        value: dwell.actorSnapshot,
+        logger: deps.logger,
+        context: `Dwell ${dwell.id}`,
+      }),
+    });
+  } catch (error) {
+    // The claim is gone, the reason to fire is not. A run that did start is not
+    // started twice (`dispatchKey`). A dwell long overdue is not tried forever.
+    if (!late) await deps.dwellStore.restore(dwell);
+    throw error;
+  }
 }
 
 /**

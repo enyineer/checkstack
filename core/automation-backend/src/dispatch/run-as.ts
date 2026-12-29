@@ -4,18 +4,24 @@
  * access its actions are held to. A payload is stored with the run and shown to
  * everybody who can open the automation, so it is checked before a run exists.
  */
+import type { InferClient } from "@checkstack/common";
+import type { AuthApi } from "@checkstack/auth-common";
 import type {
   RegisteredTrigger,
   RunAsAccess,
   RunAsRequirement,
   RunAsRule,
 } from "@checkstack/automation-backend-api";
-import { runAsProblems } from "@checkstack/automation-backend-api";
+import {
+  createRunAsAccess,
+  runAsProblems,
+} from "@checkstack/automation-backend-api";
 import {
   extractEntityRefsFromJsonSchema,
   RUN_SUBJECT_KINDS,
   type EntityChanged,
 } from "@checkstack/automation-common";
+import type { EntityReadArgs } from "../entity/registry";
 import type { DispatchDeps } from "./types";
 
 /**
@@ -30,6 +36,29 @@ export function systemRule(level: "read" | "operate"): RunAsRule {
     qualifiedId: `${RUN_SUBJECT_KINDS.system}.${level}`,
     resourceLabel: "System",
     resourceLabelPlural: "Systems",
+  };
+}
+
+/**
+ * Looks a service account up with its current rules and team roles. Both reads
+ * go through the auth plugin's own client, which throws on an error: the core
+ * `AuthService` would answer "may read nothing" and lose the event for good.
+ */
+export function createRunAsAccessResolver({
+  auth,
+}: {
+  auth: Pick<
+    InferClient<typeof AuthApi>,
+    "enrichApplicationPrincipal" | "listAccessibleObjectIds"
+  >;
+}): DispatchDeps["resolveRunAsAccess"] {
+  return async (applicationId) => {
+    const enriched = await auth.enrichApplicationPrincipal({ applicationId });
+    if (!enriched) return;
+    return createRunAsAccess({
+      principal: { type: "application", ...enriched },
+      auth,
+    });
   };
 }
 
@@ -64,7 +93,7 @@ export const RUN_AS_UNSET_ERROR =
 /** The systems a health id (`<system>` or `<system>::<environment>`) is about. */
 const systemOfHealthId = (id: string): string => id.split("::", 1)[0] ?? id;
 
-/** The health ids whose system the service account may read. Fails closed. */
+/** The health ids whose system the service account may read. */
 export async function readableHealthIds({
   ids,
   runAsAccess,
@@ -100,36 +129,59 @@ export function triggerReadRequirements({
     : [{ rule: systemRule("read"), ids: systems }];
 }
 
+/** The entity behind a change, as it is now or, once deleted, as it last was. */
+export function entityOfChange(
+  changed: EntityChanged | undefined,
+): EntityReadArgs | undefined {
+  const state = changed?.next ?? changed?.prev;
+  return changed && state
+    ? { kind: changed.kind, id: changed.id, state, deleted: changed.next === null }
+    : undefined;
+}
+
 /**
- * Why the service account may not receive an event (empty: it may). `changed`
- * is the entity change behind the event, when there is one: the entity then
- * says itself what reading it needs.
+ * The entity an event is about, when only its payload is known (a stored event,
+ * the end of a dwell). Undefined for a trigger without one, and when the entity
+ * is gone.
+ */
+export async function entityOfPayload({
+  deps,
+  trigger,
+  payload,
+}: {
+  deps: Pick<DispatchDeps, "entityResolverFor">;
+  trigger: RegisteredTrigger | undefined;
+  payload: Record<string, unknown>;
+}): Promise<EntityReadArgs | undefined> {
+  const kind = trigger?.entityKind ?? trigger?.outcome?.entityKind;
+  if (kind === undefined) return;
+  const id = await trigger?.contextKey?.({ payload });
+  if (!id) return;
+  const states = await deps.entityResolverFor?.(kind)?.([id]);
+  const state = states?.[id];
+  return state && { kind, id, state, deleted: false };
+}
+
+/**
+ * Why the service account may not receive an event (empty: it may). `entity` is
+ * the entity the event is about, when there is one: it says itself what reading
+ * it needs.
  */
 export async function eventReadProblems({
   deps,
   trigger,
   payload,
-  changed,
+  entity,
   runAsAccess,
 }: {
   deps: Pick<DispatchDeps, "entityReadRequirements">;
   trigger: RegisteredTrigger | undefined;
   payload: Record<string, unknown>;
-  changed?: EntityChanged;
+  entity: EntityReadArgs | undefined;
   runAsAccess: RunAsAccess | undefined;
 }): Promise<string[]> {
   const requires = [...triggerReadRequirements({ trigger, payload })];
-  const state = changed?.next ?? changed?.prev;
-  if (changed && state) {
-    requires.push(
-      ...(deps.entityReadRequirements?.({
-        kind: changed.kind,
-        id: changed.id,
-        state,
-        deleted: changed.next === null,
-      }) ?? []),
-    );
-  }
+  if (entity) requires.push(...(deps.entityReadRequirements?.(entity) ?? []));
   const rules = trigger?.requiredAccessRules ?? [];
   if (requires.length === 0 && rules.length === 0) return [];
   const problems = await runAsProblems({ runAsAccess, requires });

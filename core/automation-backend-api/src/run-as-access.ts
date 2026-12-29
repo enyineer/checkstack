@@ -5,7 +5,8 @@
  * bounded `rpcClient`, passes no RPC middleware, so it has to ask here before
  * it writes. The answers are the ones the middleware gives the same service
  * account: a global rule OR a team grant on the object, an object marked
- * private only through a grant, and nothing on an error.
+ * private only through a grant. An answer that cannot be read is an error, never
+ * "may not": a step then fails, and an event is delivered again.
  *
  * Every such action calls {@link runAsProblems} first in BOTH `execute` and
  * `dryRun`, before it looks anything up, so a refused step tells nothing about
@@ -59,7 +60,10 @@ export interface RunAsAccess {
   readonly principal: ApplicationUser;
   /** Whether the account holds `rule` (a qualified id) globally. */
   holdsRule(args: { rule: string }): boolean;
-  /** The subset of the requirement's `ids` it is met for. Fails closed. */
+  /**
+   * The subset of the requirement's `ids` it is met for. Throws when that cannot
+   * be read, so nobody mistakes an outage for missing access.
+   */
   accessibleIds(requirement: RunAsRequirement): Promise<Set<string>>;
 }
 
@@ -68,6 +72,10 @@ export function createRunAsAccess({
   auth,
 }: {
   principal: ApplicationUser;
+  /**
+   * Must throw on an error, like the RPC client of the auth plugin. The core
+   * `AuthService` answers "nothing" instead: do not pass it here.
+   */
   auth: Pick<AuthService, "listAccessibleObjectIds">;
 }): RunAsAccess {
   const holdsRule = ({ rule }: { rule: string }): boolean =>

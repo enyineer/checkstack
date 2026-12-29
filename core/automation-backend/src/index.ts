@@ -109,6 +109,7 @@ import {
   type Stage1Router,
 } from "./dispatch/stage1-router";
 import { createDwellStore } from "./dispatch/dwell-store";
+import { createRunAsAccessResolver } from "./dispatch/run-as";
 import { createWindowStore } from "./dispatch/window-store";
 import { createRunStore } from "./dispatch/run-state";
 import { automationHooks } from "@checkstack/automation-backend-api";
@@ -130,7 +131,7 @@ import {
 } from "./dispatch/trigger-subscriber";
 import type { DispatchDeps } from "./dispatch/types";
 import { assembleDispatchGetService } from "./dispatch/assemble-get-service";
-import { createRunAsAccess, automationActionExtensionPoint, automationTriggerConfigsRef, automationArtifactTypeExtensionPoint, automationFilterExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, automationOutcomeExtensionPoint, automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
+import { automationActionExtensionPoint, automationTriggerConfigsRef, automationArtifactTypeExtensionPoint, automationFilterExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, automationOutcomeExtensionPoint, automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
 import {
   createAutomationTemplateRegistry,
 } from "./template-registry";
@@ -718,16 +719,9 @@ export default createBackendPlugin({
         // The runAs service account with its current rules and team roles (a
         // trusted S2S read), so whatever does not go through the bounded
         // client is still held to them.
-        const resolveRunAsAccess = async (applicationId: string) => {
-          const enriched = await clients.auth.enrichApplicationPrincipal({
-            applicationId,
-          });
-          if (!enriched) return;
-          return createRunAsAccess({
-            principal: { type: "application", ...enriched },
-            auth: await env.getService(coreServices.auth),
-          });
-        };
+        const resolveRunAsAccess = createRunAsAccessResolver({
+          auth: clients.auth,
+        });
 
         env.registerService({
           ref: automationTriggerConfigsRef,

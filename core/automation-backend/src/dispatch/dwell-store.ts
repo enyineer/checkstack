@@ -136,6 +136,26 @@ export function createDwellStore(db: SafeDatabase<Schema>): DwellStore {
       return row ? mapRow(row) : undefined;
     },
 
+    async restore(dwell) {
+      const { automationId, triggerId, contextKey } = dwell;
+      await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          // As in `arm`: without a context key there is no conflict to rely on.
+          const [newer] = await tx
+            .select({ id: automationDwellTimers.id })
+            .from(automationDwellTimers)
+            .where(keyWhere(automationId, triggerId, contextKey))
+            .limit(1);
+          if (newer) return;
+          await tx
+            .insert(automationDwellTimers)
+            .values(dwell)
+            .onConflictDoNothing();
+        },
+      });
+    },
+
     async delete(id) {
       // `RETURNING id` makes the delete an atomic claim: exactly one
       // concurrent caller sees a returned row (the row the DB actually

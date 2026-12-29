@@ -574,6 +574,11 @@ export interface DwellStore {
    * (a second pod, or the sweeper vs the queue consumer) get `false`.
    */
   delete(id: string): Promise<boolean>;
+  /**
+   * Put a claimed dwell back under its id, when firing it failed: its queue job
+   * and the sweeper then find it again. A newer dwell of the same key wins.
+   */
+  restore(dwell: LoadedDwell): Promise<void>;
   /** Delete by key (early cancel on the inverse signal). Idempotent. */
   deleteByKey(
     automationId: string,

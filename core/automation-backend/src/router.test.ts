@@ -32,6 +32,7 @@ import {
   entityKind,
   testPluginMetadata,
   configString,
+  defineAccessRule,
   defineHook,
   secret,
   Versioned,
@@ -60,6 +61,7 @@ import { createChangeDeriverRegistry } from "./entity/change-derivers";
 import { createOutcomeRegistry, type OutcomeRegistry } from "./outcomes/outcome-registry";
 import { fakeReader, lookupOf, sampleCatalog } from "./outcomes/fake-target-providers";
 import type { TargetProviderLookup } from "./outcomes/target-resolver";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
 // ─── Test plugin metadata ────────────────────────────────────────────────
@@ -1883,5 +1885,66 @@ describe("testStep access", () => {
     // A global manager may use any secret.
     const global = await test(asUser([MANAGE]), { mode: "execute", config: refused[0]! });
     expect(global.error).toContain("secret");
+  });
+});
+
+describe("checkEvent and the service account", () => {
+  const satelliteRead = defineAccessRule({
+    plugin: testPluginMetadata({ pluginId: "satellite" }),
+    resource: "satellite",
+    level: "read",
+    label: "Satellite",
+    labelPlural: "Satellites",
+    description: "Read satellites",
+  });
+  const payloadSchema = z.object({ satelliteId: z.string() });
+
+  /** Checks a satellite's event for an automation run as an account with `rules`. */
+  async function check(rules: string[]) {
+    const h = makeRouter({ appAccessRules: rules });
+    h.triggerRegistry.register(
+      {
+        ...defineTrigger({
+          id: "disconnected",
+          label: "Satellite disconnected",
+          category: "Test",
+          payloadSchema,
+          hook: defineHook({
+            plugin: testPluginMetadata({ pluginId: "test" }),
+            id: "satellite.disconnected",
+            payload: payloadSchema,
+          }),
+          contextKey: ({ payload }) => payload.satelliteId,
+        }),
+        entityKind: "satellite",
+      },
+      testPlugin,
+    );
+    h.dispatchDeps.resolveRunAsAccess = async () =>
+      fakeRunAsAccess({ accessRules: rules });
+    h.dispatchDeps.entityResolverFor = (kind) =>
+      kind === "satellite"
+        ? async (ids) => Object.fromEntries(ids.map((id) => [id, { status: "offline" }]))
+        : undefined;
+    h.dispatchDeps.entityReadRequirements = ({ kind }) =>
+      kind === "satellite" ? [{ rule: satelliteRead, ids: ["sat-1"] }] : undefined;
+    const { id: automationId } = await h.automationStore.create({
+      name: "A",
+      status: "enabled",
+      definition: { ...sampleDefinition, triggers: [{ event: "test.disconnected" }] },
+      runAs: "app-test",
+    });
+    return call(
+      h.router.checkEvent,
+      { automationId, payload: { satelliteId: "sat-1" } },
+      { context: h.context },
+    );
+  }
+
+  it("names what the changed entity asks for, although the payload names no system", async () => {
+    const refused = await check([]);
+    expect(refused.wouldFire).toBe(false);
+    expect(JSON.stringify(refused.triggers)).toContain("satellite.satellite.read");
+    expect((await check(["satellite.satellite.read"])).wouldFire).toBe(true);
   });
 });

@@ -26,6 +26,7 @@ import { createTriggerRegistry } from "../trigger-registry";
 import { dispatchTrigger, resumeRun } from "./engine";
 import { fireDwell } from "./dwell";
 import {
+  createRunAsAccessResolver,
   eventReadProblems,
   RUN_AS_DELETED_ERROR,
   RUN_AS_UNSET_ERROR,
@@ -255,6 +256,190 @@ describe("an event reaches a run only when the service account may read it", () 
   });
 });
 
+/** An access whose stored roles cannot be read at the moment. */
+const brokenAccess: RunAsAccess = {
+  ...fakeRunAsAccess(),
+  accessibleIds: async () => {
+    throw new Error("auth is down");
+  },
+};
+
+describe("an access read that fails", () => {
+  /** Runs `attempt` while the access read fails, then again when it works. */
+  async function outage({
+    world,
+    attempt,
+    during,
+  }: {
+    world: ReturnType<typeof setup>;
+    attempt: () => Promise<unknown>;
+    during: () => void;
+  }) {
+    const works = world.deps.resolveRunAsAccess;
+    world.deps.resolveRunAsAccess = async () => brokenAccess;
+    await expect(attempt()).rejects.toThrow("auth is down");
+    during();
+    world.deps.resolveRunAsAccess = works;
+    await attempt();
+  }
+
+  it("is thrown by the resolver, for the account and for its roles", async () => {
+    const down = async () => {
+      throw new Error("auth is down");
+    };
+    const account = {
+      id: "app-1",
+      name: "Runner",
+      accessRules: ["*"],
+      roles: [],
+      teamIds: [],
+    };
+    await expect(
+      createRunAsAccessResolver({
+        auth: { enrichApplicationPrincipal: down, listAccessibleObjectIds: down },
+      })?.("app-1"),
+    ).rejects.toThrow("auth is down");
+    const access = await createRunAsAccessResolver({
+      auth: {
+        enrichApplicationPrincipal: async () => account,
+        listAccessibleObjectIds: down,
+      },
+    })?.("app-1");
+    await expect(
+      access?.accessibleIds({ rule: systemRule("read"), ids: ["sys-1"] }),
+    ).rejects.toThrow("auth is down");
+  });
+
+  it("starts nothing, and the next delivery starts the run", async () => {
+    const world = setup({ access: fakeRunAsAccess() });
+    await outage({
+      world,
+      attempt: () => world.fire(),
+      during: () => expect(runsOf(world)).toEqual([]),
+    });
+    expect(runsOf(world).map((run) => run.status)).toEqual(["success"]);
+  });
+
+  it("starts nothing when only the state for conditions needs it", async () => {
+    // Nothing in this payload is checked, but the run reads the system's health.
+    const world = setup({
+      access: fakeRunAsAccess(),
+      trigger: { ...checkFailed, reads: () => [] },
+    });
+    world.deps.healthStateProvider = { getBulkHealthState: async () => ({ states: {} }) } as never;
+    await outage({
+      world,
+      attempt: () => world.fire(),
+      during: () => expect(runsOf(world)).toEqual([]),
+    });
+    expect(runsOf(world)).toHaveLength(1);
+  });
+
+  it("keeps a wait, so the next delivery resumes the run", async () => {
+    const world = setup({
+      access: fakeRunAsAccess(),
+      definition: {
+        triggers: [{ event: "test.start" }],
+        actions: [
+          { wait_for_trigger: { event: EVENT } },
+          { action: "test.record", config: { value: "resumed" } },
+        ],
+      },
+    });
+    world.deps.healthStateProvider = { getBulkHealthState: async () => ({ states: {} }) } as never;
+    await dispatchTrigger(world.deps, {
+      automation: world.automation,
+      triggerId: "start",
+      triggerEventId: "test.start",
+      payload: {},
+      actor: SYSTEM_ACTOR,
+      contextKey: "sys-1",
+    });
+    const [run] = runsOf(world);
+    expect(run?.status).toBe("waiting");
+    const resume = async () => {
+      const [lock] = await world.deps.runStore.findWaitLocksByRun(run!.id);
+      await resumeRun(world.deps, {
+        runId: run!.id,
+        automation: world.automation,
+        waitedAtPath: lock!.actionPath,
+        waitLockId: lock!.id,
+      });
+    };
+    await outage({
+      world,
+      attempt: resume,
+      during: () =>
+        expect(world.runs.runs.get(run!.id)?.status).toBe("waiting"),
+    });
+    expect(world.recorder.calls.map((call) => call.value)).toEqual(["resumed"]);
+    expect(await world.deps.runStore.findWaitLocksByRun(run!.id)).toEqual([]);
+  });
+
+  it("keeps a dwell that is due", async () => {
+    const world = setup({
+      access: fakeRunAsAccess(),
+      definition: { triggers: [{ event: EVENT, for: { minutes: 5 } }] },
+    });
+    await world.fire();
+    const [armed] = world.dwells.dwells.values();
+    const dwell = { ...armed!, fireAt: new Date() };
+    await outage({
+      world,
+      attempt: () =>
+        fireDwell({
+          deps: world.deps,
+          automationStore: world.store,
+          dwell,
+          startRun: startRunRespectingMode,
+        }),
+      during: () => {
+        expect(runsOf(world)).toEqual([]);
+        expect([...world.dwells.dwells.keys()]).toEqual([dwell.id]);
+      },
+    });
+    expect(runsOf(world)).toHaveLength(1);
+    expect(world.dwells.dwells.size).toBe(0);
+  });
+});
+
+describe("what the account sees of an event", () => {
+  const trigger = {
+    ...checkFailed,
+    visiblePayload: async ({
+      payload,
+      runAsAccess,
+    }: {
+      payload: unknown;
+      runAsAccess: RunAsAccess;
+    }) => {
+      const operable = await runAsAccess.accessibleIds({
+        rule: systemRule("operate"),
+        ids: ["sys-1"],
+      });
+      return { ...PAYLOAD, ...(operable.size > 0 ? (payload as object) : { secretDetail: "" }) };
+    },
+  };
+  const seen = async (accessRules: string[], filter?: string) => {
+    const world = setup({
+      access: fakeRunAsAccess({ accessRules }),
+      trigger,
+      definition: { triggers: [{ event: EVENT, filter }] },
+    });
+    await world.fire();
+    return runsOf(world).map((run) => run.triggerPayload);
+  };
+
+  it("is what the trigger leaves in, for the run and for its filter", async () => {
+    const filter = 'trigger.payload.secretDetail == "response body"';
+    expect(await seen(["catalog.system.read"])).toEqual([
+      { systemId: "sys-1", secretDetail: "" },
+    ]);
+    expect(await seen(["catalog.system.read"], filter)).toEqual([]);
+    expect(await seen(["*"], filter)).toEqual([PAYLOAD]);
+  });
+});
+
 describe("a trigger's own declarations", () => {
   const rule = defineAccessRule({
     plugin: testPluginMetadata({ pluginId: "jira" }),
@@ -280,6 +465,7 @@ describe("a trigger's own declarations", () => {
         deps: {},
         trigger,
         payload: PAYLOAD,
+        entity: undefined,
         runAsAccess: fakeRunAsAccess({ accessRules }),
       });
     expect(await problems(["catalog.system.read"])).toHaveLength(1);
