@@ -6,7 +6,10 @@ import {
   createMockLogger,
   type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
 import type { RpcClient } from "@checkstack/backend-api";
-import { DEFAULT_METRIC_STREAM_CONFIG } from "@checkstack/metricstream-common";
+import {
+  DEFAULT_METRIC_STREAM_CONFIG,
+  GetMetricBucketsResultSchema,
+} from "@checkstack/metricstream-common";
 import { eq } from "drizzle-orm";
 import * as schema from "../schema";
 import { createStorage, computeSeriesId, floorToHour, floorToMinute } from "../storage";
@@ -396,6 +399,137 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       [t(2).getTime(), 6],
       [t(1).getTime(), 1],
     ]);
+  });
+
+  describe("a stored counter", () => {
+    const MIN = 60_000;
+    const HOUR = 60 * MIN;
+    const NOW = new Date("2026-06-10T12:00:00.000Z");
+    const name = "jobs_total";
+    const seriesId = computeSeriesId({ streamId: STREAM, name, labels: {} });
+    const bucket = (startMs: number, last: number, offsetMs = 0) => ({
+      seriesId,
+      bucketStart: new Date(startMs),
+      count: 1,
+      sum: last,
+      min: last,
+      max: last,
+      last,
+      lastTs: new Date(startMs + offsetMs),
+      deltaSum: 0,
+    });
+    const kind = { type: "counter", counterKind: "cumulative" } as const;
+
+    beforeEach(async () => {
+      const { db } = test;
+      await db.insert(schema.metricNames).values({
+        streamId: STREAM,
+        name,
+        ...kind,
+        unit: null,
+        help: null,
+        seriesCount: 1,
+        lastSeenAt: NOW,
+      });
+      await db.insert(schema.metricSeries).values({
+        id: seriesId,
+        streamId: STREAM,
+        name,
+        labels: {},
+        counterKind: "cumulative",
+        firstSeenAt: NOW,
+        lastSeenAt: NOW,
+      });
+    });
+
+    it("has the same rate however far apart its samples are", async () => {
+      // 1/s, sampled every 5 minutes.
+      const samples = Array.from({ length: 13 }, (_, index) => index * 5 * MIN);
+      await test.db.insert(schema.metricMinuteBuckets).values(
+        samples.map((ms) => bucket(NOW.getTime() - HOUR + ms, 1000 + ms / 1000)),
+      );
+      const service = buildService({ now: () => NOW });
+      const read = async (grain: "minute" | "hour") => {
+        const { points } = await service.getMetricBuckets({
+          streamId: STREAM,
+          metricName: name,
+          from: new Date(NOW.getTime() - 30 * MIN),
+          to: NOW,
+          grain,
+        });
+        return points.map((p) => p.increasePerSecond);
+      };
+      expect(await read("minute")).toEqual([1, 1, 1, 1, 1, 1]);
+      // One hour of 1/s, minus the 5 minutes before its first sample.
+      expect((await read("hour"))[0]).toBeCloseTo(3300 / 3600);
+    });
+
+    it("compares the first minute with the hour rolled up before it", async () => {
+      const { db } = test;
+      const boundary = NOW.getTime() - 48 * HOUR;
+      await db
+        .insert(schema.metricHourlyBuckets)
+        .values(bucket(boundary - HOUR, 1000, 59 * MIN));
+      await db
+        .insert(schema.metricMinuteBuckets)
+        .values([bucket(boundary, 1060), bucket(boundary + MIN, 1120)]);
+      const { grain, points } = await buildService({ now: () => NOW }).getMetricBuckets({
+        streamId: STREAM,
+        metricName: name,
+        from: new Date(boundary),
+        to: NOW,
+        grain: "minute",
+      });
+      expect(grain).toBe("minute");
+      expect(points.map((p) => p.increase)).toEqual([60, 60]);
+    });
+
+    it("answers a short window in hours once its minutes are gone", async () => {
+      const { db } = test;
+      const from = NOW.getTime() - 5 * 24 * HOUR;
+      await db
+        .insert(schema.metricHourlyBuckets)
+        .values([bucket(from, 1000), bucket(from + HOUR, 4600)]);
+      const input = {
+        streamId: STREAM,
+        metricName: name,
+        // Not on the hour: the hour the window starts in counts too.
+        from: new Date(from + 10 * MIN),
+        to: new Date(from + 2 * HOUR),
+        grain: "minute" as const,
+      };
+      const service = buildService({ now: () => NOW });
+      const { grain, points } = await service.getMetricBuckets(input);
+      expect(grain).toBe("hour");
+      expect(points.map((p) => p.increasePerSecond)).toEqual([0, 1]);
+      const byLabel = await service.getMetricBucketsByLabel({
+        ...input,
+        groupBy: "method",
+        aggregation: "rate",
+      });
+      expect(byLabel.grain).toBe("hour");
+      expect(byLabel.groups[0]?.points).toEqual(points);
+    });
+
+    it("leaves out stored buckets that are no finite number", async () => {
+      const { db } = test;
+      const from = NOW.getTime() - 3 * MIN;
+      await db
+        .insert(schema.metricMinuteBuckets)
+        .values([
+          bucket(from, 10),
+          { ...bucket(from + MIN, Number.NaN), last: 20 },
+          bucket(from + 2 * MIN, Infinity),
+        ]);
+      const result = await buildService({ now: () => NOW }).getMetricBuckets({
+        streamId: STREAM,
+        metricName: name,
+        from: new Date(from),
+        to: NOW,
+      });
+      expect(result.points.map((p) => p.sum)).toEqual([10]);
+      expect(GetMetricBucketsResultSchema.safeParse(result).success).toBe(true);
+    });
   });
 
   it("listMetricNames finds the exact name behind more matches than the limit", async () => {

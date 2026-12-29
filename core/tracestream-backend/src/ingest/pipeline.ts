@@ -131,7 +131,12 @@ export function createIngestPipeline({
   // Pod-local error-spike detector (holds the per-stream dedupe-skip horizon).
   const errorSpikeDetector = createErrorSpikeDetector({ storage });
 
-  const loop = createFlushLoop({ runCycle, intervalMs: flushIntervalMs });
+  const loop = createFlushLoop({
+    runCycle,
+    intervalMs: flushIntervalMs,
+    onError: (error) =>
+      logger.error(`tracestream: a flush cycle failed: ${String(error)}`),
+  });
 
   function stateFor(streamId: string): StreamState {
     let s = state.get(streamId);

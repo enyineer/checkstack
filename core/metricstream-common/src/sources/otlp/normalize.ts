@@ -80,6 +80,7 @@ function normalizeExemplars({
   const out: MetricExemplar[] = [];
   for (const ex of exemplars) {
     if (!TRACE_ID_HEX.test(ex.traceId) || ex.traceId === ZERO_TRACE_ID) continue;
+    if (!Number.isFinite(ex.value)) continue;
     const spanId =
       SPAN_ID_HEX.test(ex.spanId) && ex.spanId !== ZERO_SPAN_ID
         ? ex.spanId
@@ -140,17 +141,20 @@ export function normalizeOtlpMetrics({
   payload: OtlpMetricsPayload;
   now: Date;
 }): OtlpNormalizeResult {
-  const datapoints: NormalizedDatapoint[] = [];
+  const folded: NormalizedDatapoint[] = [];
   let rejected = 0;
 
   for (const resourceMetrics of payload) {
     const resourceLabels = resourceLabelsOf(resourceMetrics.resource);
     for (const metric of resourceMetrics.metrics) {
-      rejected += foldMetric({ metric, resourceLabels, now, datapoints });
+      rejected += foldMetric({ metric, resourceLabels, now, datapoints: folded });
     }
   }
 
-  return { datapoints, rejected };
+  // NaN and Infinity are valid on the wire (a ratio 0/0), but no sum, average or
+  // chart can take them.
+  const datapoints = folded.filter(({ value }) => Number.isFinite(value));
+  return { datapoints, rejected: rejected + folded.length - datapoints.length };
 }
 
 /** Fold one metric into `datapoints`; returns the count of rejected datapoints. */

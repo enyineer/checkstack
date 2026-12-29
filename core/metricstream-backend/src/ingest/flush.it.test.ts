@@ -1,5 +1,6 @@
 /**
- * Series-cap important-event emission + dedup (integration): drives the REAL
+ * The flush against a real database: what a failing write costs, and the
+ * series-cap important-event emission + dedup. The latter drives the REAL
  * flush path (`createMetricFlusher.flushDrained` -> fold -> `writeFlushPlan` in a
  * real transaction) against real Postgres, with a MOCK recorder, and asserts a
  * `series_cap` event fires once when the cardinality cap drops series and is
@@ -44,6 +45,17 @@ function newSeriesBatch(count: number, salt: string, ts: Date): BufferedDatapoin
     };
     return { streamId: STREAM, datapoint };
   });
+}
+
+function createImportantEventRecorderStub(): ImportantEventRecorder {
+  return {
+    record: async (input) => ({
+      ...input,
+      id: "x",
+      detail: input.detail ?? null,
+      createdAt: new Date(),
+    }),
+  };
 }
 
 describe.skipIf(!isIntegrationEnabled())(
@@ -125,6 +137,116 @@ describe.skipIf(!isIntegrationEnabled())(
         .select({ seriesCount: schema.metricNames.seriesCount })
         .from(schema.metricNames);
       expect(Number(nameRow!.seriesCount)).toBe(1);
+    });
+
+    function build({
+      resolve = async () => DEFAULT_METRIC_STREAM_CONFIG,
+      storage = {},
+    }: {
+      resolve?: StreamConfigResolver["resolve"];
+      storage?: Partial<ReturnType<typeof createStorage>>;
+    } = {}) {
+      const { db } = test;
+      return createMetricFlusher({
+        db,
+        storage: { ...createStorage({ db }), ...storage },
+        recorder: createImportantEventRecorderStub(),
+        signalService: createMockSignalService(),
+        configResolver: { resolve },
+        logger: createMockLogger(),
+        retryDelaysMs: [0, 0],
+      });
+    }
+    const storedSeries = async () =>
+      (await test.db.select({ labels: schema.metricSeries.labels }).from(schema.metricSeries))
+        .map(({ labels }) => labels.host)
+        .toSorted();
+    const droppedDatapoints = async () => {
+      const [row] = await test.db.select().from(schema.metricStreamActivity);
+      return Number(row?.droppedDatapointsCount);
+    };
+
+    it("loses only the datapoint the database refuses", async () => {
+      const at = new Date();
+      const batch = newSeriesBatch(9, "ok", at);
+      // Past the sink on purpose: this is the second line of defense.
+      batch.splice(4, 0, ...newSeriesBatch(1, "bad\u0000", at));
+      await build().flushDrained(new Map([[STREAM, batch]]));
+      expect(await storedSeries()).toEqual(
+        Array.from({ length: 9 }, (_, index) => `ok-${index}`),
+      );
+      expect(await droppedDatapoints()).toBe(1);
+    });
+
+    it("writes the batch after an error that passes, once", async () => {
+      let failures = 2;
+      const flusher = build({
+        resolve: async () => {
+          if (failures-- > 0) throw new Error("Connection terminated unexpectedly");
+          return DEFAULT_METRIC_STREAM_CONFIG;
+        },
+      });
+      await flusher.flushDrained(new Map([[STREAM, newSeriesBatch(3, "a", new Date())]]));
+      expect(await storedSeries()).toHaveLength(3);
+      expect(await droppedDatapoints()).toBe(0);
+    });
+
+    it("counts a lost batch and goes on with the other streams", async () => {
+      await test.db.insert(schema.metricStreams).values({
+        id: "other",
+        name: "Other",
+        config: DEFAULT_METRIC_STREAM_CONFIG,
+        createdAt: CREATED,
+        updatedAt: CREATED,
+      });
+      const flusher = build({
+        resolve: async (streamId) => {
+          if (streamId === STREAM) throw new Error("stored config is broken");
+          return DEFAULT_METRIC_STREAM_CONFIG;
+        },
+      });
+      const batch = newSeriesBatch(2, "a", new Date());
+      await flusher.flushDrained(
+        new Map([
+          [STREAM, batch],
+          ["other", batch.map((item) => ({ ...item, streamId: "other" }))],
+        ]),
+      );
+      expect(await storedSeries()).toHaveLength(2);
+      const rows = await test.db.select().from(schema.metricStreamActivity);
+      expect(
+        rows.map((row) => [row.streamId, Number(row.droppedDatapointsCount)]).toSorted(),
+      ).toEqual([
+        [STREAM, 2],
+        ["other", 0],
+      ]);
+    });
+
+    it("two pods with the same series in another order do not block each other", async () => {
+      const at = new Date();
+      const batch = newSeriesBatch(1500, "a", at);
+      await build().flushDrained(new Map([[STREAM, batch]]));
+      let attempts = 0;
+      const counting = {
+        countStreamSeries: async (
+          args: Parameters<ReturnType<typeof createStorage>["countStreamSeries"]>[0],
+        ) => {
+          attempts += 1;
+          return createStorage({ db: test.db }).countStreamSeries(args);
+        },
+      };
+      const pods = [build({ storage: counting }), build({ storage: counting })];
+      const rounds = 6;
+      for (let round = 0; round < rounds; round += 1) {
+        await Promise.all([
+          pods[0]!.flushDrained(new Map([[STREAM, batch]])),
+          pods[1]!.flushDrained(new Map([[STREAM, batch.toReversed()]])),
+        ]);
+      }
+      // No attempt failed, so none was repeated.
+      expect(attempts).toBe(rounds * 2);
+      const [bucket] = await test.db.select().from(schema.metricMinuteBuckets).limit(1);
+      expect(Number(bucket?.count)).toBe(1 + rounds * 2);
     });
   },
 );

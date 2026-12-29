@@ -27,6 +27,7 @@ import {
   partitionWindowAtBoundary,
   combineWindowAggregates,
   countDistinctSeriesWithData,
+  floorToHour,
 } from "../storage";
 
 /**
@@ -107,6 +108,7 @@ export interface MetricStreamHealthReader {
    * Per-(series, bucket) cumulative `last` values for read-time counter rate,
    * stitched across tiers (hourly for the coarse part, minute for the fine part)
    * so successive-diff rate math stays contiguous across the rollup boundary.
+   * Each series starts with its last point BEFORE `from`, when it has one.
    */
   readCumulativePoints(args: {
     seriesIds: string[];
@@ -368,15 +370,22 @@ export function createDbReader({
     },
 
     async readCumulativePoints({ seriesIds, from, to }) {
-      // Cross-tier as above: read the coarse part from the hourly tier and the
-      // fine part from the minute tier. Concatenate and re-sort by (series,
-      // bucket) so each series' points are CONTIGUOUS and ordered - hourly points
-      // (older) then minute points (newer) - which is exactly what the reset-aware
-      // `sumCumulativeIncrease` differencing expects across the boundary.
+      // Cross-tier as above: the coarse part from the hourly tier, the fine part
+      // from the minute tier. The hour that contains `from` belongs to the coarse
+      // part, or the baseline would end before it.
       const boundary = rollupBoundary({ now: now(), minuteRetentionHours });
-      const { coarse, fine } = partitionWindowAtBoundary({ from, to, boundary });
+      const { coarse, fine } = partitionWindowAtBoundary({
+        from: from < boundary ? floorToHour(from) : from,
+        to,
+        boundary,
+      });
 
-      const [coarsePoints, finePoints] = await Promise.all([
+      const [baselines, coarsePoints, finePoints] = await Promise.all([
+        storage.readCumulativeBaselines({
+          runner: db,
+          seriesIds,
+          before: coarse?.from ?? from,
+        }),
         coarse
           ? storage.readCumulativePoints({
               runner: db,
@@ -385,7 +394,7 @@ export function createDbReader({
               to: coarse.to,
               grain: "hour",
             })
-          : Promise.resolve([]),
+          : [],
         fine
           ? storage.readCumulativePoints({
               runner: db,
@@ -394,16 +403,14 @@ export function createDbReader({
               to: fine.to,
               grain: "minute",
             })
-          : Promise.resolve([]),
+          : [],
       ]);
-
-      if (coarsePoints.length === 0) return finePoints;
-      if (finePoints.length === 0) return coarsePoints;
-      return [...coarsePoints, ...finePoints].toSorted((a, b) => {
+      // By time of the sample: buckets of two tiers can start at the same time.
+      return [...baselines, ...coarsePoints, ...finePoints].toSorted((a, b) => {
         if (a.seriesId !== b.seriesId) {
           return a.seriesId < b.seriesId ? -1 : 1;
         }
-        return a.bucketStart.getTime() - b.bucketStart.getTime();
+        return a.lastTs.getTime() - b.lastTs.getTime();
       });
     },
   };

@@ -384,6 +384,10 @@ export type BucketGrain = z.infer<typeof BucketGrainSchema>;
  * rates from this, never from the bucket-wide `last`: that is the newest sample
  * of WHICHEVER series reported last, so differencing it mixes unrelated
  * counters. 0 for gauges and delta counters (use `deltaSum` for those).
+ *
+ * `increasePerSecond` is the rate of that increase. Per series, it divides by the
+ * time since the previous sample when that is longer than the bucket: a counter
+ * sampled every 5 minutes puts the increase of 5 minutes into one minute.
  */
 export const MetricBucketPointSchema = z.object({
   bucketStart: z.date(),
@@ -395,6 +399,7 @@ export const MetricBucketPointSchema = z.object({
   lastTs: z.date().nullable(),
   deltaSum: z.number(),
   increase: z.number(),
+  increasePerSecond: z.number().optional(),
 });
 export type MetricBucketPoint = z.infer<typeof MetricBucketPointSchema>;
 

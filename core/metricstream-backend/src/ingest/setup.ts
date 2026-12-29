@@ -139,6 +139,8 @@ export function registerIngest({
       if (drained.size === 0) return;
       await flusher.flushDrained(drained);
     },
+    onError: (error) =>
+      logger.error(`metricstream: a flush cycle failed: ${String(error)}`),
   });
   flushLoop.start();
 
@@ -182,13 +184,7 @@ export function registerIngest({
     async stop() {
       if (stopped) return;
       stopped = true;
-      try {
-        await flushLoop.flushNow();
-      } catch (error) {
-        logger.warn(
-          `metricstream: final flush on teardown failed: ${String(error)}`,
-        );
-      }
+      await flushLoop.flushNow();
       flushLoop.stop();
       try {
         await unsubscribeTokenInvalidation?.();

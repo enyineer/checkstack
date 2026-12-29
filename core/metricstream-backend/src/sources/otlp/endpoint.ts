@@ -111,7 +111,11 @@ export function createOtlpMetricsHandler({
     });
 
     const rejected =
-      normalized.rejected + admit.rejectedCap + admit.rejectedRateLimit + write.rejected;
+      normalized.rejected +
+      admit.rejectedCap +
+      admit.rejectedRateLimit +
+      write.rejected +
+      write.invalid;
 
     if (write.accepted === 0 && (admit.rejectedRateLimit > 0 || write.rejected > 0)) {
       return rateLimited(admit.retryAfterSeconds);

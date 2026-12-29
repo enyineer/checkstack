@@ -99,7 +99,7 @@ export function createMetricstreamForwardHandler({
         now: observedAt,
       });
       accepted += outcome.accepted;
-      rejected += outcome.rejected;
+      rejected += outcome.rejected + outcome.invalid;
     }
 
     // Attribute each group's satellite in-transit drops to the EXACT stream that

@@ -27,7 +27,7 @@ function recordingSink() {
   const sink: MetricIngestSink = {
     ingest: ({ streamId, datapoints }) => {
       calls.push({ streamId, count: datapoints.length, firstTs: datapoints[0]?.ts });
-      return { accepted: datapoints.length, rejected: 0 };
+      return { accepted: datapoints.length, rejected: 0, invalid: 0 };
     },
   };
   return { sink, calls };

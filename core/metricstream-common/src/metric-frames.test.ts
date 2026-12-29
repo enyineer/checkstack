@@ -243,6 +243,16 @@ describe("computeRates", () => {
     ]);
   });
 
+  it("takes the rate the server measured over the real time between samples", () => {
+    // The increase of 5 minutes, all in one minute's bucket.
+    const rates = computeRates({
+      points: [bucket({ at: T0, increase: 300, increasePerSecond: 1 })],
+      grain: "minute",
+      kind: { type: "counter", counterKind: "cumulative" },
+    });
+    expect(rates[0].v).toBe(1);
+  });
+
   it("ignores the cross-series bucket `last` (regression: several series in one selection)", () => {
     // Two counters (e.g. GET and POST with code=200) at ~85000 and ~3000 share a
     // selection; the bucket `last` alternates between them. Differencing it read

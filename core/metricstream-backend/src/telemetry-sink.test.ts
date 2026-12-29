@@ -37,7 +37,7 @@ function fakeSink(): MetricIngestSink & {
     calls,
     ingest({ streamId, datapoints }) {
       calls.push({ streamId, datapoints });
-      return { accepted: datapoints.length, rejected: 0 };
+      return { accepted: datapoints.length, rejected: 0, invalid: 0 };
     },
   };
 }
@@ -172,7 +172,7 @@ describe("metricstream telemetry sink - write mapping", () => {
 
   it("maps the sink result to { accepted, rejected }", async () => {
     const sink: MetricIngestSink = {
-      ingest: () => ({ accepted: 3, rejected: 2 }),
+      ingest: () => ({ accepted: 3, rejected: 1, invalid: 1 }),
     };
     const contribution = makeSink({ sink });
     const result = await contribution.write({
@@ -190,7 +190,7 @@ describe("metricstream telemetry sink - write mapping", () => {
     const sink: MetricIngestSink = {
       ingest: ({ now, datapoints }) => {
         seenNow = now;
-        return { accepted: datapoints.length, rejected: 0 };
+        return { accepted: datapoints.length, rejected: 0, invalid: 0 };
       },
     };
     const contribution = makeSink({ sink });

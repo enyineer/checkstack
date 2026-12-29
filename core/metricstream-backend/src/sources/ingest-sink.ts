@@ -19,6 +19,11 @@ export interface IngestSinkResult {
   accepted: number;
   /** Datapoints refused because the per-pod buffer was full (=> 429). */
   rejected: number;
+  /**
+   * Datapoints that can never be stored: a value that is not a finite number, or
+   * a metric name that is empty or too long. Sending them again does not help.
+   */
+  invalid: number;
 }
 
 /**

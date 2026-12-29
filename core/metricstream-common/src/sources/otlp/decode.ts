@@ -139,7 +139,14 @@ function readExemplar(reader: ProtoReader): OtlpExemplar {
   return exemplar;
 }
 
-function readNumberDataPoint(reader: ProtoReader): OtlpNumberPoint {
+/**
+ * `DataPointFlags.NO_RECORDED_VALUE_MASK`: the point says "this series has no
+ * value now" (a failed scrape, a series that ended). It carries no number, so
+ * the readers leave it out: read as 0 it would look like a counter restart.
+ */
+export const NO_RECORDED_VALUE_FLAG = 1;
+
+function readNumberDataPoint(reader: ProtoReader): OtlpNumberPoint | undefined {
   const exemplars: OtlpExemplar[] = [];
   const point: OtlpNumberPoint = {
     attributes: {},
@@ -147,6 +154,7 @@ function readNumberDataPoint(reader: ProtoReader): OtlpNumberPoint {
     value: 0,
     exemplars,
   };
+  let flags = 0;
   while (reader.hasMore) {
     const { fieldNumber, wireType } = reader.readTag();
     switch (fieldNumber) {
@@ -170,15 +178,21 @@ function readNumberDataPoint(reader: ProtoReader): OtlpNumberPoint {
         point.value = Number(BigInt.asIntN(64, reader.readFixed64()));
         break;
       }
+      case 8: { // flags (uint32)
+        flags = reader.readVarintNumber();
+        break;
+      }
       default: {
         reader.skip(wireType);
       }
     }
   }
-  return point;
+  return flags & NO_RECORDED_VALUE_FLAG ? undefined : point;
 }
 
-function readHistogramDataPoint(reader: ProtoReader): OtlpHistogramPoint {
+function readHistogramDataPoint(
+  reader: ProtoReader,
+): OtlpHistogramPoint | undefined {
   const exemplars: OtlpExemplar[] = [];
   const point: OtlpHistogramPoint = {
     attributes: {},
@@ -186,6 +200,7 @@ function readHistogramDataPoint(reader: ProtoReader): OtlpHistogramPoint {
     count: 0,
     exemplars,
   };
+  let flags = 0;
   while (reader.hasMore) {
     const { fieldNumber, wireType } = reader.readTag();
     switch (fieldNumber) {
@@ -209,21 +224,28 @@ function readHistogramDataPoint(reader: ProtoReader): OtlpHistogramPoint {
         exemplars.push(readExemplar(new ProtoReader(reader.readBytes())));
         break;
       }
+      case 10: { // flags (uint32)
+        flags = reader.readVarintNumber();
+        break;
+      }
       default: {
         reader.skip(wireType);
       }
     }
   }
-  return point;
+  return flags & NO_RECORDED_VALUE_FLAG ? undefined : point;
 }
 
-function readSummaryDataPoint(reader: ProtoReader): OtlpSummaryPoint {
+function readSummaryDataPoint(
+  reader: ProtoReader,
+): OtlpSummaryPoint | undefined {
   const point: OtlpSummaryPoint = {
     attributes: {},
     timeUnixNano: 0n,
     count: 0,
     sum: 0,
   };
+  let flags = 0;
   while (reader.hasMore) {
     const { fieldNumber, wireType } = reader.readTag();
     switch (fieldNumber) {
@@ -243,12 +265,16 @@ function readSummaryDataPoint(reader: ProtoReader): OtlpSummaryPoint {
         point.sum = reader.readDouble();
         break;
       }
+      case 8: { // flags (uint32)
+        flags = reader.readVarintNumber();
+        break;
+      }
       default: {
         reader.skip(wireType);
       }
     }
   }
-  return point;
+  return flags & NO_RECORDED_VALUE_FLAG ? undefined : point;
 }
 
 // -----------------------------------------------------------------------------
@@ -260,7 +286,8 @@ function readNumberPoints(reader: ProtoReader): OtlpNumberPoint[] {
   while (reader.hasMore) {
     const { fieldNumber, wireType } = reader.readTag();
     if (fieldNumber === 1) {
-      points.push(readNumberDataPoint(new ProtoReader(reader.readBytes())));
+      const point = readNumberDataPoint(new ProtoReader(reader.readBytes()));
+      if (point) points.push(point);
     } else {
       reader.skip(wireType);
     }
@@ -276,7 +303,8 @@ function readSum(reader: ProtoReader): OtlpMetricData {
     const { fieldNumber, wireType } = reader.readTag();
     switch (fieldNumber) {
       case 1: { // data_points
-        points.push(readNumberDataPoint(new ProtoReader(reader.readBytes())));
+        const point = readNumberDataPoint(new ProtoReader(reader.readBytes()));
+        if (point) points.push(point);
         break;
       }
       case 2: { // aggregation_temporality (enum)
@@ -302,7 +330,8 @@ function readHistogram(reader: ProtoReader): OtlpMetricData {
     const { fieldNumber, wireType } = reader.readTag();
     switch (fieldNumber) {
       case 1: { // data_points
-        points.push(readHistogramDataPoint(new ProtoReader(reader.readBytes())));
+        const point = readHistogramDataPoint(new ProtoReader(reader.readBytes()));
+        if (point) points.push(point);
         break;
       }
       case 2: { // aggregation_temporality
@@ -322,7 +351,8 @@ function readSummary(reader: ProtoReader): OtlpMetricData {
   while (reader.hasMore) {
     const { fieldNumber, wireType } = reader.readTag();
     if (fieldNumber === 1) {
-      points.push(readSummaryDataPoint(new ProtoReader(reader.readBytes())));
+      const point = readSummaryDataPoint(new ProtoReader(reader.readBytes()));
+      if (point) points.push(point);
     } else {
       reader.skip(wireType);
     }

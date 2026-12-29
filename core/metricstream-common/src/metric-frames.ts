@@ -243,8 +243,7 @@ export function readAggregate({
  * - DELTA counters: the bucket's summed increments (`deltaSum`) over the
  *   bucket width.
  * - CUMULATIVE counters (and counters / metrics of unknown flavor): the
- *   bucket's `increase` over the bucket width. The server computes `increase`
- *   per series (each counter diffed against its own previous bucket,
+ *   bucket's `increasePerSecond`. The server computes it per series (each counter diffed against its own previous bucket,
  *   reset-aware) and sums it, so a selection matching several series (e.g. one
  *   per status code or pod) yields their combined rate. Never difference the
  *   bucket-wide `last`: it is whichever series reported last, so successive
@@ -272,7 +271,12 @@ export function computeRates({
   const isDelta = kind.type === "counter" && kind.counterKind === "delta";
   return sorted.map((p) => ({
     t: p.bucketStart.getTime(),
-    v: p.count > 0 ? (isDelta ? p.deltaSum : p.increase) / seconds : null,
+    v:
+      p.count > 0
+        ? isDelta
+          ? p.deltaSum / seconds
+          : (p.increasePerSecond ?? p.increase / seconds)
+        : null,
   }));
 }
 

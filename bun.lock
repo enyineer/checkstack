@@ -1915,6 +1915,7 @@
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",

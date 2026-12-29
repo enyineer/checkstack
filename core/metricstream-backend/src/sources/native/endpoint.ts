@@ -86,7 +86,11 @@ export function createNativeMetricsHandler({
     }
 
     const rejected =
-      parsed.rejected + admit.rejectedCap + admit.rejectedRateLimit + write.rejected;
+      parsed.rejected +
+      admit.rejectedCap +
+      admit.rejectedRateLimit +
+      write.rejected +
+      write.invalid;
     return jsonResponse(202, { accepted: write.accepted, rejected });
   };
 }
