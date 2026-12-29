@@ -1,3 +1,4 @@
+import { withoutSizeLimits } from "./size-limits";
 import { z } from "zod";
 import {
   ActorSchema,
@@ -1115,6 +1116,15 @@ export const AutomationDefinitionSchema =
   AutomationDefinitionObjectSchema.superRefine(refineExpressions);
 
 /**
+ * The definition as it is read. The size limits are for what is saved now: an
+ * automation from before a limit existed still has to load, run and open in the
+ * editor.
+ */
+export const StoredAutomationDefinitionSchema = withoutSizeLimits(
+  AutomationDefinitionSchema,
+);
+
+/**
  * The definition as a GitOps file carries it. The name comes from the file's
  * metadata, like for every other kind, so `name` may be left out.
  */
@@ -1145,7 +1155,7 @@ export const AutomationSchema = z.object({
   description: z.string().optional(),
   group: AutomationGroupSchema.optional(),
   status: AutomationStatusSchema,
-  definition: AutomationDefinitionSchema,
+  definition: StoredAutomationDefinitionSchema,
   /**
    * Id of the application (service account) this automation runs as. EVERY
    * data-access call an action makes authenticates as this bounded identity -

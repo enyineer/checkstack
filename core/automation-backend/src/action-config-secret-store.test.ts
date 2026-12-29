@@ -9,6 +9,7 @@ import {
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import {
   backfillActionConfigSecrets,
+  scheduleActionConfigSecretBackfill,
   createActionConfigSecrets,
   withActionConfigSecrets,
 } from "./action-config-secret-store";
@@ -194,6 +195,22 @@ describe("backfillActionConfigSecrets", () => {
       logger,
     });
     expect(second).toEqual({ migratedRows: 0, movedValues: 0 });
+    expect(writes).toHaveLength(1);
+  });
+
+  it("leaves the literals alone right after a start", async () => {
+    const { secrets } = setup();
+    const { db, writes } = fakeDb({ id: "legacy-1", definition: definition("literal") });
+    scheduleActionConfigSecretBackfill({
+      db: db as never,
+      secrets,
+      advisoryLock: lock as never,
+      logger: { ...logger, error: () => {} },
+      delayMs: 50,
+    });
+    await Bun.sleep(5);
+    expect(writes).toHaveLength(0);
+    await Bun.sleep(150);
     expect(writes).toHaveLength(1);
   });
 

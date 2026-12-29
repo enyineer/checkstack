@@ -284,6 +284,10 @@ describe("migrations announce the rows they write", () => {
     const tx = {
       insert: () => ({
         values: () => ({
+          // The record of the converted subscription.
+          onConflictDoNothing: () => ({
+            returning: async () => [{ subscriptionId: "sub-1" }],
+          }),
           returning: () => {
             const id = `new-${inserted.length + 1}`;
             inserted.push(id);

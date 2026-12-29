@@ -22,6 +22,7 @@ import type { Versioned } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
+  StoredAutomationDefinitionSchema,
   FIND_ARTIFACT_FROM_ANY,
   FIND_ARTIFACT_FROM_THIS,
   type ActionInput,
@@ -33,7 +34,10 @@ import type { RegisteredTrigger } from "@checkstack/automation-backend-api";
 import type { TriggerRegistry } from "./trigger-registry";
 import { collectReferenceIssues } from "./reference-validation";
 import { collectOutcomeConditionIssues } from "./outcomes/outcome-condition-validation";
-import type { OutcomeConditionDeps } from "./outcomes/outcome-conditions";
+import {
+  collectConditions,
+  type OutcomeConditionDeps,
+} from "./outcomes/outcome-conditions";
 import { collectOutcomeTriggerIssues } from "./outcomes/outcome-trigger-validation";
 import { collectTriggerEventIdAliasIssues } from "./migration/trigger-event-id-alias";
 
@@ -56,6 +60,11 @@ export interface IntegrationConnectionLookup {
 }
 
 export interface ValidateDefinitionDeps {
+  /**
+   * The definition is stored, not about to be: the size limits of a save do not
+   * apply to it.
+   */
+  stored?: boolean;
   triggerRegistry: TriggerRegistry;
   actionRegistry: ActionRegistry;
   /**
@@ -96,7 +105,10 @@ export async function collectDefinitionIssues(
   definition: unknown,
   deps: ValidateDefinitionDeps,
 ): Promise<DefinitionIssue[]> {
-  const parsed = AutomationDefinitionSchema.safeParse(definition);
+  const schema = deps.stored
+    ? StoredAutomationDefinitionSchema
+    : AutomationDefinitionSchema;
+  const parsed = schema.safeParse(definition);
   if (!parsed.success) {
     return parsed.error.issues.map((issue) => ({
       path: issue.path.map((segment) => toPathSegment(segment)),
@@ -122,6 +134,7 @@ export async function collectDefinitionIssues(
       triggerRegistry: deps.triggerRegistry,
     }),
     ...outcomeConditionIssues,
+    ...timeZoneIssues(parsed.data),
   );
   await validateActionList(parsed.data.actions, ["actions"], deps, issues);
   validateActionIds(parsed.data.actions, ["actions"], deps, issues);
@@ -139,6 +152,33 @@ export async function collectDefinitionIssues(
     issues.push(...connectionIssues);
   }
   return issues;
+}
+
+/**
+ * Time conditions in a zone this server does not know: they can never be
+ * evaluated. Not part of the schema, so that a stored one still loads.
+ */
+function timeZoneIssues(definition: AutomationDefinition): DefinitionIssue[] {
+  return collectConditions(definition).flatMap(({ condition, path }) => {
+    if (typeof condition === "string" || !("time" in condition)) return [];
+    const { timezone } = condition.time;
+    if (timezone === undefined || isValidTimeZone({ timeZone: timezone })) return [];
+    return [
+      {
+        path: [...path, "time", "timezone"],
+        message: `Unknown time zone "${timezone}". Enter a name like Europe/Berlin or America/New_York.`,
+      },
+    ];
+  });
+}
+
+function isValidTimeZone({ timeZone }: { timeZone: string }): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ─── Semantic action-id validation ──────────────────────────────────────

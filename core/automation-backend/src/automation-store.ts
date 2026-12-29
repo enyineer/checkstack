@@ -12,11 +12,12 @@ import {
   type SafeDatabase,
   type ScopedQueryRunner,
 } from "@checkstack/backend-api";
-import type { ReadScope } from "@checkstack/common";
+import type { Logger, ReadScope } from "@checkstack/common";
+import { z } from "zod";
 import {
   AutomationDefinitionSchema,
+  StoredAutomationDefinitionSchema,
   type Automation,
-  type AutomationDefinition,
   type AutomationStatus,
   type CreateAutomationInput,
   type UpdateAutomationInput,
@@ -122,7 +123,7 @@ export interface AutomationStore {
 function mapToAutomation(
   row: typeof automations.$inferSelect,
 ): Automation {
-  const definition = AutomationDefinitionSchema.parse(row.definition);
+  const definition = StoredAutomationDefinitionSchema.parse(row.definition);
   return {
     id: row.id,
     name: row.name,
@@ -137,21 +138,47 @@ function mapToAutomation(
   };
 }
 
-function mapToLoaded(
-  row: typeof automations.$inferSelect,
-): LoadedAutomation {
-  return {
-    id: row.id,
-    name: row.name,
-    status: row.status === "disabled" ? "disabled" : "enabled",
-    definition: AutomationDefinitionSchema.parse(row.definition),
-    runAs: row.runAsApplicationId ?? null,
-  };
-}
-
 export function createAutomationStore(
   db: SafeDatabase<Schema>,
+  logger?: Pick<Logger, "warn">,
 ): AutomationStore {
+  /**
+   * The rows whose definition can be read. One that cannot must not take the
+   * others down; the check at startup reports it as a problem.
+   */
+  const readable = <T>({
+    rows,
+    map,
+  }: {
+    rows: Array<typeof automations.$inferSelect>;
+    map: (automation: Automation) => T;
+  }): T[] =>
+    rows.flatMap((row) => {
+      const parsed = StoredAutomationDefinitionSchema.safeParse(row.definition);
+      if (parsed.success) {
+        return [map(mapToAutomation({ ...row, definition: parsed.data }))];
+      }
+      logger?.warn(
+        `Automation ${row.id} (${row.name}) is skipped, its definition is invalid: ${z.prettifyError(parsed.error)}`,
+      );
+      return [];
+    });
+
+  const loadEnabled = async (): Promise<LoadedAutomation[]> =>
+    readable({
+      rows: await db
+        .select()
+        .from(automations)
+        .where(eq(automations.status, "enabled")),
+      map: ({ id, name, status, definition, runAs }) => ({
+        id,
+        name,
+        status,
+        definition,
+        runAs: runAs ?? null,
+      }),
+    });
+
   /**
    * Run `write` on `db`, or - when a hook must record an outbox event with
    * the write - on one transaction that also runs the hook last.
@@ -322,7 +349,7 @@ export function createAutomationStore(
             .from(automations);
 
       return {
-        items: rows.map((r) => mapToAutomation(r)),
+        items: readable({ rows, map: (automation) => automation }),
         total: countRows[0]?.c ?? 0,
       };
     },
@@ -344,42 +371,12 @@ export function createAutomationStore(
       // We can't index the inner JSON cheaply without a generated column;
       // for v1 we filter in-memory across all enabled rows. Volume is
       // expected to be in the dozens or low hundreds.
-      const rows = await db
-        .select()
-        .from(automations)
-        .where(eq(automations.status, "enabled"));
-
-      const matching: LoadedAutomation[] = [];
-      for (const row of rows) {
-        const parsed = AutomationDefinitionSchema.safeParse(row.definition);
-        if (!parsed.success) continue;
-        const defn: AutomationDefinition = parsed.data;
-        if (defn.triggers.some((t) => t.event === eventId)) {
-          matching.push({
-            id: row.id,
-            name: row.name,
-            status: "enabled",
-            definition: defn,
-            runAs: row.runAsApplicationId ?? null,
-          });
-        }
-      }
-      return matching;
+      const enabled = await loadEnabled();
+      return enabled.filter(({ definition }) =>
+        definition.triggers.some((trigger) => trigger.event === eventId),
+      );
     },
 
-    async listEnabled() {
-      const rows = await db
-        .select()
-        .from(automations)
-        .where(eq(automations.status, "enabled"));
-      const result: LoadedAutomation[] = [];
-      for (const row of rows) {
-        const parsed = AutomationDefinitionSchema.safeParse(row.definition);
-        if (parsed.success) {
-          result.push(mapToLoaded({ ...row, definition: parsed.data }));
-        }
-      }
-      return result;
-    },
+    listEnabled: loadEnabled,
   };
 }
