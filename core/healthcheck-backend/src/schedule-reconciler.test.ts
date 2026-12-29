@@ -219,6 +219,8 @@ function makeDb(props: {
     environmentIds: string[] | null;
     enabled?: boolean;
     paused?: boolean;
+    includeLocal?: boolean;
+    satelliteIds?: string[] | null;
     satelliteEnvironmentIds?: Record<string, string[] | null> | null;
   }>;
   lastRuns?: Array<{
@@ -242,6 +244,8 @@ function makeDb(props: {
                     strategyId: "http",
                     enabled: true,
                     paused: false,
+                    includeLocal: true,
+                    satelliteIds: null,
                     satelliteEnvironmentIds: null,
                     ...check,
                   })),
@@ -614,11 +618,40 @@ describe("reconcile after a change", () => {
     expect(push.closed).toEqual([]);
 
     const satellite = setup({
-      checks: [{ ...check, satelliteEnvironmentIds: { "sat-1": [] } }],
+      checks: [{ ...check, satelliteIds: ["sat-1"], satelliteEnvironmentIds: { "sat-1": [] } }],
       openProblems: [{ environmentId: null }],
     });
     await reconcileHealthCheckJobs(satellite.deps);
     expect(satellite.closed).toEqual([]);
+  });
+
+  it("closes the problem of an environment that no location runs anymore", async () => {
+    const STAGING = { id: "staging", name: "Staging", metadata: {} };
+    const closedFor = async (locations: Partial<Parameters<typeof makeDb>[0]["checks"][number]>) => {
+      const { deps, closed } = setup({
+        checks: [{ ...check, ...locations }],
+        membership: { s1: [PROD, STAGING] },
+        openProblems: [
+          { environmentId: "prod" },
+          { environmentId: "staging" },
+          { environmentId: null },
+        ],
+      });
+      await closeUnwatchedHealthCheckProblems({ ...deps, systemIds: ["s1"] });
+      return closed.map((entry) => entry.environmentId);
+    };
+    const narrowed = { satelliteIds: ["sat-1"], satelliteEnvironmentIds: { "sat-1": ["prod"] } };
+
+    expect(await closedFor({ ...narrowed, includeLocal: false })).toEqual(["staging", null]);
+    // The core, or a second satellite, still runs staging.
+    expect(await closedFor({ ...narrowed, includeLocal: true })).toEqual([null]);
+    expect(
+      await closedFor({ ...narrowed, includeLocal: false, satelliteIds: ["sat-1", "sat-2"] }),
+    ).toEqual([null]);
+    // What is left of a satellite that is not assigned anymore counts for nothing.
+    expect(
+      await closedFor({ satelliteIds: ["sat-1"], satelliteEnvironmentIds: { "sat-old": [] } }),
+    ).toEqual([null]);
   });
 
   it("runs nothing when every selected environment is gone, not an env-less check", async () => {

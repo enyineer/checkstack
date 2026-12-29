@@ -24,6 +24,9 @@ function fakeDb(
     enabled?: boolean;
     paused?: boolean;
     environmentIds?: string[] | null;
+    includeLocal?: boolean;
+    satelliteIds?: string[] | null;
+    satelliteEnvironmentIds?: Record<string, string[] | null> | null;
   }>,
 ) {
   const chain = {
@@ -31,7 +34,15 @@ function fakeDb(
     innerJoin: () => chain,
     where: () =>
       Promise.resolve(
-        rows.map((row) => ({ enabled: true, paused: false, environmentIds: null, ...row })),
+        rows.map((row) => ({
+          enabled: true,
+          paused: false,
+          environmentIds: null,
+          includeLocal: true,
+          satelliteIds: null,
+          satelliteEnvironmentIds: null,
+          ...row,
+        })),
       ),
   };
   return { select: () => chain } as never;
@@ -378,6 +389,24 @@ describe("a run that arrives after its check stopped there", () => {
     expect(await reportsFor(settings)).toBe(1);
     expect(await reportsFor({ ...settings, environmentIds: ["prod"] })).toBe(1);
     expect(await reportsFor({ ...settings, environmentIds: [] }, null)).toBe(1);
+  });
+
+  it("goes by the environments of the locations that run the check", async () => {
+    const narrowed = {
+      ...settings,
+      includeLocal: false,
+      satelliteIds: ["sat-1"],
+      satelliteEnvironmentIds: { "sat-1": ["prod"], "sat-old": [] },
+    };
+    expect(await reportsFor(narrowed, "prod")).toBe(1);
+    expect(await reportsFor(narrowed, "staging")).toBe(0);
+    expect(await reportsFor(narrowed, null)).toBe(0);
+    expect(await reportsFor({ ...narrowed, includeLocal: true }, "staging")).toBe(1);
+
+    const envLess = { ...narrowed, satelliteEnvironmentIds: { "sat-1": [] } };
+    expect(await reportsFor(envLess, null)).toBe(1);
+    expect(await reportsFor({ ...envLess, environmentIds: ["prod"] }, null)).toBe(1);
+    expect(await reportsFor(envLess, "prod")).toBe(0);
   });
 });
 

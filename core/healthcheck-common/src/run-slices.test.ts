@@ -275,6 +275,25 @@ describe("selectEffectiveRunSlices", () => {
     ).toEqual([{ environmentId: "dev", sourceId: null }]);
   });
 
+  test("a scoped view drops a satellite that does not run that environment anymore", () => {
+    const sourcesFor = (satelliteEnvironmentIds: Record<string, string[]>, scope: string | null) =>
+      selectEffectiveRunSlices({
+        ...base,
+        environmentIds: null,
+        satelliteEnvironmentIds,
+        environmentScope: scope,
+        presentSlices: [
+          { environmentId: scope, sourceId: null },
+          { environmentId: scope, sourceId: "sat-1" },
+        ],
+      }).map((slice) => slice.sourceId);
+    expect(sourcesFor({ "sat-1": ["prod"] }, "prod")).toEqual([null, "sat-1"]);
+    expect(sourcesFor({ "sat-1": ["prod"] }, "dev")).toEqual([null]);
+    expect(sourcesFor({ "sat-1": ["prod"] }, null)).toEqual([null]);
+    expect(sourcesFor({ "sat-1": [] }, null)).toEqual([null, "sat-1"]);
+    expect(sourcesFor({ "sat-1": [] }, "prod")).toEqual([null]);
+  });
+
   test("no runs at all yields no slices", () => {
     expect(selectEffectiveRunSlices({ ...base, presentSlices: [] })).toEqual([]);
   });

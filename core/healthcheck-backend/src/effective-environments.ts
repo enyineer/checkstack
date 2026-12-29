@@ -1,5 +1,10 @@
 import type { Environment } from "@checkstack/catalog-common";
-import { selectorIncludesEnvironment } from "@checkstack/healthcheck-common";
+import {
+  runsLocally,
+  selectorIncludesEnvironment,
+  sourceCoversEnvironment,
+  type SourceSelector,
+} from "@checkstack/healthcheck-common";
 
 /**
  * The resolved environment a single fanned-out run executes for. A subset of
@@ -146,4 +151,62 @@ export function resolveSatelliteRunSlices({
   if (satelliteEnvironmentIds.length === 0) return [null];
   const wanted = new Set(satelliteEnvironmentIds);
   return slices.filter((slice) => slice !== null && wanted.has(slice.id));
+}
+
+/** Where an assignment runs: its environments and its locations. */
+export type AssignmentSelection = SourceSelector & {
+  environmentIds: string[] | null | undefined;
+};
+
+/** The satellites that run it now, and `null` for the core when it does. */
+function sourcesOf({
+  includeLocal,
+  satelliteIds,
+}: Pick<AssignmentSelection, "includeLocal" | "satelliteIds">): (string | null)[] {
+  return [...(runsLocally({ includeLocal, satelliteIds }) ? [null] : []), ...(satelliteIds ?? [])];
+}
+
+/**
+ * The environment ids (`null`: without one) that at least one location of the
+ * assignment runs now. Narrower than {@link resolveRunSlices} when only
+ * satellites run the check and each covers some of the environments. An entry
+ * in `satelliteEnvironmentIds` of a satellite that is not assigned counts for
+ * nothing.
+ */
+export function resolveWatchedEnvironmentIds({
+  membership,
+  ...selection
+}: AssignmentSelection & { membership: Environment[] }): Set<string | null> {
+  return new Set(
+    sourcesOf(selection)
+      .flatMap((sourceId) =>
+        resolveSatelliteRunSlices({
+          environmentIds: selection.environmentIds,
+          membership,
+          satelliteEnvironmentIds:
+            sourceId === null ? null : selection.satelliteEnvironmentIds?.[sourceId],
+        }),
+      )
+      .map((slice) => slice?.id ?? null),
+  );
+}
+
+/**
+ * The same question for one slice going by the settings alone, for a caller
+ * that does not know the system's environments.
+ */
+export function anySourceMayRunSlice({
+  environmentId,
+  ...selection
+}: AssignmentSelection & { environmentId: string | null }): boolean {
+  const { environmentIds, satelliteEnvironmentIds } = selection;
+  return sourcesOf(selection).some((sourceId) => {
+    if (!sourceCoversEnvironment({ sourceId, environmentId, environmentIds, satelliteEnvironmentIds }))
+      return false;
+    const optedOutAlone =
+      environmentId === null &&
+      sourceId !== null &&
+      satelliteEnvironmentIds?.[sourceId]?.length === 0;
+    return optedOutAlone || selectionAllowsSlice({ environmentIds, environmentId });
+  });
 }

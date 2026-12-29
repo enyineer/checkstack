@@ -192,7 +192,9 @@ export {
   type SourceSelector,
   isSourceSliceEffective,
   runSliceKeyOf,
+  runsLocally,
   selectEffectiveRunSlices,
+  sourceCoversEnvironment,
 } from "./run-slices";
 export {
   type GetBulkSystemHeartbeatInput,

@@ -42,7 +42,7 @@ import type { CatalogApi, Environment } from "@checkstack/catalog-common";
 import type { HealthCheckProblemKey } from "@checkstack/healthcheck-common";
 import { healthCheckConfigurations, systemHealthChecks, healthCheckRuns } from "./schema";
 import * as schema from "./schema";
-import { resolveRunSlices } from "./effective-environments";
+import { resolveRunSlices, resolveWatchedEnvironmentIds } from "./effective-environments";
 import { computeScheduleJitterSeconds } from "./schedule-jitter";
 import { getHealthProblemHandle } from "./problem-reporter";
 import { reconcileJob } from "./jobs";
@@ -124,7 +124,7 @@ interface AssignmentSlices {
   paused: boolean;
   /** Environment ids (`null`: without one) the assignment runs for. */
   environmentIds: (string | null)[];
-  /** The same, plus the env-less run of a satellite that opted out. */
+  /** Those that the core or an assigned satellite really runs. */
   watchedEnvironmentIds: Set<string | null>;
 }
 
@@ -151,6 +151,8 @@ async function loadAssignmentSlices({
       paused: healthCheckConfigurations.paused,
       enabled: systemHealthChecks.enabled,
       environmentIds: systemHealthChecks.environmentIds,
+      includeLocal: systemHealthChecks.includeLocal,
+      satelliteIds: systemHealthChecks.satelliteIds,
       satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
     })
     .from(systemHealthChecks)
@@ -170,22 +172,24 @@ async function loadAssignmentSlices({
     }
   }
 
-  return rows.map(({ environmentIds, satelliteEnvironmentIds, ...row }) => {
-    const slices = resolveRunSlices({
-      environmentIds,
-      membership: membershipBySystem.get(row.systemId) ?? [],
-    }).map((slice) => slice?.id ?? null);
-    const satelliteOptedOut = Object.values(satelliteEnvironmentIds ?? {}).some(
-      (ids) => ids?.length === 0,
-    );
-    return {
-      ...row,
-      environmentIds: slices,
-      watchedEnvironmentIds: new Set(
-        satelliteOptedOut && slices.length > 0 ? [...slices, null] : slices,
-      ),
-    };
-  });
+  return rows.map(
+    ({ environmentIds, includeLocal, satelliteIds, satelliteEnvironmentIds, ...row }) => {
+      const membership = membershipBySystem.get(row.systemId) ?? [];
+      return {
+        ...row,
+        environmentIds: resolveRunSlices({ environmentIds, membership }).map(
+          (slice) => slice?.id ?? null,
+        ),
+        watchedEnvironmentIds: resolveWatchedEnvironmentIds({
+          environmentIds,
+          includeLocal,
+          satelliteIds,
+          satelliteEnvironmentIds,
+          membership,
+        }),
+      };
+    },
+  );
 }
 
 /**

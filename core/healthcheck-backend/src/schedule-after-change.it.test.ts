@@ -130,6 +130,26 @@ describe.skipIf(!isIntegrationEnabled())("schedule after a change (real Postgres
     expect(closed).toEqual([expect.stringContaining("turned off")]);
   });
 
+  it("closes the problem of an environment its only satellite no longer runs", async () => {
+    const runOnSatellite = (satelliteEnvironmentIds: Record<string, string[] | null>) =>
+      mutations.associateSystem({
+        assignment: {
+          systemId: "S1",
+          configurationId: CONFIG_ID,
+          includeLocal: false,
+          satelliteIds: ["sat-1"],
+          satelliteEnvironmentIds,
+        },
+        actor,
+        queueManager,
+        alreadyAssociated: true,
+      });
+    await runOnSatellite({ "sat-1": ["prod"] });
+    expect(closed).toEqual([]);
+    await runOnSatellite({ "sat-1": ["staging"] });
+    expect(closed).toEqual([expect.stringContaining("this environment")]);
+  });
+
   it("stops a check that is removed from the system, and closes its problem", async () => {
     await mutations.disassociateSystem({ systemId: "S1", configurationId: CONFIG_ID, actor, queueManager });
     expect([...jobs.keys()]).toEqual([jobOf("S2", "prod")]);
