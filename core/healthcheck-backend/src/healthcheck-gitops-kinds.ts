@@ -514,8 +514,11 @@ export function buildHealthcheckKind(
       const displayName = entity.metadata.title ?? entity.metadata.name;
       const mutations = gitOpsMutations({ deps, logger: context.logger });
 
-      if (existingEntityId && !existingEntityId.startsWith("pending-")) {
-        const stored = await mutations.service.getConfiguration(existingEntityId);
+      const stored =
+        existingEntityId && !existingEntityId.startsWith("pending-")
+          ? await mutations.service.getConfiguration(existingEntityId)
+          : undefined;
+      if (existingEntityId && stored) {
         const result = await mutations.updateConfiguration({
           id: existingEntityId,
           stored,
@@ -526,7 +529,7 @@ export function buildHealthcheckKind(
             intervalSeconds: spec.intervalSeconds,
             collectors: toCollectorEntries({
               collectors: validatedCollectors,
-              stored: stored?.collectors,
+              stored: stored.collectors,
             }),
             // Declarative: omitted defaults mean the platform defaults
             // (an empty object is stored as none).
@@ -543,12 +546,19 @@ export function buildHealthcheckKind(
           // Every sync re-applies the YAML: log only a REAL change.
           logUnchanged: false,
         });
-        context.logger.info(
-          result
-            ? `GitOps: updated Healthcheck "${displayName}" (id: ${existingEntityId})`
-            : `GitOps: Healthcheck "${displayName}" (id: ${existingEntityId}) no longer exists; nothing updated`,
+        if (result) {
+          context.logger.info(
+            `GitOps: updated Healthcheck "${displayName}" (id: ${existingEntityId})`,
+          );
+          return { entityId: existingEntityId };
+        }
+      }
+      if (existingEntityId) {
+        // The tracked check is gone (deleted outside GitOps): the manifest is
+        // the desired state, so create it again below.
+        context.logger.warn(
+          `GitOps: Healthcheck "${displayName}" (id: ${existingEntityId}) no longer exists; creating it again`,
         );
-        return { entityId: existingEntityId };
       }
 
       const config = await mutations.createConfiguration({
