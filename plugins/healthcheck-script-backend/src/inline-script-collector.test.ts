@@ -1,10 +1,13 @@
 import { describe, it, expect } from "bun:test";
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import {
   InlineScriptCollector,
   type InlineScriptConfig,
   type InlineScriptExecutor,
 } from "./inline-script-collector";
 import type { ScriptTransportClient } from "./transport-client";
+
+useTestScriptSandbox();
 
 /**
  * Unit tests for the Inline Script Collector.

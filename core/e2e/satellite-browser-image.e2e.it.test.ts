@@ -248,7 +248,7 @@ describe.skipIf(!IMAGE)("satellite-browser image runs a browser check (real core
               (name, strategy_id, config, collectors, interval_seconds)
             VALUES (
               ${"Browser image e2e"}, ${"healthcheck-browser.browser"},
-              ${JSON.stringify({ timeout: 90_000, retryOnFailure: false, screenshots: "off" })}::jsonb,
+              ${JSON.stringify({ timeout: 90_000, retryOnFailure: false, screenshots: "off" })}::text::jsonb,
               ${JSON.stringify([
                 {
                   id: crypto.randomUUID(),
@@ -260,14 +260,16 @@ describe.skipIf(!IMAGE)("satellite-browser image runs a browser check (real core
                     ],
                   },
                 },
-              ])}::jsonb,
+              ])}::text::jsonb,
               ${60}
             ) RETURNING id`,
         );
         if (!configuration) throw new Error("configuration not seeded");
+        // Only on the satellite, so the run below can only be its own. `::text`
+        // stores JSON as such; Bun's client would otherwise store a JSON string.
         await seedSql`
-          INSERT INTO plugin_healthcheck.system_health_checks (system_id, configuration_id, enabled, satellite_ids)
-          VALUES (${systemId}, ${configuration.id}::uuid, ${true}, ${JSON.stringify([satellite.id])}::jsonb)`;
+          INSERT INTO plugin_healthcheck.system_health_checks (system_id, configuration_id, enabled, include_local, satellite_ids)
+          VALUES (${systemId}, ${configuration.id}::uuid, ${true}, ${false}, ${JSON.stringify([satellite.id])}::text::jsonb)`;
 
         // --- Run the IMAGE the way an operator would ------------------------
         const seccomp = await docker({ args: ["run", "--rm", IMAGE!, "print-seccomp"] });

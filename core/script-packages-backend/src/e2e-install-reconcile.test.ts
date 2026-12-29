@@ -1,5 +1,6 @@
 import { defaultEsmScriptRunner } from "@checkstack/backend-api/sandbox";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -9,6 +10,8 @@ import { createCentralResolver } from "./resolver";
 import { reconcileToHash } from "./reconciler";
 import { createReconcileFsDeps } from "./reconcile-fs";
 import { storePaths } from "./data-dir";
+
+useTestScriptSandbox();
 
 /**
  * End-to-end proof of the central-store + core-reconciliation pipeline

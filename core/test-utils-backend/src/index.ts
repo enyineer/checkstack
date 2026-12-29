@@ -128,3 +128,4 @@ export {
   type OutboxEmitHook,
   type OutboxRow,
 } from "./outbox-test-support";
+export { useTestScriptSandbox } from "./script-sandbox";

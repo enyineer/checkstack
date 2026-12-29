@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -15,6 +16,8 @@ import {
 import type { ManifestEntry } from "@checkstack/script-packages-common";
 import { createScriptRunAction, type ScriptRunConfig } from "./automations";
 import { LEFTPAD_CACHE_BLOB_BASE64 } from "./run-script-packages-fixture";
+
+useTestScriptSandbox();
 
 const noopLogger = {
   debug: () => {},

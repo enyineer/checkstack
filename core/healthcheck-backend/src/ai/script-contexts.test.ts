@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import { defaultEsmScriptRunner } from "@checkstack/backend-api/sandbox";
 import type { HealthCheckScriptContext } from "@checkstack/sdk/healthcheck";
 import { SDK_EDITOR_BUNDLE_DTS } from "@checkstack/sdk/editor-bundle";
@@ -7,6 +8,8 @@ import {
   HEALTHCHECK_SCRIPT_CONTEXTS,
   HEALTHCHECK_SHELL_ENV,
 } from "./healthcheck-script-tools";
+
+useTestScriptSandbox();
 
 const byId = (id: string) => {
   const definition = HEALTHCHECK_SCRIPT_CONTEXTS.find((c) => c.id === id);

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "bun:test";
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InlineScriptCollector } from "./inline-script-collector";
 import { ScriptHealthCheckStrategy } from "./strategy";
 import type { ScriptTransportClient } from "./transport-client";
+
+useTestScriptSandbox();
 
 /**
  * Concurrency + cleanup guarantees.

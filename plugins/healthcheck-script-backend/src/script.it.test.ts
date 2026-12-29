@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { describeItInProcess, runProbe } from "@checkstack/test-utils-backend";
+import { describeItInProcess, runProbe, useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import { ExecuteCollector } from "./execute-collector";
 import { InlineScriptCollector } from "./inline-script-collector";
 import { ScriptHealthCheckStrategy } from "./strategy";
+
+useTestScriptSandbox();
 
 // The REAL strategy with its default executors: a real `sh -c` subprocess for
 // the shell collector and a real JS subprocess for the inline collector.

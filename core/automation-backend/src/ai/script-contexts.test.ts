@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import {
   defaultEsmScriptRunner,
   defaultShellScriptRunner,
@@ -11,6 +12,8 @@ import {
 } from "./automation-script-tools";
 import { buildScriptContext } from "../script-test";
 import { flattenScopeToShellEnv } from "../script-test-shell-env";
+
+useTestScriptSandbox();
 
 const byId = (id: string) => {
   const definition = AUTOMATION_SCRIPT_CONTEXTS.find((c) => c.id === id);

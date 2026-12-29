@@ -5,10 +5,12 @@
  * and secret masking.
  */
 import { describe, expect, it } from "bun:test";
-import { createMockLogger, describeItInProcess } from "@checkstack/test-utils-backend";
+import { createMockLogger, describeItInProcess, useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import type { Logger } from "@checkstack/common";
 
 import { createScriptRunAction, createShellRunAction } from "./automations";
+
+useTestScriptSandbox();
 
 const logger = createMockLogger() as Logger;
 
