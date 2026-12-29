@@ -23,6 +23,7 @@ import {
 import {
   isIntegrationEnabled,
   itServices,
+  useTestScriptSandbox,
   withTestDb,
   type TestDb,
 } from "../core/test-utils-backend/src";
@@ -76,6 +77,8 @@ import { createCentralResolver } from "../core/script-packages-backend/src/resol
 import { storePaths } from "../core/script-packages-backend/src/data-dir";
 import * as scriptPackagesSchema from "../core/script-packages-backend/src/schema";
 import { createBlobIndexStore } from "../core/script-packages-backend/src/stores";
+
+useTestScriptSandbox();
 
 const ROOT = path.resolve(import.meta.dir, "..");
 const enabled = isIntegrationEnabled() && isProtocolItEnabled();
