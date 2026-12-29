@@ -666,6 +666,7 @@ Every emitted hook carries the actor that caused it (`user`, `application`, `ser
 | `accessRulesRegistered` | `{ pluginId, accessRules }` | A plugin registered access rules |
 | `configUpdated` | `{ pluginId, key, value }` | Configuration or a setting changed (value redacted) |
 | `userDeleted` | `{ userId }` | A user was deleted; prefer `env.onUserDeleted` |
+| `signInsRevoked` | `{}` | Sign-ins were revoked (signed out elsewhere, an account taken over); check open connections again |
 | `resourceCreated` | `{ resourceType, ids }` | Resources of a team-scopable type were created (a system, a health check, ...) |
 | `resourceUpdated` | `{ resourceType, ids, changedFields? }` | Resources changed; without `changedFields`, treat everything as changed |
 | `resourceDeleted` | `{ resourceType, ids }` | Resources were deleted. Subscribe if you store ids of another plugin's resource, and remove your rows for them |

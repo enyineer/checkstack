@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { decrypt, encrypt, isEncrypted } from "@checkstack/backend-api/host";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { quoteIdentifier } from "../utils/online-index-builds";
@@ -164,6 +165,9 @@ async function exists({
   return rows[0]?.present === true;
 }
 
+/** Every column is selected as text; a key column is never null. */
+const storedRowsSchema = z.array(z.record(z.string(), z.string()));
+
 async function reencryptColumn({
   client,
   target,
@@ -205,9 +209,9 @@ async function reencryptColumn({
        FROM ${table} WHERE ${column} IS NOT NULL`,
   );
   counts.scanned = rows.length;
-  for (const row of rows) {
-    const id = key.map((_, index) => String(row[`k${index}`]));
-    const before = String(row.value);
+  for (const row of storedRowsSchema.parse(rows)) {
+    const id = key.map((_, index) => row[`k${index}`]);
+    const before = row.value;
     const { value, failed } = rotateStoredValue({
       value: before,
       type: target.type,
@@ -245,7 +249,7 @@ export async function reencryptAllSecrets({
   }
   if (!columns.some((column, index) => column.installed && CIPHERTEXT_COLUMNS[index].pluginId)) {
     throw new Error(
-      "No plugin has stored anything in this database. Check that DATABASE_URL names the database Checkstack uses.",
+      "Checkstack has stored nothing in this database. Check that DATABASE_URL names the database Checkstack uses.",
     );
   }
   return {
