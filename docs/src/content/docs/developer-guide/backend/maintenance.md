@@ -50,6 +50,10 @@ Canceling a window that never started, and any change that leaves the status whe
 
 The emitter is the code that flips the stored status. It locks the window row (`SELECT ... FOR UPDATE`), reads the previous status, writes the new one and announces only if the status really changed. A retried job run, a second pod or a repeated manual action reads the already flipped status and emits nothing, so each transition fires exactly once however many pods run the job.
 
+### Rescheduled windows
+
+When new times put a window back to `scheduled`, `maintenances.rescheduled_at` records the moment. Editing or deleting a timeline entry re-derives the stored status from the latest status entry since then, and from `scheduled` when there is none. The status-transition job dates its entry and the hook's `occurredAt` at the planned time, but never before the reschedule or the latest status entry, so the timeline of a running window always ends with its start.
+
 ## Automation triggers
 
 Both hooks are registered as hook-backed automation triggers:

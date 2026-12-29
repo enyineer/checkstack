@@ -88,6 +88,7 @@ import {
   type MaintenanceEntityState,
 } from "./entity";
 import { statusTransitionJob } from "./jobs";
+import { runStatusTransitions } from "./status-transitions";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { maintenanceTourContribution } from "@checkstack/maintenance-common";
 
@@ -429,62 +430,12 @@ export default createBackendPlugin({
         // Starts and completes maintenance windows at their scheduled time.
         env.registerJob({
           ...statusTransitionJob,
-          run: async () => {
-            // Get maintenances that need to start
-            const toStart = await maintenanceService.getMaintenancesToStart();
-            for (const maintenance of toStart) {
-              try {
-                // Call addUpdate via RPC - this handles hooks, signals, and notifications
-                await maintenanceClient.addUpdate({
-                  maintenanceId: maintenance.id,
-                  message: "Maintenance started automatically",
-                  statusChange: "in_progress",
-                  // The window's own time, not the (late) job's: after a long
-                  // downtime nobody is told about it anymore.
-                  occurredAt: new Date(maintenance.startAt),
-                });
-                logger.info(
-                  `Maintenance "${maintenance.title}" transitioned to in_progress`,
-                );
-              } catch (error) {
-                logger.error(
-                  `Failed to transition maintenance ${maintenance.id}:`,
-                  error,
-                );
-              }
-            }
-
-            // Get maintenances that need to complete
-            const toComplete =
-              await maintenanceService.getMaintenancesToComplete();
-            for (const maintenance of toComplete) {
-              try {
-                // Call addUpdate via RPC - this handles hooks, signals, and notifications
-                await maintenanceClient.addUpdate({
-                  maintenanceId: maintenance.id,
-                  message: "Maintenance completed automatically",
-                  statusChange: "completed",
-                  // The window's own time, not the (late) job's: after a long
-                  // downtime nobody is told about it anymore.
-                  occurredAt: new Date(maintenance.endAt),
-                });
-                logger.info(
-                  `Maintenance "${maintenance.title}" transitioned to completed`,
-                );
-              } catch (error) {
-                logger.error(
-                  `Failed to transition maintenance ${maintenance.id}:`,
-                  error,
-                );
-              }
-            }
-
-            if (toStart.length > 0 || toComplete.length > 0) {
-              logger.debug(
-                `Status transitions: ${toStart.length} started, ${toComplete.length} completed`,
-              );
-            }
-          },
+          run: () =>
+            runStatusTransitions({
+              service: maintenanceService,
+              client: maintenanceClient,
+              logger,
+            }),
         });
 
       },

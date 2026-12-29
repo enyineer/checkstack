@@ -7,6 +7,28 @@ interface WindowTimes {
 }
 
 /**
+ * The time an automatic start or end is recorded with: the planned time, but
+ * never before what the timeline already says. A window that was reopened after
+ * its start passed starts when it was reopened; dating it back to the planned
+ * start would leave an older status as the latest entry of a running window.
+ */
+export function automaticTransitionTime({
+  plannedAt,
+  rescheduledAt,
+  latestStatusEntryAt,
+}: {
+  plannedAt: Date;
+  rescheduledAt: Date | null;
+  latestStatusEntryAt: Date | undefined;
+}): Date {
+  // One millisecond later, because entries of the same moment have no order.
+  const after = [rescheduledAt, latestStatusEntryAt].map((time) =>
+    time ? time.getTime() + 1 : 0,
+  );
+  return new Date(Math.max(plannedAt.getTime(), ...after));
+}
+
+/**
  * Whether new times put a window back to `scheduled`:
  *
  * - a running window that now starts later has not started any more, so it must

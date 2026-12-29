@@ -46,6 +46,8 @@ New times can put a window back to **scheduled**, with a "Maintenance reschedule
 - You move the start of a running window to later. It stops holding back alerts at once and starts again at the new time.
 - You move the start or end of a completed window to later than now. It runs again: within a minute if its start has passed, otherwise at its start.
 
+Timeline entries from before the reschedule belong to the old times. Editing or deleting them, or deleting the "Maintenance rescheduled" entry itself, does not bring the old start or end back. To start a rescheduled window early, post an update with the status **In progress**.
+
 A window that was closed early counts as maintenance only until it was closed. An SLO that leaves out maintenance counts an outage after that moment, even if the window was planned to last longer.
 
 > [!NOTE]

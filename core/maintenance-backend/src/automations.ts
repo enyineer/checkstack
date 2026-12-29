@@ -164,7 +164,7 @@ export const maintenanceWindowEndedTrigger = defineTrigger({
   id: "window_ended",
   label: "Maintenance window ended",
   description:
-    "Fires once when a maintenance window ends: its scheduled end, or it was closed or canceled while running. `endedEarly` tells the two apart",
+    "Fires once when a maintenance window ends: its scheduled end, or it was closed, canceled or moved to a later start while running. `endedEarly` tells whether it ended before its scheduled end",
   category: "Maintenance",
   icon: "CalendarCheck",
   payloadSchema: windowEndedPayloadSchema,

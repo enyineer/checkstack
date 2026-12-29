@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { MaintenanceStatus } from "@checkstack/maintenance-common";
-import { isPutBackToScheduled } from "./reschedule";
+import { automaticTransitionTime, isPutBackToScheduled } from "./reschedule";
 
 const at = (hour: number) => new Date(Date.UTC(2026, 5, 1, hour));
 const now = at(12);
@@ -34,6 +34,21 @@ describe("isPutBackToScheduled", () => {
   for (const [name, args, expected] of cases) {
     it(`${name}: ${expected ? "yes" : "no"}`, () => {
       expect(ask(...args)).toBe(expected);
+    });
+  }
+});
+
+describe("automaticTransitionTime", () => {
+  const justAfter = (hour: number) => new Date(at(hour).getTime() + 1);
+  const cases: [string, Parameters<typeof automaticTransitionTime>[0], Date][] = [
+    ["the planned time", { plannedAt: at(9), rescheduledAt: null, latestStatusEntryAt: undefined }, at(9)],
+    ["the planned time after older entries", { plannedAt: at(9), rescheduledAt: at(7), latestStatusEntryAt: at(8) }, at(9)],
+    ["after the reopening", { plannedAt: at(9), rescheduledAt: at(11), latestStatusEntryAt: at(10) }, justAfter(11)],
+    ["after a later status entry", { plannedAt: at(9), rescheduledAt: null, latestStatusEntryAt: at(10) }, justAfter(10)],
+  ];
+  for (const [name, args, expected] of cases) {
+    it(name, () => {
+      expect(automaticTransitionTime(args)).toEqual(expected);
     });
   }
 });
