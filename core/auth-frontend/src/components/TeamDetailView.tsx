@@ -3,6 +3,7 @@ import {
   Button,
   Spinner,
   QueryErrorState,
+  RefreshFailedNotice,
   SettingsSection,
 } from "@checkstack/ui";
 import { ArrowLeft } from "lucide-react";
@@ -141,6 +142,7 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
         />
       ) : detail ? (
         <>
+          <RefreshFailedNotice read={team} resource="the team" />
           {coverage.state === "error" || grants.state === "error" ? (
             <QueryErrorState
               error={

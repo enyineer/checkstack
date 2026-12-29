@@ -3,6 +3,7 @@ import type { GatedRead, ReadCoverage } from "@checkstack/frontend-api";
 import { ListEmptyState } from "./ListEmptyState";
 import { LoadingSkeleton, type LoadingKind } from "./LoadingSkeleton";
 import { QueryErrorState } from "./QueryErrorState";
+import { RefreshFailedNotice } from "./RefreshFailedNotice";
 import { Skeleton } from "./Skeleton";
 
 /**
@@ -163,7 +164,8 @@ function renderEmpty({
  * QueryBoundary - the loading / denied / error / empty / data ladder of a
  * read, in one place. A failed read renders {@link QueryErrorState}, a denied
  * read renders nothing (or `denied`), and only a READY empty result renders
- * the empty state, so "could not load" is never shown as "nothing here". See
+ * the empty state, so "could not load" is never shown as "nothing here". A read
+ * that keeps its data when a refresh fails (`keepOnError`) says so above it. See
  * "Query states" in the list-states guide.
  *
  * ```tsx
@@ -200,6 +202,15 @@ export function QueryBoundary<TData>({
     isEmpty,
     checkEmpty: empty !== undefined,
   });
+
+  // Always the first child, so that it comes and goes without remounting the body.
+  const notice = (
+    <RefreshFailedNotice
+      read={[query, ...(queries ?? [])].find((q) => q.state === "ready" && q.refreshError) ?? query}
+      resource={resource}
+      className="mb-4"
+    />
+  );
 
   switch (state.kind) {
     case "loading": {
@@ -250,10 +261,20 @@ export function QueryBoundary<TData>({
       );
     }
     case "empty": {
-      return renderEmpty({ empty, resource, scope: state.scope });
+      return (
+        <>
+          {notice}
+          {renderEmpty({ empty, resource, scope: state.scope })}
+        </>
+      );
     }
     case "data": {
-      return <>{children(state.data)}</>;
+      return (
+        <>
+          {notice}
+          {children(state.data)}
+        </>
+      );
     }
   }
 }

@@ -51,8 +51,6 @@ const PAGE_RESOLVED_OPTIONS: Record<string, string> = {
   priorityOptions: "Jira provider connection options, resolved server-side per connection.",
   fieldOptions: "Jira provider connection options, resolved server-side per connection.",
   transitionOptions: "Jira provider connection options, resolved server-side per connection.",
-  teamOptions: "Teams provider connection options, resolved server-side per connection.",
-  channelOptions: "Teams provider connection options, resolved server-side per connection.",
   roomOptions: "Webex provider connection options, resolved server-side per connection.",
   roleOptions:
     "LDAP/SAML role mapping: the auth strategy settings page passes the role list it already loaded.",

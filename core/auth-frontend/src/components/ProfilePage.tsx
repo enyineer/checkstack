@@ -88,7 +88,6 @@ export const ProfilePage = () => {
   const updateMutation = authClient.updateCurrentUser.useMutation({
     onSuccess: () => {
       setSuccess(true);
-      editor.markSaved();
       setTimeout(() => setSuccess(false), 3000);
     },
     onError: (err) => {
@@ -101,6 +100,7 @@ export const ProfilePage = () => {
     e.preventDefault();
     setError(undefined);
     setLoading(true);
+    const sent = editor.form;
 
     try {
       const updates: { name?: string; email?: string } = {};
@@ -111,6 +111,8 @@ export const ProfilePage = () => {
       // Only call if there are changes
       if (Object.keys(updates).length > 0) {
         await updateMutation.mutateAsync(updates);
+        // What was typed while the save ran was not sent: it stays unsaved.
+        editor.markSaved(sent);
       } else {
         setSuccess(true);
         setTimeout(() => setSuccess(false), 3000);

@@ -61,7 +61,10 @@ export function mergeEntry({
 /**
  * Sums an amount and the distinct installations per key, in bounded memory.
  * When the list is full, the keys only a few installations sent move to
- * `other`, so a report full of made-up keys cannot displace the real ones.
+ * `other`. This keeps out what fewer than {@link K_ANONYMITY_THRESHOLD}
+ * installations made up. It is no protection against more of them acting
+ * together: their keys can fill the list, and real keys that first appear later
+ * then count as `other`.
  */
 export class Tally {
   readonly entries = new Map<string, TallyEntry>();

@@ -4,6 +4,7 @@ import {
   coverageOf,
   readyData,
   resolveReadState,
+  mergeReads,
   staticRead,
   type GatedRead,
   type ReadQuerySnapshot,
@@ -55,6 +56,25 @@ describe("resolveReadState", () => {
     expect(failed(new Error("boom"), ["a"])).toBe("ready");
     expect(failed(new Error("boom"))).toBe("error");
     expect(failed(Object.assign(new Error("gone"), { code: "NOT_FOUND" }), ["a"])).toBe("error");
+  });
+
+  it("says that kept data may be out of date, also when merged", () => {
+    const error = new Error("boom");
+    const kept = resolveReadState({
+      ...base,
+      keepOnError: true,
+      query: snapshot({ isError: true, error, data: ["a"] }),
+    });
+    expect(kept).toMatchObject({ state: "ready", refreshError: error });
+    expect(
+      mergeReads({
+        reads: [
+          staticRead({ state: "ready", data: 1 }),
+          staticRead({ state: "ready", data: 2, refreshError: error }),
+        ],
+        combine: (all) => all,
+      }),
+    ).toMatchObject({ state: "ready", refreshError: error });
   });
 
   it("is idle for a read the caller disabled", () => {

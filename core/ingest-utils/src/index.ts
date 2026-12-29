@@ -10,9 +10,32 @@
  */
 
 export * from "./token/source-token-kit";
-export * from "./auth/ingest-authenticator";
+export {
+  createIngestAuthenticator,
+  createIngestTokenCache,
+  INGEST_TOKEN_CACHE_PREFIX,
+  INGEST_TOKEN_MISS_PREFIX,
+  ingestTokenCacheKey,
+  ingestTokenMissKey,
+  NEGATIVE_CACHE_MAX,
+  NEGATIVE_CACHE_TTL_MS,
+  NegativeTokenCache,
+  TOKEN_CACHE_TTL_MS,
+  TooManyLookupsError,
+  type IngestAuthenticator,
+  type IngestAuthResult,
+  type IngestTokenLookup,
+  type IngestTokenRow,
+} from "./auth/ingest-authenticator";
 export * from "./http/body";
-export * from "./http/respond";
+export {
+  badRequest,
+  jsonResponse,
+  methodNotAllowed,
+  payloadTooLarge,
+  protobufResponse,
+  rateLimited,
+} from "./http/respond";
 export * from "./rate-limit/rate-limit";
 export * from "./buffer/ingest-buffer";
 export * from "./flush/flush-loop";

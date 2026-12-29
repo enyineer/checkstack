@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import { TooManyLookupsError } from "@checkstack/ingest-utils";
 import {
   DEFAULT_LOG_STREAM_CONFIG,
   LogStreamConfigSchema,
@@ -469,5 +470,33 @@ describe("logstream satellite capability handler", () => {
     });
 
     expect(drops).toEqual([]);
+  });
+
+  it("keeps the ack of an accepted batch when a drop's token cannot be checked", async () => {
+    const { pipeline } = pipelineReturning(accepted(1));
+    const { db, drops } = recordingDb();
+    const known = auth();
+    const handler = createLogstreamSatelliteCapabilityHandler({
+      db,
+      auth: {
+        verify: async (token) => {
+          if (token === "ckls_s3_new") throw new TooManyLookupsError();
+          return known.verify(token);
+        },
+      },
+      configResolver: configResolver(),
+      pipeline,
+      logger: createMockLogger(),
+    });
+
+    // A throw would make the satellite send the accepted line again.
+    const outcome = await handler.handleTelemetryBatch!({
+      satelliteId: "sat-1",
+      payload: [item(GOOD, [line()])],
+      droppedByGroup: { ckls_s3_new: 5, [GOOD2]: 2 },
+    });
+
+    expect(outcome).toEqual({ accepted: 1, rejected: 0, retryable: false });
+    expect(drops).toEqual([{ streamId: "s2", dropped: 2 }]);
   });
 });

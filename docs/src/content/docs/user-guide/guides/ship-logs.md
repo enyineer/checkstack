@@ -32,6 +32,9 @@ Checkstack accepts logs on three surfaces. All HTTP endpoints authenticate with 
 
 The native endpoint recognizes `ts` (ISO-8601 or epoch millis; defaults to now), `level` or `severity` (a level name, an OpenTelemetry severity number from 1 to 24, or a pino/bunyan level such as `50` for error), and `message` or `body`. Any other fields become attributes; `traceId`, `spanId`, and `resource` are lifted out.
 
+> [!NOTE]
+> Two pino/bunyan levels are also OpenTelemetry numbers and are read as such: `20` (debug in pino) is stored as error and `10` (trace) as info. If your logger writes debug or trace lines, let it write level names, or map `20` to `debug` and `10` to `trace` in the stream's [value mapping](/checkstack/user-guide/concepts/log-streams/). In pino, names come from `formatters: { level: (label) => ({ level: label }) }`.
+
 ## 4. Configure a shipper
 
 Pick the shipper you run. Each config is complete apart from your token, endpoint host, and (for syslog) port.
@@ -118,7 +121,7 @@ Back in the stream's **Overview** tab you should see the last-received time upda
 
 The endpoints protect the platform, so a well-behaved shipper should handle these responses:
 
-- **`429 Too Many Requests`**: the per-pod ingest buffer is saturated or the stream's soft rate limit (60,000 lines per minute by default) was exceeded. Respect the `Retry-After` header and back off; most shippers do this automatically.
+- **`429 Too Many Requests`**: the per-pod ingest buffer is saturated or the stream's soft rate limit (60,000 lines per minute by default) was exceeded, or too many tokens the server does not know yet are waiting to be checked. Respect the `Retry-After` header and back off; most shippers do this automatically.
 - **`413 Payload Too Large`**: a request body exceeded 10 MB compressed (or 50 MB after gzip decompression). Send smaller batches.
 - **`401 Unauthorized`**: the token is missing, malformed, or revoked. After 120 such requests a minute from one address, the next ones get `429`. Requests with a valid token are not affected, even from the same address.
 - **`400 Bad Request`**: the body could not be parsed. The OTLP endpoint accepts partial batches and reports rejected records in its `partialSuccess` response rather than failing the whole request.

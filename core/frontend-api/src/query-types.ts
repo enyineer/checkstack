@@ -39,7 +39,8 @@ export interface GatedReadOptions<TOutput> {
    * Stay `ready` with the last answer when asking AGAIN fails. For a read that
    * seeds a form: the error state would take the form off the page, and what
    * was typed with it. The first load still reports its failure, and so does a
-   * refusal. Never set it on a read that shows a current state.
+   * refusal. The failure stands in `refreshError`: a page that also shows a
+   * current state must say so (`QueryBoundary` does, else `RefreshFailedNotice`).
    */
   keepOnError?: boolean;
   /** `false` reports the first failure instead of trying again. */

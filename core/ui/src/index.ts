@@ -506,6 +506,7 @@ export {
 export * from "./components/ListEmptyState";
 export * from "./components/NoResultsState";
 export * from "./components/QueryErrorState";
+export { RefreshFailedNotice } from "./components/RefreshFailedNotice";
 export {
   QueryBoundary,
   type QueryBoundaryProps,

@@ -396,6 +396,13 @@ describe("form data with templates and loose text", () => {
     roundTrip("{{}}");
   });
 
+  it("adds no second filter to a value that is encoded already, however it is spaced", () => {
+    for (const typed of ["{{a|urlencode}}", "{{ a |urlencode }}", "{{ a|  urlencode}}"]) {
+      const stored = roundTrip(typed);
+      expect(renderTemplatePreview({ value: stored, context: { a: "x&y" } })).toBe("a=x%26y");
+    }
+  });
+
   it("reads a plus as a space and takes text that is not encoded as it stands", () => {
     expect(parseFormData("q=hello+world")).toEqual([{ key: "q", value: "hello world" }]);
     expect(parseFormData("progress=100%&b=%20")).toEqual([

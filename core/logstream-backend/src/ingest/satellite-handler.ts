@@ -222,22 +222,31 @@ export function createLogstreamSatelliteCapabilityHandler({
       // stream token, resolved through the SAME verdict cache the payload used
       // (a drop-only token need not appear in this batch's items). An
       // unknown/revoked token has no stream to charge, so its loss is left
-      // unattributed rather than smeared across other streams. Best-effort.
+      // unattributed rather than smeared across other streams. Best-effort: the
+      // batch is accepted by now, so a token that cannot be checked must not make
+      // the satellite send it again.
       for (const [streamToken, dropped] of Object.entries(droppedByGroup ?? {})) {
         if (dropped <= 0) continue;
-        let verdict = verdicts.get(streamToken);
-        if (!verdict) {
-          verdict = await auth.verify(streamToken);
-          verdicts.set(streamToken, verdict);
-        }
-        if (!verdict.ok) {
-          logger.debug(
-            `logstream: satellite ${satelliteId} reported ${dropped} in-transit ` +
-              `drop(s) for an unresolvable stream token; not attributing`,
+        try {
+          let verdict = verdicts.get(streamToken);
+          if (!verdict) {
+            verdict = await auth.verify(streamToken);
+            verdicts.set(streamToken, verdict);
+          }
+          if (!verdict.ok) {
+            logger.debug(
+              `logstream: satellite ${satelliteId} reported ${dropped} in-transit ` +
+                `drop(s) for an unresolvable stream token; not attributing`,
+            );
+            continue;
+          }
+          await recordInTransitDrop(verdict.streamId, dropped);
+        } catch (error) {
+          logger.warn(
+            `logstream: could not attribute ${dropped} in-transit drop(s) reported by ` +
+              `satellite ${satelliteId} (the batch itself is accepted): ${String(error)}`,
           );
-          continue;
         }
-        await recordInTransitDrop(verdict.streamId, dropped);
       }
 
       // Nothing written AND the only failure was saturation -> ask the agent to
