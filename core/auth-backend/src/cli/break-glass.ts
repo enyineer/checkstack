@@ -159,7 +159,8 @@ async function main(): Promise<void> {
   const authSchema = getPluginSchemaName(pluginMetadata.pluginId);
   const pool = new Pool({
     connectionString,
-    options: `-c search_path=${authSchema},public`,
+    // UTC, like the platform's own connections: `timestamp` columns hold UTC.
+    options: `-c search_path=${authSchema},public -c TimeZone=UTC`,
   });
   try {
     const db = drizzle(pool, { schema }) as unknown as SafeDatabase<

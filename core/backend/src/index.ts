@@ -8,6 +8,7 @@ import { TrieRouter } from "hono/router/trie-router";
 import { PluginManager } from "./plugin-manager";
 import { redactTopLevelPath } from "./plugin-manager/top-level-handlers";
 import { runCoreMigrations } from "./utils/run-core-migrations";
+import { checkSessionTimeZone } from "./utils/database-client";
 import { db, adminPool, lockPool } from "./db";
 import {
   createShutdownCoordinator,
@@ -781,6 +782,7 @@ const init = async () => {
       migrationsFolder: path.join(import.meta.dir, "..", "drizzle"),
     });
     rootLogger.info("✅ Core migrations applied.");
+    await checkSessionTimeZone({ client: adminPool, logger: rootLogger });
   } catch (error) {
     throw new Error("❌ Failed to apply core migrations", {
       cause: error,

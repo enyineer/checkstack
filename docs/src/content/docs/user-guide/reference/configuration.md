@@ -34,7 +34,7 @@ See [Health probes](/checkstack/user-guide/reference/health-probes/#graceful-shu
 
 | Variable | Required | Default | What it does |
 |----------|----------|---------|--------------|
-| `DATABASE_URL` | yes | none | PostgreSQL connection string used by every backend package (`postgresql://user:pass@host:5432/db`). All plugin schemas live in this one database; per-plugin tables are isolated via PostgreSQL schemas (`plugin_<id>`). No extensions are required. Postgres 16 is the version shipped in the reference compose file. |
+| `DATABASE_URL` | yes | none | PostgreSQL connection string used by every backend package (`postgresql://user:pass@host:5432/db`). All plugin schemas live in this one database; per-plugin tables are isolated via PostgreSQL schemas (`plugin_<id>`). No extensions are required, and the server may use any time zone: Checkstack sets UTC on its own connections. Postgres 16 is the version shipped in the reference compose file. |
 
 > [!IMPORTANT]
 > Checkstack does not support SQLite. The platform relies on Postgres-specific features (JSONB, schema namespacing, `LISTEN`/`NOTIFY` style queueing via plugins). Any reachable Postgres 14+ instance works; managed services like Neon or Supabase are fine.

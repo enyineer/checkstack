@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool, type PoolConfig } from "pg";
 import * as schema from "./schema";
 import { rootLogger } from "./logger";
+import { databaseClientOptions, sendDatesInUtc } from "./utils/database-client";
 
 // Basic connection string sometimes fails with Bun + pg + docker SASL
 // parsing manually or relying on pg to pick up ENV variables if we don't pass anything
@@ -15,6 +16,8 @@ if (!connectionString) {
     "DATABASE_URL is not defined. Set it to a PostgreSQL connection string, e.g. postgres://user:password@host:5432/checkstack",
   );
 }
+
+sendDatesInUtc();
 
 /** Parse a positive-integer env var, falling back to `fallback` when unset/invalid. */
 function intFromEnv(name: string, fallback: number): number {
@@ -69,6 +72,7 @@ const COMMON_POOL_CONFIG = {
  */
 export const adminPool = new Pool({
   ...COMMON_POOL_CONFIG,
+  ...databaseClientOptions({ poolName: "adminPool", logger: rootLogger }),
   max: intFromEnv("DATABASE_POOL_MAX", 20),
 });
 
@@ -105,6 +109,7 @@ export const adminPool = new Pool({
  */
 export const lockPool = new Pool({
   ...COMMON_POOL_CONFIG,
+  ...databaseClientOptions({ poolName: "lockPool", logger: rootLogger }),
   max: intFromEnv("DATABASE_LOCK_POOL_MAX", 10),
   idle_in_transaction_session_timeout: intFromEnv(
     "DATABASE_LOCK_IDLE_TX_TIMEOUT_MS",
@@ -113,17 +118,9 @@ export const lockPool = new Pool({
   lock_timeout: intFromEnv("DATABASE_LOCK_TIMEOUT_MS", 30_000),
 });
 
-// A pg Pool emits 'error' on behalf of IDLE clients whose backend dies (admin
-// termination, failover, network drop). With no listener, that 'error' is
-// unhandled and CRASHES the process. Log and swallow: the pool discards the
-// dead client and hands out a fresh one on the next checkout. (Checked-out
-// clients are covered separately - the scoped-db transaction wrapper and the
-// advisory-lock service attach their own per-client handlers while held.)
-adminPool.on("error", (error) => {
-  rootLogger.warn("adminPool idle client error (recovered)", error);
-});
-lockPool.on("error", (error) => {
-  rootLogger.warn("lockPool idle client error (recovered)", error);
-});
+// A pool repeats the 'error' of an IDLE client whose connection died, and an
+// 'error' nobody listens to ends the process. The client's own listener (see
+// `databaseClientOptions`) logged it; the pool replaces the client by itself.
+for (const pool of [adminPool, lockPool]) pool.on("error", () => {});
 
 export const db = drizzle({ client: adminPool, schema });

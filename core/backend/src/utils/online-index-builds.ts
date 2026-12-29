@@ -95,11 +95,11 @@ function mayWriteTable({
     .replaceAll(/--[^\n]*/g, "")
     .replaceAll(REFERENTIAL_ACTION_PATTERN, "");
   if (!ROW_WRITE_PATTERN.test(sql)) return false;
-  const words = sql.toLowerCase().match(/[a-z0-9_$]+/g) ?? [];
+  const words = new Set<string>(sql.toLowerCase().match(/[a-z0-9_$]+/g));
   // A name that is not one plain word (quoted, with a space) is matched as text.
   const name = tableName.toLowerCase();
   return /^[a-z0-9_$]+$/.test(name)
-    ? words.includes(name)
+    ? words.has(name)
     : sql.toLowerCase().includes(name);
 }
 
