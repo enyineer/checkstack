@@ -312,11 +312,19 @@ env.getExtensionPoint(callConversationEngineExtensionPoint).register(createCallA
 
 ## The voice notification strategy
 
-The plugin registers a `voice` notification strategy. A user saves a phone number or SIP address as their channel config. The flow of a call is chosen in this order: the `callFlowId` the notification carries (an on-call escalation level sets it; `NotificationPayload.callFlowId` is an opaque string the strategy passes on as `requestedFlowId`), else the default flow of the person's team, else the global default, else the built-in text. An unknown or deleted `callFlowId` falls through to the defaults. The platform mints an acknowledge handle for every message to the channel; a key mapped to **acknowledge** resolves it through `directAcknowledgeServiceRef` from `@checkstack/notification-backend-api`, which runs the action as the person called, exactly like a chat button click after the chat account is linked.
+The plugin registers a `voice` notification strategy. A user saves a phone number or SIP address as their channel config. The flow of a call is chosen in this order: the `callFlowId` the notification carries (an on-call escalation level sets it; `NotificationPayload.callFlowId` is an opaque string the strategy passes on as `requestedFlowId`), else the default flow of the responsible team (`NotificationPayload.teamId`, set by the plugin that sends the notification), else the global default, else the built-in text. An unknown or deleted `callFlowId` falls through to the defaults. The platform mints an acknowledge handle for every message to the channel; a key mapped to **acknowledge** resolves it through `directAcknowledgeServiceRef` from `@checkstack/notification-backend-api`, which runs the action as the person called, exactly like a chat button click after the chat account is linked.
 
 Placing a call is a queue job (`voice-place-call`, idempotent on the call id) so it runs on exactly one pod. Call records, the interpreter state and the acknowledge handle live in Postgres, so any pod can handle the next provider event.
 
-A call whose provider never reports an end (a lost webhook, a pod that died mid-call) is closed by a sweep: a once-a-minute queue job (`voice-sweep-stuck-calls`) fails every call still `queued`, `placing`, `ringing` or `answered` that has not changed for 20 minutes with the reason "no result from provider". It goes through the normal event path, so the timeline, the `voice.call.finished` hook and the acknowledge handling behave as for any failed call.
+Which waiting call is placed next is decided on the call records (`call-queue.ts`), under a database lock per number:
+
+- A number has one call at a time. A job that finds the number busy ends at once, so it holds no worker; the end of the running call queues the next one.
+- Calls waiting for the same person are combined: the most important one is placed (`problem.severity`, then the oldest), the others point at it (`covered_by`) and end with it. A redial is a call record of its own (`attempt`), placed up to two more times after `busy` or `failed`.
+- A call older than 15 minutes fails instead of ringing, and one whose alert is no longer open (`DirectAcknowledgeService.isStillNeeded`) is skipped.
+
+The `voice` strategy answers `pending`, and `voice.call.finished` carries the result: `status`, `detail` (why nobody was reached) and `willRetry`. It is emitted in the transaction that ends the call. The platform's own listener reports it to the notification delivery log.
+
+A call whose provider never reports an end (a lost webhook, a pod that died mid-call) is closed by a sweep: a once-a-minute queue job (`voice-sweep-stuck-calls`) fails every call still `queued`, `placing`, `ringing` or `answered` that has not changed for 20 minutes with the reason "no result from provider". It also queues waiting calls whose job was lost. It goes through the normal event path, so the timeline, the `voice.call.finished` hook and the acknowledge handling behave as for any failed call.
 
 ## Lifecycle announcements
 

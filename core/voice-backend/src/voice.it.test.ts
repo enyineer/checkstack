@@ -7,8 +7,10 @@
  * Gated behind `CHECKSTACK_IT=1`; connection from `CHECKSTACK_IT_PG_URL`.
  */
 import {
+  deliveryReportServiceRef,
   directAcknowledgeServiceRef,
   notificationStrategyExtensionPoint,
+  type DeliveryReportService,
   type NotificationStrategy,
 } from "@checkstack/notification-backend-api";
 import {
@@ -39,7 +41,11 @@ import {
   storageServiceRef,
   type StorageBackend,
 } from "@checkstack/storage-backend-api";
-import { Versioned } from "@checkstack/common";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
+import {
+  voiceHooks,
+  voiceProviderExtensionPoint,
+} from "@checkstack/voice-backend-api";
 import { z } from "zod";
 import {
   callRouter,
@@ -145,6 +151,13 @@ const acknowledged: Array<{
   strategyQualifiedId: string;
 }> = [];
 
+/** Handles of alerts somebody acknowledged elsewhere. */
+const handled = new Set<string>();
+const reported: Array<Parameters<DeliveryReportService["report"]>[0]> = [];
+/** What the scripted provider's connection check was asked to call. */
+const testedNumbers: string[] = [];
+let scriptedRegistered = false;
+
 const cacheStub = {
   getProvider: () => ({
     get: async () => undefined,
@@ -177,6 +190,10 @@ describe.skipIf(!isIntegrationEnabled())(
               acknowledged.push(args);
               return { status: "done", message: "Acknowledged" };
             },
+            isStillNeeded: async ({ actionId }) => !handled.has(actionId),
+          }),
+          provideService(deliveryReportServiceRef, {
+            report: async (report) => void reported.push(report),
           }),
         ],
         extensionPoints: [
@@ -196,6 +213,9 @@ describe.skipIf(!isIntegrationEnabled())(
     beforeEach(async () => {
       await testDb.pool.query("TRUNCATE call_flows, call_records");
       acknowledged.length = 0;
+      handled.clear();
+      reported.length = 0;
+      for (const worker of plugin.workers) worker.enqueued.length = 0;
       plugin.emittedHooks.length = 0;
     });
 
@@ -507,21 +527,295 @@ describe.skipIf(!isIntegrationEnabled())(
       return queued.length;
     }
 
-    describe("a call that waited while no instance ran", () => {
-      it("is not placed anymore, and the record says why", async () => {
-        await useFakeProvider({ script: "1" });
-        await strategy!.send(sendContext({ notificationId: "n-late", ackActionId: "handle-late" }));
-        const worker = plugin.workers.find((entry) => entry.definition.id === "place-call")!;
-        const [data] = worker.enqueued.splice(0);
-        const dueAt = new Date(Date.now() - 20 * 60_000);
-        expect(await plugin.runWorker({ id: "place-call", data, dueAt })).toBe("stale");
-        const { rows } = await testDb.pool.query("SELECT status, timeline::text AS timeline FROM call_records");
-        expect(rows).toHaveLength(1);
-        expect(rows[0].status).toBe("failed");
-        expect(rows[0].timeline).toContain("Not placed");
-        expect(acknowledged).toEqual([]);
-        // A second delivery changes nothing.
-        expect(await plugin.runWorker({ id: "place-call", data, dueAt })).toBe("stale");
+    /** What the next calls of the scripted phone provider run into, in order. */
+    const script: Array<"busy" | "failed" | "answered"> = [];
+    const placed: Array<{ callId: string; said: string }> = [];
+    let duringCall: (() => Promise<void>) | undefined;
+
+    async function useScriptedProvider(...outcomes: typeof script) {
+      script.splice(0, script.length, ...outcomes);
+      placed.length = 0;
+      duringCall = undefined;
+      const providerId = "test-plugin.scripted";
+      if (!scriptedRegistered) {
+        scriptedRegistered = true;
+        plugin
+          .extensionPointHandle({
+            ref: voiceProviderExtensionPoint,
+            contributor: testPluginMetadata({ pluginId: "test-plugin" }),
+          })
+          .register({
+            id: "scripted",
+            label: "Scripted",
+            config: new Versioned({ version: 1, schema: z.object({}) }),
+            placeCall: async ({ request, onEvent }) => {
+              const said = request.flow.nodes.find(
+                (node) => node.id === request.flow.entryNodeId,
+              );
+              placed.push({ callId: request.callId, said: String(said?.text) });
+              const event = {
+                callId: request.callId,
+                at: new Date().toISOString(),
+              };
+              await onEvent({ ...event, type: "ringing" });
+              await duringCall?.();
+              const outcome = script.shift() ?? "answered";
+              if (outcome === "answered")
+                await onEvent({ ...event, type: "answered" });
+              await onEvent(
+                outcome === "answered"
+                  ? { ...event, type: "completed" }
+                  : outcome === "busy"
+                    ? { ...event, type: "busy" }
+                    : { ...event, type: "failed", detail: "trunk is down" },
+              );
+            },
+            testConnection: async ({ to }) => {
+              testedNumbers.push(to);
+              return { ok: false, message: "Nobody picked up." };
+            },
+          });
+      }
+      const router = plugin.routerAt<ReturnType<typeof createVoiceRouter>>();
+      await callRouter({
+        procedure: router.setProviderConfig,
+        input: { providerId, config: {} },
+        as: admin,
+      });
+      await callRouter({
+        procedure: router.setActiveProvider,
+        input: { providerId },
+        as: admin,
+      });
+    }
+
+    const notify = (id: string) =>
+      strategy!.send(
+        sendContext({ notificationId: id, ackActionId: `handle-${id}` }),
+      );
+    const age = ({ minutes }: { minutes: number }) =>
+      testDb.pool.query(
+        "UPDATE call_records SET created_at = created_at - ($1 || ' minutes')::interval, updated_at = updated_at - ($1 || ' minutes')::interval",
+        [String(minutes)],
+      );
+    const callsOf = async () =>
+      (
+        await testDb.pool.query<{
+          notification_id: string;
+          status: string;
+          attempt: number;
+          timeline: string;
+        }>(
+          "SELECT notification_id, status, attempt, timeline::text AS timeline FROM call_records ORDER BY notification_id, attempt",
+        )
+      ).rows;
+    const summary = async () =>
+      (await callsOf()).map(
+        (row) => `${row.notification_id}/${row.attempt}: ${row.status}`,
+      );
+    /** The reports the hook listener makes to the notification platform. */
+    async function deliverFinishedHooks() {
+      for (const { hook, payload } of plugin.emittedHooks.splice(0)) {
+        if (hook === voiceHooks.callFinished.id)
+          await plugin.fireHook({
+            hook: voiceHooks.callFinished,
+            payload: payload as never,
+          });
+      }
+      return reported.splice(0);
+    }
+
+    describe("which calls are placed", () => {
+      it("does not place a call that waited for more than 15 minutes, and says why", async () => {
+        await useScriptedProvider();
+        await notify("late");
+        await age({ minutes: 16 });
+        await placeQueuedCalls();
+        expect(placed).toEqual([]);
+        expect(await summary()).toEqual(["late/1: failed"]);
+        expect(await deliverFinishedHooks()).toMatchObject([
+          {
+            notificationId: "late",
+            result: {
+              ok: false,
+              error: expect.stringContaining("could not start within 15 minutes"),
+            },
+            willRetry: false,
+          },
+        ]);
+      });
+
+      it("announces what piled up for one person in one call", async () => {
+        await useScriptedProvider();
+        for (const id of ["a", "b", "c"]) await notify(id);
+        expect(await placeQueuedCalls()).toBe(3);
+        expect(placed).toHaveLength(1);
+        expect(placed[0]?.said).toContain("You have 3 new alerts.");
+        expect(await summary()).toEqual([
+          "a/1: completed",
+          "b/1: completed",
+          "c/1: completed",
+        ]);
+        const reports = await deliverFinishedHooks();
+        expect(reports.map((report) => report.notificationId).toSorted()).toEqual(
+          ["a", "b", "c"],
+        );
+        expect(reports.every((report) => report.result.ok)).toBe(true);
+      });
+
+      it("two pods asked at once place one call", async () => {
+        await useScriptedProvider();
+        await notify("a");
+        await notify("b");
+        const worker = plugin.workers.find(
+          (entry) => entry.definition.id === "place-call",
+        )!;
+        const jobs = worker.enqueued.splice(0);
+        await Promise.all(
+          [...jobs, ...jobs].map((data) =>
+            plugin.runWorker({ id: "place-call", data }),
+          ),
+        );
+        await placeQueuedCalls();
+        expect(placed).toHaveLength(1);
+        expect(await summary()).toEqual(["a/1: completed", "b/1: completed"]);
+      });
+
+      it("an alert during a call waits for its end, then gets its own call", async () => {
+        await useScriptedProvider();
+        await notify("first");
+        duringCall = async () => {
+          duringCall = undefined;
+          await notify("second");
+          await placeQueuedCalls();
+          expect(placed).toHaveLength(1);
+        };
+        await placeQueuedCalls();
+        expect(placed).toHaveLength(1);
+        // The end of the first call queued it again.
+        expect(await placeQueuedCalls()).toBe(1);
+        expect(placed).toHaveLength(2);
+        expect(await summary()).toEqual([
+          "first/1: completed",
+          "second/1: completed",
+        ]);
+      });
+
+      it("skips an alert somebody took care of while its call waited", async () => {
+        await useScriptedProvider();
+        await notify("gone");
+        await notify("open");
+        handled.add("handle-gone");
+        await placeQueuedCalls();
+        expect(placed).toHaveLength(1);
+        expect(placed[0]?.said).not.toContain("new alerts");
+        const rows = await callsOf();
+        expect(rows.map((row) => row.status)).toEqual(["completed", "completed"]);
+        expect(rows[0]?.timeline).toContain("already took care");
+      });
+    });
+
+    describe("a call that reaches nobody", () => {
+      it("is placed again after a busy line, and only the last failure is final", async () => {
+        await useScriptedProvider("busy", "failed", "busy");
+        await notify("n");
+        for (let round = 0; round < 5; round++) await placeQueuedCalls();
+        expect(placed).toHaveLength(3);
+        expect(await summary()).toEqual(["n/1: busy", "n/2: failed", "n/3: busy"]);
+        expect(await deliverFinishedHooks()).toMatchObject([
+          { result: { ok: false, error: "The line was busy" }, willRetry: true },
+          {
+            result: { ok: false, error: "The call failed: trunk is down" },
+            willRetry: true,
+          },
+          { result: { ok: false, error: "The line was busy" }, willRetry: false },
+        ]);
+      });
+
+      it("hands the alerts it covered to the next call", async () => {
+        await useScriptedProvider("busy", "answered");
+        await notify("a");
+        await notify("b");
+        await placeQueuedCalls();
+        await placeQueuedCalls();
+        expect(placed).toHaveLength(2);
+        expect(placed[1]?.said).toContain("You have 2 new alerts.");
+        expect(await summary()).toEqual([
+          "a/1: busy",
+          "a/2: completed",
+          "b/1: completed",
+        ]);
+      });
+
+      it("a call whose job was lost is queued again by the sweep", async () => {
+        await useScriptedProvider();
+        await notify("n");
+        const worker = plugin.workers.find(
+          (entry) => entry.definition.id === "place-call",
+        )!;
+        worker.enqueued.length = 0;
+        await plugin.runJob({ id: "sweep-stuck-calls" });
+        expect(worker.enqueued).toEqual([]);
+        await age({ minutes: 3 });
+        await plugin.runJob({ id: "sweep-stuck-calls" });
+        await placeQueuedCalls();
+        expect(await summary()).toEqual(["n/1: completed"]);
+      });
+
+      it("a delivery tried again queues the call it left waiting, and dials once", async () => {
+        await useScriptedProvider();
+        await notify("n");
+        await notify("n");
+        expect(await placeQueuedCalls()).toBe(2);
+        expect(placed).toHaveLength(1);
+      });
+    });
+
+    describe("the connection check of a provider", () => {
+      const check = ({ to, as = admin }: { to?: string; as?: typeof admin }) => ({
+        procedure:
+          plugin.routerAt<ReturnType<typeof createVoiceRouter>>()
+            .testProviderConnection,
+        input: { providerId: "test-plugin.scripted", to },
+        as,
+      });
+
+      it("calls a number at most once per half minute, and keeps a record of it", async () => {
+        await useScriptedProvider();
+        testedNumbers.length = 0;
+        expect(await callRouter(check({ to: "+49 151 2345-678" }))).toMatchObject({
+          ok: false,
+        });
+        const { rows } = await testDb.pool.query(
+          "SELECT user_id, to_address, status, notification_id FROM call_records",
+        );
+        expect(rows).toEqual([
+          {
+            user_id: "admin",
+            to_address: "+491512345678",
+            status: "failed",
+            notification_id: null,
+          },
+        ]);
+        expect(await callRouterError(check({ to: "+491512345679" }))).toMatchObject(
+          { code: "TOO_MANY_REQUESTS" },
+        );
+        expect(testedNumbers).toEqual(["+491512345678"]);
+        await age({ minutes: 1 });
+        await callRouter(check({ to: "+491512345679" }));
+        expect(testedNumbers).toHaveLength(2);
+      });
+
+      it("refuses what is not a number, and checks without a number as often as asked", async () => {
+        await useScriptedProvider();
+        testedNumbers.length = 0;
+        expect(await callRouterError(check({ to: "112" }))).toMatchObject({
+          code: "BAD_REQUEST",
+        });
+        await callRouter(check({}));
+        await callRouter(check({ to: " " }));
+        expect(testedNumbers).toEqual(["", ""]);
+        expect(await summary()).toEqual([]);
       });
     });
 

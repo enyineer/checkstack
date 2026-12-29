@@ -4,19 +4,17 @@ import type { WorkerSpec } from "@checkstack/backend-api";
 /**
  * Places ONE call on exactly one pod. Persisted strings: queue and consumer
  * group derive from the id (`voice-place-call`). The job id is the call id, so
- * a call is never queued twice; `runCall` also claims the row, so a duplicate
- * job does nothing. No retries: a retried placement could dial twice.
+ * a call is never queued twice; `runCall` also claims the row, so a duplicate or
+ * retried job never dials twice. Retries cover what can fail before the claim
+ * (the database, the queue); an error after it is recorded on the call.
  */
 export const placeCallWorker = {
   id: "place-call",
   label: "Make a phone call",
-  // A late call is recorded as not placed, see `CALL_STALE_AFTER_SECONDS`.
+  // A late call is recorded as failed, see `CALL_STALE_AFTER_MS`.
   staleAfterSeconds: "never",
-  retries: 0,
+  retries: 3,
 } satisfies WorkerSpec;
-
-/** Nobody wants the phone call of a quarter of an hour ago. */
-export const CALL_STALE_AFTER_SECONDS = 15 * 60;
 
 export const PlaceCallPayloadSchema = z.object({
   callId: z.string().min(1).max(64),

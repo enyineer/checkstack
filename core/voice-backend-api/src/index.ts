@@ -589,6 +589,10 @@ export const voiceHooks = {
       outcome: zod.string().nullable(),
       /** A `CallStatus`, or a value a newer platform added: ignore what you do not know. */
       status: zod.string() as zod.ZodType<CallStatus | (string & {})>,
+      /** Why nobody was reached, in a sentence. Absent when the call was answered. */
+      detail: zod.string().optional(),
+      /** The number is called again; that call reports with a call id of its own. */
+      willRetry: zod.boolean().optional(),
     }),
   }),
   /**

@@ -12,7 +12,11 @@ import {
   type ContractRouter,
 } from "@checkstack/backend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import type { RpcClient } from "@checkstack/backend-api";
+import type { RpcClient, RpcContext } from "@checkstack/backend-api";
+import {
+  assertSettingsSecretUse,
+  type AuthorizeSettings,
+} from "@checkstack/secrets-backend-api";
 import {
   flowNodeTypeInfoOf,
   previewCallScript,
@@ -27,7 +31,7 @@ import {
   voiceResourceTypes,
   type VoiceStatus,
 } from "@checkstack/voice-common";
-import { buildTestVariables, normalizeAddress } from "./call-variables";
+import { buildTestVariables, isDialable, normalizeAddress } from "./call-variables";
 import {
   canReadCall,
   testCallCoolingDown,
@@ -129,6 +133,24 @@ function callerId({
   }
   return user.id;
 }
+
+const testCallTooSoon = () =>
+  new ORPCError("TOO_MANY_REQUESTS", {
+    message:
+      "A test call was just placed. Wait half a minute before the next one.",
+  });
+
+/** What the caller may do with secrets in the settings called `what`. */
+const secretUseOf =
+  ({
+    what,
+    context,
+  }: {
+    what: string;
+    context: RpcContext;
+  }): AuthorizeSettings =>
+  (change) =>
+    assertSettingsSecretUse({ ...change, context, what });
 
 /** The sentence a voice preview speaks: a date, a time and a key prompt, the things calls get wrong first. */
 export const PREVIEW_SAMPLE =
@@ -281,10 +303,15 @@ export function createVoiceRouter(
       providerConfig.view({ providerId: input.providerId }),
     ),
 
-    setProviderConfig: os.setProviderConfig.handler(async ({ input }) => {
+    setProviderConfig: os.setProviderConfig.handler(async ({ input, context }) => {
+      const label = providers.get(input.providerId)?.label ?? "Phone provider";
       await providerConfig.save({
         providerId: input.providerId,
         input: input.config,
+        authorize: secretUseOf({
+          what: `${resolveText(label)} settings`,
+          context,
+        }),
       });
       return { success: true };
     }),
@@ -307,7 +334,7 @@ export function createVoiceRouter(
     }),
 
     testProviderConnection: os.testProviderConnection.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         const provider = providers.get(input.providerId);
         if (!provider)
           throw new ORPCError("NOT_FOUND", {
@@ -318,13 +345,35 @@ export function createVoiceRouter(
           throw new ORPCError("BAD_REQUEST", {
             message: `${resolveText(provider.label)} has no connection check.`,
           });
-        return runConnectionTest({
-          test: async () =>
-            test.call(provider, {
-              config: await providerConfig.resolve({ providerId: provider.id }),
-              to: input.to ?? "",
-            }),
+        const runTest = ({ to }: { to: string }) =>
+          runConnectionTest({
+            test: async () =>
+              test.call(provider, {
+                config: await providerConfig.resolve({
+                  providerId: provider.id,
+                }),
+                to,
+              }),
+          });
+        const to = normalizeAddress({ address: input.to ?? "" });
+        if (to === "") return runTest({ to });
+        // With a number the check is a real call: the same limits as a test call.
+        if (!isDialable({ address: to })) {
+          throw new ORPCError("BAD_REQUEST", {
+            message:
+              "The number must be in international form (+491512345678) or a sip: address.",
+          });
+        }
+        const callId = await calls.startProviderTest({
+          userId: callerId({ context }),
+          providerId: provider.id,
+          to,
+          now: clock(),
         });
+        if (!callId) throw testCallTooSoon();
+        const result = await runTest({ to });
+        await calls.finishProviderTest({ callId, result });
+        return result;
       },
     ),
 
@@ -396,12 +445,13 @@ export function createVoiceRouter(
             voice: input.voice,
             apiKeySecretName: input.apiKeySecretId,
           },
+          authorize: secretUseOf({ what: "Speech server settings", context }),
         });
         return { success: true };
       },
     ),
 
-    testSpeechServer: os.testSpeechServer.handler(async ({ input }) =>
+    testSpeechServer: os.testSpeechServer.handler(async ({ input, context }) =>
       deps.library.testRemote({
         entryId: input.entryId,
         settings: {
@@ -412,6 +462,7 @@ export function createVoiceRouter(
             ? {}
             : { apiKeySecretName: input.apiKeySecretId }),
         },
+        authorize: secretUseOf({ what: "Speech server settings", context }),
       }),
     ),
 
@@ -560,10 +611,7 @@ export function createVoiceRouter(
           now,
         })
       ) {
-        throw new ORPCError("TOO_MANY_REQUESTS", {
-          message:
-            "A test call was just placed. Wait half a minute before the next one.",
-        });
+        throw testCallTooSoon();
       }
       // The destination is ALWAYS the caller's own saved number.
       const to = await savedNumber({
