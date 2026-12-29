@@ -13,6 +13,13 @@ import {
   type DateField,
   type DayPeriod,
 } from "./DateTimePicker.logic";
+import {
+  instantOfZonedParts,
+  resolveIntlZone,
+  timeZoneLabel,
+  zonedParts,
+} from "../formatting/time-zone";
+import { useTimeZonePreference } from "../hooks/useTimeZonePreference";
 
 const DATE_FIELD_PLACEHOLDER: Record<DateField, string> = { day: "DD", month: "MM", year: "YYYY" };
 const DATE_FIELD_LABEL: Record<DateField, string> = { day: "Day", month: "Month", year: "Year" };
@@ -27,7 +34,9 @@ export interface DateTimePickerProps {
   disabled?: boolean;
   /**
    * Pick a calendar day only: no time-of-day fields, and the value is that day
-   * at 00:00 local time. For "starts on" fields where an hour is noise.
+   * at 00:00 of the BROWSER's zone (read it back with `getDate()` and friends).
+   * It names a day, not a moment, so the display time zone does not apply. For
+   * "starts on" fields where an hour is noise.
    */
   dateOnly?: boolean;
   className?: string;
@@ -49,8 +58,28 @@ const filterNumeric = (value: string): string => {
   return value.replaceAll(/[^0-9]/g, "");
 };
 
+/** Days in a month (respects leap years): day 0 of the next month. */
+const getDaysInMonth = (month: number, year: number): number =>
+  new Date(year, month, 0).getDate();
+
+const EMPTY_FIELDS: FieldState = { day: "", month: "", year: "", hour: "", minute: "" };
+
+/** What the fields show for an instant in a zone. */
+function fieldsOf({ value, zone }: { value: Date; zone: string | undefined }): FieldState {
+  const parts = zonedParts({ t: value.getTime(), zone });
+  return {
+    day: padZero(parts.day),
+    month: padZero(parts.month),
+    year: String(parts.year),
+    hour: padZero(parts.hour),
+    minute: padZero(parts.minute),
+  };
+}
+
 /**
- * Combined date and time picker component with independent fields and calendar popup
+ * Combined date and time picker component with independent fields and calendar
+ * popup. The fields show and take times in the user's display time zone, like
+ * every other time in the app, and name that zone.
  */
 export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   value,
@@ -66,14 +95,13 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   // Track if the change came from internal editing
   const isInternalChange = React.useRef(false);
 
+  const preference = useTimeZonePreference();
+  const zone = dateOnly ? undefined : resolveIntlZone({ preference });
+
   // Initialize state from value
-  const [fields, setFields] = useState<FieldState>(() => ({
-    day: isValidDate ? padZero(value.getDate()) : "",
-    month: isValidDate ? padZero(value.getMonth() + 1) : "",
-    year: isValidDate ? String(value.getFullYear()) : "",
-    hour: isValidDate ? padZero(value.getHours()) : "",
-    minute: isValidDate ? padZero(value.getMinutes()) : "",
-  }));
+  const [fields, setFields] = useState<FieldState>(() =>
+    isValidDate ? fieldsOf({ value, zone }) : EMPTY_FIELDS,
+  );
 
   const [calendarOpen, setCalendarOpen] = useState(false);
 
@@ -92,21 +120,15 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     : fields.hour;
 
   // Sync state when value prop changes from outside (not from internal editing)
+  const shownZone = React.useRef(zone);
   useEffect(() => {
-    if (isInternalChange.current) {
-      isInternalChange.current = false;
-      return;
-    }
-    if (isValidDate) {
-      setFields({
-        day: padZero(value.getDate()),
-        month: padZero(value.getMonth() + 1),
-        year: String(value.getFullYear()),
-        hour: padZero(value.getHours()),
-        minute: padZero(value.getMinutes()),
-      });
-    }
-  }, [value, isValidDate]);
+    const sameZone = shownZone.current === zone;
+    shownZone.current = zone;
+    const wasInternal = isInternalChange.current;
+    isInternalChange.current = false;
+    if (wasInternal && sameZone) return;
+    if (isValidDate) setFields(fieldsOf({ value, zone }));
+  }, [value, isValidDate, zone]);
 
   // Build date from fields or return null if any field is invalid
   const buildDate = useCallback((f: FieldState): Date | null => {
@@ -141,15 +163,11 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
       return null;
     }
 
-    // Create date and check if it's valid (handles Feb 30, etc.)
-    const date = new Date(year, month - 1, day, hour, minute, 0, 0);
-    // If the date rolled over to the next month, it was invalid
-    if (date.getMonth() !== month - 1 || date.getDate() !== day) {
-      return null;
-    }
+    // A day the month does not have (Feb 30)
+    if (day > getDaysInMonth(month, year)) return null;
 
-    return date;
-  }, [dateOnly]);
+    return new Date(instantOfZonedParts({ parts: { year, month, day, hour, minute }, zone }));
+  }, [dateOnly, zone]);
 
   const handleFieldChange = (field: keyof FieldState, inputValue: string) => {
     const filtered = filterNumeric(inputValue);
@@ -163,12 +181,6 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     setFields(newFields);
     isInternalChange.current = true;
     onValueChange(buildDate(newFields));
-  };
-
-  // Helper to get days in a month (respects leap years)
-  const getDaysInMonth = (month: number, year: number): number => {
-    // Use Date to calculate (day 0 of next month = last day of current month)
-    return new Date(year, month, 0).getDate();
   };
 
   // Validate and clamp value on blur
@@ -288,6 +300,13 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     return new Date(year, month - 1, day);
   };
 
+  /** The calendar works on days: the day an instant falls on in the zone. */
+  const calendarDay = (instant: Date | undefined): Date | undefined => {
+    if (!instant || Number.isNaN(instant.getTime())) return undefined;
+    const parts = zonedParts({ t: instant.getTime(), zone });
+    return new Date(parts.year, parts.month - 1, parts.day);
+  };
+
   return (
     <div className={`flex items-center ${className ?? ""}`}>
       {/* Combined date and time container */}
@@ -341,8 +360,9 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                 mode="single"
                 selected={getSelectedDate()}
                 onSelect={handleCalendarSelect}
-                fromDate={minDate}
-                toDate={maxDate}
+                today={calendarDay(new Date())}
+                fromDate={calendarDay(minDate)}
+                toDate={calendarDay(maxDate)}
                 labels={{
                   // The number as it is shown ("23"), so voice control finds the day.
                   labelDayButton: (day, { selected, today }) =>
@@ -425,6 +445,12 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
               {period}
             </button>
           )}
+          <span
+            data-testid="date-time-zone"
+            className="ml-1.5 whitespace-nowrap text-xs text-muted-foreground"
+          >
+            {timeZoneLabel({ t: (isValidDate ? value : new Date()).getTime(), preference })}
+          </span>
         </div>
         )}
       </div>
