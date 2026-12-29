@@ -49,22 +49,30 @@ export async function postMaintenanceUpdate({
     : {};
   const previousStatus = stored[input.maintenanceId]?.status;
 
-  let written = false;
+  // Leaves the entity write without a state. Returning the current state would
+  // record a change another writer made in the meantime a second time, as if it
+  // came from `actor`.
+  const nothingWritten = new Error("Nothing was written");
   let maintenance: Awaited<ReturnType<typeof service.getMaintenance>>;
-  await writeMaintenanceEntity({
-    handle: entityHandle,
-    maintenanceId: input.maintenanceId,
-    opts: { actor, occurredAt: input.occurredAt },
-    apply: async () => {
-      written = await write();
-      maintenance = await service.getMaintenance(input.maintenanceId);
-      // The maintenance must exist (the update FK-references it); guard for the
-      // type and to fail loudly if it vanished mid-write.
-      if (!maintenance) throw notFound({ what: "Maintenance" });
-      return readMaintenanceEntityState({ service, written: maintenance });
-    },
-  });
-  if (!written || !maintenance) return false;
+  try {
+    await writeMaintenanceEntity({
+      handle: entityHandle,
+      maintenanceId: input.maintenanceId,
+      opts: { actor, occurredAt: input.occurredAt },
+      apply: async () => {
+        if (!(await write())) throw nothingWritten;
+        maintenance = await service.getMaintenance(input.maintenanceId);
+        // The maintenance must exist (the update FK-references it); guard for
+        // the type and to fail loudly if it vanished mid-write.
+        if (!maintenance) throw notFound({ what: "Maintenance" });
+        return readMaintenanceEntityState({ service, written: maintenance });
+      },
+    });
+  } catch (error) {
+    if (error === nothingWritten) return false;
+    throw error;
+  }
+  if (!maintenance) throw notFound({ what: "Maintenance" });
 
   // An internal-only operator note never reaches followers, and neither does
   // news that is no longer news.

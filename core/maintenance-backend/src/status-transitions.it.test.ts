@@ -12,8 +12,10 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import type { EmitHookFn } from "@checkstack/backend-api";
 import { maintenanceHooks } from "@checkstack/maintenance-common";
+import type { MaintenanceEntityState } from "./entity";
 import * as schema from "./schema";
 import { MaintenanceService } from "./service";
 import { runStatusTransitions } from "./status-transitions";
@@ -56,10 +58,10 @@ describe.skipIf(!isIntegrationEnabled())(
       );
     });
 
-    const runJob = () =>
+    const runJob = (entityHandle?: EntityHandle<MaintenanceEntityState>) =>
       runStatusTransitions({
         service,
-        entityHandle: undefined,
+        entityHandle,
         aftermath: {
           changed: async ({ verb }) => {
             told.push(verb);
@@ -283,6 +285,53 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(await suppressed()).toBe(false);
       expect(hooks).toEqual([]);
       expect(told).toEqual([]);
+    });
+
+    it("does not report a move made by a person as its own change", async () => {
+      const { id } = await service.createMaintenance({
+        title: "Upgrade",
+        suppressNotifications: true,
+        startAt: fromNow(-0.01),
+        endAt: fromNow(1),
+        systemIds: ["sys"],
+      });
+      const reported: string[] = [];
+      let afterSnapshot = async () => {};
+      // The order of the real handle: read the state, write, compare.
+      const handle = {
+        mutate: async ({
+          id,
+          apply,
+        }: {
+          id: string;
+          apply: () => Promise<MaintenanceEntityState>;
+        }) => {
+          const before = (await service.getManyEntityStates([id]))[id];
+          await afterSnapshot();
+          const after = await apply();
+          if (!Bun.deepEquals(before, after)) reported.push(after.status);
+          return after;
+        },
+      } as unknown as EntityHandle<MaintenanceEntityState>;
+
+      afterSnapshot = async () => {
+        await service.updateMaintenance({
+          id,
+          startAt: fromNow(168),
+          endAt: fromNow(170),
+        });
+      };
+      await runJob(handle);
+      expect(await storedStatus(id)).toBe("scheduled");
+      expect(reported).toEqual([]);
+      expect(told).toEqual([]);
+
+      // A start of its own is reported.
+      afterSnapshot = async () => {};
+      await service.updateMaintenance({ id, startAt: fromNow(-0.01) });
+      await runJob(handle);
+      expect(await storedStatus(id)).toBe("in_progress");
+      expect(reported).toEqual(["in_progress"]);
     });
 
     it("tells followers once that a window started", async () => {
