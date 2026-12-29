@@ -25,6 +25,15 @@ import { queueLagThresholds } from "../core/queue-common/src/lag-thresholds.ts";
 const NEVER_STORED_CONFIG = new Set(["secrets-backend-local", "secrets-backend-vault"]);
 
 /**
+ * Configs whose shape changed on purpose after the baseline was taken, with
+ * their version now. Each ships a migration chain that loads what the baseline
+ * version stored.
+ */
+const MIGRATED_SINCE_BASELINE: Record<string, Record<string, number>> = {
+  "integration-teams": { teams: 2, post_message: 2 },
+};
+
+/**
  * A local id and the plugin's own full id (`<pluginId>.<local id>`) are the same
  * stored id; the harness reports the local form.
  */
@@ -127,10 +136,16 @@ describe("registry and settings id stability", () => {
 
     // A registry that gained `Versioned` ships it at version 1; everything
     // that already had a version keeps it.
-    const baselineVersions = baseline.versions as Record<
-      string,
-      Record<string, number>
-    >;
+    const storedVersions: Record<string, Record<string, number>> = baseline.versions;
+    const baselineVersions = {
+      ...storedVersions,
+      ...Object.fromEntries(
+        Object.entries(MIGRATED_SINCE_BASELINE).map(([pluginId, versions]) => [
+          pluginId,
+          { ...storedVersions[pluginId], ...versions },
+        ]),
+      ),
+    };
     for (const [pluginId, byId] of Object.entries(captured.versions)) {
       for (const [id, version] of Object.entries(byId)) {
         const before =

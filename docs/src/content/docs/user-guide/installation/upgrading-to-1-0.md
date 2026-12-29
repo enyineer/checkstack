@@ -43,6 +43,7 @@ What you built around Checkstack keeps working too: bookmarks and links in old m
 - **Work was lost with the BullMQ queue.** A background job that failed was tried once and then dropped, although it was meant to be repeated. When several parts of Checkstack waited for the same event, only one of them got it. Failed work is now repeated, and every part gets the event.
 - **Some passwords and keys were stored unencrypted.** This happened to a secret inside a group of settings: the custom CA certificate of an LDAP sign-in, a Vault credential from an early version and the backup of integration connections. Such a value could also be returned to an administrator who opened the settings. Checkstack now encrypts them wherever they are, including the ones already stored, and never sends them back.
 - **A plugin that changed its id looked empty.** Its data was still in the database, but the plugin started with new, empty tables. The old data is now found and moved to the new id. If both ids hold data, administrators see a banner and choose; nothing is deleted.
+- **Automations could not post to Microsoft Teams.** Microsoft does not let the app registration that a Teams connection used post channel messages. A connection now holds the URL of a Teams workflow instead. Create one in the channel, then paste its URL under **Settings > Organization > Integrations > Microsoft Teams**.
 
 ## Plugins you installed yourself
 

@@ -381,26 +381,13 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
-      "tenantId": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 255,
-        "pattern": "^[A-Za-z0-9._-]+$"
-      },
-      "clientId": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 255
-      },
-      "clientSecret": {
+      "webhookUrl": {
         "type": "string",
         "maxLength": 4096
       }
     },
     "required": [
-      "tenantId",
-      "clientId",
-      "clientSecret"
+      "webhookUrl"
     ],
     "additionalProperties": false
   },

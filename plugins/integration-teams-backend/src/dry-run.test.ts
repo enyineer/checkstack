@@ -16,7 +16,13 @@ const writes = {
   getConnectionForProvider: mock(async () => undefined),
 };
 
-function ctx({ providerId }: { providerId: string }) {
+function ctx({
+  providerId,
+  storedSecretFields = ["webhookUrl"],
+}: {
+  providerId: string;
+  storedSecretFields?: string[];
+}) {
   const store = {
     getConnection: mock(async (id: string) =>
       id === "conn-1"
@@ -25,6 +31,7 @@ function ctx({ providerId }: { providerId: string }) {
             providerId,
             name: "Main",
             config: {},
+            storedSecretFields,
             createdAt: new Date(),
             updatedAt: new Date(),
           }
@@ -50,33 +57,22 @@ const post = createTeamsActions()[0]!;
 const originalFetch = globalThis.fetch;
 
 describe("teams post_message dryRun", () => {
-  it("reports the request, redacts the token, makes no call or write", async () => {
+  it("reports the request, hides the URL, makes no call or write", async () => {
     globalThis.fetch = fetchMock as unknown as typeof fetch;
     try {
       const result = await post.dryRun!({
         ...ctx({ providerId: TEAMS_PROVIDER_QUALIFIED_ID }),
         config: {
           connectionId: "conn-1",
-          teamId: "t1",
-          channelId: "c1",
           title: "T",
           body: "hello",
         },
       });
       expect(result.ok).toBe(true);
-      expect(result.dryRun?.summary).toContain(
-        "Nothing was sent".replace("Nothing was sent", "sent"),
-      );
-      const payload = result.dryRun?.payload as {
-        method: string;
-        url: string;
-        headers: Record<string, string>;
-      };
+      expect(result.dryRun?.summary).toContain("Nothing was sent");
+      const payload = result.dryRun?.payload as { method: string; url: string };
       expect(payload.method).toBe("POST");
-      expect(payload.url).toContain(
-        "graph.microsoft.com/v1.0/teams/t1/channels/c1/messages",
-      );
-      expect(payload.headers.Authorization).toBe("[redacted]");
+      expect(payload.url).toBe("<workflow URL of the connection>");
       expect(JSON.stringify(payload)).toContain("hello");
       expect(fetchMock).not.toHaveBeenCalled();
       expect(writes.createConnection).not.toHaveBeenCalled();
@@ -95,8 +91,6 @@ describe("teams post_message dryRun", () => {
       config: {
         ...{
           connectionId: "conn-1",
-          teamId: "t1",
-          channelId: "c1",
           title: "T",
           body: "hello",
         },
@@ -107,13 +101,20 @@ describe("teams post_message dryRun", () => {
     expect(result.error).toContain("connection not found: nope");
   });
 
+  it("reports a connection that has no workflow URL yet", async () => {
+    const result = await post.dryRun!({
+      ...ctx({ providerId: TEAMS_PROVIDER_QUALIFIED_ID, storedSecretFields: [] }),
+      config: { connectionId: "conn-1", body: "hello" },
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("has no workflow URL");
+  });
+
   it("reports a connection of the wrong provider", async () => {
     const result = await post.dryRun!({
       ...ctx({ providerId: "other.provider" }),
       config: {
         connectionId: "conn-1",
-        teamId: "t1",
-        channelId: "c1",
         title: "T",
         body: "hello",
       },

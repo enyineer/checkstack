@@ -65,7 +65,7 @@ export async function collectConnectorSchemas(): Promise<ConnectorSchema[]> {
     } else if (pluginId.startsWith("auth-") && "kind" in def && "config" in def) {
       // A sign-in strategy; the key keeps its historical `:configSchema` name.
       push({ out, key: `${base}:configSchema`, value: def.config });
-    } else if (PROVIDER_PLUGINS.has(pluginId) && "getConnectionOptions" in def) {
+    } else if (PROVIDER_PLUGINS.has(pluginId) && "testConnection" in def) {
       push({ out, key: `${base}:connection`, value: def.config });
     }
   }
