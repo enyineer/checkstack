@@ -189,6 +189,7 @@ instruments:
 | `checkstack_queue_processed_total`     | counter   | `queue`, `status`     | Jobs completed/failed per queue.                              |
 | `checkstack_queue_jobs`                | gauge     | `state`               | Queue depth: `pending` backlog + `processing`, across queues. |
 | `checkstack_db_pool_connections`       | gauge     | `pool`, `state`       | admin/lock pool `active`/`idle`/`waiting` counts.             |
+| `checkstack_process_unhandled_errors_total` | counter | `kind`, `fatal`     | Errors no code handled: `kind` is `rejection` or `exception`, `fatal` whether the process shut down. |
 | `checkstack_runtime_event_loop_delay`  | histogram | -                     | setInterval drift = how long the JS thread was blocked.       |
 
 These are the direct tests for the questions a slowdown raises:

@@ -1,5 +1,5 @@
 import { noBackendExportError } from "./plugin-manager/register-plugin";
-import { hostServices } from "@checkstack/backend-api/host";
+import { hostServices, installProcessErrorHandlers } from "@checkstack/backend-api/host";
 import { parseInstanceNamespace, createInstanceRuntime, type WsConnectionHandlers } from "@checkstack/backend-api/host";
 import type { Server } from "bun";
 import { type Context, Hono } from "hono";
@@ -14,6 +14,7 @@ import {
   createShutdownCoordinator,
   parseShutdownTimeoutMs,
   closeSocketsGoingAway,
+  listenForSelfCallsOnly,
   systemClock,
   waitForDrain,
   type ShutdownStep,
@@ -1792,6 +1793,8 @@ const SHUTDOWN_TIMEOUT_MS = parseShutdownTimeoutMs({
 });
 const shutdownDeadline = { at: Number.POSITIVE_INFINITY };
 
+let selfCalls: ReturnType<typeof listenForSelfCallsOnly> | undefined;
+
 const shutdownSteps: ShutdownStep[] = [
   {
     name: "readiness-delay",
@@ -1808,8 +1811,23 @@ const shutdownSteps: ShutdownStep[] = [
   {
     name: "stop-listening",
     run: async () => {
-      // Refuse new HTTP and WebSocket connections; requests in flight continue.
-      void server.stop();
+      // Refuse new HTTP and WebSocket connections; requests in flight continue,
+      // and they and the queue jobs can still call this instance.
+      selfCalls = listenForSelfCallsOnly({
+        server,
+        listen: ({ hostname, port }) =>
+          Bun.serve({
+            hostname,
+            port,
+            maxRequestBodySize: MAX_UPLOAD_CEILING_BYTES,
+            idleTimeout: IDLE_TIMEOUT_SECONDS,
+            fetch: (request, loopback) => app.fetch(request, loopback),
+          }),
+        onError: (error) =>
+          rootLogger.warn(
+            `This instance cannot call itself while it shuts down: ${extractErrorMessage(error)}`,
+          ),
+      });
     },
   },
   {
@@ -1843,7 +1861,7 @@ const shutdownSteps: ShutdownStep[] = [
     timeoutMs: SHUTDOWN_DRAIN_TIMEOUT_MS + 1000,
     run: async () => {
       const pending = await waitForDrain({
-        getPending: () => server.pendingRequests,
+        getPending: () => selfCalls?.pendingRequests() ?? server.pendingRequests,
         timeoutMs: SHUTDOWN_DRAIN_TIMEOUT_MS,
         clock: systemClock,
       });
@@ -1868,8 +1886,7 @@ const shutdownSteps: ShutdownStep[] = [
   {
     name: "close-websockets",
     run: async () => {
-      // Force-close what is left (open sockets, abandoned requests).
-      await server.stop(true);
+      for (const socket of openSockets) socket.terminate();
     },
   },
   {
@@ -1891,6 +1908,13 @@ const shutdownSteps: ShutdownStep[] = [
     timeoutMs: SHUTDOWN_TIMEOUT_MS,
     run: async () => {
       await shutdownTargets.queueManager?.shutdown();
+    },
+  },
+  {
+    name: "close-listener",
+    // After the queues: a job that finishes may still call this instance.
+    run: async () => {
+      await (selfCalls ? selfCalls.close() : server.stop(true));
     },
   },
   {
@@ -1935,5 +1959,14 @@ for (const signalName of ["SIGTERM", "SIGINT"] as const) {
     shutdownCoordinator.handleSignal(signalName);
   });
 }
+
+// `init()` is still running here, but its own catch ends the process.
+installProcessErrorHandlers({
+  logger: { error: (message) => rootLogger.error(message) },
+  onFatal: () => {
+    shutdownDeadline.at = Date.now() + SHUTDOWN_TIMEOUT_MS;
+    shutdownCoordinator.handleFatalError();
+  },
+});
 
 export { jwtService } from "./services/jwt";

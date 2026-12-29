@@ -251,6 +251,19 @@ describe("createShutdownCoordinator", () => {
     expect(exits).toEqual([0]);
   });
 
+  it("runs the steps after a fatal error too, and exits 1", async () => {
+    const calls: string[] = [];
+    const { coordinator, exits } = setup({
+      steps: [{ name: "one", run: async () => void calls.push("one") }],
+    });
+    coordinator.handleFatalError();
+    coordinator.handleFatalError();
+    expect(coordinator.isShuttingDown()).toBe(true);
+    expect(await coordinator.finished).toBe(1);
+    expect(calls).toEqual(["one"]);
+    expect(exits).toEqual([1]);
+  });
+
   it("continues after a failing step and after a timed-out step", async () => {
     const calls: string[] = [];
     const { coordinator, clock } = setup({
