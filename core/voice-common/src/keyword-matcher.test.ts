@@ -49,4 +49,37 @@ describe("matchSpeech", () => {
       matchSpeech({ text: "yes", confidence: 1, rules: [] }),
     ).toBeUndefined();
   });
+
+  describe("refusals", () => {
+    const defaults = [
+      {
+        id: "acknowledge",
+        label: "Acknowledge",
+        phrases: ["yes", "acknowledge", "I'm on it"],
+      },
+      { id: "decline", label: "Decline", phrases: ["no", "decline"] },
+    ];
+    const heard = (text: string) =>
+      matchSpeech({ text, confidence: 0.9, rules: defaults })?.id;
+
+    it.each([
+      "No, I can't acknowledge this",
+      "do not acknowledge",
+      "Don't acknowledge",
+      "I can\u2019t acknowledge it",
+      "I cannot acknowledge",
+      "yes and no",
+      "I'm not sure, acknowledge?",
+    ])("never takes %p for an acknowledgement", (text) => {
+      expect(heard(text)).toBeUndefined();
+    });
+
+    it("still understands clear answers, also repeated ones", () => {
+      expect(heard("Yes, yes, acknowledge")).toBe("acknowledge");
+      expect(heard("yes yes")).toBe("acknowledge");
+      expect(heard("No.")).toBe("decline");
+      expect(heard("no no decline")).toBe("decline");
+      expect(heard("please decline")).toBe("decline");
+    });
+  });
 });
