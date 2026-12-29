@@ -1,7 +1,7 @@
 import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
 import { buildDigestPlainPayload, type ErasedNotificationSendContext, type NotificationDeliveryResult, type NotificationDigest, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { createHash } from "node:crypto";
-import { and, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import {
@@ -1167,7 +1167,8 @@ export function createTeamChannelService({
     details,
     thread,
     acknowledge,
-    resumedFrom,
+    raisedAt,
+    resumed = false,
   }: {
     alertTypeId: string;
     readRuleIds: readonly string[];
@@ -1181,8 +1182,13 @@ export function createTeamChannelService({
     details?: NotificationDetails;
     thread?: { key: string; event: "start" | "update" | "resolve" };
     acknowledge?: FanOutAcknowledge;
-    /** When the alert was raised, for a dispatch that finishes an earlier one. */
-    resumedFrom?: Date;
+    /**
+     * When the alert was raised. Every run of one alert passes the same time:
+     * it decides which message of a thread is the newer one.
+     */
+    raisedAt: Date;
+    /** This dispatch finishes one that was interrupted. */
+    resumed?: boolean;
   }): Promise<{ deliveredChannels: number; failedChannels: number }> => {
     const teamIds = await resolveTeams({
       alertTypeId,
@@ -1230,7 +1236,8 @@ export function createTeamChannelService({
             idempotencyKey,
             payload: withButton,
             thread,
-            resumedFrom,
+            raisedAt,
+            resumed,
           })
         ) {
           delivered += 1;
@@ -1256,24 +1263,26 @@ export function createTeamChannelService({
     idempotencyKey,
     payload,
     thread,
-    resumedFrom,
+    raisedAt,
+    resumed,
   }: {
     row: TeamChannelRow;
     alertTypeId: string;
     idempotencyKey: string | undefined;
     payload: NotificationPayload;
     thread?: { key: string; event: "start" | "update" | "resolve" };
-    resumedFrom?: Date;
+    raisedAt: Date;
+    resumed: boolean;
   }): Promise<boolean> => {
     const deliveries = schema.notificationTeamDeliveries;
-    const createdAt = resumedFrom ?? now();
     if (
-      resumedFrom &&
+      resumed &&
       thread &&
       (await hasNewerDelivery({
         channelId: row.id,
         threadKey: thread.key,
-        after: resumedFrom,
+        after: raisedAt,
+        exceptKey: idempotencyKey,
       }))
     ) {
       // "Down" must not arrive after "recovered".
@@ -1292,7 +1301,7 @@ export function createTeamChannelService({
         errorMessage: PENDING_DELIVERY,
         threadKey: thread?.key ?? null,
         attemptedAt: now(),
-        createdAt,
+        createdAt: raisedAt,
       })
       .onConflictDoNothing()
       .returning({ id: deliveries.id });
@@ -1315,7 +1324,14 @@ export function createTeamChannelService({
               ),
             )
             .returning({ id: deliveries.id });
-    if (!claim) return false;
+    if (!claim) {
+      // Another run may have stopped in the middle of this very send. Until its
+      // claim runs out nobody can tell, so the caller has to come back.
+      if (await isUnsettled({ channelId: row.id, idempotencyKey })) {
+        throw new Error("an earlier send has no outcome yet");
+      }
+      return false;
+    }
     let prepared: Awaited<ReturnType<typeof prepareSend>>;
     try {
       prepared = await prepareSend({ row, claimId: claim.id, payload, thread });
@@ -1336,15 +1352,45 @@ export function createTeamChannelService({
     }
   };
 
-  /** Whether the channel got a message of the thread raised after `after`. */
+  /** Whether the delivery with this key was claimed and has no outcome. */
+  const isUnsettled = async ({
+    channelId,
+    idempotencyKey,
+  }: {
+    channelId: string;
+    idempotencyKey: string | undefined;
+  }): Promise<boolean> => {
+    if (idempotencyKey === undefined) return false;
+    const deliveries = schema.notificationTeamDeliveries;
+    const [open] = await database
+      .select({ id: deliveries.id })
+      .from(deliveries)
+      .where(
+        and(
+          eq(deliveries.teamChannelId, channelId),
+          eq(deliveries.idempotencyKey, idempotencyKey),
+          eq(deliveries.status, "failure"),
+          eq(deliveries.errorMessage, PENDING_DELIVERY),
+        ),
+      )
+      .limit(1);
+    return open !== undefined;
+  };
+
+  /**
+   * Whether the channel got another message of the thread raised after `after`.
+   * The delivery with the key `exceptKey` is the asking alert's own.
+   */
   const hasNewerDelivery = async ({
     channelId,
     threadKey,
     after,
+    exceptKey,
   }: {
     channelId: string;
     threadKey: string;
     after: Date;
+    exceptKey?: string;
   }): Promise<boolean> => {
     const deliveries = schema.notificationTeamDeliveries;
     const [newer] = await database
@@ -1355,6 +1401,9 @@ export function createTeamChannelService({
           eq(deliveries.teamChannelId, channelId),
           eq(deliveries.threadKey, threadKey),
           gt(deliveries.createdAt, after),
+          exceptKey === undefined
+            ? undefined
+            : or(isNull(deliveries.idempotencyKey), ne(deliveries.idempotencyKey, exceptKey)),
         ),
       )
       .limit(1);

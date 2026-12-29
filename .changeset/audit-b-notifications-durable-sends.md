@@ -10,3 +10,4 @@ Who still has to be messaged is stored before the first message goes out. If a s
 - Channels are messaged side by side, so one slow channel no longer delays everyone after it.
 - A page that reaches a person only in the app now says so in its deliveries, instead of looking like a complete success.
 - A team channel no longer gets "down" after "recovered" when an older message is tried again.
+- An alert to a team channel that was cut off while it was being sent is finished, also when it belongs to a thread such as an incident.

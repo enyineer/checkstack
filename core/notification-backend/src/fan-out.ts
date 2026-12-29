@@ -252,8 +252,10 @@ export type UserFanOutSender = ReturnType<typeof createUserFanOut>;
 export type TeamDispatch = (args: {
   id: string;
   fanOut: TeamFanOut;
-  /** When the alert was raised, for a send that is being resumed. */
-  resumedFrom?: Date;
+  /** When the alert was raised: the same time for every run of the send. */
+  raisedAt: Date;
+  /** This run finishes a send that an earlier one did not. */
+  resumed: boolean;
 }) => Promise<{ failedChannels: number }>;
 
 /**
@@ -268,7 +270,8 @@ export async function runTeamFanOut({
   token,
   attempts,
   fanOut,
-  resumedFrom,
+  raisedAt,
+  resumed,
   now,
 }: {
   store: FanOutStore;
@@ -278,13 +281,14 @@ export async function runTeamFanOut({
   token: string;
   attempts: number;
   fanOut: TeamFanOut;
-  resumedFrom?: Date;
+  raisedAt: Date;
+  resumed: boolean;
   now: () => Date;
 }): Promise<void> {
   try {
     let problem: string | undefined;
     try {
-      const { failedChannels } = await dispatch({ id, fanOut, resumedFrom });
+      const { failedChannels } = await dispatch({ id, fanOut, raisedAt, resumed });
       if (failedChannels > 0) problem = `${failedChannels} channel(s) could not be tried`;
     } catch (error) {
       problem = extractErrorMessage(error);
@@ -368,7 +372,8 @@ export async function resumeFanOuts({
             token,
             attempts: row.attempts,
             fanOut: TeamFanOutSchema.parse(row.payload),
-            resumedFrom: row.createdAt,
+            raisedAt: row.createdAt,
+            resumed: true,
             now,
           });
           return;

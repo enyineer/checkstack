@@ -525,6 +525,7 @@ describe("team channel delivery", () => {
       importance: "critical" as const,
       environmentId: null,
       idempotencyKey: "evt-1",
+      raisedAt: new Date(),
       payload,
     };
     expect(await service.dispatch(args)).toEqual({ deliveredChannels: 1, failedChannels: 0 });
@@ -546,6 +547,7 @@ describe("team channel delivery", () => {
       importance: "critical",
       environmentId: null,
       idempotencyKey: undefined,
+      raisedAt: new Date(),
       payload: { ...payload, alertType: "healthcheck.status" },
       thread: { key: "healthcheck.status.sys-a", event: "start" },
     });
@@ -570,6 +572,7 @@ describe("team channel delivery", () => {
       importance: "critical" as const,
       environmentId: null,
       idempotencyKey: undefined,
+      raisedAt: new Date(),
       payload,
     };
     expect(await service.dispatch(args)).toEqual({ deliveredChannels: 0, failedChannels: 0 });
@@ -599,6 +602,7 @@ describe("team channel delivery", () => {
       importance: "critical",
       environmentId: null,
       idempotencyKey: undefined,
+      raisedAt: new Date(),
       payload,
     });
     expect(sent).toHaveLength(0);
@@ -616,6 +620,7 @@ describe("team channel delivery", () => {
       importance: "warning" as const,
       environmentId: null,
       idempotencyKey: undefined,
+      raisedAt: new Date(),
       payload,
     };
     const denied = await setup({ rows, vouched: [] });
@@ -748,6 +753,7 @@ describe("team channel edit (re-verification like create)", () => {
       importance: "critical",
       environmentId: null,
       idempotencyKey: "evt-race",
+      raisedAt: new Date(),
       payload: { title: "Down", importance: "critical", type: "notification" },
     });
     expect(sent).toHaveLength(0);
@@ -816,6 +822,7 @@ describe("team channel schedule, digests and Acknowledge", () => {
     about: [{ targetTypeId: "catalog.system", resourceKey: "sys-a" }],
     environmentId: null,
     idempotencyKey: undefined,
+    raisedAt: new Date(),
   };
 
   it("a daily channel holds the alert for its digest instead of sending", async () => {
@@ -1000,6 +1007,7 @@ describe("times in a team channel's message", () => {
       importance: "critical",
       environmentId: null,
       idempotencyKey: undefined,
+      raisedAt: new Date(),
       details: {
         times: [
           { label: "When", start: "2020-12-22T13:00:00.000Z", end: "2020-12-22T14:00:00.000Z" },

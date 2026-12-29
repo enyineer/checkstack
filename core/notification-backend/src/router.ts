@@ -728,7 +728,7 @@ export const createNotificationRouter = ({
       buildDigest: (args) => delivery.buildDigest(args),
     });
 
-  const dispatchTeam: TeamDispatch = async ({ id, fanOut, resumedFrom }) => {
+  const dispatchTeam: TeamDispatch = async ({ id, fanOut, raisedAt, resumed }) => {
     const { message, idempotencyKey, ...rest } = fanOut;
     return teamChannels.dispatch({
       ...rest,
@@ -736,7 +736,8 @@ export const createNotificationRouter = ({
       // A send without a key needs one too, so a resumed run repeats no channel.
       idempotencyKey: idempotencyKey ?? `fan-out:${id}`,
       payload: message,
-      ...(resumedFrom ? { resumedFrom } : {}),
+      raisedAt,
+      resumed,
     });
   };
 
@@ -1477,6 +1478,8 @@ export const createNotificationRouter = ({
           token: claim.token,
           attempts: 1,
           fanOut: teamFanOut,
+          raisedAt: claim.now,
+          resumed: false,
           now: () => new Date(),
         });
 

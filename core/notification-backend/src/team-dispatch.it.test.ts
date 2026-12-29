@@ -30,6 +30,8 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import type { DeliveryRetry } from "./delivery-retry";
+import { resumeFanOuts, runTeamFanOut, type TeamDispatch } from "./fan-out";
+import { createFanOutStore, FAN_OUT_LEASE_MS, type TeamFanOut } from "./fan-out-store";
 import * as schema from "./schema";
 import type { StrategyService } from "./strategy-service";
 import {
@@ -44,6 +46,8 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
   const sent: string[] = [];
   const retries: DeliveryRetry[] = [];
   let result: NotificationDeliveryResult = { ok: true };
+  /** Set while a send must never come back. */
+  let hang: (() => Promise<never>) | undefined;
   let now = new Date();
   const later = (ms: number) => {
     now = new Date(now.getTime() + ms);
@@ -59,6 +63,7 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
     sent.length = 0;
     retries.length = 0;
     result = { ok: true };
+    hang = undefined;
   });
 
   async function setup() {
@@ -97,7 +102,7 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
         },
         async send({ notification }: ErasedNotificationSendContext) {
           sent.push(notification.title);
-          return result;
+          return hang ? hang() : result;
         },
       }),
       qualifiedId: "test.hook",
@@ -161,11 +166,13 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
     const dispatch = ({
       title,
       key,
-      resumedFrom,
+      raisedAt = now,
+      resumed = false,
     }: {
       title: string;
       key: string;
-      resumedFrom?: Date;
+      raisedAt?: Date;
+      resumed?: boolean;
     }) =>
       service.dispatch({
         alertTypeId: "x.alert",
@@ -176,7 +183,8 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
         idempotencyKey: key,
         payload: { title, importance: "critical", type: "notification" },
         thread: { key: "thread-1", event: "update" },
-        ...(resumedFrom ? { resumedFrom } : {}),
+        raisedAt,
+        resumed,
       });
     return { service, dispatch, channelId };
   }
@@ -219,9 +227,95 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
     expect((await read()).verifiedAt).not.toBeNull();
   });
 
+  /** The first run claims its delivery, then its pod dies while sending. */
+  async function dieWhileSending(run: () => Promise<unknown>) {
+    let reached = () => {};
+    const sending = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    hang = () => {
+      reached();
+      return new Promise<never>(() => {});
+    };
+    void run();
+    await sending;
+    hang = undefined;
+    sent.length = 0;
+  }
+
   it("takes over a claim whose pod is gone, and only then", async () => {
+    const { dispatch } = await setup();
+    const raisedAt = now;
+    const resume = () => dispatch({ title: "Down", key: "k1", raisedAt, resumed: true });
+    // The claim is always a little later than the alert itself.
+    later(5);
+    await dieWhileSending(() => dispatch({ title: "Down", key: "k1", raisedAt }));
+
+    // Nobody can tell yet whether the send still runs: come back later.
+    later(60_000);
+    expect(await resume()).toEqual({ deliveredChannels: 0, failedChannels: 1 });
+    expect(sent).toEqual([]);
+
+    later(3 * 60_000);
+    const runs = await Promise.all([resume(), resume()]);
+    expect(runs.reduce((sum, run) => sum + run.deliveredChannels, 0)).toBe(1);
+    expect(sent).toEqual(["Down"]);
+
+    later(3 * 60_000);
+    expect(await resume()).toEqual({ deliveredChannels: 0, failedChannels: 0 });
+    expect(sent).toEqual(["Down"]);
+  });
+
+  it("a threaded alert whose pod dies while sending is finished by the next one", async () => {
+    const { dispatch } = await setup();
+    const store = createFanOutStore({ db: testDb.db as unknown as SafeDatabase<typeof schema> });
+    const logger = createMockLogger();
+    const clock = () => now;
+    const dispatchTeam: TeamDispatch = ({ fanOut, raisedAt, resumed }) =>
+      dispatch({ title: fanOut.message.title, key: "k1", raisedAt, resumed });
+    const fanOut: TeamFanOut = {
+      message: { title: "Down", importance: "critical", type: "notification" },
+      alertTypeId: "x.alert",
+      readRuleIds: [],
+      about: [],
+      environmentId: null,
+      idempotencyKey: "k1",
+    };
+    const claim = { token: "gone", now };
+    const { id } = await store.insertTeam({ payload: fanOut, claim });
+    later(5);
+    await dieWhileSending(() =>
+      runTeamFanOut({
+        store,
+        logger,
+        dispatch: dispatchTeam,
+        id,
+        token: claim.token,
+        attempts: 1,
+        fanOut,
+        raisedAt: claim.now,
+        resumed: false,
+        now: clock,
+      }),
+    );
+    later(FAN_OUT_LEASE_MS);
+    const users = {
+      start: async () => {
+        throw new Error("no people here");
+      },
+    };
+    const tick = () => resumeFanOuts({ store, users, dispatchTeam, logger, now: clock });
+    expect(await tick()).toEqual({ resumed: 1, dropped: 0 });
+    expect(sent).toEqual(["Down"]);
+    later(FAN_OUT_LEASE_MS);
+    expect(await tick()).toEqual({ resumed: 0, dropped: 0 });
+  });
+
+  it("never takes the alert's own delivery for a newer message", async () => {
     const { dispatch, channelId } = await setup();
-    const raised = now;
+    const raisedAt = now;
+    later(5);
+    // As an older version stored it: with the time of the claim.
     await testDb.db.insert(schema.notificationTeamDeliveries).values({
       teamChannelId: channelId,
       idempotencyKey: "k1",
@@ -233,25 +327,25 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
       createdAt: now,
       threadKey: "thread-1",
     });
-    await dispatch({ title: "Down", key: "k1", resumedFrom: raised });
-    expect(sent).toEqual([]);
-    later(3 * 60_000);
-    await Promise.all([
-      dispatch({ title: "Down", key: "k1", resumedFrom: raised }),
-      dispatch({ title: "Down", key: "k1", resumedFrom: raised }),
-    ]);
-    expect(sent).toEqual(["Down"]);
-    later(3 * 60_000);
-    await dispatch({ title: "Down", key: "k1", resumedFrom: raised });
+    later(4 * 60_000);
+    expect(await dispatch({ title: "Down", key: "k1", raisedAt, resumed: true })).toEqual({
+      deliveredChannels: 1,
+      failedChannels: 0,
+    });
     expect(sent).toEqual(["Down"]);
   });
 
   it("does not finish an alert a newer one of the thread replaced", async () => {
     const { dispatch } = await setup();
-    const raised = now;
+    const raisedAt = now;
+    await dieWhileSending(() => dispatch({ title: "Down", key: "k1", raisedAt }));
     later(60_000);
     await dispatch({ title: "Recovered", key: "k2" });
-    await dispatch({ title: "Down", key: "k1", resumedFrom: raised });
+    later(3 * 60_000);
+    expect(await dispatch({ title: "Down", key: "k1", raisedAt, resumed: true })).toEqual({
+      deliveredChannels: 0,
+      failedChannels: 0,
+    });
     expect(sent).toEqual(["Recovered"]);
   });
 
