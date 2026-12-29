@@ -11,15 +11,14 @@ import {
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi, type TeamChannelStrategy } from "@checkstack/notification-common";
-import { mergePickedAddress } from "./teamChannels.logic";
 import { TEAM_CHANNEL_FIELD_PREFIX, TEAM_CHANNEL_NAME_ANCHOR } from "./teamChannelSetup.logic";
 
 /**
  * The Destination section's content: where the strategy says to find the
  * address, the channel's name, a destination picker when the strategy can list
  * destinations itself, and the strategy's address form. A picked destination
- * fills only the fields the list knows and keeps what was typed (the webhook
- * URL). Secret address fields arrive blank when editing: blank keeps them.
+ * replaces the address: what was typed before (a webhook URL) named another
+ * destination. Secret address fields arrive blank when editing: blank keeps them.
  */
 export function TeamDestinationFields({
   teamId,
@@ -96,7 +95,7 @@ export function TeamDestinationFields({
                 description={option.description}
                 className="rounded-none px-3"
                 onSelect={() => {
-                  onAddressChange(mergePickedAddress({ current: address, picked: option.address }));
+                  onAddressChange(option.address);
                   if (mode === "create" && name.trim() === "") onNameChange(option.label);
                 }}
               >

@@ -101,9 +101,13 @@ describe("slack team channel addressed by channel only", () => {
       contact: `${SLACK_CHANNEL_CONTACT_PREFIX}C1`,
       userConfig: undefined,
     });
-    expect(slackTargetOf({ contact: `${SLACK_CHANNEL_CONTACT_PREFIX}C1`, userConfig: undefined })).toEqual({
-      channelId: "C1",
-    });
+    expect(
+      slackTargetOf({
+        contact: `${SLACK_CHANNEL_CONTACT_PREFIX}C1`,
+        userConfig: undefined,
+        strategyConfig: { botToken: "xoxb-1" },
+      }),
+    ).toEqual({ kind: "bot", channelId: "C1", token: "xoxb-1" });
   });
 
   it("a personal webhook always wins over the contact prefix", () => {
@@ -111,8 +115,49 @@ describe("slack team channel addressed by channel only", () => {
       slackTargetOf({
         contact: `${SLACK_CHANNEL_CONTACT_PREFIX}C1`,
         userConfig: { webhookUrl: "https://hooks.slack.com/x" },
+        strategyConfig: { botToken: "xoxb-1" },
       }),
-    ).toEqual({ webhookUrl: "https://hooks.slack.com/x", channelId: undefined });
+    ).toEqual({ kind: "webhook", webhookUrl: "https://hooks.slack.com/x" });
+  });
+
+  it("with a webhook and a channel, alerts and digests reach the same place", async () => {
+    const digest = {
+      reason: "daily" as const,
+      items: [{ title: "Slow", importance: "warning" as const, type: "notification" }],
+      totalCount: 1,
+      importance: "warning" as const,
+      windowStart: new Date(0).toISOString(),
+      windowEnd: new Date(0).toISOString(),
+    };
+    for (const botToken of ["xoxb-1", undefined]) {
+      const slack = fakeSlack({ pages: [] });
+      const webhooks: string[] = [];
+      const strategy = createSlackStrategy({
+        apiFetch: slack.fetchImpl,
+        egress: {
+          lookupFn: async () => [{ address: "203.0.113.10", family: 4 }],
+          fetchImpl: (async (url: string) => {
+            webhooks.push(String(url));
+            return new Response("ok");
+          }) as unknown as typeof fetch,
+        },
+      });
+      const base = {
+        user: { userId: "team:t1" },
+        contact: "https://hooks.slack.com/old",
+        userConfig: { webhookUrl: "https://hooks.slack.com/old", channelId: "CNEW" },
+        strategyConfig: { botToken },
+        layoutConfig: undefined,
+        logger,
+      };
+      await strategy.send({
+        ...base,
+        notification: { title: "Down", importance: "critical", type: "notification" },
+      });
+      await strategy.sendDigest!({ ...base, digest });
+      expect(slack.calls.map((call) => call.body?.channel)).toEqual(botToken ? ["CNEW", "CNEW"] : []);
+      expect(webhooks).toHaveLength(botToken ? 0 : 2);
+    }
   });
 
   it("posts through the bot, and fails clearly without the bot token", async () => {
