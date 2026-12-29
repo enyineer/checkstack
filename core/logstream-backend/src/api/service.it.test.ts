@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, mock } from "bun:test";
 import path from "node:path";
 import { call } from "@orpc/server";
+import { eq, sql } from "drizzle-orm";
 import { withTestDb, isIntegrationEnabled, createMockLogger, type TestDb, createMockRpcContext } from "@checkstack/test-utils-backend";
 import { type RpcContext } from "@checkstack/backend-api";
 import { DEFAULT_LOG_STREAM_CONFIG } from "@checkstack/logstream-common";
@@ -8,6 +9,7 @@ import type { EventCursor } from "@checkstack/logstream-common";
 import * as schema from "../schema";
 import { createStorage } from "../storage";
 import { createLogstreamService, type LogstreamService } from "./service";
+import { searchLogEventRows } from "./search-rows";
 import { createLogstreamRouter } from "./router";
 import type { SystemLinkAuthorizer } from "./system-links-auth";
 
@@ -27,6 +29,29 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
   });
   afterAll(async () => {
     await test.dispose();
+  });
+
+  it("ends a search that takes too long with a message, and keeps the connection usable", async () => {
+    const { db } = test;
+    const search = (timeoutMs: number) =>
+      searchLogEventRows({
+        db,
+        conditions: [eq(schema.logEvents.streamId, "none")],
+        limit: 10,
+        timeoutMs,
+      });
+    await db.transaction(async (blocker) => {
+      await blocker.execute(
+        sql`LOCK TABLE ${schema.logEvents} IN ACCESS EXCLUSIVE MODE`,
+      );
+      await expect(search(50)).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: expect.stringContaining("shorter time range"),
+      });
+    });
+    expect(await search(5000)).toEqual([]);
+    const { rows } = await db.execute(sql`SHOW statement_timeout`);
+    expect(rows).toEqual([{ statement_timeout: "0" }]);
   });
 
   // ==========================================================================
