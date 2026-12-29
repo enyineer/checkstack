@@ -60,6 +60,17 @@ describe("judgeDeliveries", () => {
     expect(states.get("slack")).toEqual({ state: "failing", reason: "invalid_auth" });
     expect(states.get("teams")).toBeUndefined();
   });
+  it("does not take a message that was not needed for one that arrived", () => {
+    const notNeeded: RecentAttempt = {
+      strategyQualifiedId: "phone",
+      status: "success",
+      errorMessage: "Not called",
+    };
+    expect(judgeDeliveries({ attempts: [notNeeded] }).size).toBe(0);
+    expect(
+      judgeDeliveries({ attempts: [notNeeded, attempt("phone", "busy")] }).get("phone"),
+    ).toEqual({ state: "failing", reason: "busy" });
+  });
 });
 
 describe("loadDeliveryStates", () => {

@@ -233,30 +233,111 @@ export interface SettledCall {
     call: CallRecordRow;
     detail: string | undefined;
     willRetry: boolean;
+    /** No phone rang: somebody had already taken care of the alert. */
+    notNeeded?: boolean;
   }>;
-  redial?: { callId: string; delaySeconds: number };
+  /** The call to place next instead: a redial, or one that waited behind this one. */
+  next?: { callId: string; delaySeconds: number };
+}
+
+const appendTimeline = ({ entry }: { entry: CallTimelineEntry }) =>
+  sql`${callRecords.timeline} || ${JSON.stringify([entry])}::jsonb`;
+
+const coveredBy = ({ callId }: { callId: string }) =>
+  and(eq(callRecords.coveredBy, callId), eq(callRecords.status, "queued"));
+
+/**
+ * `call` ended without announcing the alerts it covered. Each of them goes by
+ * its own age and its own attempts, not by those of `call`: the most urgent
+ * that may still be placed takes over and covers the others, the rest end with
+ * `reason`.
+ */
+async function handOverCovered({
+  tx,
+  call,
+  wasPlaced,
+  status,
+  reason,
+  now,
+}: {
+  tx: Tx;
+  call: CallRecordRow;
+  /** The number was dialed, which used up an attempt of everybody in the call. */
+  wasPlaced: boolean;
+  /** How the alerts that get no further call end, and why. */
+  status: CallStatus;
+  reason: string | undefined;
+  now: Date;
+}): Promise<{ ended: CallRecordRow[]; next: SettledCall["next"] }> {
+  const covered = await tx
+    .select()
+    .from(callRecords)
+    .where(coveredBy({ callId: call.callId }))
+    .for("update");
+  const [heir, ...others] = covered
+    .filter(
+      (other) =>
+        !isTooLate({ call: other, now }) &&
+        (!wasPlaced || other.attempt < MAX_CALL_ATTEMPTS),
+    )
+    .toSorted(byUrgency);
+  if (heir) {
+    const usedAttempts = wasPlaced ? 1 : 0;
+    await tx
+      .update(callRecords)
+      .set({
+        coveredBy: sql`CASE WHEN ${callRecords.callId} = ${heir.callId} THEN NULL ELSE ${heir.callId} END`,
+        attempt: sql`${callRecords.attempt} + ${usedAttempts}`,
+        updatedAt: now,
+      })
+      .where(
+        inArray(
+          callRecords.callId,
+          [heir, ...others].map((other) => other.callId),
+        ),
+      );
+  }
+  const ended = await tx
+    .update(callRecords)
+    .set({
+      status,
+      timeline: appendTimeline({
+        entry: { status, at: now.toISOString(), detail: reason?.slice(0, 500) },
+      }),
+      updatedAt: now,
+    })
+    .where(coveredBy({ callId: call.callId }))
+    .returning();
+  return {
+    ended,
+    next: heir && {
+      callId: heir.callId,
+      delaySeconds: wasPlaced
+        ? secondsBeforeRedial({ attempt: heir.attempt })
+        : 0,
+    },
+  };
 }
 
 /**
  * In the transaction that ends `call`: record the redial if there is one, and
- * end (or hand to the redial) the calls it covered.
+ * end the calls it covered or hand them to the next call.
  */
 export async function settleCall({
   tx,
   call,
+  wasPlaced,
   detail,
   now,
 }: {
   tx: Tx;
   call: CallRecordRow;
+  /** False when the call ended while it still waited to be placed. */
+  wasPlaced: boolean;
   detail: string | undefined;
   now: Date;
 }): Promise<SettledCall> {
   const reason = finishedDetail({ status: call.status, detail });
-  const coveredByCall = and(
-    eq(callRecords.coveredBy, call.callId),
-    eq(callRecords.status, "queued"),
-  );
   if (redials({ call, now })) {
     const attempt = call.attempt + 1;
     const callId = `${call.callId.replace(/-r\d+$/, "")}-r${attempt}`;
@@ -290,32 +371,62 @@ export async function settleCall({
       .onConflictDoNothing();
     await tx
       .update(callRecords)
-      .set({ coveredBy: callId, updatedAt: now })
-      .where(coveredByCall);
+      .set({
+        coveredBy: callId,
+        // They were part of this attempt too. The last one stays open to them,
+        // because the redial they now wait for may be skipped.
+        attempt: sql`LEAST(${callRecords.attempt} + 1, ${MAX_CALL_ATTEMPTS}::int)`,
+        updatedAt: now,
+      })
+      .where(coveredBy({ callId: call.callId }));
     return {
       finished: [{ call, detail: reason, willRetry: true }],
-      redial: {
+      next: {
         callId,
         delaySeconds: secondsBeforeRedial({ attempt: call.attempt }),
       },
     };
   }
+  if (
+    (call.status === "busy" || call.status === "failed") &&
+    !wasAnswered({ call })
+  ) {
+    const { ended, next } = await handOverCovered({
+      tx,
+      call,
+      wasPlaced,
+      status: call.status,
+      reason,
+      now,
+    });
+    return {
+      finished: [call, ...ended].map((other) => ({
+        call: other,
+        detail: reason,
+        willRetry: false,
+      })),
+      next,
+    };
+  }
+  // The phone rang for all of them: they end like the call did.
   const answered = wasAnswered({ call });
-  const entry: CallTimelineEntry = {
-    status: answered ? "completed" : call.status,
-    at: now.toISOString(),
-    detail: answered
-      ? "Announced in the call about another alert"
-      : reason?.slice(0, 500),
-  };
+  const status = answered ? "completed" : call.status;
   const covered = await tx
     .update(callRecords)
     .set({
-      status: answered ? "completed" : call.status,
-      timeline: sql`${callRecords.timeline} || ${JSON.stringify([entry])}::jsonb`,
+      status,
+      timeline: appendTimeline({
+        entry: {
+          status,
+          at: now.toISOString(),
+          detail: answered
+            ? "Announced in the call about another alert"
+            : reason?.slice(0, 500),
+        },
+      }),
       updatedAt: now,
     })
-    .where(coveredByCall)
+    .where(coveredBy({ callId: call.callId }))
     .returning();
   return {
     finished: [
@@ -329,29 +440,58 @@ export async function settleCall({
   };
 }
 
-/** End a waiting call whose alert somebody already took care of. */
+/** Why a call that waited for more than {@link CALL_STALE_AFTER_MS} is not placed. */
+export const TOO_LATE_REASON =
+  "it could not start within 15 minutes, because Checkstack was not running or had too many calls to make";
+
+/**
+ * End a waiting call whose alert somebody already took care of. The alerts it
+ * covered are still open, so one of them takes its place. Undefined when the
+ * call no longer waits.
+ */
 export async function skipCall({
-  db,
-  callId,
+  tx,
+  call,
   now,
 }: {
-  db: Db;
-  callId: string;
+  tx: Tx;
+  call: CallRecordRow;
   now: Date;
-}): Promise<void> {
-  const entry: CallTimelineEntry = {
-    status: "completed",
-    at: now.toISOString(),
-    detail: "Not called: somebody already took care of this alert",
-  };
-  await db
+}): Promise<SettledCall | undefined> {
+  await lockNumber({ tx, to: call.toAddress });
+  const detail = "Not called: somebody already took care of this alert";
+  const [skipped] = await tx
     .update(callRecords)
     .set({
       status: "completed",
-      timeline: sql`${callRecords.timeline} || ${JSON.stringify([entry])}::jsonb`,
+      timeline: appendTimeline({
+        entry: { status: "completed", at: now.toISOString(), detail },
+      }),
       updatedAt: now,
     })
-    .where(and(eq(callRecords.callId, callId), waitingForPlacement));
+    .where(and(eq(callRecords.callId, call.callId), waitingForPlacement))
+    .returning();
+  if (!skipped) return;
+  const reason = finishedDetail({ status: "failed", detail: TOO_LATE_REASON });
+  const { ended, next } = await handOverCovered({
+    tx,
+    call: skipped,
+    wasPlaced: false,
+    status: "failed",
+    reason,
+    now,
+  });
+  return {
+    finished: [
+      { call: skipped, detail, willRetry: false, notNeeded: true },
+      ...ended.map((other) => ({
+        call: other,
+        detail: reason,
+        willRetry: false,
+      })),
+    ],
+    next,
+  };
 }
 
 /** One call waiting for `to`: running it combines whatever else waits there. */

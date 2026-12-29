@@ -242,7 +242,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
                     })?.label ?? a.strategyQualifiedId,
                   ),
                   success: a.status === "success",
-                  ...(a.errorMessage ? { error: a.errorMessage } : {}),
+                  ...(a.status === "failure" && a.errorMessage ? { error: a.errorMessage } : {}),
                 })),
             ]
           : [],

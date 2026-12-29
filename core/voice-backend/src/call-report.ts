@@ -1,4 +1,5 @@
 import type { DeliveryReportService } from "@checkstack/notification-backend-api";
+import { CALL_NOT_NEEDED } from "@checkstack/voice-backend-api";
 import type { CallService } from "./call-service";
 
 /**
@@ -29,9 +30,11 @@ export function createCallReporter({
       notificationId: call.notificationId,
       strategyQualifiedId: call.strategyQualifiedId,
       result:
-        status === "completed"
-          ? { ok: true }
-          : { ok: false, error: detail ?? "The call did not reach anybody" },
+        status === CALL_NOT_NEEDED
+          ? { ok: true, notNeeded: detail ?? "The call was not needed" }
+          : status === "completed"
+            ? { ok: true }
+            : { ok: false, error: detail ?? "The call did not reach anybody" },
       willRetry,
       durationMs: Math.max(
         0,

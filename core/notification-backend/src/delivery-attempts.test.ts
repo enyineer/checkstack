@@ -591,6 +591,11 @@ describe("a channel that learns the outcome later", () => {
       willRetry: false,
       durationMs: 2000,
     });
+    await reports.report({
+      ...subject,
+      result: { ok: true, notNeeded: "Somebody already took care of it" },
+      durationMs: 3000,
+    });
     expect(inserts.map((insert) => insert.values[0])).toEqual([
       {
         ...subject,
@@ -599,7 +604,14 @@ describe("a channel that learns the outcome later", () => {
         durationMs: 1000,
       },
       { ...subject, status: "success", errorMessage: null, durationMs: 2000 },
+      {
+        ...subject,
+        status: "success",
+        errorMessage: "Somebody already took care of it",
+        durationMs: 3000,
+      },
     ]);
+    // Nothing was delivered by the last one, so nobody is told so.
     expect(events).toMatchObject([
       { kind: "failed", errorMessage: "The line was busy", willRetry: true },
       { kind: "delivered" },

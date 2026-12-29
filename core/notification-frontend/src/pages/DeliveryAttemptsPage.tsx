@@ -89,7 +89,13 @@ export const DeliveryAttemptsSection = () => {
     status: {
       value: (attempt) => ({
         status: deliveryAttemptToKind({ status: attempt.status }),
-        word: attempt.status === "success" ? "Sent" : "Failed",
+        word:
+          attempt.status === "failure"
+            ? "Failed"
+            : // Nothing was sent when a success comes with a reason.
+              attempt.errorMessage
+              ? "Not needed"
+              : "Sent",
       }),
       sortValue: (attempt) => attempt.status,
     },
@@ -97,7 +103,7 @@ export const DeliveryAttemptsSection = () => {
       id: "notification",
       nameOf: "Notification",
       text: (attempt) => attempt.notificationTitle ?? "Deleted notification",
-      // Why it failed, in full: this is what the reader came for.
+      // Why it failed or was not needed, in full: this is what the reader came for.
       description: (attempt) =>
         attempt.errorMessage && (
           <span className="block whitespace-normal [overflow-wrap:anywhere]">

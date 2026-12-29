@@ -13,7 +13,10 @@ export interface DeliveryReportService {
     /** The channel that carried the message (`<pluginId>.<strategyId>`). */
     strategyQualifiedId: string;
     result:
-      { ok: true } | { ok: false; error: string; failure?: NotificationFailureKind };
+      | { ok: true }
+      /** Nothing was sent, because this (a sentence for the log) made it unnecessary. */
+      | { ok: true; notNeeded: string }
+      | { ok: false; error: string; failure?: NotificationFailureKind };
     /** The channel tries again and reports that outcome too. */
     willRetry?: boolean;
     durationMs: number;

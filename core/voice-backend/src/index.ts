@@ -28,6 +28,7 @@ import {
   flowNodeTypeExtensionPoint,
   speechToTextEngineExtensionPoint,
   ttsEngineExtensionPoint,
+  CALL_NOT_NEEDED,
   voiceHooks,
   voiceProviderExtensionPoint,
   voiceProviderHostRef,
@@ -653,7 +654,7 @@ export default createBackendPlugin({
               ...(delaySeconds === undefined ? {} : { startDelay: delaySeconds }),
             });
           },
-          onFinished: async ({ call, detail, willRetry, tx }) => {
+          onFinished: async ({ call, detail, willRetry, notNeeded, tx }) => {
             await emitHookRef?.({
               hook: voiceHooks.callFinished,
               payload: {
@@ -661,7 +662,7 @@ export default createBackendPlugin({
                 notificationId: call.notificationId,
                 providerId: call.providerId,
                 outcome: call.outcome,
-                status: call.status,
+                status: notNeeded ? CALL_NOT_NEEDED : call.status,
                 detail,
                 willRetry,
               },

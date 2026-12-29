@@ -36,8 +36,8 @@ A phone gets one call at a time. What happens around it:
 
 - **Several alerts at once.** Alerts that wait for the same person are announced in one call: it starts with "You have 3 new alerts" and then runs the call flow of the first one. A key press answers that alert only. Open Checkstack for the others.
 - **The line is busy, or the provider reports an error.** Checkstack calls again after 30 seconds and once more a minute later. A phone that nobody picks up is not called again: the escalation policy alerts the next person.
-- **Somebody already took care of the alert.** A call that is still waiting is not placed.
-- **Checkstack was not running.** A call that could not start within 15 minutes is not placed anymore.
+- **Somebody already took care of the alert.** A call that is still waiting is not placed. If it was also about other alerts, Checkstack calls about those.
+- **Checkstack was not running.** A call that could not start within 15 minutes is not placed anymore. Newer alerts that waited with it still get their call.
 
 The delivery log of an alert shows how each call ended, with the reason when nobody was reached.
 

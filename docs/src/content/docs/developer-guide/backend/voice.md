@@ -320,9 +320,10 @@ Which waiting call is placed next is decided on the call records (`call-queue.ts
 
 - A number has one call at a time. A job that finds the number busy ends at once, so it holds no worker; the end of the running call queues the next one.
 - Calls waiting for the same person are combined: the most important one is placed (`problem.severity`, then the oldest), the others point at it (`covered_by`) and end with it. A redial is a call record of its own (`attempt`), placed up to two more times after `busy` or `failed`.
-- A call older than 15 minutes fails instead of ringing, and one whose alert is no longer open (`DirectAcknowledgeService.isStillNeeded`) is skipped.
+- When a call ends without an answer and is not placed again, each alert it covered goes by its own age and its own attempts: the most urgent one that may still be placed takes over (`covered_by` is cleared), the others are covered by it.
+- A call older than 15 minutes fails instead of ringing, and one whose alert is no longer open (`DirectAcknowledgeService.isStillNeeded`) is skipped. An alert it covered takes its place.
 
-The `voice` strategy answers `pending`, and `voice.call.finished` carries the result: `status`, `detail` (why nobody was reached) and `willRetry`. It is emitted in the transaction that ends the call. The platform's own listener reports it to the notification delivery log.
+The `voice` strategy answers `pending`, and `voice.call.finished` carries the result: `status`, `detail` (why nobody was reached) and `willRetry`. A skipped call reports the status `not_needed` (`CALL_NOT_NEEDED`). It is emitted in the transaction that ends the call. The platform's own listener reports it to the notification delivery log.
 
 A call whose provider never reports an end (a lost webhook, a pod that died mid-call) is closed by a sweep: a once-a-minute queue job (`voice-sweep-stuck-calls`) fails every call still `queued`, `placing`, `ringing` or `answered` that has not changed for 20 minutes with the reason "no result from provider". It also queues waiting calls whose job was lost. It goes through the normal event path, so the timeline, the `voice.call.finished` hook and the acknowledge handling behave as for any failed call.
 

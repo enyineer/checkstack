@@ -284,12 +284,16 @@ export function createDeliveryReports({
       settleAttempt({
         database,
         logger,
-        hookSink: getHookSink(),
+        // Nothing was delivered when the message was no longer needed.
+        hookSink: "notNeeded" in result ? undefined : getHookSink(),
         notificationId,
         strategyQualifiedId,
         timestamp: new Date().toISOString(),
         ...(result.ok
-          ? { status: "success" as const, errorMessage: null }
+          ? {
+              status: "success" as const,
+              errorMessage: "notNeeded" in result ? result.notNeeded : null,
+            }
           : {
               status: "failure" as const,
               errorMessage: failureReason(result.error),

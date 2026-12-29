@@ -21,6 +21,7 @@ import {
   type PageSource,
   type PagingChain,
 } from "@checkstack/oncall-common";
+import { CALL_NOT_NEEDED } from "@checkstack/voice-backend-api";
 import type { CallEventType, PageRow, PageStore } from "./page-store";
 import type { SyncEventPayload, SyncEventType } from "./paging-sync-store";
 
@@ -894,7 +895,9 @@ export class PagingService {
   }: {
     call: FinishedCall;
   }): Promise<CallFinishedResult> {
-    if (call.willRetry) return "ignored";
+    // A call that was not needed says nothing: the timeline already shows who
+    // took care of the page.
+    if (call.willRetry || call.status === CALL_NOT_NEEDED) return "ignored";
     const { store } = this.deps;
     const reached = await store.findNotified({
       notificationId: call.notificationId,

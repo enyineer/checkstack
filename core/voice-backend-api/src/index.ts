@@ -565,6 +565,12 @@ export const KNOWN_CALL_OUTCOMES = [
 ] as const;
 
 /**
+ * The status `voice.call.finished` carries for a call that was never placed,
+ * because somebody had already taken care of the alert.
+ */
+export const CALL_NOT_NEEDED = "not_needed";
+
+/**
  * Hooks other plugins can subscribe to. Declared here so a subscriber depends
  * on this contract package, never on `@checkstack/voice-backend`.
  *
@@ -587,7 +593,7 @@ export const voiceHooks = {
       providerId: zod.string(),
       /** One of {@link KNOWN_CALL_OUTCOMES}, or a value a newer platform added: ignore what you do not know. */
       outcome: zod.string().nullable(),
-      /** A `CallStatus`, or a value a newer platform added: ignore what you do not know. */
+      /** A `CallStatus`, {@link CALL_NOT_NEEDED}, or a value a newer platform added: ignore what you do not know. */
       status: zod.string() as zod.ZodType<CallStatus | (string & {})>,
       /** Why nobody was reached, in a sentence. Absent when the call was answered. */
       detail: zod.string().optional(),

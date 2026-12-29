@@ -3,6 +3,7 @@ import {
   pageNotificationKey,
   type PagingChain,
 } from "@checkstack/oncall-common";
+import { CALL_NOT_NEEDED } from "@checkstack/voice-backend-api";
 import { FakePageStore } from "./page-store-fake";
 import {
   PagingService,
@@ -962,6 +963,7 @@ describe("answers given in a phone call", () => {
 
     const busy = { userId: "alice", status: "busy", detail: "The line was busy" };
     expect(await finished({ ...busy, willRetry: true })).toBe("ignored");
+    expect(await finished({ userId: "alice", status: CALL_NOT_NEEDED })).toBe("ignored");
     expect(events()).toHaveLength(before);
     expect(await finished(busy)).toBe("recorded");
     expect(await finished(busy)).toBe("ignored");

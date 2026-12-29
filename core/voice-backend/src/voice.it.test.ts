@@ -743,7 +743,112 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(await summary()).toEqual([
           "a/1: busy",
           "a/2: completed",
-          "b/1: completed",
+          "b/2: completed",
+        ]);
+      });
+
+      it("still calls about the other alerts when somebody takes care of the first one before the redial", async () => {
+        await useScriptedProvider("busy", "answered");
+        await notify("a");
+        await notify("b");
+        await notify("c");
+        await placeQueuedCalls();
+        handled.add("handle-a");
+        await placeQueuedCalls();
+        expect(placed).toHaveLength(2);
+        expect(placed[1]?.said).toContain("You have 2 new alerts.");
+        expect(await summary()).toEqual([
+          "a/1: busy",
+          "a/2: completed",
+          "b/2: completed",
+          "c/2: completed",
+        ]);
+        const last = Object.fromEntries(
+          (await deliverFinishedHooks()).map((report) => [
+            report.notificationId,
+            report,
+          ]),
+        );
+        expect(last.a).toMatchObject({
+          result: { ok: true, notNeeded: expect.stringContaining("Not called") },
+          willRetry: false,
+        });
+        expect(last.b?.result).toEqual({ ok: true });
+        expect(last.c?.result).toEqual({ ok: true });
+      });
+
+      it("looks at every alert that takes over: handled ones are skipped in turn", async () => {
+        await useScriptedProvider("busy", "answered");
+        for (const id of ["a", "b", "c"]) await notify(id);
+        await placeQueuedCalls();
+        handled.add("handle-a");
+        handled.add("handle-b");
+        await placeQueuedCalls();
+        expect(placed).toHaveLength(2);
+        expect(placed[1]?.said).not.toContain("new alerts");
+        expect(await summary()).toEqual([
+          "a/1: busy",
+          "a/2: completed",
+          "b/2: completed",
+          "c/2: completed",
+        ]);
+      });
+
+      it("gives an alert that joined the last attempt of an older one attempts of its own", async () => {
+        await useScriptedProvider("busy", "busy", "busy", "answered");
+        await notify("a");
+        await placeQueuedCalls();
+        await placeQueuedCalls();
+        await notify("b");
+        // Another worker already found the number busy with the job of "b".
+        plugin.workers
+          .find((entry) => entry.definition.id === "place-call")!
+          .enqueued.pop();
+        await placeQueuedCalls();
+        expect(placed).toHaveLength(3);
+        expect(await summary()).toEqual([
+          "a/1: busy",
+          "a/2: busy",
+          "a/3: busy",
+          "b/2: queued",
+        ]);
+        await placeQueuedCalls();
+        expect(placed).toHaveLength(4);
+        expect(placed[3]?.said).not.toContain("new alerts");
+        expect((await summary()).at(-1)).toBe("b/2: completed");
+        const reports = await deliverFinishedHooks();
+        expect(
+          reports.filter((report) => report.notificationId === "b"),
+        ).toMatchObject([{ result: { ok: true } }]);
+      });
+
+      it("ends an alert that was part of three attempts, whoever led the call", async () => {
+        await useScriptedProvider("busy", "busy", "busy");
+        await notify("a");
+        await notify("b");
+        for (let round = 0; round < 5; round++) await placeQueuedCalls();
+        expect(placed).toHaveLength(3);
+        expect(await summary()).toEqual([
+          "a/1: busy",
+          "a/2: busy",
+          "a/3: busy",
+          "b/3: busy",
+        ]);
+      });
+
+      it("does not fail a fresh alert because the one it waits behind became too old", async () => {
+        await useScriptedProvider("busy", "answered");
+        await notify("old");
+        await age({ minutes: 14 });
+        await notify("fresh");
+        await placeQueuedCalls();
+        await age({ minutes: 2 });
+        await placeQueuedCalls();
+        expect(placed).toHaveLength(2);
+        expect(await summary()).toEqual([
+          "fresh/2: completed",
+          "old/1: busy",
+          "old/2: failed",
         ]);
       });
 

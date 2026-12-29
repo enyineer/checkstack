@@ -27,6 +27,7 @@ import {
   nextWaiting,
   settleCall,
   skipCall,
+  TOO_LATE_REASON,
   waitingTogether,
   type SettledCall,
 } from "./call-queue";
@@ -240,6 +241,7 @@ export function createCallService(deps: CallServiceDeps) {
           ? await settleCall({
               tx,
               call: updated,
+              wasPlaced: row.status !== "queued",
               detail: "detail" in event ? event.detail : undefined,
               now,
             })
@@ -261,7 +263,7 @@ export function createCallService(deps: CallServiceDeps) {
   }
 
   /**
-   * The number is free: queue the redial and whatever waits for it. Best effort,
+   * The number is free: queue the next call and whatever else waits for it. Best effort,
    * the rows are committed and the sweep queues a call that lost its job.
    */
   async function afterCall({
@@ -279,11 +281,19 @@ export function createCallService(deps: CallServiceDeps) {
       );
     }
     try {
-      if (settled.redial) await deps.enqueue(settled.redial);
+      if (settled.next) {
+        const { callId, delaySeconds } = settled.next;
+        await deps.enqueue({
+          callId,
+          // The call may have had a job of its own under its id before.
+          jobId: `${callId}~after-${call.callId}`,
+          delaySeconds,
+        });
+      }
       const next = await nextWaiting({
         db,
         to: call.toAddress,
-        exceptCallId: settled.redial?.callId,
+        exceptCallId: settled.next?.callId,
       });
       if (next) {
         await deps.enqueue({ callId: next, jobId: `${next}~after-${call.callId}` });
@@ -308,6 +318,45 @@ export function createCallService(deps: CallServiceDeps) {
       strategyQualifiedId: call.strategyQualifiedId,
       userId: call.userId,
     });
+  }
+
+  /**
+   * End the waiting calls that are not wanted anymore, and return one of those
+   * that are. A call that ends may hand its place to another alert, which is
+   * then looked at as well.
+   */
+  async function firstPlaceable({
+    callId,
+  }: {
+    callId: string;
+  }): Promise<CallRecordRow | undefined> {
+    let asked: string | undefined = callId;
+    while (asked !== undefined) {
+      const now = new Date();
+      const waiting = await waitingTogether({ db, callId: asked, now });
+      const [first] = waiting;
+      if (!first) return;
+      let ended = false;
+      for (const call of waiting) {
+        if (isTooLate({ call, now })) {
+          await fail({ callId: call.callId, detail: TOO_LATE_REASON });
+          ended = true;
+        } else if (!(await isStillNeeded({ call }))) {
+          await db.transaction(async (tx) => {
+            const settled = await skipCall({ tx, call, now });
+            for (const finished of settled?.finished ?? [])
+              await deps.onFinished({ ...finished, tx });
+          });
+          ended = true;
+        }
+      }
+      if (!ended) return first;
+      asked = await nextWaiting({
+        db,
+        to: first.toAddress,
+        exceptCallId: undefined,
+      });
+    }
   }
 
   const fail = ({ callId, detail }: { callId: string; detail: string }) =>
@@ -460,23 +509,7 @@ export function createCallService(deps: CallServiceDeps) {
      * the same person. Nothing is placed while the number is busy.
      */
     async runCall({ callId: asked }: { callId: string }): Promise<void> {
-      const now = new Date();
-      const waiting = await waitingTogether({ db, callId: asked, now });
-      const placeable: CallRecordRow[] = [];
-      for (const call of waiting) {
-        if (isTooLate({ call, now })) {
-          await fail({
-            callId: call.callId,
-            detail:
-              "it could not start within 15 minutes, because Checkstack was not running or had too many calls to make",
-          });
-        } else if (await isStillNeeded({ call })) {
-          placeable.push(call);
-        } else {
-          await skipCall({ db, callId: call.callId, now });
-        }
-      }
-      const [first] = placeable;
+      const first = await firstPlaceable({ callId: asked });
       if (!first) return;
       const claimed = await claimCall({
         db,
