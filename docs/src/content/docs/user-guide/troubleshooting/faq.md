@@ -116,7 +116,7 @@ Either way, rotate `BETTER_AUTH_SECRET` if you suspect their session cookie was 
 
 ## My satellite is offline. Will check results be lost?
 
-The satellite buffers result messages locally and replays them when the connection is re-established. Short reconnections (the link flapped for a minute) lose nothing. Long reconnections (a satellite down for hours) eventually drop the oldest buffered messages once the in-memory buffer fills.
+Results that were already measured are not lost: the satellite keeps them in memory and sends them when it is connected again. But it starts no checks while it is disconnected, so the time without a connection is a gap in the history of its checks. Restarting the satellite loses the results it had not sent yet.
 
 If a satellite is going down for a planned maintenance window longer than a few minutes, schedule a Checkstack maintenance window covering the systems it serves so missing results don't fire false alarms.
 

@@ -177,8 +177,13 @@ naming its `resultId`. The core confirms once the run is stored, or once it
 refused it for good. A result that is not confirmed within 30 seconds, or whose
 connection dropped, is sent again; the core stores the `resultId` with the run
 and records it once. After eight unconfirmed attempts the agent gives a
-result up. The buffer is bounded and drops its oldest results when full. A core that does not announce `acknowledges` confirms nothing, and the
-agent then lets go of a result when it is sent.
+result up. The buffer is bounded and drops its oldest results when full. A core that
+does not announce `acknowledges` confirms nothing, and the agent then lets go of
+a result when it is sent.
+
+The agent stops its scheduler while it is disconnected: only results that were
+finished or in progress when the connection dropped are delivered later. It
+starts checks again with the next `authenticated`.
 
 While a secret of the check cannot be read, the core cannot mask it out of the
 result. The verdict still counts, but the run is stored without its details.
