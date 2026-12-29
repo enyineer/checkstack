@@ -54,7 +54,7 @@ const FORMATTING_TAGS = [
 
 /**
  * Other HTML that is removed from a message. Left out on purpose: names people
- * also write as a placeholder (`<address>`, `<input>`, `<source>`). Those stay
+ * also write as a placeholder (`<path>`, `<body>`, `<address>`). Those stay
  * in the message as text, like every name that is no HTML at all.
  */
 const REMOVED_TAGS = [
@@ -64,16 +64,12 @@ const REMOVED_TAGS = [
   "frame",
   "frameset",
   "noscript",
-  "template",
   "embed",
   "applet",
   "svg",
-  "g",
-  "path",
   "math",
   "html",
   "head",
-  "body",
   "meta",
   "textarea",
   "canvas",
@@ -100,7 +96,6 @@ const REMOVED_TAGS = [
   "article",
   "aside",
   "nav",
-  "details",
 ];
 
 const MARKUP_TAGS: ReadonlySet<string> = new Set([
