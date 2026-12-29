@@ -60,14 +60,22 @@ describe("healthcheck.getScriptContext tool", () => {
 });
 
 describe("healthcheck.testScript tool", () => {
-  test("declares read effect + healthcheck manage gate, no dryRun", () => {
+  test("asks before it runs code, gated by the healthcheck manage rule", async () => {
     const tool = createHealthcheckTestScriptTool();
     expect(tool.id).toBe("healthcheck.testScript");
-    expect(tool.effect).toBe("read");
+    expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual([
       "healthcheck.healthcheck.manage",
     ]);
-    expect(tool.dryRun).toBeUndefined();
+    const input = {
+      context: "healthcheck-shell" as const,
+      source: "echo hi",
+      timeoutMs: 10_000,
+    };
+    // The card shows the script itself and must not run it.
+    const preview = await tool.dryRun?.({ input, principal, rpcClient: fakeHealthcheckRpcClient() });
+    expect(preview?.summary).toContain("shell script");
+    expect(preview?.payload).toEqual(input);
   });
 
   test("maps the RPC result fields through to the tool output", async () => {

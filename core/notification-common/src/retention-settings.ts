@@ -42,6 +42,7 @@ export const retentionSettings = defineSettings({
     },
     update: {
       title: "Update notification retention",
+      effect: "destructive",
       description:
         "Change the notification retention settings (whether old notifications are cleaned up and after how many days). Only the fields you pass change.",
     },

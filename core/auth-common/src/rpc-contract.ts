@@ -11,6 +11,7 @@ import {
   registryConfig,
   registryMetaDtoSchema,
   connectionTestResultSchema,
+  whenInput,
 } from "@checkstack/common";
 import { z } from "zod";
 import { authAccess } from "./access";
@@ -880,9 +881,19 @@ export const authContract = {
     },
     ai: {
       label: "Update user roles",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Replace the full set of roles assigned to a user. Pass every role id the user should have afterwards; list roles with {{tool:auth.getRoles}} and users with {{tool:auth.getUsers}}. Callers cannot hand out access they do not hold themselves.",
+      preview: {
+        summary: "Replace the roles of {current.name}.",
+        current: {
+          procedure: "getUsers",
+          args: {},
+          match: { field: "id", input: "userId" },
+          notFound: "No user has this id.",
+        },
+        diff: { roles: "roles" },
+      },
     },
     userType: "user",
     access: [authAccess.users.manage],
@@ -1074,7 +1085,7 @@ export const authContract = {
     },
     ai: {
       label: "Update custom role",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Change a custom role (or the Anonymous role): name, description, base preset, added and removed capabilities, extra rules. Fields you leave out keep their value; lists you send replace the current list. Presets (Viewer, Responder, Editor, Admin) are read-only. Read the role with {{tool:auth.getRoles}} and check the change with {{tool:auth.previewRoleChange}} first. Callers can only grant capabilities they hold themselves.",
     },
@@ -1260,7 +1271,7 @@ export const authContract = {
     },
     ai: {
       label: "Decide account link requests",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Approve or deny pending account link requests from {{tool:auth.listAccountLinkRequests}}. Approve only when the operator confirms the external account belongs to the target user; a matching email is not proof. Returns a result per request.",
     },
@@ -1503,7 +1514,7 @@ export const authContract = {
     },
     ai: {
       label: "Update sign-in method",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Enable or disable an authentication strategy and optionally replace its configuration. Read the current state and schema with {{tool:auth.getStrategies}} first. Disabling is refused when no administrator would still have a connected, enabled sign-in method afterwards.",
     },
@@ -1528,6 +1539,7 @@ export const authContract = {
 
   testStrategy: proc({
     docs: {
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
       summary: "Test a sign-in strategy configuration without saving it",
       description:
         "Runs the strategy's own connection check against a draft configuration: LDAP binds with the service account and runs the user search, SAML reads the identity provider metadata, GitHub checks the client id and secret format. A secret the draft leaves blank is taken from the stored configuration. Without `config` the stored configuration is tested.",
@@ -1542,11 +1554,10 @@ export const authContract = {
     },
     ai: {
       label: "Test sign-in method",
-      effect: "read",
+      effect: "mutate",
       description:
         "Check a draft configuration of a sign-in strategy (LDAP bind and user search, SAML metadata, GitHub credential format) without saving anything. Read the schema with {{tool:auth.getStrategies}} first; strategies with testable true can be tested. Pass no config to test the stored one.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.strategies],
     // Same rule as `updateStrategy`: sign-in methods are not team-scoped.
@@ -2012,8 +2023,23 @@ export const authContract = {
     ai: {
       label: "Update application",
       effect: "mutate",
+      // The list replaces the current roles, so it can take access away.
+      destructiveWhen: whenInput({
+        schema: z.object({ roles: z.unknown().optional() }),
+        is: ({ roles }) => roles !== undefined,
+      }),
       description:
         "Change an application's name, description or roles. Find the id with {{tool:auth.getApplications}}; the roles list replaces the existing set.",
+      preview: {
+        summary: "Update the application {current.name}.",
+        current: {
+          procedure: "getApplications",
+          args: {},
+          match: { field: "id", input: "id" },
+          notFound: "No application has this id.",
+        },
+        diff: { name: "name", description: "description", roles: "roles" },
+      },
     },
     userType: "user",
     access: [authAccess.applications],
@@ -2673,6 +2699,11 @@ export const authContract = {
     ai: {
       label: "Change who can see something",
       effect: "mutate",
+      // Private closes it to everyone outside the teams with access.
+      destructiveWhen: whenInput({
+        schema: z.object({ isPublic: z.boolean() }),
+        is: ({ isPublic }) => !isPublic,
+      }),
       description:
         "Mark a resource as public (everyone whose role allows it can see it) or private (only the teams that were given access can). Check the current state with {{tool:auth.listObjectRelations}}; requires manage rights on the resource.",
     },
@@ -2892,6 +2923,11 @@ export const authContract = {
     ai: {
       label: "Set create grant",
       effect: "mutate",
+      // Takes the right away again.
+      destructiveWhen: whenInput({
+        schema: z.object({ allowed: z.boolean() }),
+        is: ({ allowed }) => !allowed,
+      }),
       description:
         "Allow or forbid a team from creating resources of a type (the create capability). Types come from {{tool:auth.getResourceKinds}}; teams from {{tool:auth.getTeams}}.",
     },

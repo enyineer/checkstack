@@ -61,13 +61,16 @@ export const queueContract = {
 
   // Test a candidate backend without saving it - Manage access (it connects)
   testConnection: proc({
+    docs: {
+      summary: "Test queue settings before saving them",
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
+    },
     ai: {
       label: "Test queue connection",
-      effect: "read",
+      effect: "mutate",
       description:
         "Check that a queue backend can be reached with a candidate configuration, without saving it. Use it before {{tool:queue.updateConfiguration}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [queueAccess.settings.manage],
   })

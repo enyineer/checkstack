@@ -76,12 +76,20 @@ describe("automation.getScriptContext tool", () => {
 });
 
 describe("automation.testScript tool", () => {
-  test("declares read effect gated by the automation manage rule", () => {
+  test("asks before it runs code, gated by the automation manage rule", async () => {
     const tool = createAutomationTestScriptTool();
     expect(tool.id).toBe("automation.testScript");
-    expect(tool.effect).toBe("read");
+    expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.manage"]);
-    expect(tool.dryRun).toBeUndefined();
+    const input = {
+      context: "automation-action-shell" as const,
+      source: "echo hi",
+      timeoutMs: 10_000,
+    };
+    // The card shows the script itself and must not run it.
+    const preview = await tool.dryRun?.({ input, principal, rpcClient: fakeAutomationRpcClient() });
+    expect(preview?.summary).toContain("shell script");
+    expect(preview?.payload).toEqual(input);
   });
 
   test("maps the RPC result to the tool output shape", async () => {

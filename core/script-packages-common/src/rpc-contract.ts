@@ -180,7 +180,7 @@ export const scriptPackagesContract = {
   installNow: proc({
     ai: {
       label: "Install now",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Install the allowed packages now, on every server and satellite. Runs package resolution on the server.",
     },
@@ -335,7 +335,7 @@ export const scriptPackagesContract = {
   setSandboxPolicy: proc({
     ai: {
       label: "Change script safety",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Change the global script sandbox policy. A layer or field you leave out keeps its value; the policy in force is returned. Loosening it widens what scripts may do; read {{tool:script-packages.getSandboxPolicy}} first.",
     },

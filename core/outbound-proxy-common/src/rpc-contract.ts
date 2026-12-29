@@ -43,11 +43,14 @@ export const outboundProxyContract = {
     .output(DownloadPlanSchema),
 
   testDownload: proc({
+    docs: {
+      summary: "Probe a download URL and its mirrors",
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
+    },
     ...adminOnly,
-    operationType: "mutation",
     ai: {
       label: "Test download",
-      effect: "read",
+      effect: "mutate",
       description:
         "Probe a download URL with a HEAD request on every URL of its plan (mirror, then original), through the proxy and trusted certificates, and report each outcome.",
     },
@@ -56,11 +59,14 @@ export const outboundProxyContract = {
     .output(TestDownloadResultSchema),
 
   testMirrorRule: proc({
+    docs: {
+      summary: "Probe a sample URL through a saved mirror rule",
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
+    },
     ...adminOnly,
-    operationType: "mutation",
     ai: {
       label: "Test mirror rule",
-      effect: "read",
+      effect: "mutate",
       description:
         "Test a saved mirror rule: rewrite a sample URL with it and send a HEAD request to the mirror through the proxy and trusted certificates (with the rule's credentials).",
     },
@@ -75,11 +81,14 @@ export const outboundProxyContract = {
     .output(TestDownloadResultSchema),
 
   testTlsHost: proc({
+    docs: {
+      summary: "Check the TLS connection to a host",
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
+    },
     ...adminOnly,
-    operationType: "mutation",
     ai: {
       label: "Test TLS host",
-      effect: "read",
+      effect: "mutate",
       description:
         "Connect to host:port over TLS and report the certificate chain it presents and whether it validates with the current trusted certificates.",
     },

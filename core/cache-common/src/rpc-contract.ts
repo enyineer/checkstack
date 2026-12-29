@@ -60,13 +60,16 @@ export const cacheContract = {
 
   // Test a candidate backend without saving it - Manage access (it connects)
   testConnection: proc({
+    docs: {
+      summary: "Test cache settings before saving them",
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
+    },
     ai: {
       label: "Test cache connection",
-      effect: "read",
+      effect: "mutate",
       description:
         "Check that a cache backend can be reached with a candidate configuration, without saving it. Use it before {{tool:cache.updateConfiguration}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [cacheAccess.settings.manage],
   })

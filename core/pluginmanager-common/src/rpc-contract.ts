@@ -121,13 +121,16 @@ export const pluginManagerContract = {
    * typed-confirmation modal.
    */
   previewInstall: proc({
+    docs: {
+      summary: "Show what a plugin package contains before installing it",
+      sideEffects: ["Contacts the package source; nothing is installed."],
+    },
     ai: {
       label: "Preview plugin install",
-      effect: "read",
+      effect: "mutate",
       description:
         "Resolve a plugin source to its bundle metadata and compatibility issues without installing anything. Run this before {{tool:pluginmanager.install}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [pluginManagerAccess.manage],
   })
@@ -146,7 +149,7 @@ export const pluginManagerContract = {
   install: proc({
     ai: {
       label: "Install plugin",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Install a plugin or bundle from a source and load it on all instances, or upgrade or downgrade the installed version of it in place (its data is kept). When the new version does not start, the call fails and the old version keeps running. This runs third-party code on the platform and requires the typed confirmation phrase from the user; preview with {{tool:pluginmanager.previewInstall}} first.",
     },

@@ -47,6 +47,7 @@ export const runRetentionSettings = defineSettings({
     },
     update: {
       title: "Update automation run retention",
+      effect: "destructive",
       description:
         "Change automation run retention: whether finished runs (and their steps and artifacts) are deleted and after how many days. Waiting or running runs are never deleted. Only the fields you pass change.",
     },

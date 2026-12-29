@@ -7,11 +7,12 @@ import { pluginIconSchema, type PluginIcon, type Text } from "@checkstack/common
  * inferred from the procedure verb — a `mutation` operationType is not the
  * same as a destructive effect.
  *
- * - `read`: pure read; auto-runs in chat and over MCP.
- * - `mutate`: changes state; gated behind the two-step propose -> apply flow
- *   (Phase 3).
- * - `destructive`: irreversible state change; same propose -> apply gate, with
- *   stronger confirmation UX.
+ * - `read`: no side effect outside the platform and no destination or code the
+ *   caller chose; auto-runs in chat and over MCP.
+ * - `mutate`: changes state, or reaches a destination / runs code the caller
+ *   chose; gated behind the two-step propose -> apply flow.
+ * - `destructive`: deletes data, revokes access, acts as someone else or
+ *   installs code; same propose -> apply gate, always confirmed by a person.
  */
 export const AiToolEffectSchema = z.enum(["read", "mutate", "destructive"]);
 export type AiToolEffect = z.infer<typeof AiToolEffectSchema>;
@@ -141,6 +142,12 @@ export interface AiTool<
   output?: z.ZodType<TOutput>;
   /** Effect classification. REQUIRED. Never inferred from the verb. */
   effect: AiToolEffect;
+  /**
+   * For a `mutate` tool: true for an input that must be handled like a
+   * destructive one. Ask `aiCallEffect` (`@checkstack/common`), never this
+   * directly.
+   */
+  destructiveWhen?: (input: unknown) => boolean;
   /**
    * Fully-qualified access-rule IDs the principal must satisfy to see/call
    * this tool. SAME vocabulary as OAuth scopes AND the `autoAuthMiddleware`

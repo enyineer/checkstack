@@ -279,17 +279,17 @@ export const voiceContract = {
     access: [voiceAccess.provider],
     instanceAccess: { by: "global" },
     docs: {
+      sideEffects: ["Contacts the provider and calls the number when one is given; no settings change."],
       summary: "Check a phone provider's saved settings.",
       description:
         "Runs the provider's own connection check with its saved settings (a SIP trunk is probed, Twilio's credentials are verified). Places no call unless a number is given. The result is a pass or fail with one sentence, never a server error.",
     },
     ai: {
       label: "Test phone provider connection",
-      effect: "read",
+      effect: "mutate",
       description:
         "Check that a phone provider's saved settings work. Persists nothing.",
     },
-    operationType: "mutation",
   })
     .input(
       z.object({
@@ -330,7 +330,7 @@ export const voiceContract = {
     },
     ai: {
       label: "Install speech entry",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Install a local speech engine from the speech library on every server. Only when the operator asks; a GPL entry needs the operator to acknowledge its license.",
     },
@@ -386,6 +386,7 @@ export const voiceContract = {
     access: [voiceAccess.provider],
     instanceAccess: { by: "global" },
     docs: {
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
       summary:
         "Synthesize and transcribe a short phrase against a speech server.",
       description:
@@ -393,11 +394,10 @@ export const voiceContract = {
     },
     ai: {
       label: "Test speech server",
-      effect: "read",
+      effect: "mutate",
       description:
         "Test a speech server connection by synthesizing and transcribing a short phrase. Persists nothing.",
     },
-    operationType: "mutation",
   })
     .input(
       z.object({

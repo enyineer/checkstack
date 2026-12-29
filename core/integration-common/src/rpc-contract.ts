@@ -42,13 +42,16 @@ export const integrationContract = {
 
   /** Test a provider connection with given config */
   testProviderConnection: proc({
+    docs: {
+      summary: "Test connection settings before saving them",
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
+    },
     ai: {
       label: "Test integration provider connection",
-      effect: "read",
+      effect: "mutate",
       description:
         "Try a provider connection config against the live provider without saving anything, and report whether it works. Find provider ids with {{tool:integration.listProviders}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [integrationAccess.manage],
   })
@@ -246,6 +249,7 @@ export const integrationContract = {
   /** Test a saved connection */
   testConnection: proc({
     docs: {
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
       summary: "Test a saved connection with its stored credentials",
       notes: [
         "Returns `success: false` with a message instead of throwing when the connection or provider is missing or the provider test fails.",
@@ -253,11 +257,10 @@ export const integrationContract = {
     },
     ai: {
       label: "Test integration connection",
-      effect: "read",
+      effect: "mutate",
       description:
         "Test a saved connection against the live provider and report success or the error. Persists nothing. Find connection ids with {{tool:integration.listConnections}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     // Operate level: testing a saved connection changes nothing.
     access: [integrationAccess.operate],

@@ -38,6 +38,7 @@ export const problemRetentionSettings = defineSettings({
     },
     update: {
       title: "Update problem retention",
+      effect: "destructive",
       description:
         "Change how many days closed problems are kept (7 to 3650). Open, recovering and flapping problems are never deleted.",
     },

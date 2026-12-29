@@ -5,6 +5,7 @@ import {
   PaginationInput,
   proc,
   ResourceIdSchema,
+  whenInput,
 } from "@checkstack/common";
 import { automationAccess, automationResourceTypes } from "./access";
 import {
@@ -824,6 +825,11 @@ export const automationContract = {
     ai: {
       label: "Test automation step",
       effect: "mutate",
+      // Executing runs the action for real, whatever it is.
+      destructiveWhen: whenInput({
+        schema: z.object({ mode: z.string().optional() }),
+        is: ({ mode }) => mode === "execute",
+      }),
       description:
         "Test ONE action of an automation against a fake context (trigger payload and earlier step outputs) without running the whole automation. mode preview renders the exact inputs and runs nothing; mode dryRun simulates the action without side effects (only for actions that support it; the reply carries supportsDryRun and an error saying so otherwise; {{tool:automation.listActions}} lists which); mode execute really runs it and needs confirm true. Prefer preview, then dryRun. Automation ids come from {{tool:automation.listAutomations}}.",
     },

@@ -115,11 +115,11 @@ export const oncallProviderProcedures = {
     .output(z.array(ProviderConnectionOptionSchema).max(200)),
 
   testScheduleProvider: proc({
-    operationType: "mutation",
     userType: "authenticated",
     access: [oncallAccess.schedule.manage],
     instanceAccess: { by: "type" },
     docs: {
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
       summary:
         "Check that a provider connection can be reached and signed in to.",
       description:
@@ -127,7 +127,7 @@ export const oncallProviderProcedures = {
     },
     ai: {
       label: "Test schedule provider",
-      effect: "read",
+      effect: "mutate",
       description:
         "Test the connection of an external schedule provider (for example GoAlert) and report why it fails. Find connections with {{tool:oncall.listProviderConnections}}.",
     },

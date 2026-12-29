@@ -1,4 +1,4 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, whenInput } from "@checkstack/common";
 import { z } from "zod";
 import {
   projectLogEventsForModel,
@@ -31,6 +31,7 @@ import {
   LogStreamSchema,
   CreateLogStreamSchema,
   UpdateLogStreamSchema,
+  LogStreamConfigInputSchema,
   SearchEventsSchema,
   SearchEventsResultSchema,
   FindEventsByTraceIdSchema,
@@ -71,6 +72,19 @@ import {
 } from "./pattern-mute";
 import { logstreamAiTools } from "./ai-tools";
 
+/** Whether an update of a stream says how long its data is kept. */
+const changesRetention = whenInput({
+  schema: z.object({
+    body: z.object({ config: LogStreamConfigInputSchema.optional() }),
+  }),
+  is: ({ body: { config } }) =>
+    [
+      config?.rawRetentionDays,
+      config?.minuteRetentionHours,
+      config?.hourlyRetentionDays,
+    ].some((value) => value !== undefined),
+});
+
 /**
  * Log stream RPC contract (oRPC contract-first). Every write proc declares
  * exactly one `instanceAccess` mode so team-scoping stays coherent with the
@@ -105,6 +119,8 @@ export const logstreamContract = {
     ai: {
       label: "Update log stream",
       effect: "mutate",
+      // Shorter retention deletes stored data at the next cleanup.
+      destructiveWhen: changesRetention,
       description:
         "Update a log stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:logstream.listStreams}}.",
     },

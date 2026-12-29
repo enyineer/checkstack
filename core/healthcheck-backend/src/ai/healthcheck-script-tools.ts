@@ -204,9 +204,10 @@ async function resolveSandboxDowngraded(): Promise<boolean> {
  * is enforced exactly as a direct UI/RPC call. No model call is made, so the
  * spend ledger is untouched.
  *
- * `effect: "read"` - it persists NOTHING about platform config (no health
- * check, no row). It still counts toward the per-principal tool budget
- * (enforced by the chat loop around every tool call).
+ * `effect: "mutate"` - it persists nothing about platform config, but it runs code
+ * the model wrote, which may reach other machines, so the operator sees the
+ * script first. It counts toward the per-principal tool budget (enforced around
+ * every tool call).
  *
  * This is a single-context (healthcheck-only) tool, gated directly by the
  * healthcheck configuration-manage rule at the resolver - no in-execute context
@@ -229,10 +230,16 @@ export function createHealthcheckTestScriptTool(): RegisteredAiTool<
     label: "Test a health check script",
     description:
       "Run a drafted health-check script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error without creating any health check. This is the health-check counterpart of {{tool:automation.testScript}}. Use it to validate a draft before proposing it with {{tool:healthcheck.propose}}. A shell script's non-zero exit comes back as exitCode, not as an error: it is a result the check's rules grade (the default rule is exitCode equals 0). error is set only when the script could not start, threw, or timed out, which fails a real run before any rule. In an inline script, returning success: false fails the run with its message. Never pass real secret values; the sandbox injects placeholders only.",
-    effect: "read",
+    effect: "mutate",
     input: HealthcheckTestScriptInputSchema,
     output: TestScriptOutputSchema,
     requiredAccessRules: [HEALTHCHECK_MANAGE_RULE],
+    async dryRun({ input }) {
+      return {
+        summary: `Run a drafted ${input.context.endsWith("shell") ? "shell script" : "script"} in the sandbox. No health check is saved.`,
+        payload: input,
+      };
+    },
     async execute({ input, rpcClient }) {
       const healthCheckClient = rpcClient.forPlugin(HealthCheckApi);
       const kind =
