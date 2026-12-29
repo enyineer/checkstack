@@ -1,7 +1,16 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { RealUser, ScopedQueryRunner } from "@checkstack/backend-api";
-import { narrowScopes } from "./scope-narrowing";
+import type {
+  ProcedureEffect,
+  RealUser,
+  ScopedQueryRunner,
+} from "@checkstack/backend-api";
+import {
+  resolveEffectiveWriteTools,
+  writeToolsLevelFromScopes,
+  type McpWriteToolsPolicy,
+} from "@checkstack/auth-common";
+import { grantedRulesOf, narrowScopes } from "./scope-narrowing";
 import * as schema from "./schema";
 
 // Re-export the shared bearer extractor so existing import sites in this
@@ -70,6 +79,13 @@ export interface LivePrincipal {
   catalog: string[];
 }
 
+/** The strongest effect each write level allows. */
+const MAX_EFFECT: Record<McpWriteToolsPolicy, ProcedureEffect> = {
+  none: "read",
+  "non-destructive": "mutate",
+  all: "destructive",
+};
+
 /**
  * Build a NARROWED principal from an introspected opaque OAuth token.
  *
@@ -84,9 +100,12 @@ export interface LivePrincipal {
 export function narrowedPrincipalFromSession({
   session,
   principal,
+  writeCeiling,
 }: {
   session: IntrospectedOAuthSession;
   principal: LivePrincipal;
+  /** The most any connected app may change, set by the administrator. */
+  writeCeiling: McpWriteToolsPolicy;
 }): RealUser | undefined {
   const granted = session.scopes.split(" ").filter(Boolean);
   if (granted.length === 0) return undefined;
@@ -98,13 +117,27 @@ export function narrowedPrincipalFromSession({
   });
 
   // Narrow-only: accessRules is replaced by the (subset) narrowed set; teamIds
-  // are inherited verbatim from the live enrichment.
+  // are inherited verbatim from the live enrichment, and what the token may do
+  // with those teams' roles is bounded by `grantedRules`.
   return {
     ...principal.base,
     accessRules: narrowedRules,
     // Marks a delegated (OAuth / MCP) principal, e.g. so it cannot mint a
-    // personal access token. The MCP server reads the write level the user
-    // chose for this connection from the scopes.
-    credential: { kind: "oauth-token", scopes: granted },
+    // personal access token, and carries its bounds (see `UserTokenCredential`).
+    credential: {
+      kind: "oauth-token",
+      scopes: granted,
+      grantedRules: grantedRulesOf({
+        requested: granted,
+        catalog: principal.catalog,
+      }),
+      maxEffect:
+        MAX_EFFECT[
+          resolveEffectiveWriteTools({
+            choice: writeToolsLevelFromScopes(granted),
+            ceiling: writeCeiling,
+          })
+        ],
+    },
   };
 }

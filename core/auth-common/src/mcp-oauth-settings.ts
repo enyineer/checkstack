@@ -58,12 +58,12 @@ export const MCP_WRITE_TOOLS_LABELS = {
 /**
  * The OAuth scopes that carry a connection's chosen write level. A client is
  * granted EXACTLY ONE of them (plus its rule scopes): the consent screen picks
- * it, and the MCP server reads it back from the token on every request. The
+ * it, and it is read back from the token on every request, on every route. The
  * scopes are advertised in discovery, so a client requests all three and the
  * consent screen returns the one the user chose.
  *
  * `all` reuses the long-standing `checkstack:write` bundle scope, so a token
- * issued before the per-connection choice existed still reads as `all` (see
+ * issued with it before the per-connection choice existed reads as `all` (see
  * {@link writeToolsLevelFromScopes}).
  */
 export const MCP_WRITE_TOOLS_SCOPES = {
@@ -85,10 +85,11 @@ export function writeToolsLevelScope(level: McpWriteToolsPolicy): string {
 }
 
 /**
- * The write level a token's granted scopes encode. A token with no level scope
- * was issued before the per-connection choice existed: it reads as `all`, which
- * the MCP server then caps at the admin ceiling, so its effective level is the
- * ceiling (its previous behavior).
+ * The write level a token's granted scopes encode. Without a level scope it is
+ * `none`: an approval that lets a connection change things always names its
+ * level (`consentScopeProblem`), and a client can later ask for a part of what
+ * was approved, without the marker and without a new question. The admin ceiling
+ * caps the level either way.
  */
 export function writeToolsLevelFromScopes(
   scopes: readonly string[],
@@ -97,7 +98,7 @@ export function writeToolsLevelFromScopes(
   if (scopes.includes(MCP_WRITE_TOOLS_SCOPES["non-destructive"])) {
     return "non-destructive";
   }
-  return "all";
+  return scopes.includes(MCP_WRITE_TOOLS_SCOPES.all) ? "all" : "none";
 }
 
 /**
@@ -206,9 +207,10 @@ export const mcpOAuthSettingsSchema = z.object({
   /**
    * The CEILING on tools that change data over MCP: the most any client may
    * get. A user picks the level for each connection on the consent screen, and
-   * the MCP server enforces `min(choice, ceiling)`. Read by ai-backend's MCP
-   * handler on every list/call (through `getMcpWriteToolsPolicy`), so a change
-   * takes effect on every pod immediately.
+   * `min(choice, ceiling)` holds on every route: the RPC middleware enforces it
+   * for each call made with the token, and the MCP server also hides the tools
+   * above it. Read from shared config on every request, so a change takes effect
+   * on every pod immediately.
    */
   writeTools: field
     .enum(MCP_WRITE_TOOLS_POLICIES, {
@@ -290,6 +292,8 @@ export const mcpOAuthSettings = defineSettings({
   default: DEFAULT_MCP_OAUTH_SETTINGS,
   access: authAccess.strategies,
   names: { get: "getMcpOAuthSettings", update: "setMcpOAuthSettings" },
+  // A connected AI tool must not be able to raise its own ceiling.
+  updateInteractiveOnly: true,
   ai: {
     get: {
       title: "Get AI tool settings",

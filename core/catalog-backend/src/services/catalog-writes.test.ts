@@ -101,8 +101,10 @@ function setup({ store: overrides = {} }: { store?: Partial<CatalogWriteStore> }
       }
     },
   };
+  const keepChildrenPrivate = mock(async () => {});
   const writes = createCatalogWriteService({
     store: store as unknown as CatalogWriteStore,
+    authClient: { keepChildrenPrivate },
     notificationClient: {
       upsertNotificationResource: mock(async () => {}),
       removeNotificationResource: mock(async () => {}),
@@ -115,12 +117,37 @@ function setup({ store: overrides = {} }: { store?: Partial<CatalogWriteStore> }
     logger: createMockLogger(),
     getEmitHook: () => emitHook,
   });
-  return { writes, store: mocks, emitted, emittedTx, transactions, writeTx };
+  return { writes, keepChildrenPrivate, store: mocks, emitted, emittedTx, transactions, writeTx };
 }
 
 const created = coreHooks.resourceCreated.id;
 const updated = coreHooks.resourceUpdated.id;
 const deleted = coreHooks.resourceDeleted.id;
+
+describe("catalog write service: what is attached to a deleted system", () => {
+  it("is kept private before anything is deleted", async () => {
+    const { writes, store, keepChildrenPrivate } = setup();
+    keepChildrenPrivate.mockImplementation(async () => {
+      expect(store.deleteSystem).not.toHaveBeenCalled();
+    });
+    await writes.deleteSystem({ id: "s1" });
+    expect(keepChildrenPrivate).toHaveBeenCalledWith({
+      objectType: catalogResourceTypes.system,
+      objectId: "s1",
+    });
+    expect(store.deleteSystem).toHaveBeenCalled();
+  });
+
+  it("stops the delete when that fails", async () => {
+    const { writes, store, emitted, keepChildrenPrivate } = setup();
+    keepChildrenPrivate.mockImplementation(async () => {
+      throw new Error("auth is down");
+    });
+    await expect(writes.deleteSystem({ id: "s1" })).rejects.toThrow("auth is down");
+    expect(store.deleteSystem).not.toHaveBeenCalled();
+    expect(emitted).toEqual([]);
+  });
+});
 
 describe("catalog write service: core.resource lifecycle", () => {
   it("emits created / updated / deleted for systems", async () => {

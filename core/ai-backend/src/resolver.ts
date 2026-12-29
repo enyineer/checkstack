@@ -1,5 +1,9 @@
 import { isRuleGranted } from "@checkstack/common";
-import type { AuthUser } from "@checkstack/backend-api";
+import {
+  credentialCoversRule,
+  isDelegatedCaller,
+  type AuthUser,
+} from "@checkstack/backend-api";
 import type { AiTransport } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { AiToolRegistry } from "./tool-registry";
@@ -102,6 +106,7 @@ export function isToolAllowed({
   transport?: AiTransport;
 }): boolean {
   if (transport && !isToolOnTransport({ tool, transport })) return false;
+  if (tool.interactiveOnly && isDelegatedCaller(principal)) return false;
   const principalAccessRules =
     "accessRules" in principal ? (principal.accessRules ?? []) : [];
   return principalSatisfiesRules({
@@ -138,6 +143,15 @@ export async function isAllowedByTeamGrant({
   }) => Promise<boolean>;
 }): Promise<boolean> {
   if (principal.type !== "user" && principal.type !== "application") {
+    return false;
+  }
+  if (tool.interactiveOnly && isDelegatedCaller(principal)) return false;
+  // An access token uses its user's team roles only for what it was granted.
+  if (
+    !tool.requiredAccessRules.every((rule) =>
+      credentialCoversRule({ user: principal, rule }),
+    )
+  ) {
     return false;
   }
   const held = principal.accessRules ?? [];

@@ -205,7 +205,23 @@ The middleware calls these for you. You need them only for a screen of your own 
 | `canCreate`, `listMyAccessibleResources` | Any signed-in user | What the caller's teams allow. In a frontend, use the [gates](/checkstack/developer-guide/frontend/access-gating/) instead |
 | `explainAccess` | Any signed-in user about themselves | Why a decision came out as it did |
 
-Services call `check`, `listAccessibleObjectIds`, `hasAnyTypeGrant`, `authorizeCreate`, `hasCreateCapability`, `setOwner` and `deleteObjectRelations`. Reach the first three through `context.auth` in a handler.
+Services call `check`, `listAccessibleObjectIds`, `hasAnyTypeGrant`, `authorizeCreate`, `hasCreateCapability`, `setOwner`, `keepChildrenPrivate` and `deleteObjectRelations`. Reach the first three through `context.auth` in a handler.
+
+### Before a parent object is deleted
+
+An object attached to systems can be private, and reachable for its teams, only
+through them. Whoever deletes a parent object calls `auth.keepChildrenPrivate`
+FIRST, while the links still exist, and does not delete when the call fails. It
+marks every attached object that is private right now as private itself, and
+gives the parent's teams the role they reach on it. The catalog does this for
+systems, the only parent type:
+
+```ts
+await authClient.keepChildrenPrivate({
+  objectType: catalogResourceTypes.system,
+  objectId: systemId,
+});
+```
 
 ### Clean up when an object is deleted
 
@@ -422,9 +438,12 @@ would exclude team-scoped users. `bulk` is the correct mode: BEFORE the handler
 runs, the middleware resolves `input[idsParam]`, splits it into the caller's
 manageable subset (global rule OR per-id team grant) and the denied remainder,
 and exposes both on `context.bulkAccess[idsParam]` as
-`{ authorizedIds, deniedIds }`. It fails CLOSED - an S2S error yields an empty
-authorized subset - and a team-scoped caller is never rejected up front; they
-simply receive only their granted ids.
+`{ authorizedIds, deniedIds }`. It fails CLOSED - when the lookup
+fails, the call fails with `SERVICE_UNAVAILABLE` and nothing is changed - and a
+team-scoped caller is never rejected up front; they simply receive only their
+granted ids. A private object is denied to a holder of the global rule too, as
+in the single-item call. Repeated ids are counted once, and a request that names
+more than 10,000 ids is refused with `BAD_REQUEST`.
 
 ```ts
 // contract

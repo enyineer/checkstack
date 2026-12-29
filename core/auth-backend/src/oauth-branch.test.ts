@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { RealUser } from "@checkstack/backend-api";
-import { writeToolsLevelFromScopes } from "@checkstack/auth-common";
+import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
 import { hashOAuthToken, narrowedPrincipalFromSession } from "./oauth-branch";
 
 const CATALOG = [
@@ -24,6 +24,7 @@ function liveUser(accessRules: string[]): RealUser {
 describe("narrowedPrincipalFromSession (§6.3)", () => {
   test("accessRules = granted ∩ liveRules (NOT the full live rules)", () => {
     const principal = narrowedPrincipalFromSession({
+      writeCeiling: "all",
       session: {
         userId: "u1",
         scopes: "incident.incident.read incident.incident.manage",
@@ -39,6 +40,7 @@ describe("narrowedPrincipalFromSession (§6.3)", () => {
 
   test("teamIds are inherited verbatim from the live enrichment", () => {
     const principal = narrowedPrincipalFromSession({
+      writeCeiling: "all",
       session: { userId: "u1", scopes: "incident.incident.read" },
       principal: {
         base: liveUser(["incident.incident.read"]),
@@ -51,6 +53,7 @@ describe("narrowedPrincipalFromSession (§6.3)", () => {
 
   test("a rule the principal has since LOST is dropped (live narrowing)", () => {
     const principal = narrowedPrincipalFromSession({
+      writeCeiling: "all",
       session: { userId: "u1", scopes: "incident.incident.manage" },
       principal: {
         // The live user no longer has manage.
@@ -63,6 +66,7 @@ describe("narrowedPrincipalFromSession (§6.3)", () => {
 
   test("a token with no granted scopes is treated as unauthenticated", () => {
     const principal = narrowedPrincipalFromSession({
+      writeCeiling: "all",
       session: { userId: "u1", scopes: "" },
       principal: { base: liveUser(["incident.incident.read"]), catalog: CATALOG },
     });
@@ -71,6 +75,7 @@ describe("narrowedPrincipalFromSession (§6.3)", () => {
 
   test("admin token carries the concrete granted set, never the bare wildcard", () => {
     const principal = narrowedPrincipalFromSession({
+      writeCeiling: "all",
       session: { userId: "u1", scopes: "checkstack:write" },
       principal: { base: liveUser(["*"]), catalog: CATALOG },
     });
@@ -78,26 +83,47 @@ describe("narrowedPrincipalFromSession (§6.3)", () => {
     expect(principal?.accessRules).not.toContain("*");
   });
 
-  test("carries the connection's chosen write level for the MCP server", () => {
-    const credentialOf = (scopes: string) =>
-      narrowedPrincipalFromSession({
-        session: { userId: "u1", scopes },
-        principal: { base: liveUser(["*"]), catalog: CATALOG },
-      })?.credential;
-    const levelOf = (scopes: string) => {
-      const credential = credentialOf(scopes);
-      if (credential?.kind !== "oauth-token") throw new Error("expected an OAuth credential");
-      return writeToolsLevelFromScopes(credential.scopes);
-    };
-    expect(credentialOf("checkstack:read checkstack:write")).toEqual({
-      kind: "oauth-token",
-      scopes: ["checkstack:read", "checkstack:write"],
-    });
-    expect(levelOf("checkstack:read checkstack:write")).toBe("all");
-    expect(levelOf("checkstack:read checkstack:write:safe")).toBe("non-destructive");
-    expect(levelOf("checkstack:read checkstack:write:none")).toBe("none");
-    // A token issued before the choice existed reads as all (the ceiling).
-    expect(levelOf("checkstack:read")).toBe("all");
+  const credentialOf = ({
+    scopes,
+    rules = ["*"],
+    writeCeiling = "all",
+  }: {
+    scopes: string;
+    rules?: string[];
+    writeCeiling?: McpWriteToolsPolicy;
+  }) => {
+    const credential = narrowedPrincipalFromSession({
+      session: { userId: "u1", scopes },
+      principal: { base: liveUser(rules), catalog: CATALOG },
+      writeCeiling,
+    })?.credential;
+    if (credential?.kind !== "oauth-token") throw new Error("expected an OAuth credential");
+    return credential;
+  };
+
+  test("carries the write level: the lower of the user's choice and the ceiling", () => {
+    const effectOf = (scopes: string, writeCeiling?: McpWriteToolsPolicy) =>
+      credentialOf({ scopes, writeCeiling }).maxEffect;
+    expect(effectOf("checkstack:read checkstack:write")).toBe("destructive");
+    expect(effectOf("checkstack:read checkstack:write:safe")).toBe("mutate");
+    expect(effectOf("checkstack:read checkstack:write:none")).toBe("read");
+    expect(effectOf("checkstack:read")).toBe("read");
+    expect(effectOf("checkstack:read checkstack:write", "non-destructive")).toBe("mutate");
+    expect(effectOf("checkstack:read checkstack:write", "none")).toBe("read");
+    expect(effectOf("checkstack:read checkstack:write:none", "all")).toBe("read");
+  });
+
+  test("carries every rule the scopes stand for, held or not, but never the wildcard", () => {
+    // The user's team roles are not in their rules, so what bounds them must
+    // not be narrowed to those rules.
+    const read = credentialOf({ scopes: "checkstack:read", rules: [] });
+    expect([...read.grantedRules].sort()).toEqual([
+      "anomaly.anomaly.read",
+      "incident.incident.read",
+    ]);
+    expect(credentialOf({ scopes: "* incident.incident.read" }).grantedRules).toEqual([
+      "incident.incident.read",
+    ]);
   });
 });
 

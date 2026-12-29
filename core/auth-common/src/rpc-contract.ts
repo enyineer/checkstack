@@ -393,6 +393,7 @@ export const authContract = {
         "Change the name or email of the user making this request. Only the caller's own profile can be changed; use {{tool:auth.updateUserRoles}} for other users' roles.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .route({ method: "PATCH" })
@@ -457,6 +458,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: {
       summary:
@@ -486,6 +488,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: {
       summary:
@@ -521,6 +524,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: {
       summary:
@@ -558,6 +562,7 @@ export const authContract = {
         "Revoke one of the signed-in user's own personal access tokens (API tokens) by id from {{tool:auth.listPersonalAccessTokens}}. Anything using the token stops working immediately. Cannot be undone.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: {
       summary:
@@ -872,6 +877,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
   })
     .input(CreateCredentialUserInputSchema)
@@ -950,6 +956,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
   })
     .input(revokeSessionInputSchema.extend({ userId: ResourceIdSchema }))
@@ -970,6 +977,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
   })
     .input(revokeAllSessionsOptionsSchema.extend({ userId: ResourceIdSchema }))
@@ -1170,6 +1178,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -1198,6 +1207,7 @@ export const authContract = {
         "Mark one or more users' email addresses as verified (only when you trust the address, e.g. it comes from your company directory). Find user ids and their current verified state with {{tool:auth.getUsers}}. Placeholders like name@ldap.local are skipped. Audited.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
   })
     .route({ method: "POST" })
@@ -1279,6 +1289,7 @@ export const authContract = {
         "Approve or deny pending account link requests from {{tool:auth.listAccountLinkRequests}}. Approve only when the operator confirms the external account belongs to the target user; a matching email is not proof. Returns a result per request.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
   })
     .route({ method: "POST" })
@@ -1476,6 +1487,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(z.object({ requestId: ResourceIdSchema }))
@@ -2000,6 +2012,7 @@ export const authContract = {
       projectResult: projectCreatedApplicationForModel,
     },
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.applications],
   })
     .input(
@@ -2108,6 +2121,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.applications],
   })
     .input(
@@ -2358,6 +2372,7 @@ export const authContract = {
       notes: [
         "Resources the team owned lose that owner relation.",
         "Needs the global team manage rule or being a manager of this team.",
+        "Refused with CONFLICT while the team is the only one that can open a private resource; the error names them. Give another team access or end the privacy first.",
       ],
       idempotent: true,
     },
@@ -2403,6 +2418,7 @@ export const authContract = {
         "Add a user to a team as a member. Find the user id with {{tool:auth.searchUsers}} and the team id with {{tool:auth.getTeams}}.",
     },
     userType: "authenticated",
+    interactiveOnly: true,
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
       summary:
@@ -2432,6 +2448,7 @@ export const authContract = {
         "Remove a user from a team, revoking the access the team grants them. Find members with {{tool:auth.getTeam}}.",
     },
     userType: "authenticated",
+    interactiveOnly: true,
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
       summary:
@@ -2464,6 +2481,7 @@ export const authContract = {
         "Add an API application (service account) to a team, so it can use what the team can, for example a CI key for one team's systems. Find the application id with {{tool:auth.getApplications}} and the team id with {{tool:auth.getTeams}}.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.applications],
     accessNote: {
       summary:
@@ -2496,6 +2514,7 @@ export const authContract = {
         "Remove an API application (service account) from a team, revoking the access the team gives it. Find the applications of a team with {{tool:auth.getTeam}}.",
     },
     userType: "authenticated",
+    interactiveOnly: true,
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
       summary:
@@ -2528,6 +2547,7 @@ export const authContract = {
         "Make a team member a manager of the team so they can administer it. Find ids with {{tool:auth.getTeam}}.",
     },
     userType: "authenticated",
+    interactiveOnly: true,
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
       summary:
@@ -2557,6 +2577,7 @@ export const authContract = {
         "Remove a user's manager role on a team. Find managers with {{tool:auth.getTeam}}.",
     },
     userType: "authenticated",
+    interactiveOnly: true,
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
       summary:
@@ -2722,6 +2743,9 @@ export const authContract = {
       summary: "Remove a team's access to one resource",
       sideEffects: [
         "Deletes all of the team's relations on the resource.",
+      ],
+      notes: [
+        "Refused with CONFLICT when the resource is private and no other team could open it any more. Give another team access or call auth.setObjectPublic first.",
       ],
       idempotent: true,
     },
@@ -3400,6 +3424,28 @@ export const authContract = {
   })
     .input(z.object({ objectType: ResourceIdSchema }))
     .output(z.array(z.string())),
+
+  // Called BEFORE an object other things are attached to (a system) is deleted.
+  keepChildrenPrivate: proc({
+    docs: {
+      summary: "Keep what is attached to an object private when it is deleted (service only)",
+      description: "An attached object can be private, and reachable for its teams, only through its parent. Call this before deleting a parent object, while its links still exist, and do not delete it when this fails.",
+      sideEffects: [
+        "Marks every attached object that is private right now as private itself.",
+        "Gives the parent's teams, directly, the role they reach on it through the parent. A role a team already holds is never lowered.",
+      ],
+      idempotent: true,
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."), objectId: ResourceIdSchema }))
+    .output(z.void()),
 
   // Delete every tuple for an object (called when a resource is deleted, to
   // clean up its grants). Replaces deleteResourceGrants.

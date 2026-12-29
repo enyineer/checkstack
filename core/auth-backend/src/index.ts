@@ -37,6 +37,7 @@ import {
   signInSettingsPage,
   aiToolsSettingsPage,
   mcpOAuthSettings,
+  type McpWriteToolsPolicy,
   registrationSettings,
 } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -166,6 +167,12 @@ export default createBackendPlugin({
     // Disabling MCP must also stop already-issued OAuth tokens, not only new
     // sign-ins, so the bearer branch below checks it.
     let mcpOAuthEnabled = false;
+    // The administrator's limit on what connected apps may change. Read from
+    // shared config for every token request, so lowering it applies on every pod
+    // at once. Set in `init`.
+    let readWriteToolsCeiling:
+      | (() => Promise<McpWriteToolsPolicy>)
+      | undefined;
     let db: SafeDatabase<typeof schema> | undefined;
     // Shared auth read-path cache (user->roles, role->rules, anon invalidation).
     // Set during init once the CacheManager is available; the `validate` closure
@@ -394,6 +401,10 @@ export default createBackendPlugin({
           // narrowing carries into the transaction closure below (a `let` from
           // the outer scope would widen back inside a nested function).
           const resolvedAuthCache = authCache;
+          // Fail closed: a limit that cannot be read allows no changes.
+          const writeCeiling = await (
+            readWriteToolsCeiling?.() ?? Promise.resolve("none" as const)
+          ).catch(() => "none" as const);
           // introspect -> user -> enrich -> access-rule catalog are all pure
           // DB reads, so run the whole branch under a single scoped transaction
           // (one `SET LOCAL search_path`), threading the same `tx` down into
@@ -425,6 +436,7 @@ export default createBackendPlugin({
               return narrowedPrincipalFromSession({
                 session,
                 principal: { base, catalog: catalogRows.map((r) => r.id) },
+                writeCeiling,
               });
             },
           });
@@ -634,6 +646,10 @@ export default createBackendPlugin({
             registrationAllowed: platformRegistrationConfig.allowRegistration,
             mcpOAuthConfig,
           };
+        };
+        readWriteToolsCeiling = async () => {
+          const { writeTools } = await settings.get(mcpOAuthSettings);
+          return writeTools;
         };
         type AuthSettings = Awaited<ReturnType<typeof loadAuthSettings>>;
         // In-memory change detection only: compare the serialized settings

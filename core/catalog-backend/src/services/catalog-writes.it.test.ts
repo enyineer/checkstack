@@ -54,6 +54,7 @@ describe.skipIf(!isIntegrationEnabled())(
       }) as unknown as EmitHookFn;
       writes = createCatalogWriteService({
         store,
+        authClient: { keepChildrenPrivate: async () => {} },
         notificationClient: {
           upsertNotificationResource: mock(async () => {}),
           removeNotificationResource: mock(async () => {}),
@@ -193,6 +194,7 @@ describe.skipIf(!isIntegrationEnabled())(
       store = new EntityService(testDb.db);
       writes = createCatalogWriteService({
         store,
+        authClient: { keepChildrenPrivate: async () => {} },
         notificationClient: {
           upsertNotificationResource: mock(async () => {}),
           removeNotificationResource: mock(async () => {}),

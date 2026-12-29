@@ -252,4 +252,40 @@ describe("a team's access never changes without a question that says who loses w
       procedure: "removeRelation",
     });
   });
+
+  it("ends the privacy before the last team goes", async () => {
+    harness.setApi("auth.api", {
+      useSession: () => ({ data: { user: { id: "me" } }, isPending: false }),
+    });
+    harness.setQueryData({
+      "auth.listObjectRelations": {
+        teams: [{ teamId: "t1", teamName: "Payments", relation: "owner" }],
+        isPublic: false,
+      },
+      "auth.getTeams": [{ id: "t1", name: "Payments", memberCount: 5 }],
+      "auth.listObjectRelationsBulk": { objects: [] },
+      "auth.resolveResourceNames": { names: {}, missing: [] },
+      "auth.canManageObjectAccess": { allowed: true },
+      "auth.getMyTeams": { teams: [] },
+    });
+    show(
+      <TeamAccessEditor
+        resourceType="catalog.system"
+        resourceId="s1"
+        embedded
+        subject="this system"
+      />,
+    );
+    click("Remove Payments");
+    fireEvent.click(
+      within(await screen().findByRole("dialog")).getByRole("button", { name: "Remove team" }),
+    );
+    await waitFor(() =>
+      expect(harness.calls.map((call) => call.procedure)).toEqual([
+        "setObjectPublic",
+        "removeRelation",
+      ]),
+    );
+    expect(harness.calls[0]?.input).toMatchObject({ isPublic: true });
+  });
 });

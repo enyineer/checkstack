@@ -144,6 +144,7 @@ export const createCatalogRouter = ({
     catalogWrites ??
     createCatalogWriteService({
       store: entityService,
+      authClient,
       notificationClient,
       cache,
       logger,

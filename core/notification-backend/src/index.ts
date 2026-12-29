@@ -19,6 +19,7 @@ import {
   coreServices,
   coreHooks,
   configRegistryValidatorExtensionPoint,
+  isDelegatedCaller,
 } from "@checkstack/backend-api";
 import { createNotificationConfigValidator } from "./config-registry-validator";
 import {
@@ -366,7 +367,10 @@ export default createBackendPlugin({
             frontendBaseUrl: () => getBaseUrl() ?? baseUrl,
             getRequestUserId: async (req) => {
               const principal = await auth.authenticate(req);
-              return principal && "id" in principal ? principal.id : undefined;
+              // Linking a channel needs the person's own session, not a token.
+              return principal && "id" in principal && !isDelegatedCaller(principal)
+                ? principal.id
+                : undefined;
             },
           }),
           path: "/identity",
@@ -583,7 +587,10 @@ export default createBackendPlugin({
           logger,
           getRequestUserId: async (req) => {
             const principal = await auth.authenticate(req);
-            return principal && "id" in principal ? principal.id : undefined;
+            // Linking a channel needs the person's own session, not a token.
+              return principal && "id" in principal && !isDelegatedCaller(principal)
+                ? principal.id
+                : undefined;
           },
         });
         rpc.registerHttpHandler({ handler: oauthHandler, path: "/oauth" });

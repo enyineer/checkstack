@@ -300,6 +300,7 @@ function createWorld() {
 
   const writes = createCatalogWriteService({
     store,
+    authClient: { keepChildrenPrivate: async () => {} },
     notificationClient,
     cache,
     logger,

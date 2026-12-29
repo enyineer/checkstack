@@ -52,7 +52,12 @@ const viaPat: AuthUser = {
 };
 const viaOAuth: AuthUser = {
   ...alice,
-  credential: { kind: "oauth-token", scopes: ["checkstack:read"] },
+  credential: {
+    kind: "oauth-token",
+    scopes: ["checkstack:read"],
+    grantedRules: [],
+    maxEffect: "destructive",
+  },
 };
 const service: AuthUser = { type: "service", pluginId: "some-plugin" };
 

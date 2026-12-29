@@ -356,18 +356,25 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
       })}${endsPrivate ? " It stops being private: everyone whose role allows it can see it." : ""}`,
     });
     if (!confirmed) return;
+    if (endsPrivate) {
+      // First, and only then the team: while it is private, its last team
+      // cannot go.
+      try {
+        await setSettingsMutation.mutateAsync({
+          objectType: resourceType,
+          objectId: resourceId,
+          isPublic: true,
+        });
+      } catch {
+        // Shown next to the list (`failedChange`); the team keeps its access.
+        return;
+      }
+    }
     removeAccessMutation.mutate({
       objectType: resourceType,
       objectId: resourceId,
       teamId,
     });
-    if (endsPrivate) {
-      setSettingsMutation.mutate({
-        objectType: resourceType,
-        objectId: resourceId,
-        isPublic: true,
-      });
-    }
   };
 
   const typedAccessList = accessList;

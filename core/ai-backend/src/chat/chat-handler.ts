@@ -84,6 +84,15 @@ export function createChatRequestHandler({
       );
     }
 
+    if (principal.credential?.kind === "oauth-token") {
+      // A connected app is bounded by what the user granted it, per tool, over
+      // MCP. The in-app chat is the user's own.
+      return Response.json(
+        { error: "Connected apps use the MCP server, not the AI chat." },
+        { status: 403 },
+      );
+    }
+
     let body: z.infer<typeof ChatRequestBodySchema>;
     try {
       const parsed = ChatRequestBodySchema.safeParse(await req.json());

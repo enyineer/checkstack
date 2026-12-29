@@ -152,6 +152,7 @@ describe("canMintPersonalAccessToken", () => {
 
   it("refuses a request authenticated by an OAuth (MCP) token", () => {
     const viaOAuth = narrowedPrincipalFromSession({
+      writeCeiling: "all",
       session: { userId: "u1", scopes: "*" },
       principal: { base: owner, catalog: ["incident.incident.read"] },
     });

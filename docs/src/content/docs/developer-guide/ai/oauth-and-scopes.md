@@ -27,13 +27,13 @@ A scope string is a fully-qualified access-rule ID, the same vocabulary the auth
 - `checkstack:read` expands to every registered `*.read` rule.
 - `checkstack:write` expands to every registered `*.read`, `*.operate` and `*.manage` rule. Narrowing honors level implication: a principal holding only `manage` still carries the implied `operate` and `read` rules.
 
-Three further scopes carry the **write level** a user chose for one connection. They grant no access rules themselves (except that `checkstack:write:safe` expands like the write bundle); the MCP server reads them off the narrowed principal to cap tool effects:
+Three further scopes carry the **write level** a user chose for one connection. They grant no access rules themselves (except that `checkstack:write:safe` expands like the write bundle); the platform reads them on every call, over MCP, RPC and REST alike, to cap what the call may do:
 
 - `checkstack:write:none` - read-only.
 - `checkstack:write:safe` - non-destructive (create and update, never delete or revoke).
 - `checkstack:write` - everything (it doubles as the write bundle and the `all` marker).
 
-A client is granted exactly one of them (plus its rule scopes). A token with none of them was issued before the per-connection choice existed; it reads as `all` and is capped at the admin ceiling, so its behavior is unchanged. See [MCP server](/checkstack/developer-guide/ai/mcp-server/) for how the choice and the ceiling combine.
+A client is granted exactly one of them (plus its rule scopes). A token with none of them is read-only. The consent endpoint refuses an approval that names no scopes, or that grants an `operate` or `manage` rule without a level that allows changes. The level is always capped at the admin ceiling. See [MCP server](/checkstack/developer-guide/ai/mcp-server/) for how the choice and the ceiling combine.
 
 Bundles are expanded from the live access-rule catalog before any intersection, so a bundle can only ever narrow. They never drift, because they are derived from the catalog rather than a hand-maintained list.
 
@@ -68,6 +68,26 @@ Because this runs live on every call:
 - An admin (`*`) can mint a token for any granted rule, but the token carries the concrete expanded set, never the bare `*` wildcard, so a leaked admin token is not a god-token.
 
 The authorization middleware remains the single enforcement point. The OAuth branch only produces a narrowed principal; every handler re-checks authorization against it exactly as for any other caller.
+
+## What the middleware checks for a token
+
+A user can also reach a resource through a team role, and team roles are looked up by user id. The middleware therefore applies the token's limits to every call before it looks at any rule or team:
+
+- **Scope.** Every access rule of the procedure must be covered by the granted scopes. A team role on an object counts only when the token was granted the rule for that type and action (`catalog.system.manage` to change a system through a team). `context.auth` in a handler applies the same limit.
+- **Write level.** The effect in the procedure's contract (`read`, `mutate`, `destructive`) must be within the lower of the connection's choice and the admin ceiling. If the ceiling cannot be read, the token may only read.
+- **Interactive-only procedures.** A procedure that declares `interactiveOnly: true` refuses every delegated credential, a [personal access token](/checkstack/user-guide/reference/personal-access-tokens/) included. Declare it on what outlives the token that made the call: sign-in credentials, the contact address, delivery channels, sessions, tokens and team membership.
+
+```ts
+revokeMySession: proc({
+  operationType: "mutation",
+  userType: "user",
+  access: [],
+  interactiveOnly: true,
+  // ...docs, ai
+})
+```
+
+If your plugin looks up team grants through a service client instead of `context.auth`, call `credentialCoversRule({ user, rule })` from `@checkstack/backend-api` first. An HTTP handler outside the RPC router calls `credentialAllowsEffect({ user, effect })` before it writes. Applications and services act for themselves and are not limited by either.
 
 ## Dynamic Client Registration and rate-limiting
 

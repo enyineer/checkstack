@@ -58,6 +58,7 @@ export {
   type ResourceResolver,
   type RpcClient,
   type ServiceUser,
+  type ProcedureEffect,
   type UserTokenCredential,
   coreServices,
   namesToResources,
@@ -157,6 +158,15 @@ export {
   type ContractRouter,
 } from "./rpc";
 export { releaseDeletedGrants } from "./release-grants";
+export {
+  ACCESS_IDS_PER_CALL,
+  listAccessibleInBatches,
+} from "./access-id-batches";
+export {
+  credentialAllowsEffect,
+  credentialCoversRule,
+  isDelegatedCaller,
+} from "./delegated-credential";
 export {
   resolveProcedureEmissions,
 } from "./procedure-emits";

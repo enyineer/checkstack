@@ -744,7 +744,12 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
   describe("per-connection write level (min(choice, ceiling))", () => {
     const withChoice = (level: McpWriteToolsPolicy): AuthUser => ({
       ...managerPrincipal,
-      credential: { kind: "oauth-token", scopes: ["checkstack:read", writeToolsLevelScope(level)] },
+      credential: {
+        kind: "oauth-token",
+        scopes: ["checkstack:read", writeToolsLevelScope(level)],
+        grantedRules: managerPrincipal.accessRules ?? [],
+        maxEffect: "destructive",
+      },
     });
 
     test("the user's read-only choice caps a permissive ceiling", async () => {

@@ -337,7 +337,7 @@ The types enforce the rest of the metadata:
 - `ai` is required on every `user`, `public` and `authenticated` procedure: `{ label, effect, description }`, a deliberate `{ exclude }` with a reason, or `{ handTool }` for a cross-procedure workflow. A `mutate` or `destructive` effect generates the mutation tool, its dry run and the confirm card (`preview`) from the procedure, so you do not hand-write a propose tool. `service` and `anonymous` procedures carry `docs` and no `ai`.
 - The operation (query or mutation) is derived from `ai.effect`. Only a procedure with nothing to derive it from (`exclude`, `handTool`, `service`, `anonymous`) or a read that must be a `POST` states `operationType` itself.
 - `instanceAccess` is required whenever `access` names a rule minted by `defineResource`. `{ by: "global" }` is the explicit "not team-scoped" marker.
-- Optional metadata: `deletes` (drop team grants of deleted objects), `gitops: { kind, idParam }` (enforce the GitOps lock), `emits` (broadcast a signal after a successful call), `accessNote` (document handler-enforced authorization), `deprecated`.
+- Optional metadata: `deletes` (drop team grants of deleted objects), `gitops: { kind, idParam }` (enforce the GitOps lock), `emits` (broadcast a signal after a successful call), `accessNote` (document handler-enforced authorization), `interactiveOnly` (refuse access tokens and connected apps, see [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/)), `deprecated`.
 
 See [Common plugin guidelines](/checkstack/developer-guide/common/plugins/) and the AI parity requirements in [AI tool registry](/checkstack/developer-guide/ai/tool-registry/).
 

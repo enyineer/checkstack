@@ -100,7 +100,7 @@ import { authenticationUnavailableResponse } from "./plugin-manager/request-auth
 import { createPluginInstanceStates } from "./services/plugin-instance-states";
 import { createPluginJobs } from "./plugin-manager/plugin-jobs";
 import { verificationSweepJob } from "./services/verification";
-import { legacyRename, stampPeerIp } from "@checkstack/backend-api";
+import { credentialAllowsEffect, legacyRename, stampPeerIp } from "@checkstack/backend-api";
 import { setPluginLegacyApi } from "./plugin-manager/legacy-api-dispatch";
 import { incompatiblePluginsNotice } from "./plugin-manager/upgrade-notice";
 import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
@@ -970,7 +970,7 @@ const init = async () => {
     const hasAccess =
       isRuleGranted({ granted: accessRules, rule: requiredAccess }) ||
       isRuleGranted({ granted: anonymous, rule: requiredAccess });
-    if (!hasAccess) {
+    if (!hasAccess || !credentialAllowsEffect({ user, effect: "mutate" })) {
       return c.json({ error: "Access denied" }, 403);
     }
 
@@ -1626,8 +1626,9 @@ const fetch = async (
         if (response) return response;
         throw error;
       }
-      // Only RealUser (type: 'user') can have a private channel
-      if (user?.type === "user") {
+      // Only RealUser (type: 'user') can have a private channel. A connected app
+      // is bounded by what the user granted it, which this channel is not.
+      if (user?.type === "user" && user.credential?.kind !== "oauth-token") {
         userId = user.id;
       }
     }

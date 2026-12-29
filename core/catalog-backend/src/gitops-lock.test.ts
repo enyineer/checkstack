@@ -69,7 +69,7 @@ function buildRouter() {
   const router = createCatalogRouter({
     database: database as never,
     notificationClient: {} as never,
-    authClient: {} as never,
+    authClient: { keepChildrenPrivate: async () => {} } as never,
     pluginId: "test-catalog",
     cache: passthroughCache,
     logger: createMockLogger() as Logger,

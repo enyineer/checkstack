@@ -9,6 +9,8 @@ import {
   PUBLIC_SUBJECT_TYPE,
   TEAM_ROLES,
   evaluateAccess,
+  inheritedRoleSatisfies,
+  isPrivateObject,
   teamRolesSatisfying,
   teamRoleSatisfies,
   type InheritedAccess,
@@ -60,6 +62,40 @@ export interface ObjectOwner {
   teamId: string;
   teamName: string;
   relation: "owner" | "editor";
+}
+
+/** What a write of the store changed on the objects of one type. */
+export interface GrantChange {
+  objectType: string;
+  objectIds: string[];
+  teamIds: string[];
+}
+
+/** Rows per write statement (well below Postgres' bind-parameter limit). */
+const WRITE_BATCH = 500;
+
+/**
+ * PURE: the role `teamId` reaches on a child through its linked systems, as one
+ * role: the highest whose action the inheritance rule satisfies. Undefined when
+ * the team reaches nothing.
+ */
+export function inheritedTeamRole({
+  inherited,
+  teamId,
+}: {
+  inherited: InheritedAccess | undefined;
+  teamId: string;
+}): TeamRole | undefined {
+  const teamIds = new Set([teamId]);
+  const highestFirst = [
+    ["owner", "share"],
+    ["editor", "manage"],
+    ["responder", "operate"],
+    ["viewer", "read"],
+  ] as const;
+  return highestFirst.find(([, action]) =>
+    inheritedRoleSatisfies({ inherited, teamIds, action }),
+  )?.[0];
 }
 
 const relationRank = (relation: string): number => (relation === "owner" ? 0 : 1);
@@ -1051,6 +1087,282 @@ export class RelationTupleStore {
           .onConflictDoNothing();
       }
     });
+  }
+
+  /**
+   * Keep what is attached to an object private when the object goes away.
+   *
+   * A child's privacy and its teams can come from its linked parents alone, so
+   * deleting a parent would open the child to everybody and lock its teams out.
+   * Every child that is private right now therefore gets its OWN privacy marker,
+   * and the parent's teams get, directly, the role they reach through their
+   * systems today: nobody gains anything. A role a team already holds is never
+   * lowered, and an object keeps its one owner (a second one becomes editor).
+   *
+   * MUST run while the links and the parent's tuples still exist. Idempotent.
+   * Throws when a contributor cannot name its links: the caller must then not
+   * delete the parent.
+   */
+  async keepChildrenPrivate({
+    objectType,
+    objectId,
+  }: {
+    objectType: string;
+    objectId: string;
+  }): Promise<GrantChange[]> {
+    const childTypes = this.inheritance?.childTypesOf(objectType) ?? [];
+    if (childTypes.length === 0) return [];
+    const parentTeams = await this.db
+      .selectDistinct({ teamId: schema.relationTuple.subjectId })
+      .from(schema.relationTuple)
+      .where(
+        and(
+          eq(schema.relationTuple.objectType, objectType),
+          eq(schema.relationTuple.objectId, objectId),
+          eq(schema.relationTuple.subjectType, "team"),
+          inArray(schema.relationTuple.relation, [...TEAM_ROLES]),
+        ),
+      );
+    const teamIds = parentTeams.map((row) => row.teamId).toSorted();
+    const changes: GrantChange[] = [];
+    for (const childType of childTypes) {
+      const children = await this.inheritance
+        ?.get(childType)
+        ?.childrenOf({ parentIds: [objectId] });
+      const childIds = [...new Set([...(children?.values() ?? [])].flat())];
+      const kept: string[] = [];
+      for (let i = 0; i < childIds.length; i += WRITE_BATCH) {
+        kept.push(
+          ...(await this.keepPrivate({
+            objectType: childType,
+            objectIds: childIds.slice(i, i + WRITE_BATCH),
+            teamIds,
+          })),
+        );
+      }
+      if (kept.length > 0) {
+        changes.push({ objectType: childType, objectIds: kept, teamIds });
+      }
+    }
+    return changes;
+  }
+
+  /** One batch of {@link keepChildrenPrivate}; returns the ids that were private. */
+  private async keepPrivate({
+    objectType,
+    objectIds,
+    teamIds,
+  }: {
+    objectType: string;
+    objectIds: string[];
+    teamIds: string[];
+  }): Promise<string[]> {
+    const [own, inherited, owners] = await Promise.all([
+      this.decisionTuples({ objectType, objectIds, userTeamIds: teamIds }),
+      this.inheritedAccessFor({ objectType, objectIds, userTeamIds: teamIds }),
+      this.getObjectOwners({ objectType, objectIds }),
+    ]);
+    const owned = new Set(owners.map((owner) => owner.objectId));
+    const privateIds = objectIds.filter((id) =>
+      isPrivateObject({
+        tuples: own.get(id) ?? [],
+        inherited: inherited.get(id),
+      }),
+    );
+    if (privateIds.length === 0) return [];
+
+    const roles: Array<{ objectId: string; teamId: string; role: TeamRole }> = [];
+    for (const objectId of privateIds) {
+      for (const teamId of teamIds) {
+        const reached = inheritedTeamRole({
+          inherited: inherited.get(objectId),
+          teamId,
+        });
+        if (!reached) continue;
+        const role = reached === "owner" && owned.has(objectId) ? "editor" : reached;
+        // TEAM_ROLES is ordered from the weakest role to the strongest.
+        const atLeast = new Set<string>(TEAM_ROLES.slice(TEAM_ROLES.indexOf(role)));
+        const holdsIt = (own.get(objectId) ?? []).some(
+          (tuple) => tuple.subjectId === teamId && atLeast.has(tuple.relation),
+        );
+        if (holdsIt) continue;
+        if (role === "owner") owned.add(objectId);
+        roles.push({ objectId, teamId, role });
+      }
+    }
+
+    await this.db.transaction(async (tx) => {
+      await tx
+        .insert(schema.relationTuple)
+        .values(
+          privateIds.map((objectId) => ({
+            objectType,
+            objectId,
+            relation: PRIVATE_RELATION,
+            subjectType: PUBLIC_SUBJECT_TYPE,
+            subjectId: PUBLIC_SUBJECT_ID,
+          })),
+        )
+        .onConflictDoNothing();
+      // One statement per team and role: a team holds exactly one role.
+      const batches = new Map<string, typeof roles>();
+      for (const entry of roles) {
+        const key = `${entry.teamId}:${entry.role}`;
+        batches.set(key, [...(batches.get(key) ?? []), entry]);
+      }
+      for (const batch of batches.values()) {
+        const [{ teamId, role }] = batch;
+        const ids = batch.map((entry) => entry.objectId);
+        await tx
+          .delete(schema.relationTuple)
+          .where(
+            and(
+              eq(schema.relationTuple.objectType, objectType),
+              inArray(schema.relationTuple.objectId, ids),
+              eq(schema.relationTuple.subjectType, "team"),
+              eq(schema.relationTuple.subjectId, teamId),
+              inArray(schema.relationTuple.relation, [...TEAM_ROLES]),
+            ),
+          );
+        await tx
+          .insert(schema.relationTuple)
+          .values(
+            ids.map((objectId) => ({
+              objectType,
+              objectId,
+              relation: role,
+              subjectType: "team",
+              subjectId: teamId,
+            })),
+          )
+          .onConflictDoNothing();
+      }
+    });
+    return privateIds;
+  }
+
+  /**
+   * The private objects NOBODY could reach any more without `teamId`: they carry
+   * the privacy marker, this team reaches them, and no other team does (directly
+   * or through a linked system). Global rules do not open a private object, not
+   * even an administrator's.
+   *
+   * With `object`, only the team's DIRECT role on that object is thought away
+   * (it is being removed), which can also strand what is attached to it.
+   * Otherwise every role of the team is (the team is being deleted).
+   */
+  async listPrivateObjectsOnlyReachedBy({
+    teamId,
+    object,
+  }: {
+    teamId: string;
+    object?: { objectType: string; objectId: string };
+  }): Promise<Array<{ objectType: string; objectId: string }>> {
+    const goes = (role: { objectType: string; objectId: string; teamId: string }) =>
+      role.teamId === teamId &&
+      (!object ||
+        (role.objectType === object.objectType && role.objectId === object.objectId));
+    const marked = await this.db
+      .select({
+        objectType: schema.relationTuple.objectType,
+        objectId: schema.relationTuple.objectId,
+      })
+      .from(schema.relationTuple)
+      .where(
+        and(
+          eq(schema.relationTuple.subjectType, PUBLIC_SUBJECT_TYPE),
+          eq(schema.relationTuple.subjectId, PUBLIC_SUBJECT_ID),
+          eq(schema.relationTuple.relation, PRIVATE_RELATION),
+          object
+            ? or(
+                and(
+                  eq(schema.relationTuple.objectType, object.objectType),
+                  eq(schema.relationTuple.objectId, object.objectId),
+                ),
+                inArray(
+                  schema.relationTuple.objectType,
+                  this.inheritance?.childTypesOf(object.objectType) ?? [],
+                ),
+              )
+            : undefined,
+        ),
+      );
+    const idsByType = new Map<string, string[]>();
+    for (const { objectType, objectId } of marked) {
+      const ids = idsByType.get(objectType);
+      if (ids) ids.push(objectId);
+      else idsByType.set(objectType, [objectId]);
+    }
+    const orphans: Array<{ objectType: string; objectId: string }> = [];
+    for (const [objectType, allIds] of idsByType) {
+      for (let i = 0; i < allIds.length; i += WRITE_BATCH) {
+        const objectIds = allIds.slice(i, i + WRITE_BATCH);
+        const direct = await this.teamsOn({ objectType, objectIds });
+        const edge = this.inheritance?.get(objectType);
+        const links = edge
+          ? await edge.parentsOf({ childIds: objectIds })
+          : new Map<string, string[]>();
+        const parentIds = [...new Set([...links.values()].flat())];
+        const onParents = edge
+          ? await this.teamsOn({
+              objectType: edge.parentType,
+              objectIds: parentIds,
+            })
+          : new Map<string, Set<string>>();
+        for (const objectId of objectIds) {
+          const roles = [
+            ...[...(direct.get(objectId) ?? [])].map((id) => ({
+              objectType,
+              objectId,
+              teamId: id,
+            })),
+            ...(links.get(objectId) ?? []).flatMap((parentId) =>
+              [...(onParents.get(parentId) ?? [])].map((id) => ({
+                objectType: edge?.parentType ?? objectType,
+                objectId: parentId,
+                teamId: id,
+              })),
+            ),
+          ];
+          if (roles.length > 0 && roles.every((role) => goes(role))) {
+            orphans.push({ objectType, objectId });
+          }
+        }
+      }
+    }
+    return orphans;
+  }
+
+  /** The teams holding any role directly on each object. */
+  private async teamsOn({
+    objectType,
+    objectIds,
+  }: {
+    objectType: string;
+    objectIds: string[];
+  }): Promise<Map<string, Set<string>>> {
+    const byObject = new Map<string, Set<string>>();
+    if (objectIds.length === 0) return byObject;
+    const rows = await this.db
+      .select({
+        objectId: schema.relationTuple.objectId,
+        teamId: schema.relationTuple.subjectId,
+      })
+      .from(schema.relationTuple)
+      .where(
+        and(
+          eq(schema.relationTuple.objectType, objectType),
+          inArray(schema.relationTuple.objectId, objectIds),
+          eq(schema.relationTuple.subjectType, "team"),
+          inArray(schema.relationTuple.relation, [...TEAM_ROLES]),
+        ),
+      );
+    for (const { objectId, teamId } of rows) {
+      const teams = byObject.get(objectId) ?? new Set<string>();
+      teams.add(teamId);
+      byObject.set(objectId, teams);
+    }
+    return byObject;
   }
 
   /** Cascade: drop every tuple for a deleted team. */

@@ -28,9 +28,9 @@ export const SCOPE_BUNDLE = {
 /**
  * The scopes that expand to write rules: the `all` marker
  * (`checkstack:write`) and the `non-destructive` marker
- * (`checkstack:write:safe`). Both grant read/operate/manage; the MCP server
- * separately caps the EFFECT by the connection's level. The `none` marker
- * (`checkstack:write:none`) expands to nothing.
+ * (`checkstack:write:safe`). Both grant read/operate/manage; the RPC middleware
+ * separately caps the EFFECT of a call by the connection's level. The `none`
+ * marker (`checkstack:write:none`) expands to nothing.
  */
 const WRITE_BUNDLE_SCOPES = new Set<string>([
   SCOPE_BUNDLE.write,
@@ -83,6 +83,24 @@ export function expandBundles({
     }
   }
   return [...expanded];
+}
+
+/**
+ * The access rules a token's scopes stand for, whether or not its user holds
+ * them. It bounds what the token may do with the user's TEAM roles, which are
+ * not rules of theirs. Never contains the wildcard: a token always names what it
+ * may do.
+ */
+export function grantedRulesOf({
+  requested,
+  catalog,
+}: {
+  requested: readonly string[];
+  catalog: readonly string[];
+}): string[] {
+  return expandBundles({ requested, catalog }).filter(
+    (rule) => rule !== ADMIN_WILDCARD,
+  );
 }
 
 /**
