@@ -33,6 +33,7 @@ import {
 import type { SecretWriteLifecycle } from "./admin-service";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import { createBackendConfigValidator } from "./backend-config-input";
+import { findExistingSecretNames } from "./existing-secrets";
 import { createSecretResolverService } from "./resolver-service";
 import { createSecretAdminService } from "./admin-service";
 import { createInternalSecretsService } from "./internal-secrets-service";
@@ -238,9 +239,18 @@ export default createBackendPlugin({
         secretsRegistration.provide({
           resolver: {
           resolve: async ({ ids }) => {
-            const all = await adminService.list();
-            const names = new Set(all.map((m) => m.name));
-            return namesToResources({ names: new Map(ids.filter((id) => names.has(id)).map((id) => [id, id])) });
+            const stored = await resolvedConfigStore.loadRedacted();
+            const persisted = stored?.activeBackend;
+            const known = await findExistingSecretNames({
+              names: ids,
+              backends: backends.list(),
+              activeBackendId: await getActiveBackendId(),
+              missingBackendId:
+                persisted && !backends.has(persisted) ? persisted : undefined,
+            });
+            return namesToResources({
+              names: new Map([...known].map((name) => [name, name])),
+            });
           },
           search: async ({ query, limit }) => {
             const q = query.toLowerCase();
