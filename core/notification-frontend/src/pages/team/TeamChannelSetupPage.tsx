@@ -20,13 +20,13 @@ export const TeamChannelSetupPage: React.FC = () => {
   const title = mode === "create" ? "New team channel" : "Edit team channel";
   const client = usePluginClient(NotificationApi);
 
-  const accessRead = client.getTeamChannelAccess.useGatedQuery({ teamId });
-  const strategiesRead = client.listTeamChannelStrategies.useGatedQuery({ teamId });
+  const accessRead = client.getTeamChannelAccess.useGatedQuery({ teamId }, { keepOnError: true });
+  const strategiesRead = client.listTeamChannelStrategies.useGatedQuery({ teamId }, { keepOnError: true });
   // `gcTime: 0`: the editor seeds its draft from this read once, so a cached
   // pre-save copy must never race that seed when the page is reopened.
   const channelsRead = client.listTeamChannels.useGatedQuery(
     { teamId },
-    { enabled: mode === "edit", gcTime: 0 },
+    { enabled: mode === "edit", gcTime: 0, keepOnError: true },
   );
   const access = readyData(accessRead);
   const strategies = readyData(strategiesRead);

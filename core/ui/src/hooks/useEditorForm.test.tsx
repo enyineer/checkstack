@@ -57,7 +57,7 @@ describe("useEditorForm", () => {
         initial: { name: "", tags: [] },
       }),
     );
-    expect(seen[0]).toEqual({ gcTime: 0 });
+    expect(seen[0]).toEqual({ gcTime: 0, keepOnError: true });
   });
 
   it("seeds once, tracks dirtiness and ignores a background refetch", () => {

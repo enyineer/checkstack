@@ -110,7 +110,7 @@ export function AssistantView({
 /** Settings section: choose the AI connection voice calls use. */
 export function AssistantSection(): React.ReactElement {
   const client = usePluginClient(VoiceApi);
-  const status = client.getAssistantSettings.useGatedQuery({}, { gcTime: 0 });
+  const status = client.getAssistantSettings.useGatedQuery({}, { gcTime: 0, keepOnError: true });
   const save = client.setAssistantSettings.useGatedMutation({
     toast: {
       ok: CHANGES_SAVED,

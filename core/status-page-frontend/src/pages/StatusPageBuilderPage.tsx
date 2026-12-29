@@ -118,7 +118,7 @@ export const StatusPageBuilderPage: React.FC = () => {
       id,
     });
 
-  const pageRead = client.getStatusPage.useGatedQuery({ id }, { gcTime: 0 });
+  const pageRead = client.getStatusPage.useGatedQuery({ id }, { gcTime: 0, keepOnError: true });
   const page = readyData(pageRead);
   useBreadcrumbLabel({
     routeId: statusPageRoutes.routes.builder.id,

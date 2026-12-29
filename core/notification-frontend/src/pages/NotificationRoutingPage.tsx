@@ -69,7 +69,7 @@ function RetentionSection() {
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
   const fetched = notificationClient.getRetentionSettings.useGatedQuery(
     {},
-    { gcTime: 0 },
+    { gcTime: 0, keepOnError: true },
   );
   const save = notificationClient.setRetentionSettings.useMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the retention" },

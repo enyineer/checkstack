@@ -32,7 +32,7 @@ function RunRetentionSection() {
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
   const fetched = client.getRunRetentionSettings.useGatedQuery(
     {},
-    { gcTime: 0 },
+    { gcTime: 0, keepOnError: true },
   );
   const save = client.setRunRetentionSettings.useGatedMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the run retention" },

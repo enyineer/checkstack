@@ -109,7 +109,7 @@ const ScheduleEditorPageContent: React.FC = () => {
   // pre-save copy while the refetch races the one-shot seed.
   const read = client.getSchedule.useGatedQuery(
     { id: scheduleId ?? "" },
-    { enabled: !!scheduleId, gcTime: 0 },
+    { enabled: !!scheduleId, gcTime: 0, keepOnError: true },
   );
   const schedule = readyData(read) ?? undefined;
   useBreadcrumbLabel({

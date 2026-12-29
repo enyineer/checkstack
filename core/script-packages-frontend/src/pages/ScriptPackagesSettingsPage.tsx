@@ -48,8 +48,8 @@ const SettingsContent: React.FC = () => {
   const installRead = client.getInstallState.useGatedQuery({});
   // gcTime 0: these two seed forms once, so a cached copy from before a save
   // must never come first.
-  const registryRead = client.getRegistryConfig.useGatedQuery(undefined, { gcTime: 0 });
-  const sizeRead = client.getSizeCapConfig.useGatedQuery(undefined, { gcTime: 0 });
+  const registryRead = client.getRegistryConfig.useGatedQuery(undefined, { gcTime: 0, keepOnError: true });
+  const sizeRead = client.getSizeCapConfig.useGatedQuery(undefined, { gcTime: 0, keepOnError: true });
   const satellitesRead = client.listSatelliteSyncState.useGatedQuery();
   const auditRead = client.getAuditState.useGatedQuery();
 

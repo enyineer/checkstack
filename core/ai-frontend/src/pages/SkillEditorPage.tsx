@@ -63,6 +63,7 @@ export const SkillEditorPage: React.FC = () => {
   const skillsRead = client.listSkills.useGatedQuery(undefined, {
     enabled: skillId !== undefined,
     gcTime: 0,
+    keepOnError: true,
   });
   const skills = readyData(skillsRead)?.skills;
   // A built-in skill ships with Checkstack; there is nothing to edit.

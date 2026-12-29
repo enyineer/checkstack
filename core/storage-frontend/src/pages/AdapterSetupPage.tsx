@@ -105,7 +105,7 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
   const client = usePluginClient(StorageApi);
   // `gcTime: 0`: the form seeds from this read once, so a cached pre-save copy
   // must never race that seed when the page is reopened.
-  const overviewRead = client.getOverview.useGatedQuery({}, { gcTime: 0 });
+  const overviewRead = client.getOverview.useGatedQuery({}, { gcTime: 0, keepOnError: true });
   const overview = readyData(overviewRead);
   const adapter = overview?.adapters.find((entry) => entry.id === adapterId);
   const title = adapter ? adapter.displayName : "Storage option";

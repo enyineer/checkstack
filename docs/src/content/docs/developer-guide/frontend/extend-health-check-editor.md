@@ -225,7 +225,7 @@ export default function QueueAlertsSection({
   // `gcTime: 0`: the form is filled once from this read, so never from an old copy.
   const stored = client.getQueueAlerts.useGatedQuery(
     { configurationId: configurationId ?? "" },
-    { gcTime: 0, enabled: configurationId !== undefined },
+    { gcTime: 0, keepOnError: true, enabled: configurationId !== undefined },
   );
   const editor = useEditorForm({
     data: readyData(stored),

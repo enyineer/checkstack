@@ -82,14 +82,14 @@ export const ConnectionEditorPage: React.FC = () => {
   const mode: "create" | "edit" = connectionId ? "edit" : "create";
   const client = usePluginClient(IntegrationApi);
 
-  const providersRead = client.listProviders.useGatedQuery({});
+  const providersRead = client.listProviders.useGatedQuery({}, { keepOnError: true });
   const providers = readyData(providersRead);
   const provider = providers?.find((entry) => entry.qualifiedId === providerId);
   // `gcTime: 0`: the editor seeds its draft from this read once, so a cached
   // pre-save copy must never race that seed when the page is reopened.
   const connectionRead = client.getConnection.useGatedQuery(
     { id: connectionId ?? "" },
-    { enabled: mode === "edit", gcTime: 0 },
+    { enabled: mode === "edit", gcTime: 0, keepOnError: true },
   );
   const connection = readyData(connectionRead);
 

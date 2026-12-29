@@ -59,11 +59,11 @@ export const ProviderEditorPage: React.FC = () => {
   const mode: "create" | "edit" = providerId ? "edit" : "create";
   const client = usePluginClient(GitOpsApi);
 
-  const typesRead = client.listProviderTypes.useGatedQuery({});
+  const typesRead = client.listProviderTypes.useGatedQuery({}, { keepOnError: true });
   const types = readyData(typesRead);
   // `gcTime: 0`: the editor seeds its draft from this read once, so a cached
   // pre-save copy must never race that seed when the page is reopened.
-  const providersRead = client.listProviders.useGatedQuery({}, { enabled: mode === "edit", gcTime: 0 });
+  const providersRead = client.listProviders.useGatedQuery({}, { enabled: mode === "edit", gcTime: 0, keepOnError: true });
   const providers = readyData(providersRead);
   const provider: EditableProvider | undefined = providers?.find((entry) => entry.id === providerId);
   useBreadcrumbLabel({

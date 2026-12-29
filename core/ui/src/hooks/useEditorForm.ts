@@ -6,10 +6,12 @@ import { useInitOnceForKey } from "./useInitOnceForKey";
  * Options the editor hands to its loader query. `gcTime: 0` drops the cached
  * result as soon as the editor unmounts, so reopening the same record never
  * seeds the form from a stale entry (see "One-shot editors" in the query
- * invalidation guide). Spread it into the query's options.
+ * invalidation guide). `keepOnError` keeps the editor on the page when a later
+ * background refresh fails. Spread it into the query's options.
  */
 export interface EditorLoaderOptions {
   gcTime: 0;
+  keepOnError: true;
 }
 
 /**
@@ -145,7 +147,7 @@ export function isDeepEqual(a: unknown, b: unknown): boolean {
 }
 
 const SINGLETON_KEY = "editor-form";
-const LOADER_OPTIONS: EditorLoaderOptions = { gcTime: 0 };
+const LOADER_OPTIONS: EditorLoaderOptions = { gcTime: 0, keepOnError: true };
 const NO_LOADER = (): EditorLoaderResult<never> => staticRead({ state: "idle" });
 /** Carries the server's code, so `isRefusal` reads it like a refused call. */
 const DENIED_ERROR = Object.assign(new Error("You do not have access to this."), {

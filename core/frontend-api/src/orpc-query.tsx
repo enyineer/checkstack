@@ -799,12 +799,14 @@ function gatedReadOf<TOutput>({
   procedure,
   gate,
   callerEnabled,
+  keepOnError,
   fire,
   query,
 }: {
   procedure: ProcedureWithMeta;
   gate: ReturnType<AccessApi["useProcedureAccess"]>;
   callerEnabled: boolean | undefined;
+  keepOnError?: boolean;
   /** The query may be sent (the gate allows it and the caller enabled it). */
   fire: boolean;
   query: ReadQuerySnapshot<TOutput> & {
@@ -825,6 +827,7 @@ function gatedReadOf<TOutput>({
     allowed: gate.allowed,
     accessLoading: gate.loading,
     scope: readScopeOfProcedure({ procedure, viaGlobalRule: gate.viaGlobalRule }),
+    ...(keepOnError === undefined ? {} : { keepOnError }),
     query,
   });
   const { failure } = gate;
@@ -877,6 +880,7 @@ function useGatedRead<TOutput>({
     procedure,
     gate,
     callerEnabled: options?.enabled,
+    keepOnError: options?.keepOnError,
     fire,
     query,
   });

@@ -35,6 +35,7 @@ const SettingsContent: React.FC = () => {
   // query-invalidation).
   const policyRead = client.getSandboxPolicy.useGatedQuery(undefined, {
     gcTime: 0,
+    keepOnError: true,
   });
   const policy = readyData(policyRead);
   const stored = useMemo(

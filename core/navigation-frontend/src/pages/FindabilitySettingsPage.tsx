@@ -51,7 +51,7 @@ function CollectionSection(): React.ReactElement {
   const client = usePluginClient(NavigationApi);
   // `gcTime: 0`: the form seeds from this query once, so a reopened page
   // never starts from a pre-save cache entry.
-  const settings = client.getFindabilitySettings.useGatedQuery({}, { gcTime: 0 });
+  const settings = client.getFindabilitySettings.useGatedQuery({}, { gcTime: 0, keepOnError: true });
   const update = client.setFindabilitySettings.useMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the settings" },
   });

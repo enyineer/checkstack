@@ -155,6 +155,7 @@ export function SourceCreatePage() {
   const prefill = useMemo(() => parseSourceEditorPrefill(search), [search]);
   const typesRead = client.listSourceTypes.useGatedQuery(
     prefill.signal ? { signal: prefill.signal } : {},
+    { keepOnError: true },
   );
 
   if (typesRead.state === "error") {
@@ -200,8 +201,8 @@ export function SourceEditPage() {
   const { sourceId = "" } = useParams<{ sourceId: string }>();
   const [search] = useSearchParams();
   const prefill = useMemo(() => parseSourceEditorPrefill(search), [search]);
-  const sourceRead = client.getSource.useGatedQuery({ id: sourceId }, { gcTime: 0 });
-  const typesRead = client.listSourceTypes.useGatedQuery({});
+  const sourceRead = client.getSource.useGatedQuery({ id: sourceId }, { gcTime: 0, keepOnError: true });
+  const typesRead = client.listSourceTypes.useGatedQuery({}, { keepOnError: true });
 
   if (isObjectMissing(sourceRead)) {
     return (

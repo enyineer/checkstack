@@ -47,6 +47,7 @@ import { catalogSaveError } from "../components/catalog-editor.logic";
 import {
   catalogDraftIssues,
   catalogDraftPayload,
+  catalogUpdatePayload,
   catalogFieldAnchors,
   customFieldsSummary,
   saveSummaryLine,
@@ -98,7 +99,7 @@ export const EnvironmentEditorPage: React.FC = () => {
   // Seeds the form once: never served stale from cache (gcTime 0).
   const sourceRead = client.getEnvironment.useGatedQuery(
     { environmentId: sourceId ?? "" },
-    { enabled: !!sourceId, gcTime: 0 },
+    { enabled: !!sourceId, gcTime: 0, keepOnError: true },
   );
   const source = readyData(sourceRead) ?? undefined;
   useBreadcrumbLabel({
@@ -204,19 +205,16 @@ const EnvironmentForm: React.FC<{
     }
     setResults([]);
     setOwnerTeamError(null);
-    const payload = catalogDraftPayload({ draft });
     try {
       if (editing) {
-        // An emptied description must CLEAR the stored one: omitting it
-        // means "leave unchanged", `null` means "clear".
         await updateEnvironment.mutateAsync({
           environmentId: source.id,
-          data: { ...payload, description: payload.description ?? null },
+          data: catalogUpdatePayload({ draft }),
         });
         setSavedBaseline(draft);
       } else {
         await createEnvironment.mutateAsync({
-          ...payload,
+          ...catalogDraftPayload({ draft }),
           ...(ownerTeamId ? { teamId: ownerTeamId } : {}),
         });
       }

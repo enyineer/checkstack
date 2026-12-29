@@ -24,7 +24,7 @@ import {
  */
 export function EmbedsSettingsPage(): React.ReactElement {
   const client = usePluginClient(EmbedApi);
-  const settings = client.getSurfaces.useGatedQuery({}, { gcTime: 0 });
+  const settings = client.getSurfaces.useGatedQuery({}, { gcTime: 0, keepOnError: true });
   const update = client.setSurfaces.useMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the settings" },
   });

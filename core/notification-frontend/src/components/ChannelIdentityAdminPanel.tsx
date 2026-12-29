@@ -58,7 +58,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
   const toast = useToast();
   const adminRead = client.getChannelIdentityAdmin.useGatedQuery(
     { strategyId },
-    { gcTime: 0 },
+    { gcTime: 0, keepOnError: true },
   );
   const admin = readyData(adminRead);
   const [draft, setDraft] = useState<DiscoveryDraft | undefined>();

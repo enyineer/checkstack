@@ -83,7 +83,7 @@ const PolicyEditorPageContent: React.FC = () => {
   const client = usePluginClient(OncallApi);
   const read = client.getPolicy.useGatedQuery(
     { id: policyId ?? "" },
-    { enabled: !!policyId, gcTime: 0 },
+    { enabled: !!policyId, gcTime: 0, keepOnError: true },
   );
   const policy = readyData(read) ?? undefined;
   useBreadcrumbLabel({

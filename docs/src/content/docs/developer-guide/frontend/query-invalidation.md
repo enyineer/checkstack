@@ -96,7 +96,7 @@ items reappear, edits look reverted, etc. A hard refresh "fixes" it by
 dropping the cache entirely.
 
 **Rule:** do not hand-wire this. `useEditorForm` from `@checkstack/ui`
-hands your loader query `{ gcTime: 0 }`, seeds the form once per record
+hands your loader query `{ gcTime: 0, keepOnError: true }`, seeds the form once per record
 and tracks dirty state:
 
 ```ts
@@ -104,8 +104,9 @@ const editor = useEditorForm({
   useLoader: (options) =>
     healthCheckClient.getConfiguration.useGatedQuery(
       { id: configId ?? "" },
-      // `options` is `{ gcTime: 0 }`: the cached entry is dropped as soon
-      // as the editor unmounts, so a remount never serves a stale value.
+      // `gcTime: 0`: the cached entry is dropped as soon as the editor
+      // unmounts, so a remount never serves a stale value.
+      // `keepOnError`: a failed refresh does not take the form off the page.
       { ...options, enabled: isEditMode },
     ),
   key: (config) => config.id,
@@ -120,8 +121,17 @@ serve - the loader shows its loading state and the form is seeded once
 with fresh data. The loader returns a `GatedRead`: only `ready` data seeds
 the form, and a failed or denied read sets `editor.isError` (a denied one
 also `editor.isDenied`), so an editor never opens on its defaults as if
-nothing were stored. Only reach for a hand-wired
-`useGatedQuery(..., { gcTime: 0 })` + `useInitOnceForKey({ value, key, onInit })`
+nothing were stored.
+
+`keepOnError: true` keeps the read `ready` with the last answer when a later
+refresh fails (a signal or a poll while the server restarts). Without it the
+page swaps the form for an error state and what the user typed is lost. The
+first load still reports its failure, and so does an object that was deleted or
+that the user may no longer see. Use it only on a read that seeds a form, never
+on one that shows a current state.
+
+Only reach for a hand-wired
+`useGatedQuery(..., { gcTime: 0, keepOnError: true })` + `useInitOnceForKey({ value, key, onInit })`
 (from `@checkstack/ui`) when an editor does
 not fit the hook (see
 [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).

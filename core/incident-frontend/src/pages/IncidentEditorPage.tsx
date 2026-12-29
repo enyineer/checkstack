@@ -104,7 +104,7 @@ function EditIncident({ incidentId }: { incidentId: string }) {
   const incidentClient = usePluginClient(IncidentApi);
   // Seeds the draft once: `gcTime: 0` so reopening the editor never shows a
   // cached pre-save copy (frontend query-invalidation rule).
-  const read = incidentClient.getIncident.useGatedQuery({ id: incidentId }, { gcTime: 0 });
+  const read = incidentClient.getIncident.useGatedQuery({ id: incidentId }, { gcTime: 0, keepOnError: true });
   const incident = read.state === "ready" ? read.data : undefined;
   useBreadcrumbLabel({ routeId: incidentRoutes.routes.detail.id, label: incident?.title });
 

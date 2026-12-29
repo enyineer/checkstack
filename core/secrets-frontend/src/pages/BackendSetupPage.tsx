@@ -65,7 +65,7 @@ export const BackendSetupPage: React.FC = () => {
   const gate = accessApi.useProcedureAccess(secretsContract.setBackendConfig);
   // `gcTime: 0`: the form seeds its draft from this read once, so a cached
   // pre-save copy must never race that seed when the page is reopened.
-  const configRead = client.getBackendConfig.useGatedQuery(undefined, { gcTime: 0 });
+  const configRead = client.getBackendConfig.useGatedQuery(undefined, { gcTime: 0, keepOnError: true });
   const secretsRead = client.listSecrets.useGatedQuery();
   const config = readyData(configRead);
   const secretCount = readyData(secretsRead)?.length;
