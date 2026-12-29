@@ -293,9 +293,11 @@ describe("reconcileSloObjectives", () => {
         listExhaustedObjectiveIds: async () => ["obj-1", "obj-2"],
       },
       engine: {
-        reconcileObjective: async ({ objective }) => {
-          if (objective.id === "obj-1") throw new Error("no health");
-          reconciled.push(objective.id);
+        reconcileObjectives: async ({ objectives: all, onError }) => {
+          for (const { id } of all) {
+            if (id === "obj-1") onError?.({ objectiveId: id, error: new Error("no health") });
+            else reconciled.push(id);
+          }
         },
       },
       publish: async ({ objectiveId }) => {
@@ -344,8 +346,8 @@ describe("reconcileSloObjectives", () => {
     await reconcileSloObjectives({
       service,
       engine: {
-        reconcileObjective: async ({ objective }) => {
-          steps.push(`repair ${objective.id}`);
+        reconcileObjectives: async ({ objectives: all }) => {
+          for (const { id } of all) steps.push(`repair ${id}`);
         },
       },
       publish: async ({ objectiveId }) => {
@@ -367,8 +369,8 @@ describe("reconcileSloObjectives", () => {
     await reconcileSloObjectives({
       service,
       engine: {
-        reconcileObjective: async ({ objective }) => {
-          if (objective.id === "open") throw new Error("health is not available");
+        reconcileObjectives: async ({ onError }) => {
+          onError?.({ objectiveId: "open", error: new Error("health is not available") });
         },
       },
       publish: async ({ objectiveId }) => {

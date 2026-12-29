@@ -696,3 +696,43 @@ describe("planned maintenance that cannot be read", () => {
     ).rejects.toThrow("no maintenance data");
   });
 });
+
+describe("the periodic reconcile of many objectives", () => {
+  const objectives = [
+    createObjective({ id: "a1", systemId: "api", dependencyExclusion: "self-only" }),
+    createObjective({ id: "w1", systemId: "web" }),
+    createObjective({ id: "a2", systemId: "api", dependencyExclusion: "self-only" }),
+  ];
+
+  it("reads the health of a system once for all its objectives", async () => {
+    const { engine, world, events, readHealth } = createEngineHarness({
+      objectives,
+      dependencies: { api: ["database"] },
+    });
+    world.status = { api: "unhealthy", web: "healthy", database: "unhealthy" };
+    await engine.reconcileObjectives({ objectives });
+    expect(readHealth.mock.calls.map(([id]) => id)).toEqual(["api", "database", "web"]);
+    expect(events.map((e) => [e.objectiveId, e.upstreamSystemId])).toEqual([
+      ["a1", "database"],
+      ["a2", "database"],
+    ]);
+
+    // The next pass asks again.
+    world.status.api = "healthy";
+    await engine.reconcileObjectives({ objectives });
+    expect(events.every((event) => event.endTime !== null)).toBe(true);
+  });
+
+  it("goes on after a system whose health cannot be read", async () => {
+    const { engine, world, events, readHealth } = createEngineHarness({ objectives });
+    world.status = { web: "unhealthy" };
+    readHealth.mockRejectedValueOnce(new Error("no health"));
+    const failed: string[] = [];
+    await engine.reconcileObjectives({
+      objectives,
+      onError: ({ objectiveId }) => failed.push(objectiveId),
+    });
+    expect(failed).toEqual(["a1", "a2"]);
+    expect(events.map((event) => event.objectiveId)).toEqual(["w1"]);
+  });
+});

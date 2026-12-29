@@ -65,6 +65,56 @@ describe.skipIf(!isIntegrationEnabled())("SloService (real Postgres)", () => {
     return objective.id;
   }
 
+  it("finds the open downtimes a changed dependency may explain, and no others", async () => {
+    const [downstream, listing, unrelated, upstream] = Array.from(
+      { length: 4 },
+      () => `sys-${crypto.randomUUID()}`,
+    ) as [string, string, string, string];
+    const create = async ({
+      systemId,
+      excludedDependencyIds,
+      endTime = null,
+    }: {
+      systemId: string;
+      excludedDependencyIds?: string[];
+      endTime?: Date | null;
+    }) => {
+      const { id } = await service.createObjective({
+        input: CreateSloObjectiveInputSchema.parse({
+          systemId,
+          target: 99.9,
+          windowDays: 30,
+          excludedDependencyIds,
+        }),
+      });
+      await testDb.db.insert(sloDowntimeEvents).values({
+        id: crypto.randomUUID(),
+        objectiveId: id,
+        systemId,
+        startTime: WINDOW_START,
+        endTime,
+        attributionType: "self",
+      });
+      return id;
+    };
+    const expected = [
+      await create({ systemId: downstream }),
+      await create({ systemId: listing, excludedDependencyIds: ["x", upstream] }),
+    ];
+    await create({ systemId: unrelated, excludedDependencyIds: ["x"] });
+    await create({ systemId: downstream, endTime: WINDOW_END });
+    const read = async (downstreamSystemIds: string[]) =>
+      (
+        await service.listObjectivesWithOpenDowntimeAffectedBy({
+          upstreamSystemId: upstream,
+          downstreamSystemIds,
+        })
+      ).map(({ id }) => id);
+
+    expect((await read([downstream])).toSorted()).toEqual(expected.toSorted());
+    expect(await read([])).toEqual(expected.slice(1));
+  });
+
   describe("getDowntimeForWindow (overlap predicate)", () => {
     it("includes a closed event that began before the window but overlaps it", async () => {
       const objectiveId = await seedObjective(`sys-${crypto.randomUUID()}`);
