@@ -1,5 +1,6 @@
 import type { BrowserContext, Locator as PwLocator, Page } from "playwright-core";
 import type { LoadedPlaywright } from "./playwright";
+import { disallowedHostMessage, type NavigationGuard } from "./allowed-hosts";
 import type { StepResult, FailureClass, Box, SuggestedLocator } from "../protocol";
 import { MAX_VARIABLE_CHARS, isTimeoutError, messageOf } from "./constants";
 import {
@@ -89,6 +90,8 @@ export interface RunState {
   remainingMs: () => number;
   counters: { fallbacksUsed: number };
   setLastStatus: (status: number) => void;
+  /** Keeps the browser on the allowed hosts of the check. */
+  navigation: Pick<NavigationGuard, "admit" | "blockedHost">;
   /** The element box of the last resolved target, for the screenshot frame. */
   maxScreenshotBytes: number;
 }
@@ -428,6 +431,19 @@ async function runCheck({
   return outcome;
 }
 
+/**
+ * The flow left the allowed hosts: no further step may run, since it could type
+ * a secret into a page the check was never meant to use.
+ */
+function leftAllowedHosts({ state }: { state: RunState }): StepFailure | undefined {
+  const host = state.navigation.blockedHost();
+  return host === undefined
+    ? undefined
+    : new StepFailure("transport", `Configuration: ${disallowedHostMessage({ host })}`, {
+        transport: true,
+      });
+}
+
 /** Run one step ONCE. Throws {@link StepFailure} (or a Playwright error). */
 async function runStepOnce({
   state,
@@ -491,6 +507,7 @@ async function runStepOnce({
           { transport: true },
         );
       }
+      if (!state.navigation.admit({ url })) return { ok: false };
       try {
         const response = await page.goto(url, {
           waitUntil: step.waitUntil ?? "load",
@@ -694,10 +711,15 @@ export async function runStep({
       break;
     }
     try {
+      const left = leftAllowedHosts({ state });
+      if (left) throw left;
       outcome = await runStepOnce({ state, raw: step, timeoutMs });
     } catch (error) {
       outcome = failureOutcome({ error, state });
     }
+    // The step itself may have been what led away, whatever it reports.
+    const left = leftAllowedHosts({ state });
+    if (left) outcome = failureOutcome({ error: left, state });
     if (outcome.ok || outcome.transport === true || attempts >= attemptsAllowed) break;
     if (state.remainingMs() <= 0) break;
   }

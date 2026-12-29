@@ -68,6 +68,16 @@ Use secrets for passwords and tokens the same way script checks do: map a name t
 
 The value is delivered for the run only. Every value resolved from `secretEnv` is masked in every result text, error and capture, and the field it was typed into (and any element that shows it) is painted over in screenshots before the picture is taken. Playwright traces and HAR files are never stored.
 
+### Keep the browser on your own hosts
+
+**Allowed hosts** in the check's settings lists the only hosts the browser may open pages from, for example `app.example.com` or `*.example.com`. It is required when the check uses secrets and an environment or system field decides the address of a page:
+
+```json
+{ "allowedHosts": ["app.example.com", "login.example.com"] }
+```
+
+It applies to the page a step opens and to everything that leads to another page: redirects, clicks, forms and new tabs. When the flow would leave the list, the run fails and no further step runs. The other host is not contacted, with one exception: when a new tab is redirected there, the page is requested and then closed before any step can use it. Images, scripts and frames that a page loads from other hosts are not compared. Block those with **Blocked domains**.
+
 ## Environments
 
 `{{ environment.baseUrl }}` in a step's text renders per environment, so one check covers staging and production. Env and step references (`${{ ... }}`) are left alone.

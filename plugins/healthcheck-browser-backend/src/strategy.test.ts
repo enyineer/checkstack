@@ -105,7 +105,7 @@ describe("browser strategy readiness and availability", () => {
     expect(runner.jobs[0]?.options.screenshots.mode).toBe("failure");
   });
 
-  it("opens no page outside the allowed hosts", async () => {
+  it("hands the allowed hosts to the worker", async () => {
     const runner = scriptedRunner({
       outcomes: [{ kind: "final", final: passingFinal({ steps: [{ id: "a", type: "goto", url: "https://x.test" }] }), durationMs: 1, stderr: "" }],
     });
@@ -117,14 +117,8 @@ describe("browser strategy readiness and availability", () => {
     const { client } = await strategy.createClient({
       config: { timeout: 30_000, allowedHosts: ["x.test"] },
     });
-    const open = (url: string) =>
-      client.exec({ steps: [{ id: "a", type: "goto", url }], secrets: {} });
-    await expect(open("https://other.test/login")).rejects.toThrow(
-      "not one of the allowed hosts",
-    );
-    expect(runner.jobs).toEqual([]);
-    await open("https://x.test/login");
-    expect(runner.jobs).toHaveLength(1);
+    await client.exec({ steps: [{ id: "a", type: "goto", url: "https://x.test" }], secrets: {} });
+    expect(runner.jobs[0]?.options.allowedHosts).toEqual(["x.test"]);
   });
 
   it("registers with the platform registries (every registration audit passes)", () => {

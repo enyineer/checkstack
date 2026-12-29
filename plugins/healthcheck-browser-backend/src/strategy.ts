@@ -15,7 +15,6 @@ import {
   HealthCheckStrategyBase,
   VersionedAggregated,
   allowedHostsOf,
-  assertAllowedHost,
   aggregatedCounter,
   mergeCounter,
   type ConnectedClient,
@@ -222,6 +221,9 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
     ];
     const options = {
       ...workerOptionsFor({ config, blocklist: TRACKER_BLOCKLIST }),
+      // Compared in the worker: only there are the URLs of the steps complete,
+      // and redirects and clicks known.
+      allowedHosts: allowedHostsOf({ config }) ?? [],
       screenshots: {
         mode: config.screenshots,
         maxBytesEach: SCREENSHOT_MAX_BYTES_EACH,
@@ -238,16 +240,9 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
           }
         : {}),
     };
-    const allowedHosts = allowedHostsOf({ config });
     const client: BrowserTransportClient = {
-      exec: async (request: BrowserRunRequest) => {
-        // The steps arrive rendered; the engine cannot see their addresses.
-        for (const step of request.steps) {
-          if (step.type === "goto") {
-            assertAllowedHost({ allowedHosts, address: step.url });
-          }
-        }
-        return executeBrowserRun({
+      exec: async (request: BrowserRunRequest) =>
+        executeBrowserRun({
           request,
           timeoutMs: config.timeout,
           options,
@@ -257,8 +252,7 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
           semaphore: this.semaphore,
           retryOnFailure: config.retryOnFailure,
           signal,
-        });
-      },
+        }),
     };
     return {
       client,

@@ -66,6 +66,8 @@ export const workerOptionsSchema = z.object({
   colorScheme: z.enum(["light", "dark"]).optional(),
   /** Hostnames (and `*.suffix` patterns) requests to which are aborted. */
   blockedDomains: z.array(z.string().max(253)).max(500).default([]),
+  /** The only hosts a page may be opened from. Empty allows every host. */
+  allowedHosts: z.array(z.string().max(253)).max(50).default([]),
   /** Default per-step timeout when a step sets none. */
   stepTimeoutMs: z.number().int().min(100).max(300_000),
   /** One wall-clock budget for the whole flow (the worker stops itself at it). */
