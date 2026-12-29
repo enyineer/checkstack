@@ -222,12 +222,19 @@ WORKDIR /app
 # never keeps OS packages that have newer security fixes. whisper-cli is built
 # in the whisper-build stage; no GPL speech engine is installed here
 # (scripts/dockerfile-no-gpl-speech.test.ts, scripts/browser-images-license.test.ts).
+# Ping checks spawn `ping`, which Debian slim does not have (iputils-ping). It
+# gets its raw-socket capability as "permitted" only and raises it itself: with
+# Debian's own setting the kernel refuses to START ping in a container that drops
+# all capabilities (deploy/k8s), and without any it only works where the
+# runtime allows unprivileged ICMP sockets. libcap2-bin is setcap.
 ARG APK_UPGRADE_DATE=unset
 RUN echo "OS packages upgraded on ${APK_UPGRADE_DATE}" && \
   apt-get update && apt-get -y upgrade && \
   apt-get install -y --no-install-recommends \
   tini wget bubblewrap slirp4netns util-linux nftables ca-certificates \
-  chromium libnss3-tools fonts-liberation && \
+  chromium libnss3-tools fonts-liberation \
+  iputils-ping libcap2-bin && \
+  chmod 0755 /usr/bin/ping && setcap cap_net_raw+p /usr/bin/ping && \
   rm -rf /var/lib/apt/lists/* && \
   mkdir -p /etc/checkstack && \
   dpkg-query -W -f='${Version}\n' chromium | tee /etc/checkstack/chromium-version && \
