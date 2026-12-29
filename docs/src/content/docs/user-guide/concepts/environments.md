@@ -169,6 +169,18 @@ For example, an HTTP check whose URL is:
 
 runs against `https://prod.example.com/healthz` in `production` and `https://staging.example.com/healthz` in `staging`, from a single configuration. The config editor shows a **Preview** line under each templatable field so you can see the resolved value while editing.
 
+### Keep credentials on your own hosts
+
+Whoever can edit an environment's or a system's fields decides where a templated address points. If the check also has a password or a token, that person can send it to another server. Fill in **Allowed hosts** on such a check:
+
+```yaml
+allowedHosts:
+  - api.example.com
+  - "*.staging.example.com"
+```
+
+The check then fails instead of connecting to any other host. `*.staging.example.com` covers every subdomain, but not `staging.example.com` itself. Include the proxy's host if the check uses one. The list is empty by default, and an empty list allows every host.
+
 ### Previewing against a sample environment and system
 
 Above each templatable config section the editor offers two pickers:

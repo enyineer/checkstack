@@ -14,6 +14,8 @@ import { detectSandboxCapabilities } from "@checkstack/backend-api/sandbox";
 import {
   HealthCheckStrategyBase,
   VersionedAggregated,
+  allowedHostsOf,
+  assertAllowedHost,
   aggregatedCounter,
   mergeCounter,
   type ConnectedClient,
@@ -236,9 +238,16 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
           }
         : {}),
     };
+    const allowedHosts = allowedHostsOf({ config });
     const client: BrowserTransportClient = {
-      exec: (request: BrowserRunRequest) =>
-        executeBrowserRun({
+      exec: async (request: BrowserRunRequest) => {
+        // The steps arrive rendered; the engine cannot see their addresses.
+        for (const step of request.steps) {
+          if (step.type === "goto") {
+            assertAllowedHost({ allowedHosts, address: step.url });
+          }
+        }
+        return executeBrowserRun({
           request,
           timeoutMs: config.timeout,
           options,
@@ -248,7 +257,8 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
           semaphore: this.semaphore,
           retryOnFailure: config.retryOnFailure,
           signal,
-        }),
+        });
+      },
     };
     return {
       client,

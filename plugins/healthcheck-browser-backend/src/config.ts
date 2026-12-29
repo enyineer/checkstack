@@ -6,7 +6,7 @@ import {
   MAX_LIST_ENTRIES,
   MAX_URL_CHARS,
 } from "@checkstack/backend-api";
-import { baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
+import { allowedHostsConfig, baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
 import { DEVICE_VIEWPORTS } from "@checkstack/healthcheck-browser-common";
 import { isAddressOrCidrText } from "./cidr";
 import { SCREENSHOT_MODES, type WorkerOptionsInput } from "./protocol";
@@ -195,6 +195,7 @@ export const browserStrategyConfigSchema = baseStrategyConfigSchema
         "Also trust the certificates added under Settings > Outbound network > Trusted certificates when the browser verifies a site's certificate. The system root certificates stay trusted.",
       )
       .meta({ title: "Trust Checkstack's certificates" }),
+    ...allowedHostsConfig,
   })
   .superRefine((data, ctx) => {
     if (data.proxyUrl !== undefined && data.proxyUrl.trim().length > 0) {

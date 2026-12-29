@@ -4,6 +4,8 @@ import type { Logger } from "@checkstack/common";
 import type { TemplateContext } from "@checkstack/template-engine";
 import { renderTemplatableConfig } from "@checkstack/backend-api";
 import {
+  allowedHostsOf,
+  assertAllowedDestinations,
   collectorErrorMessage,
   type CollectorRunContext,
   type RegisteredCollector,
@@ -36,9 +38,10 @@ import {
  * This engine owns the INVARIANT sequence that must never differ between
  * callers, in this order:
  *
- * 1. render the strategy config's `x-templatable` fields, then build the client;
+ * 1. render the strategy config's `x-templatable` fields, compare its
+ *    destinations with the check's allowed hosts, then build the client;
  * 2. per collector: resolve its secrets, prepare its config, **render its
- *    `x-templatable` fields**, execute it;
+ *    `x-templatable` fields**, compare its destinations too, execute it;
  * 3. assemble the pass/fail outcome, and always close the client.
  *
  * Everything that genuinely differs between the core and the satellite is an
@@ -357,6 +360,14 @@ export async function runHealthCheckCollection<TEntry>({
         context: templateContext,
       });
       target = describeTarget({ strategy, config: renderedStrategyConfig });
+      // The rendered address, not the template: system and environment fields
+      // are edited by people who may not use this check's credentials.
+      const allowedHosts = allowedHostsOf({ config: renderedStrategyConfig });
+      assertAllowedDestinations({
+        allowedHosts,
+        schema: strategy.config.schema,
+        config: renderedStrategyConfig,
+      });
       const built = await strategy.createClient({
         config: renderedStrategyConfig,
         signal,
@@ -398,6 +409,11 @@ export async function runHealthCheckCollection<TEntry>({
                 config: preparedConfig,
                 schema: registered.collector.config.schema,
                 context: templateContext,
+              });
+              assertAllowedDestinations({
+                allowedHosts,
+                schema: registered.collector.config.schema,
+                config: renderedConfig,
               });
               const collectorResult = await registered.collector.execute({
                 config: renderedConfig,

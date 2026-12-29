@@ -12,6 +12,7 @@ export {
 export * from "./health-check";
 export * from "./push-execution";
 export * from "./base-strategy-config";
+export * from "./allowed-hosts";
 export * from "./collector-strategy";
 export * from "./collector-registry";
 export * from "./incremental-aggregation";

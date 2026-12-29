@@ -33,6 +33,9 @@ import {
   type InferAggregatedResult,
   type ConnectedClient,
   type TransportTimings,
+  allowedHostsConfig,
+  allowedHostsOf,
+  assertAllowedHost,
   baseStrategyConfigSchema,
   type StrategyTemplate,
 } from "@checkstack/healthcheck-backend-api";
@@ -224,6 +227,7 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
         "Also trust the certificates added under Settings > Outbound network > Trusted certificates when verifying the target's certificate. The system root certificates stay trusted.",
       )
       .meta({ title: "Trust Checkstack's certificates" }),
+    ...allowedHostsConfig,
   })
   .superRefine((data, ctx) => {
     if (data.proxyUrl !== undefined && data.proxyUrl.trim().length > 0) {
@@ -589,6 +593,9 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
       ...(validatedConfig.egressDenyCidrs ?? []),
     ];
     const lookupFn = this.lookupFn;
+    // The engine compares the address of the config. A redirect and the later
+    // steps of a flow are only known here, so every request is compared too.
+    const allowedHosts = allowedHostsOf({ config: validatedConfig });
 
     // Optional egress proxy. When set, this is the ONLY host this process
     // connects to, so it - not the target - is what the SSRF denylist guards,
@@ -641,6 +648,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
           // denied range, and direct denied IP literals. The resolved IP is
           // reused only for the best-effort timing probe below.
           const requestUrl = new URL(request.url);
+          assertAllowedHost({ allowedHosts, address: requestUrl.href });
           // Per-run memoized resolver: the pre-flight below and the guarded
           // redirect follower share it, so the first hop is resolved ONCE (the
           // follower re-validates it without a second DNS round-trip) while
@@ -782,7 +790,20 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
                 // connection reuse / timing model. Each hop is still pre-flight
                 // validated; a narrow DNS-rebind window remains for health
                 // checks only (documented on the health-checks page).
-                fetchImpl: fetch,
+                fetchImpl: allowedHosts
+                  ? Object.assign(
+                      async (...args: Parameters<typeof fetch>) => {
+                        const [input] = args;
+                        assertAllowedHost({
+                          allowedHosts,
+                          address:
+                            input instanceof Request ? input.url : String(input),
+                        });
+                        return fetch(...args);
+                      },
+                      { preconnect: fetch.preconnect },
+                    )
+                  : fetch,
               });
           const fetchStart = performance.now();
           const response = await fetchImpl(request.url, {
@@ -794,8 +815,9 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
             body: request.body,
             signal: controller.signal,
             // Behind a proxy native fetch follows redirects; honor a manual
-            // request there too.
-            ...(guarded.viaProxy && manualRedirect
+            // request there too. With allowed hosts the redirect itself is the
+            // answer, because native fetch would follow it to any host.
+            ...(guarded.viaProxy && (manualRedirect || allowedHosts)
               ? { redirect: "manual" as const }
               : {}),
             ...proxyOption,

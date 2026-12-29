@@ -105,6 +105,28 @@ describe("browser strategy readiness and availability", () => {
     expect(runner.jobs[0]?.options.screenshots.mode).toBe("failure");
   });
 
+  it("opens no page outside the allowed hosts", async () => {
+    const runner = scriptedRunner({
+      outcomes: [{ kind: "final", final: passingFinal({ steps: [{ id: "a", type: "goto", url: "https://x.test" }] }), durationMs: 1, stderr: "" }],
+    });
+    const strategy = new BrowserHealthCheckStrategy({
+      assess: () => available,
+      resolveExtraCertificates: async () => [],
+      createRunner: () => runner,
+    });
+    const { client } = await strategy.createClient({
+      config: { timeout: 30_000, allowedHosts: ["x.test"] },
+    });
+    const open = (url: string) =>
+      client.exec({ steps: [{ id: "a", type: "goto", url }], secrets: {} });
+    await expect(open("https://other.test/login")).rejects.toThrow(
+      "not one of the allowed hosts",
+    );
+    expect(runner.jobs).toEqual([]);
+    await open("https://x.test/login");
+    expect(runner.jobs).toHaveLength(1);
+  });
+
   it("registers with the platform registries (every registration audit passes)", () => {
     const strategies = new StrategyRegistry();
     const collectors = new CollectorRegistryStore();

@@ -2,6 +2,7 @@ import { describe, expect, test, mock, spyOn } from "bun:test";
 import { z } from "zod";
 
 import { configString } from "@checkstack/common";
+import { allowedHostsConfig } from "@checkstack/healthcheck-backend-api";
 import {
   buildTemplateContext,
   runHealthCheckCollection,
@@ -33,7 +34,9 @@ const runContext: CollectorRunContext = {
 
 /** A strategy whose config has a templatable `url` field. Records what it was
  * asked to connect with, so a test can assert the rendered value. */
-function makeStrategy(): {
+function makeStrategy(
+  schema: z.ZodType = z.object({ url: configString({ "x-templatable": true }) }),
+): {
   strategy: HealthCheckStrategy;
   connectedWith: { value?: unknown };
   closed: { count: number };
@@ -42,9 +45,7 @@ function makeStrategy(): {
   const closed = { count: 0 };
   const strategy = {
     id: "http",
-    config: {
-      schema: z.object({ url: configString({ "x-templatable": true }) }),
-    },
+    config: { schema },
     createClient: mock(async ({ config }: { config: unknown }) => {
       connectedWith.value = config;
       return {
@@ -61,6 +62,7 @@ function makeStrategy(): {
 /** A collector whose config has a templatable `path` field. Records the config
  * it received so a test can assert templating happened before execute. */
 function makeCollector(props?: {
+  schema?: z.ZodType;
   execute?: (params: {
     config: unknown;
     secretEnv?: Record<string, string>;
@@ -73,7 +75,9 @@ function makeCollector(props?: {
     collector: {
       id: "probe",
       config: {
-        schema: z.object({ path: configString({ "x-templatable": true }) }),
+        schema:
+          props?.schema ??
+          z.object({ path: configString({ "x-templatable": true }) }),
       },
       result: { schema: z.object({}) },
       execute: mock(
@@ -588,5 +592,66 @@ describe("runHealthCheckCollection", () => {
     finishBuild?.();
     await new Promise((r) => setTimeout(r, 5));
     expect(closed).toBe(1);
+  });
+});
+
+describe("allowed hosts", () => {
+  const destination = () =>
+    configString({ "x-templatable": true, "x-destination": true });
+  const run = async (props: {
+    host: string;
+    url: string;
+    allowedHosts?: string[];
+  }) => {
+    const { strategy, connectedWith } = makeStrategy(
+      z.object({ host: destination(), ...allowedHostsConfig }),
+    );
+    const { registered, executedWith } = makeCollector({
+      schema: z.object({ url: destination() }),
+    });
+    const outcome = await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { host: props.host, allowedHosts: props.allowedHosts },
+      collectors: [{ storageKey: "k", config: { url: props.url } }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      hooks: passthroughHooks(registered),
+    });
+    return { outcome, connectedWith, executedWith };
+  };
+  const templated = "{{ environment.baseUrl }}";
+
+  test("lets the rendered address through when its host is listed", async () => {
+    for (const allowedHosts of [undefined, ["*.example.com"]]) {
+      const { outcome, executedWith } = await run({
+        host: templated,
+        url: `${templated}/health`,
+        allowedHosts,
+      });
+      expect(outcome.verdict).toBe("healthy");
+      expect(executedWith.config).toEqual({ url: "https://prod.example.com/health" });
+    }
+  });
+
+  test("never connects when a field sends the check to another host", async () => {
+    const { outcome, connectedWith } = await run({
+      host: templated,
+      url: "https://api.example.org",
+      allowedHosts: ["api.example.org"],
+    });
+    expect(outcome).toMatchObject({ aborted: true, verdict: "unhealthy" });
+    expect(outcome.errorMessage).toContain('"prod.example.com" is not one of the allowed hosts');
+    expect(connectedWith.value).toBeUndefined();
+  });
+
+  test("never executes a collector whose own address is not listed", async () => {
+    const { outcome, executedWith } = await run({
+      host: "api.example.org",
+      url: templated,
+      allowedHosts: ["api.example.org"],
+    });
+    expect(outcome.verdict).toBe("unhealthy");
+    expect(executedWith.config).toBeUndefined();
   });
 });

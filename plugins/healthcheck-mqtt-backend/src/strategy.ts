@@ -26,6 +26,7 @@ import {
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
+  allowedHostsConfig,
   baseStrategyConfigSchema,
   type StrategyTemplate,
 } from "@checkstack/healthcheck-backend-api";
@@ -89,6 +90,7 @@ export const mqttConfigSchema = baseStrategyConfigSchema.extend({
       "Also trust the certificates added under Settings > Outbound network > Trusted certificates (applies when TLS is used). The system root certificates stay trusted.",
     )
     .meta({ title: "Trust Checkstack's certificates" }),
+  ...allowedHostsConfig,
 });
 
 export type MqttConfig = z.infer<typeof mqttConfigSchema>;

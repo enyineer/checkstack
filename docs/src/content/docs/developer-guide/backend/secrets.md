@@ -181,7 +181,7 @@ The configuration editor round-trips a redacted config, so a blank or absent `se
 - Otherwise the update fails with `FORBIDDEN` and a message such as "Re-enter password when changing host". The error data lists the field paths (`secretFields`, `destinationFields`, for example `config.password` and `collectors[<entryId>].url`).
 - Re-entering the secret (a non-blank value) or clearing it passes. Edits that change no destination are unaffected.
 - The check spans the whole configuration, because a secret in one scope can be sent to a destination in another: the HTTP strategy's bearer token goes to the HTTP request collector's `url`. A new collector entry's destination counts as changed.
-- Destination values compare raw: a templated value such as `{{ environment.host }}` only counts as changed when its text changes. A blank value equals the field's schema default.
+- Destination values compare raw: a templated value such as `{{ environment.host }}` only counts as changed when its text changes. A blank value equals the field's schema default. Who may change the values behind a template is a different question: see [Templated addresses](#templated-addresses).
 
 ```ts
 import { configNumber, configString, secret } from "@checkstack/common";
@@ -194,6 +194,25 @@ export const fooConfigSchema = baseStrategyConfigSchema.extend({
 ```
 
 The decision is a pure function (`resolveDestinationSecretAccess` in `core/healthcheck-backend/src/destination-secret-access.ts`) pinned by behavioral tests, and is documented on the procedure through its `accessNote`.
+
+#### Templated addresses
+
+`{{ environment.* }}` and `{{ system.metadata.* }}` are filled in per run with fields that other people may edit: a system's fields belong to whoever manages that system. A check with a credential and a templated address can therefore list the hosts it may connect to. Add the shared field to every strategy that has both:
+
+```ts
+import {
+  allowedHostsConfig,
+  baseStrategyConfigSchema,
+} from "@checkstack/healthcheck-backend-api";
+
+export const myConfigSchema = baseStrategyConfigSchema.extend({
+  host: configString({ "x-templatable": true, "x-destination": true }),
+  password: secret({ id: "password" }),
+  ...allowedHostsConfig,
+});
+```
+
+The execution engine, on the core and on satellites, compares every rendered `x-destination` text of the strategy and of its collectors with the list and fails the run before it connects. When your strategy connects to an address that no such field holds, such as a redirect or a step, call `assertAllowedHost({ allowedHosts: allowedHostsOf({ config }), address })` yourself. A check without a list is not restricted. The list is a destination field too, so changing it asks for the credentials again.
 
 #### Use the shared rule in your plugin
 
