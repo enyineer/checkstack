@@ -1,3 +1,5 @@
+import type { HealthCheckRunForAggregation } from "@checkstack/healthcheck-backend-api";
+import { collectorErrorOf } from "@checkstack/healthcheck-common";
 import type { SshResult } from "@checkstack/healthcheck-ssh-common";
 
 const MAX_DETAIL_CHARS = 300;
@@ -22,4 +24,14 @@ export function noMeasurementError({
     `Could not read the ${what}: "${command}" ended with exit code ${result.exitCode}` +
     (detail ? ` (${detail})` : " and printed no usable output")
   );
+}
+
+/**
+ * The values of a run that measured something. A failed run stores zeros next
+ * to its error, and those must not pull an average down.
+ */
+export function measuredResult<TResult>({
+  metadata,
+}: HealthCheckRunForAggregation<TResult>): TResult | undefined {
+  return collectorErrorOf(metadata) === undefined ? metadata : undefined;
 }

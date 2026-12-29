@@ -109,6 +109,22 @@ describe("CpuCollector", () => {
   });
 
   describe("mergeResult", () => {
+    it("leaves a run that measured nothing out of the average", () => {
+      const run = { id: "1", latencyMs: 100, timestamp: new Date() };
+      const failed = {
+        ...run,
+        status: "unhealthy" as const,
+        metadata: { usagePercent: 0, _collectorError: "command not found" },
+      };
+      const measured = { ...run, status: "healthy" as const, metadata: { usagePercent: 80 } };
+      const collector = new CpuCollector();
+      const first = collector.mergeResult({ existing: undefined, run: failed });
+      const second = collector.mergeResult({ existing: first, run: measured });
+      const merged = collector.mergeResult({ existing: second, run: failed });
+      expect(merged.avgUsagePercent.avg).toBe(80);
+      expect(merged.maxUsagePercent.max).toBe(80);
+    });
+
     it("should calculate average and max CPU usage", () => {
       const collector = new CpuCollector();
       const runs = [

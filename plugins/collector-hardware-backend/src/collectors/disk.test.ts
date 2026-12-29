@@ -96,6 +96,22 @@ describe("DiskCollector", () => {
   });
 
   describe("mergeResult", () => {
+    it("leaves a run that measured nothing out of the average", () => {
+      const run = { id: "1", latencyMs: 100, timestamp: new Date() };
+      const failed = {
+        ...run,
+        status: "unhealthy" as const,
+        metadata: { filesystem: "", totalGb: 0, usedGb: 0, availableGb: 0, usedPercent: 0, mountPoint: "/", _collectorError: "command not found" },
+      };
+      const measured = { ...run, status: "healthy" as const, metadata: { filesystem: "/dev/sda1", totalGb: 100, usedGb: 80, availableGb: 20, usedPercent: 80, mountPoint: "/" } };
+      const collector = new DiskCollector();
+      const first = collector.mergeResult({ existing: undefined, run: failed });
+      const second = collector.mergeResult({ existing: first, run: measured });
+      const merged = collector.mergeResult({ existing: second, run: failed });
+      expect(merged.avgUsedPercent.avg).toBe(80);
+      expect(merged.maxUsedPercent.max).toBe(80);
+    });
+
     it("should calculate average and max disk usage", () => {
       const collector = new DiskCollector();
       const runs = [

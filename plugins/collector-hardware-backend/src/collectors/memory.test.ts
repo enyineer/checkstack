@@ -87,6 +87,22 @@ Swap:          4096         512        3584`,
   });
 
   describe("mergeResult", () => {
+    it("leaves a run that measured nothing out of the average", () => {
+      const run = { id: "1", latencyMs: 100, timestamp: new Date() };
+      const failed = {
+        ...run,
+        status: "unhealthy" as const,
+        metadata: { totalMb: 0, usedMb: 0, freeMb: 0, usedPercent: 0, _collectorError: "command not found" },
+      };
+      const measured = { ...run, status: "healthy" as const, metadata: { totalMb: 100, usedMb: 80, freeMb: 20, usedPercent: 80 } };
+      const collector = new MemoryCollector();
+      const first = collector.mergeResult({ existing: undefined, run: failed });
+      const second = collector.mergeResult({ existing: first, run: measured });
+      const merged = collector.mergeResult({ existing: second, run: failed });
+      expect(merged.avgUsedPercent.avg).toBe(80);
+      expect(merged.maxUsedPercent.max).toBe(80);
+    });
+
     it("should calculate average and max memory usage", () => {
       const collector = new MemoryCollector();
       const runs = [

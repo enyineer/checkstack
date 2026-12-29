@@ -20,7 +20,7 @@ import {
   sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
-import { noMeasurementError } from "./no-measurement";
+import { measuredResult, noMeasurementError } from "./no-measurement";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -221,7 +221,7 @@ export class DiskCollector implements CollectorStrategy<
   mergeResult(
     { existing, run }: { existing: DiskAggregatedResult | undefined; run: HealthCheckRunForAggregation<DiskResult> },
   ): DiskAggregatedResult {
-    const metadata = run.metadata;
+    const metadata = measuredResult(run);
 
     return {
       avgUsedPercent: mergeAverage(

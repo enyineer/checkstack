@@ -7,7 +7,7 @@
 
 Fix values that health checks measured wrongly.
 
-- Hardware items (disk, memory, CPU) fail with the reason when the host gives no measurement, for example for a path that does not exist or a missing tool. They used to report 0 % usage. Disk usage now also works on hosts whose `df` has no `-B` option.
+- Hardware items (disk, memory, CPU) fail with the reason when the host gives no measurement, for example for a path that does not exist or a missing tool. They used to report 0 % usage, and such a run no longer lowers the average in the charts. Disk usage now also works on hosts whose `df` has no `-B` option.
 - Container memory leaves out reclaimable page cache on hosts with cgroup v2 too, like `docker stats`.
 - The IMAP mailbox item counts all matching messages, not only the latest 500, and finds recent mail on servers that store arrival times in a time zone behind UTC.
 - SNMP interface traffic and error rates are correct for devices that answer slowly.
