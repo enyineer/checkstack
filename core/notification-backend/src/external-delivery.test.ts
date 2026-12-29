@@ -233,7 +233,9 @@ describe("channels side by side", () => {
     preferenceOf,
     sendOf,
     userConfig,
+    enqueueRetry,
   }: {
+    enqueueRetry?: EnqueueDeliveryRetry;
     preferenceOf?: (id: string) => Promise<unknown>;
     sendOf?: (id: string) => Promise<NotificationDeliveryResult>;
     userConfig?: Versioned<unknown>;
@@ -275,6 +277,7 @@ describe("channels side by side", () => {
       acknowledgeActions: unused,
       getDispatchHookSink: () => undefined,
       getBaseUrl: () => undefined,
+      ...(enqueueRetry ? { enqueueRetry } : {}),
     });
     const run = (skip?: ReadonlySet<string>) =>
       delivery.sendToUserChannels({
@@ -310,7 +313,7 @@ describe("channels side by side", () => {
     await Bun.sleep(1);
     expect(order).toEqual(["a.slow", "b.fast"]);
     slow.resolve({ ok: true });
-    expect(await done).toEqual({ failed: [] });
+    expect(await done).toEqual({ failed: [], sent: ["b.fast", "a.slow"] });
   });
 
   it("names the channel that could not be tried and leaves out the skipped one", async () => {
@@ -322,10 +325,38 @@ describe("channels side by side", () => {
     });
     expect(await run()).toEqual({
       failed: [{ strategyQualifiedId: "a.slow", error: "db blip" }],
+      sent: ["b.fast"],
     });
     expect(attempts.map((a) => a.strategyQualifiedId)).toEqual(["b.fast"]);
     await run(new Set(["b.fast"]));
     expect(attempts).toHaveLength(1);
+  });
+
+  it("a failure is on record only once its retry is queued", async () => {
+    let queueDown = true;
+    let known: number | undefined;
+    const { run, attempts } = twoChannels({
+      sendOf: async (id) =>
+        id === "a.slow"
+          ? { ok: false, failure: "retryable", error: "503" }
+          : { ok: true },
+      enqueueRetry: async () => {
+        if (queueDown) throw new Error("queue down");
+        known = attempts.filter((a) => a.strategyQualifiedId === "a.slow").length;
+      },
+    });
+    // Nothing recorded: a resumed send tries the channel again.
+    expect((await run()).failed).toEqual([
+      { strategyQualifiedId: "a.slow", error: "queue down" },
+    ]);
+    expect(attempts.map((a) => a.strategyQualifiedId)).toEqual(["b.fast"]);
+    queueDown = false;
+    expect((await run()).failed).toEqual([]);
+    expect(known).toBe(0);
+    expect(attempts.at(-1)).toMatchObject({
+      strategyQualifiedId: "a.slow",
+      status: "failure",
+    });
   });
 
   it("reports settings that are not valid as a failed delivery", async () => {
@@ -336,7 +367,7 @@ describe("channels side by side", () => {
       }),
       preferenceOf: async () => ({ enabled: true, userConfig: { token: 5 } }),
     });
-    expect(await run()).toEqual({ failed: [] });
+    expect(await run()).toEqual({ failed: [], sent: ["b.fast"] });
     expect(attempts.find((a) => a.strategyQualifiedId === "a.slow")).toMatchObject({
       status: "failure",
       errorMessage: UNREADABLE_USER_CONFIG,

@@ -803,6 +803,12 @@ export const notificationContract = {
                 strategyLabel: z.string().max(200),
                 success: z.boolean(),
                 error: z.string().max(2000).optional(),
+                pending: z
+                  .boolean()
+                  .optional()
+                  .describe(
+                    "The outcome is not known yet: the channel took the message and reports later, or (with `success: false`) the message is still being sent.",
+                  ),
               }),
             ),
           }),

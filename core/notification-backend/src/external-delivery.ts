@@ -322,7 +322,8 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
    *
    * `failed` lists the channels that could NOT be tried (a database or service
    * error before the send); a send that failed is recorded and retried on its
-   * own. Rejects when the person cannot be looked up.
+   * own. `sent` lists the channels that took the message, also those whose
+   * outcome is not recorded yet. Rejects when the person cannot be looked up.
    */
   const sendToUserChannels = async ({
     userId,
@@ -357,10 +358,13 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     fanOut: FanOutContext;
     /** Channels an earlier, interrupted run already dealt with. */
     skip?: ReadonlySet<string>;
-  }): Promise<{ failed: Array<{ strategyQualifiedId: string; error: string }> }> => {
+  }): Promise<{
+    failed: Array<{ strategyQualifiedId: string; error: string }>;
+    sent: string[];
+  }> => {
     const authClient = rpcApi.forPlugin(AuthApi);
     const user = await authClient.getUserById({ userId });
-    if (!user) return { failed: [] };
+    if (!user) return { failed: [], sent: [] };
 
     const userSchedule = scheduleForUser({
       schedules: fanOut.schedules,
@@ -373,6 +377,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       now: clock(),
     });
 
+    const sent: string[] = [];
     const deliverTo = async (strategy: RegisteredNotificationStrategy): Promise<void> => {
       const prepared = preparedConfigs.get(strategy.qualifiedId);
       if (!prepared || skip?.has(strategy.qualifiedId)) return;
@@ -514,7 +519,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
         logger,
       };
 
-      await sendAndSettle({
+      const result = await sendAndSettle({
         strategy,
         sendContext,
         retry: {
@@ -527,6 +532,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
           ...(fanOut.thread ? { threadKey: fanOut.thread.key } : {}),
         },
       });
+      if (result.ok) sent.push(strategy.qualifiedId);
     };
 
     const failed: Array<{ strategyQualifiedId: string; error: string }> = [];
@@ -547,12 +553,13 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
         }
       }),
     );
-    return { failed };
+    return { failed, sent };
   };
 
   /**
-   * One send of a person's delivery: record the outcome, remember the thread
-   * root, and queue the next send of a retryable failure.
+   * One send of a person's delivery: queue the next send of a retryable failure,
+   * record the outcome and remember the thread root. In that order, because a
+   * resumed fan-out leaves a channel with a recorded attempt alone.
    */
   const sendAndSettle = async ({
     strategy,
@@ -563,7 +570,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     sendContext: ErasedNotificationSendContext;
     /** This send, as a retry would repeat it. */
     retry: Extract<DeliveryRetry, { kind: "user" }>;
-  }): Promise<void> => {
+  }): Promise<NotificationDeliveryResult> => {
     const result = await dispatchWithAttempt({
       database,
       logger,
@@ -572,6 +579,14 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       notificationId: retry.notificationId,
       hookSink: getDispatchHookSink(),
       ...(enqueueRetry ? { sent: retry.sent } : {}),
+      beforeRecord: async ({ result: outcome }) => {
+        const plan = planRetry({ result: outcome, sent: retry.sent });
+        if (!plan || !enqueueRetry) return;
+        await enqueueRetry({
+          data: { ...retry, sent: retry.sent + 1 },
+          delaySeconds: plan.delaySeconds,
+        });
+      },
     });
     await rememberThreadRoot({
       threadKey: retry.threadKey,
@@ -580,12 +595,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       result,
       hadRoot: sendContext.notification.thread?.root !== undefined,
     });
-    const plan = planRetry({ result, sent: retry.sent });
-    if (!plan || !enqueueRetry) return;
-    await enqueueRetry({
-      data: { ...retry, sent: retry.sent + 1 },
-      delaySeconds: plan.delaySeconds,
-    });
+    return result;
   };
 
   /**

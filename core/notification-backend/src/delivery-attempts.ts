@@ -204,8 +204,8 @@ export interface DispatchAttemptHookSink {
  *     `extractErrorMessage(error)` so secrets embedded in raw error
  *     objects (webhook URLs, tokens) are not stored verbatim.
  *
- * Never throws to the caller - the dispatch loop treats this as a
- * fire-and-forget step.
+ * Never throws to the caller, except when `beforeRecord` does - the dispatch
+ * loop treats this as a fire-and-forget step.
  */
 export const dispatchWithAttempt = async ({
   database,
@@ -216,6 +216,7 @@ export const dispatchWithAttempt = async ({
   notificationId,
   hookSink,
   sent,
+  beforeRecord,
 }: {
   database: SafeDatabase<typeof schema>;
   logger: Logger;
@@ -233,6 +234,12 @@ export const dispatchWithAttempt = async ({
    * a retryable failure (`planRetry`). Absent: the outcome is final.
    */
   sent?: number;
+  /**
+   * Runs between the send and the record of its outcome. Rejects the whole call
+   * when it fails, and then nothing is recorded: a recorded attempt means that
+   * everything it needs has been arranged.
+   */
+  beforeRecord?: (args: { result: NotificationDeliveryResult }) => Promise<void>;
 } & DispatchTarget): Promise<NotificationDeliveryResult> => {
   const startMs = performance.now();
   const timestamp = new Date().toISOString();
@@ -297,41 +304,35 @@ export const dispatchWithAttempt = async ({
     }
   };
 
+  let result: NotificationDeliveryResult;
   try {
-    const result = await invoke();
-    const durationMs = Math.round(performance.now() - startMs);
+    result = await invoke();
     logger.debug(
       `[external-delivery] Send result for ${strategy.qualifiedId}:`,
       result,
     );
-    await settle(
-      result.ok
-        ? { status: "success", errorMessage: null, durationMs }
-        : {
-            status: "failure",
-            errorMessage: failureReason(result.error),
-            failure: result.failure,
-            willRetry: retries(result),
-            durationMs,
-          },
-    );
-    return result;
   } catch (sendError) {
-    const durationMs = Math.round(performance.now() - startMs);
-    // `extractErrorMessage` sanitizes arbitrary thrown values - never persist
-    // the raw error object since it may embed webhook URLs / tokens via the
-    // strategy's send context.
-    const sanitizedMessage = extractErrorMessage(sendError);
     logger.error(
       `[external-delivery] Error sending via ${strategy.qualifiedId}:`,
       sendError,
     );
-    await settle({
-      status: "failure",
-      errorMessage: failureReason(sanitizedMessage),
-      willRetry: retries({ ok: false }),
-      durationMs,
-    });
-    return { ok: false, error: sanitizedMessage };
+    // `extractErrorMessage` sanitizes arbitrary thrown values - never persist
+    // the raw error object since it may embed webhook URLs / tokens via the
+    // strategy's send context.
+    result = { ok: false, error: extractErrorMessage(sendError) };
   }
+  const durationMs = Math.round(performance.now() - startMs);
+  await beforeRecord?.({ result });
+  await settle(
+    result.ok
+      ? { status: "success", errorMessage: null, durationMs }
+      : {
+          status: "failure",
+          errorMessage: failureReason(result.error),
+          failure: result.failure,
+          willRetry: retries(result),
+          durationMs,
+        },
+  );
+  return result;
 };

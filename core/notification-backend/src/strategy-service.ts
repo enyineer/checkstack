@@ -345,11 +345,13 @@ export interface StrategyService {
   /**
    * A user's preferences for several strategies in ONE read (includes
    * decrypted tokens - internal use). A strategy without a saved preference is
-   * absent from the result.
+   * absent from the result. One that cannot be read fails the call, unless
+   * `onUnreadable` is there to be told about it.
    */
   getUserPreferences(args: {
     userId: string;
     strategyIds: ReadonlyArray<string>;
+    onUnreadable?: (args: { strategyId: string; error: unknown }) => void;
   }): Promise<Map<string, UserPreferenceConfig>>;
 
   /** Delete all preferences for a user (for cleanup on user deletion) */
@@ -606,9 +608,20 @@ export function createStrategyService(
       });
     },
 
-    async getUserPreferences({ userId, strategyIds }) {
+    async getUserPreferences({ userId, strategyIds, onUnreadable }) {
       if (strategyIds.length === 0) return new Map();
+      const strategyOf = new Map(
+        strategyIds.map((strategyId) => [userPreferenceId(userId, strategyId), strategyId]),
+      );
       const stored = await configService.getMany({
+        ...(onUnreadable
+          ? {
+              onUnreadable: ({ id, error }: { id: string; error: unknown }) => {
+                const strategyId = strategyOf.get(id);
+                if (strategyId !== undefined) onUnreadable({ strategyId, error });
+              },
+            }
+          : {}),
         entries: strategyIds.map((strategyId) => ({
           id: userPreferenceId(userId, strategyId),
           config: preferenceConfig(strategyId),

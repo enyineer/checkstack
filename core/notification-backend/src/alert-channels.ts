@@ -2,7 +2,7 @@ import type {
   NotificationStrategyRegistry,
   RegisteredNotificationStrategy,
 } from "@checkstack/notification-backend-api";
-import { isChannelConfigured } from "./channel-state";
+import { enabledStrategies, isChannelConfigured } from "./channel-state";
 import { mapWithConcurrency } from "./concurrency";
 import type { IdentityContactResolver } from "./external-delivery";
 import { resolveContact } from "./resolve-contact";
@@ -29,15 +29,10 @@ export async function usersWithoutAlertChannel({
 }): Promise<string[]> {
   const people = [...new Set(userIds)];
   const all = strategyRegistry.getStrategies();
-  const settings = await strategyService.getStrategySettings({ strategies: all });
-  const usable = all.filter((strategy) => {
-    const stored = settings.get(strategy.qualifiedId);
-    return (
-      stored?.meta.enabled === true &&
-      !stored.unreadable &&
-      isChannelConfigured({ strategy, stored: stored.config })
-    );
-  });
+  const enabled = await enabledStrategies({ strategies: all, strategyService });
+  const usable = enabled
+    .filter(({ strategy, config }) => isChannelConfigured({ strategy, stored: config }))
+    .map(({ strategy }) => strategy);
   const personal = new Map<string, Map<string, string>>();
   for (const strategy of usable) {
     if (strategy.contactResolution.type !== "identity") continue;
@@ -51,9 +46,16 @@ export async function usersWithoutAlertChannel({
     items: people,
     limit: PEOPLE_AT_ONCE,
     fn: async (userId) => {
-      const preferences = await strategyService.getUserPreferences({ userId, strategyIds });
+      // Nothing is sent to a channel whose personal settings cannot be read.
+      const unreadable = new Set<string>();
+      const preferences = await strategyService.getUserPreferences({
+        userId,
+        strategyIds,
+        onUnreadable: ({ strategyId }) => unreadable.add(strategyId),
+      });
       const userEmail = await emailOf({ userId });
       const reaches = async (strategy: RegisteredNotificationStrategy) => {
+        if (unreadable.has(strategy.qualifiedId)) return false;
         const userPreference = preferences.get(strategy.qualifiedId);
         if (userPreference?.enabled === false) return false;
         const contact =

@@ -36,6 +36,7 @@ import {
   type TeamChannelStrategy,
   type TeamDestinationOption,
 } from "@checkstack/notification-common";
+import { enabledStrategies } from "./channel-state";
 import { mapWithConcurrency } from "./concurrency";
 import * as schema from "./schema";
 import type { StrategyService } from "./strategy-service";
@@ -415,16 +416,9 @@ export function createTeamChannelService({
 
   /** Registered strategies that serve teams, enabled and configured by an admin. */
   const availableStrategies = async (): Promise<RegisteredNotificationStrategy[]> => {
-    const out: RegisteredNotificationStrategy[] = [];
-    for (const strategy of strategyRegistry.getStrategies()) {
-      if (!strategy.team) continue;
-      const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
-      if (!meta.enabled) continue;
-      const config = await strategyService.getStrategyConfig({ strategy });
-      if (config === undefined) continue;
-      out.push(strategy);
-    }
-    return out;
+    const serving = strategyRegistry.getStrategies().filter((strategy) => strategy.team);
+    const enabled = await enabledStrategies({ strategies: serving, strategyService });
+    return enabled.map(({ strategy }) => strategy);
   };
 
   const listStrategies = async (): Promise<TeamChannelStrategy[]> => {
@@ -854,11 +848,19 @@ export function createTeamChannelService({
     ) {
       return { ok: false, reason: "not-found" };
     }
-    await database
+    // Only while the channel is as it was read: an address that changed since is
+    // not the one the code proves. Postgres keeps microseconds, a Date does not.
+    const confirmed = await database
       .update(schema.notificationTeamChannels)
       .set({ verifiedAt: now(), updatedAt: now(), lastError: null })
-      .where(eq(schema.notificationTeamChannels.id, row.id));
-    return { ok: true };
+      .where(
+        and(
+          eq(schema.notificationTeamChannels.id, row.id),
+          sql`date_trunc('milliseconds', ${schema.notificationTeamChannels.updatedAt}) = ${sql.param(row.updatedAt, schema.notificationTeamChannels.updatedAt)}`,
+        ),
+      )
+      .returning({ id: schema.notificationTeamChannels.id });
+    return confirmed.length > 0 ? { ok: true } : { ok: false, reason: "not-found" };
   };
 
   // ─── Write ───────────────────────────────────────────────────────────────
@@ -1460,8 +1462,8 @@ export function createTeamChannelService({
   };
 
   /**
-   * One send of a claimed team delivery: store its outcome and thread root, and
-   * queue the next send of a retryable failure. Returns whether it arrived.
+   * One send of a claimed team delivery: queue the next send of a retryable
+   * failure, then store the outcome and the thread root. Returns whether it arrived.
    */
   const sendAndSettle = async ({
     row,
@@ -1484,6 +1486,15 @@ export function createTeamChannelService({
       });
     } catch (error) {
       result = { ok: false, error: extractErrorMessage(error) };
+    }
+    // Queued before the outcome is stored: an interrupted alert that is resumed
+    // leaves a delivery with an outcome alone.
+    const plan = planRetry({ result, sent: retry.sent });
+    if (plan && enqueueRetry) {
+      await enqueueRetry({
+        data: { ...retry, sent: retry.sent + 1 },
+        delaySeconds: plan.delaySeconds,
+      });
     }
     const errorMessage = result.ok
       ? undefined
@@ -1538,13 +1549,6 @@ export function createTeamChannelService({
             ),
           );
       }
-    }
-    const plan = planRetry({ result, sent: retry.sent });
-    if (plan && enqueueRetry) {
-      await enqueueRetry({
-        data: { ...retry, sent: retry.sent + 1 },
-        delaySeconds: plan.delaySeconds,
-      });
     }
     return errorMessage === undefined;
   };

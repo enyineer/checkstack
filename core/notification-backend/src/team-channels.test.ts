@@ -38,7 +38,13 @@ type Row = Record<string, unknown>;
  * the rows seeded for the table (filters are SQL and not evaluated here: the
  * seed holds what the WHERE would return); INSERT/UPDATE are recorded.
  */
-function fakeDb({ rows }: { rows: Map<unknown, Row[]> }) {
+function fakeDb({
+  rows,
+  changedMeanwhile,
+}: {
+  rows: Map<unknown, Row[]>;
+  changedMeanwhile: boolean;
+}) {
   const inserted: Array<{ table: unknown; values: Row }> = [];
   const updated: Array<{ table: unknown; set: Row }> = [];
   const claimed = new Set<string>();
@@ -85,7 +91,8 @@ function fakeDb({ rows }: { rows: Map<unknown, Row[]> }) {
           }
           const current = (rows.get(table) ?? [])[0] ?? {};
           return Object.assign(Promise.resolve(), {
-            returning: () => Promise.resolve([{ ...current, ...set }]),
+            returning: () =>
+              Promise.resolve(changedMeanwhile ? [] : [{ ...current, ...set }]),
           });
         },
       }),
@@ -171,7 +178,13 @@ async function setup({
   clock = new Date("2026-12-01T12:00:00Z"),
   listMode,
   sendResult,
+  unreadable = false,
+  changedMeanwhile = false,
 }: {
+  /** The channel's settings cannot be read. */
+  unreadable?: boolean;
+  /** The row changes between the read and the conditional update. */
+  changedMeanwhile?: boolean;
   sendResult?: (call: number) => NotificationDeliveryResult;
   listMode?: ListMode;
   clock?: Date;
@@ -190,6 +203,13 @@ async function setup({
   } as unknown as NotificationStrategyRegistry;
   const strategyService = {
     getStrategyMeta: async () => ({ enabled }),
+    getStrategySettings: async () =>
+      new Map([
+        [
+          "test.hook",
+          { meta: { enabled }, config: {}, layoutConfig: undefined, unreadable },
+        ],
+      ]),
     getStrategyConfig: async () => ({}),
     getLayoutConfig: async () => undefined,
   } as unknown as StrategyService;
@@ -243,7 +263,7 @@ async function setup({
         ]),
       ),
   };
-  const db = fakeDb({ rows });
+  const db = fakeDb({ rows, changedMeanwhile });
   const retries: Parameters<EnqueueDeliveryRetry>[0][] = [];
   const held: NewHeldItem[] = [];
   const handleParams: Array<Record<string, unknown>> = [];
@@ -391,6 +411,14 @@ describe("team channel drafts", () => {
   });
 });
 
+describe("a channel whose settings cannot be read", () => {
+  it("is left out of the list instead of failing it", async () => {
+    expect(await (await setup()).service.listStrategies()).toHaveLength(1);
+    const { service } = await setup({ unreadable: true });
+    expect(await service.listStrategies()).toEqual([]);
+  });
+});
+
 describe("team channel authorization", () => {
   it("lets a manager in and keeps a member out", async () => {
     const { service } = await setup();
@@ -445,6 +473,18 @@ describe("team channel codes", () => {
       await good.service.confirm({ user: manager, row, challengeId: "c", code: "1" }),
     ).toEqual({ ok: true });
     expect(good.db.updated.some((u) => u.set.verifiedAt instanceof Date)).toBe(true);
+
+    const raced = await setup({
+      changedMeanwhile: true,
+      confirmResult: {
+        ok: true,
+        subject: `team-channel:${row.id}`,
+        context: { address: addressFingerprint({ url: "https://hooks.example/abc" }) },
+      },
+    });
+    expect(
+      await raced.service.confirm({ user: manager, row, challengeId: "c", code: "1" }),
+    ).toEqual({ ok: false, reason: "not-found" });
 
     const moved = await setup({
       confirmResult: {

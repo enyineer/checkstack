@@ -11,7 +11,7 @@ import {
   type NotificationDetails,
 } from "@checkstack/notification-common";
 import type { FanOutAcknowledge } from "./external-delivery";
-import type { OpenChannel, UserFanOutSender } from "./fan-out";
+import type { FanOutOutcome, UserFanOutSender } from "./fan-out";
 import type { FanOutStore, UserFanOut, UserFanOutRow } from "./fan-out-store";
 import * as schema from "./schema";
 
@@ -42,6 +42,8 @@ export interface NotifyUsersDelivery {
   strategyLabel: string;
   success: boolean;
   error?: string;
+  /** The outcome is not known yet. */
+  pending?: boolean;
 }
 
 export interface NotifyUsersResult {
@@ -192,7 +194,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
       }),
     );
 
-    const send = async (): Promise<Map<string, OpenChannel[]>> => {
+    const send = async (): Promise<Map<string, FanOutOutcome>> => {
       if (rows.length === 0) return new Map();
       const { done } = await deps.fanOut.start({
         rows,
@@ -217,7 +219,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
       };
     }
 
-    const open = await send();
+    const outcomes = await send();
     const attempts = await database
       .select({
         notificationId: schema.notificationDeliveryAttempts.notificationId,
@@ -242,6 +244,12 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
     );
     return {
       notified: notified.map(({ userId, notificationId }) => {
+        const outcome = outcomes.get(notificationId);
+        const recorded = new Set(
+          attempts
+            .filter((attempt) => attempt.notificationId === notificationId)
+            .map((attempt) => attempt.strategyQualifiedId),
+        );
         const outside: NotifyUsersDelivery[] = [
           ...attempts
             .filter((attempt) => attempt.notificationId === notificationId)
@@ -251,19 +259,31 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
               success: attempt.status === "success",
               ...(attempt.errorMessage ? { error: attempt.errorMessage } : {}),
             })),
-          ...(open.get(notificationId) ?? []).map((channel) => ({
+          // Took the message and reports later how it went (a phone call).
+          ...(outcome?.sent ?? [])
+            .filter((id) => !recorded.has(id))
+            .map((id) => ({
+              strategyQualifiedId: id,
+              strategyLabel: labelOf(id),
+              success: true,
+              pending: true,
+            })),
+          ...(outcome?.open ?? []).map((channel) => ({
             strategyQualifiedId: channel.strategyQualifiedId,
             strategyLabel: labelOf(channel.strategyQualifiedId),
             success: false,
             error: `Not sent yet, Checkstack tries again: ${channel.error}`.slice(0, 2000),
+            pending: true,
           })),
         ];
         if (outside.length === 0) {
+          const pending = outcome?.unfinished === true || elsewhere.has(notificationId);
           outside.push({
             strategyQualifiedId: NO_CHANNEL_DELIVERY_ID,
             strategyLabel: "Outside the app",
             success: false,
-            error: elsewhere.has(notificationId)
+            ...(pending ? { pending } : {}),
+            error: pending
               ? "Not sent yet, Checkstack tries again"
               : "No notification channel outside the app reaches this person",
           });

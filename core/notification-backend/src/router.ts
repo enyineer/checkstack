@@ -1606,48 +1606,49 @@ export const createNotificationRouter = ({
         `[Unsubscribe](${input.unsubscribeUrl}).`;
 
       for (const strategy of emailStrategies) {
-        const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
-        if (!meta.enabled) continue;
-
-        const strategyConfig = await strategyService.getStrategyConfig({ strategy });
-        if (!strategyConfig) {
-          results.push({
-            strategyId: strategy.qualifiedId,
-            success: false,
-            error: "Strategy not configured",
-          });
-          continue;
-        }
-
-        const layoutConfig = await strategyService.getLayoutConfig({ strategy });
-        // No auth account -> no stored per-user config; validate an empty one
-        // against the strategy's schema so defaults are applied.
-        const userConfig = await resolveStrategyUserConfig({
-          userConfigSchema: strategy.userConfig,
-          storedUserConfig: undefined,
-        });
-
-        const payload: NotificationPayload = {
-          title: input.subject,
-          body,
-          importance: input.importance ?? "info",
-          action: { label: "Unsubscribe", url: input.unsubscribeUrl },
-          type: "transactional",
-        };
-
-        // Erased context, parsed by the registered strategy's `send`.
-        const sendContext: ErasedNotificationSendContext = {
-          // Synthetic, accountless recipient identity.
-          user: { userId: "", email: input.to },
-          contact: input.to,
-          notification: payload,
-          strategyConfig,
-          userConfig,
-          layoutConfig,
-          logger,
-        };
-
+        // One mail server that cannot be used never stops the others.
         try {
+          const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
+          if (!meta.enabled) continue;
+
+          const strategyConfig = await strategyService.getStrategyConfig({ strategy });
+          if (!strategyConfig) {
+            results.push({
+              strategyId: strategy.qualifiedId,
+              success: false,
+              error: "Strategy not configured",
+            });
+            continue;
+          }
+
+          const layoutConfig = await strategyService.getLayoutConfig({ strategy });
+          // No auth account -> no stored per-user config; validate an empty one
+          // against the strategy's schema so defaults are applied.
+          const userConfig = await resolveStrategyUserConfig({
+            userConfigSchema: strategy.userConfig,
+            storedUserConfig: undefined,
+          });
+
+          const payload: NotificationPayload = {
+            title: input.subject,
+            body,
+            importance: input.importance ?? "info",
+            action: { label: "Unsubscribe", url: input.unsubscribeUrl },
+            type: "transactional",
+          };
+
+          // Erased context, parsed by the registered strategy's `send`.
+          const sendContext: ErasedNotificationSendContext = {
+            // Synthetic, accountless recipient identity.
+            user: { userId: "", email: input.to },
+            contact: input.to,
+            notification: payload,
+            strategyConfig,
+            userConfig,
+            layoutConfig,
+            logger,
+          };
+
           const result = await strategy.send(sendContext);
           results.push({
             strategyId: strategy.qualifiedId,

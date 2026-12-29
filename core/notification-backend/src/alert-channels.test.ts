@@ -49,7 +49,10 @@ const usable: StrategySettings = {
 const check = ({
   settings,
   preferences = {},
+  unreadable = {},
 }: {
+  /** Channels whose settings of that person cannot be read. */
+  unreadable?: Record<string, string>;
   settings: Record<string, StrategySettings>;
   preferences?: Record<string, Record<string, UserPreferenceConfig>>;
 }) => {
@@ -63,8 +66,15 @@ const check = ({
     strategyRegistry: { getStrategies: () => strategies },
     strategyService: {
       getStrategySettings: async () => new Map(Object.entries(settings)),
-      getUserPreferences: async ({ userId }) =>
-        new Map(Object.entries(preferences[userId] ?? {})),
+      getUserPreferences: async ({ userId, onUnreadable }) => {
+        const strategyId = unreadable[userId];
+        if (strategyId) {
+          const error = new Error("cannot decrypt");
+          if (!onUnreadable) throw error;
+          onUnreadable({ strategyId, error });
+        }
+        return new Map(Object.entries(preferences[userId] ?? {}));
+      },
     },
     emailOf: async ({ userId }) => `${userId}@example.com`,
     identityContacts: async () => new Map([["cid", "user:cid"]]),
@@ -96,4 +106,15 @@ test("a channel counts when it has a contact and is not switched off", async () 
     }),
   ).toEqual(["bob"]);
   expect(await check({ settings: { email: usable } })).toEqual([]);
+});
+
+test("settings of one person that cannot be read only count against that channel", async () => {
+  const settings = { email: usable };
+  expect(await check({ settings, unreadable: { ann: "email" } })).toEqual(["ann"]);
+  expect(
+    await check({
+      settings: { ...settings, backstage: usable },
+      unreadable: { ann: "backstage" },
+    }),
+  ).toEqual([]);
 });

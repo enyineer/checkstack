@@ -294,6 +294,34 @@ describe("StrategyService", () => {
         "test-plugin.smtp",
       ]);
     });
+
+    it("reports a preference that cannot be read and returns the others", async () => {
+      await strategyService.setUserPreference("user-123", "test-plugin.smtp", {
+        enabled: true,
+      });
+      await strategyService.setUserPreference("user-123", "test-plugin.sms", {
+        enabled: true,
+      });
+      const broken = [...configService.storage.keys()].find((id) =>
+        id.includes("test-plugin.sms"),
+      );
+      configService.storage.set(broken!, { data: "broken", version: 1 });
+      const args = {
+        userId: "user-123",
+        strategyIds: ["test-plugin.smtp", "test-plugin.sms"],
+      };
+      const unreadable: string[] = [];
+      const prefs = await strategyService.getUserPreferences({
+        ...args,
+        onUnreadable: ({ strategyId }) => unreadable.push(strategyId),
+      });
+      expect([...prefs.keys()]).toEqual(["test-plugin.smtp"]);
+      expect(unreadable).toEqual(["test-plugin.sms"]);
+      // Without a way to report it, the read still fails.
+      await expect(strategyService.getUserPreferences(args)).rejects.toThrow(
+        "cannot decrypt",
+      );
+    });
   });
 
   describe("deleteUserPreferences", () => {

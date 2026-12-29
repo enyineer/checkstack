@@ -26,12 +26,16 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import type { DeliveryRetry } from "./delivery-retry";
 import * as schema from "./schema";
 import type { StrategyService } from "./strategy-service";
-import { createTeamChannelService, teamChannelAddressConfigId } from "./team-channels";
+import {
+  addressFingerprint,
+  createTeamChannelService,
+  teamChannelAddressConfigId } from "./team-channels";
 
 const migrationsFolder = resolve(dirname(fileURLToPath(import.meta.url)), "..", "drizzle");
 
@@ -123,7 +127,19 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
         isManagerOfTeam: async () => ({ isManager: true, isMember: true, teamExists: true }),
         filterTeamsVouchedByManagers: async ({ teamIds }) => ({ teamIds }),
       },
-      verification: {} as never,
+      verification: {
+        issue: async () => {
+          throw new Error("no codes here");
+        },
+        inspect: async () => undefined,
+        confirm: async () => ({
+          ok: true,
+          subject: `team-channel:${channelId}`,
+          context: {
+            address: addressFingerprint({ url: "https://hooks.example/abc" }),
+          },
+        }),
+      },
       cacheScope: {} as never,
       getResourceAccessResolver: () => ({
         targetTypeIds: ["x.thing"],
@@ -164,6 +180,44 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
       });
     return { service, dispatch, channelId };
   }
+
+  it("a code confirms the channel only while nobody changed it since it was read", async () => {
+    const { service, channelId } = await setup();
+    const { id, updatedAt } = schema.notificationTeamChannels;
+    const read = async () => {
+      const [row] = await testDb.db
+        .select()
+        .from(schema.notificationTeamChannels)
+        .where(eq(id, channelId));
+      if (!row) throw new Error("expected the channel");
+      return row;
+    };
+    // The database writes this time itself, with microseconds.
+    await testDb.db
+      .update(schema.notificationTeamChannels)
+      .set({ verifiedAt: null, updatedAt: sql`now()` })
+      .where(eq(id, channelId));
+    const row = await read();
+    const confirm = () =>
+      service.confirm({
+        user: { type: "user", id: "manager", accessRules: [] },
+        row,
+        challengeId: "c",
+        code: "1",
+      });
+    await testDb.db
+      .update(schema.notificationTeamChannels)
+      .set({ updatedAt: sql`${updatedAt} + interval '1 second'` })
+      .where(eq(id, channelId));
+    expect(await confirm()).toEqual({ ok: false, reason: "not-found" });
+    expect((await read()).verifiedAt).toBeNull();
+    await testDb.db
+      .update(schema.notificationTeamChannels)
+      .set({ updatedAt: sql`${updatedAt} - interval '1 second'` })
+      .where(eq(id, channelId));
+    expect(await confirm()).toEqual({ ok: true });
+    expect((await read()).verifiedAt).not.toBeNull();
+  });
 
   it("takes over a claim whose pod is gone, and only then", async () => {
     const { dispatch, channelId } = await setup();

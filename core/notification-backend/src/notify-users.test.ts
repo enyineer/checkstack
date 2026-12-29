@@ -43,11 +43,12 @@ function setup({ channels = ["x.chat"] }: { channels?: string[] } = {}) {
       ),
   });
   /** Errors the next calls meet, by what they hit. */
-  const faults: { preload: number; channels: Set<string>; crash: boolean; inApp: boolean } = {
+  const faults: { preload: number; channels: Set<string>; crash: boolean; inApp: boolean; unrecorded: boolean } = {
     preload: 0,
     channels: new Set(),
     crash: false,
     inApp: false,
+    unrecorded: false,
   };
   const newer = { value: false };
   const database = {
@@ -74,6 +75,7 @@ function setup({ channels = ["x.chat"] }: { channels?: string[] } = {}) {
       sendToUserChannels: async ({ userId, notificationId, notification, skip }) => {
         if (faults.crash) return new Promise(() => {});
         const failed: Array<{ strategyQualifiedId: string; error: string }> = [];
+        const taken: string[] = [];
         for (const channel of channels) {
           if (skip?.has(channel)) continue;
           if (faults.channels.has(channel)) {
@@ -81,6 +83,8 @@ function setup({ channels = ["x.chat"] }: { channels?: string[] } = {}) {
             continue;
           }
           sent.push({ userId, channel, notification: { ...notification } });
+          taken.push(channel);
+          if (faults.unrecorded) continue;
           attempts.push({
             notificationId,
             strategyQualifiedId: channel,
@@ -88,7 +92,7 @@ function setup({ channels = ["x.chat"] }: { channels?: string[] } = {}) {
             errorMessage: userId === "bad" ? "boom" : null,
           });
         }
-        return { failed };
+        return { failed, sent: taken };
       },
     },
     preloadStrategyConfigs: async () => {
@@ -285,6 +289,28 @@ describe("notifyUsers", () => {
     expect(out.notified[0]?.deliveries.at(-1)).toMatchObject({
       strategyQualifiedId: NO_CHANNEL_DELIVERY_ID,
       success: false,
+    });
+  });
+
+  it("a channel that took the page without a result yet is not reported as missing", async () => {
+    const { notifyUsers, faults } = setup();
+    faults.unrecorded = true;
+    const out = await notifyUsers({ ...base, userIds: ["a"] });
+    const outside = out.notified[0]!.deliveries.slice(1);
+    expect(outside.length).toBeGreaterThan(0);
+    for (const delivery of outside)
+      expect(delivery).toMatchObject({ success: true, pending: true });
+  });
+
+  it("does not call a page undeliverable while another call still sends it", async () => {
+    const { notifyUsers, faults } = setup();
+    faults.crash = true;
+    void notifyUsers({ ...base, userIds: ["a"] });
+    await Bun.sleep(1);
+    const out = await notifyUsers({ ...base, userIds: ["a"] });
+    expect(out.notified[0]?.deliveries.at(-1)).toMatchObject({
+      success: false,
+      pending: true,
     });
   });
 

@@ -1243,9 +1243,12 @@ function makeReadyStrategyService(): unknown {
 function buildRouterForSendTransactional({
   db,
   strategies,
+  unreadable,
 }: {
   db: unknown;
   strategies: FakeStrategySpec[];
+  /** The strategy whose stored settings cannot be read. */
+  unreadable?: string;
 }): ReturnType<typeof createNotificationRouter> {
   // We use a partial mock for the strategy service by replacing the
   // factory's output: the router's `createStrategyService` reads from
@@ -1266,6 +1269,7 @@ function buildRouterForSendTransactional({
   // We provide a configService mock that returns the values keyed by
   // id pattern (`strategy.<id>.meta` -> { enabled: true }, etc.).
   const read = (id: string) => {
+    if (unreadable && id.includes(unreadable)) throw new Error("cannot decrypt");
     if (id.endsWith(".meta")) return { enabled: true };
     if (id.endsWith(".layoutConfig")) return undefined;
     if (id.includes("user-pref.")) return null;
@@ -1498,6 +1502,35 @@ describe("notification router · sendRawEmail (raw address)", () => {
       label: "Unsubscribe",
       url: "https://status.example.com/statuspage/view/x?unsubscribe=tok",
     });
+  });
+
+  it("still sends through the other mail server when the settings of one cannot be read", async () => {
+    const send = mock(async () => ({ ok: true }));
+    const router = buildRouterForSendTransactional({
+      db: {} as unknown,
+      unreadable: "old.smtp",
+      strategies: [
+        { qualifiedId: "old.smtp", send },
+        { qualifiedId: "new.smtp", send },
+      ],
+    });
+    const result = await call(
+      router.sendRawEmail,
+      {
+        to: "anon@example.com",
+        subject: "Status update",
+        body: "Something happened.",
+        unsubscribeUrl: "https://status.example.com/unsubscribe",
+      },
+      {
+        context: createMockRpcContext({
+          pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
+          user: serviceCaller,
+        }),
+      },
+    );
+    expect(result.deliveredCount).toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 

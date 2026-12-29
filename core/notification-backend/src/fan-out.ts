@@ -46,6 +46,15 @@ export interface OpenChannel {
   error: string;
 }
 
+/** How far the send to one person got. */
+export interface FanOutOutcome {
+  open: OpenChannel[];
+  /** Channels that took the message. */
+  sent: string[];
+  /** Not finished here: it is tried again, or another pod works on it. */
+  unfinished: boolean;
+}
+
 export interface UserFanOutDeps {
   database: SafeDatabase<typeof schema>;
   store: FanOutStore;
@@ -79,14 +88,15 @@ export function createUserFanOut(deps: UserFanOutDeps) {
     fanOut: UserFanOut;
     context: Awaited<ReturnType<ExternalDelivery["prepareFanOut"]>>;
     preparedConfigs: Map<string, PreparedStrategyConfig>;
-  }): Promise<OpenChannel[]> => {
+  }): Promise<FanOutOutcome> => {
     const { message, thread } = fanOut;
     const { title, body, importance, alertType, urgency, callFlowId } = message;
     let open: OpenChannel[] = [];
+    let sent: string[] = [];
     let problem: string | undefined;
     try {
       if (!(await store.renew({ id: row.id, claim: { token, now: clock() } }))) {
-        return [];
+        return { open, sent, unfinished: true };
       }
       const resumed = row.attempts > 1;
       if (
@@ -100,9 +110,9 @@ export function createUserFanOut(deps: UserFanOutDeps) {
       ) {
         // "Down" must not arrive after "recovered".
         await store.finish({ ids: [row.id], token });
-        return [];
+        return { open, sent, unfinished: false };
       }
-      const { failed } = await delivery.sendToUserChannels({
+      const outcome = await delivery.sendToUserChannels({
         userId: row.userId,
         notificationId: row.notificationId,
         notification: {
@@ -128,14 +138,15 @@ export function createUserFanOut(deps: UserFanOutDeps) {
           ? { skip: await store.settledChannels({ notificationId: row.notificationId }) }
           : {}),
       });
-      open = failed;
+      open = outcome.failed;
+      sent = outcome.sent;
     } catch (error) {
       problem = extractErrorMessage(error);
     }
     try {
       if (problem === undefined && open.length === 0) {
         await store.finish({ ids: [row.id], token });
-        return [];
+        return { open, sent, unfinished: false };
       }
       const reason = problem ?? open.map((channel) => channel.error).join("; ");
       if (row.attempts < FAN_OUT_MAX_ATTEMPTS) {
@@ -147,7 +158,7 @@ export function createUserFanOut(deps: UserFanOutDeps) {
           token,
           retryAt: retryAt({ now: clock(), attempts: row.attempts }),
         });
-        return open;
+        return { open, sent, unfinished: true };
       }
       logger.error(
         `[fan-out] Giving up on notification ${row.notificationId}: ${reason}`,
@@ -166,20 +177,22 @@ export function createUserFanOut(deps: UserFanOutDeps) {
         });
       }
       await store.finish({ ids: [row.id], token });
+      // The failures are recorded, so nothing is open anymore.
+      return { open: [], sent, unfinished: false };
     } catch (settleError) {
       // The claim runs out by itself and the row is picked up again.
       logger.error(
         `[fan-out] Could not settle notification ${row.notificationId}: ${extractErrorMessage(settleError)}`,
       );
+      return { open, sent, unfinished: true };
     }
-    return open;
   };
 
   return {
     /**
      * Load what every recipient shares, then start sending. Rejects when that
      * loading failed; the rows are then free to be tried again at once. `done`
-     * never rejects and tells, per notification, which channels are still open.
+     * never rejects and tells how far each notification got.
      */
     async start({
       rows,
@@ -189,7 +202,7 @@ export function createUserFanOut(deps: UserFanOutDeps) {
       rows: UserFanOutRow[];
       token: string;
       fanOut: UserFanOut;
-    }): Promise<{ done: Promise<Map<string, OpenChannel[]>> }> {
+    }): Promise<{ done: Promise<Map<string, FanOutOutcome>> }> {
       const ids = rows.map((row) => row.id);
       let preparedConfigs: Map<string, PreparedStrategyConfig>;
       let context: Awaited<ReturnType<ExternalDelivery["prepareFanOut"]>>;
@@ -223,7 +236,7 @@ export function createUserFanOut(deps: UserFanOutDeps) {
       const done = mapWithConcurrency({
         items: rows,
         limit: RECIPIENT_CONCURRENCY,
-        fn: async (row): Promise<[string, OpenChannel[]]> => [
+        fn: async (row): Promise<[string, FanOutOutcome]> => [
           row.notificationId,
           await sendOne({ row, token, fanOut, context, preparedConfigs }),
         ],
