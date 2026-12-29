@@ -1344,6 +1344,7 @@ const init = async () => {
 
   // 7. Start config polling for multi-instance coordination
   queueManager.startPolling(5000);
+  queueManager.startScheduleWatch();
 
   // 8. The cache backend already serves.
   // Follow backend switches made on other pods (the pointer is shared).

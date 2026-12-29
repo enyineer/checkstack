@@ -53,6 +53,11 @@ export function queueIndexKey({ keyPrefix }: { keyPrefix: string }): string {
   return `${keyPrefix}:queue-index`;
 }
 
+/** Holds a random id, written once: it is gone when Redis lost its data. */
+export function storageIdKey({ keyPrefix }: { keyPrefix: string }): string {
+  return `${keyPrefix}:storage-id`;
+}
+
 /** Held by the pod whose turn the housekeeping is. */
 export function housekeepingLockKey({
   keyPrefix,

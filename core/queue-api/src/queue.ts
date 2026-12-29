@@ -248,6 +248,16 @@ export interface Queue<T = unknown> {
   }): Promise<RecurringJobDetails<T> | undefined>;
 
   /**
+   * Names the data this queue works on: the same for every process and after a
+   * restart, and another one once the data is gone and the storage starts
+   * empty. The platform asks from time to time and creates the recurring
+   * schedules again when it changed, so implement it when the storage can be
+   * lost while the platform keeps running (Redis). Leave it out when the data
+   * lives and ends with the process.
+   */
+  storageId?(): Promise<string>;
+
+  /**
    * Hand every job that has not started to `receive`, and remove it here once
    * `receive` resolved. Stops this process's consumers first (waiting for the
    * running handlers); the caller calls {@link stop} afterwards. Recurring

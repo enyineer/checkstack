@@ -343,6 +343,7 @@ register(env) {
 - **Retries belong to the group.** One group's retry must not reach the others. `retryDelaySeconds` gives the waits.
 - **Repeating `scheduleRecurring` is normal.** Every instance does it at every boot. It must not add a run, move the next one, or drop one that is due.
 - **Report a failed connection, do not throw it.** `testConnection` resolves to `{ ok: false, message, details }` when the server cannot be used, and leaves nothing behind there.
+- **`storageId`** (optional) names the data the queue works on. Implement it when the storage can lose its data while the platform keeps running: the platform compares it once a minute and creates the recurring schedules again when it changed. Leave it out when the data ends with the process.
 - **`movePending` and `importPending`** carry the waiting jobs when an administrator changes the backend. Several instances call `movePending` at once.
 - **Schedules are not optional.** The scheduled jobs of every plugin use them. `nextCronRun` gives the next time of a cron pattern when your broker has no schedules.
 - **Keep `dueAt`.** A retry, a restart and a move to another backend do not make a job younger.

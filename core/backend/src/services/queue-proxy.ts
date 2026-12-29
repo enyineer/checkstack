@@ -26,6 +26,17 @@ interface StoredSubscription<T> {
   active?: QueueSubscription;
 }
 
+type KnownSchedule<T> = RecurringJobDetails<T> & {
+  /** When it was made here or read from the backend. */
+  readAt: number;
+};
+
+/** How long a switch of the backend waits for running handlers. */
+const DRAIN_LIMIT_MS = 30_000;
+
+/** How long the details of a schedule are used before they are read again. */
+const SCHEDULE_REFRESH_MS = 10 * 60_000;
+
 /** What {@link QueueProxy.replaceDelegate} took over from the old backend. */
 export interface ReplacedDelegate {
   migratedRecurringJobs: number;
@@ -48,14 +59,23 @@ export class QueueProxy<T = unknown> implements Queue<T> {
   private delegate: Queue<T> | undefined = undefined;
   private readonly subscriptions = new Set<StoredSubscription<T>>();
   /**
-   * The schedules made through this proxy. Only used when the old backend
-   * cannot be asked for its schedules (it is gone) while a new one takes over.
+   * The schedules made through this proxy or last seen on the backend, for when
+   * the backend cannot be asked: it is gone, or it lost its data.
    */
-  private readonly schedules = new Map<string, RecurringJobDetails<T>>();
+  private readonly schedules = new Map<string, KnownSchedule<T>>();
+  /** Schedules changed through this proxy since the last switch began. */
+  private readonly changedSchedules = new Set<string>();
+  /** The data of the current backend, see {@link watchSchedules}. */
+  private knownStorageId: string | undefined;
   private readonly pendingOperations = new Set<Promise<unknown>>();
   private stopped = false;
-  /** Set while one backend is being replaced: operations wait for the new one. */
-  private replacing: Promise<unknown> | undefined;
+  /** Set while the delegate changes: operations wait for the new one. */
+  private replacing: Promise<void> | undefined;
+  /** Set while the new queue starts next to an old one that is not stopped. */
+  private waitForOldQueue = false;
+  /** Old queues that still finish their jobs. */
+  private readonly drains = new Set<Promise<void>>();
+  private readonly drainLimitMs: number;
   /** Set while the backend is gone: why every operation fails. */
   private detachedReason: string | undefined;
   private readonly name: string;
@@ -66,6 +86,7 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     name,
     whenBackendReady = () => {},
     labelOf = () => humanizeQueueName({ queue: name }),
+    drainLimitMs = DRAIN_LIMIT_MS,
   }: {
     name: string;
     /** The name people know a job of this queue by, or the one schedule's. */
@@ -75,10 +96,13 @@ export class QueueProxy<T = unknown> implements Queue<T> {
      * in `init` waits for it.
      */
     whenBackendReady?: () => Promise<void> | void;
+    /** How long a switch waits for the handlers of the old backend. */
+    drainLimitMs?: number;
   }) {
     this.name = name;
     this.whenBackendReady = whenBackendReady;
     this.labelOf = labelOf;
+    this.drainLimitMs = drainLimitMs;
   }
 
   /** Use `queue` from now on, and start every stored consumer on it. */
@@ -86,6 +110,7 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     this.delegate = queue;
     this.stopped = false;
     this.detachedReason = undefined;
+    this.knownStorageId = undefined;
     for (const subscription of this.subscriptions) {
       subscription.active = undefined;
       await this.activate({ subscription });
@@ -97,6 +122,11 @@ export class QueueProxy<T = unknown> implements Queue<T> {
    * With `sameStorage` the new queue finds every job and schedule where the old
    * one left it; otherwise they are handed over. Problems with the OLD backend
    * become warnings: it may be the reason for the switch.
+   *
+   * New operations go to the new queue at once. A handler that still runs on
+   * the old one may enqueue on this very queue before it finishes, so nothing
+   * here may keep operations waiting for handlers. For the same reason the
+   * caller waits for them only up to `drainLimitMs`; the rest happens later.
    */
   async replaceDelegate({
     create,
@@ -105,27 +135,95 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     create: () => Queue<T>;
     sameStorage: boolean;
   }): Promise<ReplacedDelegate> {
-    const replacing = this.replaceNow({ create, sameStorage });
-    this.replacing = replacing.catch(() => {});
+    await this.replacing;
+    this.changedSchedules.clear();
+    const swap = this.swapDelegate({ create, sameStorage });
+    this.replacing = swap.then(
+      () => {},
+      () => {},
+    );
+    let swapped: Awaited<typeof swap>;
     try {
-      return await replacing;
+      swapped = await swap;
     } finally {
       this.replacing = undefined;
     }
-  }
-
-  private async replaceNow({
-    create,
-    sameStorage,
-  }: {
-    create: () => Queue<T>;
-    sameStorage: boolean;
-  }): Promise<ReplacedDelegate> {
+    const { old, next, startError } = swapped;
     const result: ReplacedDelegate = {
       migratedRecurringJobs: 0,
       movedJobs: 0,
       warnings: [],
     };
+    if (!old) {
+      if (startError !== undefined) throw startError;
+      return result;
+    }
+
+    const finished = this.finishOld({ old, next, sameStorage, result });
+    const drain: Promise<void> = finished.finally(() => {
+      this.drains.delete(drain);
+    });
+    this.drains.add(drain);
+    // They need the old queue gone, see `activate`.
+    this.startInstanceGroupsLater();
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const inTime = await Promise.race([
+      drain.then(() => true),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), this.drainLimitMs);
+      }),
+    ]);
+    clearTimeout(timer);
+    if (startError !== undefined) throw startError;
+    if (!inTime) {
+      const warning = `"${this.labelOf({})}" still finishes jobs on the old queue${sameStorage ? "" : ". What waits there moves when they are done"}.`;
+      rootLogger.warn(`Queue '${this.name}': ${warning}`);
+      result.warnings.push(warning);
+    }
+    return { ...result, warnings: [...result.warnings] };
+  }
+
+  /** Point every new operation, and the shared consumers, at a new queue. */
+  private async swapDelegate({
+    create,
+    sameStorage,
+  }: {
+    create: () => Queue<T>;
+    sameStorage: boolean;
+  }): Promise<{
+    old: Queue<T> | undefined;
+    next: Queue<T>;
+    /** Why the consumers did not all start; the old queue ends either way. */
+    startError?: unknown;
+  }> {
+    // These have reached the old backend and are short; handlers are not in here.
+    await Promise.allSettled(this.pendingOperations);
+    const old = this.delegate;
+    const next = create();
+    this.waitForOldQueue = old !== undefined && sameStorage;
+    try {
+      await this.attach({ queue: next });
+      return { old, next };
+    } catch (startError) {
+      return { old, next, startError };
+    } finally {
+      this.waitForOldQueue = false;
+    }
+  }
+
+  /** Take over what the old queue holds and stop it. Never rejects. */
+  private async finishOld({
+    old,
+    next,
+    sameStorage,
+    result,
+  }: {
+    old: Queue<T>;
+    next: Queue<T>;
+    sameStorage: boolean;
+    result: ReplacedDelegate;
+  }): Promise<void> {
     const attempt = async ({
       what,
       id,
@@ -150,25 +248,14 @@ export class QueueProxy<T = unknown> implements Queue<T> {
       }
     };
 
-    await Promise.allSettled(this.pendingOperations);
-    const old = this.delegate;
-    if (!old) {
-      await this.attach({ queue: create() });
-      return result;
-    }
     if (sameStorage) {
-      // Stop first: the old queue would take this process's broadcast groups
-      // with it when it stops.
       await attempt({
         what: `"${this.labelOf({})}" could not be stopped on the old queue`,
         run: () => old.stop(),
       });
-      await this.attach({ queue: create() });
-      return result;
+      return;
     }
 
-    const next = create();
-    await this.attach({ queue: next });
     for (const schedule of await this.schedulesOf({ queue: old })) {
       const { jobId } = schedule;
       const label = this.labelOf({ scheduleId: jobId });
@@ -176,10 +263,17 @@ export class QueueProxy<T = unknown> implements Queue<T> {
         what: `The schedule of "${label}" could not be moved`,
         id: jobId,
         run: async () => {
-          await next.scheduleRecurring({
-            data: schedule.data,
-            options: toScheduleOptions({ schedule }),
-          });
+          if (!this.changedSchedules.has(jobId)) {
+            await next.scheduleRecurring({
+              data: schedule.data,
+              options: toScheduleOptions({ schedule }),
+            });
+          }
+          // Changed or canceled on the new queue meanwhile: that is what counts.
+          if (this.changedSchedules.has(jobId)) {
+            await Promise.allSettled(this.pendingOperations);
+            await this.applyKnownSchedule({ queue: next, jobId });
+          }
           result.migratedRecurringJobs++;
         },
       });
@@ -196,7 +290,8 @@ export class QueueProxy<T = unknown> implements Queue<T> {
       run: async () => {
         await old.movePending({
           receive: async (job) => {
-            await next.importPending({ job });
+            // There may be a newer queue by the time a long job ends.
+            await (this.delegate ?? next).importPending({ job });
             result.movedJobs++;
           },
         });
@@ -206,7 +301,79 @@ export class QueueProxy<T = unknown> implements Queue<T> {
       what: "could not stop it on the old backend",
       run: () => old.stop(),
     });
-    return result;
+  }
+
+  /** Make the schedule on `queue` what this process last asked for. */
+  private async applyKnownSchedule({
+    queue,
+    jobId,
+  }: {
+    queue: Queue<T>;
+    jobId: string;
+  }): Promise<void> {
+    const schedule = this.schedules.get(jobId);
+    await (schedule
+      ? queue.scheduleRecurring({
+          data: schedule.data,
+          options: toScheduleOptions({ schedule }),
+        })
+      : queue.cancelRecurring({ jobId }));
+  }
+
+  /**
+   * Notice that the backend lost its data while this process kept running (a
+   * Redis without a volume that was recreated, a failover to an empty replica)
+   * and create the schedules again. Nothing else does: they are written once,
+   * and the jobs that check them are schedules themselves.
+   *
+   * Call it on a timer. While the data is there it remembers what the backend
+   * has, so that a schedule another instance made comes back too and one it
+   * canceled does not. Returns how many schedules were restored.
+   */
+  async watchSchedules(): Promise<number> {
+    const { delegate } = this;
+    if (!delegate?.storageId || this.stopped || this.replacing) return 0;
+    const now = Date.now();
+    const known = new Map<string, KnownSchedule<T>>();
+    for (const jobId of await delegate.listRecurringJobs()) {
+      const before = this.schedules.get(jobId);
+      if (before && now - before.readAt < SCHEDULE_REFRESH_MS) {
+        known.set(jobId, before);
+        continue;
+      }
+      const details = await delegate.getRecurringJobDetails({ jobId });
+      if (details) known.set(jobId, { ...details, readAt: now });
+    }
+    // Read last: with the same id, everything above came from the same data.
+    const storageId = await delegate.storageId();
+    if (this.delegate !== delegate) return 0;
+    if (this.knownStorageId === undefined || this.knownStorageId === storageId) {
+      this.knownStorageId = storageId;
+      for (const [jobId, schedule] of this.schedules) {
+        // One made while this was reading is not in the list.
+        if (!known.has(jobId) && schedule.readAt < now) this.schedules.delete(jobId);
+      }
+      for (const [jobId, schedule] of known) {
+        const current = this.schedules.get(jobId);
+        if (!current || current.readAt < schedule.readAt) {
+          this.schedules.set(jobId, schedule);
+        }
+      }
+      return 0;
+    }
+
+    let restored = 0;
+    for (const [jobId, schedule] of this.schedules) {
+      if (known.has(jobId)) continue;
+      await delegate.scheduleRecurring({
+        data: schedule.data,
+        options: toScheduleOptions({ schedule: inPhase({ schedule }) }),
+      });
+      restored++;
+    }
+    // Only now: a restore that failed half way is tried again.
+    this.knownStorageId = storageId;
+    return restored;
   }
 
   private async schedulesOf({
@@ -304,7 +471,30 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     const { delegate } = this;
     if (!delegate) return;
     const { consumer, options } = subscription;
+    // The old queue deletes the groups of this process when it stops, so on the
+    // same storage the new one may only create them after that.
+    if (
+      options.groupLifetime === "instance" &&
+      (this.waitForOldQueue || this.drains.size > 0)
+    ) {
+      return;
+    }
     subscription.active = await delegate.consume({ consumer, options });
+  }
+
+  private startInstanceGroupsLater(): void {
+    void Promise.allSettled(this.drains).then(async () => {
+      for (const subscription of this.subscriptions) {
+        if (subscription.active || this.drains.size > 0 || this.stopped) continue;
+        try {
+          await this.activate({ subscription });
+        } catch (error) {
+          rootLogger.error(
+            `Queue '${this.name}': could not start consumer group '${subscription.options.consumerGroup}': ${extractErrorMessage(error)}`,
+          );
+        }
+      }
+    });
   }
 
   async consume({
@@ -339,21 +529,32 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     options: ScheduleRecurringOptions;
   }): Promise<string> {
     assertRecurringOptions(options);
+    this.changedSchedules.add(options.jobId);
     const jobId = await this.withDelegate((delegate) =>
       delegate.scheduleRecurring({ data, options }),
     );
     const { priority } = options;
+    const readAt = Date.now();
+    this.changedSchedules.add(jobId);
     this.schedules.set(
       jobId,
       options.cronPattern === undefined
-        ? { jobId, data, priority, intervalSeconds: options.intervalSeconds }
-        : { jobId, data, priority, cronPattern: options.cronPattern },
+        ? {
+            jobId,
+            data,
+            priority,
+            intervalSeconds: options.intervalSeconds,
+            nextRunAt: new Date(readAt + (options.startDelay ?? 0) * 1000),
+            readAt,
+          }
+        : { jobId, data, priority, cronPattern: options.cronPattern, readAt },
     );
     return jobId;
   }
 
   async cancelRecurring({ jobId }: { jobId: string }): Promise<void> {
     this.schedules.delete(jobId);
+    this.changedSchedules.add(jobId);
     await this.withDelegate((delegate) => delegate.cancelRecurring({ jobId }));
   }
 
@@ -393,7 +594,7 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     this.stopped = true;
     await this.replacing;
     await Promise.allSettled(this.pendingOperations);
-    await this.delegate?.stop();
+    await Promise.all([this.delegate?.stop(), ...this.drains]);
   }
 
   async getStats(): Promise<QueueStats> {
@@ -431,4 +632,22 @@ function toScheduleOptions({
     intervalSeconds: schedule.intervalSeconds,
     ...(startDelay === undefined ? {} : { startDelay }),
   };
+}
+
+/**
+ * The schedule with its next run in the future, at the times it always had. All
+ * overdue ones would run at the same moment otherwise.
+ */
+function inPhase<T>({
+  schedule,
+}: {
+  schedule: RecurringJobDetails<T>;
+}): RecurringJobDetails<T> {
+  const { nextRunAt, intervalSeconds } = schedule;
+  if (nextRunAt === undefined || intervalSeconds === undefined) return schedule;
+  const intervalMs = intervalSeconds * 1000;
+  const behindMs = Date.now() - nextRunAt.getTime();
+  if (behindMs < 0 || intervalMs <= 0) return schedule;
+  const missed = Math.floor(behindMs / intervalMs) + 1;
+  return { ...schedule, nextRunAt: new Date(nextRunAt.getTime() + missed * intervalMs) };
 }
