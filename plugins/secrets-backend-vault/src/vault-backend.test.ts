@@ -461,6 +461,27 @@ describe("VaultBackend: sessions", () => {
     expect(fake.loginCount()).toBe(2);
   });
 
+  it("keeps a working session when a refused path cannot be fixed by signing in", async () => {
+    const fake = createVaultFake({
+      address: ADDRESS,
+      approle: { roleId: "role-1", secretId: "secret-1" },
+      kv: { "checkstack/A": { value: "1" }, "checkstack/B": { value: "2" } },
+    });
+    const backend = createVaultBackend({
+      indexStore: fakeIndexStore([]),
+      configStore: fakeConfigStore(approle),
+      fetchImpl: async (url, init) => {
+        const answer = await fake.fetchImpl(url, init);
+        return url.includes("/metadata/") ? { ...answer, ok: false, status: 403 } : answer;
+      },
+    });
+    expect((await backend.get({ name: "A" }))?.value).toBe("1");
+    // Vault takes no new sign-in, but the session it gave out still works.
+    fake.options.approle = undefined;
+    await expect(backend.list({ limit: 5 })).rejects.toThrow("status 403");
+    expect((await backend.get({ name: "B" }))?.value).toBe("2");
+  });
+
   it("reports a 403 that a new session does not fix, after one retry", async () => {
     const fake = createVaultFake({
       address: ADDRESS,

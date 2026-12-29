@@ -150,10 +150,8 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
     return connection;
   };
 
-  const ensureSession = (conn: VaultConnection): Promise<VaultSession> => {
-    if (conn.session && now() < conn.session.expiresAtMs) {
-      return Promise.resolve(conn.session);
-    }
+  /** Sign in. The session in use is replaced only when that works. */
+  const logIn = (conn: VaultConnection): Promise<VaultSession> => {
     conn.login ??= conn.client
       .login()
       .then((session) => {
@@ -164,6 +162,34 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
         conn.login = undefined;
       });
     return conn.login;
+  };
+
+  const ensureSession = (conn: VaultConnection): Promise<VaultSession> =>
+    conn.session && now() < conn.session.expiresAtMs
+      ? Promise.resolve(conn.session)
+      : logIn(conn);
+
+  /**
+   * A session to repeat a read with that `refused` was not allowed. Without one
+   * the refusal stands, and other secrets stay readable with the session in
+   * use: it may only lack the right to this one path.
+   */
+  const renewSession = async ({
+    conn,
+    used,
+    refused,
+  }: {
+    conn: VaultConnection;
+    used: VaultSession;
+    refused: VaultStatusError;
+  }): Promise<VaultSession> => {
+    // Another read may have signed in again already.
+    if (conn.session && conn.session !== used) return ensureSession(conn);
+    try {
+      return await logIn(conn);
+    } catch (error) {
+      throw error instanceof VaultTimeoutError ? error : refused;
+    }
   };
 
   /**
@@ -187,14 +213,14 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
       try {
         return await read(session.clientToken);
       } catch (error) {
-        const sessionEnded =
-          error instanceof VaultStatusError &&
-          error.status === 403 &&
-          conn.config.authMethod !== "token";
-        if (!sessionEnded) throw error;
-        // Another read may have logged in again already.
-        if (conn.session === session) conn.session = undefined;
-        const renewed = await ensureSession(conn);
+        if (
+          !(error instanceof VaultStatusError) ||
+          error.status !== 403 ||
+          conn.config.authMethod === "token"
+        ) {
+          throw error;
+        }
+        const renewed = await renewSession({ conn, used: session, refused: error });
         return await read(renewed.clientToken);
       }
     } catch (error) {
