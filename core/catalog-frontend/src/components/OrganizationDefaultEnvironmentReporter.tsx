@@ -3,12 +3,15 @@ import {
   readyData,
   usePluginClient,
   useReportDefaultEnvironment,
+  useReportEnvironmentDirectory,
 } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { organizationDefaultEnvironmentId } from "./environment-scope.logic";
 
 /**
- * Reports the organization's default environment to the global scope.
+ * Reports the organization's default environment to the global scope, and the
+ * environments there are: the scope drops a chosen one that is gone, and
+ * platform surfaces (Home's scope line) name environments through the list.
  *
  * Mounted through `ShellHeadlessSlot`, so it runs on every shell page including
  * kiosk and wall mode, where the top bar (and its environment picker) is not
@@ -24,6 +27,7 @@ export function OrganizationDefaultEnvironmentReporter() {
     () => organizationDefaultEnvironmentId({ environments: data ?? [] }),
     [data],
   );
+  useReportEnvironmentDirectory({ environments: data });
   useReportDefaultEnvironment({ source: "organization", environmentId });
   return null;
 }

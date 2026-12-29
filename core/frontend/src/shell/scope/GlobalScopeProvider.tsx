@@ -23,6 +23,7 @@ import {
   applyStickyScope,
   effectiveEnvironmentId,
   resolveDefaultEnvironment,
+  useKnownEnvironments,
 } from "@checkstack/frontend-api/host";
 import {
   isRelativeTimeRange,
@@ -66,8 +67,19 @@ export function GlobalScopeProvider({
     url.refreshSeconds ??
     pageDefaults?.refreshSeconds ??
     DEFAULT_REFRESH_SECONDS;
+  // An environment that was deleted (or is hidden from the caller) would narrow
+  // every page to nothing, and Home would say that all is well. So it counts as
+  // not chosen, once the list is there to tell.
+  const knownEnvironments = useKnownEnvironments();
+  const existing = (id: string | undefined): string | undefined =>
+    id === undefined ||
+    id === ALL_ENVIRONMENTS ||
+    knownEnvironments === undefined ||
+    knownEnvironments.some((environment) => environment.id === id)
+      ? id
+      : undefined;
   const defaultEnvironmentId = resolveDefaultEnvironment({
-    user: reportedDefaults.user,
+    user: existing(reportedDefaults.user),
     organization: reportedDefaults.organization,
   });
   // A page without the switch keeps `env` out of its URL, but the sidebar's
@@ -77,7 +89,7 @@ export function GlobalScopeProvider({
     if (url.environment !== undefined) setChosenEnvironment(url.environment);
   }, [url.environment]);
   const environmentId = effectiveEnvironmentId({
-    urlEnvironment: url.environment ?? chosenEnvironment,
+    urlEnvironment: existing(url.environment ?? chosenEnvironment),
     defaultEnvironmentId,
   });
 

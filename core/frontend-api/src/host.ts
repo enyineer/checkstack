@@ -11,6 +11,7 @@ export { PlaceholderApiBoundary, isPlaceholderApi, placeholderApi } from "./api-
 export { type HostApi, createApiResolver } from "./api-resolver";
 export { readBootstrap } from "./bootstrap";
 export { reportCaughtError } from "./caught-errors";
+export { useKnownEnvironments } from "./environment-directory";
 export {
   DEFAULT_REFRESH_SECONDS,
   applyStickyScope,

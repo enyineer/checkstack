@@ -4,8 +4,8 @@ import { useEffect, useSyncExternalStore } from "react";
 /**
  * The environment names of this instance, so a platform surface (Home's scope
  * line, an issue chip) can say "Production" instead of an id WITHOUT importing
- * the catalog that owns environments. The catalog's environment picker reports
- * the list; anyone may read a name. UI state of the current tab only.
+ * the catalog that owns environments. The catalog reports the list on every
+ * shell page; anyone may read a name. UI state of the current tab only.
  */
 export interface EnvironmentEntry {
   id: string;
@@ -13,11 +13,12 @@ export interface EnvironmentEntry {
 }
 
 const directory = sharedState<{
-  entries: readonly EnvironmentEntry[];
+  /** `undefined` while nobody has loaded the list. */
+  entries: readonly EnvironmentEntry[] | undefined;
   listeners: Set<() => void>;
 }>({
   key: "frontend-api.environmentDirectory",
-  create: () => ({ entries: [], listeners: new Set() }),
+  create: () => ({ entries: undefined, listeners: new Set() }),
 });
 
 const subscribe = (listener: () => void) => {
@@ -28,25 +29,35 @@ const subscribe = (listener: () => void) => {
 };
 const getSnapshot = () => directory.entries;
 
-function setEntries({ next }: { next: readonly EnvironmentEntry[] }): void {
+function setEntries({ next }: { next: readonly EnvironmentEntry[] | undefined }): void {
   directory.entries = next;
   for (const listener of directory.listeners) listener();
 }
 
-/** Report the environments (the catalog's picker does). Cleared on unmount. */
+/**
+ * Report the environments (the catalog does). Pass `undefined` while the list
+ * is not loaded: an empty list says there are none. Cleared on unmount.
+ */
 export function useReportEnvironmentDirectory({
   environments,
 }: {
-  environments: readonly EnvironmentEntry[];
+  environments: readonly EnvironmentEntry[] | undefined;
 }): void {
   useEffect(() => {
     setEntries({ next: environments });
-    return () => setEntries({ next: [] });
+    return () => setEntries({ next: undefined });
   }, [environments]);
 }
 
+const NO_ENTRIES: readonly EnvironmentEntry[] = [];
+
 /** The reported environments (empty until a reporter mounts). */
 export function useEnvironmentDirectory(): readonly EnvironmentEntry[] {
+  return useKnownEnvironments() ?? NO_ENTRIES;
+}
+
+/** The reported environments, or `undefined` while the list is not loaded. */
+export function useKnownEnvironments(): readonly EnvironmentEntry[] | undefined {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 

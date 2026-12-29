@@ -110,4 +110,15 @@ describe.skipIf(!isIntegrationEnabled())("navigation store (real Postgres)", () 
       (await store.listItems({ userId: "it-b", kind: "star" })).length,
     ).toBe(1);
   });
+
+  it("clears the default environment of everyone who chose a deleted one", async () => {
+    for (const [userId, defaultEnvironmentId] of [["it-e1", "gone"], ["it-e2", "gone"], ["it-e3", "stays"]] as const) {
+      await store.setPreferences({ userId, update: { defaultEnvironmentId } });
+    }
+    await store.forgetEnvironments({ ids: ["gone", "unused"] });
+    await store.forgetEnvironments({ ids: [] });
+    expect(await store.getPreferences({ userId: "it-e1" })).toEqual({ defaultEnvironmentId: null });
+    expect(await store.getPreferences({ userId: "it-e2" })).toEqual({ defaultEnvironmentId: null });
+    expect(await store.getPreferences({ userId: "it-e3" })).toEqual({ defaultEnvironmentId: "stays" });
+  });
 });

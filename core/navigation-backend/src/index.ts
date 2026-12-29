@@ -1,5 +1,5 @@
 import { hostServices } from "@checkstack/backend-api/host";
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { coreHooks, createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { triageScopeExtensionPoint } from "@checkstack/triage-backend-api";
@@ -14,6 +14,7 @@ import { createNavigationRouter } from "./router";
 import { createDbNavigationStore } from "./store";
 import { buildNavigationGuidance } from "./ai/guidance";
 import { findabilitySweepJob } from "./jobs";
+import { createResourceDeletedListener } from "./resource-deleted-listener";
 import { createStarredTriageScope } from "./triage-scope";
 import { createDbFindabilityStore } from "./findability/store";
 import {
@@ -97,7 +98,7 @@ export default createBackendPlugin({
           },
         });
       },
-      afterPluginsReady: async ({ database, logger }) => {
+      afterPluginsReady: async ({ database, logger, onHook }) => {
         const store = createDbNavigationStore({ db: database });
 
         // Remove a deleted user's starred/recent items and preferences.
@@ -110,6 +111,18 @@ export default createBackendPlugin({
           },
         }
         );
+
+        // A default environment that was deleted would narrow every page to
+        // nothing, so clear it.
+        onHook({
+          hook: coreHooks.resourceDeleted,
+          listener: createResourceDeletedListener({ store }),
+          options: {
+            mode: "work-queue",
+            workerGroup: "navigation-default-environment-cleanup",
+            staleAfterSeconds: "never",
+          },
+        });
       },
     });
   },
