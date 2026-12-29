@@ -43,6 +43,8 @@ import {
   maintenanceHooks,
   maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
+import { actualEndOf } from "./actual-end";
+import { isPutBackToScheduled } from "./reschedule";
 import { classifyWindowTransition } from "./window-transition";
 import type {
   MaintenanceWithSystems,
@@ -894,10 +896,16 @@ export class MaintenanceService {
   }
 
   /**
-   * Update an existing maintenance
+   * Update an existing maintenance.
+   *
+   * New times can put a running or completed window back to `scheduled` (see
+   * {@link isPutBackToScheduled}). That is recorded on the timeline, like every
+   * other status change, and the status-transition job starts the window again
+   * at its new start.
    */
   async updateMaintenance(
     input: UpdateMaintenanceInput,
+    userId?: string,
   ): Promise<MaintenanceWithSystems | undefined> {
     const [existing] = await this.db
       .select()
@@ -936,6 +944,10 @@ export class MaintenanceService {
     // the maintenance with ALL system associations wiped. The lifecycle event
     // is recorded in the same transaction.
     await this.db.transaction(async (tx) => {
+      // Before the new times and systems are written: the window that stops
+      // here is the one that was running.
+      const flip = await this.putBackToScheduled({ tx, input, userId });
+
       await tx
         .update(maintenances)
         .set(updateData)
@@ -960,12 +972,69 @@ export class MaintenanceService {
           tx,
           event: "updated",
           ids: [input.id],
-          changedFields,
+          changedFields: statusFlipFields({
+            flip,
+            base: flip ? [...changedFields, "updates"] : changedFields,
+          }),
         });
       }
+      await this.announceWindowFlip({ tx, flip });
     });
 
     return (await this.getMaintenance(input.id))!;
+  }
+
+  /**
+   * Put a window back to `scheduled` when the times in `input` ask for it, with
+   * the timeline entry that says so. The row is locked first, so the job that
+   * starts and completes windows cannot change the status in between.
+   */
+  private async putBackToScheduled({
+    tx,
+    input,
+    userId,
+  }: {
+    tx: MaintenanceTx;
+    input: UpdateMaintenanceInput;
+    userId: string | undefined;
+  }): Promise<StatusFlip | undefined> {
+    if (input.startAt === undefined && input.endAt === undefined) return;
+    const [locked] = await tx
+      .select({
+        status: maintenances.status,
+        startAt: maintenances.startAt,
+        endAt: maintenances.endAt,
+      })
+      .from(maintenances)
+      .where(eq(maintenances.id, input.id))
+      .for("update");
+    if (
+      !locked ||
+      !isPutBackToScheduled({
+        status: locked.status,
+        previous: locked,
+        next: {
+          startAt: input.startAt ?? locked.startAt,
+          endAt: input.endAt ?? locked.endAt,
+        },
+        now: new Date(),
+      })
+    ) {
+      return;
+    }
+    const flip = await this.flipStatus({
+      tx,
+      maintenanceId: input.id,
+      to: "scheduled",
+    });
+    await tx.insert(maintenanceUpdates).values({
+      id: generateId(),
+      maintenanceId: input.id,
+      message: "Maintenance rescheduled",
+      statusChange: "scheduled",
+      createdBy: userId,
+    });
+    return flip;
   }
 
   /**
@@ -1552,8 +1621,12 @@ export class MaintenanceService {
    * filter used by {@link getMaintenancesForSystem} is wrong here. Because
    * every non-cancelled status is returned by pure time overlap, the subtracted
    * amount is stable (monotonic) as a window moves `scheduled -> in_progress ->
-   * completed`. Overlap test: `startAt <= to AND endAt >= from`. Reads the
-   * shared, durable tables so the answer is identical on every pod. Returns one
+   * completed`. Overlap test: `startAt <= to AND endAt >= from`.
+   *
+   * `endAt` of a window that was closed early is the moment it was closed (see
+   * {@link actualEndOf}), not the planned end: what happens after the work is
+   * done is not maintenance. A window closed before it started covers nothing
+   * and is left out. Reads the shared, durable tables so the answer is identical on every pod. Returns one
    * entry per requested system that has at least one overlapping window.
    */
   async getMaintenanceWindowsForRange({
@@ -1603,12 +1676,49 @@ export class MaintenanceService {
           rows.map((m) => m.id),
         );
 
+        const completedIds = rows
+          .filter((m) => m.status === "completed")
+          .map((m) => m.id);
+        const statusEntries = new Map<
+          string,
+          { statusChange: MaintenanceStatus; createdAt: Date }[]
+        >();
+        if (completedIds.length > 0) {
+          const entries = await tx
+            .select({
+              maintenanceId: maintenanceUpdates.maintenanceId,
+              statusChange: maintenanceUpdates.statusChange,
+              createdAt: maintenanceUpdates.createdAt,
+            })
+            .from(maintenanceUpdates)
+            .where(
+              and(
+                inArray(maintenanceUpdates.maintenanceId, completedIds),
+                isNotNull(maintenanceUpdates.statusChange),
+              ),
+            )
+            .orderBy(asc(maintenanceUpdates.createdAt), asc(maintenanceUpdates.id));
+          for (const { maintenanceId, statusChange, createdAt } of entries) {
+            if (!statusChange) continue;
+            const list = statusEntries.get(maintenanceId) ?? [];
+            list.push({ statusChange, createdAt });
+            statusEntries.set(maintenanceId, list);
+          }
+        }
+
         const requested = new Set(systemIds);
         const result: Record<string, MaintenanceWithSystems[]> = {};
         for (const m of rows) {
+          const endAt = actualEndOf({
+            endAt: m.endAt,
+            statusEntries: statusEntries.get(m.id) ?? [],
+          });
+          const closedEarly = endAt < m.endAt;
+          if (closedEarly && (endAt <= m.startAt || endAt < from)) continue;
           const affectedSystems = systemsByMaintenance.get(m.id) ?? [];
           const withSystems: MaintenanceWithSystems = {
             ...withEffectiveStatus({ row: m, now: new Date() }),
+            endAt,
             description: m.description ?? undefined,
             systemIds: affectedSystems,
           };

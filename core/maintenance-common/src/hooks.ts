@@ -27,7 +27,8 @@ export type MaintenanceWindowEventPayload = z.infer<
 
 /**
  * `maintenance.window.ended` additionally says whether the window was closed
- * before its scheduled end (a manual close, a status update by a person).
+ * before its scheduled end (a manual close, a status update by a person, a move
+ * to a later start).
  */
 export const MaintenanceWindowEndedPayloadSchema =
   MaintenanceWindowEventPayloadSchema.extend({
@@ -60,7 +61,7 @@ export const maintenanceHooks = {
     version: 1,
     outbox: true,
     description:
-      "A maintenance window ended: its scheduled end, or it was closed or canceled while running.",
+      "A maintenance window ended: its scheduled end, or it was closed, canceled or moved to a later start while running.",
     payload: MaintenanceWindowEndedPayloadSchema,
   }),
 } as const;

@@ -1,5 +1,6 @@
 import type { SignalService } from "@checkstack/signal-common";
 import type { CatalogApi } from "@checkstack/catalog-common";
+import type { AuthApi } from "@checkstack/auth-common";
 import type { InferClient, Logger } from "@checkstack/common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import {
@@ -55,6 +56,8 @@ export interface MaintenanceAftermath {
     action?: "updated" | "closed";
     verb?: Exclude<MaintenanceVerb, "created">;
     message?: string;
+    /** Who may read `message`; defaults to everyone. */
+    visibility?: "public" | "logged_in";
   }): Promise<void>;
 }
 
@@ -62,12 +65,14 @@ export function createMaintenanceAftermath({
   signalService,
   catalogClient,
   notificationClient,
+  authClient,
   logger,
   cache,
 }: {
   signalService: Pick<SignalService, "broadcast">;
   catalogClient: InferClient<typeof CatalogApi>;
   notificationClient: InferClient<typeof NotificationApi>;
+  authClient: Pick<InferClient<typeof AuthApi>, "listPrivateObjectIds">;
   logger: Logger;
   cache: Pick<MaintenanceCache, "invalidateForMutation">;
 }): MaintenanceAftermath {
@@ -92,14 +97,17 @@ export function createMaintenanceAftermath({
     maintenance,
     verb,
     message,
+    visibility,
   }: {
     maintenance: MaintenanceWithSystems;
     verb: MaintenanceVerb;
     message?: string;
+    visibility?: "public" | "logged_in";
   }) =>
     notifyAffectedSystems({
       catalogClient,
       notificationClient,
+      authClient,
       logger,
       maintenanceId: maintenance.id,
       maintenanceTitle: maintenance.title,
@@ -110,6 +118,7 @@ export function createMaintenanceAftermath({
       systemNames: await resolveSystemNames(maintenance.systemIds),
       action: verb,
       updateMessage: message,
+      updateVisibility: visibility,
     });
 
   const refresh: MaintenanceAftermath["refresh"] = async (change) => {
@@ -143,7 +152,7 @@ export function createMaintenanceAftermath({
       await updateFollowLabel(maintenance);
       await notify({ maintenance, verb: "created" });
     },
-    async changed({ before, maintenance, action = "updated", verb, message }) {
+    async changed({ before, maintenance, action = "updated", verb, message, visibility }) {
       await refresh({
         maintenanceId: maintenance.id,
         systemIds: [
@@ -154,7 +163,7 @@ export function createMaintenanceAftermath({
       if (before && before.title !== maintenance.title) {
         await updateFollowLabel(maintenance);
       }
-      if (verb) await notify({ maintenance, verb, message });
+      if (verb) await notify({ maintenance, verb, message, visibility });
     },
   };
 }

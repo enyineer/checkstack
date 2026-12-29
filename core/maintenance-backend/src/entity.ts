@@ -49,7 +49,7 @@ export const MAINTENANCE_ENTITY_KIND = entityKind("maintenance");
  * Reactive state of a maintenance window (reactive automation engine §10.2).
  * `startAt` / `endAt` are ISO strings (the `read` accessor serializes the
  * service's `Date` columns; the `apply()` return uses {@link
- * toMaintenanceEntityState} to do the same).
+ * readMaintenanceEntityState} to do the same).
  */
 export const maintenanceEntityStateSchema = z.object({
   status: MaintenanceStatusEnum,
@@ -77,8 +77,9 @@ export const maintenanceEntity = defineEntityType({
 /**
  * Project a freshly-written maintenance row onto the reactive `{ status,
  * systemIds, startAt, endAt }` subset. Accepts either `Date` (service return
- * shape) or already-ISO strings. This is the `apply()` return for
- * `handle.mutate`.
+ * shape) or already-ISO strings. It keeps the row's status, which on a service
+ * return is the one the clock says: an `apply()` returns {@link
+ * readMaintenanceEntityState} instead.
  */
 export function toMaintenanceEntityState(row: {
   status: MaintenanceStatus;
@@ -93,6 +94,24 @@ export function toMaintenanceEntityState(row: {
       row.startAt instanceof Date ? row.startAt.toISOString() : row.startAt,
     endAt: row.endAt instanceof Date ? row.endAt.toISOString() : row.endAt,
   };
+}
+
+/**
+ * The reactive state right after a write: the `apply()` return for
+ * `handle.mutate`. It is read the same way as the state before the write (the
+ * STORED status), so a window whose start has passed but is not flipped yet does
+ * not look started by an unrelated edit, and then started again by the job that
+ * flips it. `written` stands in when the row is gone by now.
+ */
+export async function readMaintenanceEntityState({
+  service,
+  written,
+}: {
+  service: Pick<MaintenanceService, "getManyEntityStates">;
+  written: Parameters<typeof toMaintenanceEntityState>[0] & { id: string };
+}): Promise<MaintenanceEntityState> {
+  const states = await service.getManyEntityStates([written.id]);
+  return states[written.id] ?? toMaintenanceEntityState(written);
 }
 
 /**

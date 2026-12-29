@@ -7,6 +7,7 @@ import { createRouter } from "./router";
 import {
   maintenanceAlertType,
   maintenanceTarget,
+  type MaintenanceStatus,
 } from "@checkstack/maintenance-common";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 
@@ -55,7 +56,17 @@ function makeMaintenance(id: string, status = "scheduled"): FakeMaintenance {
 
 const PRESENT = new Set(["m-ok", "m-throw"]);
 
-function buildRouter() {
+function buildRouter({
+  storedStatus = "scheduled",
+  readsAs = "scheduled",
+  privateIds = async () => [],
+}: {
+  /** The status the database holds. */
+  storedStatus?: MaintenanceStatus;
+  /** The status a read reports, which follows the clock. */
+  readsAs?: MaintenanceStatus;
+  privateIds?: () => Promise<string[]>;
+} = {}) {
   const deleteMaintenance = mock(async (id: string) => {
     if (id === "m-throw") throw new Error("db exploded");
     return PRESENT.has(id);
@@ -65,7 +76,7 @@ function buildRouter() {
     return PRESENT.has(id) ? makeMaintenance(id, "completed") : undefined;
   });
   const getMaintenance = mock(async (id: string) =>
-    PRESENT.has(id) ? makeMaintenance(id) : undefined,
+    PRESENT.has(id) ? makeMaintenance(id, readsAs) : undefined,
   );
   const addUpdate = mock(
     async (input: { maintenanceId: string; message: string }) => ({
@@ -90,6 +101,8 @@ function buildRouter() {
     closeMaintenance,
     addUpdate,
     findExistingMaintenanceIds,
+    getManyEntityStates: async (ids: string[]) =>
+      Object.fromEntries(ids.map((id) => [id, { status: storedStatus }])),
     listSystemIdsByMaintenance: async () => new Map<string, string[]>(),
   } as unknown as Parameters<typeof createRouter>[0]["service"];
 
@@ -123,6 +136,7 @@ function buildRouter() {
     } as unknown as Parameters<typeof createRouter>[0]["notificationClient"],
     authClient: {
       getUserById: mock(async () => undefined),
+      listPrivateObjectIds: privateIds,
     } as unknown as Parameters<typeof createRouter>[0]["authClient"],
     logger: createMockRpcContext().logger,
     cache: { invalidateForMutation } as unknown as Parameters<
@@ -299,6 +313,75 @@ describe("maintenance router addUpdate notification", () => {
     expect(payload?.body).toContain("[the page](https://example.com/x)");
     expect(payload?.body).toContain("**now**");
     expect(payload?.body).not.toContain("\\[the page\\]");
+  });
+
+  const toldAfter = async ({
+    input,
+    ...setup
+  }: Parameters<typeof buildRouter>[0] & {
+    input: { statusChange?: MaintenanceStatus; visibility?: "public" | "logged_in" };
+  }) => {
+    const { router, notifyFollowers } = buildRouter(setup);
+    await call(
+      router.addUpdate,
+      { maintenanceId: "m-ok", message: "customer X moves first", ...input },
+      { context: teamScopedContext(["m-ok"]) },
+    );
+    return (notifyFollowers.mock.calls[0] as unknown[] | undefined)?.[0] as {
+      title: string;
+      body: string;
+      externalBody?: string | null;
+      thread: { event: string };
+    };
+  };
+
+  it("says started and completed when the job posts them, though the clock already says so", async () => {
+    const started = await toldAfter({
+      storedStatus: "scheduled",
+      readsAs: "in_progress",
+      input: { statusChange: "in_progress" },
+    });
+    expect(started.title).toStartWith("Maintenance started");
+    const completed = await toldAfter({
+      storedStatus: "in_progress",
+      readsAs: "completed",
+      input: { statusChange: "completed" },
+    });
+    expect(completed.title).toStartWith("Maintenance completed");
+    expect(completed.thread.event).toBe("resolve");
+    const again = await toldAfter({
+      storedStatus: "completed",
+      input: { statusChange: "completed" },
+    });
+    expect(again.title).toStartWith("Maintenance updated");
+  });
+
+  it("keeps the text of a signed-in-only update from readers without an account", async () => {
+    const note = await toldAfter({ input: { visibility: "logged_in" } });
+    expect(note.body).toContain("customer X moves first");
+    expect(note.externalBody).toBeNull();
+
+    const withStatus = await toldAfter({
+      input: { visibility: "logged_in", statusChange: "in_progress" },
+    });
+    expect(withStatus.externalBody).toContain("has been started");
+    expect(withStatus.externalBody).not.toContain("customer X");
+
+    const open = await toldAfter({ input: { visibility: "public" } });
+    expect(open.externalBody).toBe(open.body);
+  });
+
+  it("tells readers without an account nothing about a private window, or when privacy is unknown", async () => {
+    const hidden = await toldAfter({ input: {}, privateIds: async () => ["m-ok"] });
+    expect(hidden.body).toContain("customer X moves first");
+    expect(hidden.externalBody).toBeNull();
+    const unknown = await toldAfter({
+      input: {},
+      privateIds: async () => {
+        throw new Error("auth is down");
+      },
+    });
+    expect(unknown.externalBody).toBeNull();
   });
 
   it("does NOT notify followers (and never leaks text) for an internal-only update", async () => {

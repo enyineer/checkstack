@@ -180,7 +180,7 @@ Key takeaways:
 A private system is visible only to teams with a role on it. The privacy carries over to what is attached to it:
 
 - **Incidents and maintenances** attached only to private systems are hidden from a caller without a team role on one of them. One that also affects a system the caller can read stays visible.
-- **An incident or maintenance marked private** itself stays hidden everywhere it could surface: the system page and system hub, the per-system lists, published status pages and their detail pages. Only its team, a team with a role on one of its systems, and the platform itself see it.
+- **An incident or maintenance marked private** itself stays hidden everywhere it could surface: the system page and system hub, the per-system lists, published status pages, their detail pages and the mails to their subscribers, and the upcoming maintenance on Home. Only its team, a team with a role on one of its systems, and the platform itself see it.
 - **Dependencies** of a system are read with the system's own access, and a warning never names an upstream system the caller cannot read.
 - **Anomaly settings** list per-system exceptions and open anomaly counts only for systems the caller can read.
 - **Stream pickers** (log, metric and trace streams in the health check editor) list only streams the caller can read.

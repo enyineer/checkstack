@@ -1,0 +1,39 @@
+import { describe, expect, it } from "bun:test";
+import type { MaintenanceStatus } from "@checkstack/maintenance-common";
+import { isPutBackToScheduled } from "./reschedule";
+
+const at = (hour: number) => new Date(Date.UTC(2026, 5, 1, hour));
+const now = at(12);
+
+const ask = (
+  status: MaintenanceStatus,
+  previous: [number, number],
+  next: [number, number],
+) =>
+  isPutBackToScheduled({
+    status,
+    previous: { startAt: at(previous[0]), endAt: at(previous[1]) },
+    next: { startAt: at(next[0]), endAt: at(next[1]) },
+    now,
+  });
+
+describe("isPutBackToScheduled", () => {
+  const cases: [string, Parameters<typeof ask>, boolean][] = [
+    ["a running window moved to a later start", ["in_progress", [11, 14], [15, 18]], true],
+    ["a running window that ends later", ["in_progress", [11, 14], [11, 18]], false],
+    ["a running window with a corrected past start", ["in_progress", [11, 14], [10, 14]], false],
+    ["a window started early, saved with the same times", ["in_progress", [13, 14], [13, 14]], false],
+    ["a completed window that ends later", ["completed", [9, 11], [9, 14]], true],
+    ["a completed window moved to the future", ["completed", [9, 11], [15, 18]], true],
+    ["a completed window whose times stay in the past", ["completed", [8, 10], [9, 11]], false],
+    ["a window closed early, saved with the same times", ["completed", [11, 14], [11, 14]], false],
+    ["a window closed early, with a corrected past start", ["completed", [11, 14], [10, 14]], false],
+    ["a scheduled window", ["scheduled", [13, 14], [15, 18]], false],
+    ["a canceled window", ["cancelled", [11, 14], [15, 18]], false],
+  ];
+  for (const [name, args, expected] of cases) {
+    it(`${name}: ${expected ? "yes" : "no"}`, () => {
+      expect(ask(...args)).toBe(expected);
+    });
+  }
+});

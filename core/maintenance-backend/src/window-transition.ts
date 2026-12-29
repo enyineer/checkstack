@@ -10,7 +10,7 @@ export type WindowTransition = "started" | "ended";
  *   scheduled start, or a person starting or re-opening it).
  * - `ended`: a running or scheduled window became `completed` (its scheduled
  *   end, or a manual close, which also covers closing before the start), or a
- *   running window was `cancelled`.
+ *   running window was `cancelled` or moved to a later start.
  *
  * Cancelling a window that never started, and any change that leaves the status
  * where it was, is not a window moment.
@@ -27,6 +27,6 @@ export function classifyWindowTransition({
   if (to === "completed" && (from === "scheduled" || from === "in_progress")) {
     return "ended";
   }
-  if (to === "cancelled" && from === "in_progress") return "ended";
+  if (from === "in_progress") return "ended";
   return undefined;
 }

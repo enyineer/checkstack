@@ -115,6 +115,7 @@ export default createBackendPlugin({
       schema,
       deps: {
         logger: coreServices.logger,
+        auth: coreServices.auth,
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
@@ -124,6 +125,7 @@ export default createBackendPlugin({
         logger,
         database,
         rpc,
+        auth,
         rpcClient,
         signalService: rawSignalService,
         cacheManager,
@@ -305,6 +307,7 @@ export default createBackendPlugin({
           signalService: relaySystemSituationChanges(signalService),
           catalogClient,
           notificationClient,
+          authClient,
           logger,
           cache,
         });
@@ -338,6 +341,7 @@ export default createBackendPlugin({
           createMaintenanceTaskSource({
             service: maintenanceService,
             resolver: createSystemAccessResolver(rpcClient),
+            auth,
           }),
         );
 

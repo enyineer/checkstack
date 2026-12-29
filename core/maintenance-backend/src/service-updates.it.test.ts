@@ -102,6 +102,46 @@ describe.skipIf(!isIntegrationEnabled())(
       await pool.query(`TRUNCATE maintenances, maintenance_updates CASCADE`);
     });
 
+    const HOUR = 3_600_000;
+    const fromNow = (ms: number) => new Date(Date.now() + ms);
+    const running = async (id: string) => {
+      await insertMaintenance(id, "in_progress");
+      await pool.query(
+        `UPDATE maintenances SET suppress_notifications = true WHERE id = $1`,
+        [id],
+      );
+      await pool.query(
+        `INSERT INTO maintenance_systems (maintenance_id, system_id) VALUES ($1, $2)`,
+        [id, `sys-${id}`],
+      );
+    };
+
+    it("a running window moved to next week stops holding back alerts", async () => {
+      await running("m");
+      expect(await service.hasActiveMaintenanceWithSuppression("sys-m")).toBe(true);
+      const updated = await service.updateMaintenance({
+        id: "m",
+        startAt: fromNow(168 * HOUR),
+        endAt: fromNow(170 * HOUR),
+      });
+      expect(updated?.status).toBe("scheduled");
+      expect(await headerStatus("m")).toBe("scheduled");
+      expect(await service.hasActiveMaintenanceWithSuppression("sys-m")).toBe(false);
+      expect(await service.getMaintenancesToStart()).toEqual([]);
+      // The timeline agrees, so a later edit of it does not start the window.
+      const detail = await service.getMaintenance("m");
+      expect(detail?.updates[0]).toMatchObject({ statusChange: "scheduled" });
+    });
+
+    it("a finished window that ends later runs again", async () => {
+      await running("m");
+      await service.closeMaintenance("m");
+      expect(await service.hasActiveMaintenanceWithSuppression("sys-m")).toBe(false);
+      await service.updateMaintenance({ id: "m", endAt: fromNow(3 * HOUR) });
+      expect(await service.hasActiveMaintenanceWithSuppression("sys-m")).toBe(true);
+      expect((await service.getMaintenancesToStart()).map((m) => m.id)).toEqual(["m"]);
+    });
+
     it("deleting the LATEST status-bearing update re-derives the header", async () => {
       await insertMaintenance("m", "in_progress");
       await insertUpdate({

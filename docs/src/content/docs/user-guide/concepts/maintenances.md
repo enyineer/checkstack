@@ -41,6 +41,13 @@ A maintenance moves through four statuses, driven by the configured start and en
 
 Status transitions are automated. A background job evaluates every minute and flips the status the moment the corresponding boundary is crossed. You can also force transitions manually (for example, completing early when work finishes ahead of schedule).
 
+New times can put a window back to **scheduled**, with a "Maintenance rescheduled" entry on its timeline:
+
+- You move the start of a running window to later. It stops holding back alerts at once and starts again at the new time.
+- You move the start or end of a completed window to later than now. It runs again: within a minute if its start has passed, otherwise at its start.
+
+A window that was closed early counts as maintenance only until it was closed. An SLO that leaves out maintenance counts an outage after that moment, even if the window was planned to last longer.
+
 > [!NOTE]
 > Maintenances are one-off windows. Checkstack does not bake in a "this maintenance recurs every Sunday at 02:00" concept. If you need recurring downtime windows, drive them from your own scheduler or [GitOps](/checkstack/user-guide/concepts/gitops/) pipeline that creates a new maintenance each time.
 
