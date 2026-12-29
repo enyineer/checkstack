@@ -486,6 +486,34 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
     expect(JSON.stringify(logged)).not.toContain("new-secret");
   });
 
+  it("creates the check again when the tracked one no longer exists", async () => {
+    const result = await buildKind().reconcile({
+      entity: {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "Healthcheck",
+        metadata: { name: "payment-db-check" },
+        spec: {
+          strategy: "postgres",
+          intervalSeconds: 15,
+          config: {
+            host: "db",
+            port: 5432,
+            database: "payments",
+            user: "monitor",
+            password: "secret",
+          },
+        },
+      },
+      existingEntityId: "hc-gone",
+      context: mockContext,
+    });
+
+    expect(mockService.updateConfiguration).not.toHaveBeenCalled();
+    expect(mockService.configs).toHaveLength(1);
+    expect(result.entityId).toBe(mockService.configs[0].id);
+    expect(result.entityId).not.toBe("hc-gone");
+  });
+
   it("deletes a configuration by entityId", async () => {
     const kind = buildKind();
 

@@ -109,6 +109,7 @@ export function gitProviderConfigForm(wording: ProviderFormWording) {
           description: `Only for a self-hosted server (${wording.baseUrlDescription}). Leave empty for the public service.`,
           placeholder: wording.baseUrlPlaceholder,
           format: "url",
+          destination: true,
           section: "repository",
           advanced: true,
         })

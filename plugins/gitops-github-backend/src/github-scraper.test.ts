@@ -80,7 +80,7 @@ describe("githubScraper", () => {
       },
     ]);
 
-    const files = await githubScraper.discoverFiles({
+    const { files } = await githubScraper.discoverFiles({
       ...BASE_OPTIONS,
       target: "my-org/my-repo",
       fetch: mockFetch,
@@ -120,7 +120,7 @@ describe("githubScraper", () => {
       },
     ]);
 
-    const files = await githubScraper.discoverFiles({
+    const { files } = await githubScraper.discoverFiles({
       ...BASE_OPTIONS,
       fetch: mockFetch,
     });
@@ -192,7 +192,7 @@ describe("githubScraper", () => {
       },
     ]);
 
-    const files = await githubScraper.discoverFiles({
+    const { files } = await githubScraper.discoverFiles({
       ...BASE_OPTIONS,
       target: "my-org/repo",
       fetch: mockFetch,
@@ -241,7 +241,7 @@ describe("githubScraper", () => {
       return new Response("Not Found", { status: 404 });
     };
 
-    const files = await githubScraper.discoverFiles({
+    const { files } = await githubScraper.discoverFiles({
       ...BASE_OPTIONS,
       target: "big-org",
       fetch: mockFetch,
@@ -251,7 +251,7 @@ describe("githubScraper", () => {
     expect(files).toHaveLength(0);
   });
 
-  it("continues on individual file fetch errors", async () => {
+  it("reads the other files when one fails, and names the one it could not read", async () => {
     const mockFetch: FetchFn = async (input) => {
       const url = typeof input === "string" ? input : input.toString();
 
@@ -292,7 +292,7 @@ describe("githubScraper", () => {
       return new Response("Not Found", { status: 404 });
     };
 
-    const files = await githubScraper.discoverFiles({
+    const { files, unread } = await githubScraper.discoverFiles({
       ...BASE_OPTIONS,
       target: "my-org/repo",
       fetch: mockFetch,
@@ -301,6 +301,13 @@ describe("githubScraper", () => {
     // Only the good file should be returned
     expect(files).toHaveLength(1);
     expect(files[0].filePath).toBe(".checkstack/good.yaml");
+    expect(unread).toEqual([
+      {
+        repository: "my-org/repo",
+        filePath: ".checkstack/bad.yaml",
+        reason: expect.stringContaining("500"),
+      },
+    ]);
   });
 
   it("uses custom baseUrl for enterprise installations", async () => {
@@ -339,7 +346,7 @@ describe("githubScraper", () => {
       return new Response("Not Found", { status: 404 });
     };
 
-    const files = await githubScraper.discoverFiles({
+    const { files } = await githubScraper.discoverFiles({
       ...BASE_OPTIONS,
       target: "acme/infra",
       baseUrl: enterpriseUrl,
@@ -393,7 +400,7 @@ describe("githubScraper", () => {
       return new Response("Not Found", { status: 404 });
     };
 
-    const files = await githubScraper.discoverFiles({
+    const { files } = await githubScraper.discoverFiles({
       target: "public-org/repo",
       pathPattern: ".checkstack/**/*.yaml",
       logger: mockLogger,
@@ -405,5 +412,122 @@ describe("githubScraper", () => {
     for (const headers of capturedHeaders) {
       expect(headers.Authorization).toBeUndefined();
     }
+  });
+
+  const REPO = { full_name: "my-org/repo", default_branch: "main" };
+  const TREE = {
+    sha: "abc",
+    tree: [{ path: ".checkstack/a.yaml", type: "blob" }],
+    truncated: false,
+  };
+  const discoverRepo = (
+    handlers: Parameters<typeof createMockFetch>[0],
+    target = "my-org/repo",
+  ) =>
+    githubScraper.discoverFiles({
+      ...BASE_OPTIONS,
+      target,
+      fetch: createMockFetch(handlers),
+    });
+
+  it("keeps characters outside ASCII", async () => {
+    const content = "title: Größe 日本 🚀\n";
+    const { files } = await discoverRepo([
+      {
+        pattern: "/contents/",
+        response: { content: Buffer.from(content, "utf8").toString("base64"), encoding: "base64" },
+      },
+      { pattern: "/git/trees/", response: TREE },
+      { pattern: "/repos/my-org/repo", response: REPO },
+    ]);
+    expect(files[0]?.content).toBe(content);
+  });
+
+  it("reports a repository whose list of files fails", async () => {
+    const { files, unread } = await discoverRepo([
+      { pattern: "/git/trees/", response: {}, status: 502 },
+      { pattern: "/repos/my-org/repo", response: REPO },
+    ]);
+    expect(files).toEqual([]);
+    expect(unread).toEqual([
+      { repository: "my-org/repo", reason: expect.stringContaining("502") },
+    ]);
+  });
+
+  it("reports a list of files that GitHub cut off, and reads what it has", async () => {
+    const { files, unread } = await discoverRepo([
+      { pattern: "/contents/", response: { content: btoa("a: 1"), encoding: "base64" } },
+      { pattern: "/git/trees/", response: { ...TREE, truncated: true } },
+      { pattern: "/repos/my-org/repo", response: REPO },
+    ]);
+    expect(files).toHaveLength(1);
+    expect(unread).toEqual([
+      { repository: "my-org/repo", reason: expect.stringContaining("too large") },
+    ]);
+  });
+
+  it("reports a file whose content GitHub does not send", async () => {
+    const { files, unread } = await discoverRepo([
+      { pattern: "/contents/", response: { content: "", encoding: "none" } },
+      { pattern: "/git/trees/", response: TREE },
+      { pattern: "/repos/my-org/repo", response: REPO },
+    ]);
+    expect(files).toEqual([]);
+    expect(unread[0]).toMatchObject({ filePath: ".checkstack/a.yaml" });
+  });
+
+  it("treats an empty repository as read, but no other conflict", async () => {
+    const discover = (message: string) =>
+      discoverRepo([
+        { pattern: "/git/trees/", response: { message }, status: 409 },
+        { pattern: "/repos/my-org/repo", response: REPO },
+      ]);
+    expect(await discover("Git Repository is empty.")).toEqual({ files: [], unread: [] });
+    expect((await discover("Conflict")).unread).toHaveLength(1);
+  });
+
+  describe("a user as the target", () => {
+    const NO_ORG = { pattern: "/orgs/", response: {}, status: 404 };
+    const discoverUser = async (user: { response: unknown; status?: number; headers?: Record<string, string> }) => {
+      const requested: string[] = [];
+      const answer = createMockFetch([
+        NO_ORG,
+        { pattern: /\/user$/, ...user },
+        { pattern: /repos\?/, response: [] },
+      ]);
+      const run = githubScraper.discoverFiles({
+        ...BASE_OPTIONS,
+        target: "Jane",
+        fetch: async (input, init) => {
+          requested.push(new URL(String(input)).pathname);
+          return answer(input, init);
+        },
+      });
+      return { run, requested };
+    };
+
+    it("lists the private repositories too when the token is the user's own", async () => {
+      const { run, requested } = await discoverUser({ response: { login: "jane" } });
+      await run;
+      expect(requested.at(-1)).toBe("/user/repos");
+    });
+
+    it.each([
+      ["somebody else's token", { response: { login: "bob" } }],
+      ["the token of an app", { response: { message: "Resource not accessible by integration" }, status: 403 }],
+    ])("lists the public ones with %s", async (_name, user) => {
+      const { run, requested } = await discoverUser(user);
+      await run;
+      expect(requested.at(-1)).toBe("/users/Jane/repos");
+    });
+
+    it.each([
+      ["a server error", { response: {}, status: 500 }],
+      ["a refusal for another reason", { response: { message: "You have exceeded a secondary rate limit" }, status: 403 }],
+      ["a rate limit", { response: {}, status: 403, headers: { "X-RateLimit-Remaining": "0" } }],
+    ])("fails on %s instead of listing fewer repositories", async (_name, user) => {
+      const { run } = await discoverUser(user);
+      await expect(run).rejects.toThrow("GitHub API error reading the token's user");
+    });
   });
 });

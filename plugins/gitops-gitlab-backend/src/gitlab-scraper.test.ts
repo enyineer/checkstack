@@ -112,7 +112,7 @@ describe("gitlabScraper", () => {
       projects: [sampleProject],
     });
 
-    const files = await gitlabScraper.discoverFiles({
+    const { files } = await gitlabScraper.discoverFiles({
       ...BASE_OPTIONS,
       target: "my-group/my-project",
       fetch: mockFetch,
@@ -140,7 +140,7 @@ describe("gitlabScraper", () => {
       groupMode: true,
     });
 
-    const files = await gitlabScraper.discoverFiles({
+    const { files } = await gitlabScraper.discoverFiles({
       ...BASE_OPTIONS,
       fetch: mockFetch,
     });
@@ -186,7 +186,7 @@ describe("gitlabScraper", () => {
 
     const mockFetch = createGitLabMockFetch({ projects: [project] });
 
-    const files = await gitlabScraper.discoverFiles({
+    const { files } = await gitlabScraper.discoverFiles({
       ...BASE_OPTIONS,
       target: "my-group/my-project",
       fetch: mockFetch,
@@ -244,7 +244,7 @@ describe("gitlabScraper", () => {
     expect(requestCount).toBe(2);
   });
 
-  it("continues on individual file fetch errors", async () => {
+  it("reads the other files when one fails, and names the one it could not read", async () => {
     const project = {
       id: 42,
       path_with_namespace: "my-group/my-project",
@@ -271,7 +271,7 @@ describe("gitlabScraper", () => {
 
     const mockFetch = createGitLabMockFetch({ projects: [project] });
 
-    const files = await gitlabScraper.discoverFiles({
+    const { files, unread } = await gitlabScraper.discoverFiles({
       ...BASE_OPTIONS,
       target: "my-group/my-project",
       fetch: mockFetch,
@@ -279,6 +279,9 @@ describe("gitlabScraper", () => {
 
     expect(files).toHaveLength(1);
     expect(files[0].filePath).toBe(".checkstack/good.yaml");
+    expect(unread).toMatchObject([
+      { repository: "my-group/my-project", filePath: ".checkstack/bad.yaml" },
+    ]);
   });
 
   it("uses custom baseUrl for self-managed instances", async () => {
@@ -323,7 +326,7 @@ describe("gitlabScraper", () => {
       return new Response("Not Found", { status: 404 });
     };
 
-    const files = await gitlabScraper.discoverFiles({
+    const { files } = await gitlabScraper.discoverFiles({
       ...BASE_OPTIONS,
       target: "acme/infra",
       baseUrl: selfHostedUrl,
@@ -380,7 +383,7 @@ describe("gitlabScraper", () => {
       return new Response("Not Found", { status: 404 });
     };
 
-    const files = await gitlabScraper.discoverFiles({
+    const { files } = await gitlabScraper.discoverFiles({
       target: "public/repo",
       pathPattern: ".checkstack/**/*.yaml",
       logger: mockLogger,
@@ -392,5 +395,44 @@ describe("gitlabScraper", () => {
     for (const headers of capturedHeaders) {
       expect(headers["PRIVATE-TOKEN"]).toBeUndefined();
     }
+  });
+
+  describe("a project without readable files", () => {
+    const discover = ({
+      project,
+      tree,
+    }: {
+      project: Record<string, unknown>;
+      tree?: { status: number; message: string };
+    }) =>
+      gitlabScraper.discoverFiles({
+        ...BASE_OPTIONS,
+        fetch: async (input) =>
+          String(input).includes("/repository/tree")
+            ? Response.json(tree ? { message: tree.message } : [], {
+                status: tree?.status ?? 200,
+              })
+            : Response.json([{ id: 1, path_with_namespace: "my-group/p", ...project }]),
+      });
+    const main = { default_branch: "main" };
+
+    it.each([
+      ["is empty", { project: { default_branch: null, empty_repo: true } }],
+      ["has its repository switched off", { project: { ...main, repository_access_level: "disabled" } }],
+      ["is empty and says so on the tree", { project: main, tree: { status: 404, message: "404 Tree Not Found" } }],
+    ])("counts as read when it %s", async (_name, args) => {
+      expect(await discover(args)).toEqual({ files: [], unread: [] });
+    });
+
+    it.each([
+      ["the tree fails", { project: main, tree: { status: 500, message: "oops" } }],
+      ["the project is hidden", { project: main, tree: { status: 404, message: "404 Project Not Found" } }],
+      ["the token may not read code", { project: {} }],
+    ])("is reported when %s", async (_name, args) => {
+      expect(await discover(args)).toEqual({
+        files: [],
+        unread: [{ repository: "my-group/p", reason: expect.any(String) }],
+      });
+    });
   });
 });

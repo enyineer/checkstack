@@ -53,7 +53,7 @@ describe("backstage import provider type", () => {
     const type = createBackstageImportProviderType();
     let requested = "";
     let authHeader: string | undefined;
-    const files = await type.scraper.discoverFiles({
+    const { files, unread } = await type.scraper.discoverFiles({
       target: "https://backstage.example.com/",
       pathPattern: "catalog",
       authToken: "svc-token",
@@ -67,6 +67,7 @@ describe("backstage import provider type", () => {
     });
     expect(requested).toBe("https://backstage.example.com/api/catalog/entities");
     expect(authHeader).toBe("Bearer svc-token");
+    expect(unread).toEqual([]);
     expect(files).toHaveLength(1);
     expect(files[0]?.repository).toBe("backstage.example.com");
     expect(files[0]?.filePath).toBe("component:default/payments-api");
@@ -98,11 +99,19 @@ describe("backstage import provider type", () => {
 
   it("fails the read when the answer is not a catalog, so nothing looks removed", async () => {
     await expect(discover({ error: "unavailable" })).rejects.toThrow("list of entities");
-    await expect(discover([IMPORTED, { kind: "Component" }])).rejects.toThrow("cannot be read");
+  });
+
+  it("fails the report of links and owners when an entity cannot be read", async () => {
+    await expect(
+      readBackstageCatalogReport({
+        target: "https://backstage.example.com",
+        fetchFn: async () => Response.json([IMPORTED, { kind: "Component" }]),
+      }),
+    ).rejects.toThrow("cannot be read");
   });
 
   it("keeps an entity whose texts are too long or no texts", async () => {
-    const files = await discover([
+    const { files } = await discover([
       {
         ...IMPORTED,
         metadata: {
@@ -121,7 +130,7 @@ describe("backstage import provider type", () => {
   });
 
   it("keeps the identity GitOps knows an entity by, also with capitals", async () => {
-    const [file] = await discover([
+    const { files: [file] } = await discover([
       { ...IMPORTED, metadata: { ...IMPORTED.metadata, name: "PaymentsAPI" } },
     ]);
     expect(file!.filePath).toBe("component:default/PaymentsAPI");
@@ -149,6 +158,46 @@ describe("backstage import provider type", () => {
     expect(report.owners.get("component:default/paymentsapi")).toEqual({
       owner: "Payments",
       namespace: "default",
+    });
+  });
+
+  describe("a catalog that cannot be read completely", () => {
+    const type = createBackstageImportProviderType();
+    const read = {
+      target: "https://backstage.example.com",
+      pathPattern: "catalog",
+      config: { namespaces: ["default"], kinds: ["component"] },
+      logger,
+    };
+    // A name longer than Backstage allows breaks the schema of the whole entity.
+    const longName = (name: string) => name.padEnd(300, "x");
+    const broken = (name: string, imported: unknown) => ({
+      ...IMPORTED,
+      metadata: { name: longName(name), annotations: { "checkstack.dev/import": imported } },
+    });
+
+    it("reports an entity marked for import that breaks the schema, and only that", async () => {
+      const { files, unread } = await type.scraper.discoverFiles({
+        ...read,
+        fetch: async () =>
+          catalogResponse([IMPORTED, broken("orders", "true"), broken("other", "false"), 7]),
+      });
+      expect(files).toHaveLength(1);
+      expect(unread).toMatchObject([
+        { repository: "backstage.example.com", filePath: `component:default/${longName("orders")}` },
+      ]);
+    });
+
+    it("previews no removals meanwhile", async () => {
+      const plan = await type.preview?.({
+        ...read,
+        managedEntities: [{ name: "gone", isUnchanged: () => true }],
+        fetch: async () => catalogResponse([broken("orders", true)]),
+      });
+      expect(plan).toMatchObject({
+        orphan: [],
+        summary: expect.stringContaining("nothing removed"),
+      });
     });
   });
 

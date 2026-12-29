@@ -1,6 +1,9 @@
 import { minimatch } from "minimatch";
+import { extractErrorMessage } from "@checkstack/common";
 import type {
   DiscoveredFile,
+  DiscoveryResult,
+  UnreadSource,
   ScraperOptions,
   Scraper,
   FetchFn,
@@ -13,7 +16,10 @@ const DEFAULT_GITLAB_API_URL = "https://gitlab.com/api/v4";
 interface GitLabProject {
   id: number;
   path_with_namespace: string;
-  default_branch: string;
+  /** Null for an empty repository, absent when the token may not read the code. */
+  default_branch?: string | null;
+  empty_repo?: boolean;
+  repository_access_level?: string;
 }
 
 interface GitLabTreeItem {
@@ -21,6 +27,18 @@ interface GitLabTreeItem {
   name: string;
   type: "blob" | "tree";
   path: string;
+}
+
+/** A failed request, with what GitLab said about it. */
+class GitLabRequestError extends Error {
+  readonly status: number;
+  readonly body: string;
+  constructor({ response, url, body }: { response: Response; url: string; body: string }) {
+    super(`GitLab API error: ${response.status} ${response.statusText} (${url})`);
+    this.name = "GitLabRequestError";
+    this.status = response.status;
+    this.body = body;
+  }
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -56,9 +74,7 @@ async function paginateGitLab<T>(params: {
   while (url) {
     const response = await gitlabFetch({ url, authToken, fetchFn });
     if (!response.ok) {
-      throw new Error(
-        `GitLab API error: ${response.status} ${response.statusText} (${url})`,
-      );
+      throw new GitLabRequestError({ response, url, body: await response.text() });
     }
 
     const data = (await response.json()) as T[];
@@ -95,24 +111,46 @@ async function enumerateProjects(params: {
   return paginateGitLab<GitLabProject>({ initialUrl: url, authToken, fetchFn });
 }
 
+/** Whether a project has no files at all: an empty or a switched off repository. */
+const hasNoFiles = (project: GitLabProject): boolean =>
+  project.empty_repo === true ||
+  project.repository_access_level === "disabled" ||
+  project.default_branch === null;
+
+/**
+ * GitLab answers 404 for the tree of an empty repository. The same status for a
+ * project the token may not read says so differently ("404 Project Not Found").
+ */
+const isEmptyRepositoryError = (error: unknown): boolean =>
+  error instanceof GitLabRequestError &&
+  error.status === 404 &&
+  /tree not found|invalid revision/i.test(error.body);
+
 /**
  * Gets the file tree for a project and filters paths using minimatch.
  */
 async function getMatchingFiles(params: {
   project: GitLabProject;
+  branch: string;
   pathPattern: string;
   authToken?: string;
   fetchFn: FetchFn;
   apiUrl: string;
 }): Promise<string[]> {
-  const { project, pathPattern, authToken, fetchFn, apiUrl } = params;
+  const { project, branch, pathPattern, authToken, fetchFn, apiUrl } = params;
 
-  const url = `${apiUrl}/projects/${project.id}/repository/tree?recursive=true&ref=${encodeURIComponent(project.default_branch)}&per_page=100`;
-  const items = await paginateGitLab<GitLabTreeItem>({
-    initialUrl: url,
-    authToken,
-    fetchFn,
-  });
+  const url = `${apiUrl}/projects/${project.id}/repository/tree?recursive=true&ref=${encodeURIComponent(branch)}&per_page=100`;
+  let items: GitLabTreeItem[];
+  try {
+    items = await paginateGitLab<GitLabTreeItem>({
+      initialUrl: url,
+      authToken,
+      fetchFn,
+    });
+  } catch (error) {
+    if (isEmptyRepositoryError(error)) return [];
+    throw error;
+  }
 
   return items
     .filter((item) => item.type === "blob")
@@ -158,7 +196,7 @@ async function fetchFileContent(params: {
  * - Custom base URL for self-managed GitLab instances
  */
 export const gitlabScraper: Scraper = {
-  async discoverFiles(options: ScraperOptions): Promise<DiscoveredFile[]> {
+  async discoverFiles(options: ScraperOptions): Promise<DiscoveryResult> {
     const {
       target,
       pathPattern,
@@ -171,6 +209,7 @@ export const gitlabScraper: Scraper = {
     const apiUrl = baseUrl ?? DEFAULT_GITLAB_API_URL;
     const isSingleProject = target.includes("/");
     const files: DiscoveredFile[] = [];
+    const unread: UnreadSource[] = [];
 
     let projects: GitLabProject[];
 
@@ -199,9 +238,15 @@ export const gitlabScraper: Scraper = {
     );
 
     for (const project of projects) {
+      if (hasNoFiles(project)) continue;
       try {
+        const branch = project.default_branch;
+        if (!branch) {
+          throw new Error("The token may not read the code of this project");
+        }
         const matchingPaths = await getMatchingFiles({
           project,
+          branch,
           pathPattern,
           authToken,
           fetchFn,
@@ -217,7 +262,7 @@ export const gitlabScraper: Scraper = {
             const content = await fetchFileContent({
               projectId: project.id,
               filePath,
-              branch: project.default_branch,
+              branch,
               authToken,
               fetchFn,
               apiUrl,
@@ -227,21 +272,24 @@ export const gitlabScraper: Scraper = {
               repository: project.path_with_namespace,
               filePath,
               content,
-              branch: project.default_branch,
+              branch,
             });
           } catch (error) {
-            logger.error(
-              `GitLab scraper: failed to fetch ${filePath} from ${project.path_with_namespace}: ${error}`,
-            );
+            unread.push({
+              repository: project.path_with_namespace,
+              filePath,
+              reason: extractErrorMessage(error),
+            });
           }
         }
       } catch (error) {
-        logger.error(
-          `GitLab scraper: failed to process project ${project.path_with_namespace}: ${error}`,
-        );
+        unread.push({
+          repository: project.path_with_namespace,
+          reason: extractErrorMessage(error),
+        });
       }
     }
 
-    return files;
+    return { files, unread };
   },
 };

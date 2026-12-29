@@ -9,6 +9,7 @@ import {
   sloContract,
 } from "@checkstack/slo-common";
 import type { SloObjectiveWrites } from "./objective-writes";
+import type { HealthCheckExists } from "./check-assignment";
 import { sloKindDocs } from "./slo-gitops-docs";
 
 interface SloGitOpsKindsDeps {
@@ -17,6 +18,8 @@ interface SloGitOpsKindsDeps {
    * reconcile, cache invalidation, broadcast). Invoked at reconcile time.
    */
   getWrites: () => SloObjectiveWrites;
+  /** Tells a health check that was created again from a changed reference. */
+  healthCheckExists: HealthCheckExists;
 }
 
 // ─── SLO Spec Schema ───────────────────────────────────────────────────────
@@ -81,7 +84,8 @@ function burnRateThresholds(
 /**
  * PURE: the fields an update cannot change, like the API (whose update input
  * has neither): the system and the health check an SLO measures are fixed
- * when it is created. Returns one message per changed field, empty when the
+ * when it is created. (A check that was deleted and created again is still the
+ * same one; the caller replaces its id first.) Returns one message per changed field, empty when the
  * manifest still names the same ones. Pinned by `slo-gitops-kinds.test.ts`.
  */
 export function fixedSloRefChanges({
@@ -138,15 +142,31 @@ export function buildSloKind(
           ? undefined
           : await writes.get({ id: existingEntityId });
       if (existingEntityId && current) {
+        // The reference still names a check, but the one the SLO measured was
+        // deleted (and usually created again under a new id): follow it. The
+        // SLO keeps its history, and it measures nothing otherwise.
+        const measured = current.healthCheckConfigurationId;
+        const wanted = value.healthCheckConfigurationId;
+        const replacement =
+          measured &&
+          wanted &&
+          measured !== wanted &&
+          !(await deps.healthCheckExists({ id: measured }))
+            ? wanted
+            : undefined;
         // Reject a moved systemRef / healthcheckRef clearly instead of
         // silently keeping the old target (the update cannot change them).
         const changes = fixedSloRefChanges({
           name: entity.metadata.name,
-          current,
+          current: {
+            systemId: current.systemId,
+            healthCheckConfigurationId: replacement ?? measured,
+          },
           desired: value,
         });
         if (changes.length > 0) throw new Error(changes.join(" "));
         const updated = await writes.update({
+          healthCheckConfigurationId: replacement,
           input: {
             id: existingEntityId,
             target: value.target,

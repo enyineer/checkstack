@@ -481,7 +481,7 @@ export async function validateManifest(
         code: "dependency-cycle",
         path: "",
         message: extractErrorMessage(error),
-        fix: "Break the cycle: remove one of the references between these objects. A sync with a cycle fails entirely.",
+        fix: "Break the cycle: remove one of the references between these objects. A sync applies none of them until then.",
       }),
     );
   }

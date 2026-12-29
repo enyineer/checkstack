@@ -58,9 +58,9 @@ describe("GitOps reconciler: kind warnings", () => {
       kindRegistry,
       secretStore: { resolve: async () => {} } as never,
       scraper: {
-        discoverFiles: async () => [
+        discoverFiles: async () => ({ unread: [], files: [
           { repository: "repo", filePath: "test.yaml", branch: "main", content: YAML },
-        ],
+        ] }),
       },
     });
 

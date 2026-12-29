@@ -7,8 +7,18 @@ import {
   index,
   uniqueIndex,
   jsonb,
+  primaryKey,
+  customType,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { readProviderTypeId, storedProviderTypeId } from "./provider-type-id";
+
+/** A provider type id: the qualified id in code, see `provider-type-id.ts`. */
+const providerTypeId = customType<{ data: string; driverData: string }>({
+  dataType: () => "text",
+  fromDriver: readProviderTypeId,
+  toDriver: storedProviderTypeId,
+});
 
 /** Enum for deletion policy when descriptors disappear from git. */
 export const deletionPolicyEnum = pgEnum("deletion_policy", [
@@ -27,7 +37,7 @@ export const provenanceStatusEnum = pgEnum("provenance_status", [
 export const providers = pgTable("providers", {
   id: text("id").primaryKey(),
   /** Provider type id from the provider-type registry (qualified, e.g. `gitops-github.github`). */
-  type: text("type").notNull(),
+  type: providerTypeId("type").notNull(),
   target: text("target").notNull(), // "my-org" or "my-org/my-repo"
   pathPattern: text("path_pattern").notNull(), // e.g., ".checkstack/**/*.yaml"
   /** Encrypted auth token (DynamicForm secret field). */
@@ -77,6 +87,14 @@ export const provenance = pgTable("provenance", {
   lastSyncHash: text("last_sync_hash").notNull(),
   /** Secret names referenced via ${{ secrets.NAME }} in this entity's spec. */
   secretRefs: text("secret_refs").array().default([]),
+  /**
+   * What each reference of this entity pointed at when it was last applied:
+   * `<Kind>::<name>` to the object id (null when nothing was found). An
+   * unchanged file is applied again when one of them points elsewhere, for
+   * example after the referenced object was deleted and created again. Null on
+   * a row written before this column existed.
+   */
+  resolvedRefs: jsonb("resolved_refs").$type<Record<string, string | null>>(),
   status: provenanceStatusEnum("status").notNull().default("synced"),
   errorMessage: text("error_message"),
   /** Warnings about unresolved secret templates in non-secret fields. */
@@ -104,6 +122,26 @@ export const provenance = pgTable("provenance", {
     .on(t.kind, t.entityName)
     .where(sql`${t.entityId} NOT LIKE 'pending-%'`),
 }));
+
+/**
+ * Objects GitOps created and no longer tracks, because their provider was
+ * deleted or someone chose to keep them in Checkstack. When a file of the same
+ * repository declares the same kind and name again, the sync continues with this
+ * object instead of creating a second one.
+ */
+export const detachedObjects = pgTable(
+  "detached_objects",
+  {
+    kind: text("kind").notNull(),
+    entityName: text("entity_name").notNull(),
+    repository: text("repository").notNull(),
+    entityId: text("entity_id").notNull(),
+    detachedAt: timestamp("detached_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.kind, t.entityName, t.repository] }),
+  }),
+);
 
 /**
  * Sync history of GitOps-managed entities (append-only, bounded per entity -

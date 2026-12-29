@@ -210,6 +210,8 @@ env.getExtensionPoint(gitopsProviderTypeExtensionPoint).register({
 
 - The stored id is `<pluginId>.<id>` (`gitops-github.github`): the contributing plugin qualifies the local id, so two plugins never collide. A duplicate throws naming both plugins and the type leaves with its plugin on uninstall.
 - A provider type is a registry entry like any other, so it can set `order`, `docsUrl` and the rest of the [shared metadata](/checkstack/developer-guide/backend/registries/). `label` and `description` are `Text`. `icon` is any `IconName`, including the brand marks the UI ships (`"Github"`, `"Gitlab"`); the provider list and editor draw it, so the platform never special-cases a host.
+- `scraper.discoverFiles` returns `{ files, unread }`. Put everything it should have read but could not (a repository whose listing failed or was cut off, a file whose download failed) in `unread` as `{ repository, filePath?, reason }`, and throw when the source as a whole cannot be read. Never leave a failure out: while `unread` is not empty the sync applies `files` and removes nothing, otherwise a missing file counts as deleted. A repository that is really empty is not unread.
+- A form field that decides which server the token is sent to sets `destination: true` (the base URL of `gitProviderConfigForm` does). Changing it asks for the stored secrets again, unless the caller may use stored secrets.
 - `sourceUrl` is the type's own link builder for a synced file (return `null` when no stable link exists). The platform has no host-specific URL logic.
 - Secret config fields are read from the form (fields built with `field.secret`), never listed a second time.
 - `config` is an optional `Versioned` for the type-specific fields kept in the provider row's JSON `config`. Rows record the version they were written at (`config_version`), and a row older than the type's current version runs the migration chain when it is read.
@@ -386,12 +388,16 @@ The GitOps sync engine follows a strict **Collect → Sort → Reconcile** lifec
 
 1. **Collect**: All YAML files matching the provider's path pattern are discovered, parsed, and validated against registered spec schemas.
 
-2. **Sort**: Entities are topologically sorted based on their entity refs. If entity A references entity B, B is reconciled first. Cycles are detected and rejected with descriptive error messages.
+2. **Sort**: Entities are topologically sorted based on their entity refs. If entity A references entity B, B is reconciled first. Entities in a cycle, and those that depend on them, fail with an error that names them; everything else is applied.
 
 3. **Reconcile**: Each entity is reconciled in dependency order:
    - The base kind's `reconcile()` is called first, returning an `entityId`.
    - Then each extension's `reconcile()` is called with that `entityId`.
-   - Provenance records are created/updated to track the mapping.
+   - Provenance records are created/updated to track the mapping. The id a base kind returns is stored BEFORE the extensions run, so a failing extension is retried with the same object. `existingEntityId` can name an object that someone deleted since: create a new one and return its id, never the old one.
+
+An unchanged file is skipped. It is applied again when an entity it references has another id than the last time (`provenance.resolved_refs`), for example because that object was deleted and created again. A kind that fixes a reference at creation must accept the new id when the old object no longer exists.
+
+A sync that could not read or parse everything applies the rest, removes nothing and says why in the provider's `lastSyncError`. A file that is not about Checkstack (a wide path pattern also finds Helm templates) never holds back a removal. When two files of one provider declare the same kind and name, the file the object already comes from wins and the other one is reported. While that file is unread or broken, no other file takes the object over.
 
 ### Provenance
 
@@ -409,6 +415,8 @@ The provenance procedures (`getProvenance`, `listProvenance`, `listSyncedProvena
 This enables:
 - **Locking**: Resources managed by GitOps are locked from manual editing in the UI.
 - **Removed files**: When a YAML file is removed, its provenance record gets the status `orphaned` (**No longer in Git** on the Sync status tab), which enables cleanup (automatic or manual, based on the provider's deletion policy).
+
+When a provider is deleted, or a removed file's object is kept in Checkstack, the provenance row goes and the object stays. Its id is remembered in `detached_objects` by kind, name and repository. When a file of the SAME repository declares it again, the sync continues with that object; a file of another repository creates its own.
 
 ### Sync history
 

@@ -29,7 +29,7 @@ function typeWith(secretFields: readonly string[]): GitOpsProviderType {
     id: "test",
     label: "Test",
     configForm: defineForm(z.object(shape)),
-    scraper: { discoverFiles: async () => [] },
+    scraper: { discoverFiles: async () => ({ files: [], unread: [] }) },
   };
 }
 

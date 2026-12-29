@@ -48,11 +48,38 @@ export interface ScraperOptions {
   fetch?: FetchFn;
 }
 
+/** Something a scraper should have read, but could not. */
+export interface UnreadSource {
+  /** The repository, named like {@link DiscoveredFile.repository}. */
+  repository: string;
+  /** The file. Absent when the repository's file list itself is incomplete. */
+  filePath?: string;
+  /** Why it could not be read, in words a person can act on. */
+  reason: string;
+}
+
+/** What one run of a scraper found. */
+export interface DiscoveryResult {
+  /** Every matching file that could be read. */
+  files: DiscoveredFile[];
+  /**
+   * Everything that could not be read: a repository whose listing failed or
+   * was cut off, a file whose download failed. While this is not empty, the
+   * sync applies `files` but removes nothing, because a missing file may just
+   * be one that was not read. A repository that is really empty is not unread.
+   */
+  unread: UnreadSource[];
+}
+
 /**
  * Interface for Git provider scrapers.
  * Each provider type (GitHub, GitLab) implements this interface.
  */
 export interface Scraper {
-  /** Discover all YAML descriptor files matching the configured path pattern. */
-  discoverFiles(options: ScraperOptions): Promise<DiscoveredFile[]>;
+  /**
+   * Discover all YAML descriptor files matching the configured path pattern.
+   * Throws when the source as a whole cannot be read (no list of repositories);
+   * a failure of one repository or file goes into `unread`.
+   */
+  discoverFiles(options: ScraperOptions): Promise<DiscoveryResult>;
 }

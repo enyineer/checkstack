@@ -1,6 +1,9 @@
 import { minimatch } from "minimatch";
+import { extractErrorMessage } from "@checkstack/common";
 import type {
   DiscoveredFile,
+  DiscoveryResult,
+  UnreadSource,
   ScraperOptions,
   Scraper,
   FetchFn,
@@ -15,6 +18,10 @@ interface GitHubRepo {
   default_branch: string;
 }
 
+interface GitHubUser {
+  login: string;
+}
+
 interface GitHubTreeItem {
   path: string;
   type: "blob" | "tree";
@@ -27,8 +34,10 @@ interface GitHubTreeResponse {
 }
 
 interface GitHubContentResponse {
-  content: string;
-  encoding: string;
+  /** Absent for something that is not a file, e.g. a link to a folder. */
+  content?: string;
+  /** `none` for a file GitHub does not send here (over 1 MB). */
+  encoding?: string;
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -85,6 +94,37 @@ async function githubFetch(params: {
 // ─── Core Logic ────────────────────────────────────────────────────────────
 
 /**
+ * Whether the token belongs to the user `target`. GitHub lists a user's PRIVATE
+ * repositories only to that user, and only on another endpoint.
+ */
+async function isTokenOfUser(params: {
+  target: string;
+  authToken?: string;
+  fetchFn: FetchFn;
+  apiUrl: string;
+}): Promise<boolean> {
+  const { target, authToken, fetchFn, apiUrl } = params;
+  if (!authToken) return false;
+  const response = await githubFetch({ url: `${apiUrl}/user`, authToken, fetchFn });
+  if (response.ok) {
+    const user = (await response.json()) as GitHubUser;
+    return user.login.toLowerCase() === target.toLowerCase();
+  }
+  // The token of a GitHub App has no user, which GitHub says in the text. Any
+  // other failure (a rate limit is a 403 too, not always with its headers) must
+  // not turn into "public repositories only", or the private ones would look
+  // removed.
+  const hasNoUser =
+    response.status === 404 ||
+    (response.status === 403 &&
+      /not accessible by integration/i.test(await response.text()));
+  if (hasNoUser) return false;
+  throw new Error(
+    `GitHub API error reading the token's user: ${response.status} ${response.statusText}`,
+  );
+}
+
+/**
  * Enumerates repositories for an org or user target.
  * Supports pagination via Link header.
  */
@@ -104,8 +144,10 @@ async function enumerateRepos(params: {
   const orgResponse = await githubFetch({ url, authToken, fetchFn });
 
   if (orgResponse.status === 404) {
-    // Fall back to user endpoint
-    url = `${apiUrl}/users/${encodeURIComponent(target)}/repos?per_page=100`;
+    // Not an organization: a user
+    url = (await isTokenOfUser({ target, authToken, fetchFn, apiUrl }))
+      ? `${apiUrl}/user/repos?affiliation=owner&per_page=100`
+      : `${apiUrl}/users/${encodeURIComponent(target)}/repos?per_page=100`;
   } else if (orgResponse.ok) {
     const data = (await orgResponse.json()) as GitHubRepo[];
     repos.push(...data);
@@ -134,7 +176,8 @@ async function enumerateRepos(params: {
 
 /**
  * Gets the file tree for a repository using the Git Trees API.
- * Returns only blob (file) paths matching the path pattern.
+ * Returns only blob (file) paths matching the path pattern, and whether GitHub
+ * cut the list off (a very large repository).
  */
 async function getMatchingFiles(params: {
   repo: GitHubRepo;
@@ -142,12 +185,16 @@ async function getMatchingFiles(params: {
   authToken?: string;
   fetchFn: FetchFn;
   apiUrl: string;
-}): Promise<string[]> {
+}): Promise<{ paths: string[]; truncated: boolean }> {
   const { repo, pathPattern, authToken, fetchFn, apiUrl } = params;
 
   const url = `${apiUrl}/repos/${repo.full_name}/git/trees/${encodeURIComponent(repo.default_branch)}?recursive=1`;
   const response = await githubFetch({ url, authToken, fetchFn });
 
+  if (response.status === 409 && /empty/i.test(await response.text())) {
+    // "Git Repository is empty.": nothing to read, and nothing went wrong.
+    return { paths: [], truncated: false };
+  }
   if (!response.ok) {
     throw new Error(
       `GitHub API error getting tree for ${repo.full_name}: ${response.status} ${response.statusText}`,
@@ -156,10 +203,13 @@ async function getMatchingFiles(params: {
 
   const tree = (await response.json()) as GitHubTreeResponse;
 
-  return tree.tree
-    .filter((item) => item.type === "blob")
-    .map((item) => item.path)
-    .filter((path) => minimatch(path, pathPattern));
+  return {
+    paths: tree.tree
+      .filter((item) => item.type === "blob")
+      .map((item) => item.path)
+      .filter((path) => minimatch(path, pathPattern)),
+    truncated: tree.truncated,
+  };
 }
 
 /**
@@ -186,11 +236,12 @@ async function fetchFileContent(params: {
 
   const data = (await response.json()) as GitHubContentResponse;
 
-  if (data.encoding === "base64") {
-    return atob(data.content.replaceAll("\n", ""));
+  if (data.encoding !== "base64" || data.content === undefined) {
+    throw new Error(
+      `GitHub does not return the content of ${filePath} from ${repoFullName}. It may be larger than 1 MB or not a file.`,
+    );
   }
-
-  return data.content;
+  return Buffer.from(data.content, "base64").toString("utf8");
 }
 
 // ─── Scraper ───────────────────────────────────────────────────────────────
@@ -206,7 +257,7 @@ async function fetchFileContent(params: {
  * - Custom base URL for GitHub Enterprise
  */
 export const githubScraper: Scraper = {
-  async discoverFiles(options: ScraperOptions): Promise<DiscoveredFile[]> {
+  async discoverFiles(options: ScraperOptions): Promise<DiscoveryResult> {
     const {
       target,
       pathPattern,
@@ -219,6 +270,7 @@ export const githubScraper: Scraper = {
     const apiUrl = baseUrl ?? DEFAULT_GITHUB_API_URL;
     const isSingleRepo = target.includes("/");
     const files: DiscoveredFile[] = [];
+    const unread: UnreadSource[] = [];
 
     let repos: GitHubRepo[];
 
@@ -242,13 +294,21 @@ export const githubScraper: Scraper = {
 
     for (const repo of repos) {
       try {
-        const matchingPaths = await getMatchingFiles({
+        const { paths: matchingPaths, truncated } = await getMatchingFiles({
           repo,
           pathPattern,
           authToken,
           fetchFn,
           apiUrl,
         });
+
+        if (truncated) {
+          unread.push({
+            repository: repo.full_name,
+            reason:
+              "GitHub cut off the list of files because the repository is too large",
+          });
+        }
 
         logger.debug(
           `GitHub scraper: ${matchingPaths.length} matching file(s) in ${repo.full_name}`,
@@ -272,18 +332,21 @@ export const githubScraper: Scraper = {
               branch: repo.default_branch,
             });
           } catch (error) {
-            logger.error(
-              `GitHub scraper: failed to fetch ${filePath} from ${repo.full_name}: ${error}`,
-            );
+            unread.push({
+              repository: repo.full_name,
+              filePath,
+              reason: extractErrorMessage(error),
+            });
           }
         }
       } catch (error) {
-        logger.error(
-          `GitHub scraper: failed to process repo ${repo.full_name}: ${error}`,
-        );
+        unread.push({
+          repository: repo.full_name,
+          reason: extractErrorMessage(error),
+        });
       }
     }
 
-    return files;
+    return { files, unread };
   },
 };

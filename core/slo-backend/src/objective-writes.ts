@@ -34,6 +34,11 @@ export interface SloObjectiveWrites {
   /** `undefined` when no objective has the id. */
   update: (args: {
     input: UpdateSloObjectiveInput;
+    /**
+     * The check that replaces a deleted one the objective measured. The API
+     * cannot change the check, so only a caller that knows both may pass it.
+     */
+    healthCheckConfigurationId?: string;
   }) => Promise<SloObjective | undefined>;
   /** `false` when no objective has the id. */
   delete: (args: { id: string }) => Promise<boolean>;
@@ -180,12 +185,20 @@ export function createSloObjectiveWrites({
       return objective;
     },
 
-    update: async ({ input }) => {
+    update: async ({ input, healthCheckConfigurationId }) => {
       const before = await service.getObjective({ id: input.id });
+      if (before) {
+        await assertHealthCheckOnSystem({
+          systemId: before.systemId,
+          healthCheckConfigurationId,
+          listAssignedCheckIds,
+        });
+      }
       // The event is recorded through the update's own transaction. A no-op
       // update (nothing differs) announces nothing.
       const objective = await service.updateObjective({
         input,
+        healthCheckConfigurationId,
         inTransaction: async ({ tx, objective: updated }) => {
           const changedFields = before
             ? changedObjectiveFields({ before, after: updated })

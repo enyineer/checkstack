@@ -28,8 +28,10 @@ export {
 } from "./provider-type";
 export type {
   DiscoveredFile,
+  DiscoveryResult,
   FetchFn,
   Scraper,
   ScraperOptions,
+  UnreadSource,
 } from "./scraper";
 export { gitopsHooks } from "./hooks";

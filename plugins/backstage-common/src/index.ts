@@ -5,6 +5,7 @@
 
 export { pluginMetadata } from "./plugin-metadata";
 export {
+  BACKSTAGE_ANNOTATION_IMPORT,
   BACKSTAGE_ANNOTATION_SYSTEM_ID,
 } from "./annotations";
 export {

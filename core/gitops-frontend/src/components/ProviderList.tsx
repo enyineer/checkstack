@@ -58,7 +58,7 @@ export const ProviderList = () => {
     const confirmed = await confirm.confirmDelete({
       type: "provider",
       name: provider.name,
-      loses: "Its items stay, but are no longer updated from Git. You can edit them here again.",
+      loses: "Its items stay, but are no longer updated from Git. You can edit them here again. A new provider for the same repository updates them again.",
     });
     if (confirmed) deleteMutation.mutate({ id: provider.id });
   };

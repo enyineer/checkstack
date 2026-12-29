@@ -56,14 +56,14 @@ describe("GitOps reconciler accepts the v1alpha1 alias", () => {
       kindRegistry,
       secretStore: { resolve: async () => {} } as never,
       scraper: {
-        discoverFiles: async () => [
+        discoverFiles: async () => ({ unread: [], files: [
           {
             repository: "repo",
             filePath: "test.yaml",
             branch: "main",
             content: aliasYaml,
           },
-        ],
+        ] }),
       },
     });
 
@@ -135,12 +135,12 @@ describe("GitOps reconciler fast-path retry logic", () => {
       kindRegistry,
       secretStore: { resolve: async () => {} } as any,
       scraper: {
-        discoverFiles: async () => [{
+        discoverFiles: async () => ({ unread: [], files: [{
           repository: "repo",
           filePath: "test.yaml",
           branch: "main",
           content: DUMMY_YAML,
-        }],
+        }] }),
       },
     });
 
@@ -204,12 +204,12 @@ describe("GitOps reconciler fast-path retry logic", () => {
       kindRegistry,
       secretStore: { resolve: async () => {} } as any,
       scraper: {
-        discoverFiles: async () => [{
+        discoverFiles: async () => ({ unread: [], files: [{
           repository: "repo",
           filePath: "test.yaml",
           branch: "main",
           content: DUMMY_YAML,
-        }],
+        }] }),
       },
     });
 

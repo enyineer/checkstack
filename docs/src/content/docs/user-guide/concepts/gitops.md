@@ -96,6 +96,8 @@ The typical loop:
 
 Deletions work the same way: removing a descriptor from the repo flags the corresponding live resource for cleanup on the next sync.
 
+Nothing is removed while Checkstack cannot see the whole picture. When a repository or a file cannot be read, or a Checkstack file is not valid YAML, the sync applies everything else, keeps every object, and shows what is wrong as the provider's sync error.
+
 > [!IMPORTANT]
 > Only resources Checkstack created from a GitOps sync are managed in Git. Removing a YAML file does not delete a hand-created resource with the same name. The reconciler tracks provenance per resource.
 
@@ -126,7 +128,9 @@ A **provider** is the source of the YAML files. Checkstack ships with GitHub and
 
 Multiple providers can coexist in one Checkstack instance; you can have a Payments team repo and a Platform team repo each reconciled independently.
 
-Each object belongs to exactly one provider. If a second repository declares an object with the same kind and name, that document fails to sync with a conflict error that names the repository and file that already manage it. The second repository never changes or deletes the first one's object. The first sync of a new object claims its name before creating it, so a slow or failed create never lets another repository create a duplicate; the claim shows as an error with "Claimed by this provider" until a sync creates the object. Declare each object in one repository, or rename one of them. Two syncs of the same provider never run at the same time, even across several Checkstack instances.
+Each object belongs to exactly one provider. If a second repository declares an object with the same kind and name, that document fails to sync with a conflict error that names the repository and file that already manage it. The second repository never changes or deletes the first one's object. The first sync of a new object claims its name before creating it, so a slow or failed create never lets another repository create a duplicate; the claim shows as an error with "Claimed by this provider" until a sync creates the object. Declare each object in one repository, or rename one of them. The same goes for one provider that reads many files: the object keeps following the file it already comes from, and the sync error names the other file. While that file cannot be read or has a mistake in it, the object stays as it is and no other file takes it over. Two syncs of the same provider never run at the same time, even across several Checkstack instances.
+
+If you delete a provider, its objects stay in Checkstack and you can edit them there. When you add the same repository again, its files continue with those objects instead of creating them a second time. This works for providers deleted with version 1.0 or later.
 
 GitOps writes behave exactly like changes made in the UI or the API: the same validation, automation triggers, notifications and cleanup of dependent data apply.
 

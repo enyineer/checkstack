@@ -95,7 +95,10 @@ function harness() {
     cache: fakes.cache as never,
     writes,
   });
-  const kind = buildSloKind({ getWrites: () => writes });
+  const kind = buildSloKind({
+    getWrites: () => writes,
+    healthCheckExists: async () => true,
+  });
   return { rows, fakes, router, kind, listAssignedCheckIds };
 }
 

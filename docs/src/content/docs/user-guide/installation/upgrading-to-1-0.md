@@ -16,6 +16,9 @@ You can come from any 0.x version or release candidate. Several new instances ma
 
 What you built around Checkstack keeps working too: bookmarks and links in old messages redirect, scripts and API keys written for 0.x get the answers they expect, satellites on the old version keep reporting, log and metric shippers keep their addresses and tokens, and manifests in your Git repositories keep syncing as they are.
 
+> [!NOTE]
+> GitOps can now read from more than GitHub and GitLab. Add a provider of a new type, such as Backstage, only after the last 0.x instance has stopped: a 0.x instance does not know the new type.
+
 > [!TIP]
 > After the upgrade, administrators see a short notice with the changes that affect this instance. The list stays under **Settings > About this installation > Updates**, section **What changed**. If something needs a change outside Checkstack, it says exactly what.
 

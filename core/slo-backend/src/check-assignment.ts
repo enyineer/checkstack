@@ -47,6 +47,19 @@ export function assignedChecksFromHealthCheckApi({
   };
 }
 
+/** Whether a health check still exists. Throws when that cannot be read. */
+export type HealthCheckExists = (args: { id: string }) => Promise<boolean>;
+
+/** {@link HealthCheckExists} over the health check plugin's API (service call). */
+export function healthCheckExistsFromApi({
+  rpcClient,
+}: {
+  rpcClient: RpcClient;
+}): HealthCheckExists {
+  return async ({ id }) =>
+    (await rpcClient.forPlugin(HealthCheckApi).getConfiguration({ id })) !== null;
+}
+
 /**
  * The names of a system's health checks by id, for the SLOs that measure one of
  * them. A failed read gives no names (the SLO then says "one check"): a status

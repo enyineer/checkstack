@@ -8,9 +8,21 @@ import { z } from "zod";
 import type { InternalEntityKindRegistry } from "../kind-registry";
 import type { SecretStore } from "../secret-resolver";
 import type { DiscoveredFile, Scraper, FetchFn } from "@checkstack/gitops-backend-api";
-import { parseEntityDocuments } from "./document-parser";
+import {
+  brokenFileOf,
+  collectDocuments,
+  describeSyncProblems,
+  entityKeyOf,
+  type SyncIssue,
+} from "./collect-documents";
+import { adoptDetachedObject, findDetachedObject } from "./detached-objects";
+import { createReferenceIndex, type ReferenceIndex, type ResolvedRefs } from "./reference-index";
 import { runKindValidation } from "../manifest/kind-validation";
-import { sortEntitiesByDependency, type CollectedEntity } from "./sort-entities";
+import {
+  DependencyCycleError,
+  sortEntitiesByDependency,
+  type CollectedEntity,
+} from "./sort-entities";
 import { resolveSecretsBySchema } from "../secret-resolver";
 import * as schema from "../schema";
 import { eq, and, ne, notLike } from "drizzle-orm";
@@ -29,6 +41,9 @@ import {
 import { v4 as uuidv4 } from "uuid";
 
 type Db = SafeDatabase<typeof schema>;
+
+/** `listProviders` returns at most this much of `lastSyncError`. */
+const MAX_SYNC_ERROR_LENGTH = 10_000;
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -62,6 +77,11 @@ interface ReconcileResult {
   orphaned: number;
   deleted: number;
   errors: number;
+  /**
+   * Set when part of the source could not be read: what was read is applied,
+   * nothing is removed, and the sync counts as failing.
+   */
+  unreadError?: string;
 }
 
 // ─── Main Reconciler ───────────────────────────────────────────────────────
@@ -69,9 +89,13 @@ interface ReconcileResult {
 /**
  * Runs a full reconciliation cycle for a single provider:
  * 1. Scrape files from the Git provider
- * 2. Parse YAML → entity envelopes
+ * 2. Parse YAML → entity envelopes, one document per kind and name
  * 3. For each entity: validate → resolve secrets → reconcile → update provenance
- * 4. Detect orphans (provenance entries not seen in this sync)
+ * 4. Detect orphans (provenance entries not seen in this sync), unless a file
+ *    could not be read or parsed
+ *
+ * Throws when the source as a whole cannot be read. The caller records that on
+ * the provider (see `updateProviderSyncStatus`).
  */
 export async function reconcileProvider(
   params: ReconcileProviderParams,
@@ -103,60 +127,71 @@ export async function reconcileProvider(
   };
 
   // 1. Scrape
-  let discoveredFiles: DiscoveredFile[];
-  try {
-    discoveredFiles = await scraper.discoverFiles({
-      target,
-      pathPattern,
-      authToken,
-      baseUrl,
-      config,
-      logger,
-      fetch: fetchFn,
-    });
-  } catch (error) {
-    logger.error(
-      `Reconciler: scraper failed for provider ${providerId}: ${error}`,
-    );
-    // Update provider with sync error
-    await updateProviderSyncStatus({ db, providerId, error: String(error) });
-    throw error;
-  }
+  const discovery = await scraper.discoverFiles({
+    target,
+    pathPattern,
+    authToken,
+    baseUrl,
+    config,
+    logger,
+    fetch: fetchFn,
+  });
 
   logger.debug(
-    `Reconciler: scraped ${discoveredFiles.length} file(s) from provider ${providerId}`,
+    `Reconciler: scraped ${discovery.files.length} file(s) from provider ${providerId}`,
   );
 
-  // 2. Collect all entities from all files
-  const seenEntityKeys = new Set<string>();
-  const collected: CollectedEntity[] = [];
-
-  for (const file of discoveredFiles) {
-    const parseResult = parseEntityDocuments({ content: file.content });
-
-    // Log parse errors
-    for (const error of parseResult.errors) {
-      logger.error(
-        `Reconciler: parse error in ${file.repository}/${file.filePath} (doc ${error.documentIndex}): ${error.message}`,
-      );
-      result.errors++;
-    }
-
-    for (const { entity, contentHash } of parseResult.entities) {
-      const entityKey = `${entity.kind}::${entity.metadata.name}`;
-      seenEntityKeys.add(entityKey);
-      const secretRefs = collectSecretNames({ value: entity.spec });
-      collected.push({ entity, contentHash, file, secretRefs });
-    }
+  // 2. Collect the documents to apply from all files
+  const { entities, seenEntityKeys, unread, broken, foreign, conflicts } = await collectDocuments({
+    discovery,
+    loadProvenance: () => loadProviderProvenance({ db, providerId }),
+  });
+  for (const { repository, filePath, message } of [...unread, ...broken, ...foreign, ...conflicts]) {
+    logger.error(
+      `Reconciler: ${filePath === undefined ? repository : `${repository}/${filePath}`}: ${message}`,
+    );
+    result.errors++;
   }
 
-  // 3. Sort by dependency order (topological sort via entity refs)
-  const sorted = sortEntitiesByDependency({ entities: collected });
+  const recordFailure = async ({
+    entry: { entity, contentHash, file, secretRefs },
+    error,
+  }: {
+    entry: CollectedEntity;
+    error: unknown;
+  }) => {
+    logger.error(
+      `Reconciler: error reconciling ${entity.kind}::${entity.metadata.name} from ${file.repository}/${file.filePath}: ${error}`,
+    );
+    await upsertProvenance({
+      logger,
+      db,
+      providerId,
+      entity,
+      file,
+      contentHash,
+      secretRefs: secretRefs ?? [],
+      status: "error",
+      errorMessage: String(error),
+    });
+    result.errors++;
+  };
+
+  // 3. Sort by dependency order (topological sort via entity refs). Objects in
+  // a cycle fail; everything else is still applied.
+  let sorted: CollectedEntity[];
+  try {
+    sorted = sortEntitiesByDependency({ entities });
+  } catch (error) {
+    if (!(error instanceof DependencyCycleError)) throw error;
+    sorted = error.sorted;
+    for (const entry of error.blocked) await recordFailure({ entry, error });
+  }
 
   // 4. Reconcile in dependency order (provenance written immediately per entity)
-  for (const { entity, contentHash, file, secretRefs } of sorted) {
-    const entityKey = `${entity.kind}::${entity.metadata.name}`;
-
+  const references = createReferenceIndex({ db });
+  for (const entry of sorted) {
+    const { entity, contentHash, file, secretRefs } = entry;
     try {
       await reconcileEntity({
         entity,
@@ -169,41 +204,48 @@ export async function reconcileProvider(
         kindRegistry,
         secretStore,
         result,
+        references,
         withClaim,
       });
     } catch (error) {
-      logger.error(
-        `Reconciler: error reconciling ${entityKey} from ${file.repository}/${file.filePath}: ${error}`,
-      );
-      await upsertProvenance({
-        logger,
-        db,
-        providerId,
-        entity,
-        file,
-        contentHash,
-        secretRefs: secretRefs ?? [],
-        status: "error",
-        errorMessage: String(error),
-      });
-      result.errors++;
+      await recordFailure({ entry, error });
     }
   }
 
-  // 5. Detect orphans
-  await detectOrphans({
-    db,
-    providerId,
-    seenEntityKeys,
-    deletionPolicy,
-    kindRegistry,
-    logger,
-    result,
-  });
+  // 5. Detect orphans. A file that was not read or not understood may declare
+  // any object, also one that came from another file before, so nothing counts
+  // as removed until every file is readable again.
+  await (unread.length === 0 && broken.length === 0
+    ? detectOrphans({
+        db,
+        providerId,
+        seenEntityKeys,
+        deletionPolicy,
+        kindRegistry,
+        logger,
+        result,
+      })
+    : markObjectsOfBrokenFiles({
+        db,
+        providerId,
+        appliedEntityKeys: new Set(
+          entities.map(({ entity }) =>
+            entityKeyOf({ kind: entity.kind, name: entity.metadata.name }),
+          ),
+        ),
+        broken,
+      }));
 
   // 6. Update provider sync status
-  await updateProviderSyncStatus({ db, providerId });
+  await updateProviderSyncStatus({
+    db,
+    providerId,
+    error: describeSyncProblems({ unread, broken, conflicts }),
+  });
 
+  if (unread.length > 0) {
+    result.unreadError = describeSyncProblems({ unread, broken: [], conflicts: [] });
+  }
   return result;
 }
 
@@ -220,6 +262,7 @@ async function reconcileEntity(params: {
   kindRegistry: InternalEntityKindRegistry;
   secretStore: SecretStore;
   result: ReconcileResult;
+  references: ReferenceIndex;
   withClaim?: SyncLocks["withClaim"];
 }): Promise<void> {
   const {
@@ -233,8 +276,12 @@ async function reconcileEntity(params: {
     kindRegistry,
     secretStore,
     result,
+    references,
     withClaim,
   } = params;
+
+  // What every reference pointed at, stored with the entity (see `resolvedRefs`).
+  const resolvedRefs: ResolvedRefs = {};
 
   // Build resolve function that queries local provenance (no RPC round-trip)
   const resolveEntityRef = async (refParams: {
@@ -256,7 +303,11 @@ async function reconcileEntity(params: {
           notLike(schema.provenance.entityId, `${CLAIM_ENTITY_ID_PREFIX}%`),
         ),
       );
-    return rows[0]?.entityId;
+    const entityId = rows[0]?.entityId;
+    resolvedRefs[
+      entityKeyOf({ kind: refParams.kind, name: refParams.entityName })
+    ] = entityId ?? null;
+    return entityId;
   };
 
   // Accumulates warnings from all resolveSecretsBySchema calls during this reconciliation
@@ -331,8 +382,23 @@ async function reconcileEntity(params: {
     entityName: entity.metadata.name,
   });
 
-  if (existing && existing.status === "synced" && existing.lastSyncHash === contentHash) {
-    // Unchanged and synced — skip reconciliation
+  if (
+    existing &&
+    existing.status === "synced" &&
+    existing.lastSyncHash === contentHash &&
+    (await references.areCurrent({
+      stored: existing.resolvedRefs,
+      spec: entity.spec,
+    }))
+  ) {
+    // Unchanged and synced: skip reconciliation. Only where it comes from may
+    // have changed (the file was moved), and later syncs rely on that.
+    if (existing.repository !== file.repository || existing.filePath !== file.filePath) {
+      await db
+        .update(schema.provenance)
+        .set({ repository: file.repository, filePath: file.filePath })
+        .where(eq(schema.provenance.id, existing.id));
+    }
     result.unchanged++;
     return;
   }
@@ -353,12 +419,24 @@ async function reconcileEntity(params: {
     });
   }
 
+  // An object this repository created and GitOps stopped tracking (its provider
+  // was deleted, or someone kept it in Checkstack) is taken up again. A kind
+  // creates a new object when that one no longer exists.
+  const existingEntityId =
+    ownedEntityId ??
+    (await findDetachedObject({
+      db,
+      kind: entity.kind,
+      entityName: entity.metadata.name,
+      repository: file.repository,
+    }));
+
   // Semantic checks the kind (and its extensions) declare. The manifest
   // validator runs the very same function, so the two cannot disagree.
   const semanticIssues = await runKindValidation({
     kindRegistry,
     entity,
-    existingEntityId: ownedEntityId,
+    existingEntityId,
   });
   if (semanticIssues.length > 0) {
     throw new Error(
@@ -388,9 +466,22 @@ async function reconcileEntity(params: {
     // `spec` is always present for the kind (the registry checks it against
     // the kind's schema before the typed reconcile runs).
     entity: { ...entity, spec: entity.spec },
-    existingEntityId: ownedEntityId,
+    existingEntityId,
     context,
   });
+  const created =
+    ownedEntityId === undefined && reconcileResult.entityId !== existingEntityId;
+  if (reconcileResult.entityId !== ownedEntityId) {
+    // Track the object BEFORE the extensions run: when one fails, the next sync
+    // must continue with this object instead of creating another one.
+    await trackObject({
+      db,
+      providerId,
+      entity,
+      repository: file.repository,
+      entityId: reconcileResult.entityId,
+    });
+  }
 
   // Call extension reconcilers for present namespaces
   const extensions = kindRegistry.getExtensions({
@@ -422,9 +513,16 @@ async function reconcileEntity(params: {
     entityId: reconcileResult.entityId,
     status: "synced",
     warnings: reconcileWarnings,
+    resolvedRefs,
+    created,
+  });
+  references.record({
+    kind: entity.kind,
+    entityName: entity.metadata.name,
+    entityId: reconcileResult.entityId,
   });
 
-  if (ownedEntityId === undefined) {
+  if (created) {
     result.created++;
   } else {
     result.updated++;
@@ -502,6 +600,53 @@ async function claimName({
     throw error;
   }
 }
+
+/**
+ * Store the id of an object the base kind just created (or took up again) in
+ * this provider's row. The row stays an error until the whole file is applied,
+ * so a failure or a crash from here on is retried with the same object.
+ */
+async function trackObject({
+  db,
+  providerId,
+  entity,
+  repository,
+  entityId,
+}: {
+  db: Db;
+  providerId: string;
+  entity: EntityEnvelope;
+  repository: string;
+  entityId: string;
+}): Promise<void> {
+  await db
+    .update(schema.provenance)
+    .set({
+      entityId,
+      status: "error",
+      errorMessage: "Created, but not completely applied yet. The next sync continues.",
+    })
+    .where(
+      and(
+        eq(schema.provenance.providerId, providerId),
+        eq(schema.provenance.kind, entity.kind),
+        eq(schema.provenance.entityName, entity.metadata.name),
+      ),
+    );
+  await adoptDetachedObject({
+    db,
+    kind: entity.kind,
+    entityName: entity.metadata.name,
+    repository,
+  });
+}
+
+/** Every provenance row of one provider. */
+const loadProviderProvenance = ({ db, providerId }: { db: Db; providerId: string }) =>
+  db
+    .select()
+    .from(schema.provenance)
+    .where(eq(schema.provenance.providerId, providerId));
 
 /** This provider's provenance row for one (kind, name), if any. */
 async function findOwnProvenance({
@@ -595,10 +740,7 @@ async function detectOrphans(params: {
   const { db, providerId, seenEntityKeys, deletionPolicy, logger, result } =
     params;
 
-  const allProvenance = await db
-    .select()
-    .from(schema.provenance)
-    .where(eq(schema.provenance.providerId, providerId));
+  const allProvenance = await loadProviderProvenance({ db, providerId });
 
   for (const prov of allProvenance) {
     const key = `${prov.kind}::${prov.entityName}`;
@@ -658,6 +800,36 @@ async function detectOrphans(params: {
   }
 }
 
+/**
+ * Show on every object of a file that cannot be parsed why it is no longer
+ * updated. Its file is still in the repository, so it is not an orphan.
+ */
+async function markObjectsOfBrokenFiles({
+  db,
+  providerId,
+  appliedEntityKeys,
+  broken,
+}: {
+  db: Db;
+  providerId: string;
+  appliedEntityKeys: Set<string>;
+  broken: readonly SyncIssue[];
+}): Promise<void> {
+  if (broken.length === 0) return;
+  for (const row of await loadProviderProvenance({ db, providerId })) {
+    if (appliedEntityKeys.has(entityKeyOf({ kind: row.kind, name: row.entityName }))) continue;
+    const issue = brokenFileOf({ row, broken });
+    if (!issue) continue;
+    await db
+      .update(schema.provenance)
+      .set({
+        status: "error",
+        errorMessage: `The file could not be understood: ${issue.message}`,
+      })
+      .where(eq(schema.provenance.id, row.id));
+  }
+}
+
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
 async function upsertProvenance(params: {
@@ -673,6 +845,10 @@ async function upsertProvenance(params: {
   errorMessage?: string;
   /** Warnings about unresolved secret templates in non-secret fields. */
   warnings?: string[];
+  /** What the entity's references pointed at (synced only). */
+  resolvedRefs?: ResolvedRefs;
+  /** This sync created the object. */
+  created?: boolean;
   logger?: Pick<Logger, "warn">;
 }): Promise<void> {
   const {
@@ -687,6 +863,8 @@ async function upsertProvenance(params: {
     status,
     errorMessage,
     warnings,
+    resolvedRefs,
+    created = false,
   } = params;
   // The sync-history event decided inside the upsert, appended after it.
   let pendingEvent: NewProvenanceEvent | undefined;
@@ -711,7 +889,9 @@ async function upsertProvenance(params: {
         provenanceId: string;
         resolvedEntityId: string;
       }) => {
-        const outcome = decideProvenanceEvent({
+        // The row already names the object it was just created for (it is stored
+        // before the extensions run), so the row alone no longer tells.
+        const outcome = created ? "created" : decideProvenanceEvent({
           previous: previous
             ? {
                 hash: previous.lastSyncHash,
@@ -775,6 +955,7 @@ async function upsertProvenance(params: {
             entityTitle: entity.metadata.title ?? null,
             // Preserve existing entityId on error retries; update on successful reconcile
             ...(entityId ? { entityId } : {}),
+            ...(resolvedRefs ? { resolvedRefs } : {}),
             status,
             errorMessage: errorMessage ?? null,
             warnings: warnings ?? [],
@@ -839,7 +1020,8 @@ async function appendEventBestEffort({
   }
 }
 
-async function updateProviderSyncStatus(params: {
+/** Record on the provider how its last sync went. */
+export async function updateProviderSyncStatus(params: {
   db: Db;
   providerId: string;
   error?: string;
@@ -850,7 +1032,7 @@ async function updateProviderSyncStatus(params: {
     .update(schema.providers)
     .set({
       lastSyncAt: new Date(),
-      lastSyncError: error ?? null,  
+      lastSyncError: error?.slice(0, MAX_SYNC_ERROR_LENGTH) ?? null,
       updatedAt: new Date(),
     })
     .where(eq(schema.providers.id, providerId));

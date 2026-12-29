@@ -313,6 +313,10 @@ export const gitopsContract = {
     },
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
+    accessNote: {
+      summary:
+        "Using a saved secret needs more than gitops.provider.manage. A saved token that would go to a changed address must be entered again or cleared, unless the caller holds secrets.secret-reference.operate. Trusted services are exempt.",
+    },
   })
     .route({ method: "PATCH" })
     .input(
@@ -323,7 +327,7 @@ export const gitopsContract = {
           objectIdField: "id",
           secretsKept: true,
         }).describe(
-          "The provider's whole config (its type cannot change). Omit authToken to keep the stored token.",
+          "The provider's whole config (its type cannot change). Omit authToken to keep the stored token; a new server address needs the token again.",
         ),
       }),
     )
