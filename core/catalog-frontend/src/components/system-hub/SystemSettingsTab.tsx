@@ -167,7 +167,8 @@ function useSystemAboutEditor({ system }: { system: System }) {
         data: catalogUpdatePayload({ draft }),
       });
       guard.markSaved();
-      setEdits(null);
+      // What was typed while the save ran was not sent: it stays an open edit.
+      setEdits((current) => (current === edits ? null : current));
       setSubmitAttempted(false);
     } catch (error) {
       const failure = catalogSaveError({ error, fallback: "Could not save the system." });

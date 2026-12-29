@@ -27,13 +27,16 @@ const edge: Dependency = {
 };
 
 async function open({ refuse = false }: { refuse?: boolean } = {}) {
-  const state = { stored: edge };
+  const state = { stored: edge, backendDown: false };
   const view = await renderPlugin({
     ui: <DependencyEditor systemId="sys-1" systemName="Checkout" />,
     as: adminPersona(),
     apis: [
       mockApi(DependencyApi, {
-        listSystemDependencies: async () => ({ dependencies: [state.stored] }),
+        listSystemDependencies: async () => {
+          if (state.backendDown) throw new Error("backend down");
+          return { dependencies: [state.stored] };
+        },
         updateDependency: async (input) => {
           if (refuse) throw new Error("refused");
           state.stored = {
@@ -85,6 +88,19 @@ describe("editing a dependency", () => {
     });
     await view.findByText(/Indirect failures count too/);
     await edit();
+    expect(indirect().getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("keeps an open edit when a refresh of the list fails, and says so", async () => {
+    const { view, state, edit, indirect, save } = await open();
+    await edit();
+    fireEvent.click(indirect());
+    state.backendDown = true;
+    await act(async () => {
+      await view.refetchAll();
+    });
+    await view.findByText(/Could not refresh the dependencies/);
+    expect(save()).not.toBeNull();
     expect(indirect().getAttribute("aria-checked")).toBe("true");
   });
 });

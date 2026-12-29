@@ -345,3 +345,25 @@ describe("QueryBoundary: combined, idle and missing", () => {
     expect(view.getByText("No record")).toBeDefined();
   });
 });
+
+describe("QueryBoundary with data kept after a failed refresh", () => {
+  it("says so above the content, keeps the content mounted and offers to try again", () => {
+    const refetch = mock(async () => {});
+    const boundary = (refreshError?: Error) => (
+      <QueryBoundary
+        query={staticRead({ state: "ready", data: ["a"], refreshError }, { refetch })}
+        resource="this stream"
+      >
+        {() => <input aria-label="Name" />}
+      </QueryBoundary>
+    );
+    const view = render(boundary());
+    expect(view.queryByRole("alert")).toBeNull();
+    const field = view.getByLabelText("Name");
+    view.rerender(boundary(new Error("boom")));
+    expect(view.getByText("Could not refresh this stream.")).toBeTruthy();
+    expect(view.getByLabelText("Name")).toBe(field);
+    fireEvent.click(view.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});

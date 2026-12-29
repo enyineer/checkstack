@@ -107,6 +107,18 @@ export const WithData: Story = {
   ),
 };
 
+/** Asking again failed; the last data stays (a read with `keepOnError`). */
+export const RefreshFailed: Story = {
+  render: () => (
+    <QueryBoundary<string[]>
+      query={staticRead({ state: "ready", data: ["API"], refreshError: new Error("backend down") })}
+      resource="checks"
+    >
+      {(items) => <Body items={items} />}
+    </QueryBoundary>
+  ),
+};
+
 /** The query waits for something, here for a choice. */
 export const Idle: Story = {
   render: () => (

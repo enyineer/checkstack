@@ -127,8 +127,16 @@ nothing were stored.
 refresh fails (a signal or a poll while the server restarts). Without it the
 page swaps the form for an error state and what the user typed is lost. The
 first load still reports its failure, and so does an object that was deleted or
-that the user may no longer see. Use it only on a read that seeds a form, never
-on one that shows a current state.
+that the user may no longer see. Use it only on a read whose page holds a form.
+
+When such a page also shows a current state (an incident with an update form),
+it must say that the state may be out of date. The kept failure is in
+`refreshError` of the ready read. `QueryBoundary` shows it above its content; a
+page that handles the read itself renders the notice:
+
+```tsx
+<RefreshFailedNotice read={incidentRead} resource="this incident" />
+```
 
 Only reach for a hand-wired
 `useGatedQuery(..., { gcTime: 0, keepOnError: true })` + `useInitOnceForKey({ value, key, onInit })`

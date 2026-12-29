@@ -45,6 +45,7 @@ import {
   Label,
   LoadingSpinner,
   QueryErrorState,
+  RefreshFailedNotice,
   Panel,
   Subheading,
   standaloneLinkClass,
@@ -126,7 +127,8 @@ export const DependencyEditor: React.FC<Props> = ({ systemId, systemName }) => {
   // Fetch dependencies for this system
   const depsRead = depClient.listSystemDependencies.useGatedQuery(
     { systemId, direction: "both" },
-    { enabled: !!systemId },
+    // A row may be open for editing: a failed refresh keeps the list.
+    { enabled: !!systemId, keepOnError: true },
   );
   // The rows and the "none configured" line render only from a ready read;
   // a failed read shows an error instead (see below).
@@ -302,6 +304,8 @@ export const DependencyEditor: React.FC<Props> = ({ systemId, systemName }) => {
           onRetry={() => void depsRead.refetch()}
         />
       )}
+
+      <RefreshFailedNotice read={depsRead} resource="dependencies" />
 
       {/* The form for a new dependency */}
       {isAdding && !sourceLocked && (

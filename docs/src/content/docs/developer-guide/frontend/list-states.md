@@ -120,6 +120,16 @@ if (checks.state === "error") {
 }
 ```
 
+## `RefreshFailedNotice`
+
+A read with `keepOnError` stays `ready` when asking again fails, so that a form on the page is not lost (see [query invalidation](/checkstack/developer-guide/frontend/query-invalidation/)). The data may then be out of date, and the page must say so: `RefreshFailedNotice` reads "Could not refresh this incident." with "Try again", and renders nothing while the data is current. `QueryBoundary` shows it by itself; render it only where a page handles the read without one.
+
+```tsx
+import { RefreshFailedNotice } from "@checkstack/ui";
+
+<RefreshFailedNotice read={incidentRead} resource="this incident" />
+```
+
 ## `LoadingSkeleton`
 
 The frame of a page that is loading, by `kind`: `table`, `cards`, `detail` or `form`. `QueryBoundary kind` renders it, so use it directly only where no boundary fits. Every kind says "Still loading..." after three seconds; the line keeps its place, so nothing moves. A loading frame of your own gets the same line from `StillLoading`.

@@ -54,6 +54,12 @@ export type ReadState<TData> =
       isPlaceholderData: boolean;
       /** When the data was last fetched (epoch ms). */
       dataUpdatedAt: number;
+      /**
+       * Asking again failed, so the data may be out of date. Only a read with
+       * `keepOnError` has it; any other is `error` then. Show it to the user
+       * (`RefreshFailedNotice`).
+       */
+      refreshError?: Error;
     };
 
 /** A read: its {@link ReadState} plus the {@link ReadControls}. */
@@ -99,9 +105,8 @@ export function resolveReadState<TData>({
     return accessLoading ? { state: "loading" } : { state: "denied" };
   }
   const kept = keepOnError && query.data !== undefined && !isRefusal(query.error);
-  if (query.isError && !kept) {
-    return { state: "error", error: query.error ?? new Error("The read failed") };
-  }
+  const failure = query.error ?? new Error("The read failed");
+  if (query.isError && !kept) return { state: "error", error: failure };
   if (query.data === undefined) return { state: "loading" };
   return {
     state: "ready",
@@ -109,6 +114,7 @@ export function resolveReadState<TData>({
     scope,
     isPlaceholderData: query.isPlaceholderData,
     dataUpdatedAt: query.dataUpdatedAt,
+    ...(query.isError ? { refreshError: failure } : {}),
   };
 }
 
@@ -241,6 +247,7 @@ export function mergeReads<TData, TMerged>({
     (read): read is Extract<GatedRead<TData>, { state: "ready" }> => read.state === "ready",
   );
   if (reads.length > 0 && ready.length === 0) return { ...controls, state: "idle" };
+  const refreshError = ready.find((read) => read.refreshError)?.refreshError;
   return {
     ...controls,
     state: "ready",
@@ -248,6 +255,7 @@ export function mergeReads<TData, TMerged>({
     scope: ready.some((read) => read.scope === "visible") ? "visible" : "all",
     isPlaceholderData: ready.some((read) => read.isPlaceholderData),
     dataUpdatedAt: Math.max(0, ...ready.map((read) => read.dataUpdatedAt)),
+    ...(refreshError ? { refreshError } : {}),
   };
 }
 
@@ -265,7 +273,7 @@ export function staticRead<TData>(
   read:
     | { state: "denied" | "loading" | "idle" }
     | { state: "error"; error: Error }
-    | { state: "ready"; data: TData; scope?: ReadCoverage },
+    | { state: "ready"; data: TData; scope?: ReadCoverage; refreshError?: Error },
   controls: Partial<ReadControls> = {},
 ): GatedRead<TData> {
   const base: ReadControls = {
@@ -283,6 +291,7 @@ export function staticRead<TData>(
       scope: read.scope ?? "all",
       isPlaceholderData: false,
       dataUpdatedAt: 0,
+      ...(read.refreshError ? { refreshError: read.refreshError } : {}),
     };
   }
   if (read.state === "error") return { ...base, state: "error", error: read.error };

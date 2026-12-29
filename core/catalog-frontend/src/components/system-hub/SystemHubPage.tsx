@@ -14,6 +14,7 @@ import {
   usePluginClient,
   readyData,
   useSlotExtensions,
+  type GatedRead,
 } from "@checkstack/frontend-api";
 import { PUBLIC_GATE, STATUS_WORD, resolveRoute, resolveText } from "@checkstack/common";
 import {
@@ -40,6 +41,7 @@ import {
   NotFound,
   PageLayout,
   QueryErrorState,
+  RefreshFailedNotice,
   Skeleton,
   StatusGlyph,
   Tabs,
@@ -132,8 +134,13 @@ const AskAssistantButton: React.FC = () => {
 };
 
 /** The hub once the system is loaded. */
-const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> = ({
+const SystemHub: React.FC<{
+  system: System;
+  systemRead: GatedRead<unknown>;
+  requestedTab: string | undefined;
+}> = ({
   system,
+  systemRead,
   requestedTab,
 }) => {
   const catalogClient = usePluginClient(CatalogApi);
@@ -322,6 +329,7 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
       {hubTabs.probes}
       {hubActions.probes}
 
+      <RefreshFailedNotice read={systemRead} resource="this system" />
       {situationRead.state === "error" && (
         <QueryErrorState
           error={situationRead.error}
@@ -566,5 +574,5 @@ export const SystemHubPage: React.FC = () => {
       </PageLayout>
     );
   }
-  return <SystemHub key={system.id} system={system} requestedTab={tab} />;
+  return <SystemHub key={system.id} system={system} systemRead={systemRead} requestedTab={tab} />;
 };

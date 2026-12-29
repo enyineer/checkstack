@@ -41,6 +41,7 @@ import {
   resolveSystemLabel,
   VisibilityBadge,
   QueryErrorState,
+  RefreshFailedNotice,
   DateTimeText,
   EventDetailLayout,
   SectionCard,
@@ -261,6 +262,7 @@ const IncidentDetailPageContent: React.FC = () => {
       }
     >
       <div className="space-y-4">
+        <RefreshFailedNotice read={incidentRead} resource="this incident" />
         <EventDetailLayout
           notice={
             (!canManage || !canAdminister) && (
