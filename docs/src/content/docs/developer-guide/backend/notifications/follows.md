@@ -290,6 +290,10 @@ env.getExtensionPoint(notificationAudienceExtensionPoint).register({
 });
 ```
 
+Title, body and link are written for signed-in people. A sink whose readers may
+not see names or failures words its own message from `event.resourceStatuses`
+(the status the subjects carry, by resource id).
+
 With an `idempotencyKey` the fan-out happens at most once per (sink, key):
 each sink claims its own (sink id, key) in
 `notification_audience_dispatches` before it runs, so a retried call on any pod

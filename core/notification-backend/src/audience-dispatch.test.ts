@@ -68,6 +68,29 @@ describe("deliverToAudienceSinksOnce", () => {
     expect(sink.events).toHaveLength(1);
   });
 
+  it("tells a sink the status its own subjects report", async () => {
+    const sink = recordingSink();
+    await deliverToAudienceSinksOnce({
+      sinks: [sink],
+      event,
+      affected: {
+        about: [],
+        subjects: [
+          { kind: "catalog.system", id: "s1", status: "unhealthy" },
+          { kind: "catalog.system", id: "s2" },
+          { kind: "healthcheck.healthcheck", id: "c1", status: "degraded" },
+        ],
+      },
+      idempotencyKey: undefined,
+      claims: sharedClaims(),
+      logger: createMockLogger(),
+    });
+    expect(sink.events[0]).toMatchObject({
+      resourceIds: ["s1", "s2"],
+      resourceStatuses: { s1: "unhealthy" },
+    });
+  });
+
   it("different keys and key-less calls all deliver", async () => {
     const claims = sharedClaims();
     const sink = recordingSink();

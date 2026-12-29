@@ -122,6 +122,13 @@ export async function deliverToAudienceSinksOnce({
               resourceType: sink.resourceType,
               affected,
             }),
+            resourceStatuses: Object.fromEntries(
+              (affected.subjects ?? []).flatMap((subject) =>
+                subject.kind === sink.resourceType && subject.status
+                  ? [[subject.id, subject.status]]
+                  : [],
+              ),
+            ),
           },
         });
       } catch (error) {

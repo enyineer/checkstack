@@ -1,4 +1,5 @@
 import { and, count, eq, gte, sql } from "drizzle-orm";
+import { z } from "zod";
 import type {
   SafeDatabase,
   RpcClient,
@@ -18,6 +19,7 @@ import {
 } from "@checkstack/status-page-common";
 import * as schema from "./schema";
 import { acceptsEmailSubscribers, effectivePublishedEnvironmentIds } from "./service";
+import { pagePublicSystemLabels } from "./public-system-labels";
 import { resolveSurfacedSystemIds } from "./scoped-systems";
 import {
   statusPages,
@@ -25,6 +27,7 @@ import {
   statusPageVerifiedEmails,
 } from "./schema";
 import {
+  publicPageUrl,
   subscriberUrls,
   type SubscriberMailer,
 } from "./subscriber-mailer";
@@ -35,13 +38,19 @@ import {
   type WidgetTypeRegistry,
 } from "./widget-registry";
 
-/** A public-safe notification summary for the email fan-out (no internal fields). */
+/**
+ * A notification that may reach a page's subscribers. Its texts are sent as they
+ * are only when the owning widget has no `publicMessage` (see
+ * `WidgetSubscriptionCategory`).
+ */
 export interface SystemsFanoutEvent {
   title: string;
   /** Markdown body (includes the update text). */
   body: string;
   /** Concrete affected catalog system ids. */
   systemIds: string[];
+  /** What the notification reports for each system, where it says so. */
+  systemStatuses?: Readonly<Record<string, string>>;
   /**
    * The notification's SOURCE plugin id (the alert type's `ownerPlugin`),
    * mapped to a subscriber category to honor each subscriber's category scope.
@@ -59,6 +68,11 @@ export interface SystemsFanoutEvent {
   /** Optional deep link (the notification's primary action URL). */
   link?: string;
 }
+
+type PublicMessage = { title: string; body: string };
+
+/** The statuses a public message can be written about. */
+const PublicMessageStatusSchema = z.enum(["healthy", "degraded", "unhealthy"]);
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -641,9 +655,9 @@ export class SubscriberService {
    *  - PER-CATEGORY: only widgets whose `subscriptionCategory` matches the
    *    notification contribute to the surfaced set, so a health change reaches a
    *    page only through a HEALTH widget that shows the system - never because an
-   *    unrelated incident widget happens to list it. An UNCATEGORIZED source
-   *    (category null) falls back to every scoping widget (legacy behavior; it
-   *    reaches only legacy NULL-categories subscribers anyway).
+   *    unrelated incident widget happens to list it. A source WITHOUT a category
+   *    (an anomaly, an SLO) reaches no subscriber: no page shows it, and its
+   *    text is written for signed-in people.
    *  - PER-ENVIRONMENT ORIGIN: when the notification carries an
    *    `originEnvironmentId` (a per-environment health transition), a page that
    *    publishes a specific environment set is skipped unless it publishes that
@@ -653,6 +667,15 @@ export class SubscriberService {
   async notifyForSystems(event: SystemsFanoutEvent): Promise<number> {
     if (event.systemIds.length === 0) return 0;
     const affected = new Set(event.systemIds);
+
+    // The subscriber-facing category this notification maps to: a scoped
+    // subscriber only receives its opted-in categories; a legacy (NULL
+    // categories) subscriber receives every category.
+    const category = subscriptionCategoryForSource({
+      categories: this.deps.registry.listSubscriptionCategories(),
+      sourcePluginId: event.sourcePluginId,
+    });
+    if (category === null) return 0;
 
     const pages = await this.deps.db
       .select({
@@ -672,14 +695,6 @@ export class SubscriberService {
     // lookups are cache-keyed by their env set, so same-env pages still share).
     const memo = new Map<string, Promise<unknown>>();
     const cache = this.makeCache(memo);
-
-    // The subscriber-facing category this notification maps to (null for an
-    // uncategorized source): a scoped subscriber only receives its opted-in
-    // categories; a legacy (NULL categories) subscriber receives everything.
-    const category = subscriptionCategoryForSource({
-      categories: this.deps.registry.listSubscriptionCategories(),
-      sourcePluginId: event.sourcePluginId,
-    });
 
     let sent = 0;
     for (const page of pages) {
@@ -708,6 +723,10 @@ export class SubscriberService {
         locale: "en",
         now: new Date(),
         publishedEnvironmentIds: pubEnvs,
+        publicSystemLabels: pagePublicSystemLabels({
+          layout: page.publishedLayout,
+          registry: this.deps.registry,
+        }),
       };
       // The affected systems this page CURRENTLY surfaces through its event-feed
       // widgets (affected ∩ surfaced), resolved from each widget's own live scope
@@ -717,19 +736,17 @@ export class SubscriberService {
       // page no longer surfaces (e.g. one removed from the layout after they
       // scoped to it).
       const surfacedAffected = new Set<string>();
+      const publicMessages = new Map<string, PublicMessage>();
+      let hasPublicMessage = false;
       for (const block of page.publishedLayout) {
         const widget = this.deps.registry.get(block.type);
         if (!widget?.resolveScopedSystems) continue;
         // Per-category scoping: a categorized notification is surfaced ONLY by
         // widgets of its own category (a health change through a health widget,
-        // an incident through an incident widget). An uncategorized source
-        // (category === null) falls back to every scoping widget.
-        if (
-          category !== null &&
-          subscriptionCategoryIdOf({ widget }) !== category
-        ) {
-          continue;
-        }
+        // an incident through an incident widget).
+        if (subscriptionCategoryIdOf({ widget }) !== category) continue;
+        const { publicMessage } = widget.subscriptionCategory ?? {};
+        if (publicMessage) hasPublicMessage = true;
         try {
           const scope = await widget.resolveScopedSystems({
             config: block.config,
@@ -737,6 +754,23 @@ export class SubscriberService {
           });
           for (const id of affected) {
             if (scope.has(id)) surfacedAffected.add(id);
+          }
+          if (!publicMessage) continue;
+          const named = await widget.resolveScopedSystemsDetailed?.({
+            config: block.config,
+            ctx,
+          });
+          for (const { id, name } of named ?? []) {
+            const status = PublicMessageStatusSchema.safeParse(
+              event.systemStatuses?.[id],
+            );
+            if (!affected.has(id) || publicMessages.has(id) || !status.success) {
+              continue;
+            }
+            publicMessages.set(
+              id,
+              publicMessage({ systemName: name, status: status.data }),
+            );
           }
         } catch (error) {
           this.deps.logger.warn("status-page fan-out scope resolve failed", {
@@ -761,38 +795,39 @@ export class SubscriberService {
       for (const sub of subs) {
         // Per-subscriber CATEGORY scope: a non-null categories list must include
         // this notification's category. NULL categories = legacy "everything".
-        // An uncategorized source (category === null) reaches only legacy rows.
-        if (sub.categories && (category === null || !sub.categories.includes(category))) {
-          continue;
-        }
+        if (sub.categories && !sub.categories.includes(category)) continue;
         // Per-subscriber SYSTEM scope: a non-empty systemIds list must intersect
         // the systems this event affects AND the page currently surfaces
         // (`surfacedAffected`), NOT the raw affected set - so a subscriber scoped
         // to a system the page no longer surfaces is never emailed about it.
         // NULL/empty = all systems the page surfaces.
-        if (
-          sub.systemIds &&
-          sub.systemIds.length > 0 &&
-          !sub.systemIds.some((id) => surfacedAffected.has(id))
-        ) {
-          continue;
-        }
+        const systemIds = [...surfacedAffected].filter(
+          (id) => !sub.systemIds?.length || sub.systemIds.includes(id),
+        );
+        if (systemIds.length === 0) continue;
         const { unsubscribeUrl } = subscriberUrls({
           baseUrl: this.deps.baseUrl,
           slug: page.slug,
           verificationToken: "",
           unsubscribeToken: sub.unsubscribeToken,
         });
-        const body = event.link
-          ? `${event.body}\n\n[View details](${event.link})`
-          : event.body;
-        await this.deps.mailer.sendRaw({
-          to: sub.email,
-          subject: event.title,
-          body,
-          unsubscribeUrl,
-        });
-        sent += 1;
+        // With a public wording the operators' text and link stay inside, also
+        // when no message could be built for a system.
+        const messages = hasPublicMessage
+          ? systemIds.flatMap((id) => publicMessages.get(id) ?? [])
+          : [{ title: event.title, body: event.body }];
+        const link = hasPublicMessage
+          ? publicPageUrl({ baseUrl: this.deps.baseUrl, slug: page.slug })
+          : event.link;
+        for (const { title, body } of messages) {
+          await this.deps.mailer.sendRaw({
+            to: sub.email,
+            subject: title,
+            body: link ? `${body}\n\n[View details](${link})` : body,
+            unsubscribeUrl,
+          });
+          sent += 1;
+        }
       }
     }
     return sent;

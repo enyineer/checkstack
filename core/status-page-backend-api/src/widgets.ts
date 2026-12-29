@@ -81,6 +81,22 @@ export interface WidgetSubscriptionCategory {
   label: Text;
   /** Whether a new subscription opts into the category by default. Defaults to `true`. */
   defaultEnabled?: boolean;
+  /**
+   * The message public subscribers get when the plugin's own notification is
+   * written for signed-in people (it names checks, hosts or failures). It is
+   * built from what the page shows anyway, and the notification's own title,
+   * body and link are not used. Omit it only when every text the plugin sends
+   * is written for the public, like an incident update.
+   */
+  publicMessage?(args: WidgetPublicMessageArgs): { title: string; body: string };
+}
+
+/** What a {@link WidgetSubscriptionCategory.publicMessage} is built from. */
+export interface WidgetPublicMessageArgs {
+  /** The system's public name on this page. */
+  systemName: string;
+  /** What changed for the system. */
+  status: "healthy" | "degraded" | "unhealthy";
 }
 
 /** A resource a widget binds to, for edit-time access checks + publish audit. */

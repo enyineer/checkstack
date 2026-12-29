@@ -1,4 +1,4 @@
-import { pluginMetadata } from "@checkstack/notification-common";
+import { pluginMetadata, type SubjectStatus } from "@checkstack/notification-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { NotificationImportance } from "./strategy";
 
@@ -33,6 +33,12 @@ export interface NotificationAudienceEvent {
    * hierarchy and never names a domain resource type.
    */
   resourceIds: string[];
+  /**
+   * The status the notification reports for each of those resources, where its
+   * subjects carry one. Lets a sink word its own message instead of passing on
+   * a text that was written for signed-in readers.
+   */
+  resourceStatuses?: Readonly<Record<string, SubjectStatus>>;
   /** The alert type's owning plugin (incident / maintenance / healthcheck). */
   sourcePluginId: string;
   /**
@@ -80,7 +86,7 @@ export interface NotificationAudienceSink {
 
 /** What a notification is about, before it is narrowed to one sink's type. */
 export interface NotificationAffected {
-  subjects?: ReadonlyArray<{ kind: string; id: string }>;
+  subjects?: ReadonlyArray<{ kind: string; id: string; status?: SubjectStatus }>;
   about: ReadonlyArray<{
     targetTypeId: string;
     resourceKey: string;
