@@ -145,7 +145,14 @@ async function openTcp({
       buffer: Buffer.concat([buffer, chunk]),
     });
     buffer = Buffer.from(rest);
-    for (const message of messages) onMessage({ message });
+    for (const message of messages) {
+      try {
+        onMessage({ message });
+      } catch {
+        // A message that cannot be handled: drop it like a UDP one, so that it
+        // affects neither the messages after it nor other calls.
+      }
+    }
   });
   socket.on("error", () => {});
   socket.on("close", () => {
