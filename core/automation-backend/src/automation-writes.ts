@@ -16,7 +16,7 @@ import {
   emitResourceLifecycle,
   type EmitHookFn,
 } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import { isRuleGranted, type InferClient } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import {
   automationResourceTypes,
@@ -38,6 +38,7 @@ import {
   type ValidateDefinitionDeps,
 } from "./validate-definition";
 import { collectReferenceIssues, type ReferenceIssues } from "./reference-validation";
+import type { TriggerRegistry } from "./trigger-registry";
 import { definitionsEqual } from "./write-access";
 
 type AuthClient = Pick<InferClient<typeof AuthApi>, "enrichApplicationPrincipal">;
@@ -121,6 +122,34 @@ function missingRunAsMessage(runAs: string): string {
   return `Service account "${runAs}" does not exist.`;
 }
 
+/**
+ * The triggers whose events the service account may not receive. Such a trigger
+ * would never start a run, so a save does not add one.
+ */
+function triggerRuleIssues({
+  definition,
+  runAs,
+  triggerRegistry,
+}: {
+  definition: AutomationDefinition;
+  runAs: RunAsApplication | undefined;
+  triggerRegistry: Pick<TriggerRegistry, "getTrigger">;
+}): DefinitionIssue[] {
+  if (!runAs) return [];
+  return definition.triggers.flatMap(({ event }, index) => {
+    const missing = (triggerRegistry.getTrigger(event)?.requiredAccessRules ?? [])
+      .map((rule) => rule.qualifiedId)
+      .filter((rule) => !isRuleGranted({ granted: runAs.accessRules, rule }));
+    if (missing.length === 0) return [];
+    return [
+      {
+        path: ["triggers", index, "event"],
+        message: `Service account "${runAs.name}" may not receive "${event}": it lacks the permission ${missing.join(", ")}. Add it to a role of the service account, or pick another account to run as.`,
+      },
+    ];
+  });
+}
+
 /** Store errors that mean "the draft is invalid" become write errors. */
 function mapStoreError(error: unknown): unknown {
   if (error instanceof ZodError) {
@@ -153,6 +182,7 @@ export function createAutomationWrites({
    */
   emitHook: EmitHookFn;
 }): AutomationWrites {
+  const { triggerRegistry } = registries;
 
   // The SAME checks the editor and the AI dry run show (`validateDefinition`),
   // so an API / SDK / GitOps write cannot store what the editor refuses.
@@ -189,6 +219,41 @@ export function createAutomationWrites({
       errors: withoutKnownIssues({ issues: next.errors, known: before.errors }),
       warnings: withoutKnownIssues({ issues: next.warnings, known: before.warnings }),
     };
+  };
+
+  /**
+   * The {@link triggerRuleIssues} a write introduces, by its definition or by
+   * its service account. What the stored automation already has is left out.
+   */
+  const newTriggerRuleIssues = async ({
+    definition,
+    runAs,
+    stored,
+  }: {
+    definition: AutomationDefinition;
+    runAs: RunAsApplication | undefined;
+    stored: Automation | undefined;
+  }): Promise<DefinitionIssue[]> => {
+    const issues = triggerRuleIssues({ definition, runAs, triggerRegistry });
+    if (issues.length === 0 || !stored?.runAs) return issues;
+    const known = triggerRuleIssues({
+      definition: stored.definition,
+      runAs:
+        stored.runAs === runAs?.id ? runAs : await findRunAs(stored.runAs),
+      triggerRegistry,
+    });
+    return withoutKnownIssues({ issues, known });
+  };
+
+  const assertTriggersAllowed = async (
+    args: Parameters<typeof newTriggerRuleIssues>[0],
+  ): Promise<void> => {
+    const issues = await newTriggerRuleIssues(args);
+    if (issues.length === 0) return;
+    throw new AutomationWriteError({
+      message: formatDefinitionIssues(issues),
+      issues,
+    });
   };
 
   /** Throws when the write introduces an error; returns its warnings. */
@@ -228,10 +293,19 @@ export function createAutomationWrites({
         ? await newProblems({ definition, stored: existing?.definition })
         : undefined;
       const issues = problems?.errors ?? [];
-      if (runAs !== null && !(await findRunAs(runAs))) {
-        issues.push({ path: ["runAs"], message: missingRunAsMessage(runAs) });
+      if (runAs === null) return issues;
+      const application = await findRunAs(runAs);
+      if (!application) {
+        return [...issues, { path: ["runAs"], message: missingRunAsMessage(runAs) }];
       }
-      return issues;
+      return [
+        ...issues,
+        ...(await newTriggerRuleIssues({
+          definition,
+          runAs: application,
+          stored: existing,
+        })),
+      ];
     },
 
     async create({ input, authorize }) {
@@ -241,6 +315,11 @@ export function createAutomationWrites({
       });
       const runAsApplication =
         input.runAs === null ? undefined : await requireRunAs(input.runAs);
+      await assertTriggersAllowed({
+        definition: input.definition,
+        runAs: runAsApplication,
+        stored: undefined,
+      });
       await authorize?.({ runAsApplication });
       // The lifecycle event is an outbox hook recorded THROUGH the store's
       // transaction (`onWritten`), so it commits or rolls back with the row.
@@ -278,6 +357,15 @@ export function createAutomationWrites({
           : [];
       const runAsApplication =
         typeof input.runAs === "string" ? await requireRunAs(input.runAs) : undefined;
+      if (definitionChanged || runAsApplication) {
+        await assertTriggersAllowed({
+          definition: input.definition ?? existing.definition,
+          runAs:
+            runAsApplication ??
+            (existing.runAs ? await findRunAs(existing.runAs) : undefined),
+          stored: existing,
+        });
+      }
       await authorize?.({ existing, definitionChanged, runAsApplication });
       try {
         const automation = await automationStore.update(input, {

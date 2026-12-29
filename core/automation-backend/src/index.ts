@@ -715,11 +715,28 @@ export default createBackendPlugin({
         const entityStore = createEntityStore(database);
         entityRegistry.setStore({ store: entityStore });
 
+        // The runAs service account with its current rules and team roles (a
+        // trusted S2S read), so whatever does not go through the bounded
+        // client is still held to them.
+        const resolveRunAsAccess = async (applicationId: string) => {
+          const enriched = await clients.auth.enrichApplicationPrincipal({
+            applicationId,
+          });
+          if (!enriched) return;
+          return createRunAsAccess({
+            principal: { type: "application", ...enriched },
+            auth: await env.getService(coreServices.auth),
+          });
+        };
+
         env.registerService({
           ref: automationTriggerConfigsRef,
-          impl: createTriggerConfigReader({ automationStore }),
-        }
-        );
+          impl: createTriggerConfigReader({
+            automationStore,
+            triggerRegistry,
+            resolveRunAsAccess,
+          }),
+        });
 
         // ─── Built-in triggers + actions ──────────────────────────────
         // automation-backend ships its own triggers/actions through the
@@ -802,19 +819,7 @@ export default createBackendPlugin({
           // authenticates as the bounded service account (never god mode).
           rpcClientForApplication: (applicationId) =>
             rpcClientAs({ applicationId }),
-          // The runAs service account with its current rules and team roles (a
-          // trusted S2S read), so whatever does not go through the bounded
-          // client is still held to them.
-          resolveRunAsAccess: async (applicationId) => {
-            const enriched = await clients.auth.enrichApplicationPrincipal({
-              applicationId,
-            });
-            if (!enriched) return;
-            return createRunAsAccess({
-              principal: { type: "application", ...enriched },
-              auth: await env.getService(coreServices.auth),
-            });
-          },
+          resolveRunAsAccess,
           // `find_artifact` across automations reads only the automations the
           // runAs application may read (`automation.automation.read`, global
           // or through team grants) - the same RLAC as the UI. Fails closed.

@@ -30,7 +30,7 @@
  */
 import { z } from "zod";
 import { defineTrigger, type DefinedTrigger } from "@checkstack/automation-backend-api";
-import { pluginMetadata } from "@checkstack/integration-jira-common";
+import { jiraAccess, pluginMetadata } from "@checkstack/integration-jira-common";
 import { JIRA_PROVIDER_QUALIFIED_ID } from "../provider";
 import {
   issueChangesSchema,
@@ -282,6 +282,9 @@ const shared = {
     payload.contextKey,
   contextKeyLabel: "issue",
   connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
+  // The payload is read with the connection's credentials, like the results of
+  // the search action.
+  requiredAccessRules: [jiraAccess.searchIssues],
 } as const;
 
 export const JIRA_ISSUE_TRIGGER_IDS = {

@@ -62,10 +62,9 @@ const AutomationsIndexContent: React.FC<{ routeTab: AutomationTab }> = ({
       accessRule: automationAccess.read,
       objectType: automationResourceTypes.automation,
     });
-  // The cross-automation run list needs the GLOBAL read rule (listRuns without
-  // an automation id fails closed for team grants).
+  // "All runs" are the runs of every automation the caller may read.
   const { allowed: canReadAllRuns, loading: readLoading } =
-    accessApi.useAccess(automationAccess.read);
+    accessApi.useProcedureAccess(AutomationApi.contract.listRuns);
   // Create gate derived from the create procedure's contract (global manage OR
   // a team-derived create grant).
   const { allowed: canCreate, loading: createLoading } =

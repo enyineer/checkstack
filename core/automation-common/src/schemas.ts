@@ -1663,6 +1663,12 @@ export const TriggerInfoSchema = z.object({
     "Where the editor's trigger picker lists a trigger that is not an outcome: outcomes (a moment users care about, e.g. Problem opened) or events (the advanced, generic list). Absent means events. Outcome triggers are always listed with the outcomes.",
   ),
   providesSubject: TriggerSubjectProvisionSchema.optional(),
+  requiredAccessRules: z
+    .array(z.string())
+    .optional()
+    .describe(
+      "Access rules (qualified ids) the automation's runAs service account must hold to receive this event",
+    ),
 });
 
 export type TriggerInfo = z.infer<typeof TriggerInfoSchema>;

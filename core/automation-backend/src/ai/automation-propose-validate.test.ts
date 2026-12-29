@@ -32,11 +32,13 @@ function fakeRpcClient({
   getBindableApplications = mock(() =>
     Promise.resolve([{ id: "app-ok", name: "OK", accessRules: ["*"] }]),
   ),
+  listTriggers = mock(() => Promise.resolve({ items: [] })),
   listActions = mock(() => Promise.resolve({ items: [] })),
   listConnectionSummaries = mock(() => Promise.resolve([])),
   resolveConnectionOptions = mock(() => Promise.resolve([])),
 }: {
   getBindableApplications?: ReturnType<typeof mock>;
+  listTriggers?: ReturnType<typeof mock>;
   listActions?: ReturnType<typeof mock>;
   listConnectionSummaries?: ReturnType<typeof mock>;
   resolveConnectionOptions?: ReturnType<typeof mock>;
@@ -44,6 +46,7 @@ function fakeRpcClient({
   return stubRpcClient({
     forPlugin: () => ({
       getBindableApplications,
+      listTriggers,
       listActions,
       listConnectionSummaries,
       resolveConnectionOptions,
@@ -380,6 +383,39 @@ describe("collectProposeIssues — runAs action permissions", () => {
     expect(
       issues.some((i) => /may not run/.test(i.message)),
     ).toBe(false);
+  });
+
+  test("flags a trigger whose rule the runAs service account lacks", async () => {
+    const input = createIssueInput({ connectionId: "conn-x" });
+    const [trigger] = input.definition.triggers;
+    const check = (accessRules: string[]) =>
+      collectProposeIssues({
+        input,
+        rpcClient: fakeRpcClient({
+          getBindableApplications: mock(() =>
+            Promise.resolve([{ id: "app-ok", name: "Test", accessRules }]),
+          ),
+          listTriggers: mock(() =>
+            Promise.resolve({
+              items: [
+                {
+                  qualifiedId: trigger!.event,
+                  requiredAccessRules: ["integration-jira.search_issues.read"],
+                },
+              ],
+            }),
+          ),
+        }),
+      });
+    expect(await check(["integration-jira.search_issues.read"])).toEqual([]);
+    expect(await check([])).toEqual([
+      {
+        path: ["definition", "triggers", 0, "event"],
+        message: expect.stringMatching(
+          /may not receive .*integration-jira\.search_issues\.read/,
+        ),
+      },
+    ]);
   });
 
   test("a wildcard (admin) runAs satisfies any action rule", async () => {

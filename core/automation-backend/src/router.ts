@@ -1174,6 +1174,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           connectionProviderId: t.connectionProviderId,
           pickerGroup: t.pickerGroup,
           providesSubject: t.subjectProvision,
+          requiredAccessRules: t.requiredAccessRules?.map((rule) => rule.qualifiedId),
           outcome: t.outcome
             ? {
                 domain: t.outcome.domain,

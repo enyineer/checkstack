@@ -448,6 +448,19 @@ describe("checkEvent", () => {
     expect(filter?.clauses?.[0]).toMatchObject({ passed: false, actual: "low" });
   });
 
+  it("says when the service account may not read the event", async () => {
+    const trigger = definition.triggers[0]!;
+    const result = await checkEvent({
+      ...base,
+      payload: { severity: "high", open: true },
+      readProblems: new Map([[trigger.id ?? trigger.event, ["No access to it."]]]),
+    });
+    expect(result.wouldFire).toBe(false);
+    expect(result.triggers[0]?.items).toContainEqual(
+      expect.objectContaining({ tone: "error", detail: "No access to it." }),
+    );
+  });
+
   it("explains a failing pre-run condition after a matching trigger", async () => {
     const result = await checkEvent({
       ...base,
