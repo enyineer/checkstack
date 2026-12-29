@@ -396,6 +396,7 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(next).toEqual({
           kind: "signed-in",
           userId: user,
+          accountId: "jane",
           created: false,
           linked: false,
           revokedSessionIds: [],

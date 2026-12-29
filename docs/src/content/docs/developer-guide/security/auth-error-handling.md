@@ -22,13 +22,14 @@ rpc.registerHttpHandler({
     try {
       const { username, password } = LoginSchema.parse(await req.json());
 
-      const { allowed } = await authClient.checkLoginThrottle({ subject: username });
+      const { allowed } = await authClient.reserveLoginAttempt({ subject: username });
       if (!allowed) return redirectToAuthError({ message: "Too many failed sign-ins. Try again later." });
 
       if (!(await verifyPassword(username, password))) {
-        await authClient.recordLoginFailure({ subject: username });
         return redirectToAuthError({ message: "Username or password is not right." });
       }
+      // Only a wrong password counts: give the attempt back for anything else.
+      await authClient.releaseLoginAttempt({ subject: username });
 
       return await signIn({ username, req });
     } catch (error) {

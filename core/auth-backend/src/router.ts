@@ -123,7 +123,13 @@ import {
 } from "@checkstack/auth-backend-api";
 import type { LinkByCodeService } from "./link-by-code";
 import {
+  assertMayConfigureStrategy,
+  assertSecretsStayWithDestination,
+} from "./strategy-config-guard";
+import {
   isLoginAllowed,
+  releaseLoginAttempt as releaseLoginAttemptRow,
+  reserveLoginAttempt as reserveLoginAttemptRow,
   loginThrottleKey,
   recordLoginFailure as recordLoginFailureRow,
 } from "./login-throttle";
@@ -1059,15 +1065,32 @@ export const createAuthRouter = (
       id: strategy.id,
       config: strategy.config,
     })) as Record<string, unknown> | undefined;
+    if (config) {
+      assertSecretsStayWithDestination({ strategy, stored, incoming: config });
+    }
     return runStrategyTest({ strategy, draft: config, stored });
   });
 
-  const updateStrategy = os.updateStrategy.handler(async ({ input }) => {
+  const updateStrategy = os.updateStrategy.handler(async ({ input, context }) => {
     const { id, enabled, config } = input;
     const strategy = strategyRegistry.get({ id });
 
     if (!strategy) {
       throw notFound({ what: "Strategy", id: id });
+    }
+
+    if (config) {
+      const stored = (await configService.get({
+        id: strategy.id,
+        config: strategy.config,
+      })) as Record<string, unknown> | undefined;
+      assertMayConfigureStrategy({
+        caller: context.user,
+        strategy,
+        stored,
+        incoming: config,
+      });
+      assertSecretsStayWithDestination({ strategy, stored, incoming: config });
     }
 
     // Lockout guard: turning a strategy off must leave at least one platform
@@ -1606,6 +1629,8 @@ export const createAuthRouter = (
         managedRoleIds,
         linkIntent,
         emailIsPlaceholder,
+        previousAccountIds,
+        createIfMissing,
       } = input;
 
       // The identity is recorded under the caller's OWN strategy: a plugin
@@ -1633,9 +1658,17 @@ export const createAuthRouter = (
         issuer: legacyLocalAccountIssuer(providerId),
         linkIntent,
         emailIsPlaceholder: emailIsPlaceholder ?? false,
+        previousAccountIds,
+        createIfMissing: createIfMissing ?? true,
         isRegistrationAllowed: () => isRegistrationAllowed(settings),
       });
 
+      if (outcome.kind === "no-account") {
+        throw new ORPCError("FORBIDDEN", {
+          message:
+            "You have no account here yet. Ask an administrator to add you.",
+        });
+      }
       if (outcome.kind === "registration-disabled") {
         throw new ORPCError("FORBIDDEN", {
           message: "Registration is disabled. Please contact an administrator.",
@@ -1768,7 +1801,9 @@ export const createAuthRouter = (
               runner: tx,
               userId,
               reason: "directory-roles-added",
-              keepAccount: { providerId, accountId },
+              // The id the account is stored under, which may differ from
+              // the asserted one in letter case.
+              keepAccount: { providerId, accountId: outcome.accountId },
             }),
           );
           await authCache.markSessionsRevoked(takeover.revokedSessionIds);
@@ -4191,6 +4226,33 @@ export const createAuthRouter = (
     },
   );
 
+  const reserveLoginAttempt = os.reserveLoginAttempt.handler(
+    async ({ input, context }) => {
+      const pluginId = callerPluginIdOf(context.user);
+      const allowed = await reserveLoginAttemptRow({
+        db: internalDb,
+        key: loginThrottleKey({
+          strategyId: throttleScopeOf({ pluginId }),
+          subject: input.subject,
+        }),
+      });
+      return { allowed };
+    },
+  );
+
+  const releaseLoginAttempt = os.releaseLoginAttempt.handler(
+    async ({ input, context }) => {
+      const pluginId = callerPluginIdOf(context.user);
+      await releaseLoginAttemptRow({
+        db: internalDb,
+        key: loginThrottleKey({
+          strategyId: throttleScopeOf({ pluginId }),
+          subject: input.subject,
+        }),
+      });
+    },
+  );
+
   const consumeOneTimeId = os.consumeOneTimeId.handler(
     async ({ input, context }) => {
       const pluginId = servicePluginIdOf(context.user);
@@ -4475,6 +4537,8 @@ export const createAuthRouter = (
     getOwnStrategyConfig,
     checkLoginThrottle,
     recordLoginFailure,
+    reserveLoginAttempt,
+    releaseLoginAttempt,
     consumeOneTimeId,
     // Teams
     getTeams,

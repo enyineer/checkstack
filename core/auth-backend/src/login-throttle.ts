@@ -1,5 +1,5 @@
 import { prefixPattern } from "@checkstack/backend-api";
-import { and, eq, like, lt } from "drizzle-orm";
+import { and, eq, gt, like, lt, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import { checkRateLimit, windowStartFor } from "./rate-limit";
@@ -86,6 +86,65 @@ export async function recordLoginFailure({
     now,
   });
   return result.count < LOGIN_THROTTLE_MAX_FAILURES;
+}
+
+/**
+ * Take one attempt BEFORE the password is checked. A check that only reads the
+ * counter lets any number of parallel attempts through before the first failure
+ * is written; here the count and the decision are one statement, so no more
+ * than the cap can be under way or failed in a window. Give the attempt back
+ * with {@link releaseLoginAttempt} unless the password turned out to be wrong.
+ */
+export async function reserveLoginAttempt({
+  db,
+  key,
+  now = new Date(),
+}: {
+  db: SafeDatabase<typeof schema>;
+  key: string;
+  now?: Date;
+}): Promise<boolean> {
+  const windowStart = windowStartFor({
+    now,
+    windowSeconds: LOGIN_THROTTLE_WINDOW_SECONDS,
+  });
+  const rows = await db
+    .insert(schema.aiRateLimit)
+    .values({ key, windowStart, count: 1 })
+    .onConflictDoUpdate({
+      target: [schema.aiRateLimit.key, schema.aiRateLimit.windowStart],
+      set: { count: sql`${schema.aiRateLimit.count} + 1` },
+      setWhere: lt(schema.aiRateLimit.count, LOGIN_THROTTLE_MAX_FAILURES),
+    })
+    .returning({ count: schema.aiRateLimit.count });
+  // At the cap the update matches no row, so nothing comes back.
+  return rows.length > 0;
+}
+
+/** Give back an attempt that was not a wrong password (never below zero). */
+export async function releaseLoginAttempt({
+  db,
+  key,
+  now = new Date(),
+}: {
+  db: SafeDatabase<typeof schema>;
+  key: string;
+  now?: Date;
+}): Promise<void> {
+  const windowStart = windowStartFor({
+    now,
+    windowSeconds: LOGIN_THROTTLE_WINDOW_SECONDS,
+  });
+  await db
+    .update(schema.aiRateLimit)
+    .set({ count: sql`${schema.aiRateLimit.count} - 1` })
+    .where(
+      and(
+        eq(schema.aiRateLimit.key, key),
+        eq(schema.aiRateLimit.windowStart, windowStart),
+        gt(schema.aiRateLimit.count, 0),
+      ),
+    );
 }
 
 /** Delete throttle rows whose window is long over (idempotent, shared DB). */

@@ -13,11 +13,13 @@ import { loginThrottleKey } from "./login-throttle";
  * counter from `login-throttle.ts` (30 failures per 15 minutes, the same cap as
  * LDAP), so the limit holds across every pod and every source address.
  *
- * - before: an email over the cap is refused with `429` and a generic message.
- *   The check runs for ANY email, so the response never reveals whether an
- *   account exists.
- * - after: only a wrong email/password (`401`) is counted. Successes,
- *   validation errors, and an unverified-email refusal are never counted.
+ * - before: the attempt is taken from the counter in one statement, so parallel
+ *   attempts cannot pass the cap together. An email at the cap is refused with
+ *   `429` and a generic message. This runs for ANY email, so the response never
+ *   reveals whether an account exists.
+ * - after: every outcome but a wrong email/password (`401`) gives the attempt
+ *   back: successes, validation errors and an unverified-email refusal never
+ *   count.
  *
  * Store errors fail OPEN (logged): an auth DB blip must not lock everyone out,
  * and the IP rate limiter still applies.
@@ -61,21 +63,24 @@ export function isFailedCredentialSignIn(returned: unknown): boolean {
   return returned instanceof APIError && returned.statusCode === 401;
 }
 
-/** Decide (before the password check) whether to refuse this sign-in. */
+const isThrottleRefusal = (returned: unknown): boolean =>
+  returned instanceof APIError && returned.statusCode === 429;
+
+/** Take one attempt before the password check; true when it is refused. */
 export async function shouldRefuseEmailSignIn({
   body,
-  isAllowed,
+  reserve,
   logger,
 }: {
   body: unknown;
-  isAllowed: (key: string) => Promise<boolean>;
+  reserve: (key: string) => Promise<boolean>;
   logger: ThrottleLogger;
 }): Promise<boolean> {
   const email = emailFromBody(body);
   // No usable email: better-auth's own validation rejects the request.
   if (!email) return false;
   try {
-    return !(await isAllowed(emailSignInThrottleKey({ email })));
+    return !(await reserve(emailSignInThrottleKey({ email })));
   } catch (error) {
     logger.warn(
       `[auth-backend] email sign-in throttle check failed, allowing the attempt: ${String(error)}`,
@@ -84,26 +89,27 @@ export async function shouldRefuseEmailSignIn({
   }
 }
 
-/** Count a failed sign-in (never a success) against the email's counter. */
-export async function recordEmailSignInOutcome({
+/** Give the attempt back unless the sign-in failed on a wrong email/password. */
+export async function settleEmailSignIn({
   body,
   returned,
-  recordFailure,
+  release,
   logger,
 }: {
   body: unknown;
   returned: unknown;
-  recordFailure: (key: string) => Promise<void>;
+  release: (key: string) => Promise<void>;
   logger: ThrottleLogger;
 }): Promise<void> {
-  if (!isFailedCredentialSignIn(returned)) return;
+  // Our own refusal took no attempt, so there is none to give back.
+  if (isFailedCredentialSignIn(returned) || isThrottleRefusal(returned)) return;
   const email = emailFromBody(body);
   if (!email) return;
   try {
-    await recordFailure(emailSignInThrottleKey({ email }));
+    await release(emailSignInThrottleKey({ email }));
   } catch (error) {
     logger.warn(
-      `[auth-backend] email sign-in throttle could not record a failure: ${String(error)}`,
+      `[auth-backend] email sign-in throttle could not give back an attempt: ${String(error)}`,
     );
   }
 }
@@ -113,12 +119,12 @@ const isEmailSignIn = (ctx: { path?: string }): boolean =>
 
 /** The better-auth plugin wiring the throttle into the sign-in endpoint. */
 export function createEmailSignInThrottlePlugin({
-  isAllowed,
-  recordFailure,
+  reserve,
+  release,
   logger,
 }: {
-  isAllowed: (key: string) => Promise<boolean>;
-  recordFailure: (key: string) => Promise<void>;
+  reserve: (key: string) => Promise<boolean>;
+  release: (key: string) => Promise<void>;
   logger: ThrottleLogger;
 }): BetterAuthPlugin {
   return {
@@ -131,7 +137,7 @@ export function createEmailSignInThrottlePlugin({
             if (
               await shouldRefuseEmailSignIn({
                 body: ctx.body,
-                isAllowed,
+                reserve,
                 logger,
               })
             ) {
@@ -146,10 +152,10 @@ export function createEmailSignInThrottlePlugin({
         {
           matcher: isEmailSignIn,
           handler: createAuthMiddleware(async (ctx) => {
-            await recordEmailSignInOutcome({
+            await settleEmailSignIn({
               body: ctx.body,
               returned: ctx.context.returned,
-              recordFailure,
+              release,
               logger,
             });
           }),

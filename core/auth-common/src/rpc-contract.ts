@@ -199,6 +199,19 @@ const UpsertExternalUserInputSchema = z.object({
    * A placeholder is never marked verified.
    */
   emailIsPlaceholder: z.boolean().optional(),
+  /**
+   * Other ids an earlier version of the strategy may have stored for this same,
+   * already authenticated identity (the LDAP plugin stored the name as it was
+   * typed). Tried in order, without regard to letter case, only when
+   * `accountId` itself is unknown; the found account then answers to
+   * `accountId`. Never pass an id the directory did not confirm.
+   */
+  previousAccountIds: z.array(ResourceIdSchema).max(5).optional(),
+  /**
+   * `false` signs in only somebody who already has an account (or gets one
+   * linked); an unknown person is refused instead of created.
+   */
+  createIfMissing: z.boolean().optional(),
 });
 
 const UpsertExternalUserOutputSchema = z.discriminatedUnion("outcome", [
@@ -1495,6 +1508,14 @@ export const authContract = {
       errors: [
         { code: "NOT_FOUND", when: "No strategy has this id." },
         {
+          code: "FORBIDDEN",
+          when: "The caller is not a full administrator and changes the configuration of an external or OAuth method.",
+        },
+        {
+          code: "BAD_REQUEST",
+          when: "The server address changed but a stored secret (such as the bind password) was not entered again.",
+        },
+        {
           code: "PRECONDITION_FAILED",
           when: "Disabling would leave no administrator with a connected, enabled sign-in method (lockout guard). Connect another method first, or use the break-glass CLI.",
         },
@@ -1509,6 +1530,10 @@ export const authContract = {
     },
     userType: "user",
     access: [authAccess.strategies],
+    accessNote: {
+      summary:
+        "Changing the configuration of an external or OAuth sign-in method needs full administrator rights, because it decides who gets in and with which roles. Other callers can only switch the method on or off. A stored secret has to be entered again when the server address changes.",
+    },
   })
     .route({ method: "PATCH" })
     .input(
@@ -3627,6 +3652,46 @@ export const authContract = {
   })
     .input(z.object({ subject: z.string().min(1).max(512) }))
     .output(z.object({ allowed: z.boolean() })),
+
+  /**
+   * Take one login attempt for a subject BEFORE checking the password, in one
+   * step with the decision, so parallel attempts cannot pass the cap together
+   * (`checkLoginThrottle` followed by `recordLoginFailure` can). Call
+   * `releaseLoginAttempt` for every outcome other than a wrong password.
+   */
+  reserveLoginAttempt: proc({
+    docs: {
+      summary: "Take one login attempt for a subject before checking the password (auth strategies only)",
+      description: "Counts the attempt and decides in one step, shared by every pod. Give the attempt back with `releaseLoginAttempt` unless the password was wrong.",
+      sideEffects: [
+        "Increments the shared attempt counter for the subject, unless the subject is already at the limit.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+    serviceScope: ["auth-*"],
+  })
+    .input(z.object({ subject: z.string().min(1).max(512) }))
+    .output(z.object({ allowed: z.boolean() })),
+
+  /** Give back an attempt taken with `reserveLoginAttempt` that was not a wrong password. */
+  releaseLoginAttempt: proc({
+    docs: {
+      summary: "Give back a login attempt that did not fail on a wrong password (auth strategies only)",
+      sideEffects: [
+        "Decrements the shared attempt counter for the subject, never below zero.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+    serviceScope: ["auth-*"],
+  })
+    .input(z.object({ subject: z.string().min(1).max(512) }))
+    .output(z.void()),
 
   /**
    * Atomically mark a one-time identifier (e.g. a SAML assertion fingerprint)

@@ -180,7 +180,8 @@ Checkstack supports LDAP and Active Directory authentication:
 | `Bind DN` | Service account for searching users |
 | `Bind Password` | Service account password |
 | `Base DN` | Search base (e.g., `ou=users,dc=example,dc=com`) |
-| `Search Filter` | User search filter (e.g., `(uid={0})` or `(sAMAccountName={0})`) |
+| `Search Filter` | User search filter (e.g., `(uid={0})` or `(sAMAccountName={0})`). It must match one entry; several matches are refused |
+| `Username attribute` | Identifies a returning person, in any letter case (e.g., `uid` or `sAMAccountName`) |
 
 #### Protection of LDAP sign-in
 
@@ -192,7 +193,7 @@ Checkstack supports LDAP and Active Directory authentication:
 - Failed logins are counted per username in a shared database table. After 30
   failed attempts within 15 minutes, further attempts for that username are
   refused until the window ends. Successful logins are never counted, so normal
-  use never hits the limit.
+  use never hits the limit. Attempts sent at the same moment count together.
 
 ## How a sign-in finds its account
 
@@ -305,7 +306,10 @@ Delegated administrators (users without the full `*` admin grant) can only hand
 out authority they hold themselves: they can only assign roles, add access
 rules to roles, and edit or regenerate the secret of applications whose access
 rules they already hold, and they cannot remove the admin role from an
-administrator.
+administrator. They can switch sign-in methods on and off, but only a full
+administrator can change the settings of an external method (LDAP, SAML, GitHub
+or another provider), because those settings decide who gets in and with which
+roles.
 
 See [API keys](/checkstack/user-guide/reference/api-keys/) for the full operator walkthrough and [Public REST API](/checkstack/user-guide/reference/public-rest-api/) for the wire format.
 

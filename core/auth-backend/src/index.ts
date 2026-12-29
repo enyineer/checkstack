@@ -100,9 +100,9 @@ import {
   verifyPersonalAccessToken,
 } from "./personal-access-tokens";
 import {
-  isLoginAllowed,
+  releaseLoginAttempt,
+  reserveLoginAttempt,
   pruneExpiredLoginThrottleRows,
-  recordLoginFailure,
 } from "./login-throttle";
 import { createEmailSignInThrottlePlugin } from "./email-sign-in-throttle";
 import { pruneExpiredOneTimeIds } from "./one-time-id-store";
@@ -982,10 +982,8 @@ export default createBackendPlugin({
               // Per-email failure throttle on /sign-in/email, independent of
               // the (spoofable-by-default) client IP. Shared-DB counter.
               createEmailSignInThrottlePlugin({
-                isAllowed: (key) => isLoginAllowed({ db: database, key }),
-                recordFailure: async (key) => {
-                  await recordLoginFailure({ db: database, key });
-                },
+                reserve: (key) => reserveLoginAttempt({ db: database, key }),
+                release: (key) => releaseLoginAttempt({ db: database, key }),
                 logger,
               }),
               ...aiOAuthPlugins,

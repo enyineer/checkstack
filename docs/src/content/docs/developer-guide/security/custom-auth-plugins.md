@@ -115,11 +115,12 @@ These `AuthApi` service procedures are scoped to `auth-*` plugins:
 | Procedure | Purpose |
 |-----------|---------|
 | `getOwnStrategyConfig` | Returns `{ config, enabled }` for the calling plugin's strategy (pass `strategyId` when the plugin registered more than one). Your plugin MUST refuse to log anyone in when `enabled` is `false`. |
-| `upsertExternalUser` | Resolve or create the user for an external identity. It never links by email: an unknown identity whose email belongs to an existing user becomes a link request. Returns `{ outcome: "signed-in", userId, created, linked }`, or `{ outcome: "link-pending", linkFlowToken }` for a pending request (answer with `linkPendingResponse`, below); a denied request fails with `FORBIDDEN`. Pass `linkIntent` (a bound intent `{ token, binding }` from a Connect, see below) to link the identity to the signed-in user, and `emailIsPlaceholder: true` when you synthesized the email. A Connect never applies directory roles or profile updates. |
+| `upsertExternalUser` | Resolve or create the user for an external identity. It never links by email: an unknown identity whose email belongs to an existing user becomes a link request. Returns `{ outcome: "signed-in", userId, created, linked }`, or `{ outcome: "link-pending", linkFlowToken }` for a pending request (answer with `linkPendingResponse`, below); a denied request fails with `FORBIDDEN`. Pass `linkIntent` (a bound intent `{ token, binding }` from a Connect, see below) to link the identity to the signed-in user, and `emailIsPlaceholder: true` when you synthesized the email. Pass `createIfMissing: false` to refuse a person without an account instead of creating one, and `previousAccountIds` when an earlier version of your plugin stored this identity under other ids. A Connect never applies directory roles or profile updates. |
 | `bindLinkIntent` | Bind a Connect's link intent to the browser that started it. Pass the token, your provider id and the request's `Cookie` header; returns `{ outcome: "bound", binding }` only when that browser holds the signed-in session that minted the intent, otherwise `{ outcome: "refused" }`. |
 | `createSession` | Mint a session (cookies) for a resolved user id. |
 | `findUserByEmail` | Look up a user id by email. |
-| `checkLoginThrottle` / `recordLoginFailure` | Shared per-subject failed-login throttle for strategies that verify passwords themselves. |
+| `reserveLoginAttempt` / `releaseLoginAttempt` | Shared per-subject failed-login throttle for strategies that verify passwords themselves. Take an attempt before you check the password, and give it back unless the password was wrong. |
+| `checkLoginThrottle` / `recordLoginFailure` | The older pair. It still works, but attempts sent at the same moment can pass the limit together; use the pair above. |
 | `consumeOneTimeId` | Atomically mark a one-time id (e.g. an assertion fingerprint) as used until `expiresAt`; returns `firstUse: false` for a replay. |
 
 `getUserById` is additionally callable by `catalog`, `incident`,
@@ -129,13 +130,14 @@ These `AuthApi` service procedures are scoped to `auth-*` plugins:
 const { config, enabled } = await authClient.getOwnStrategyConfig();
 if (!enabled) return redirectToAuthError({ message: "Sign-in with Acme is turned off." });
 
-const { allowed } = await authClient.checkLoginThrottle({ subject: username });
+const { allowed } = await authClient.reserveLoginAttempt({ subject: username });
 if (!allowed) return redirectToAuthError({ message: "Too many failed sign-in attempts. Please wait a few minutes and try again." });
 
 if (!(await verifyPassword(username, password))) {
-  await authClient.recordLoginFailure({ subject: username });
   return redirectToAuthError({ message: "Username or password is not right." });
 }
+// Only a wrong password counts: give the attempt back for anything else.
+await authClient.releaseLoginAttempt({ subject: username });
 
 const result = await authClient.upsertExternalUser({
   email,

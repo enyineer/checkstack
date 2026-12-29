@@ -54,7 +54,12 @@ OpenLDAP example:
 | **Search Filter** | `(uid={0})` |
 | **Username attribute** | `uid` |
 
-`{0}` in the search filter is the placeholder for the username the user types at sign in.
+`{0}` in the search filter is the placeholder for the username the user types at sign in. The filter must match exactly one entry: a sign-in that matches several is refused, and the backend log names the typed name.
+
+The **Username attribute** is how Checkstack recognizes a returning person, without regard to letter case. Choose an attribute that is unique and that people cannot change themselves. If the filter also matches another attribute, such as `mail`, people reach the same account whichever name they type. An entry without the attribute is recognized by the typed name.
+
+> [!NOTE]
+> Changing the **Server URL** asks for the bind password again, for a test and for a save: a stored password is never sent to a server it was not entered for.
 
 ### Attribute mapping
 
@@ -76,7 +81,7 @@ If you front the directory with a private CA:
 
 ### Provisioning
 
-- **Auto-create users** - if `true`, users are created in Checkstack on first successful sign in. Recommended.
+- **Auto-create users** - if `true`, users are created in Checkstack on first successful sign in. Recommended. If `false`, only people who already have an account can sign in; one whose directory email matches an existing user gets a link request.
 - **Auto-update users** - if `true`, attribute mappings are refreshed on every login (name, email, group memberships).
 
 If a user with the same email already exists (for example a password account),

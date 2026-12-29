@@ -1,0 +1,153 @@
+import { describe, expect, it, mock } from "bun:test";
+import { call } from "@orpc/server";
+import { z } from "zod";
+import { configString, secret, Versioned } from "@checkstack/common";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
+import { createAuthRouter } from "./router";
+import {
+  fixturePasswordStrategy,
+  fixtureRegistry,
+  fixtureStrategy,
+} from "./test-strategies";
+
+/** Who may change an external sign-in method, and where its secrets may go. */
+const user = (accessRules: string[]) =>
+  ({ type: "user", id: "u1", accessRules, roles: [] }) as never;
+const admin = user(["*"]);
+const delegate = user(["auth.strategies.manage"]);
+
+const directorySchema = z.object({
+  url: configString({ "x-destination": true }).default("ldaps://ldap.example.com"),
+  bindPassword: secret().optional(),
+  defaultRole: configString({}).optional(),
+});
+const stored = {
+  url: "ldaps://ldap.corp.test",
+  bindPassword: "stored-password",
+  defaultRole: "viewer",
+};
+
+function setup() {
+  const testConnection = mock(async () => ({ ok: true, message: "Bound." }));
+  const set = mock(async () => {});
+  const router = createAuthRouter(
+    { select: () => ({ from: () => Promise.resolve([]) }) } as never,
+    fixtureRegistry({
+      strategies: [
+        fixturePasswordStrategy(),
+        fixtureStrategy({
+          id: "directory",
+          config: new Versioned({ version: 1, schema: directorySchema }) as never,
+          testConnection,
+        }),
+      ],
+    }),
+    async () => {},
+    {
+      get: async ({ id }: { id: string }) => (id === "directory" ? stored : undefined),
+      getRedacted: async () => ({}),
+      set,
+      delete: async () => {},
+      list: async () => [],
+    } as never,
+    { getAccessRules: () => [] },
+    () => undefined,
+  );
+  const as = (caller: never) => ({ context: createMockRpcContext({ user: caller }) });
+  /** Ids whose own configuration was written (the switch lives beside it). */
+  const savedConfigs = () =>
+    (set.mock.calls as unknown as Array<[{ id: string }]>)
+      .map(([args]) => args.id)
+      .filter((id) => id === "directory" || id === "credential");
+  return { router, as, testConnection, savedConfigs };
+}
+
+describe("updateStrategy by caller", () => {
+  it.each([
+    ["a role for everybody", { ...stored, bindPassword: "", defaultRole: "admin" }],
+    ["another server", { ...stored, url: "ldaps://mine.test", bindPassword: "typed" }],
+    ["another password", { ...stored, bindPassword: "typed" }],
+  ])("refuses a delegated sign-in manager who sets %s", async (_what, config) => {
+    const { router, as, savedConfigs } = setup();
+    await expect(
+      call(router.updateStrategy, { id: "directory", enabled: true, config }, as(delegate)),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(savedConfigs()).toEqual([]);
+  });
+
+  it("lets a delegate switch the method on with the settings as they are", async () => {
+    const { router, as } = setup();
+    const { bindPassword: _hidden, ...shown } = stored;
+    for (const config of [undefined, shown, { ...shown, bindPassword: "" }]) {
+      expect(
+        await call(router.updateStrategy, { id: "directory", enabled: true, config }, as(delegate)),
+      ).toEqual({ success: true });
+    }
+  });
+
+  it("lets a delegate configure the password method", async () => {
+    const { router, as, savedConfigs } = setup();
+    await call(
+      router.updateStrategy,
+      { id: "credential", enabled: true, config: { enabled: true } },
+      as(delegate),
+    );
+    expect(savedConfigs()).toEqual(["credential"]);
+  });
+
+  it("lets an administrator change the settings", async () => {
+    const { router, as, savedConfigs } = setup();
+    await call(
+      router.updateStrategy,
+      { id: "directory", enabled: true, config: { ...stored, bindPassword: "", defaultRole: "admin" } },
+      as(admin),
+    );
+    expect(savedConfigs()).toEqual(["directory"]);
+  });
+});
+
+describe("a stored secret and another server", () => {
+  const elsewhere = { url: "ldap://127.0.0.1:1389" };
+
+  it.each([
+    ["an administrator", admin],
+    ["a delegate", delegate],
+  ])("is never sent there by a test %s runs", async (_who, caller) => {
+    const { router, as, testConnection } = setup();
+    await expect(
+      call(router.testStrategy, { id: "directory", config: elsewhere }, as(caller)),
+    ).rejects.toThrow(/Re-enter bindPassword when changing url/);
+    expect(testConnection).not.toHaveBeenCalled();
+  });
+
+  it("is not saved for it either", async () => {
+    const { router, as, savedConfigs } = setup();
+    await expect(
+      call(router.updateStrategy, { id: "directory", enabled: true, config: elsewhere }, as(admin)),
+    ).rejects.toThrow(/Re-enter bindPassword when changing url/);
+    expect(savedConfigs()).toEqual([]);
+  });
+
+  it("a password entered again is used for the new server", async () => {
+    const { router, as, testConnection } = setup();
+    const result = await call(
+      router.testStrategy,
+      { id: "directory", config: { ...elsewhere, bindPassword: "typed" } },
+      as(admin),
+    );
+    expect(result.ok).toBe(true);
+    expect(testConnection).toHaveBeenCalledWith({
+      config: { ...elsewhere, bindPassword: "typed" },
+    });
+  });
+
+  it("the stored password is still used for the stored server", async () => {
+    const { router, as, testConnection } = setup();
+    await call(
+      router.testStrategy,
+      { id: "directory", config: { url: stored.url, defaultRole: "viewer" } },
+      as(admin),
+    );
+    expect(testConnection).toHaveBeenCalledWith({ config: stored });
+  });
+});

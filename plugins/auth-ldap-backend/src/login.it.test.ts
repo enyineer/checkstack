@@ -22,6 +22,7 @@ interface UpsertCall {
   syncRoles?: string[] | undefined;
   managedRoleIds?: string[] | undefined;
   emailIsPlaceholder?: boolean | undefined;
+  createIfMissing?: boolean | undefined;
 }
 
 /** Everything the strategy hands to the (fake) auth plugin during one test. */
@@ -30,7 +31,6 @@ const state = {
   enabled: true,
   upserts: [] as UpsertCall[],
   failures: [] as string[],
-  existingEmails: new Set<string>(),
 };
 let handler: Handler;
 
@@ -69,13 +69,14 @@ describeItService("ldap", "LDAP sign-in against OpenLDAP (real plugin handler)",
       apis: [
         mockApi(AuthApi, {
           getOwnStrategyConfig: async () => ({ config: state.config, enabled: state.enabled }),
-          checkLoginThrottle: async () => ({ allowed: true }),
-          recordLoginFailure: async ({ subject }: { subject: string }) => {
+          // An attempt is taken first and given back unless the password was wrong.
+          reserveLoginAttempt: async ({ subject }: { subject: string }) => {
             state.failures.push(subject);
             return { allowed: true };
           },
-          findUserByEmail: async ({ email }: { email: string }) =>
-            state.existingEmails.has(email) ? ({ id: "existing" } as never) : undefined,
+          releaseLoginAttempt: async ({ subject }: { subject: string }) => {
+            state.failures.splice(state.failures.indexOf(subject), 1);
+          },
           upsertExternalUser: async (input: never) => {
             state.upserts.push(input as UpsertCall);
             return { outcome: "signed-in", userId: "user-1", created: true } as never;
@@ -107,7 +108,6 @@ describeItService("ldap", "LDAP sign-in against OpenLDAP (real plugin handler)",
     state.enabled = true;
     state.upserts = [];
     state.failures = [];
-    state.existingEmails = new Set();
   });
 
   it("signs alice in with her password and maps mail and cn into the user", async () => {
@@ -182,14 +182,23 @@ describeItService("ldap", "LDAP sign-in against OpenLDAP (real plugin handler)",
     expect(state.failures).toEqual([]);
   });
 
-  it("refuses an unknown user when autoCreateUsers is off, and signs a known one in", async () => {
+  it("asks for no new account when autoCreateUsers is off", async () => {
     state.config = { ...baseConfig, autoCreateUsers: false };
-    const refused = await login({ username: "alice", password: ldap.users.alice.password });
-    expect(errorOf(refused)).toContain("You have no account here yet");
+    await login({ username: "alice", password: ldap.users.alice.password });
+    expect(state.upserts[0]?.createIfMissing).toBe(false);
+  });
 
-    state.existingEmails.add(ldap.users.alice.mail);
-    const accepted = await login({ username: "alice", password: ldap.users.alice.password });
-    expect(accepted.status).toBe(200);
+  it("recognizes alice however she writes her name", async () => {
+    await login({ username: "ALICE", password: ldap.users.alice.password });
+    expect(state.upserts[0]?.accountId).toBe("alice");
+  });
+
+  it("refuses a filter that matches several people", async () => {
+    state.config = { ...baseConfig, searchFilter: "(|(uid={0})(uid=*))" };
+    const response = await login({ username: "alice", password: ldap.users.alice.password });
+    expect(errorOf(response)).toContain("LDAP authentication failed");
+    expect(state.upserts).toHaveLength(0);
+    expect(state.failures).toEqual([]);
   });
 
   const groupMapping = {
