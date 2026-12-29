@@ -2617,6 +2617,11 @@ export const authContract = {
     ai: {
       label: "Grant a relation",
       effect: "mutate",
+      // One team owns a resource, so a new owner takes that away from another.
+      destructiveWhen: whenInput({
+        schema: z.object({ relation: TeamRoleSchema }),
+        is: ({ relation }) => relation === "owner",
+      }),
       description:
         "Grant a team viewer or editor access on a resource, replacing any relation the team already has there. Teams come from {{tool:auth.getTeams}}; requires manage rights on the resource.",
     },

@@ -7,17 +7,23 @@ import { collectSecretReferenceNames } from "@checkstack/secrets-common";
  * goes to whatever address the draft names, so one that carries a stored secret
  * can hand it out, and one with a script runs code. A plain probe does neither.
  *
+ * A test of a saved check's edit always needs it: the server fills in the
+ * check's stored secrets, and reads hide them, so the draft does not show
+ * whether there are any.
+ *
  * A script is recognized by its shape (a `script` field, or a browser step of
  * type `script`), so no list of collectors has to be kept here.
  */
 export const testNowNeedsConfirmation = whenInput({
   schema: z.object({
     config: z.record(z.string(), z.unknown()),
+    existingConfigurationId: z.string().optional(),
     collectors: z
       .array(z.object({ config: z.record(z.string(), z.unknown()) }))
       .optional(),
   }),
-  is: ({ config, collectors = [] }) => {
+  is: ({ config, existingConfigurationId, collectors = [] }) => {
+    if (existingConfigurationId !== undefined) return true;
     const configs = [config, ...collectors.map((collector) => collector.config)];
     return (
       collectSecretReferenceNames({ value: configs }).length > 0 ||

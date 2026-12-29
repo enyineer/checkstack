@@ -33,6 +33,16 @@ describe("healthcheck.testNow as a tool", () => {
     ).toBe("destructive");
   });
 
+  it("always needs a person for the edit of a saved check, whose secrets the server fills in", () => {
+    expect(
+      effectOf({
+        config: {},
+        existingConfigurationId: "check-1",
+        collectors: [{ config: { url: "https://elsewhere.example.test" } }],
+      }),
+    ).toBe("destructive");
+  });
+
   it("always needs a person when the draft runs a script", () => {
     expect(
       effectOf({ config: {}, collectors: [{ config: { script: "export default 1" } }] }),

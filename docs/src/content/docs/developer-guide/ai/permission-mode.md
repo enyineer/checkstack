@@ -53,7 +53,7 @@ ai: {
 }
 ```
 
-`aiCallEffect({ tool, input })` in `@checkstack/common` gives the effect of one call. An input the check cannot read counts as destructive. The contract also decides that `healthcheck.testNow` needs a card in `auto` mode when the draft uses a stored secret or runs a script.
+`aiCallEffect({ tool, input })` in `@checkstack/common` gives the effect of one call. An input the check cannot read counts as destructive. The contract also decides that `healthcheck.testNow` needs a card in `auto` mode when the draft uses a stored secret, runs a script or edits a saved check (`existingConfigurationId`), because the server then fills in the secrets the check has.
 
 ## Security invariant: destructive can never auto-apply
 

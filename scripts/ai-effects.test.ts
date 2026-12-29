@@ -113,6 +113,7 @@ describe("the effects contracts declare for AI tools", () => {
       ["storage.selectAdapter", { sizeClass: "large", adapterId: null }, { sizeClass: "large", adapterId: "db" }],
       ["auth.updateApplication", { id: "a", roles: [] }, { id: "a", name: "CI" }],
       ["auth.setCreateGrant", { allowed: false }, { allowed: true }],
+      ["auth.writeRelation", { relation: "owner" }, { relation: "editor" }],
       ["auth.setObjectPublic", { isPublic: false }, { isPublic: true }],
       ["automation.testStep", { mode: "execute" }, { mode: "preview" }],
       ["gitops.updateProvider", { config: { deletionPolicy: "auto" } }, { config: { deletionPolicy: "orphan" } }],
