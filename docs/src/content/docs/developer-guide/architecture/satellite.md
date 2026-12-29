@@ -46,6 +46,13 @@ gated on `satellite.satellite.manage`:
    immediately; `updateSatellite` changes only metadata and leaves the token
    intact.
 
+A replaced token and a deleted satellite also end connections that are already
+open. The pod that serves the request emits the internal broadcast hook
+`satellite.access.revoked`, and every pod closes all sockets it holds for that
+satellite. As a backstop each connection remembers which token it logged in
+with and compares it with the stored one: before every secret it hands out, and
+otherwise at most 15 seconds before it accepts a message.
+
 On the wire, the satellite must send an `authenticate` message
 `{ type, clientId, token }` as its **first** message. The handler in
 [`satellite-ws-handler.ts`](https://github.com/enyineer/checkstack/blob/main/core/satellite-backend/src/satellite-ws-handler.ts)
@@ -69,6 +76,9 @@ against the stored bcrypt hash:
   clients.
 - An error while handling any frame is logged and never escapes the socket
   callback; before authentication it is answered with `auth_failed`.
+- When the token is right but the login cannot be completed (the assignments
+  cannot be read, for example), the socket is closed without `auth_failed`. The
+  agent keeps the checks it has and connects again.
 
 ## The assignment dispatch contract
 
@@ -81,6 +91,8 @@ The `authenticated` reply carries the satellite's full configuration:
   assignments: SatelliteAssignment[];
   scriptPackagesLockfileHash?: string | null;
   sandboxPolicy?: SandboxPolicy;
+  protocolVersion?: number;
+  acknowledges?: boolean; // the core confirms heartbeats and results
 }
 ```
 
@@ -88,7 +100,26 @@ Each `SatelliteAssignment` is everything the satellite needs to run one health
 check: `configId`, `systemId`, `strategyId`, the strategy `config`, optional
 `collectors`, and an `intervalSeconds`. The core re-pushes the full assignment
 set on any change via a `config_updated` message, so the satellite always
-converges on the authoritative set rather than applying deltas.
+converges on the authoritative set rather than applying deltas. The stored
+configs are sent in the current shape of their strategy and collectors, whatever
+version stored them.
+
+The core reads the assignments again whenever something they contain changes: an
+assignment, the check (edited, paused, deleted), the system, or an environment.
+`healthcheck-backend` listens for these changes on every pod and calls
+`notifyAssignmentsChanged()` on the bridge. Per connection:
+
+- one refresh runs at a time, and a change that arrives meanwhile makes it read
+  again, so the last set sent is never older than the last change;
+- a set that came out the same is not sent;
+- when the set cannot be read (the catalog does not answer), the satellite keeps
+  the one it has and the read is repeated, first after a second, then at most
+  every minute;
+- every five minutes the set is read again without a reason.
+
+The agent compares the new set with the one it runs. An unchanged assignment
+keeps its schedule, and a run that is in progress when its assignment changes
+or goes away is not reported.
 
 Two optional fields ride alongside assignments:
 
@@ -102,7 +133,7 @@ Two optional fields ride alongside assignments:
 
 Secrets are deliberately NOT part of the assignment payload. When a collector
 declares a `secretEnv` mapping, the satellite sends a `request_run_secrets`
-message just before the run; the core resolves **only that collector's declared
+message when the run begins; the core resolves **only that collector's declared
 refs** (read from the persisted assignment - the satellite does not choose which
 secrets) and replies with `run_secrets`. The env map is held in satellite memory
 only for the run's lifetime and is never persisted on either side.
@@ -120,8 +151,15 @@ The satellite reports each run with a `result` message:
   latencyMs?: number;
   result?: HealthCheckRunResult;   // typed for parity with the local executor
   executedAt: string;
+  ageMs?: number;                  // time since the run, by the agent's own timer
+  resultId?: string;               // names this one result
+  environmentId?: string | null;
 }
 ```
+
+The core dates a run by `ageMs`, counted back from the arrival, because a
+satellite's clock may be wrong. Without it `executedAt` counts, but never as a
+time in the future.
 
 The core forwards accepted results to the health-check plugin through the
 satellite check bridge (`satelliteCheckBridgeExtensionPoint`, owned by
@@ -132,9 +170,18 @@ tagged with the satellite's id and a human-readable source label, so a
 satellite-collected result is recorded exactly like a locally-executed one. The
 same bridge serves a satellite's assignments and resolves its config secrets.
 The wire schema of `result` is owned by satellite-common and kept structurally
-identical to the canonical health-check run result by a compile-time parity test. If the connection drops, the client buffers results in a
-bounded FIFO ring and flushes them on reconnect, so a brief network outage does
-not lose data.
+identical to the canonical health-check run result by a compile-time parity test. 
+
+The agent keeps every result until the core confirms it with a `result_ack`
+naming its `resultId`. The core confirms once the run is stored, or once it
+refused it for good. A result that is not confirmed within 30 seconds, or whose
+connection dropped, is sent again; the core stores the `resultId` with the run
+and records it once. After eight unconfirmed attempts the agent gives a
+result up. The buffer is bounded and drops its oldest results when full. A core that does not announce `acknowledges` confirms nothing, and the
+agent then lets go of a result when it is sent.
+
+While a secret of the check cannot be read, the core cannot mask it out of the
+result. The verdict still counts, but the run is stored without its details.
 
 > [!IMPORTANT]
 > **Assertions are evaluated at ingest, on the core.** A satellite never
@@ -149,12 +196,14 @@ not lose data.
 > [Assertion outcomes and analytics](/checkstack/developer-guide/backend/healthchecks/collectors/#assertion-outcomes-and-analytics).
 
 > [!IMPORTANT]
-> **A satellite may only report results for the `(configId, systemId)` pairs it
-> is actually assigned.** The handshake proves WHICH satellite is connected;
+> **A satellite may only report results for the runs it is actually assigned:
+> the check, the system and the environment.** The handshake proves WHICH satellite is connected;
 > this check proves WHAT it may report for. On connect (and on every
 > `config_updated` push) the handler builds a per-connection set of the
-> satellite's assigned `(configId, systemId)` pairs. Each inbound `result` is
-> checked against that set; an unassigned pair is logged and the single message
+> satellite's assigned `(configId, systemId, environmentId)` runs. A run without
+> an environment is accepted only for an assignment that has none, or from an
+> agent released before 1.0. Each inbound `result` is
+> checked against that set; an unassigned run is logged and the single message
 > is dropped - the socket is **not** closed, so a stale cache right after a
 > reassignment self-corrects on the next push without tearing down legitimate
 > results.
@@ -169,7 +218,9 @@ not lose data.
 ## Liveness and connection state
 
 The satellite sends a `heartbeat` every 15 seconds; the core treats it as
-offline after 45 seconds (three missed beats). The single durable source of
+offline after 45 seconds (three missed beats). The core answers each one with
+`heartbeat_ack`. An agent that hears nothing from the core for that long
+considers the connection dead, drops it and connects again. The single durable source of
 truth for liveness is the `lastHeartbeatAt` column on the `satellites` table:
 the reactive `satellite-connection` entity's `status` and `lastSeenAt` are
 **computed on read** from it, so the entity is globally consistent from any pod
@@ -272,7 +323,7 @@ different peer version.
 `satelliteCheckBridgeExtensionPoint` accepts exactly one contributor
 (`healthcheck-backend`). A second plugin that contributes fails boot with an error
 naming both plugins. The internal cluster hooks (`satellite.test-run.requested`,
-`satellite.capability-config.changed`) live in an internal module of
+`satellite.capability-config.changed`, `satellite.access.revoked`) live in an internal module of
 `satellite-backend` and are not part of its public surface.
 
 ## Control messages
@@ -288,7 +339,9 @@ Beyond assignments and results, the core can push:
   satellite's content-addressed package-sync requests, so the satellite pulls
   packages from the core over the authenticated channel rather than a separate
   HTTP surface.
-- `shutdown` - sent on token revocation; the satellite disconnects cleanly.
+- `heartbeat_ack` / `result_ack` - confirm a heartbeat and a result.
+- `shutdown` - the satellite disconnects cleanly. The core does not send it
+  today; access ends by closing the socket.
 
 ## Test runs
 

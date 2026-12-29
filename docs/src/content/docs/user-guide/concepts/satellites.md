@@ -43,7 +43,7 @@ The pairing flow:
 5. The core marks the satellite **online** and starts sending it check execution jobs.
 
 > [!IMPORTANT]
-> Tokens are stored as bcrypt hashes server-side. If a token is lost, you cannot recover it. Choose **Replace token** in the satellite's **...** menu: the old token stops working and you see a new one.
+> Tokens are stored as bcrypt hashes server-side. If a token is lost, you cannot recover it. Choose **Replace token** in the satellite's **...** menu: the old token stops working at once, also for a satellite that is connected with it, and you see a new one.
 
 ## Assigning checks to satellites
 
@@ -71,6 +71,12 @@ A satellite can only ever narrow the assignment's own environment selector, neve
 
 > [!NOTE]
 > A satellite older than this feature is sent no environments and keeps reporting env-less results, exactly as it did before. Upgrade the satellite to get per-environment attribution.
+
+### When your changes take effect
+
+A satellite keeps a copy of its checks. When you edit, pause or reassign a check, rename a system or change an environment, connected satellites get the new version at once. A satellite that is offline gets it when it reconnects, and results it reports for a check that is paused by then are not recorded.
+
+When you delete a satellite, it is removed from every check. A check that ran only on that satellite runs on the core again.
 
 ### How health is decided across locations
 
@@ -186,6 +192,10 @@ Follow it directly. Use the **Follow** button on a satellite's row or in its edi
 
 If you want different routing or richer conditions, the same transitions are also available as automation triggers - `satellite.connected`, `satellite.disconnected`, and `satellite.heartbeat_lost` - which you can wire to any automation action. Use a follow for "tell me", and an automation for "do something".
 
+### Results while the connection is down
+
+The satellite keeps running its checks without the core and holds up to 1,000 results in memory. It sends them when it is connected again, and each is recorded once, at the time the check ran. When the memory is full, the oldest results are dropped. Restarting the satellite loses what it still held.
+
 ## Tags
 
 Satellites carry a free-form `tags` map (key/value strings). Use tags to organize satellites by environment, cloud provider, customer tenant, or anything else that matters in your setup. Tags are advisory metadata today; they do not yet drive automatic check assignment.
@@ -201,7 +211,7 @@ Satellites report their version on connect. The core does not auto-update satell
 
 - The satellite connection is outbound from the satellite to the core. You do not have to expose the satellite to the internet.
 - The token authenticates the satellite to the core, proving WHICH satellite is connected.
-- The core also authorizes WHAT a satellite may report for: a `result` message is accepted only when its `(configId, systemId)` pair is in that satellite's current assignment set. A satellite cannot forge results for a system it is not assigned. The assignment set is the durable source of truth and is re-read on every assignment change, so a reassignment takes effect immediately. An out-of-scope result is logged and dropped without tearing down the connection.
+- The core also authorizes WHAT a satellite may report for: a `result` message is accepted only when its check, system and environment are in that satellite's current assignment set. A satellite cannot forge results for a system it is not assigned. The assignment set is the durable source of truth and is re-read on every assignment change, so a reassignment takes effect immediately. An out-of-scope result is logged and dropped without tearing down the connection.
 - Config relayed to the satellite (credentials in the check config, for example) is sent over the authenticated connection. The satellite uses the relayed config only for the duration of the run and does not persist it.
 
 > [!CAUTION]

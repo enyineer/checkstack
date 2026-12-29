@@ -235,6 +235,7 @@ These are plumbing inside one plugin, not a plugin contract; they may change wit
 - `automation.target.membership-changed` (`@checkstack/automation-backend`): Internal: the systems a target dimension selects changed (work-queue, once per cluster).
 - `integration-jira.issue.changed` (`@checkstack/integration-jira-backend`): The poller observed a change of a watched Jira issue.
 - `logstream.patterns.changed` (`@checkstack/logstream-backend`): A user pattern was created, removed, hidden or muted; every pod syncs its in-memory pattern tree.
+- `satellite.access.revoked` (`@checkstack/satellite-backend`): A satellite's token stopped counting; pods close its connections.
 - `satellite.capability-config.changed` (`@checkstack/satellite-backend`): A capability's config changed; pods push it to connected satellites.
 - `satellite.test-run.requested` (`@checkstack/satellite-backend`): A pod asked for an ad-hoc test run on a satellite.
 - `signal.broadcast.requested` (`@checkstack/signal-backend`): A realtime broadcast was requested; every pod fans it out.
