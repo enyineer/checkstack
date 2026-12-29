@@ -54,7 +54,7 @@ OpenLDAP example:
 | **Search Filter** | `(uid={0})` |
 | **Username attribute** | `uid` |
 
-`{0}` in the search filter is the placeholder for the username the user types at sign in. The filter must match exactly one entry: a sign-in that matches several is refused, and the backend log names the typed name.
+`{0}` in the search filter is the placeholder for the username the user types at sign in. The filter must match exactly one entry: a sign-in that matches several is refused, and the backend log names the typed name. Match only on attributes that people cannot change themselves in the directory.
 
 The **Username attribute** is how Checkstack recognizes a returning person, without regard to letter case. Choose an attribute that is unique and that people cannot change themselves. If the filter also matches another attribute, such as `mail`, people reach the same account whichever name they type. An entry without the attribute is recognized by the typed name.
 

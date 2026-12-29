@@ -765,7 +765,7 @@ export const createAuthRouter = (
         draft,
         registry,
         accessRules: accessRuleRegistry.getAccessRules(),
-        existingExtraRules: [],
+        current: undefined,
       }),
     });
     // Escalation guard: a role manager cannot mint a role carrying access they
@@ -842,7 +842,7 @@ export const createAuthRouter = (
             draft: requested,
             registry,
             accessRules: accessRuleRegistry.getAccessRules(),
-            existingExtraRules: current.extraRules,
+            current,
           }),
         });
         // Delegation guard: a non-`*` role manager may only ADD access they
@@ -1104,11 +1104,22 @@ export const createAuthRouter = (
       throw notFound({ what: "Strategy", id: id });
     }
 
+    // A stored row that cannot be read (after a changed encryption key) counts
+    // as no configuration, so an administrator can still replace it.
+    let storedIsReadable = true;
     if (config) {
-      const stored = (await configService.get({
-        id: strategy.id,
-        config: strategy.config,
-      })) as Record<string, unknown> | undefined;
+      let stored: Record<string, unknown> | undefined;
+      try {
+        stored = (await configService.get({
+          id: strategy.id,
+          config: strategy.config,
+        })) as Record<string, unknown> | undefined;
+      } catch (error) {
+        storedIsReadable = false;
+        logger.error(
+          `Sign-in method ${strategy.id}: the stored settings cannot be read and are replaced as a whole: ${extractErrorMessage(error)}`,
+        );
+      }
       assertMayConfigureStrategy({
         caller: context.user,
         strategy,
@@ -1138,7 +1149,14 @@ export const createAuthRouter = (
 
     // Save strategy configuration (if provided)
     if (config) {
-      await configService.set({ id: id, config: strategy.config, data: config });
+      await configService.set({
+        id: id,
+        config: strategy.config,
+        data: config,
+        // Nobody can tell where an unreadable secret was meant to go, so none
+        // is carried over: it has to be entered again.
+        complete: !storedIsReadable,
+      });
     }
 
     // Save enabled state separately in meta config

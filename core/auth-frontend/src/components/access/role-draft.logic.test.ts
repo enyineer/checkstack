@@ -59,6 +59,32 @@ describe("seedRoleEditorState", () => {
   });
 });
 
+describe("a role with permissions of a plugin that is not loaded", () => {
+  const role = makeRole({
+    id: "oncall",
+    name: "On-call",
+    basePreset: "viewer",
+    capabilities: { added: ["gone.edit"], removed: ["gone.view"], effective: [] },
+  });
+
+  it("keeps them when something else is changed", () => {
+    const state = seedRoleEditorState({ role, catalog: TEST_CATALOG, mode: "edit" });
+    const changed = { ...state, selected: new Set([...state.selected, "incident.respond"]) };
+    expect(toCapabilityDraft({ state: changed, catalog: TEST_CATALOG })).toMatchObject({
+      addedCapabilities: ["gone.edit", "incident.respond"],
+      removedCapabilities: ["gone.view"],
+    });
+  });
+
+  it("does not copy them to a duplicate, which could not be saved", () => {
+    const state = seedRoleEditorState({ role, catalog: TEST_CATALOG, mode: "clone" });
+    expect(toCapabilityDraft({ state, catalog: TEST_CATALOG })).toMatchObject({
+      addedCapabilities: [],
+      removedCapabilities: [],
+    });
+  });
+});
+
 describe("applyBasePreset", () => {
   it("replaces the preset but keeps what was added on top", () => {
     const state = seedRoleEditorState({

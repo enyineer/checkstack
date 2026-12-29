@@ -133,6 +133,35 @@ describe("previewRoleChange", () => {
     expect(result.warnings[0]).toMatch(/^This role can change settings for everyone: Test blog\.$/);
   });
 
+  it("lets a role change that holds grants of a plugin that is not loaded", async () => {
+    const holder: RoleRecord = {
+      ...ops,
+      added: ["gone.edit"],
+      removed: ["gone.view"],
+      extraRules: ["gone.thing.manage"],
+    };
+    const preview = (input: { addedCapabilities: string[]; extraRules?: string[] }) =>
+      previewRoleChange({
+        input: { roleId: "ops", ...input },
+        repository: repository([holder]),
+        registry,
+        accessRules,
+      });
+    const kept = await preview({ addedCapabilities: ["gone.edit", "blog.respond"] });
+    expect(kept.issues).toEqual([]);
+    expect(kept.diff.gainedCapabilities).toEqual(["blog.respond"]);
+    expect(kept.diff.lostRules).toEqual([]);
+
+    const widened = await preview({
+      addedCapabilities: ["gone.edit", "gone.admin"],
+      extraRules: ["gone.thing.manage", "gone.other.manage"],
+    });
+    expect(widened.issues.map((issue) => issue.path)).toEqual([
+      "addedCapabilities.1",
+      "extraRules.1",
+    ]);
+  });
+
   it("rejects presets and unknown roles", async () => {
     const preset = await previewRoleChange({
       input: { roleId: "viewer" },
@@ -219,7 +248,7 @@ describe("assertValidDraft", () => {
       draft: { basePreset: "none", added: ["nope"], removed: [], extraRules: ["nope.rule"] },
       registry,
       accessRules,
-      existingExtraRules: [],
+      current: undefined,
     });
     expect(() => assertValidDraft({ issues })).toThrow("addedCapabilities.0");
     expect(() => assertValidDraft({ issues: [] })).not.toThrow();

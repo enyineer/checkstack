@@ -118,14 +118,47 @@ describe("validateRoleDraft", () => {
   });
 });
 
+describe("grants of a plugin that is not loaded", () => {
+  const draft = {
+    kind: "custom" as const,
+    basePreset: "viewer" as const,
+    added: ["gone.edit", "blog.edit"],
+    removed: ["gone.view"],
+    extraRules: ["gone.thing.manage", "x.y.read"],
+  };
+  const stored = {
+    existingExtraRules: ["gone.thing.manage"],
+    existingCapabilities: { added: ["gone.edit"], removed: ["gone.view"] },
+  };
+
+  it("do not block another change to the role that holds them", () => {
+    expect(validate(draft, stored)).toEqual([]);
+  });
+
+  it("cannot be added to a role that does not hold them", () => {
+    expect(validate(draft).map((issue) => issue.path)).toEqual([
+      "addedCapabilities.0",
+      "removedCapabilities.0",
+      "extraRules.0",
+    ]);
+    const other = { ...draft, extraRules: ["gone.thing.manage", "gone.other.manage"] };
+    expect(validate(other, stored).map((issue) => issue.path)).toEqual(["extraRules.1"]);
+  });
+
+  it("cannot turn from taken away into given", () => {
+    const flipped = { ...draft, added: ["gone.view"], removed: [] };
+    expect(validate(flipped, stored).map((issue) => issue.path)).toEqual(["addedCapabilities.0"]);
+  });
+});
+
 describe("normalizeRoleCapabilityDraft", () => {
-  it("drops unknown ids, base-preset duplicates and no-op removals", () => {
+  it("keeps unknown ids and drops base-preset duplicates and no-op removals", () => {
     const normalized = normalizeRoleCapabilityDraft({
-      draft: { basePreset: "viewer", added: ["blog.view", "blog.edit", "nope"], removed: ["blog.edit", "blog.view"] },
+      draft: { basePreset: "viewer", added: ["blog.view", "blog.edit", "gone.edit"], removed: ["blog.edit", "blog.view", "gone.view"] },
       registry,
     });
-    expect(normalized.added).toEqual(["blog.edit"]);
-    expect(normalized.removed).toEqual(["blog.view"]);
+    expect(normalized.added).toEqual(["blog.edit", "gone.edit"]);
+    expect(normalized.removed).toEqual(["blog.view", "gone.view"]);
   });
 });
 

@@ -27,7 +27,7 @@ const stored = {
   defaultRole: "viewer",
 };
 
-function setup() {
+function setup({ unreadable = false }: { unreadable?: boolean } = {}) {
   const testConnection = mock(async () => ({ ok: true, message: "Bound." }));
   const set = mock(async () => {});
   const router = createAuthRouter(
@@ -44,7 +44,11 @@ function setup() {
     }),
     async () => {},
     {
-      get: async ({ id }: { id: string }) => (id === "directory" ? stored : undefined),
+      get: async ({ id }: { id: string }) => {
+        if (id !== "directory") return undefined;
+        if (unreadable) throw new Error("Failed to decrypt secret config field");
+        return stored;
+      },
       getRedacted: async () => ({}),
       set,
       delete: async () => {},
@@ -59,7 +63,7 @@ function setup() {
     (set.mock.calls as unknown as Array<[{ id: string }]>)
       .map(([args]) => args.id)
       .filter((id) => id === "directory" || id === "credential");
-  return { router, as, testConnection, savedConfigs };
+  return { router, as, testConnection, savedConfigs, set };
 }
 
 describe("updateStrategy by caller", () => {
@@ -103,6 +107,36 @@ describe("updateStrategy by caller", () => {
       as(admin),
     );
     expect(savedConfigs()).toEqual(["directory"]);
+  });
+});
+
+describe("stored settings that cannot be read", () => {
+  const config = { url: "ldaps://new.corp.test", bindPassword: "typed" };
+
+  it("are replaced as a whole by an administrator, without the old secret", async () => {
+    const { router, as, set } = setup({ unreadable: true });
+    await call(router.updateStrategy, { id: "directory", enabled: true, config }, as(admin));
+    expect(set).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "directory", data: config, complete: true }),
+    );
+  });
+
+  it("are not replaced by a delegate", async () => {
+    const { router, as, savedConfigs } = setup({ unreadable: true });
+    await expect(
+      call(router.updateStrategy, { id: "directory", enabled: true, config }, as(delegate)),
+    ).rejects.toThrow("Only an administrator");
+    expect(savedConfigs()).toEqual([]);
+  });
+
+  it("does not replace settings that can be read as a whole", async () => {
+    const { router, as, set } = setup();
+    await call(
+      router.updateStrategy,
+      { id: "directory", enabled: true, config: { ...stored, bindPassword: "" } },
+      as(admin),
+    );
+    expect(set).toHaveBeenCalledWith(expect.objectContaining({ id: "directory", complete: false }));
   });
 });
 
