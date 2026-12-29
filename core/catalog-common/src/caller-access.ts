@@ -49,7 +49,8 @@ const RULES = {
  *   team grant; team-private objects stay hidden from global-rule holders who
  *   are not on a granted team).
  *
- * Fails CLOSED: an auth-service error yields an empty set.
+ * An auth-service error is thrown: an empty set would read as "there is
+ * nothing here".
  */
 export async function filterCatalogIdsForCaller({
   user,
@@ -71,35 +72,30 @@ export async function filterCatalogIdsForCaller({
   const rule = RULES[kind][action];
   const qualifiedRuleId = rule.qualifiedId;
 
-  try {
-    if (!user) {
-      const anonymousRules = await auth.getAnonymousAccessRules();
-      const hasGlobal = isRuleGranted({
-        granted: anonymousRules,
-        rule: qualifiedRuleId,
-      });
-      if (!hasGlobal) return new Set();
-      return new Set(
-        await auth.filterPublicObjectIds({
-          objectType: catalogResourceTypes[kind],
-          objectIds: unique,
-        }),
-      );
-    }
-    const rules = user.accessRules ?? [];
-    const accessible = await auth.listAccessibleObjectIds({
-      userId: user.id,
-      userType: user.type,
-      objectType: catalogResourceTypes[kind],
-      objectIds: unique,
-      action,
-      hasGlobalAccess: isRuleGranted({ granted: rules, rule: qualifiedRuleId }),
+  if (!user) {
+    const anonymousRules = await auth.getAnonymousAccessRules();
+    const hasGlobal = isRuleGranted({
+      granted: anonymousRules,
+      rule: qualifiedRuleId,
     });
-    return new Set(accessible);
-  } catch {
-    // SECURITY: fail closed.
-    return new Set();
+    if (!hasGlobal) return new Set();
+    return new Set(
+      await auth.filterPublicObjectIds({
+        objectType: catalogResourceTypes[kind],
+        objectIds: unique,
+      }),
+    );
   }
+  const rules = user.accessRules ?? [];
+  const accessible = await auth.listAccessibleObjectIds({
+    userId: user.id,
+    userType: user.type,
+    objectType: catalogResourceTypes[kind],
+    objectIds: unique,
+    action,
+    hasGlobalAccess: isRuleGranted({ granted: rules, rule: qualifiedRuleId }),
+  });
+  return new Set(accessible);
 }
 
 /** System ids present in `next` that were not in `previous`. */

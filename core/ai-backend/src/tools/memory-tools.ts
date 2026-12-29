@@ -3,7 +3,7 @@ import {
   qualifyResourceType,
   isAccessRuleSatisfied,
 } from "@checkstack/common";
-import type { AuthUser } from "@checkstack/backend-api";
+import { credentialCoversRule, type AuthUser } from "@checkstack/backend-api";
 import { aiAccess, type AiProposalPreview, aiMemoryTools } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
@@ -89,6 +89,10 @@ export async function accessibleSystems({
     return new Set(candidateSystemIds);
   }
   if (principal.type !== "user" && principal.type !== "application") {
+    return new Set();
+  }
+  // An access token uses its user's team roles only for what it was granted.
+  if (!credentialCoversRule({ user: principal, rule: rule.qualifiedId })) {
     return new Set();
   }
   const ids = await resolver.accessibleSystemIds({

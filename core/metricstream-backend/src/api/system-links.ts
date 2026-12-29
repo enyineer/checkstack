@@ -1,5 +1,9 @@
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
+import type {
+  EmitHookFn,
+  ResourceRegistration,
+  SafeDatabase,
+} from "@checkstack/backend-api";
 import {
   emitResourceLifecycle,
   readScopeSql,
@@ -95,6 +99,7 @@ export function createSystemLinkOperations({
   db,
   now = () => new Date(),
   onLinksChanged,
+  beforeLinksChange,
 }: {
   db: SafeDatabase<typeof schema>;
   now?: () => Date;
@@ -104,6 +109,12 @@ export function createSystemLinkOperations({
    * swallowed: the cached derivative still expires on its TTL.
    */
   onLinksChanged?: () => Promise<void>;
+  /**
+   * Called before a stream's links are replaced, while the old ones are stored.
+   * When it throws, nothing is written: a stream that is private only through
+   * its systems must not become visible.
+   */
+  beforeLinksChange?: ResourceRegistration["beforeLinksChange"];
 }): SystemLinkOperations {
   const announce = async (): Promise<void> => {
     try {
@@ -216,6 +227,7 @@ export function createSystemLinkOperations({
       // Gate ONLY the additions BEFORE persisting (the authorizer skips the
       // catalog round-trip when `added` is empty).
       await assertAddedReadable(added);
+      await beforeLinksChange?.({ id: streamId, parentIds: requested });
 
       // Full replacement (the editor is a picker, not a patch API): clear then
       // re-insert in ONE transaction so a reader never sees a half-applied set.

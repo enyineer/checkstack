@@ -1,4 +1,6 @@
 import {
+  type AiReadTool,
+  type AiWriteTool,
   ClientDefinition,
   InferClient,
   type ObjectAccessAction,
@@ -34,12 +36,30 @@ export interface Fetch {
 /**
  * The token a request signed in with on behalf of a user.
  *  - `personal-access-token`: a token the user created under their profile.
- *  - `oauth-token`: an app the user connected (e.g. an MCP client). `scopes` are
- *    the ones the user granted; `accessRules` is already narrowed to them.
+ *  - `oauth-token`: an app the user connected (e.g. an MCP client). It is
+ *    bounded by what the user granted, on every path: `accessRules` is already
+ *    narrowed to it, and the RPC middleware applies it to team grants too.
  */
 export type UserTokenCredential =
   | { kind: "personal-access-token"; tokenId: string }
-  | { kind: "oauth-token"; scopes: readonly string[] };
+  | {
+      kind: "oauth-token";
+      /** The scopes the user granted, as issued. */
+      scopes: readonly string[];
+      /**
+       * The access rules those scopes stand for (bundles expanded), whether or
+       * not the user holds them. Never contains the `*` wildcard.
+       */
+      grantedRules: readonly string[];
+      /**
+       * The strongest effect a call may have: the lower of what the user chose
+       * for this connection and what the administrator allows.
+       */
+      maxEffect: ProcedureEffect;
+    };
+
+/** What a call does. See `ai.effect` in the contract metadata. */
+export type ProcedureEffect = (AiReadTool | AiWriteTool)["effect"];
 
 /**
  * Real user authenticated via session/token (human users).
@@ -111,7 +131,8 @@ export interface AuthService {
   }): Promise<{ hasAccess: boolean }>;
   /**
    * Filter a list of object ids of one type to those the caller can access.
-   * Used for bulk filtering of list/record endpoints.
+   * Used for bulk filtering of list/record endpoints. Takes any number of ids.
+   * THROWS when the lookup fails: a failed check is not "none of these".
    */
   listAccessibleObjectIds(params: {
     userId: string;

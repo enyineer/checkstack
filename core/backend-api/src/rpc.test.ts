@@ -1033,7 +1033,36 @@ describe("bulkManage mode (per-id write authorization)", () => {
     expect(result.deniedIds).toEqual(["b"]);
   });
 
-  it("fails CLOSED (no ids authorized) when the S2S grant lookup throws", async () => {
+  it("keeps private objects of other teams out for a holder of the global manage rule", async () => {
+    const asked: boolean[] = [];
+    const ctx = {
+      ...mockContext,
+      auth: {
+        ...mockContext.auth,
+        // "private" is another team's: the global rule does not open it.
+        listAccessibleObjectIds: ({
+          objectIds,
+          hasGlobalAccess,
+        }: {
+          objectIds: string[];
+          hasGlobalAccess: boolean;
+        }) => {
+          asked.push(hasGlobalAccess);
+          return Promise.resolve(objectIds.filter((id) => id !== "private"));
+        },
+      },
+    };
+    const result = await call(
+      build(),
+      { ids: ["a", "private"] },
+      { context: ctx },
+    );
+    expect(asked).toEqual([true]);
+    expect(result.authorizedIds).toEqual(["a"]);
+    expect(result.deniedIds).toEqual(["private"]);
+  });
+
+  it("fails the request, not every row, when the grant lookup throws", async () => {
     const ctx = {
       ...mockContext,
       user: { type: "user" as const, id: "u1", accessRules: [] },
@@ -1042,13 +1071,19 @@ describe("bulkManage mode (per-id write authorization)", () => {
         listAccessibleObjectIds: () => Promise.reject(new Error("s2s down")),
       },
     };
-    const result = await call(
-      build(),
-      { ids: ["a", "b"] },
-      { context: ctx },
-    );
-    expect(result.authorizedIds).toEqual([]);
-    expect(result.deniedIds).toEqual(["a", "b"]);
+    await expect(
+      call(build(), { ids: ["a", "b"] }, { context: ctx }),
+    ).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+  });
+
+  it("refuses more ids than one call may ask about", async () => {
+    await expect(
+      call(
+        build(),
+        { ids: Array.from({ length: 10_001 }, (_, i) => `id-${i}`) },
+        { context: mockContext },
+      ),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
   it("dedupes the input id array before partitioning", async () => {

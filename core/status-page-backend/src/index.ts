@@ -147,6 +147,7 @@ export default createBackendPlugin({
           // A page's linked systems come from its widget configs: drop the
           // team-access inheritance edge's derived data after every page write.
           onLinksChanged: () => pageRegistration.linksChanged(),
+          beforeLinksChange: (args) => pageRegistration.beforeLinksChange(args),
         });
 
         const internalUrl =

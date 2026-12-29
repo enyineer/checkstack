@@ -420,6 +420,7 @@ export function buildProjectedTool({
     output: def.outputSchema,
     requiredAccessRules,
     teamGate,
+    interactiveOnly: def.meta?.interactiveOnly,
     transports: exposure.transports,
     core: exposure.core,
     callAssistant: exposure.effect === "read" ? exposure.callAssistant : undefined,

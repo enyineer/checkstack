@@ -1,4 +1,8 @@
-import type { AuthUser } from "@checkstack/backend-api";
+import {
+  credentialCoversRule,
+  listAccessibleInBatches,
+  type AuthUser,
+} from "@checkstack/backend-api";
 import {
   isAccessRuleSatisfied,
   qualifyResourceType,
@@ -159,17 +163,31 @@ export function createTriageSystemDirectory({
       return null;
     }
     if (allIds.length === 0) return [];
+    // An access token uses its user's team roles only for what it was granted.
+    if (
+      !credentialCoversRule({
+        user: principal,
+        rule: catalogAccess.system.read.qualifiedId,
+      })
+    ) {
+      return [];
+    }
     const hasGlobalAccess = isAccessRuleSatisfied(
       principalGrantedRuleIds(principal),
       catalogAccess.system.read,
     );
-    return authClient.listAccessibleObjectIds({
-      userId: principal.id,
-      userType: principal.type,
-      objectType: SYSTEM_OBJECT_TYPE,
+    const { id: userId, type: userType } = principal;
+    return listAccessibleInBatches({
       objectIds: allIds,
-      action: "read",
-      hasGlobalAccess,
+      list: (objectIds) =>
+        authClient.listAccessibleObjectIds({
+          userId,
+          userType,
+          objectType: SYSTEM_OBJECT_TYPE,
+          objectIds,
+          action: "read",
+          hasGlobalAccess,
+        }),
     });
   };
 

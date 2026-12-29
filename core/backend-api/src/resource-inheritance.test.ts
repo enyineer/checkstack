@@ -100,6 +100,33 @@ describe("ResourceInheritanceRegistry", () => {
   });
 });
 
+describe("before a child loses its last parent link", () => {
+  const edit = { childType: "incident.incident", childId: "i1" };
+
+  it("asks only when no parent is left", async () => {
+    const registry = new ResourceInheritanceRegistry();
+    const listener = mock(async () => {});
+    const off = registry.onLastLinkRemoval(listener);
+    await registry.beforeLinksChange({ ...edit, parentIds: ["s1"] });
+    expect(listener).not.toHaveBeenCalled();
+    await registry.beforeLinksChange({ ...edit, parentIds: [] });
+    expect(listener).toHaveBeenCalledWith(edit);
+    off();
+    await registry.beforeLinksChange({ ...edit, parentIds: [] });
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failure reaches the contributor, so it does not write the edit", async () => {
+    const registry = new ResourceInheritanceRegistry();
+    registry.onLastLinkRemoval(async () => {
+      throw new Error("auth is unreachable");
+    });
+    await expect(
+      registry.beforeLinksChange({ ...edit, parentIds: [] }),
+    ).rejects.toThrow("auth is unreachable");
+  });
+});
+
 describe("links-changed listener failures", () => {
   it("never fail the contributor, and are reported instead of swallowed", async () => {
     const reported: Array<{ childType: string; error: unknown }> = [];

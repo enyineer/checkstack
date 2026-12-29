@@ -214,6 +214,7 @@ export const identityProcedures = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -236,6 +237,7 @@ export const identityProcedures = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -260,6 +262,7 @@ export const identityProcedures = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -287,6 +290,7 @@ export const identityProcedures = {
     },
     operationType: "mutation",
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(
@@ -305,6 +309,7 @@ export const identityProcedures = {
         "Disconnect the current user's address on a personal channel (for example their Backstage user); alerts stop going there until they connect it again. Find channels with {{tool:notification.getMyChannelIdentities}}.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
   })
     .input(z.object({ strategyId: StrategyIdInput }))

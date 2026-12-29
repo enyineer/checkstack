@@ -1,4 +1,5 @@
 import { isRuleGranted, type AccessRule } from "@checkstack/common";
+import { ACCESS_IDS_PER_CALL } from "./access-id-batches";
 import type { AuthService } from "./types";
 
 /**
@@ -9,9 +10,6 @@ export type ReadableObjectCaller =
   | { type: "user" | "application"; id: string; accessRules?: string[] }
   | { type: "service" }
   | undefined;
-
-/** Max ids per auth call (the auth service caps `objectIds`). */
-const IDS_PER_CALL = 500;
 
 /**
  * The subset of `ids` (objects of `rule`'s resource type) the caller may READ,
@@ -28,8 +26,8 @@ const IDS_PER_CALL = 500;
  * incidents listed for a system authorized by `parent` on `catalog.system`:
  * the parent gate says nothing about a team-private incident attached to that
  * system, so the handler drops the incidents this returns no verdict for.
- * Batched (one auth call per 500 ids). Fails CLOSED: an auth error yields an
- * empty set.
+ * Batched (one auth call per 500 ids). An auth error is thrown: an empty set
+ * would read as "there is nothing here".
  */
 export async function filterReadableObjectIds({
   user,
@@ -55,43 +53,38 @@ export async function filterReadableObjectIds({
   if (unique.length === 0) return new Set();
   if (user?.type === "service") return new Set(unique);
   const chunks: string[][] = [];
-  for (let i = 0; i < unique.length; i += IDS_PER_CALL) {
-    chunks.push(unique.slice(i, i + IDS_PER_CALL));
+  for (let i = 0; i < unique.length; i += ACCESS_IDS_PER_CALL) {
+    chunks.push(unique.slice(i, i + ACCESS_IDS_PER_CALL));
   }
-  try {
-    if (!user) {
-      const anonymousRules = await auth.getAnonymousAccessRules();
-      if (!isRuleGranted({ granted: anonymousRules, rule: rule.qualifiedId })) {
-        return new Set();
-      }
-      const visible = await Promise.all(
-        chunks.map((objectIds) =>
-          auth.filterPublicObjectIds({ objectType, objectIds }),
-        ),
-      );
-      return new Set(visible.flat());
+  if (!user) {
+    const anonymousRules = await auth.getAnonymousAccessRules();
+    if (!isRuleGranted({ granted: anonymousRules, rule: rule.qualifiedId })) {
+      return new Set();
     }
-    const hasGlobalAccess = isRuleGranted({
-      granted: user.accessRules ?? [],
-      rule: rule.qualifiedId,
-    });
-    const accessible = await Promise.all(
+    const visible = await Promise.all(
       chunks.map((objectIds) =>
-        auth.listAccessibleObjectIds({
-          userId: user.id,
-          userType: user.type,
-          objectType,
-          objectIds,
-          action: "read",
-          hasGlobalAccess,
-        }),
+        auth.filterPublicObjectIds({ objectType, objectIds }),
       ),
     );
-    return new Set(accessible.flat());
-  } catch {
-    // SECURITY: fail closed.
-    return new Set();
+    return new Set(visible.flat());
   }
+  const hasGlobalAccess = isRuleGranted({
+    granted: user.accessRules ?? [],
+    rule: rule.qualifiedId,
+  });
+  const accessible = await Promise.all(
+    chunks.map((objectIds) =>
+      auth.listAccessibleObjectIds({
+        userId: user.id,
+        userType: user.type,
+        objectType,
+        objectIds,
+        action: "read",
+        hasGlobalAccess,
+      }),
+    ),
+  );
+  return new Set(accessible.flat());
 }
 
 type ReadableFilterArgs = Omit<

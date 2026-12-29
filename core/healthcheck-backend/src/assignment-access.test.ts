@@ -16,7 +16,8 @@ import {
  * configuration that is not private yields every assignment row, so does a
  * team role that manages the configuration (direct, or Editor on every
  * assigned system); other readers are restricted to the systems they may read,
- * anyone else is forbidden, and any auth (S2S) failure fails CLOSED.
+ * anyone else is forbidden, and an auth (S2S) failure never widens access:
+ * a list throws, a single check denies.
  */
 
 const QUALIFIED_READ = "healthcheck.healthcheck.read";
@@ -269,7 +270,7 @@ describe("listReadableSystemIds", () => {
     ).resolves.toEqual([]);
   });
 
-  test("fails CLOSED when the auth S2S errors", async () => {
+  test("throws when the auth S2S errors, never an empty answer", async () => {
     const auth = authWith({
       listAccessibleObjectIds: async () => {
         throw new Error("auth down");
@@ -282,7 +283,7 @@ describe("listReadableSystemIds", () => {
         user: realUser([]),
         allSystemIds: ["sys-1"],
       }),
-    ).resolves.toEqual([]);
+    ).rejects.toThrow("auth down");
   });
 });
 

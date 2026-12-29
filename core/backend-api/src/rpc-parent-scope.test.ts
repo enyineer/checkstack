@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach } from "bun:test";
 import { foreignResourceType } from "@checkstack/common";
 import { call, implement } from "@orpc/server";
 import { z } from "zod";
+import { ACCESS_IDS_PER_CALL } from "./access-id-batches";
 import { autoAuthMiddleware, RpcContext } from "./rpc";
 import { createMockRpcContext } from "./internal-test-context";
 import { defineResource, proc } from "@checkstack/common";
@@ -344,5 +345,100 @@ describe("parentScope recordKey applies the own rule per record", () => {
       { context: withRule },
     );
     expect(Object.keys(some.bySystem)).toEqual(["s1"]);
+  });
+});
+
+describe("a request naming many parents", () => {
+  const create = proc({
+    userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
+    operationType: "mutation",
+    access: [incidentAccess.manage],
+    instanceAccess: {
+      by: "create",
+      parent: { type: foreignResourceType({ qualified: "catalog.system" }), idParam: "systemIds" },
+    },
+  })
+    .input(z.object({ systemIds: z.array(z.string()) }))
+    .output(z.object({ id: z.string() }));
+
+  /** Counts the auth calls one request makes; `denied` systems are refused. */
+  function counting({ denied = [] }: { denied?: string[] } = {}) {
+    const base = createMockRpcContext();
+    const calls = { check: 0, batches: [] as number[] };
+    const context: RpcContext = {
+      ...base,
+      user: { type: "user", id: "u1", accessRules: ["test-plugin.incident.read"] },
+      auth: {
+        ...base.auth,
+        check: async ({ objectId }) => {
+          calls.check++;
+          return { hasAccess: !denied.includes(objectId) };
+        },
+        listAccessibleObjectIds: async ({ objectIds }) => {
+          calls.batches.push(objectIds.length);
+          return objectIds.filter((id) => !denied.includes(id));
+        },
+        authorizeCreate: async ({ alreadyAuthorized }) => {
+          if (!alreadyAuthorized) throw new Error("not authorized");
+          return { ownerTeamId: null, isPrivate: false };
+        },
+      },
+    };
+    return { context, calls };
+  }
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `s${i}`);
+  const readMany = implement(contracts.readForSystems)
+    .$context<RpcContext>()
+    .use(autoAuthMiddleware)
+    .handler(() => ({ ok: true }));
+  const createMany = implement(create)
+    .$context<RpcContext>()
+    .use(autoAuthMiddleware)
+    .handler(() => ({ id: "i1" }));
+
+  it("asks about each parent once, in batches, for a read and for a create", async () => {
+    const systemIds = [...ids(1200), ...ids(1200)];
+    for (const run of [
+      (context: RpcContext) => call(readMany, { systemIds }, { context }),
+      (context: RpcContext) => call(createMany, { systemIds }, { context }),
+    ]) {
+      const { context, calls } = counting();
+      await run(context);
+      expect(calls.check).toBe(0);
+      expect(calls.batches).toEqual([ACCESS_IDS_PER_CALL, ACCESS_IDS_PER_CALL, 200]);
+    }
+  });
+
+  it("stops at the first batch with a parent the caller may not use", async () => {
+    const { context, calls } = counting({ denied: ["s3"] });
+    await expect(
+      call(readMany, { systemIds: ids(1200) }, { context }),
+    ).rejects.toThrow("catalog.system:s3");
+    expect(calls.batches).toEqual([ACCESS_IDS_PER_CALL]);
+  });
+
+  it("refuses an unbounded list before asking anything", async () => {
+    const { context, calls } = counting();
+    await expect(
+      call(createMany, { systemIds: ids(10_001) }, { context }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(calls).toEqual({ check: 0, batches: [] });
+  });
+
+  it("a record read fails when access could not be checked", async () => {
+    const { context } = counting();
+    context.auth = {
+      ...context.auth,
+      listAccessibleObjectIds: () => Promise.reject(new Error("down")),
+    };
+    const record = implement(contracts.readRecord)
+      .$context<RpcContext>()
+      .use(autoAuthMiddleware)
+      .handler(() => ({ bySystem: { s1: ["i1"] } }));
+    await expect(
+      call(record, { systemIds: ["s1"] }, { context }),
+    ).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
   });
 });

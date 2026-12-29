@@ -69,6 +69,11 @@ export interface GateHarness {
    * is served as a FAILED read.
    */
   setQueryData: (data: Record<string, unknown>) => void;
+  /**
+   * Procedures whose `mutateAsync` rejects with this error, keyed
+   * `"<pluginId>.<procedure>"`. The call is still recorded.
+   */
+  setMutationErrors: (errors: Record<string, Error>) => void;
   /** Register a value `useApi` returns for an api ref id (e.g. `core.auth`). */
   setApi: (refId: string, value: unknown) => void;
   /** Mutations the component fired, in order. */
@@ -90,6 +95,7 @@ export function createGateHarness(): GateHarness {
   let teamTypes: readonly string[] = [];
   let teamCanCreate = false;
   let queryData: Record<string, unknown> = {};
+  let mutationErrors: Record<string, Error> = {};
   const apis = new Map<string, unknown>();
   const calls: RecordedCall[] = [];
 
@@ -231,6 +237,8 @@ export function createGateHarness(): GateHarness {
         },
         mutateAsync: async (input: unknown) => {
           calls.push({ pluginId, procedure, input });
+          const error = mutationErrors[key];
+          if (error) throw error;
           return {};
         },
       });
@@ -263,11 +271,15 @@ export function createGateHarness(): GateHarness {
     setQueryData: (data) => {
       queryData = data;
     },
+    setMutationErrors: (errors) => {
+      mutationErrors = errors;
+    },
     setApi: (refId, value) => {
       apis.set(refId, value);
     },
     calls,
     reset: () => {
+      mutationErrors = {};
       held = [];
       teamTypes = [];
       teamCanCreate = false;

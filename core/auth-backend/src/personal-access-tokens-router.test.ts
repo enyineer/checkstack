@@ -52,7 +52,12 @@ const viaPat: AuthUser = {
 };
 const viaOAuth: AuthUser = {
   ...alice,
-  credential: { kind: "oauth-token", scopes: ["checkstack:read"] },
+  credential: {
+    kind: "oauth-token",
+    scopes: ["checkstack:read"],
+    grantedRules: [],
+    maxEffect: "destructive",
+  },
 };
 const service: AuthUser = { type: "service", pluginId: "some-plugin" };
 
@@ -303,13 +308,12 @@ describe("personal access token router", () => {
       expect(tokens).toEqual([]);
     });
 
-    it("lets a PAT-authenticated caller read its owner's tokens", async () => {
-      const { tokens } = await call(
-        build().listPersonalAccessTokens,
-        undefined,
-        ctxFor(viaPat),
-      );
-      expect(tokens.map((t) => t.id).toSorted()).toEqual(["a-1", "a-2"]);
+    it("refuses a personal access token and a connected app", async () => {
+      for (const user of [viaPat, viaOAuth]) {
+        await expect(
+          call(build().listPersonalAccessTokens, undefined, ctxFor(user)),
+        ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      }
     });
 
     it("rejects a service principal", async () => {

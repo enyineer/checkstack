@@ -27,7 +27,7 @@ import {
  *   unrestricted (shared, cacheable) query is used for the common case.
  * - service callers are trusted.
  *
- * Fails CLOSED: an auth error yields an empty scope.
+ * An auth error is thrown: an empty scope would read as "no anomalies".
  */
 export async function resolveAnomalySystemScope({
   user,
@@ -60,7 +60,7 @@ export async function resolveAnomalySystemScope({
  * The systems among `systemIds` whose anomaly-rule parts (per-system
  * exceptions, open anomaly counts) `listAnomalyRules` may show the caller, or
  * `undefined` for "no restriction" (a service, or every system readable).
- * Fails CLOSED like {@link resolveAnomalySystemScope}.
+ * Throws on an auth error like {@link resolveAnomalySystemScope}.
  */
 export async function resolveAnomalyRuleSystemScope({
   user,

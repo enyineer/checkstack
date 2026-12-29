@@ -205,6 +205,7 @@ describe("Teams and Resource Access Control", () => {
           get: () => undefined,
           inheritance: {
             onLinksChanged: () => {},
+            onLastLinkRemoval: () => {},
             list: () => [
               { parentType: "catalog.system", childType: "incident.incident" },
               { parentType: "catalog.system", childType: "slo.slo" },

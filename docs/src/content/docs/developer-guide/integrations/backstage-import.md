@@ -57,6 +57,8 @@ Two other ways to link exist, and neither is proof by the person:
 
 Both create an admin-confirmed link (stored as `vouched`), labeled "Linked by an admin". Both are previewed first: `backstage.previewIdentityMapping` takes the method, the Backstage user key and the Checkstack sign-in provider, and returns the counts an admin reads ("412 matched", "37 without an account", "2 values shared by several people") and the people by account name. A key that maps to more than one account on either side is ambiguous and never links. `backstage.confirmIdentityMapping` confirms the matches in bulk: each match is stored as an active `vouched` identity in the personal-identity store (the Backstage channel), so the link works exactly like a proven one for delivery, and each is written to the identity audit log. The confirm re-runs the plan and drops any match the matcher would call ambiguous, so "ambiguous never links" holds at write time and not only in the preview.
 
+`backstage.applyTeamSync` and `backstage.confirmIdentityMapping` are interactive-only: an admin runs them signed in to Checkstack. A personal access token or a connected app can preview, and gets `403` on these two.
+
 Every link decision is written to an identity audit log (the connect, the vouched mapping, the bulk confirmation and the disconnect). The bulk confirmation uses the existing `auth.getIdentityAuditLog` trail with the actions `channel-identity-vouched` and `channel-identity-disconnected`; a team sync apply uses `team-sync-applied`.
 
 ## The admin setup page

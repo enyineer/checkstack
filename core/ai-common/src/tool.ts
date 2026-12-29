@@ -156,6 +156,14 @@ export interface AiTool<
    */
   teamGate?: AiToolTeamGate;
   /**
+   * The tool does something only the signed-in person may do (see
+   * `ProcedureMetadata.interactiveOnly`). It is never offered to a caller that
+   * uses a personal access token or a connected app. Projected tools take it
+   * from their contract; a hand-written tool sets it when a procedure it calls
+   * declares it.
+   */
+  interactiveOnly?: true;
+  /**
    * Optional transport restriction. Omitted means the tool is offered over every
    * transport. Applied by the resolver (offering) AND the executor (calling), so
    * a chat-only tool can never be invoked over MCP even by name.

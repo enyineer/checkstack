@@ -124,8 +124,16 @@ const logger = {
   child: () => logger,
 } as unknown as Logger;
 
-function service(world: World) {
-  return createTracestreamService({ storage: world.storage, logger, now: () => NOW });
+function service(
+  world: World,
+  options: Pick<Parameters<typeof createTracestreamService>[0], "beforeLinksChange"> = {},
+) {
+  return createTracestreamService({
+    storage: world.storage,
+    logger,
+    now: () => NOW,
+    ...options,
+  });
 }
 
 describe("stream writes record the lifecycle event through their own transaction", () => {
@@ -275,6 +283,27 @@ describe("system-link writes record the stream's updated event through their own
       ),
     ).rejects.toThrow("links.set failed");
     expect(failing.emitted).toEqual([]);
+  });
+
+  it("setSystemLinks announces the new set first, and writes nothing when that fails", async () => {
+    const world = createWorld({ persistedLinks: ["sys-1"] });
+    const announced: unknown[] = [];
+    await service(world, {
+      beforeLinksChange: async (edit) => {
+        announced.push({ ...edit, steps: [...world.steps] });
+      },
+    }).setSystemLinks({ streamId: "stream-1", systemIds: [] }, { emitHook: world.emitHook });
+    expect(announced).toEqual([{ id: "stream-1", parentIds: [], steps: [] }]);
+
+    const refused = createWorld({ persistedLinks: ["sys-1"] });
+    await expect(
+      service(refused, {
+        beforeLinksChange: async () => {
+          throw new Error("auth is unreachable");
+        },
+      }).setSystemLinks({ streamId: "stream-1", systemIds: [] }, { emitHook: refused.emitHook }),
+    ).rejects.toThrow("auth is unreachable");
+    expect(refused.steps).toEqual([]);
   });
 
   it("removeSystemLinks announces every stream that lost a link, through the delete's tx", async () => {

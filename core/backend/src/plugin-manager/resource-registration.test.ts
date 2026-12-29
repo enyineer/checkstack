@@ -133,6 +133,13 @@ describe("createResourceRegistrar", () => {
       registration.linksChanged();
     })();
     expect(calls).toEqual(["widgets.widget"]);
+    const unlinked: unknown[] = [];
+    inheritance.onLastLinkRemoval(async (edit) => {
+      unlinked.push(edit);
+    });
+    await registration.beforeLinksChange({ id: "w1", parentIds: ["s1"] });
+    await registration.beforeLinksChange({ id: "w1", parentIds: [] });
+    expect(unlinked).toEqual([{ childType: "widgets.widget", childId: "w1" }]);
   });
 
   describe("finalize (default capabilities)", () => {

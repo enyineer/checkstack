@@ -207,3 +207,13 @@ describe("buildAuthorizationSpec", () => {
     expect(spec.summary).toContain("No authentication required");
   });
 });
+
+describe("interactive-only procedures", () => {
+  it("say so in their authorization", () => {
+    const base = { userType: "user" as const, access: [] };
+    const spec = buildAuthorizationSpec({ ...base, interactiveOnly: true }, "auth");
+    expect(spec.interactiveOnly).toBe(true);
+    expect(spec.summary).toContain("Only from your own signed-in session");
+    expect(buildAuthorizationSpec(base, "auth").summary).not.toContain("signed-in session");
+  });
+});

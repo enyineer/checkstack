@@ -341,3 +341,45 @@ describe("filterAccessibleIds (task-source authz)", () => {
     ).toEqual({ accessible: false, ids: [] });
   });
 });
+
+describe("a connected app's access token", () => {
+  const connected = (grantedRules: string[]): AuthUser => ({
+    type: "user",
+    id: "u-team",
+    accessRules: [],
+    credential: {
+      kind: "oauth-token",
+      scopes: grantedRules,
+      grantedRules,
+      maxEffect: "read",
+    },
+  });
+
+  it("uses its user's team roles only for the sources it was granted", async () => {
+    const resolver = resolverWithGrants();
+    const out = await gateSources({
+      principal: connected(["healthcheck.status.read"]),
+      inputs,
+      resolver,
+    });
+    expect(out.map((r) => [r.sourceId, r.drafts.length])).toEqual([
+      ["healthcheck", 1],
+      ["logstream", 0],
+    ]);
+    expect(resolver.calls.map((call) => call.resourceType)).toEqual([
+      "healthcheck.status",
+    ]);
+  });
+
+  it("filterAccessibleIds answers nothing for a rule it was not granted", async () => {
+    const ask = (grantedRules: string[]) =>
+      filterAccessibleIds({
+        principal: connected(grantedRules),
+        accessRule: hcRule,
+        ids: ["s1"],
+        resolver: resolverWithGrants(),
+      });
+    expect((await ask([])).ids).toEqual([]);
+    expect((await ask(["healthcheck.status.read"])).ids).toEqual(["s1"]);
+  });
+});

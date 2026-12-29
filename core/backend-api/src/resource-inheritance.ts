@@ -59,6 +59,12 @@ export type InheritanceLinksListener = (args: {
   childType: string;
 }) => void | Promise<void>;
 
+/** Asked before a child loses its last parent link; throwing stops the edit. */
+export type LastLinkRemovalListener = (args: {
+  childType: string;
+  childId: string;
+}) => Promise<void>;
+
 /**
  * Registry of {@link ResourceInheritanceEdge}s keyed by child type. Domain
  * plugins call {@link register} in their init; the auth backend reads via
@@ -92,6 +98,7 @@ export class ResourceInheritanceRegistry {
     idOf: (edge) => edge.childType,
   });
   private readonly listeners = new Set<InheritanceLinksListener>();
+  private readonly lastLinkListeners = new Set<LastLinkRemovalListener>();
 
   /**
    * Register the edge of a child type. Registering a type twice throws. A type
@@ -143,6 +150,42 @@ export class ResourceInheritanceRegistry {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  /**
+   * Be asked before a child loses its LAST parent link (the auth backend writes
+   * the child's privacy and teams onto it). Returns an unsubscribe function.
+   */
+  onLastLinkRemoval(listener: LastLinkRemovalListener): () => void {
+    this.lastLinkListeners.add(listener);
+    return () => {
+      this.lastLinkListeners.delete(listener);
+    };
+  }
+
+  /**
+   * CONTRACT FOR CONTRIBUTORS: call this BEFORE an edit that removes parent
+   * links of an existing child, while the old links are still stored, with every
+   * parent it will have afterwards. A child can be private, and reachable for
+   * its teams, only through its parents; when none is left, that is written onto
+   * the child itself first.
+   *
+   * Unlike {@link linksChanged} this THROWS when it fails: do not remove the
+   * links then, or a private child would become visible to everybody.
+   */
+  async beforeLinksChange({
+    childType,
+    childId,
+    parentIds,
+  }: {
+    childType: string;
+    childId: string;
+    parentIds: readonly string[];
+  }): Promise<void> {
+    if (parentIds.length > 0) return;
+    for (const listener of this.lastLinkListeners) {
+      await listener({ childType, childId });
+    }
   }
 
   /**

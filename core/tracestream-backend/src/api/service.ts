@@ -2,6 +2,7 @@ import type { ReadScope } from "@checkstack/common";
 import {
   emitResourceLifecycle,
   type EmitHookFn,
+  type ResourceRegistration,
   type RpcClient,
 } from "@checkstack/backend-api";
 import { type Logger } from "@checkstack/common";
@@ -143,6 +144,7 @@ export function createTracestreamService({
   sourceLifecycle,
   validateEnvironment = acceptAnyEnvironment,
   onLinksChanged,
+  beforeLinksChange,
   now = () => new Date(),
 }: {
   storage: Storage;
@@ -169,6 +171,12 @@ export function createTracestreamService({
    * edited, a stream deleted) to the team-access inheritance edge.
    */
   onLinksChanged?: () => Promise<void>;
+  /**
+   * Called before a stream's links are replaced, while the old ones are stored.
+   * When it throws, nothing is written: a stream that is private only through
+   * its systems must not become visible.
+   */
+  beforeLinksChange?: ResourceRegistration["beforeLinksChange"];
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
 }): TracestreamService {
@@ -437,6 +445,7 @@ export function createTracestreamService({
       // readable by the caller (the injected authorizer) BEFORE calling this.
       // The replacement and the `updated` event (only for a real change) are
       // ONE transaction.
+      await beforeLinksChange?.({ id: streamId, parentIds: systemIds });
       await storage.withWriteTransaction(async ({ tx, systemLinks }) => {
         const previous = new Set(
           await systemLinks.listSystemIdsForStream({ streamId }),

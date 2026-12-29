@@ -82,7 +82,7 @@ export function createResourceRegistrar({
 
   const registry = (): ResourceResolverRegistry => {
     if (!resolverRegistry) {
-      throw pluginError({ code: "CSP407", message: `Plugin "${pluginId}" used a resource registration before its init started; call provide() / linksChanged() from init().` });
+      throw pluginError({ code: "CSP407", message: `Plugin "${pluginId}" used a resource registration before its init started; call provide() / linksChanged() / beforeLinksChange() from init().` });
     }
     return resolverRegistry;
   };
@@ -130,6 +130,12 @@ export function createResourceRegistrar({
         },
         linksChanged: () =>
           registry().inheritance.linksChanged({ childType: resource.type }),
+        beforeLinksChange: ({ id, parentIds }) =>
+          registry().inheritance.beforeLinksChange({
+            childType: resource.type,
+            childId: id,
+            parentIds,
+          }),
       };
     },
 

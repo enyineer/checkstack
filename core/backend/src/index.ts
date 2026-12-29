@@ -45,7 +45,6 @@ import {
   countLabel,
   extractErrorMessage,
   flattenAccessRules,
-  isRuleGranted,
   pluginErrorCodeOf,
 } from "@checkstack/common";
 import {
@@ -96,6 +95,7 @@ import { PostgresPluginArtifactStore } from "./services/plugin-artifact-store";
 import { DefaultPluginInstallerRegistry } from "./services/plugin-installers/installer-registry";
 import { randomUUID } from "node:crypto";
 import { PluginEventRecorder } from "./services/plugin-event-recorder";
+import { mayWriteOnRoute, privateChannelUserId } from "./utils/route-access";
 import { authenticationUnavailableResponse } from "./plugin-manager/request-authentication";
 import { createPluginInstanceStates } from "./services/plugin-instance-states";
 import { createPluginJobs } from "./plugin-manager/plugin-jobs";
@@ -967,10 +967,13 @@ const init = async () => {
     // and oRPC procedures do (see auth-backend router.ts) - a bare
     // `includes(requiredAccess)` would 403 every admin on this hand-rolled
     // multipart route.
-    const hasAccess =
-      isRuleGranted({ granted: accessRules, rule: requiredAccess }) ||
-      isRuleGranted({ granted: anonymous, rule: requiredAccess });
-    if (!hasAccess) {
+    if (
+      !mayWriteOnRoute({
+        user,
+        granted: [...accessRules, ...anonymous],
+        rule: requiredAccess,
+      })
+    ) {
       return c.json({ error: "Access denied" }, 403);
     }
 
@@ -1625,10 +1628,7 @@ const fetch = async (
         if (response) return response;
         throw error;
       }
-      // Only RealUser (type: 'user') can have a private channel
-      if (user?.type === "user") {
-        userId = user.id;
-      }
+      userId = privateChannelUserId({ user });
     }
 
     const success = server.upgrade(req, {

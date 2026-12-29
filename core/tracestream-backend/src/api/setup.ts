@@ -86,6 +86,7 @@ export function registerApi({
   }): Promise<string[]>;
 } {
   const onLinksChanged = () => registration.linksChanged();
+  const beforeLinksChange = registration.beforeLinksChange;
   const baseService = createTracestreamService({
     storage,
     logger,
@@ -97,6 +98,7 @@ export function registerApi({
       }),
     }),
     onLinksChanged,
+    beforeLinksChange,
   });
   const service: typeof baseService = {
     ...baseService,

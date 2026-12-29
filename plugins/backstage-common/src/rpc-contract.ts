@@ -300,6 +300,7 @@ export const backstageContract = {
    */
   applyTeamSync: proc({
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.teams.manage],
     instanceAccess: { by: "global" },
     docs: {
@@ -376,6 +377,7 @@ export const backstageContract = {
    */
   confirmIdentityMapping: proc({
     userType: "user",
+    interactiveOnly: true,
     access: [authAccess.users.manage],
     instanceAccess: { by: "global" },
     docs: {

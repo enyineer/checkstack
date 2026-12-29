@@ -22,7 +22,7 @@ import {
  * anonymous role and never see team-private objectives or systems).
  */
 
-/** Caller-readable subset of SLO objective ids. Fails closed. */
+/** Caller-readable subset of SLO objective ids. An auth error is thrown. */
 export async function readableObjectiveIds({
   user,
   auth,
@@ -36,32 +36,28 @@ export async function readableObjectiveIds({
   if (unique.length === 0) return new Set();
   if (user?.type === "service") return new Set(unique);
   const ruleId = sloAccess.slo.read.qualifiedId;
-  try {
-    if (!user) {
-      const anon = await auth.getAnonymousAccessRules();
-      if (!isRuleGranted({ granted: anon, rule: ruleId })) return new Set();
-      // Anonymous holds no team grants: team-private objectives stay hidden.
-      return new Set(
-        await auth.filterPublicObjectIds({
-          objectType: sloResourceTypes.slo,
-          objectIds: unique,
-        }),
-      );
-    }
-    const rules = user.accessRules ?? [];
+  if (!user) {
+    const anon = await auth.getAnonymousAccessRules();
+    if (!isRuleGranted({ granted: anon, rule: ruleId })) return new Set();
+    // Anonymous holds no team grants: team-private objectives stay hidden.
     return new Set(
-      await auth.listAccessibleObjectIds({
-        userId: user.id,
-        userType: user.type,
+      await auth.filterPublicObjectIds({
         objectType: sloResourceTypes.slo,
         objectIds: unique,
-        action: "read",
-        hasGlobalAccess: isRuleGranted({ granted: rules, rule: ruleId }),
       }),
     );
-  } catch {
-    return new Set();
   }
+  const rules = user.accessRules ?? [];
+  return new Set(
+    await auth.listAccessibleObjectIds({
+      userId: user.id,
+      userType: user.type,
+      objectType: sloResourceTypes.slo,
+      objectIds: unique,
+      action: "read",
+      hasGlobalAccess: isRuleGranted({ granted: rules, rule: ruleId }),
+    }),
+  );
 }
 
 /**

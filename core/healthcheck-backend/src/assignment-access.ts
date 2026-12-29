@@ -192,7 +192,7 @@ export function canManageConfigurationByTeam({
  * system, or via the global `catalog.system.read`/`.manage` rule (the
  * parent convention). The global flag is passed to the platform decision
  * (never short-circuited here), so a team-private system stays hidden from a
- * global reader without a team role. FAILS CLOSED on S2S errors.
+ * global reader without a team role. An S2S error is thrown.
  */
 export async function listReadableSystemIds({
   auth,
@@ -206,22 +206,17 @@ export async function listReadableSystemIds({
   if (!isGrantHolder(user)) return [];
   if (allSystemIds.length === 0) return [];
   const rules = user.accessRules ?? [];
-  try {
-    return await auth.listAccessibleObjectIds({
-      userId: user.id,
-      userType: user.type,
-      objectType: catalogResourceTypes.system,
-      objectIds: allSystemIds,
-      action: "read",
-      hasGlobalAccess: isRuleGranted({
-        granted: rules,
-        rule: QUALIFIED_SYSTEM_READ_RULE,
-      }),
-    });
-  } catch {
-    // SECURITY: fail closed - an auth outage must not widen access.
-    return [];
-  }
+  return await auth.listAccessibleObjectIds({
+    userId: user.id,
+    userType: user.type,
+    objectType: catalogResourceTypes.system,
+    objectIds: allSystemIds,
+    action: "read",
+    hasGlobalAccess: isRuleGranted({
+      granted: rules,
+      rule: QUALIFIED_SYSTEM_READ_RULE,
+    }),
+  });
 }
 
 /**

@@ -1,9 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import type { AuthUser } from "@checkstack/backend-api";
+import type { AuthUser, RealUser } from "@checkstack/backend-api";
 import { type RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAiToolRegistry } from "./tool-registry";
-import { createAiToolResolver, principalSatisfiesRules } from "./resolver";
+import {
+  createAiToolResolver,
+  isAllowedByTeamGrant,
+  principalSatisfiesRules,
+} from "./resolver";
 
 describe("principalSatisfiesRules level implication", () => {
   test("a higher level of the same resource satisfies a lower-level requirement", () => {
@@ -288,5 +292,47 @@ describe("team-grant aware tool visibility", () => {
         tool: teamTool(),
       }),
     ).toBe(true);
+  });
+});
+
+describe("tools a delegated credential may see", () => {
+  const holder = (
+    credential?: RealUser["credential"],
+    accessRules = ["*"],
+  ): RealUser => ({ type: "user", id: "u1", accessRules, credential });
+  const app: RealUser["credential"] = {
+    kind: "oauth-token",
+    scopes: ["incident.incident.read"],
+    grantedRules: ["incident.incident.read"],
+    maxEffect: "destructive",
+  };
+
+  test("an interactive-only tool is offered to the user's own session only", () => {
+    const registry = createAiToolRegistry();
+    registry.register({ ...tool("channel_propose", []), interactiveOnly: true });
+    const resolver = createAiToolResolver({ registry });
+    const names = (principal: AuthUser) =>
+      resolver.resolveTools(principal).map((t) => t.id);
+    expect(names(holder())).toEqual(["channel_propose"]);
+    expect(names(holder({ kind: "personal-access-token", tokenId: "t1" }))).toEqual([]);
+    expect(names(holder(app))).toEqual([]);
+  });
+
+  test("a team role opens a tool only when the token was granted its rule", async () => {
+    const allowed = (rule: string) =>
+      isAllowedByTeamGrant({
+        principal: holder(app, []),
+        tool: {
+          ...tool("x", [rule]),
+          teamGate: {
+            ruleId: rule,
+            objectType: rule.split(".").slice(0, 2).join("."),
+            action: "read",
+          },
+        },
+        hasTypeGrant: async () => true,
+      });
+    expect(await allowed("incident.incident.read")).toBe(true);
+    expect(await allowed("catalog.system.read")).toBe(false);
   });
 });

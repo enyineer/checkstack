@@ -83,8 +83,8 @@ export function resolveHistoryScope({
 
 /**
  * Resolve which of `allConfigurationIds` the caller may MANAGE via team
- * grants on the CONFIGURATION itself. FAILS CLOSED: an S2S error yields an
- * empty set, i.e. narrower access, never wider.
+ * grants on the CONFIGURATION itself. An S2S error is thrown: an empty
+ * set would read as "no runs".
  */
 export async function listTeamManageableConfigurationIds({
   auth,
@@ -97,26 +97,21 @@ export async function listTeamManageableConfigurationIds({
 }): Promise<string[]> {
   if (!isGrantHolder(user)) return [];
   if (allConfigurationIds.length === 0) return [];
-  try {
-    return await auth.listAccessibleObjectIds({
-      userId: user.id,
-      userType: user.type,
-      objectType: healthCheckResourceTypes.configuration,
-      objectIds: allConfigurationIds,
-      action: "manage",
-      hasGlobalAccess: false,
-    });
-  } catch {
-    // SECURITY: fail closed - an auth outage must not widen the feed.
-    return [];
-  }
+  return await auth.listAccessibleObjectIds({
+    userId: user.id,
+    userType: user.type,
+    objectType: healthCheckResourceTypes.configuration,
+    objectIds: allConfigurationIds,
+    action: "manage",
+    hasGlobalAccess: false,
+  });
 }
 
 /**
  * Resolve which of `allSystemIds` the caller may MANAGE - via a team grant on
  * the system, or via the global `catalog.system.manage` rule (the parent
  * convention). A system's owning team sees every run of that system, even for
- * configurations owned elsewhere. FAILS CLOSED on S2S errors.
+ * configurations owned elsewhere. An S2S error is thrown.
  */
 export async function listManageableSystemIds({
   auth,
@@ -133,19 +128,14 @@ export async function listManageableSystemIds({
   if (isRuleGranted({ granted: rules, rule: QUALIFIED_SYSTEM_MANAGE_RULE })) {
     return allSystemIds;
   }
-  try {
-    return await auth.listAccessibleObjectIds({
-      userId: user.id,
-      userType: user.type,
-      objectType: catalogResourceTypes.system,
-      objectIds: allSystemIds,
-      action: "manage",
-      hasGlobalAccess: false,
-    });
-  } catch {
-    // SECURITY: fail closed - an auth outage must not widen the feed.
-    return [];
-  }
+  return await auth.listAccessibleObjectIds({
+    userId: user.id,
+    userType: user.type,
+    objectType: catalogResourceTypes.system,
+    objectIds: allSystemIds,
+    action: "manage",
+    hasGlobalAccess: false,
+  });
 }
 
 /**

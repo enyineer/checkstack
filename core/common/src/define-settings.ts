@@ -99,6 +99,12 @@ export interface DefineSettingsOptions<
    * manager's editor needs (the write stays global). See `rlac.md`.
    */
   readScope?: "global" | "type";
+  /**
+   * Refuse the UPDATE procedure for access tokens and connected apps
+   * (`ProcedureMetadata.interactiveOnly`): for settings that bound what those
+   * credentials may do.
+   */
+  updateInteractiveOnly?: true;
 }
 
 /** A settings definition. See {@link defineSettings}. */
@@ -177,6 +183,7 @@ function buildUpdateProcedure<Input, Redacted>({
   settingsId,
   input,
   output,
+  interactiveOnly,
 }: {
   access: AccessRule;
   title: Text;
@@ -184,12 +191,14 @@ function buildUpdateProcedure<Input, Redacted>({
   settingsId: string;
   input: z.ZodType<Input, Input>;
   output: z.ZodType<Redacted, Redacted>;
+  interactiveOnly?: true;
 }) {
   return proc({
     userType: "user",
     access: [access],
     instanceAccess: { by: "global" },
     settings: { id: settingsId, kind: "update" } as const,
+    ...(interactiveOnly ? { interactiveOnly } : {}),
     ai: { effect: "mutate", label: title, description },
   })
     .input(input)
@@ -271,6 +280,7 @@ export function defineSettings<
           UpdateInputOf<TSchema>
         >,
         output: redactedSchema,
+        interactiveOnly: options.updateInteractiveOnly,
       }),
     };
   }

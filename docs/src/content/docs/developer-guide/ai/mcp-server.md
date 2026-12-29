@@ -126,7 +126,7 @@ The write level of a connection is `min(choice, ceiling)`:
 | `non-destructive` | Read and mutate tools; destructive tools are not listed and a call is refused with `403` |
 | `all` | Everything the principal may call |
 
-ai-backend reads the ceiling on every request through the service procedure `getMcpWriteToolsPolicy` (auth-backend), so a change applies on every pod at once. If the ceiling cannot be read, the server fails closed to `none`. A token issued before the per-connection choice existed carries no level scope, reads as `all`, and so keeps its previous, ceiling-capped level.
+ai-backend reads the ceiling on every request through the service procedure `getMcpWriteToolsPolicy` (auth-backend), so a change applies on every pod at once. If the ceiling cannot be read, the server fails closed to `none`. A token without a level scope reads as `all` only when it was granted an `operate` or `manage` rule by name, and as `none` otherwise. The same level applies when the token is used on the RPC and REST routes (see [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/)).
 
 ```ts
 import { resolveEffectiveWriteTools } from "@checkstack/auth-common";
@@ -183,7 +183,8 @@ Better Auth's `/oauth2/delete-consent` only deletes the consent row: issued acce
 
 ```ts
 // core/auth-common: self-service, always scoped to the caller
-listMySessions: proc({ userType: "user", access: [], ai: { label: "List my sessions", effect: "read", description: "..." } })
+// and interactive-only: no access token or connected app may call them
+listMySessions: proc({ userType: "user", access: [], interactiveOnly: true, ai: { exclude: "..." } })
 revokeMySession: proc({ ... }).input(z.object({
   kind: z.enum(["browser", "oauth-client"]),
   id: z.string(), // session id or OAuth client_id

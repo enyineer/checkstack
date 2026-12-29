@@ -9,6 +9,56 @@ import { PluginHttpHandlers } from "./plugin-http-handlers";
  * on `hasAnyTypeGrant`.
  */
 describe("team access while the auth plugin is unreachable", () => {
+  const authWith = async (authClient: unknown) => {
+    const { registerCoreServices } = await vi.importActual<typeof import("./core-services")>("./core-services");
+    const registry = new ServiceRegistry();
+    registerCoreServices({
+      registry,
+      pluginRpcRouters: new Map(),
+      pluginHttpHandlers: new PluginHttpHandlers(),
+      pluginContractRegistry: new Map(),
+    });
+    registry.registerFactory(coreServices.rpcClient, () => ({ forPlugin: () => authClient as never }));
+    return registry.get(coreServices.auth, { pluginId: "widget" });
+  };
+  const listing = {
+    userId: "u1",
+    userType: "user",
+    objectType: "widget.widget",
+    action: "read",
+    hasGlobalAccess: false,
+  } as const;
+
+  it("listAccessibleObjectIds rejects instead of reporting that nothing is accessible", async () => {
+    const auth = await authWith({
+      listAccessibleObjectIds: () => Promise.reject(new Error("auth is unreachable")),
+    });
+    await expect(
+      auth.listAccessibleObjectIds({ ...listing, objectIds: ["w1"] }),
+    ).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+  });
+
+  it("resolveReadScope rejects instead of reporting an empty list", async () => {
+    const auth = await authWith({
+      resolveReadScope: () => Promise.reject(new Error("auth is unreachable")),
+    });
+    await expect(auth.resolveReadScope(listing)).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+  });
+
+  it("listAccessibleObjectIds asks for a long list in parts and joins the answers", async () => {
+    const sizes: number[] = [];
+    const auth = await authWith({
+      listAccessibleObjectIds: async ({ objectIds }: { objectIds: string[] }) => {
+        sizes.push(objectIds.length);
+        return objectIds;
+      },
+    });
+    const objectIds = Array.from({ length: 1201 }, (_, i) => `w${i}`);
+    const readable = await auth.listAccessibleObjectIds({ ...listing, objectIds });
+    expect(readable.toSorted()).toEqual(objectIds.toSorted());
+    expect(sizes.toSorted((a, b) => b - a)).toEqual([500, 500, 201]);
+  });
+
   it("hasAnyTypeGrant rejects instead of reporting a grant", async () => {
     // The test preload replaces this module; this loads the real one.
     const { registerCoreServices } = await vi.importActual<typeof import("./core-services")>("./core-services");

@@ -54,19 +54,19 @@ describe("createReadableIds", () => {
     expect(listAccessibleObjectIds).not.toHaveBeenCalled();
   });
 
-  it("fails closed when the auth service errors", async () => {
+  it("throws when the auth service errors, never an empty answer", async () => {
     const auth = {
       listAccessibleObjectIds: async () => {
         throw new Error("down");
       },
     };
-    expect(
-      await createReadableIds({ auth, user })({
+    await expect(
+      createReadableIds({ auth, user })({
         resourceType: "x.y",
         resolver: resolver("x.y.read"),
         ids: ["a"],
       }),
-    ).toEqual([]);
+    ).rejects.toThrow("down");
   });
 
   it("returns the ids the auth service grants", async () => {

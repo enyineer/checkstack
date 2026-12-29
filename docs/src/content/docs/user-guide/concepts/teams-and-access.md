@@ -136,6 +136,12 @@ An incident that also touches a system that is not private stays visible to peop
 > [!NOTE]
 > Private is enforced on the resource you set it on, plus what is attached to it. A system's sub-records (contacts and links) follow the **system's** access, so making the system private also hides them.
 
+**Privacy stays when the system goes.** When you delete a private system, what stays behind and was private only through it (an incident, a maintenance, a health check) becomes private itself, and the teams of the system keep the role they had on it. Nothing becomes visible because its system is gone. The same holds when you take something off its last system, for example when you unassign a health check, unlink a stream or remove every system from a status page. To make it visible again, switch off **Private** in its **Access** section.
+
+One case is not covered: a status page that shows a group follows the systems in the group. When the last private system leaves the group, the page is no longer private through it. If the page must stay hidden, switch on **Private** in the page's own **Access** section.
+
+**A private resource always keeps a team.** Nobody without a team role can open a private resource, administrators included. Checkstack therefore refuses to delete a team, or to remove it from a resource, while it is the only team that can open something private. The message names what would be lost: give another team access to it, or make it visible to everyone, and try again.
+
 ## Admin vs member
 
 Two practical distinctions you will hit:
@@ -154,7 +160,7 @@ Every team-related action maps to an access rule (granted via a role) and, for s
 | View ALL teams (and "who can change this" on any resource) | `auth.teams.read` |
 | View your OWN team(s) and their members | be a member or manager of the team (no global rule needed) |
 | Create a team | `auth.teams.manage` (admin) |
-| Delete a team | `auth.teams.manage` (admin) |
+| Delete a team | `auth.teams.manage` (admin). Refused while the team is the only one that can open a private resource |
 | Rename / edit a team's details | be a manager of that team (or `auth.teams.manage`) |
 | Add / remove team members | be a manager of that team (or `auth.teams.manage`) |
 | Promote / demote team managers | be a manager of that team (or `auth.teams.manage`) |

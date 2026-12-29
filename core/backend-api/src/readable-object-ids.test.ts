@@ -109,15 +109,16 @@ describe("filterReadableObjectIds (per principal kind)", () => {
     expect([...result].toSorted()).toEqual(["priv", "pub"]);
   });
 
-  it("fails closed when auth errors", async () => {
-    const result = await filterReadableObjectIds({
-      user: { type: "user", id: "u", accessRules: [rule.qualifiedId] },
-      auth: fakeAuth({ throws: true }),
-      objectType: OBJECT_TYPE,
-      rule,
-      ids,
-    });
-    expect(result.size).toBe(0);
+  it("throws when the auth service errors, never an empty answer", async () => {
+    await expect(
+      filterReadableObjectIds({
+        user: { type: "user", id: "u", accessRules: [rule.qualifiedId] },
+        auth: fakeAuth({ throws: true }),
+        objectType: OBJECT_TYPE,
+        rule,
+        ids,
+      }),
+    ).rejects.toThrow();
   });
 
   it("batches large id sets into chunks of 500", async () => {

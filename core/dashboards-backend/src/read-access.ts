@@ -122,20 +122,16 @@ async function grantedDashboardIds({
   ids: string[];
 }): Promise<Set<string>> {
   if (!user || user.type === "service" || ids.length === 0) return new Set();
-  try {
-    return new Set(
-      await auth.listAccessibleObjectIds({
-        userId: user.id,
-        userType: user.type,
-        objectType: dashboardsResourceTypes.dashboard,
-        objectIds: [...new Set(ids)],
-        action: "read",
-        hasGlobalAccess: false,
-      }),
-    );
-  } catch {
-    return new Set();
-  }
+  return new Set(
+    await auth.listAccessibleObjectIds({
+      userId: user.id,
+      userType: user.type,
+      objectType: dashboardsResourceTypes.dashboard,
+      objectIds: [...new Set(ids)],
+      action: "read",
+      hasGlobalAccess: false,
+    }),
+  );
 }
 
 type VisibleRow = {
@@ -151,7 +147,7 @@ type VisibleRow = {
  * which already folds in the privacy of the dashboard's system (a dashboard of
  * a team-private system is closed to a global reader who holds no team role,
  * and to anonymous visitors). Registered as an inheritance edge, so there is no
- * per-plugin system-readability filter here. Fails CLOSED.
+ * per-plugin system-readability filter here. An auth error is thrown.
  */
 async function platformReachableIds({
   user,
@@ -166,29 +162,25 @@ async function platformReachableIds({
 }): Promise<Set<string>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0 || viewer.kind === "service") return new Set(unique);
-  try {
-    if (!user) {
-      return new Set(
-        await auth.filterPublicObjectIds({
-          objectType: dashboardsResourceTypes.dashboard,
-          objectIds: unique,
-        }),
-      );
-    }
-    if (user.type === "service") return new Set(unique);
+  if (!user) {
     return new Set(
-      await auth.listAccessibleObjectIds({
-        userId: user.id,
-        userType: user.type,
+      await auth.filterPublicObjectIds({
         objectType: dashboardsResourceTypes.dashboard,
         objectIds: unique,
-        action: "read",
-        hasGlobalAccess: viewer.hasReadRule || viewer.hasManageRule,
       }),
     );
-  } catch {
-    return new Set();
   }
+  if (user.type === "service") return new Set(unique);
+  return new Set(
+    await auth.listAccessibleObjectIds({
+      userId: user.id,
+      userType: user.type,
+      objectType: dashboardsResourceTypes.dashboard,
+      objectIds: unique,
+      action: "read",
+      hasGlobalAccess: viewer.hasReadRule || viewer.hasManageRule,
+    }),
+  );
 }
 
 /**
@@ -196,7 +188,7 @@ async function platformReachableIds({
  * {@link canViewDashboard} AND reachable in the platform's decision, which
  * hides dashboards of team-private systems (the dashboard inherits its system's
  * privacy). Global dashboards have no system and are only subject to their own
- * visibility. Fails closed.
+ * visibility. An auth error is thrown, never shown as "no dashboards".
  */
 export async function filterDashboardsForCaller<T extends VisibleRow>({
   user,

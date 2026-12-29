@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import type { AuthService } from "@checkstack/backend-api";
+import { credentialAllowsEffect, type AuthService } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, isAccessRuleSatisfied } from "@checkstack/common";
 import { SPEECH_UPLOAD_ROUTE, voiceAccess } from "@checkstack/voice-common";
@@ -57,7 +57,7 @@ export function createSpeechUploadHandler({
     const allowed =
       user.type === "service" ||
       isAccessRuleSatisfied(user.accessRules ?? [], voiceAccess.provider);
-    if (!allowed)
+    if (!allowed || !credentialAllowsEffect({ user, effect: "mutate" }))
       return json({ error: "You may not manage the voices of calls." }, 403);
 
     const match = PATH_PATTERN.exec(new URL(req.url).pathname);

@@ -56,7 +56,7 @@ import {
   readRunCaptures,
   storeRunCaptures,
 } from "./run-capture-store";
-import { notifyLinksChanged } from "./links-changed";
+import { announceLinksChange, notifyLinksChanged } from "./links-changed";
 import { summarizeRuns, type StatRun } from "./run-stats.logic";
 import {
   storedSecretFieldsOf,
@@ -1409,17 +1409,36 @@ export class HealthCheckService {
     configurationId: string,
     options?: WriteTransactionOptions,
   ) {
-    await this.db.transaction(async (tx) => {
-      await tx
-        .delete(systemHealthChecks)
-        .where(
-          and(
-            eq(systemHealthChecks.systemId, systemId),
-            eq(systemHealthChecks.configurationId, configurationId),
-          ),
-        );
-      await options?.inTransaction?.({ tx });
-    });
+    const applyUnassign = async () => {
+      const assigned = await this.listSystemIdsByConfiguration([configurationId]);
+      const systemIds = assigned.get(configurationId) ?? [];
+      if (systemIds.includes(systemId)) {
+        await announceLinksChange({
+          id: configurationId,
+          parentIds: systemIds.filter((id) => id !== systemId),
+        });
+      }
+      await this.db.transaction(async (tx) => {
+        await tx
+          .delete(systemHealthChecks)
+          .where(
+            and(
+              eq(systemHealthChecks.systemId, systemId),
+              eq(systemHealthChecks.configurationId, configurationId),
+            ),
+          );
+        await options?.inTransaction?.({ tx });
+      });
+    };
+    // One unassign of a check at a time: two at once would each still see the
+    // other's system, and neither would notice that no system is left.
+    const lock = this.secrets?.advisoryLock;
+    await (lock
+      ? lock.withXactLock({
+          key: healthcheckConfigLockKey(configurationId),
+          fn: applyUnassign,
+        })
+      : applyUnassign());
     await notifyLinksChanged();
     // No run will clear this assignment's problems again.
     await deleteHealthCheckProblems({ match: { systemId, configurationId } });

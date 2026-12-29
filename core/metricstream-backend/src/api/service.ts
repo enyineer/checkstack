@@ -6,6 +6,7 @@ import type {
   ScopedQueryRunner,
   RpcClient,
   EmitHookFn,
+  ResourceRegistration,
 } from "@checkstack/backend-api";
 import { emitResourceLifecycle, readScopeSql, withScopedTransaction, notFound,
   containsPattern,
@@ -157,6 +158,7 @@ export function createMetricstreamService({
   sourceLifecycle,
   validateEnvironment = acceptAnyEnvironment,
   onLinksChanged,
+  beforeLinksChange,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -184,6 +186,8 @@ export function createMetricstreamService({
    * edited, a stream deleted) to the team-access inheritance edge.
    */
   onLinksChanged?: () => Promise<void>;
+  /** Asked before a stream's links are replaced (see `createSystemLinkOperations`). */
+  beforeLinksChange?: ResourceRegistration["beforeLinksChange"];
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
 }): MetricstreamService {
@@ -191,6 +195,7 @@ export function createMetricstreamService({
     db,
     now,
     onLinksChanged,
+    beforeLinksChange,
   });
 
   async function getStreamRowOrThrow(id: string) {

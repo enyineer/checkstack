@@ -169,14 +169,15 @@ describe("filterCatalogIdsForCaller", () => {
     expect([...result]).toEqual(["pub", "team"]);
   });
 
-  it("fails closed when the auth service errors", async () => {
-    const result = await filterCatalogIdsForCaller({
-      user: { type: "user", id: "u", accessRules: ["*"] },
-      auth: makeAuth({ fail: true }).auth,
-      kind: "system",
-      ids,
-    });
-    expect(result.size).toBe(0);
+  it("throws when the auth service errors, never an empty answer", async () => {
+    await expect(
+      filterCatalogIdsForCaller({
+        user: { type: "user", id: "u", accessRules: ["*"] },
+        auth: makeAuth({ fail: true }).auth,
+        kind: "system",
+        ids,
+      }),
+    ).rejects.toThrow("down");
   });
 });
 

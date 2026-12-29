@@ -268,6 +268,17 @@ export interface ProcedureMetadataBase {
    */
   instanceAccess?: InstanceAccess;
 
+  /**
+   * Only the person themselves may make this call, in their own signed-in
+   * session: the platform refuses every delegated credential (a personal access
+   * token, an app connected over OAuth / MCP), whatever it was granted. Declare
+   * it on a procedure that changes a sign-in credential, the contact address, a
+   * delivery channel, a session, a token or a team's members, because what such
+   * a call changes outlives the credential that made it. Applications and
+   * services act for themselves and are not affected.
+   */
+  interactiveOnly?: true;
+
   /** Restrict service-to-service calls to specific plugin IDs */
   serviceScope?: string[];
 

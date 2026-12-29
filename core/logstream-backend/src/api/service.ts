@@ -6,6 +6,7 @@ import type {
   RpcClient,
   EventBus,
   EmitHookFn,
+  ResourceRegistration,
 } from "@checkstack/backend-api";
 import {
   emitResourceLifecycle,
@@ -202,6 +203,7 @@ export function createLogstreamService({
   findReferencingChecks,
   validateEnvironment = acceptAnyEnvironment,
   onLinksChanged,
+  beforeLinksChange,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -243,6 +245,8 @@ export function createLogstreamService({
    * edited, a stream deleted) to the team-access inheritance edge.
    */
   onLinksChanged?: () => Promise<void>;
+  /** Asked before a stream's links are replaced (see `createSystemLinkOperations`). */
+  beforeLinksChange?: ResourceRegistration["beforeLinksChange"];
   /**
    * Resolve the health-check names that reference a pattern, so `deletePattern`
    * can refuse (409) and name them. Defaults to "no references" (safe when the
@@ -264,6 +268,7 @@ export function createLogstreamService({
     db,
     now,
     onLinksChanged,
+    beforeLinksChange,
   });
 
   async function getStreamRowOrThrow(id: string) {

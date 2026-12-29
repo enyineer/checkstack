@@ -20,6 +20,7 @@ import {
   coreHooks,
   configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
+import { createLinkingUserReader } from "./linking-user";
 import { createNotificationConfigValidator } from "./config-registry-validator";
 import {
   notificationCapabilities,
@@ -364,10 +365,7 @@ export default createBackendPlugin({
           handler: createIdentityCallbackHandler({
             identity,
             frontendBaseUrl: () => getBaseUrl() ?? baseUrl,
-            getRequestUserId: async (req) => {
-              const principal = await auth.authenticate(req);
-              return principal && "id" in principal ? principal.id : undefined;
-            },
+            getRequestUserId: createLinkingUserReader({ auth }),
           }),
           path: "/identity",
         }
@@ -581,10 +579,7 @@ export default createBackendPlugin({
           strategyRegistry,
           baseUrl,
           logger,
-          getRequestUserId: async (req) => {
-            const principal = await auth.authenticate(req);
-            return principal && "id" in principal ? principal.id : undefined;
-          },
+          getRequestUserId: createLinkingUserReader({ auth }),
         });
         rpc.registerHttpHandler({ handler: oauthHandler, path: "/oauth" });
 

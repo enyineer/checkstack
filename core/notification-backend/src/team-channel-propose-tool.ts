@@ -70,6 +70,7 @@ export function createProposeTeamChannelTool({
     // Offered to every signed-in user: team managers hold no global rule, and
     // the handler (canManageTeamChannels) is the authority on every call.
     requiredAccessRules: [],
+    interactiveOnly: true,
     async dryRun({ input, rpcClient }): Promise<AiProposalPreview<ProposeTeamChannelInput>> {
       const client = rpcClient.forPlugin(NotificationApi);
       const { canManage } = await client.getTeamChannelAccess({ teamId: input.teamId });

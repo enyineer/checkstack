@@ -38,7 +38,12 @@ import {
   teamActionForLevel,
   type PluginMetadata,
 } from "@checkstack/common";
+import { ACCESS_IDS_PER_CALL } from "./access-id-batches";
 import { runDeclaredEffects } from "./declared-effects";
+import {
+  assertCredentialAllowsCall,
+  boundAuthToCredential,
+} from "./delegated-credential";
 import { assertNotGitOpsLocked, type GitOpsLockService } from "./gitops-lock";
 import type { Signal } from "@checkstack/signal-common";
 import type { OutboxExecutor } from "./event-bus-types";
@@ -250,7 +255,7 @@ export function isServiceAllowedByScope({
  * `rpc.implement`, which applies it so it can never be forgotten.
  */
 export const autoAuthMiddleware = os.middleware(
-  async ({ next: rawNext, context, procedure }, input: unknown) => {
+  async ({ next: chainNext, context, procedure }, input: unknown) => {
     const meta = procedure["~orpc"]?.meta as ProcedureMetadata | undefined;
     // A procedure that declares `deletes` drops the deleted objects' team grants
     // once its handler has succeeded, on EVERY path through this middleware
@@ -265,6 +270,23 @@ export const autoAuthMiddleware = os.middleware(
     // authorization succeeded (every path below reaches the handler only
     // through `next`) and before the handler, so no handler repeats it.
     const gitops = meta?.gitops;
+    // The auth service as THIS caller's credential may use it. Handlers get the
+    // bounded one, so a team role they look up never reaches past what the user
+    // granted an access token. Below, `context.auth` (unbounded) answers only
+    // for the procedure's own rules, which `assertCredentialAllowsCall` has
+    // already matched against the token.
+    const boundedAuth = boundAuthToCredential({
+      auth: context.auth,
+      user: context.user,
+    });
+    const rawNext =
+      boundedAuth === context.auth
+        ? chainNext
+        : (((options?: Parameters<typeof chainNext>[0]) =>
+            chainNext({
+              ...options,
+              context: { ...options?.context, auth: boundedAuth },
+            })) as unknown as typeof chainNext);
     const next =
       deletes || emits || gitops
         ? (async (...args: Parameters<typeof rawNext>) => {
@@ -346,6 +368,13 @@ export const autoAuthMiddleware = os.middleware(
     if (requiredUserType === "anonymous") {
       return next({});
     }
+
+    // An access token acts for a person, but only as far as they let it.
+    assertCredentialAllowsCall({
+      user: context.user,
+      meta,
+      method: procedure["~orpc"]?.route?.method,
+    });
 
     // 2. Handle public endpoints - anyone can attempt
     if (requiredUserType === "public") {
@@ -590,7 +619,7 @@ export const autoAuthMiddleware = os.middleware(
       const ps = rule.cfg;
       const action = ps.action ?? "read";
       const parentGlobalRuleId = `${ps.type}.${action}`;
-      const parentIds = getNestedValues(input, ps.idParam);
+      const parentIds = distinctIds({ input, path: ps.idParam });
 
       const callerRules =
         !userId || !userType
@@ -601,14 +630,16 @@ export const autoAuthMiddleware = os.middleware(
           !!userId &&
           !!userType &&
           parentIds.length > 0 &&
-          (await hasTeamGrantOnEveryParent({
+          // A team's role on a system extends to what is attached to it.
+          (await firstInaccessibleId({
             auth: context.auth,
             userId,
             userType,
-            parentType: ps.type,
-            parentIds,
+            resourceType: ps.type,
+            resourceIds: parentIds,
             action: teamActionForLevel({ level: rule.level }),
-          }));
+            hasGlobalAccess: false,
+          })) === undefined;
         if (!grantedViaTeam) {
           throw new ORPCError("FORBIDDEN", {
             message: `Missing access: ${rule.qualifiedId}`,
@@ -653,21 +684,19 @@ export const autoAuthMiddleware = os.middleware(
       }
 
       // Authenticated: require `action` access to EVERY referenced parent.
-      for (const parentId of parentIds) {
-        const ok = await checkResourceAccessViaS2S({
-          auth: context.auth,
-          userId,
-          userType,
-          resourceType: ps.type,
-          resourceId: parentId,
-          action,
-          hasGlobalAccess: hasGlobalParentAccess,
+      const deniedParentId = await firstInaccessibleId({
+        auth: boundedAuth,
+        userId,
+        userType,
+        resourceType: ps.type,
+        resourceIds: parentIds,
+        action,
+        hasGlobalAccess: hasGlobalParentAccess,
+      });
+      if (deniedParentId !== undefined) {
+        throw new ORPCError("FORBIDDEN", {
+          message: `Access denied to ${ps.type}:${deniedParentId}`,
         });
-        if (!ok) {
-          throw new ORPCError("FORBIDDEN", {
-            message: `Access denied to ${ps.type}:${parentId}`,
-          });
-        }
       }
     }
 
@@ -712,7 +741,7 @@ export const autoAuthMiddleware = os.middleware(
       });
 
       const ok = await checkResourceAccessViaS2S({
-        auth: context.auth,
+        auth: boundedAuth,
         userId,
         userType,
         resourceType: objectType,
@@ -756,7 +785,10 @@ export const autoAuthMiddleware = os.middleware(
         // be able to manage ALL referenced parents.
         let parentAuthorized = false;
         if (createCfg.parent) {
-          const parentIds = getNestedValues(input, createCfg.parent.idParam);
+          const parentIds = distinctIds({
+            input,
+            path: createCfg.parent.idParam,
+          });
           if (parentIds.length > 0) {
             const parentType = createCfg.parent.type;
             // The role needed on the parent is the create rule's own level: a
@@ -766,20 +798,16 @@ export const autoAuthMiddleware = os.middleware(
             const parentAction = teamActionForLevel({ level: rule.level });
             const hasGlobalParentManage =
               isRuleGranted({ granted: userAccessRules, rule: `${parentType}.${parentAction}` });
-            const checks = await Promise.all(
-              parentIds.map((parentId) =>
-                checkResourceAccessViaS2S({
-                  auth: context.auth,
-                  userId,
-                  userType,
-                  resourceType: parentType,
-                  resourceId: parentId,
-                  action: parentAction,
-                  hasGlobalAccess: hasGlobalParentManage,
-                }),
-              ),
-            );
-            parentAuthorized = checks.every(Boolean);
+            const deniedParentId = await firstInaccessibleId({
+              auth: context.auth,
+              userId,
+              userType,
+              resourceType: parentType,
+              resourceIds: parentIds,
+              action: parentAction,
+              hasGlobalAccess: hasGlobalParentManage,
+            });
+            parentAuthorized = deniedParentId === undefined;
           }
         }
 
@@ -851,24 +879,22 @@ export const autoAuthMiddleware = os.middleware(
     if (bulkManageRules.length > 0 && userId && userType) {
       for (const rule of bulkManageRules) {
         const idsParam = rule.cfg.idsParam;
-        const requestedIds = [...new Set(getNestedValues(input, idsParam))];
+        const requestedIds = distinctIds({ input, path: idsParam });
         const hasGlobalAccess =
           isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
 
-        // A global-manage caller is authorized for every id; a team-scoped
-        // caller gets only the ids their grants cover (fail-closed on S2S
-        // error → empty subset via getAccessibleResourceIdsViaS2S).
-        const authorizedIds = hasGlobalAccess
-          ? requestedIds
-          : await getAccessibleResourceIdsViaS2S({
-              auth: context.auth,
-              userId,
-              userType,
-              resourceType: rule.qualifiedResourceType,
-              resourceIds: requestedIds,
-              action: teamActionForLevel({ level: rule.level }),
-              hasGlobalAccess,
-            });
+        // Resolved per id even with the global rule: that rule does not open
+        // another team's private objects, here as little as in the single-object
+        // call (`by: "id"`).
+        const authorizedIds = await getAccessibleResourceIdsViaS2S({
+          auth: context.auth,
+          userId,
+          userType,
+          resourceType: rule.qualifiedResourceType,
+          resourceIds: requestedIds,
+          action: teamActionForLevel({ level: rule.level }),
+          hasGlobalAccess,
+        });
 
         const authorizedSet = new Set(authorizedIds);
         bulkAccess[idsParam] = {
@@ -1136,7 +1162,7 @@ export const autoAuthMiddleware = os.middleware(
           isRuleGranted({ granted: userAccessRules, rule: parentGlobalRuleId });
 
         const accessibleIds = await getAccessibleResourceIdsViaS2S({
-          auth: context.auth,
+          auth: boundedAuth,
           userId,
           userType,
           resourceType: ps.type,
@@ -1334,38 +1360,48 @@ function getNestedValues(obj: unknown, path: string): string[] {
  * Check resource access via auth service S2S endpoint.
  */
 /**
- * True iff the caller holds a TEAM grant (no global rule) at `action` on EVERY
- * id in `parentIds`. Used for a parent procedure whose own rule the caller
- * lacks globally: a team's role on a system extends to what is attached to it.
+ * The most distinct objects one call may ask to have authorized. Far above any
+ * real selection; it keeps one request from asking for unbounded work.
  */
-async function hasTeamGrantOnEveryParent({
-  auth,
-  userId,
-  userType,
-  parentType,
-  parentIds,
-  action,
-}: {
-  auth: AuthService;
-  userId: string;
-  userType: "user" | "application";
-  parentType: string;
-  parentIds: string[];
-  action: TeamAccessAction;
-}): Promise<boolean> {
-  for (const parentId of parentIds) {
-    const ok = await checkResourceAccessViaS2S({
-      auth,
-      userId,
-      userType,
-      resourceType: parentType,
-      resourceId: parentId,
-      action,
-      hasGlobalAccess: false,
+const MAX_AUTHORIZED_IDS = 10_000;
+
+/** The distinct ids at `path` of the (not yet validated) input. */
+function distinctIds({ input, path }: { input: unknown; path: string }): string[] {
+  const ids = [...new Set(getNestedValues(input, path))];
+  if (ids.length > MAX_AUTHORIZED_IDS) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `At most ${MAX_AUTHORIZED_IDS} different ids are allowed in \`${path}\`.`,
     });
-    if (!ok) return false;
   }
-  return true;
+  return ids;
+}
+
+/**
+ * The first of `resourceIds` the caller may not access at `action`, or
+ * undefined when they may access all of them. Many ids are answered in
+ * batches, never with one call per id, and the first batch holding a denied id
+ * ends the check.
+ */
+async function firstInaccessibleId({
+  resourceIds,
+  ...params
+}: Parameters<typeof getAccessibleResourceIdsViaS2S>[0]): Promise<
+  string | undefined
+> {
+  const [onlyId] = resourceIds;
+  if (onlyId !== undefined && resourceIds.length === 1) {
+    const ok = await checkResourceAccessViaS2S({ ...params, resourceId: onlyId });
+    return ok ? undefined : onlyId;
+  }
+  for (let i = 0; i < resourceIds.length; i += ACCESS_IDS_PER_CALL) {
+    const batch = resourceIds.slice(i, i + ACCESS_IDS_PER_CALL);
+    const accessible = new Set(
+      await getAccessibleResourceIdsViaS2S({ ...params, resourceIds: batch }),
+    );
+    const denied = batch.find((id) => !accessible.has(id));
+    if (denied !== undefined) return denied;
+  }
+  return undefined;
 }
 
 async function checkResourceAccessViaS2S({
@@ -1527,8 +1563,11 @@ async function resolveListReadScope({
     });
     return { scope, hasGlobalAccess };
   } catch {
-    // SECURITY: Fail-Closed - hide everything when the scope cannot be resolved.
-    return { scope: EMPTY_READ_SCOPE, hasGlobalAccess };
+    // SECURITY: Fail-Closed, and say so. An empty scope would read as "there is
+    // nothing here" on a list.
+    throw new ORPCError("SERVICE_UNAVAILABLE", {
+      message: "Your access could not be checked. Try again in a moment.",
+    });
   }
 }
 
@@ -1592,7 +1631,8 @@ function pickRecordKeys({
 }
 
 /**
- * Get accessible resource IDs via auth service S2S endpoint.
+ * Get accessible resource IDs via auth service S2S endpoint. Throws
+ * SERVICE_UNAVAILABLE when the lookup itself fails.
  */
 async function getAccessibleResourceIdsViaS2S({
   auth,
@@ -1623,8 +1663,11 @@ async function getAccessibleResourceIdsViaS2S({
       hasGlobalAccess,
     });
   } catch {
-    // SECURITY: Fail-Closed — return empty set when S2S check fails
-    return [];
+    // SECURITY: Fail-Closed, and say so. An empty answer would read as "there is
+    // nothing here" on a page and as "you may not" on every row of a bulk write.
+    throw new ORPCError("SERVICE_UNAVAILABLE", {
+      message: "Your access could not be checked. Try again in a moment.",
+    });
   }
 }
 
