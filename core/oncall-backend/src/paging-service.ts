@@ -360,6 +360,12 @@ const HANDOFF_TIMEOUT_MS = 60_000;
 /** Attempts to raise or to close before a person has to do it. */
 export const HANDOFF_MAX_ATTEMPTS = 8;
 const HANDOFF_RETRY_SECONDS = 10;
+/**
+ * How far the clock of the server that runs an attempt may be behind the one
+ * that made it due. Shorter than the first retry and than what a lease leaves
+ * after {@link HANDOFF_TIMEOUT_MS}, so nothing is taken twice.
+ */
+const HANDOFF_CLOCK_TOLERANCE_MS = 5000;
 /** How long the pages of a deleted system wait for the other tools. */
 const DELETED_SYSTEM_KEEP_MS = 24 * 3_600_000;
 
@@ -1583,7 +1589,11 @@ export class PagingService {
     if (!handoff) return;
     const now = this.now();
     const leaseUntil = new Date(now.getTime() + HANDOFF_LEASE_MS);
-    const page = await store.claimHandoff({ id: pageId, now, leaseUntil });
+    const page = await store.claimHandoff({
+      id: pageId,
+      dueBy: new Date(now.getTime() + HANDOFF_CLOCK_TOLERANCE_MS),
+      leaseUntil,
+    });
     if (!page) return;
     const raising = page.status === "open";
     try {

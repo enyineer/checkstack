@@ -15,6 +15,7 @@ What to look for:
 |-------------------|---------------|------------------|
 | No row for the event | The platform never tried to send, for example because nobody follows it or a maintenance window or incident suppressed it. | Step 2 (follows) and step 4 (silencing). |
 | Row with status **Success** | The platform sent it successfully. | Check the receiving end (inbox, Slack channel, ...). Use the timestamp and target shown. |
+| Row with status **Not needed** | Nothing was sent, because somebody had already taken care of the alert. This is how a phone call that was no longer necessary ends. | Nothing to fix. |
 | Row with status **Failure** | The strategy returned an error. | Inspect the **Error** column and go to step 3 (integration health). |
 
 > [!TIP]

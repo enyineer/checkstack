@@ -162,7 +162,7 @@ describe.skipIf(!isIntegrationEnabled())("problem mutes (Postgres)", () => {
     await pool.query(
       `INSERT INTO problem_events (problem_id, seq, at, type, note) VALUES
         ($1, 90, now(), 'linked', 'Incident two'),
-        ($1, 91, now(), 'muted', 'Opened while silenced by the incident "Acme"; nothing is sent')`,
+        ($1, 91, now(), 'muted', 'Opened while silenced by the incident "Acme"; nothing is sent for this problem until that ends')`,
       [id],
     );
     const read = (ids: string[]) =>
@@ -177,7 +177,7 @@ describe.skipIf(!isIntegrationEnabled())("problem mutes (Postgres)", () => {
       "Opened while silenced; nothing is sent for this problem until that ends",
       null,
       null,
-      "Opened while silenced; nothing is sent",
+      "Opened while silenced; nothing is sent for this problem until that ends",
     ]);
     expect(blind.mutedBy).toEqual({ kind: "fakeincident.suppression", id: "" });
     expect(JSON.stringify(blind)).not.toContain("inc-");

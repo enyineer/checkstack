@@ -43,6 +43,10 @@ export interface MuteRef {
   label?: string;
 }
 
+/** What follows "silenced" on the timeline entry of a problem that opened during a mute. */
+export const SILENCED_SUFFIX =
+  "; nothing is sent for this problem until that ends";
+
 /**
  * The timeline note of a mute as one reader sees it: the stored text says only
  * "silenced", and `label` (what the reader may know about the mute) completes it.
@@ -344,7 +348,7 @@ function createProblem({
       at,
       type: "muted",
       severity: null,
-      note: "Opened while silenced; nothing is sent for this problem until that ends",
+      note: `Opened while silenced${SILENCED_SUFFIX}`,
       ref: muteEventRef({ mute: mutedNow }),
     });
   } else {

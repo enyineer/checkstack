@@ -739,6 +739,15 @@ export class OncallService {
     return [...byPolicy.values()];
   }
 
+  /** The teams that escalation policies alert, whether they still exist or not. */
+  async policyTeamIds(): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ id: schema.escalationLevelTargets.targetId })
+      .from(schema.escalationLevelTargets)
+      .where(eq(schema.escalationLevelTargets.kind, "team"));
+    return rows.map((row) => row.id);
+  }
+
   /**
    * A deleted team is on no escalation step anymore. Its attachments are
    * separate, see {@link removeAttachmentsOfTarget}.

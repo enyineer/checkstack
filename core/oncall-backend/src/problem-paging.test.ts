@@ -101,6 +101,23 @@ describe("a problem opened", () => {
     expect(t.responders).toEqual([]);
   });
 
+  test("a schedule that cannot be read is no gap: the event is tried again", async () => {
+    const chain = resolved([]);
+    const t = run({
+      open: { kind: "no-policy" },
+      chain: {
+        ...chain,
+        unknownReason: "GoAlert is down",
+        chain: {
+          ...chain.chain,
+          levels: chain.chain.levels.map((l) => ({ ...l, unreadable: true })),
+        },
+      },
+    });
+    await expect(t.result).rejects.toThrow("GoAlert is down");
+    expect(t.responders).toEqual([]);
+  });
+
   test("nothing attached does nothing", async () => {
     expect(await run({ open: { kind: "unattached" } }).result).toBe(
       "skipped-unattached",
@@ -143,7 +160,7 @@ describe("matching pages with problems", () => {
   }) {
     const store = new FakePageStore();
     const opened: string[] = [];
-    const state = { problems, down: false };
+    const state = { problems, down: false, failing: new Set<string>() };
     return {
       store,
       opened,
@@ -176,6 +193,7 @@ describe("matching pages with problems", () => {
           store: store as never,
           paging: {
             resolve: async ({ pageId }) => {
+              if (state.failing.has(pageId)) throw new Error("cannot end");
               await store.resolve({ id: pageId, at: new Date(NOW) });
               return "done";
             },
@@ -192,6 +210,7 @@ describe("matching pages with problems", () => {
           systemsWithPolicy: async ({ systemIds }) =>
             new Set(systemIds.filter((id) => withPolicy.includes(id))),
           openFor: async ({ problem }) => {
+            if (state.failing.has(problem.id)) throw new Error("cannot open");
             opened.push(problem.id);
           },
           now: () => new Date(NOW),
@@ -227,6 +246,19 @@ describe("matching pages with problems", () => {
     });
     expect((await m.run()).opened).toBe(5);
     expect(m.opened).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  test("a page or problem that fails does not keep the others from being handled", async () => {
+    const m = match({
+      problems: ["a", "b", "c"].map((id) => aProblem({ id })),
+      pageSize: 2,
+    });
+    const stuck = await m.addPage({ problemId: "over-1" });
+    const over = await m.addPage({ problemId: "over-2" });
+    m.state.failing = new Set([stuck, "a"]);
+    await expect(m.run()).rejects.toThrow("(failed: 2): cannot end");
+    expect(m.store.pages.get(over)!.status).toBe("resolved");
+    expect(m.opened).toEqual(["b", "c"]);
   });
 
   test("a problem that has its page, answered or not, is not paged again", async () => {

@@ -55,8 +55,8 @@ const ISSUES_TEAM_NOTE =
 
 const ISSUES_ACCESS_NOTE =
   "Each issue source is gated separately: a caller holding the source's global " +
-  "read rule (or a service caller) sees every system it reports; a user or " +
-  "application without it sees only the systems (or streams) its team grants " +
+  "read rule sees everything it reports that is not private to a team the caller " +
+  "is not in, a service caller sees everything; a user or application without it sees only the systems (or streams) its team grants " +
   "allow on the source's resource type (a source whose issues are all elsewhere " +
   "still counts as checked when such a caller holds a grant on any object of " +
   "its type); anyone else sees nothing from that " +
@@ -297,7 +297,7 @@ export const triageContract = {
     accessNote: {
       summary:
         ISSUES_TEAM_NOTE +
-        "Each task source is gated separately on its own global rule and the caller's team grants; a source the caller cannot read is listed in inaccessibleSources. A task naming a system is kept only when the caller may see issues for that system.",
+        "Each task source is gated separately on its own global rule and the caller's team grants; the global rule does not show what is private to a team the caller is not in. A source the caller cannot read is listed in inaccessibleSources. A task naming a system is kept only when the caller may see issues for that system.",
     },
     ai: {
       label: "Get my tasks",

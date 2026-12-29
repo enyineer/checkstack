@@ -452,7 +452,7 @@ describe.skipIf(!isIntegrationEnabled())(
       const { id } = page;
       const claims = await Promise.all(
         [120, 121, 122].map((s) =>
-          store.claimHandoff({ id, now, leaseUntil: later(s) }),
+          store.claimHandoff({ id, dueBy: now, leaseUntil: later(s) }),
         ),
       );
       expect(claims.filter(Boolean)).toHaveLength(1);
@@ -476,7 +476,7 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(await store.dueHandoffs({ before: later(5), limit: 5 })).toHaveLength(1);
 
       const leaseUntil = later(200);
-      await store.claimHandoff({ id, now: later(6), leaseUntil });
+      await store.claimHandoff({ id, dueBy: later(6), leaseUntil });
       // A worker that lost its lease does not decide anything anymore.
       expect(
         await store.finishHandoff({ id, leaseUntil: later(1), closedAt: now }),
@@ -490,6 +490,21 @@ describe.skipIf(!isIntegrationEnabled())(
       ).toMatchObject({ handoffDueAt: null, externalClosedAt: now });
       expect(await store.purgeDeletedSystems({ giveUpBefore: later(-60) })).toBe(1);
       expect(await store.getPage({ id })).toBeUndefined();
+    });
+
+    it("closing is due when raising was given up, or never got an answer", async () => {
+      const now = new Date();
+      const target = { providerId: "x.y", connectionId: null, secretName: "s" };
+      const { page } = await insert({ handoffDueAt: null });
+      const { id } = page;
+      await store.setHandoffTarget({ id, target });
+      expect(
+        await store.acknowledge({ id, userId: "a", via: "ui", at: now }),
+      ).toMatchObject({ externalAlertId: null, handoffDueAt: now });
+      // Too late to raise it again: what an earlier attempt left there is closed.
+      expect(
+        await store.finishRaise({ id, externalAlertId: null, now }),
+      ).toMatchObject({ handoffDueAt: now });
     });
 
     it("a page that is still open after it was raised has nothing left to do", async () => {

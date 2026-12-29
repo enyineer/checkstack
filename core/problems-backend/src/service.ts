@@ -37,7 +37,7 @@ import type {
   ProblemLinkTypeRegistration,
   ProblemMuteHandle,
 } from "@checkstack/problems-backend-api";
-import { mutedNote, muteLabel, type MuteRef } from "./lifecycle";
+import { mutedNote, muteLabel, SILENCED_SUFFIX, type MuteRef } from "./lifecycle";
 import type { ProblemsRegistry } from "./registry";
 import {
   problemHref,
@@ -102,8 +102,12 @@ export function eventNoteFor({
     const label = note?.replace(/^(?:Linked: )+/, "");
     return label !== undefined && readableLabels.has(label) ? note : null;
   }
-  if (type === "muted") {
-    return note?.replace(/silenced by .*?(?=;[^;]*$|$)/s, "silenced") ?? null;
+  if (type === "muted" && note !== null) {
+    // The name is free text: whatever follows is dropped, except the one ending
+    // these entries had.
+    const [before, name] = note.split(/ by (.*)/s, 2);
+    if (name === undefined || !before?.endsWith("silenced")) return note;
+    return name.endsWith(SILENCED_SUFFIX) ? before + SILENCED_SUFFIX : before;
   }
   return note;
 }
