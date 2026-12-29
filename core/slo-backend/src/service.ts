@@ -1,4 +1,4 @@
-import { eq, and, inArray, isNull, desc, gte, lte, or } from "drizzle-orm";
+import { eq, and, gt, inArray, isNull, desc, gte, lte, or } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import * as schema from "./schema";
@@ -77,6 +77,26 @@ export class SloService {
       .select()
       .from(sloObjectives)
       .where(eq(sloObjectives.systemId, systemId));
+    return rows.map((row) => mapObjectiveRow(row));
+  }
+
+  /** Objectives of a system that measure only this one check. */
+  async getObjectivesForCheck({
+    systemId,
+    configurationId,
+  }: {
+    systemId: string;
+    configurationId: string;
+  }): Promise<SloObjective[]> {
+    const rows = await this.db
+      .select()
+      .from(sloObjectives)
+      .where(
+        and(
+          eq(sloObjectives.systemId, systemId),
+          eq(sloObjectives.healthCheckConfigurationId, configurationId),
+        ),
+      );
     return rows.map((row) => mapObjectiveRow(row));
   }
 
@@ -320,6 +340,15 @@ export class SloService {
       });
   }
 
+  /** Objectives whose last published budget says "nothing left". */
+  async listExhaustedObjectiveIds(): Promise<string[]> {
+    const rows = await this.db
+      .select({ objectiveId: sloBudgetEvaluations.objectiveId })
+      .from(sloBudgetEvaluations)
+      .where(lte(sloBudgetEvaluations.budgetRemainingPercent, 0));
+    return rows.map((row) => row.objectiveId);
+  }
+
   /** Objectives with at least one open downtime event (budget is falling). */
   async listObjectiveIdsWithOpenDowntime(): Promise<string[]> {
     const rows = await this.db
@@ -336,6 +365,7 @@ export class SloService {
   async openDowntimeEvent({
     objectiveId,
     systemId,
+    startTime,
     attributionType,
     upstreamSystemId,
     upstreamSystemName,
@@ -343,6 +373,8 @@ export class SloService {
   }: {
     objectiveId: string;
     systemId: string;
+    /** When the outage began. Defaults to now. */
+    startTime?: Date;
     attributionType: AttributionType;
     upstreamSystemId?: string;
     upstreamSystemName?: string;
@@ -353,7 +385,6 @@ export class SloService {
     source?: DowntimeSource;
   }): Promise<SloDowntimeEvent> {
     const id = generateId();
-    const now = new Date();
 
     // `.returning()` yields the inserted row directly, so the former
     // insert-then-reload pair collapses to a single INSERT ... RETURNING.
@@ -363,7 +394,7 @@ export class SloService {
         id,
         objectiveId,
         systemId,
-        startTime: now,
+        startTime: startTime ?? new Date(),
         attributionType,
 
         upstreamSystemId: upstreamSystemId ?? null,
@@ -377,6 +408,10 @@ export class SloService {
     return mapDowntimeEventRow(event);
   }
 
+  /**
+   * Close an open downtime event. Undefined when it is gone or already closed:
+   * several workers may close the same event, and the first one wins.
+   */
   async closeDowntimeEvent({
     id,
     endTime,
@@ -390,7 +425,7 @@ export class SloService {
      * duration.
      */
     endTime?: Date;
-  }): Promise<SloDowntimeEvent> {
+  }): Promise<SloDowntimeEvent | undefined> {
     // Batched: the load, the update, and the reload of the closed row run
     // under one SET LOCAL search_path. `.returning()` folds the reload into
     // the UPDATE, so this is one transaction (a SELECT + an UPDATE ...
@@ -403,11 +438,7 @@ export class SloService {
           .from(sloDowntimeEvents)
           .where(eq(sloDowntimeEvents.id, id));
 
-        if (!event || event.endTime) {
-          throw new Error(
-            `Cannot close downtime event ${id}: not found or already closed`,
-          );
-        }
+        if (!event || event.endTime) return;
 
         const requestedEnd = endTime ?? new Date();
         const end =
@@ -428,21 +459,92 @@ export class SloService {
     });
   }
 
-  async getOpenDowntimeEvents({
-    systemId,
+  /**
+   * Whether a downtime at `at` is already recorded: an event is still open, or
+   * a closed one covers that moment (the same change delivered twice).
+   */
+  async hasDowntimeAt({
+    objectiveId,
+    at,
   }: {
-    systemId: string;
-  }): Promise<SloDowntimeEvent[]> {
+    objectiveId: string;
+    at: Date;
+  }): Promise<boolean> {
     const rows = await this.db
-      .select()
+      .select({ id: sloDowntimeEvents.id })
       .from(sloDowntimeEvents)
       .where(
         and(
-          eq(sloDowntimeEvents.systemId, systemId),
-          isNull(sloDowntimeEvents.endTime),
+          eq(sloDowntimeEvents.objectiveId, objectiveId),
+          or(
+            isNull(sloDowntimeEvents.endTime),
+            eq(sloDowntimeEvents.startTime, at),
+            and(
+              lte(sloDowntimeEvents.startTime, at),
+              gt(sloDowntimeEvents.endTime, at),
+            ),
+          ),
         ),
-      );
-    return rows.map((row) => mapDowntimeEventRow(row));
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  /**
+   * Change who an ongoing downtime is attributed to from `at` on: the open
+   * event ends there and a new one with the same source starts, in one
+   * transaction. An event that began at or after `at` changes as a whole.
+   * False when the event is gone or already closed.
+   */
+  async splitDowntimeEvent({
+    id,
+    at,
+    attributionType,
+    upstreamSystemId,
+  }: {
+    id: string;
+    at: Date;
+    attributionType: AttributionType;
+    upstreamSystemId: string | null;
+  }): Promise<boolean> {
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const [event] = await tx
+          .select()
+          .from(sloDowntimeEvents)
+          .where(
+            and(eq(sloDowntimeEvents.id, id), isNull(sloDowntimeEvents.endTime)),
+          )
+          .for("update");
+        if (!event) return false;
+
+        if (at <= event.startTime) {
+          await tx
+            .update(sloDowntimeEvents)
+            .set({ attributionType, upstreamSystemId, upstreamSystemName: null })
+            .where(eq(sloDowntimeEvents.id, id));
+          return true;
+        }
+        await tx
+          .update(sloDowntimeEvents)
+          .set({
+            endTime: at,
+            durationSeconds: (at.getTime() - event.startTime.getTime()) / 1000,
+          })
+          .where(eq(sloDowntimeEvents.id, id));
+        await tx.insert(sloDowntimeEvents).values({
+          id: generateId(),
+          objectiveId: event.objectiveId,
+          systemId: event.systemId,
+          startTime: at,
+          attributionType,
+          upstreamSystemId,
+          source: event.source,
+        });
+        return true;
+      },
+    });
   }
 
   async getOpenDowntimeEventsForObjective({
@@ -456,45 +558,6 @@ export class SloService {
       .where(
         and(
           eq(sloDowntimeEvents.objectiveId, objectiveId),
-          isNull(sloDowntimeEvents.endTime),
-        ),
-      );
-    return rows.map((row) => mapDowntimeEventRow(row));
-  }
-
-  async getOpenUpstreamEvents({
-    systemId,
-    upstreamSystemId,
-  }: {
-    systemId: string;
-    upstreamSystemId: string;
-  }): Promise<SloDowntimeEvent[]> {
-    const rows = await this.db
-      .select()
-      .from(sloDowntimeEvents)
-      .where(
-        and(
-          eq(sloDowntimeEvents.systemId, systemId),
-          eq(sloDowntimeEvents.attributionType, "upstream"),
-          eq(sloDowntimeEvents.upstreamSystemId, upstreamSystemId),
-          isNull(sloDowntimeEvents.endTime),
-        ),
-      );
-    return rows.map((row) => mapDowntimeEventRow(row));
-  }
-
-  async getOpenSelfEvents({
-    systemId,
-  }: {
-    systemId: string;
-  }): Promise<SloDowntimeEvent[]> {
-    const rows = await this.db
-      .select()
-      .from(sloDowntimeEvents)
-      .where(
-        and(
-          eq(sloDowntimeEvents.systemId, systemId),
-          eq(sloDowntimeEvents.attributionType, "self"),
           isNull(sloDowntimeEvents.endTime),
         ),
       );
@@ -576,18 +639,6 @@ export class SloService {
       now,
       maintenanceWindows,
     });
-  }
-
-  /**
-   * Hard-delete a downtime event. Used to VOID a missed-recovery orphan: an
-   * open event on a system that is currently healthy, whose true recovery time
-   * was never recorded. We do not know the real downtime, the system is healthy,
-   * so the unprovable row is removed rather than counted.
-   */
-  async deleteDowntimeEvent({ id }: { id: string }): Promise<void> {
-    await this.db
-      .delete(sloDowntimeEvents)
-      .where(eq(sloDowntimeEvents.id, id));
   }
 
   async getRecentDowntimeEvents({

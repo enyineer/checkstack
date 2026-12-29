@@ -5,6 +5,7 @@ import type { EntityHandle } from "@checkstack/automation-backend-api";
 import {
   readPublishedSloEntityState,
   writeSloEntity,
+  type PublishedSloBudget,
   type SloEntitySerializer,
   type SloEntityState,
 } from "./slo-entity";
@@ -27,6 +28,8 @@ export async function runDailySnapshotJob(deps: {
    * publish cannot emit one crossing twice. Identity when omitted.
    */
   serialize?: SloEntitySerializer;
+  /** Called after each published budget, like the budget writer's. */
+  onPublished?: (args: PublishedSloBudget) => Promise<void>;
 }) {
   const { service, engine, logger, getSloEntity } = deps;
   const serialize: SloEntitySerializer =
@@ -38,15 +41,17 @@ export async function runDailySnapshotJob(deps: {
 
   for (const objective of objectives) {
     try {
-      // Hygiene: reconcile missed-recovery orphans (open events on healthy
-      // systems) before snapshotting, so the trend reflects reality. The event
-      // is closed at its actual recovery time (preserving genuine downtime), or
-      // deleted only if that time can't be resolved. computeStatus is already
-      // immune to a still-open orphan, but this records the real downtime.
-      await engine.reconcileOrphanedDowntime({ objective });
+      // Record a missed downtime or recovery first, so the values of the day
+      // are right. When that is not possible now, the recorded downtime counts.
+      try {
+        await engine.reconcileObjective({ objective });
+      } catch (error) {
+        logger.warn(`SLO ${objective.id}: could not reconcile the downtime`, { error });
+      }
 
       const evaluatedAt = new Date();
-      const status = await engine.computeStatus({ objective });
+      // Stored and announced below, so an incomplete answer is not good enough.
+      const status = await engine.computeStatus({ objective, requireComplete: true });
       const budgetEvaluation = {
         objectiveId: objective.id,
         budgetRemainingPercent: status.errorBudgetRemainingPercent,
@@ -133,6 +138,12 @@ export async function runDailySnapshotJob(deps: {
                 { error },
               ),
           }),
+      });
+      // The period moves on without any downtime write, so this is where an SLO
+      // that is met again (or is missed after a change) is noticed at the latest.
+      await deps.onPublished?.({
+        ...budgetEvaluation,
+        availability: status.currentAvailability,
       });
     } catch (error) {
       logger.error(

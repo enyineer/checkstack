@@ -27,6 +27,9 @@ export const dependencyHooks = {
     id: "impact.propagated",
     legacyIds: ["dependency.impact_propagated"],
     version: 1,
+    // Recorded in the transaction that stores the new states, so a listener
+    // hears about every change that was committed.
+    outbox: true,
     description:
       "An upstream system's state change moved the derived state of one or more downstream systems.",
     payload: z.object({

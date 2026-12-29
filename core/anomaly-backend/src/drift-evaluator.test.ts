@@ -38,7 +38,12 @@ function createMockProblems() {
       await notifyFollowers(buildAnomalyProblemDispatch({ context, mutedUserIds: [] }));
     } });
   const report = mock(sim.handle.report);
-  return { problems: { report }, report, notifyFollowers, sim };
+  return {
+    problems: { report, deleteForSubject: sim.handle.deleteForSubject },
+    report,
+    notifyFollowers,
+    sim,
+  };
 }
 
 function createMockLogger() {
@@ -87,7 +92,7 @@ function createMockDb({ existingAnomaly }: { existingAnomaly?: Record<string, un
     select: mock(() => ({
       from: mock((table: unknown) => {
         if (table === schema.anomalies) {
-          return makeWhereChain(existingAnomaly ? [{ startedAt: new Date("2026-04-29T00:00:00Z"), ...existingAnomaly }] : [], (c) =>
+          return makeWhereChain(existingAnomaly ? [{ startedAt: new Date("2026-04-29T00:00:00Z"), fieldPath: "collectors.http.request.responseTimeMs", ...existingAnomaly }] : [], (c) =>
             anomalyWheres.push(c),
           );
         }
@@ -761,7 +766,7 @@ describe("evaluateDrift", () => {
         catalogClient: createMockCatalogClient() as never,
         problems: createMockProblems().problems,
         logger: createMockLogger() as never,
-        existingDriftRows: preloaded as never,
+        existingDriftRows: { open: preloaded, settled: new Map() } as never,
       });
 
       // No SELECT against `anomalies` was issued — the row came from the map.
@@ -792,7 +797,7 @@ describe("evaluateDrift", () => {
         catalogClient: createMockCatalogClient() as never,
         problems: createMockProblems().problems,
         logger: createMockLogger() as never,
-        existingDriftRows: new Map() as never,
+        existingDriftRows: { open: new Map(), settled: new Map() },
       });
 
       expect(db._anomalyWheres.length).toBe(0);
@@ -810,7 +815,7 @@ describe("evaluateDrift", () => {
       };
       const db = createMockDb({ existingAnomaly: row });
 
-      const map = await loadExistingDriftRows({
+      const { open } = await loadExistingDriftRows({
         db: db as never,
         systemId: "sys-1",
         configurationId: "config-1",
@@ -823,7 +828,7 @@ describe("evaluateDrift", () => {
       expect(where).toContain("kind = drift");
       expect(where).toContain("environment_id = env-prod");
       // The row is indexed by its fieldPath.
-      expect(map.get("collectors.http.request.responseTimeMs")).toMatchObject({
+      expect(open.get("collectors.http.request.responseTimeMs")).toMatchObject({
         id: "drift-1",
       });
     });

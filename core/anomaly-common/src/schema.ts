@@ -50,6 +50,15 @@ export const AnomalyMetadataSchema = z
      * drift self-resolution path.
      */
     stableDriftRunCount: z.number().optional(),
+    /**
+     * Set when a spike ended because the metric settled at a new level that the
+     * baseline has not caught up with. While the value stays near this level it
+     * counts as normal, or the same level would be reported again and again.
+     * Removed once the value is normal for the baseline.
+     */
+    settledLevel: z.number().optional(),
+    /** The same for a drift that ended because the trend went flat. */
+    settledDrift: z.boolean().optional(),
   })
   .catchall(z.unknown());
 export type AnomalyMetadata = z.infer<typeof AnomalyMetadataSchema>;

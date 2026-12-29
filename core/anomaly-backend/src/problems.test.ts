@@ -63,6 +63,19 @@ describe("Metric anomaly problem", () => {
     expect(sent[0]!.idempotencyKey).toMatch(/^problem:/);
   });
 
+  it("does not call a metric normal when its detection was turned off", async () => {
+    const { sim, edge } = harness();
+    await edge("confirmed");
+    await edge("unwatched");
+    await sim.advance(10 * MIN);
+    const closed = sim.messages.at(-1)!.context;
+    expect(closed.message).toBe("recovered");
+    const sent = buildAnomalyProblemDispatch({ context: closed, mutedUserIds: [], watched: false });
+    expect(sent).toMatchObject({ title: "Anomaly closed: Payments API", importance: "info" });
+    expect(sent.body).toContain("detection was turned off");
+    expect(JSON.stringify([sent, closed.problem.story])).not.toContain("back to normal");
+  });
+
   it("recovers 10 minutes after the metric is back to normal, with one info message", async () => {
     const { sim, sent, edge } = harness();
     await edge("confirmed");

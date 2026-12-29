@@ -1,8 +1,14 @@
-import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
+import {
+  OUTWARD_STALE_AFTER_SECONDS,
+  isStale,
+  type AdvisoryLockService,
+  type AuthService,
+  type EmitHookFn,
+} from "@checkstack/backend-api";
 import type { InferClient, Logger } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
-import type { CatalogApi } from "@checkstack/catalog-common";
 import {
+  catalogResourceTypes,
   catalogRoutes,
   catalogSystemTarget,
   createSystemSubject,
@@ -13,6 +19,8 @@ import type { NotificationApi } from "@checkstack/notification-common";
 import {
   dependencyUpstreamCollapseKey,
   dependencyAlertType,
+  dependencyHooks,
+  DerivedStateSchema,
 } from "@checkstack/dependency-common";
 import type { DerivedState } from "@checkstack/dependency-common";
 import { DEPENDENCY_WARNINGS_CHANGED } from "@checkstack/dependency-common";
@@ -25,7 +33,11 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import * as schema from "./schema";
 import { dependencyDerivedStates } from "./schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import {
+  impactNotificationHook,
+  type ImpactNotification,
+} from "./impact-notification-hook";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -96,7 +108,9 @@ export function buildNotificationBody({
   isRecovery: boolean;
   systemName?: string;
 }): string {
-  const upstreamList = upstreamNames.join(", ");
+  // No names: every affected dependency is hidden from some readers.
+  const upstreamList =
+    upstreamNames.length > 0 ? ` (${upstreamNames.join(", ")})` : "";
   const systemRef = systemName ? `**${systemName}**` : "this system";
   // For the start of a sentence.
   const systemSubject = systemName ? systemRef : "This system";
@@ -107,417 +121,313 @@ export function buildNotificationBody({
 
   switch (derivedState) {
     case "info": {
-      return `A dependency (${upstreamList}) has a problem. This does not change the status of ${systemRef}.`;
+      return `A dependency${upstreamList} has a problem. This does not change the status of ${systemRef}.`;
     }
     case "degraded": {
-      return `A dependency (${upstreamList}) has a problem. ${systemSubject} may work worse.`;
+      return `A dependency${upstreamList} has a problem. ${systemSubject} may work worse.`;
     }
     case "down": {
-      return `A dependency (${upstreamList}) is down. ${systemSubject} counts as down too.`;
+      return `A dependency${upstreamList} is down. ${systemSubject} counts as down too.`;
     }
     default: {
-      return `The status of a dependency has changed (${upstreamList}).`;
+      return `The status of a dependency has changed${upstreamList}.`;
     }
   }
 }
 
 /**
- * Represents a downstream system that needs notification due to a state change.
+ * Serializes the evaluations across all pods. Two upstream systems that fail
+ * together would otherwise both read the old state of a shared downstream
+ * system and both announce the change, and an evaluation of older health could
+ * overwrite a newer one.
  */
-export interface SystemNotificationEntry {
-  systemId: string;
-  systemName: string;
-  derivedState?: DerivedState;
-  isRecovery: boolean;
-  importance: "info" | "warning" | "critical";
-  upstreamNames: string[];
-}
+const IMPACT_EVALUATION_LOCK = "dependency.impact-evaluation";
 
-/**
- * Resolve the worst importance level from a list of notification entries.
- */
-function resolveWorstImportance(
-  entries: SystemNotificationEntry[],
-): "info" | "warning" | "critical" {
-  let worst: "info" | "warning" | "critical" = "info";
-  for (const entry of entries) {
-    if (entry.importance === "critical") return "critical";
-    if (entry.importance === "warning") worst = "warning";
+type ImpactClients = {
+  maintenanceClient: Pick<
+    InferClient<typeof MaintenanceApi>,
+    "hasActiveMaintenanceWithSuppression"
+  >;
+  incidentClient: Pick<
+    InferClient<typeof IncidentApi>,
+    "hasActiveIncidentWithSuppression"
+  >;
+};
+
+/** Every system the changed one can reach: its dependents, and theirs along transitive edges. */
+function findDownstreamSystemIds({
+  changedSystemId,
+  dependencies,
+}: {
+  changedSystemId: string;
+  dependencies: Awaited<ReturnType<DependencyService["getAllDependencies"]>>;
+}): string[] {
+  const found = new Set<string>();
+  const queue = dependencies
+    .filter((dep) => dep.targetSystemId === changedSystemId)
+    .map((dep) => dep.sourceSystemId);
+  while (queue.length > 0) {
+    const systemId = queue.pop()!;
+    if (found.has(systemId)) continue;
+    found.add(systemId);
+    for (const dep of dependencies) {
+      if (dep.targetSystemId === systemId && dep.transitive) {
+        queue.push(dep.sourceSystemId);
+      }
+    }
   }
-  return worst;
+  return [...found];
+}
+
+/** Whether a maintenance or an incident on the upstream asks for silence. */
+async function isUpstreamSuppressed({
+  systemId,
+  maintenanceClient,
+  incidentClient,
+  logger,
+}: ImpactClients & { systemId: string; logger: Logger }): Promise<boolean> {
+  const checks = {
+    maintenance: () =>
+      maintenanceClient.hasActiveMaintenanceWithSuppression({ systemId }),
+    incident: () => incidentClient.hasActiveIncidentWithSuppression({ systemId }),
+  };
+  for (const [what, check] of Object.entries(checks)) {
+    try {
+      const { suppressed } = await check();
+      if (suppressed) return true;
+    } catch (error) {
+      // Not knowing means telling: silence is the worse mistake.
+      logger.warn(
+        `Failed to check ${what} suppression for upstream ${systemId}:`,
+        error,
+      );
+    }
+  }
+  return false;
 }
 
 /**
- * Evaluate downstream systems for dependency-driven state changes
- * and notify followers when the derived state transitions.
+ * Bring the stored impact of every system downstream of `changedSystemId` in
+ * line with the current health, and record who has to be told.
  *
- * This is the Sidecar Notification Orchestration function.
- * It runs when an upstream system's health status changes.
- *
- * Notification deduplication: one notification per impacted downstream
- * system, collapsed on the upstream system, so a user who follows several
- * downstreams (or a group containing them) sees one card per upstream event.
+ * A changed state and its announcements (the notification and the automation
+ * hook) are written in ONE transaction through the hook outbox, so a state is
+ * never marked as announced without the announcement, and a failed send is
+ * delivered again by the queue. Any failure here is thrown for the same
+ * reason: the caller's work-queue delivery then runs the evaluation again.
  */
 export async function evaluateAndNotifyDownstream({
   changedSystemId,
   db,
+  advisoryLock,
   dependencyService,
   warningService,
   fetchSystemStatuses,
-  catalogClient,
-  notificationClient,
   maintenanceClient,
   incidentClient,
   signalService,
   logger,
-  emitImpactPropagated,
+  emitHook,
   occurredAt,
-}: {
+}: ImpactClients & {
   changedSystemId: string;
   db: Db;
-  dependencyService: DependencyService;
+  advisoryLock: Pick<AdvisoryLockService, "withXactLock">;
+  dependencyService: Pick<DependencyService, "getAllDependencies">;
   warningService: WarningEvaluationService;
+  /** Throws when health cannot be read: unknown is not "recovered". */
   fetchSystemStatuses: (
     systemIds: string[],
   ) => Promise<Map<string, SystemStatus>>;
-  catalogClient: InferClient<typeof CatalogApi>;
-  notificationClient: InferClient<typeof NotificationApi>;
-  maintenanceClient: InferClient<typeof MaintenanceApi>;
-  incidentClient: InferClient<typeof IncidentApi>;
-  signalService: SignalService;
+  signalService: Pick<SignalService, "broadcast">;
   logger: Logger;
-  /**
-   * Optional callback fired when at least one downstream system's
-   * derived state actually changed. Wired in `afterPluginsReady` to
-   * emit `dependencyHooks.impactPropagated`; left undefined in tests
-   * + stripped-down harnesses to keep them allocation-free.
-   */
-  emitImpactPropagated?: (event: {
-    sourceSystemId: string;
-    affectedSystems: Array<{
-      systemId: string;
-      previousState: string | null;
-      newState: string | null;
-    }>;
-    timestamp: string;
-  }) => Promise<void>;
+  emitHook: EmitHookFn;
   /**
    * When the upstream changed. A change from long ago (no instance ran) brings
    * the derived states in line, and nobody is told.
    */
   occurredAt: Date;
 }): Promise<void> {
-  try {
-    // 1. Find all downstream systems that depend on the changed system
-    const allDeps = await dependencyService.getAllDependencies();
-    const downstreamSystemIds = new Set<string>();
+  const allDeps = await dependencyService.getAllDependencies();
+  const downstreamIds = findDownstreamSystemIds({
+    changedSystemId,
+    dependencies: allDeps,
+  });
+  if (downstreamIds.length === 0) return;
 
-    for (const dep of allDeps) {
-      if (dep.targetSystemId === changedSystemId) {
-        downstreamSystemIds.add(dep.sourceSystemId);
-      }
-    }
+  const suppressed = await isUpstreamSuppressed({
+    systemId: changedSystemId,
+    maintenanceClient,
+    incidentClient,
+    logger,
+  });
+  const late = isStale({
+    since: occurredAt,
+    staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+  });
+  const involvedIds = [
+    ...new Set([
+      ...downstreamIds,
+      ...allDeps.flatMap((dep) => [dep.sourceSystemId, dep.targetSystemId]),
+    ]),
+  ];
 
-    // Also check transitive downstream systems (systems that depend on
-    // systems that depend on the changed system, etc.)
-    const visited = new Set<string>();
-    const queue = [...downstreamSystemIds];
-    while (queue.length > 0) {
-      const systemId = queue.pop()!;
-      if (visited.has(systemId)) continue;
-      visited.add(systemId);
-      downstreamSystemIds.add(systemId);
-
-      // Find systems that depend on this system transitively
-      for (const dep of allDeps) {
-        if (
-          dep.targetSystemId === systemId &&
-          dep.transitive &&
-          !visited.has(dep.sourceSystemId)
-        ) {
-          queue.push(dep.sourceSystemId);
-        }
-      }
-    }
-
-    if (downstreamSystemIds.size === 0) {
-      return;
-    }
-
-    const downstreamIds = [...downstreamSystemIds];
-
-    // 2. Fetch all system IDs needed for evaluation
-    const allSystemIds = new Set<string>(downstreamIds);
-    for (const dep of allDeps) {
-      allSystemIds.add(dep.sourceSystemId);
-      allSystemIds.add(dep.targetSystemId);
-    }
-
-    const statuses = await fetchSystemStatuses([...allSystemIds]);
-
-    // 3. Evaluate current warnings for all downstream systems
-    const warningMap = warningService.evaluateWarnings({
-      systemIds: downstreamIds,
-      allDependencies: allDeps,
-      systemStatuses: statuses,
-    });
-
-    // 4. Load previous derived states from DB
-    const previousStates = await db
-      .select()
-      .from(dependencyDerivedStates)
-      .then((rows) => rows)
-      .catch(() => []);
-
-    // Build lookup from existing records — filter to relevant systems only
-    const previousStateMap = new Map<string, DerivedState>();
-    for (const row of previousStates) {
-      if (downstreamSystemIds.has(row.systemId)) {
-        previousStateMap.set(row.systemId, row.derivedState as DerivedState);
-      }
-    }
-
-    // 5. Check maintenance suppression on the upstream system that changed
-    let upstreamSuppressed = false;
-    try {
-      const { suppressed } =
-        await maintenanceClient.hasActiveMaintenanceWithSuppression({
-          systemId: changedSystemId,
-        });
-      upstreamSuppressed = suppressed;
-    } catch (error) {
-      logger.warn(
-        `Failed to check maintenance suppression for upstream ${changedSystemId}:`,
-        error,
+  const changedIds = await advisoryLock.withXactLock({
+    key: IMPACT_EVALUATION_LOCK,
+    fn: async (): Promise<string[]> => {
+      const statuses = await fetchSystemStatuses(involvedIds);
+      const warnings = warningService.evaluateWarnings({
+        systemIds: downstreamIds,
+        allDependencies: allDeps,
+        systemStatuses: statuses,
+      });
+      const storedRows = await db
+        .select()
+        .from(dependencyDerivedStates)
+        .where(inArray(dependencyDerivedStates.systemId, downstreamIds));
+      const stored = new Map(
+        storedRows.map((row) => [
+          row.systemId,
+          DerivedStateSchema.parse(row.derivedState),
+        ]),
       );
-    }
 
-    // Also check incident suppression on the upstream
-    if (!upstreamSuppressed) {
-      try {
-        const { suppressed } =
-          await incidentClient.hasActiveIncidentWithSuppression({
-            systemId: changedSystemId,
-          });
-        upstreamSuppressed = suppressed;
-      } catch (error) {
-        logger.warn(
-          `Failed to check incident suppression for upstream ${changedSystemId}:`,
-          error,
-        );
-      }
-    }
-
-    // 6. Evaluate state changes and collect systems that need notification
-    const changedSystemIds: string[] = [];
-    const systemsToNotify: SystemNotificationEntry[] = [];
-    const impactPropagatedAffected: Array<{
-      systemId: string;
-      previousState: string | null;
-      newState: string | null;
-    }> = [];
-
-    for (const systemId of downstreamIds) {
-      const currentWarning = warningMap.get(systemId);
-      const currentState = currentWarning?.derivedState;
-      const previousState = previousStateMap.get(systemId);
-
-      // No change — skip
-      if (currentState === previousState) {
-        continue;
-      }
-
-      // Always record every derived-state transition for the
-      // automation hook — including ones suppressed for end-user
-      // notifications, since an operator may want to react to
-      // propagation regardless of suppression.
-      impactPropagatedAffected.push({
-        systemId,
-        previousState: previousState ?? null,
-        newState: currentState ?? null,
+      const changes = downstreamIds.flatMap((systemId) => {
+        const previousState = stored.get(systemId) ?? null;
+        const newState = warnings.get(systemId)?.derivedState ?? null;
+        return previousState === newState
+          ? []
+          : [{ systemId, previousState, newState }];
       });
+      if (changes.length === 0) return [];
 
-      // State changed — update DB first
-      await (currentState
-        ? db
-            .insert(dependencyDerivedStates)
-            .values({
+      await db.transaction(async (tx) => {
+        for (const { systemId, newState } of changes) {
+          if (newState) {
+            const values = { derivedState: newState, updatedAt: new Date() };
+            await tx
+              .insert(dependencyDerivedStates)
+              .values({ systemId, ...values })
+              .onConflictDoUpdate({
+                target: dependencyDerivedStates.systemId,
+                set: values,
+              });
+          } else {
+            await tx
+              .delete(dependencyDerivedStates)
+              .where(eq(dependencyDerivedStates.systemId, systemId));
+          }
+          if (suppressed || late) continue;
+          await emitHook({
+            hook: impactNotificationHook,
+            tx,
+            occurredAt,
+            payload: {
+              id: crypto.randomUUID(),
+              changedSystemId,
               systemId,
-              derivedState: currentState,
-              updatedAt: new Date(),
-            })
-            .onConflictDoUpdate({
-              target: dependencyDerivedStates.systemId,
-              set: {
-                derivedState: currentState,
-                updatedAt: new Date(),
-              },
-            })
-        : db
-            .delete(dependencyDerivedStates)
-            .where(eq(dependencyDerivedStates.systemId, systemId)));
-
-      changedSystemIds.push(systemId);
-
-      // Skip notifications if upstream is suppressed
-      if (upstreamSuppressed) {
-        logger.debug(
-          `Skipping dependency notification for ${systemId}: upstream ${changedSystemId} has suppression enabled`,
-        );
-        continue;
-      }
-
-      // Collect notification entry instead of sending immediately
-      const isRecovery = !currentState && !!previousState;
-      const upstreamNames =
-        currentWarning?.affectedUpstreams.map(
-          (u) => u.systemName ?? u.systemId,
-        ) ?? [];
-      const systemName =
-        statuses.get(systemId)?.systemName ?? systemId;
-
-      systemsToNotify.push({
-        systemId,
-        systemName,
-        derivedState: currentState,
-        isRecovery,
-        importance: isRecovery
-          ? "info"
-          : derivedStateToImportance(currentState!),
-        upstreamNames,
-      });
-    }
-
-    // 7. Send batched per-user notifications (deduplication)
-    const late = isStale({
-      since: occurredAt,
-      staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
-    });
-    if (systemsToNotify.length > 0 && !late) {
-      await sendBatchedNotifications({
-        systemsToNotify,
-        changedSystemId,
-        statuses,
-        catalogClient,
-        notificationClient,
-        logger,
-      });
-    }
-
-    // 8. Broadcast signal so frontends can react
-    if (changedSystemIds.length > 0) {
-      await signalService.broadcast({
-        signal: DEPENDENCY_WARNINGS_CHANGED,
-        payload: {
-          affectedSystemIds: changedSystemIds,
-        },
-      });
-    }
-
-    // 9. Fire the `dependency.impact.propagated` automation hook
-    // exactly once per upstream event, with the full set of
-    // downstream state transitions. Best-effort — failures are
-    // logged but never propagated up so a misbehaving subscriber
-    // can't disrupt notifications or signal broadcasts.
-    if (emitImpactPropagated && impactPropagatedAffected.length > 0) {
-      try {
-        await emitImpactPropagated({
-          sourceSystemId: changedSystemId,
-          affectedSystems: impactPropagatedAffected,
-          timestamp: occurredAt.toISOString(),
+              systemName: statuses.get(systemId)?.systemName ?? null,
+              derivedState: newState,
+              upstreams:
+                warnings.get(systemId)?.affectedUpstreams.map((upstream) => ({
+                  systemId: upstream.systemId,
+                  systemName: upstream.systemName,
+                })) ?? [],
+            },
+          });
+        }
+        // Every transition, also a suppressed one: an automation may react to
+        // the impact whether or not people are told.
+        await emitHook({
+          hook: dependencyHooks.impactPropagated,
+          tx,
+          occurredAt,
+          payload: {
+            sourceSystemId: changedSystemId,
+            affectedSystems: changes,
+            timestamp: occurredAt.toISOString(),
+          },
         });
-      } catch (error) {
-        logger.error(
-          `Failed to emit dependency.impact.propagated hook for upstream ${changedSystemId}:`,
-          error,
-        );
-      }
-    }
-  } catch (error) {
-    // Don't crash the hook handler
-    logger.error(
-      `Failed to evaluate dependency notifications for upstream ${changedSystemId}:`,
-      error,
-    );
+      });
+      return changes.map((change) => change.systemId);
+    },
+  });
+
+  if (changedIds.length > 0) {
+    await signalService.broadcast({
+      signal: DEPENDENCY_WARNINGS_CHANGED,
+      payload: { affectedSystemIds: changedIds },
+    });
   }
 }
+
+const systemUrl = (systemId: string): string =>
+  resolveRoute(catalogRoutes.routes.systemDetail, { systemId });
 
 /**
- * Dispatch one notification per impacted downstream system to its
- * followers. Followers of each downstream system (and of its parent catalog
- * groups, or of everything, resolved server-side via the follow graph)
- * receive a notification describing the upstream impact. Multi-system
- * dispatches collapse on the *upstream* changedSystemId so a recipient
- * following several downstreams sees one card per upstream event,
- * not one per downstream.
+ * Tell the followers of one downstream system about a changed impact.
+ *
+ * The recipients follow the DOWNSTREAM system, which says nothing about the
+ * dependency behind the problem: a dependency that is private to a team is
+ * never named, and the link then leads to the downstream system, whose page
+ * shows each reader the dependencies they may see.
+ *
+ * All messages of one upstream event share a collapse key, so somebody who
+ * follows several downstream systems sees one card. The recorded id is the
+ * idempotency key: a message that is delivered again reaches nobody twice.
  */
-async function sendBatchedNotifications({
-  systemsToNotify,
-  changedSystemId,
-  statuses,
-  catalogClient,
+export async function sendImpactNotification({
+  notification,
+  auth,
   notificationClient,
-  logger,
 }: {
-  systemsToNotify: SystemNotificationEntry[];
-  changedSystemId: string;
-  statuses: Map<string, SystemStatus>;
-  catalogClient: InferClient<typeof CatalogApi>;
-  notificationClient: InferClient<typeof NotificationApi>;
-  logger: Logger;
+  notification: ImpactNotification;
+  auth: Pick<AuthService, "filterPublicObjectIds">;
+  notificationClient: Pick<
+    InferClient<typeof NotificationApi>,
+    "notifyFollowers"
+  >;
 }): Promise<void> {
-  void catalogClient;
-  if (systemsToNotify.length === 0) return;
-
-  const upstreamName =
-    statuses.get(changedSystemId)?.systemName ?? changedSystemId;
-  const upstreamSystemDetailPath = resolveRoute(
-    catalogRoutes.routes.systemDetail,
-    { systemId: changedSystemId },
+  const { changedSystemId, systemId, derivedState, upstreams } = notification;
+  const systemName = notification.systemName ?? undefined;
+  const publicIds = new Set(
+    await auth.filterPublicObjectIds({
+      objectType: catalogResourceTypes.system,
+      objectIds: [
+        ...new Set([changedSystemId, ...upstreams.map((u) => u.systemId)]),
+      ],
+    }),
   );
+  const isRecovery = derivedState === null;
 
-  for (const entry of systemsToNotify) {
-    const title = buildNotificationTitle({
-      derivedState: entry.derivedState,
-      isRecovery: entry.isRecovery,
-      systemName: entry.systemName,
-    });
-    const body = buildNotificationBody({
-      upstreamNames: entry.upstreamNames,
-      derivedState: entry.derivedState,
-      isRecovery: entry.isRecovery,
-      systemName: entry.systemName,
-    });
-    const importance = entry.isRecovery
-      ? ("info" as const)
-      : resolveWorstImportance([entry]);
-
-    try {
-      await notificationClient.notifyFollowers({
-        alertTypeId: dependencyAlertType.id,
-        about: [dependencyAlertType.about(catalogSystemTarget, entry.systemId)],
-        title,
-        body,
-        importance,
-        action: { label: "View root cause", url: upstreamSystemDetailPath },
-        collapseKey: dependencyUpstreamCollapseKey(changedSystemId),
-        subjects: [
-          createSystemSubject({
-            id: entry.systemId,
-            name: entry.systemName,
-            url: resolveRoute(catalogRoutes.routes.systemDetail, {
-              systemId: entry.systemId,
-            }),
-          }),
-        ],
-      });
-    } catch (error) {
-      logger.warn(
-        `Failed to dispatch dependency notification for ${entry.systemId}:`,
-        error,
-      );
-    }
-  }
-  void upstreamName;
+  await notificationClient.notifyFollowers({
+    alertTypeId: dependencyAlertType.id,
+    about: [dependencyAlertType.about(catalogSystemTarget, systemId)],
+    title: buildNotificationTitle({
+      derivedState: derivedState ?? undefined,
+      isRecovery,
+      systemName,
+    }),
+    body: buildNotificationBody({
+      upstreamNames: upstreams
+        .filter((upstream) => publicIds.has(upstream.systemId))
+        .map((upstream) => upstream.systemName),
+      derivedState: derivedState ?? undefined,
+      isRecovery,
+      systemName,
+    }),
+    importance: derivedState ? derivedStateToImportance(derivedState) : "info",
+    action: publicIds.has(changedSystemId)
+      ? { label: "View root cause", url: systemUrl(changedSystemId) }
+      : { label: "View system", url: systemUrl(systemId) },
+    collapseKey: dependencyUpstreamCollapseKey(changedSystemId),
+    subjects: [
+      createSystemSubject({
+        id: systemId,
+        name: systemName ?? "Unknown system",
+        url: systemUrl(systemId),
+      }),
+    ],
+    idempotencyKey: `dependency-impact:${notification.id}`,
+  });
 }
-

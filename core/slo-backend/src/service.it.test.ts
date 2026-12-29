@@ -174,45 +174,91 @@ describe.skipIf(!isIntegrationEnabled())("SloService (real Postgres)", () => {
     });
   });
 
-  describe("open-event attribution scoping", () => {
-    it("getOpenSelfEvents and getOpenUpstreamEvents partition by attribution", async () => {
+  describe("hasDowntimeAt", () => {
+    it("finds an open event, one that covers the moment and one that began then", async () => {
       const systemId = `sys-${crypto.randomUUID()}`;
       const objectiveId = await seedObjective(systemId);
-      const upstreamSystemId = `upstream-${crypto.randomUUID()}`;
+      const at = (minutes: number) => new Date(WINDOW_START.getTime() + minutes * MINUTE);
+      const has = (minutes: number) => service.hasDowntimeAt({ objectiveId, at: at(minutes) });
 
-      const selfEvent = await service.openDowntimeEvent({
+      expect(await has(10)).toBe(false);
+      const event = await service.openDowntimeEvent({
         objectiveId,
         systemId,
+        startTime: at(10),
         attributionType: "self",
       });
-      const upstreamEvent = await service.openDowntimeEvent({
+      expect(event.startTime).toEqual(at(10));
+      // An open event covers everything: only one may be open.
+      expect(await has(5)).toBe(true);
+      await service.closeDowntimeEvent({ id: event.id, endTime: at(20) });
+
+      expect(await has(5)).toBe(false);
+      expect(await has(10)).toBe(true);
+      expect(await has(15)).toBe(true);
+      expect(await has(20)).toBe(false);
+    });
+  });
+
+  describe("splitDowntimeEvent", () => {
+    it("ends the event and starts one with the new cause and the same source", async () => {
+      const systemId = `sys-${crypto.randomUUID()}`;
+      const objectiveId = await seedObjective(systemId);
+      const at = new Date(WINDOW_START.getTime() + 30 * MINUTE);
+      const { id } = await service.openDowntimeEvent({
         objectiveId,
         systemId,
-        attributionType: "upstream",
-        upstreamSystemId,
-        upstreamSystemName: "Payments",
+        startTime: WINDOW_START,
+        attributionType: "self",
+        source: "incident",
       });
+      const cause = { attributionType: "upstream", upstreamSystemId: "database" } as const;
 
-      const selfEvents = await service.getOpenSelfEvents({ systemId });
-      expect(selfEvents.map((e) => e.id)).toEqual([selfEvent.id]);
+      expect(await service.splitDowntimeEvent({ id, at, ...cause })).toBe(true);
+      const [second, first] = await service.getRecentDowntimeEvents({ objectiveId, limit: 5 });
+      expect(first).toMatchObject({ id, endTime: at, durationSeconds: 1800, attributionType: "self" });
+      expect(second).toMatchObject({ startTime: at, endTime: null, source: "incident", ...cause });
 
-      const upstreamEvents = await service.getOpenUpstreamEvents({
+      // The first part is closed: a second worker changes nothing.
+      expect(await service.splitDowntimeEvent({ id, at, ...cause })).toBe(false);
+      // A change from before the event began applies to all of it.
+      expect(
+        await service.splitDowntimeEvent({
+          id: second!.id,
+          at: WINDOW_START,
+          attributionType: "self",
+          upstreamSystemId: null,
+        }),
+      ).toBe(true);
+      const events = await service.getRecentDowntimeEvents({ objectiveId, limit: 5 });
+      expect(events).toHaveLength(2);
+      expect(events[0]).toMatchObject({ attributionType: "self", upstreamSystemId: null, endTime: null });
+    });
+  });
+
+  describe("objective lookups of the engine", () => {
+    it("finds the objectives of one check and those with nothing left", async () => {
+      const systemId = `sys-${crypto.randomUUID()}`;
+      const whole = await seedObjective(systemId);
+      const input = CreateSloObjectiveInputSchema.parse({
         systemId,
-        upstreamSystemId,
+        healthCheckConfigurationId: "api-check",
+        target: 99.9,
+        windowDays: 30,
       });
-      expect(upstreamEvents.map((e) => e.id)).toEqual([upstreamEvent.id]);
-
-      // A different upstream system id matches nothing.
-      const none = await service.getOpenUpstreamEvents({
+      const { id } = await service.createObjective({ input });
+      const found = await service.getObjectivesForCheck({
         systemId,
-        upstreamSystemId: `other-${crypto.randomUUID()}`,
+        configurationId: "api-check",
       });
-      expect(none).toHaveLength(0);
+      expect(found.map((objective) => objective.id)).toEqual([id]);
 
-      // Closing the self event removes it from the open-self filter.
-      await service.closeDowntimeEvent({ id: selfEvent.id });
-      const afterClose = await service.getOpenSelfEvents({ systemId });
-      expect(afterClose).toHaveLength(0);
+      const evaluatedAt = new Date();
+      await service.publishBudgetEvaluation({ objectiveId: whole, budgetRemainingPercent: 0, evaluatedAt });
+      await service.publishBudgetEvaluation({ objectiveId: id, budgetRemainingPercent: 1, evaluatedAt });
+      const exhausted = await service.listExhaustedObjectiveIds();
+      expect(exhausted).toContain(whole);
+      expect(exhausted).not.toContain(id);
     });
   });
 
@@ -302,6 +348,18 @@ describe.skipIf(!isIntegrationEnabled())("SloService (real Postgres)", () => {
   });
 
   describe("closeDowntimeEvent endTime", () => {
+    it("leaves an event that is already closed alone", async () => {
+      const systemId = `sys-${crypto.randomUUID()}`;
+      const objectiveId = await seedObjective(systemId);
+      const { id } = await service.openDowntimeEvent({
+        objectiveId,
+        systemId,
+        attributionType: "self",
+      });
+      expect(await service.closeDowntimeEvent({ id })).toBeDefined();
+      expect(await service.closeDowntimeEvent({ id })).toBeUndefined();
+    });
+
     it("closes at an explicit recovery time, recording the real duration", async () => {
       const systemId = `sys-${crypto.randomUUID()}`;
       const objectiveId = await seedObjective(systemId);
@@ -324,8 +382,8 @@ describe.skipIf(!isIntegrationEnabled())("SloService (real Postgres)", () => {
         endTime: recovery,
       });
 
-      expect(closed.endTime?.getTime()).toBe(recovery.getTime());
-      expect(closed.durationSeconds).toBe(90 * 60);
+      expect(closed?.endTime?.getTime()).toBe(recovery.getTime());
+      expect(closed?.durationSeconds).toBe(90 * 60);
     });
 
     it("clamps an endTime before the startTime to zero duration (never negative)", async () => {
@@ -348,8 +406,8 @@ describe.skipIf(!isIntegrationEnabled())("SloService (real Postgres)", () => {
         endTime: new Date(start.getTime() - 5 * MINUTE),
       });
 
-      expect(closed.endTime?.getTime()).toBe(start.getTime());
-      expect(closed.durationSeconds).toBe(0);
+      expect(closed?.endTime?.getTime()).toBe(start.getTime());
+      expect(closed?.durationSeconds).toBe(0);
     });
   });
 });

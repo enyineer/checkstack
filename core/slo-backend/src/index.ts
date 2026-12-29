@@ -48,7 +48,7 @@ import { setObjectiveDeletedHook } from "./objective-deleted";
 import { buildSloBreachProblemDispatch, sloBreachProblemReport } from "./problems";
 import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import { DependencyApi } from "@checkstack/dependency-common";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { HealthCheckApi, SystemHealthStatusSchema } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
   IncidentApi,
@@ -64,6 +64,7 @@ import { createSloHubContributor, SLO_HUB_SOURCE_ID } from "./system-hub";
 import {
   HEALTH_ENTITY_KIND,
   classifyHealthChange,
+  healthCheckHooks,
 } from "@checkstack/healthcheck-backend-api";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { resolveRoute } from "@checkstack/common";
@@ -71,11 +72,13 @@ import {
   sloEntity as sloEntityType,
   createSloBudgetWriter,
   createSloEntityRead,
-  reevaluateOpenDowntimeBudgets,
+  reconcileSloObjectives,
   sloEntityLockKey,
+  type PublishedSloBudget,
   type SloEntitySerializer,
   type SloEntityState,
 } from "./slo-entity";
+import { wireSloHealthSource } from "./health-source";
 import { runDailySnapshotJob } from "./streak-calculator";
 import {
   dailySnapshotJob,
@@ -133,6 +136,12 @@ import { registerSloEmbedWidgets } from "./embed-widget";
 // delivery so the downtime reconcile runs exactly once per cluster (like the
 // health handlers). The reconcile is idempotent, so a missed delivery
 // self-heals on the next event.
+
+/**
+ * How often a health change is tried again when a read it needs fails. An
+ * outage of the platform's own services must not lose a downtime.
+ */
+const HEALTH_CHANGE_MAX_RETRIES = 8;
 
 // =============================================================================
 // Plugin Definition
@@ -319,6 +328,7 @@ export default createBackendPlugin({
         const cache = createSloCache({ cacheManager, logger });
         const objectiveWrites = createSloObjectiveWrites({
           emitHook: (args) => eventBus.emit(args),
+          logger,
           service,
           engine,
           cache,
@@ -471,8 +481,9 @@ export default createBackendPlugin({
          * make consumed budget jump non-monotonically. The engine subtracts the
          * portion of downtime overlapping each returned window. Set on BOTH
          * engine instances so the read path (router) and the daily snapshot /
-         * recovery path agree. Fails open (empty list) if the RPC is
-         * unavailable, so an SLO read never breaks.
+         * recovery path agree. Throws when the RPC is unavailable: a page
+         * then shows the numbers without the exclusion, and nothing is stored
+         * or announced (see `computeStatus`).
          */
         const maintenanceWindowsResolver = async ({
           systemId,
@@ -483,25 +494,17 @@ export default createBackendPlugin({
           from: Date;
           to: Date;
         }) => {
-          try {
-            const { maintenances } =
-              await maintenanceClient.getMaintenanceWindowsForRange({
-                systemIds: [systemId],
-                from,
-                to,
-              });
-            return (maintenances[systemId] ?? []).map((m) => ({
-              startAt: m.startAt,
-              endAt: m.endAt,
-              status: m.status,
-            }));
-          } catch (error) {
-            logger.warn(
-              `SLO: failed to resolve maintenance windows for system ${systemId}`,
-              { error },
-            );
-            return [];
-          }
+          const { maintenances } =
+            await maintenanceClient.getMaintenanceWindowsForRange({
+              systemIds: [systemId],
+              from,
+              to,
+            });
+          return (maintenances[systemId] ?? []).map((m) => ({
+            startAt: m.startAt,
+            endAt: m.endAt,
+            status: m.status,
+          }));
         };
         sharedEngine.setMaintenanceWindowsResolver(maintenanceWindowsResolver);
         engine.setMaintenanceWindowsResolver(maintenanceWindowsResolver);
@@ -511,38 +514,11 @@ export default createBackendPlugin({
         sharedEngine.setCheckNamesResolver(checkNames);
         engine.setCheckNamesResolver(checkNames);
 
-        /**
-         * EFFECTIVE system health: the healthcheck `getSystemHealthStatus` RPC
-         * folds active incident overrides (worst-wins), so an incident-forced
-         * unhealthy/degraded status counts as "down" here. This is what makes the
-         * open/close decisions incident-aware WITHOUT a second data source: an
-         * incident-only open event reads as ongoing, checks-recovery does not
-         * close while an incident is still active, and incident-resolve does not
-         * close while checks are still down. Set on BOTH engine instances so the
-         * router (sharedEngine) reconcile/reads AND the event-driven engine
-         * (handleSystemDown/Up + the incident channel) agree. Fails open
-         * (healthy) so an SLO read/close never breaks on a transient RPC error.
-         */
-        const getEffectiveSystemHealth = async (systemId: string) => {
-          try {
-            const status = await healthCheckClient.getSystemHealthStatus({
-              systemId,
-            });
-            logger.debug(
-              `SLO reconcile: System ${systemId} health status = ${status.status}`,
-            );
-            return { isHealthy: status.status === "healthy" };
-          } catch (error) {
-            logger.warn(
-              `SLO reconcile: Failed to get health status for system ${systemId}`,
-              { error },
-            );
-            // Default to healthy if we can't determine status
-            return { isHealthy: true };
-          }
-        };
-        sharedEngine.setHealthStatusCallback(getEffectiveSystemHealth);
-        engine.setHealthStatusCallback(getEffectiveSystemHealth);
+        // Live health (with the overrides of active incidents), dependencies
+        // and recovery times, on both engines so that every path agrees.
+        for (const target of [sharedEngine, engine]) {
+          wireSloHealthSource({ engine: target, healthCheckClient, dependencyClient });
+        }
 
         /**
          * Incident-override LABELING resolver: reports whether an incident
@@ -550,8 +526,8 @@ export default createBackendPlugin({
          * (`IncidentApi.getActiveHealthOverrides`). Used ONLY to label a new
          * downtime event's `source` (the open/close DECISIONS use effective
          * health above). Fails open to "not active" — a labeling default, never a
-         * close decision. Set on both engines (router reconcileObjective + the
-         * event-driven incident channel).
+         * close decision. Set on both engines (the objective writes and
+         * the event-driven incident channel).
          */
         const isIncidentOverrideActive = async ({
           systemId,
@@ -574,49 +550,8 @@ export default createBackendPlugin({
         sharedEngine.setIncidentOverrideResolver(isIncidentOverrideActive);
         engine.setIncidentOverrideResolver(isIncidentOverrideActive);
 
-        /**
-         * Resolve a system's ACTUAL recovery time for missed-recovery
-         * reconciliation: the earliest healthy run on/after `since` from the
-         * healthcheck run history. This lets the engine CLOSE an orphaned
-         * downtime window at the true recovery instant (preserving the genuine
-         * downtime) instead of deleting it. Returns null when no healthy run is
-         * found (e.g. history pruned) — the caller then falls back to deleting
-         * the unprovable window. Set on BOTH engines: the router self-heals on
-         * read, and the daily streak job self-heals in the background — the
-         * latter runs on `engine`, which now also has the health callback, so
-         * without this resolver its orphan reconcile would DELETE recoverable
-         * downtime instead of closing it at the true recovery time.
-         */
-        const resolveRecoveryTime = async ({
-          systemId,
-          since,
-        }: {
-          systemId: string;
-          since: Date;
-        }) => {
-          try {
-            const { runs } = await healthCheckClient.getHistory({
-              systemId,
-              startDate: since,
-              statusFilter: ["healthy"],
-              limit: 1,
-              sortOrder: "asc",
-            });
-            const first = runs[0];
-            return first ? new Date(first.timestamp) : null;
-          } catch (error) {
-            logger.warn(
-              `SLO reconcile: failed to resolve recovery time for system ${systemId}`,
-              { error },
-            );
-            return null;
-          }
-        };
-        sharedEngine.setRecoveryTimeResolver(resolveRecoveryTime);
-        engine.setRecoveryTimeResolver(resolveRecoveryTime);
-
         // The `slo` entity reports the PUBLISHED budget. Every downtime write
-        // (open / close / split / orphan close), the open-downtime job below
+        // (open / close / split), the reconcile job below
         // and the daily snapshot re-evaluate the live budget and publish it
         // through `handle.mutate`, so "Error budget drops below X%" sees the
         // crossing. The live budget is computed outside the lock (it issues
@@ -624,34 +559,44 @@ export default createBackendPlugin({
         // serialized per objective, so two evaluations emit one transition.
         const serializeSloEntity: SloEntitySerializer = ({ objectiveId, fn }) =>
           advisoryLock.withXactLock({ key: sloEntityLockKey(objectiveId), fn });
+        /** Report whether the SLO is missed; the problems platform decides what is sent. */
+        const reportBreach = async ({
+          objectiveId,
+          budgetRemainingPercent,
+          availability,
+          evaluatedAt,
+        }: PublishedSloBudget) => {
+          const objective = await service.getObjective({ id: objectiveId });
+          if (!objective) return;
+          const system = await catalogClient.getSystem({ systemId: objective.systemId });
+          await breachProblems.report(
+            sloBreachProblemReport({
+              objective,
+              systemName: system?.name ?? "Unknown system",
+              checkName: await sharedEngine.getCheckName({ objective }),
+              budgetRemainingPercent,
+              availability,
+              evaluatedAt,
+            }),
+          );
+        };
         const budgetWriter = createSloBudgetWriter({
           getHandle: () => sloEntity,
           service,
           computeLiveBudget: async ({ objectiveId }) => {
             const objective = await service.getObjective({ id: objectiveId });
             if (!objective) return;
-            const status = await sharedEngine.computeStatus({ objective });
+            const status = await sharedEngine.computeStatus({
+              objective,
+              requireComplete: true,
+            });
             return {
               budgetRemainingPercent: status.errorBudgetRemainingPercent,
               availability: status.currentAvailability,
             };
           },
           serialize: serializeSloEntity,
-          onPublished: async ({ objectiveId, budgetRemainingPercent, availability, evaluatedAt }) => {
-            const objective = await service.getObjective({ id: objectiveId });
-            if (!objective) return;
-            const system = await catalogClient.getSystem({ systemId: objective.systemId });
-            await breachProblems.report(
-              sloBreachProblemReport({
-                objective,
-                systemName: system?.name ?? "Unknown system",
-                checkName: await sharedEngine.getCheckName({ objective }),
-                budgetRemainingPercent,
-                availability,
-                evaluatedAt,
-              }),
-            );
-          },
+          onPublished: reportBreach,
           onError: (error) =>
             logger.warn("SLO: failed to publish the error budget to the slo entity", {
               error,
@@ -663,109 +608,34 @@ export default createBackendPlugin({
         env.registerJob({
           ...openDowntimeBudgetJob,
           run: async ({ logger: jobLogger }) => {
-            await reevaluateOpenDowntimeBudgets({
-              listObjectiveIds: () => service.listObjectiveIdsWithOpenDowntime(),
+            await reconcileSloObjectives({
+              service,
+              engine,
               publish: budgetWriter.publish,
               onError: ({ objectiveId, error }) =>
-                jobLogger.warn(
-                  `SLO ${objectiveId}: open-downtime budget re-evaluation failed`,
-                  { error },
-                ),
+                jobLogger.warn(`SLO ${objectiveId}: periodic reconcile failed`, { error }),
             });
           },
         });
 
-        /**
-         * Helper: check upstream health status via RPC loopback.
-         * Injected as a callback into the engine for testability.
-         */
-        const getUpstreamHealthStatus = async ({
-          upstreamSystemId,
-        }: {
-          upstreamSystemId: string;
-        }) => {
-          try {
-            const healthStatus = await healthCheckClient.getSystemHealthStatus({
-              systemId: upstreamSystemId,
-            });
-            return {
-              isHealthy: healthStatus.status === "healthy",
-              systemName: upstreamSystemId,
-            };
-          } catch {
-            // Fail-open: if we can't check upstream, assume healthy
-            return { isHealthy: true, systemName: upstreamSystemId };
-          }
-        };
-
-        /**
-         * Helper: get downstream dependents of a system.
-         */
-        const getDownstreamSystemIds = async (
-          systemId: string,
-        ): Promise<string[]> => {
-          try {
-            const result = await dependencyClient.listSystemDependencies({
-              systemId,
-              direction: "downstream",
-            });
-            return result.dependencies.map((d) => d.sourceSystemId);
-          } catch {
-            return [];
-          }
-        };
-
-        // Cross-plugin consumers now react to the reactive `health` /
-        // `catalog-system` ENTITY changes via `onEntityChanged` instead of
-        // the (being-removed) directional hooks (§10.7). `classifyHealthChange`
-        // reproduces the exact degraded/recovered transition predicate the
-        // old `systemDegraded` / `systemHealthy` hooks fired on. Each
-        // consumer keeps `work-queue` delivery with its original
-        // `workerGroup`: these are side-effecting writes (open/close downtime,
-        // achievements, cleanup) that must run exactly once per cluster — not
-        // per-instance — so broadcast would double-apply them.
+        // Side-effecting writes that must run once per cluster, so every
+        // consumer below uses `work-queue` delivery. A handler throws when
+        // something could not be read, and the queue runs it again: every write
+        // is idempotent.
 
         // =====================================================================
-        // Perspective 1: System goes DOWN — open downtime events
+        // Perspective 1: the health of a system changed - its own downtime
         // =====================================================================
         onEntityChanged({
           kind: HEALTH_ENTITY_KIND,
           handler: async (change) => {
-            const { systemId, degraded, previousStatus, newStatus } =
-              classifyHealthChange(change);
-            if (!degraded) return;
-            logger.debug(
-              `SLO: System ${systemId} degraded (${previousStatus} → ${newStatus})`,
-            );
-            await engine.handleSystemDown({
+            const { systemId, newStatus, recovered } = classifyHealthChange(change);
+            await engine.handleHealthChange({
               systemId,
-              getUpstreamHealthStatus,
+              status: SystemHealthStatusSchema.safeParse(newStatus).data,
+              at: new Date(change.occurredAt),
             });
-          },
-          delivery: { mode: "work-queue", workerGroup: "slo-system-down", staleAfterSeconds: "never" },
-        });
-
-        // =====================================================================
-        // Perspective 1: System goes UP — close downtime events
-        // =====================================================================
-        onEntityChanged({
-          kind: HEALTH_ENTITY_KIND,
-          handler: async (change) => {
-            const { systemId, recovered } = classifyHealthChange(change);
             if (!recovered) return;
-            logger.debug(`SLO: System ${systemId} recovered`);
-            await engine.handleSystemUp({ systemId });
-
-            // Also handle Perspective 2 (as upstream)
-            const downstreamIds = await getDownstreamSystemIds(systemId);
-            if (downstreamIds.length > 0) {
-              await engine.handleUpstreamUp({
-                upstreamSystemId: systemId,
-                downstreamSystemIds: downstreamIds,
-                getUpstreamHealthStatus,
-              });
-            }
-
             // Evaluate achievements on recovery (rapid_recovery, clean_sheet, etc.)
             await evaluateAchievements({
               systemId,
@@ -775,28 +645,58 @@ export default createBackendPlugin({
               emitHook,
             });
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-system-up", staleAfterSeconds: "never" },
+          delivery: {
+            mode: "work-queue",
+            workerGroup: "slo-system-health",
+            staleAfterSeconds: "never",
+            maxRetries: HEALTH_CHANGE_MAX_RETRIES,
+          },
         });
 
         // =====================================================================
-        // Perspective 2: Upstream degraded — split downstream "self" events
-        // We re-use the degraded transition, checking downstream systems
+        // Perspective 2: the health of a system others depend on changed -
+        // who caused their downtime
         // =====================================================================
         onEntityChanged({
           kind: HEALTH_ENTITY_KIND,
           handler: async (change) => {
-            const { systemId, degraded } = classifyHealthChange(change);
-            if (!degraded) return;
-            const downstreamIds = await getDownstreamSystemIds(systemId);
-            if (downstreamIds.length > 0) {
-              await engine.handleUpstreamDown({
-                upstreamSystemId: systemId,
-                upstreamSystemName: systemId,
-                downstreamSystemIds: downstreamIds,
-              });
-            }
+            const { systemId } = classifyHealthChange(change);
+            const { dependencies } = await dependencyClient.listSystemDependencies({
+              systemId,
+              direction: "downstream",
+            });
+            await engine.handleUpstreamChange({
+              upstreamSystemId: systemId,
+              downstreamSystemIds: dependencies.map((d) => d.sourceSystemId),
+              at: new Date(change.occurredAt),
+            });
           },
-          delivery: { mode: "work-queue", workerGroup: "slo-upstream-down", staleAfterSeconds: "never" },
+          delivery: {
+            mode: "work-queue",
+            workerGroup: "slo-upstream-health",
+            staleAfterSeconds: "never",
+            maxRetries: HEALTH_CHANGE_MAX_RETRIES,
+          },
+        });
+
+        // =====================================================================
+        // One run of a check finished: SLOs that measure only that check. The
+        // check can fail or recover while the health of its system stays the same.
+        // =====================================================================
+        await eventBus.subscribe({
+          hook: healthCheckHooks.checkCompleted,
+          listener: ({ systemId, configurationId, status, timestamp }) =>
+            engine.handleCheckRun({
+              systemId,
+              configurationId,
+              runStatus: status,
+              at: new Date(timestamp),
+            }),
+          options: {
+            mode: "work-queue",
+            workerGroup: "slo-check-completed",
+            staleAfterSeconds: "never",
+          },
         });
 
         // =====================================================================
@@ -855,6 +755,7 @@ export default createBackendPlugin({
               logger: jobLogger,
               getSloEntity: () => sloEntity,
               serialize: serializeSloEntity,
+              onPublished: reportBreach,
             });
           },
         });

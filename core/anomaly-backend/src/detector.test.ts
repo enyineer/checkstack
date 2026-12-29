@@ -59,7 +59,12 @@ function createMockProblems() {
       await notifyFollowers(buildAnomalyProblemDispatch({ context, mutedUserIds: [] }));
     } });
   const report = mock(sim.handle.report);
-  return { problems: { report }, report, notifyFollowers, sim };
+  return {
+    problems: { report, deleteForSubject: sim.handle.deleteForSubject },
+    report,
+    notifyFollowers,
+    sim,
+  };
 }
 
 function createMockLogger() {
@@ -132,13 +137,13 @@ function createMockDb({
           return makeWhereChain(baselineFromDb ? [baselineFromDb] : []);
         }
         if (table === schema.anomalyConfigurations) {
-          return makeWhereChain(configRecord ? [{ config: configRecord }] : []);
+          return makeWhereChain(configRecord ? [{ configurationId: "config-1", config: configRecord }] : []);
         }
         if (table === schema.anomalyAssignments) {
-          return makeWhereChain(assignmentRecord ? [{ config: assignmentRecord }] : []);
+          return makeWhereChain(assignmentRecord ? [{ configurationId: "config-1", systemId: "sys-1", config: assignmentRecord }] : []);
         }
         if (table === schema.anomalies) {
-          return makeWhereChain(existingAnomaly ? [{ startedAt: new Date("2026-04-29T00:00:00Z"), ...existingAnomaly }] : [], (c) =>
+          return makeWhereChain(existingAnomaly ? [{ startedAt: new Date("2026-04-29T00:00:00Z"), fieldPath: "collectors.http.request.responseTimeMs", ...existingAnomaly }] : [], (c) =>
             anomalyWheres.push(c),
           );
         }

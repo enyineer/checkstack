@@ -82,7 +82,7 @@ interface Recorder {
   inserted: SnapshotInput[];
   incremented: string[];
   reset: string[];
-  voided: string[];
+  reconciled: string[];
 }
 
 /**
@@ -109,7 +109,7 @@ function makeDeps(args: {
     inserted: [],
     incremented: [],
     reset: [],
-    voided: [],
+    reconciled: [],
   };
   const streaks: Record<string, SloStreak | undefined> = args.streaks ?? {};
   const budgets = new Map<
@@ -170,12 +170,12 @@ function makeDeps(args: {
   } as unknown as SloService;
 
   const engine = {
-    reconcileOrphanedDowntime: async ({
+    reconcileObjective: async ({
       objective: o,
     }: {
       objective: SloObjective;
     }) => {
-      rec.voided.push(o.id);
+      rec.reconciled.push(o.id);
     },
     computeStatus: async ({ objective: o }: { objective: SloObjective }) => {
       if (args.computeThrowsFor?.has(o.id)) {
@@ -303,7 +303,7 @@ describe("runDailySnapshotJob — snapshot persistence", () => {
     expect(rec.inserted[0].streakDays).toBe(0);
   });
 
-  test("voids orphaned downtime before snapshotting each objective", async () => {
+  test("brings the downtime up to date before snapshotting each objective", async () => {
     const { deps, rec } = makeDeps({
       objectives: [objective({ id: "obj-1" })],
       statusFor: () => status({}),
@@ -311,11 +311,33 @@ describe("runDailySnapshotJob — snapshot persistence", () => {
 
     await runDailySnapshotJob(deps);
 
-    expect(rec.voided).toEqual(["obj-1"]);
+    expect(rec.reconciled).toEqual(["obj-1"]);
   });
 });
 
 describe("runDailySnapshotJob — resilience", () => {
+  test("announces the budget of every objective, so a missed SLO can close", async () => {
+    const { deps } = makeDeps({
+      objectives: [objective({ id: "obj-1" })],
+      statusFor: () => status({ errorBudgetRemainingPercent: 80, currentAvailability: 99.98 }),
+    });
+    const announced: unknown[] = [];
+    await runDailySnapshotJob({
+      ...deps,
+      onPublished: async (published) => {
+        announced.push(published);
+      },
+    });
+    expect(announced).toEqual([
+      {
+        objectiveId: "obj-1",
+        budgetRemainingPercent: 80,
+        availability: 99.98,
+        evaluatedAt: expect.any(Date),
+      },
+    ]);
+  });
+
   test("processes every objective even when one throws (per-objective try/catch)", async () => {
     const { deps, rec } = makeDeps({
       objectives: [

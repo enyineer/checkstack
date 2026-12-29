@@ -58,6 +58,19 @@ describe("buildAttributionView", () => {
     expect(result.dependencyText).toBe("Dependencies: 1 h, does not count");
   });
 
+  it("leaves only the dependencies that never count out of the bar", () => {
+    const result = buildAttributionView({
+      attribution: [own(10), dependency(20), dependency(40, "payments")],
+      allowedMinutes: 60,
+      countsDependencies: true,
+      neverCounted: ["payments"],
+      systemNames: new Map(),
+    });
+    expect(result.balanceText).toBe("30 min left");
+    expect(result.dependencyPercent).toBeCloseTo(33.3, 1);
+    expect(result.dependencyText).toBe("Dependencies: 1 h, 40 min of it does not count");
+  });
+
   it("names the dependencies, the longest outage first, and never prints an id", () => {
     const result = view({ attribution: [dependency(5), dependency(20, "7e1c0c2a")] });
     expect(result.dependencies.map(({ name, text }) => [name, text])).toEqual([

@@ -38,17 +38,20 @@ export const dailySnapshotJob = {
   },
 } satisfies JobSpec;
 
-/** How often objectives with an open downtime are re-evaluated, in seconds. */
+/** How often the downtime and the budgets are brought up to date, in seconds. */
 export const OPEN_DOWNTIME_BUDGET_INTERVAL_SECONDS = 5 * 60;
 
 /**
- * Re-evaluates the error budget of every objective with an OPEN downtime
- * event every 5 minutes and publishes it through the `slo` entity, so
- * "Error budget drops below X%" fires within that interval of the crossing
- * instead of when the outage ends. Runs once per tick cluster-wide.
+ * Every 5 minutes: records a downtime (or its end) whose event never arrived,
+ * and re-evaluates the error budget of every objective with an open downtime
+ * or a used-up budget. "Error budget drops below X%" therefore fires within
+ * that interval of the crossing instead of when the outage ends, and a missed
+ * SLO that is met again closes its problem. Runs once per tick cluster-wide.
+ *
+ * The id predates the wider scope and stays, because it is persisted.
  */
 export const openDowntimeBudgetJob = {
   id: "open-downtime-budget",
-  label: "Update SLOs during an outage",
+  label: "Bring the SLOs up to date",
   intervalSeconds: OPEN_DOWNTIME_BUDGET_INTERVAL_SECONDS,
 } satisfies JobSpec;

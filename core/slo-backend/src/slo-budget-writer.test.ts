@@ -1,12 +1,12 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { EntityHandle } from "@checkstack/automation-backend-api";
-import type { SloDowntimeEvent, SloObjective } from "@checkstack/slo-common";
-import { SloEngine, type SloBudgetWriter } from "./slo-engine";
+import type { SloBudgetWriter, SloEngine } from "./slo-engine";
+import { createEngineHarness, createObjective } from "./slo-engine.test-fakes";
 import type { SloService } from "./service";
 import {
   createSloBudgetWriter,
   createSloEntityRead,
-  reevaluateOpenDowntimeBudgets,
+  reconcileSloObjectives,
   type SloEntitySerializer,
   type SloEntityState,
 } from "./slo-entity";
@@ -278,12 +278,26 @@ describe("createSloBudgetWriter", () => {
   });
 });
 
-describe("reevaluateOpenDowntimeBudgets", () => {
-  it("publishes every objective with open downtime, isolating failures", async () => {
+describe("reconcileSloObjectives", () => {
+  it("repairs every objective and publishes the ones that move, isolating failures", async () => {
     const published: string[] = [];
     const failures: string[] = [];
-    const result = await reevaluateOpenDowntimeBudgets({
-      listObjectiveIds: async () => ["obj-1", "obj-broken", "obj-2"],
+    const reconciled: string[] = [];
+    const objectives = ["obj-1", "obj-broken", "obj-2", "obj-idle"].map((id) =>
+      createObjective({ id }),
+    );
+    const result = await reconcileSloObjectives({
+      service: {
+        listObjectives: async () => objectives,
+        listObjectiveIdsWithOpenDowntime: async () => ["obj-1", "obj-broken"],
+        listExhaustedObjectiveIds: async () => ["obj-1", "obj-2"],
+      },
+      engine: {
+        reconcileObjective: async ({ objective }) => {
+          if (objective.id === "obj-1") throw new Error("no health");
+          reconciled.push(objective.id);
+        },
+      },
       publish: async ({ objectiveId }) => {
         if (objectiveId === "obj-broken") throw new Error("boom");
         published.push(objectiveId);
@@ -292,7 +306,8 @@ describe("reevaluateOpenDowntimeBudgets", () => {
     });
     expect(result).toEqual({ evaluated: 3 });
     expect(published).toEqual(["obj-1", "obj-2"]);
-    expect(failures).toEqual(["obj-broken"]);
+    expect(reconciled).toEqual(["obj-broken", "obj-2", "obj-idle"]);
+    expect(failures).toEqual(["obj-1", "obj-broken"]);
   });
 
   it("detects a crossing during an ongoing outage on the next tick", async () => {
@@ -307,84 +322,96 @@ describe("reevaluateOpenDowntimeBudgets", () => {
     });
     // The outage keeps consuming budget; no downtime write happens.
     liveBudget = 18;
-    await reevaluateOpenDowntimeBudgets({
-      listObjectiveIds: async () => ["obj-1"],
-      publish: writer.publish,
-    });
+    await writer.publish({ objectiveId: "obj-1" });
     expect(transitions).toEqual([{ prev: 30, next: 18 }]);
   });
 });
 
-describe("SloEngine budget writes", () => {
-  const objective = {
-    id: "obj-1",
-    systemId: "sys-1",
-    dependencyExclusion: "self-only",
-    excludedDependencyIds: undefined,
-  } as unknown as SloObjective;
-  const openEvent = {
-    id: "evt-1",
-    objectiveId: "obj-1",
-    systemId: "sys-1",
-    attributionType: "self",
-    source: "healthcheck",
-  } as unknown as SloDowntimeEvent;
+describe("reconcileSloObjectives", () => {
+  const objectives = [
+    createObjective({ id: "open" }),
+    createObjective({ id: "exhausted" }),
+    createObjective({ id: "calm" }),
+  ];
+  const service = {
+    listObjectives: async () => objectives,
+    listObjectiveIdsWithOpenDowntime: async () => ["open"],
+    listExhaustedObjectiveIds: async () => ["open", "exhausted"],
+  };
 
-  function engineWith({
-    openEvents,
-  }: {
-    openEvents: SloDowntimeEvent[];
-  }) {
-    const service = {
-      getObjectivesForSystem: mock(async () => [objective]),
-      getObjective: mock(async () => objective),
-      getOpenDowntimeEventsForObjective: mock(async () => openEvents),
-      getOpenDowntimeEvents: mock(async () => openEvents),
-      openDowntimeEvent: mock(async () => openEvent),
-      closeDowntimeEvent: mock(async () => openEvent),
-      getDowntimeForWindow: mock(async () => ({
-        totalMinutes: 0,
-        selfMinutes: 0,
-        upstreamMinutes: 0,
-        entries: [],
-      })),
-    } as unknown as SloService;
-    const engine = new SloEngine({
+  it("repairs every objective, then re-evaluates those whose budget moves by itself", async () => {
+    const steps: string[] = [];
+    await reconcileSloObjectives({
       service,
-      signalService: { broadcast: mock(async () => {}) } as never,
-      logger: {
-        debug: () => {},
-        info: () => {},
-        warn: () => {},
-        error: () => {},
-      } as never,
+      engine: {
+        reconcileObjective: async ({ objective }) => {
+          steps.push(`repair ${objective.id}`);
+        },
+      },
+      publish: async ({ objectiveId }) => {
+        steps.push(`publish ${objectiveId}`);
+      },
     });
-    const calls: string[] = [];
-    const writer: SloBudgetWriter = async ({ objectiveId, write }) => {
-      calls.push(objectiveId);
-      await write();
-    };
-    engine.setBudgetWriter(writer);
-    return { engine, service, calls };
-  }
-
-  it("opens downtime through the budget writer", async () => {
-    const { engine, service, calls } = engineWith({ openEvents: [] });
-    await engine.handleSystemDown({
-      systemId: "sys-1",
-      getUpstreamHealthStatus: async () => ({
-        isHealthy: true,
-        systemName: "up",
-      }),
-    });
-    expect(calls).toEqual(["obj-1"]);
-    expect(service.openDowntimeEvent).toHaveBeenCalledTimes(1);
+    expect(steps).toEqual([
+      "repair open",
+      "repair exhausted",
+      "repair calm",
+      "publish open",
+      "publish exhausted",
+    ]);
   });
 
-  it("closes downtime through the budget writer", async () => {
-    const { engine, service, calls } = engineWith({ openEvents: [openEvent] });
-    await engine.handleSystemUp({ systemId: "sys-1" });
-    expect(calls).toEqual(["obj-1"]);
-    expect(service.closeDowntimeEvent).toHaveBeenCalledTimes(1);
+  it("goes on after a failure of one objective", async () => {
+    const failed: string[] = [];
+    const published: string[] = [];
+    await reconcileSloObjectives({
+      service,
+      engine: {
+        reconcileObjective: async ({ objective }) => {
+          if (objective.id === "open") throw new Error("health is not available");
+        },
+      },
+      publish: async ({ objectiveId }) => {
+        published.push(objectiveId);
+      },
+      onError: ({ objectiveId }) => failed.push(objectiveId),
+    });
+    expect(failed).toEqual(["open"]);
+    expect(published).toEqual(["open", "exhausted"]);
+  });
+});
+
+describe("SloEngine budget writes", () => {
+  it("opens and closes downtime through the budget writer", async () => {
+    const { engine, world, events } = createEngineHarness();
+    const calls: string[] = [];
+    const writer: SloBudgetWriter = async ({ objectiveId, write }) => {
+      await write();
+      calls.push(`${objectiveId}: ${events.at(-1)?.endTime ? "closed" : "open"}`);
+    };
+    engine.setBudgetWriter(writer);
+
+    world.status.api = "unhealthy";
+    await engine.handleHealthChange({
+      systemId: "api",
+      status: "unhealthy",
+      at: new Date(Date.now() - 1000),
+    });
+    world.status.api = "healthy";
+    await engine.handleHealthChange({ systemId: "api", status: "healthy", at: new Date() });
+
+    expect(calls).toEqual(["obj-1: open", "obj-1: closed"]);
+  });
+
+  it("publishes on request without a downtime write", async () => {
+    const { engine, events } = createEngineHarness();
+    const published: string[] = [];
+    engine.setBudgetWriter(async ({ objectiveId, write }) => {
+      await write();
+      published.push(objectiveId);
+    });
+    await engine.publishBudget({ objectiveId: "obj-1" });
+    expect(published).toEqual(["obj-1"]);
+    expect(events).toEqual([]);
   });
 });

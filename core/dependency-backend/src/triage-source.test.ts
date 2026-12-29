@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { InferClient } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
-import { createMockLogger } from "@checkstack/test-utils-backend";
 import { type Dependency } from "@checkstack/dependency-common";
 import {
   createDependencyTriageSource,
@@ -11,8 +10,6 @@ import {
 } from "./triage-source";
 import { DependencyService } from "./services/dependency-service";
 import { WarningEvaluationService } from "./services/warning-evaluation-service";
-
-const noopLogger = createMockLogger();
 
 function makeDependency(overrides: Partial<Dependency>): Dependency {
   return {
@@ -42,14 +39,27 @@ function stubCatalogClient(
   } as unknown as InferClient<typeof CatalogApi>;
 }
 
+type Health = Record<
+  string,
+  {
+    status: "healthy" | "degraded" | "unhealthy";
+    checkStatuses: [];
+    environments?: Record<string, { status: string; checkStatuses: [] }>;
+  }
+>;
+
 function stubHealthCheckClient(
-  statuses: Record<
-    string,
-    { status: "healthy" | "degraded" | "unhealthy"; checkStatuses: [] }
-  >,
+  health: Health,
 ): InferClient<typeof HealthCheckApi> {
   return {
-    getBulkSystemHealthStatus: async () => ({ statuses }),
+    getBulkSystemHealthMatrix: async () => ({
+      statuses: Object.fromEntries(
+        Object.entries(health).map(([id, entry]) => [
+          id,
+          { environments: {}, ...entry },
+        ]),
+      ),
+    }),
   } as unknown as InferClient<typeof HealthCheckApi>;
 }
 
@@ -60,17 +70,13 @@ function build({
 }: {
   deps: Dependency[];
   systems: Array<{ id: string; name: string }>;
-  health: Record<
-    string,
-    { status: "healthy" | "degraded" | "unhealthy"; checkStatuses: [] }
-  >;
+  health: Health;
 }) {
   return createDependencyTriageSource({
     service: stubService(deps),
     warningService: new WarningEvaluationService(),
     catalogClient: stubCatalogClient(systems),
     healthCheckClient: stubHealthCheckClient(health),
-    logger: noopLogger,
   });
 }
 
@@ -109,6 +115,41 @@ describe("dependency triage source", () => {
       severity: "error",
     });
     expect(drafts[0].title).toContain("Up");
+  });
+
+  test("reports a dependency that counts only in one environment", async () => {
+    const source = build({
+      deps: [
+        makeDependency({
+          sourceSystemId: "api",
+          targetSystemId: "db",
+          healthCheckRules: [
+            {
+              id: "r1",
+              dependencyId: "dep-1",
+              healthCheckId: null,
+              environmentId: "prod",
+              overrideImpactType: "critical",
+            },
+          ],
+        }),
+      ],
+      systems: [
+        { id: "api", name: "Payment API" },
+        { id: "db", name: "Payment DB" },
+      ],
+      health: {
+        db: {
+          status: "unhealthy",
+          checkStatuses: [],
+          environments: { prod: { status: "unhealthy", checkStatuses: [] } },
+        },
+      },
+    });
+    const drafts = await source.readAll();
+    expect(drafts.map((d) => [d.systemId, d.severity])).toEqual([
+      ["api", "error"],
+    ]);
   });
 
   test("no dependencies: no issues", async () => {

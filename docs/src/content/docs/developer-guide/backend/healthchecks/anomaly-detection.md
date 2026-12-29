@@ -287,13 +287,17 @@ Configuration is field-only. The runtime uses [resolveEffectiveConfig](https://g
 3. Schema annotation (plugin developer - `x-anomaly-*` keys on the result schema)
 4. Engine fallback constant (`sensitivity 1.0`, `confirmationWindow 3`, `driftEnabled true`, `driftThreshold 2`, floors `0`)
 
+The layers merge **per key**: a system override that sets only `sensitivity` keeps the confirmation window of the template. A field override is keyed by the plain field name (`latencyMs`), by the field path (`collectors.<type>.<field>`) or by the path of one check item (`collectors.<type>#<item id>.<field>`); the more exact key wins.
+
 The only non-field-level settings on `AnomalySettings` are:
 
 | Key | Why it's global | Scope |
 |---|---|---|
 | `enabled` | Master kill switch for the whole assignment. | Template + assignment |
-| `baselineWindow` | One history per system, not per field. | Template + assignment |
-| `notify` | One notification preference per assignment. | Template + assignment |
+| `baselineWindow` | One history per system, not per field: a number of hours, days or weeks (`24h`, `7d`, `2w`). | Template + assignment |
+| `notify` | One notification preference per assignment, read when a message is due. | Template + assignment |
+
+The analyzer learns from up to 200 runs per assignment, spread evenly over the baseline window. The window cannot reach further back than the raw runs are kept.
 
 There is no global `sensitivity` / `confirmationWindow` / `driftEnabled` / `driftThreshold`. A single global multiplier across heterogeneous fields (ms vs % vs count) is meaningless, and per-field schema defaults already give the plugin author a place to express tuned defaults. If the user needs to adjust a metric, they do it in the field-level UI for that specific field.
 
@@ -324,6 +328,10 @@ sensitivityMultiplier(override.sensitivity ?? "normal"); // 2
 ```
 
 Plugin authors should pick conservative defaults for `x-anomaly-sensitivity`, `x-anomaly-confirmation-window`, and the floor annotations. Operators can always loosen them per field; aggressive defaults generate alert fatigue.
+
+### Several items of one type
+
+A check can hold several items of the same type, for example two HTTP requests. Each learns its own baseline and opens its own anomalies under the path `collectors.<type>#<item id>.<field>`. An item that is the only one of its type uses `collectors.<type>.<field>`. Settings and mutes stored under the type path apply to every item. `collectorFieldPath`, `sharedFieldPath` and `parseFieldPath` from `@checkstack/anomaly-common` build and read these paths.
 
 ## Anomaly lifecycle
 
@@ -360,7 +368,7 @@ Plugin authors should pick conservative defaults for `x-anomaly-sensitivity`, `x
                                         │
                           [retention window passes]
                                         ▼
-                                    archived
+                                     deleted
 ```
 
 | Transition | Notification | Notes |
@@ -369,7 +377,10 @@ Plugin authors should pick conservative defaults for `x-anomaly-sensitivity`, `x
 | `suspicious → anomaly` | **Confirmed** notification | Fires after the confirmation window is met (default 3 for spikes, 2 for drifts). |
 | `suspicious → normal` | Silent | The row is deleted - transient spike absorbed. Emits `ANOMALY_STATE_CHANGED` with `newState: "cleared"` (see below). |
 | `anomaly → recovered` | **Recovered** notification | Importance: `info` ("Good news"). Fires on either the baseline-relative path or the self-resolution path (see [self-resolution](#self-resolution-new-normal)). |
-| `recovered → archived` | None | Retained for historical analysis (default 30 days). |
+| `anomaly → recovered`, detection turned off | **Closed** notification | See [when nothing measures the value](#when-nothing-measures-the-value). |
+| `recovered → deleted` | None | Recovered rows stay in the history for 30 days. A row that holds a settled level stays until the level is forgotten. |
+
+A recovered row is history: a new deviation of the same field opens a new row next to it.
 
 "Silent" above means **no operator notification**. Every transition - including
 `suspicious → normal` - still drops the router-level anomaly cache and
@@ -404,6 +415,18 @@ A metric can settle at a *new* level that is the real normal ("broken, then fixe
 - **Drift** ([drift-evaluator.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/drift-evaluator.ts)): the slope-based detector keeps reporting drift while the 7-day window straddles both regimes. When the *projected change relative to the new mean* goes flat for `STABLE_DRIFT_RESOLUTION_RUN_COUNT` (2) consecutive analyzer runs (tracked via `metadata.stableDriftRunCount`), the row self-resolves.
 
 The constants live in [engine/self-resolution.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/self-resolution.ts). Recovery against the baseline is checked first. The rolling counters live on the shared `anomalies` row (Postgres), so they survive across whichever pod claims the work.
+
+A self-resolved row remembers what it settled at (`metadata.settledLevel`, or `metadata.settledDrift` for a trend). While the value stays within the reactivation band of that level it opens no new anomaly, even though the baseline still disagrees. Once the value is normal for the baseline, the level is forgotten, and moving back to it later counts as unusual again.
+
+### When nothing measures the value
+
+Some open anomalies would never see another reading. Checkstack ends them itself ([open-anomalies.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/open-anomalies.ts)):
+
+- **Detection was turned off** for the field, the system or the check: a suspicion is deleted, a confirmed anomaly recovers. The message says that detection was turned off, not that the metric is back to normal.
+- **The check is unassigned or deleted**: its anomalies, their history and their problems are deleted. Deleting a check also deletes its baselines and anomaly settings.
+- **The assignment is switched off, or the check left an environment, or the check item was removed**: the open anomalies and their problems are deleted.
+
+This happens right after the change (the settings write, `healthCheckHooks.assignmentChanged`, `coreHooks.resourceDeleted`), and the hourly analyzer repeats it for everything it missed. A paused check keeps its open anomalies. Settings that cannot be read never end an anomaly.
 
 ### Global suppression
 
@@ -487,6 +510,7 @@ Anomalies notify through the problems engine. The detectors report each confirm 
 | `drift_confirmed` | `bad` |
 | `recovered` | `clear` (recovers the problem) |
 | `drift_recovered` | `clear` |
+| `unwatched` (detection turned off) | `clear` |
 
 Suppressing a confirmed anomaly also clears its problem, and un-suppressing opens it again. The alert sent for an open, flapping or still-open problem has importance `warning`; the recovery alert has importance `info`.
 
@@ -496,7 +520,7 @@ Anomaly notifications use their own alert type, `anomaly.anomalies`, about the s
 
 ### Per-field and per-system mute
 
-The `anomaly_notification_mutes` table holds user-scoped mutes. A row's existence means that user has muted notifications for that `(systemId, fieldPath)` pair. An empty `fieldPath` represents a system-wide mute. The dispatcher reads the muted users from this table and passes them as `excludeUserIds` to `notifyFollowers`, so the follow engine never delivers to them.
+The `anomaly_notification_mutes` table holds user-scoped mutes. A row's existence means that user has muted notifications for that `(systemId, fieldPath)` pair. An empty `fieldPath` represents a system-wide mute, and a type path covers every item of that type. The dispatcher reads the muted users from this table and passes them as `excludeUserIds` to `notifyFollowers`, so the follow engine never delivers to them.
 
 The anomaly list on each system page's **Anomalies** tab exposes a bell icon on every anomaly row (per-field mute) plus a `Mute all` toggle in the card header (per-system mute). The system's Follow menu shows the same mutes while the Anomaly detection alert type is on, contributed through `FollowDetailsSlot` (`AnomalyFieldMuteList`). Mutes are user-scoped, persist across sessions and stay when you unfollow.
 

@@ -1864,6 +1864,7 @@ export const healthCheckContract = {
       description: "Backend-to-backend feed for the anomaly engine.",
       notes: [
         "`limitPerAssignment` caps runs per assignment (default 200, max 1000).",
+        "`sample: even` spreads the runs over the whole period instead of taking the newest ones.",
       ],
     },
     operationType: "query",
@@ -1874,6 +1875,27 @@ export const healthCheckContract = {
       z.object({
         startDate: z.coerce.date(),
         limitPerAssignment: z.number().int().min(1).max(1000).default(200),
+        /**
+         * Which runs to return when the period holds more than the limit:
+         * `latest` the newest ones, `even` runs spread evenly over the whole
+         * period (in each environment on its own), so a check that runs every
+         * minute still describes the period and not its last hours.
+         */
+        sample: z.enum(["latest", "even"]).default("latest"),
+        /**
+         * Periods that differ from `startDate`, per check or per check and
+         * system. The entry that names the system wins.
+         */
+        periods: z
+          .array(
+            z.object({
+              configurationId: ResourceIdSchema,
+              systemId: ResourceIdSchema.optional(),
+              startDate: z.coerce.date(),
+            }),
+          )
+          .max(100_000)
+          .default([]),
       }),
     )
     .output(

@@ -81,6 +81,7 @@ function harness() {
   );
   const writes = createSloObjectiveWrites({
     emitHook: async () => {},
+    logger: { warn: () => {} },
     service,
     engine: fakes.engine,
     cache: fakes.cache,

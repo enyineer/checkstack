@@ -5,6 +5,49 @@ import { countLabel, formatDuration } from "@checkstack/common";
  * and the Anomalies page).
  */
 
+/** Separates the check item's own id from its type in a field path. */
+const INSTANCE_SEPARATOR = "#";
+
+/**
+ * The stored path of one collector result field.
+ *
+ * A check with ONE item of a type uses the type alone, so its history,
+ * overrides and mutes survive when the item is replaced:
+ *   `collectors.healthcheck-http.request.responseTimeMs`
+ * A check with several items of the type names the item too (`instanceId`),
+ * because each measures something else and needs its own normal:
+ *   `collectors.healthcheck-http.request#<item id>.responseTimeMs`
+ */
+export function collectorFieldPath({
+  collectorId,
+  instanceId,
+  fieldName,
+}: {
+  collectorId: string;
+  instanceId?: string;
+  fieldName: string;
+}): string {
+  const item =
+    instanceId === undefined ? collectorId : `${collectorId}${INSTANCE_SEPARATOR}${instanceId}`;
+  return `collectors.${item}.${fieldName}`;
+}
+
+/** The path without the field: which check item (or item type) it belongs to. */
+export function collectorPathOwner({ fieldPath }: { fieldPath: string }): string {
+  return fieldPath.slice(0, Math.max(0, fieldPath.lastIndexOf(".")));
+}
+
+/**
+ * The path that stands for the field on every item of the type. Settings and
+ * mutes are made per type, so they are looked up under this path as well.
+ */
+export function sharedFieldPath({ fieldPath }: { fieldPath: string }): string {
+  const start = fieldPath.indexOf(INSTANCE_SEPARATOR);
+  return start === -1
+    ? fieldPath
+    : fieldPath.slice(0, start) + fieldPath.slice(fieldPath.lastIndexOf("."));
+}
+
 /**
  * Parses a raw anomaly field path like
  *   `collectors.healthcheck-http.request.responseTimeMs`
@@ -17,7 +60,7 @@ export function parseFieldPath(fieldPath: string): {
   strategy: string;
 } {
   // Field paths follow the pattern: collectors.<strategyId>.<collectorId>.<fieldName>
-  const parts = fieldPath.split(".");
+  const parts = sharedFieldPath({ fieldPath }).split(".");
 
   if (parts[0] !== "collectors" || parts.length < 3) {
     // Platform-measured top-level paths (`latencyMs`) and unknown shapes:

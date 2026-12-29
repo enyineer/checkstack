@@ -42,7 +42,7 @@ export interface SloObjectiveWrites {
 }
 
 /** The engine surface the write path needs. */
-export type SloWriteEngine = Pick<SloEngine, "reconcileObjective">;
+export type SloWriteEngine = Pick<SloEngine, "reconcileObjective" | "publishBudget">;
 /** The service surface the write path needs. */
 export type SloWriteService = Pick<
   SloService,
@@ -109,6 +109,7 @@ export function createSloObjectiveWrites({
   signalService,
   listAssignedCheckIds,
   emitHook,
+  logger: writesLogger,
 }: {
   service: SloWriteService;
   engine: SloWriteEngine;
@@ -117,12 +118,22 @@ export function createSloObjectiveWrites({
   listAssignedCheckIds: ListAssignedCheckIds;
   /** Announces `core.resource.*` for the `slo.slo` type after each committed write. */
   emitHook: EmitHookFn;
+  logger: WriteLogger;
 }): SloObjectiveWrites {
   // Mutation invariant: db.write -> reconcile -> cache.invalidate (await) ->
   // signals.emit.
   const reconcileAndAnnounce = async (objective: SloObjective) => {
-    // If the system is already down with no open event, open one now.
-    await engine.reconcileObjective({ objective });
+    // Record a downtime that is already going on.
+    try {
+      await engine.reconcileObjective({ objective });
+    } catch (error) {
+      // The write is committed. The periodic reconcile catches up.
+      writesLogger.warn(
+        `SLO ${objective.id}: saved, but its current downtime could not be checked: ${String(error)}`,
+      );
+    }
+    // A new target or period can miss or meet the SLO at once.
+    await engine.publishBudget({ objectiveId: objective.id });
     await cache.invalidateForMutation({
       objectiveId: objective.id,
       systemId: objective.systemId,

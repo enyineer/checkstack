@@ -18,11 +18,15 @@ export {
   hasChangedSinceSuppression,
   hasSettledAtNewLevel,
   isDriftFlatRelative,
+  settledLevelOf,
 } from "./engine/self-resolution";
 export * from "./access";
 export * from "./capabilities";
 export {
   parseFieldPath,
+  collectorFieldPath,
+  collectorPathOwner,
+  sharedFieldPath,
   fieldUnitOf,
   roundAnomalyValue,
   type AnomalyDirectionWord,

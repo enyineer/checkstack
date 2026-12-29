@@ -219,3 +219,26 @@ describe("deleteObjectivesOfSystem", () => {
     expect(emitted).toEqual([]);
   });
 });
+
+describe("objective writes and the downtime of the new settings", () => {
+  it("an edit is saved and its budget re-evaluated although the health cannot be read", async () => {
+    const fakes = createWriteSideEffectFakes();
+    fakes.reconcileObjective.mockImplementation(async () => {
+      throw new Error("health unreachable");
+    });
+    const stricter = objective({ target: 99.99 });
+    const writes = createSloObjectiveWrites({
+      service: {
+        getObjective: async () => objective(),
+        updateObjective: async () => stricter,
+      } satisfies Record<string, unknown> as unknown as SloWriteService,
+      ...fakes,
+      listAssignedCheckIds: async () => [],
+      emitHook: async () => {},
+    });
+    const saved = await writes.update({ input: { id: "slo-1", target: 99.99 } as never });
+    expect(saved).toEqual(stricter);
+    expect(fakes.publishBudget).toHaveBeenCalledWith({ objectiveId: "slo-1" });
+    expect(fakes.logger.warn).toHaveBeenCalledTimes(1);
+  });
+});

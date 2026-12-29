@@ -430,7 +430,7 @@ describe("dependency.create dry run", () => {
       config: createConfig,
     });
     expect(result.ok).toBe(true);
-    expect(result.dryRun?.summary).toContain("sys-b depends on sys-a");
+    expect(result.dryRun?.summary).toContain("sys-a depends on sys-b");
     expect(result.dryRun?.payload).toEqual({
       sourceSystemId: "sys-a",
       targetSystemId: "sys-b",

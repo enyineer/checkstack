@@ -331,6 +331,7 @@ export function buildTileModels({
       baselines,
       fieldName: field.name,
       collectorId: field.collectorId,
+      instanceId: instanceKey,
     });
 
     const base: TileModel = {

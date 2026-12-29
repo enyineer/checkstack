@@ -27,14 +27,21 @@ type Key = ProblemKeyOf<typeof metricAnomalyProblem>;
 type Evidence = ProblemEvidenceOf<typeof metricAnomalyProblem>;
 
 /** What the detectors need of the "Metric anomaly" problem handle. */
-export type AnomalyProblems = Pick<ProblemKindHandle<Key, Evidence>, "report">;
+export type AnomalyProblems = Pick<
+  ProblemKindHandle<Key, Evidence>,
+  "report" | "deleteForSubject"
+>;
+
+/** What reporting an edge needs of it. */
+type AnomalyProblemReporter = Pick<AnomalyProblems, "report">;
 
 /**
  * The anomaly edges the detectors report:
  * - `confirmed` / `drift_confirmed`: the anomaly is confirmed (opens the problem);
  * - `recovered` / `drift_recovered`: the metric is back to normal (clears it);
  * - `suppressed` / `unsuppressed`: a person accepted the new level (clears it),
- *   or the metric moved again after that (opens it again).
+ *   or the metric moved again after that (opens it again);
+ * - `unwatched`: detection was turned off for the metric (clears it).
  */
 export type AnomalyProblemEdge =
   | "confirmed"
@@ -42,7 +49,8 @@ export type AnomalyProblemEdge =
   | "drift_confirmed"
   | "drift_recovered"
   | "suppressed"
-  | "unsuppressed";
+  | "unsuppressed"
+  | "unwatched";
 
 function formatValue(value: string | boolean | number): string {
   return typeof value === "number" ? value.toFixed(2) : String(value);
@@ -120,7 +128,13 @@ export function anomalyProblemReport({
       observedValue,
       baselineMean,
       projectedChange: projectedChange ?? null,
-      outcome: bad ? "bad" : edge === "suppressed" ? "accepted" : "recovered",
+      outcome: bad
+        ? "bad"
+        : edge === "suppressed"
+          ? "accepted"
+          : edge === "unwatched"
+            ? "unwatched"
+            : "recovered",
     }),
     observedAt,
   };
@@ -136,7 +150,7 @@ export async function reportAnomalyProblem({
   logger,
   ...input
 }: Omit<Parameters<typeof anomalyProblemReport>[0], "systemName" | "observedAt"> & {
-  problems: AnomalyProblems;
+  problems: AnomalyProblemReporter;
   catalogClient: Pick<InferClient<typeof CatalogApi>, "getSystem">;
   logger: Logger;
 }): Promise<void> {
@@ -166,9 +180,12 @@ export async function reportAnomalyProblem({
 export function buildAnomalyProblemDispatch({
   context,
   mutedUserIds,
+  watched = true,
 }: {
   context: ProblemNotifyContext<Key, Evidence>;
   mutedUserIds: readonly string[];
+  /** False when detection is off by now: then nobody knows if the metric is normal. */
+  watched?: boolean;
 }) {
   const { message, problem, idempotencyKey, flapSummary } = context;
   const { systemId, environmentId, fieldPath } = problem.key;
@@ -179,13 +196,15 @@ export function buildAnomalyProblemDispatch({
   const recovered = message === "recovered";
   const title =
     message === "recovered"
-      ? `${noun} recovered: ${systemName}`
+      ? `${noun} ${watched ? "recovered" : "closed"}: ${systemName}`
       : message === "flapping"
         ? `${noun} keeps coming back: ${systemName}`
         : message === "still-open"
           ? `${noun} still active: ${systemName}`
           : `${noun} detected: ${systemName}`;
-  const body = recovered
+  const body = recovered && !watched
+    ? `Anomaly detection was turned off for **${label}**.`
+    : recovered
     ? `**${label}** is back to normal.` + (flapSummary ? ` It ${flapSummary}.` : "")
     : message === "flapping"
       ? `**${label}** became unusual again shortly after it was back to normal. You get a message once it stays normal.`
@@ -235,7 +254,7 @@ export async function reportAnomalySuppressionChange({
     startedAt: Date;
   };
   suppressed: boolean;
-  problems: AnomalyProblems;
+  problems: AnomalyProblemReporter;
   catalogClient: Pick<InferClient<typeof CatalogApi>, "getSystem">;
   logger: Logger;
 }): Promise<void> {

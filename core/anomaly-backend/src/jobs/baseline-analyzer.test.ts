@@ -1,5 +1,6 @@
 import { describe, test, expect, mock } from "bun:test";
-import { createBaselineAnalyzerJob } from "./baseline-analyzer";
+import { createBaselineAnalyzerJob, learningPeriods } from "./baseline-analyzer";
+import { anomalyAssignmentKey } from "../service";
 import * as schema from "../schema";
 import type {
   CollectorRegistry,
@@ -49,7 +50,8 @@ function createAnalyzerDb() {
     from: (table: unknown) => ({
       where: (_cond: unknown) => {
         selects.push({ table });
-        return Promise.resolve([]);
+        const rows = Promise.resolve([]);
+        return Object.assign(rows, { limit: () => rows });
       },
     }),
   });
@@ -145,7 +147,10 @@ async function runAnalyzer({
     logger: logger as never,
     healthCheckClient: healthCheckClient as never,
     catalogClient: {} as never,
-    problems: { report: async () => ({ problemId: null, href: null, state: null }) },
+    problems: {
+      report: async () => ({ problemId: null, href: null, state: null }),
+      deleteForSubject: async () => 0,
+    },
     collectorRegistry: createMockCollectorRegistry(),
   });
 
@@ -195,11 +200,12 @@ describe("createBaselineAnalyzerJob — query-shape batching", () => {
       expect(vals.length).toBe(1);
     }
 
-    // Drift preload: ONE SELECT against `anomalies` per env (2 total).
+    // ONE SELECT against `anomalies` per env (drift preload), and one each for
+    // the open and the expired rows at the end, however many assignments.
     const anomalyReads = db._selects.filter(
       (s) => s.table === schema.anomalies,
     );
-    expect(anomalyReads.length).toBe(2);
+    expect(anomalyReads.length).toBe(4);
   });
 
   test("skips an env with no field reaching the sample threshold (no upsert)", async () => {
@@ -218,7 +224,7 @@ describe("createBaselineAnalyzerJob — query-shape batching", () => {
     const anomalyReads = db._selects.filter(
       (s) => s.table === schema.anomalies,
     );
-    expect(anomalyReads.length).toBe(0);
+    expect(anomalyReads.length).toBe(2);
     // The config preload transaction still runs once.
     expect(db._transaction.count).toBe(1);
   });
@@ -252,5 +258,35 @@ describe("createBaselineAnalyzerJob - stored run results are parsed leniently", 
     // The collector field still reached the sample threshold.
     expect(db._baselineInsertValues.length).toBe(1);
     expect(db._baselineInsertValues[0]?.length).toBe(1);
+  });
+});
+
+describe("learningPeriods", () => {
+  const now = new Date("2026-06-30T00:00:00.000Z");
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+  test("learns over the period each check and system asks for", () => {
+    const template = { enabled: true, notify: true };
+    expect(
+      learningPeriods({
+        now,
+        settings: {
+          templates: new Map([
+            ["check-default", { ...template, baselineWindow: "7d" }],
+            ["check-long", { ...template, baselineWindow: "30d" }],
+          ]),
+          assignments: new Map([
+            [anomalyAssignmentKey("sys-1", "check-long"), { baselineWindow: "24h" }],
+            [anomalyAssignmentKey("sys-2", "check-long"), { enabled: false }],
+          ]),
+        },
+      }),
+    ).toEqual({
+      startDate: daysAgo(7),
+      periods: [
+        { configurationId: "check-long", startDate: daysAgo(30) },
+        { configurationId: "check-long", systemId: "sys-1", startDate: daysAgo(1) },
+      ],
+    });
   });
 });
