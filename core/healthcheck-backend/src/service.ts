@@ -97,7 +97,7 @@ import { evaluateHealthStatus } from "./state-evaluator";
 import { computeHealthState, type HealthState } from "./health-state";
 import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
 import { stateThresholds } from "./state-thresholds-migrations";
-import { deleteHealthCheckProblems } from "./problem-reporter";
+import { closeHealthCheckProblems, deleteHealthCheckProblems } from "./problem-reporter";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
   resolveEffectiveEnvironments,
@@ -316,6 +316,9 @@ interface SystemHealthStatusResponse {
   evaluatedAt: Date;
   checkStatuses: SystemCheckStatus[];
 }
+
+/** Timeline note of a problem that ends because its assignment was disabled. */
+const ASSIGNMENT_OFF_NOTE = "The check was switched off for this system";
 
 export class HealthCheckService {
   constructor(
@@ -1021,6 +1024,10 @@ export class HealthCheckService {
         .where(eq(healthCheckConfigurations.id, id));
       await options?.inTransaction?.({ tx });
     });
+    await closeHealthCheckProblems({
+      match: { configurationId: id },
+      note: "The check was paused",
+    });
   }
 
   async resumeConfiguration(
@@ -1171,6 +1178,12 @@ export class HealthCheckService {
       return columns.enabled;
     });
     await notifyLinksChanged();
+    if (!enabled) {
+      await closeHealthCheckProblems({
+        match: { systemId, configurationId },
+        note: ASSIGNMENT_OFF_NOTE,
+      });
+    }
     return { enabled };
   }
 
@@ -1397,7 +1410,7 @@ export class HealthCheckService {
   ): Promise<boolean> {
     // The write and whatever `inTransaction` records (the lifecycle outbox
     // event) commit or roll back together.
-    return this.db.transaction(async (tx) => {
+    const updated = await this.db.transaction(async (tx) => {
       const result = await tx
         .update(systemHealthChecks)
         .set({ enabled, updatedAt: new Date() })
@@ -1412,6 +1425,13 @@ export class HealthCheckService {
       await options?.inTransaction?.({ tx });
       return true;
     });
+    if (updated && !enabled) {
+      await closeHealthCheckProblems({
+        match: { systemId, configurationId },
+        note: ASSIGNMENT_OFF_NOTE,
+      });
+    }
+    return updated;
   }
 
   async disassociateSystem(

@@ -752,6 +752,10 @@
    {
     "id": "problem_escalated",
     "version": null
+   },
+   {
+    "id": "problem_unmuted",
+    "version": null
    }
   ],
   "automation.builtin-actions": [

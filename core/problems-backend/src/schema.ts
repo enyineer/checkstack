@@ -21,6 +21,14 @@ import type {
 } from "@checkstack/problems-common";
 
 /**
+ * What a timeline entry refers to: the linked object, or the mute that silences
+ * the problem. `label` is the object's own name, so it is not part of `note`.
+ */
+export type ProblemEventRef =
+  | { type: "link"; linkTypeId: string; objectId: string; label: string | null }
+  | { type: "mute"; muteKind: string; muteId: string; label: string | null };
+
+/**
  * One problem: a durable, permalinked record of one thing going wrong, keyed
  * by kind + key. ALL lifecycle state lives here (horizontal scale): any pod
  * may handle a report, a timer or a dispatch.
@@ -91,6 +99,11 @@ export const problems = pgTable(
     /** Whether people were told it started (opened or still-open sent). */
     openNotified: boolean("open_notified").notNull().default(false),
     /**
+     * The severity people last heard of, set while a rise in severity is held
+     * back by a mute. NULL when nothing is held back.
+     */
+    announcedSeverity: text("announced_severity").$type<ProblemSeverity>(),
+    /**
      * The user handling the problem (set by a person or a plugin such as
      * on-call). Generic: problems knows nothing about who sets it. Cleared when
      * the user is deleted.
@@ -134,6 +147,8 @@ export const problemEvents = pgTable(
     type: text("type").$type<ProblemEventType>().notNull(),
     severity: text("severity").$type<ProblemSeverity>(),
     note: text("note"),
+    /** The object the entry is about, named only to readers who may see it. */
+    ref: jsonb("ref").$type<ProblemEventRef>(),
   },
   (t) => ({
     pk: primaryKey({ columns: [t.problemId, t.seq] }),
@@ -164,6 +179,12 @@ export const problemOutbox = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     claimedUntil: timestamp("claimed_until", { withTimezone: true }),
     attempts: integer("attempts").notNull().default(0),
+    /**
+     * When the row's trigger was announced (automations, on-call paging). Kept
+     * apart from `dispatched_at`: a slow or failing notification must neither
+     * hold up nor lose a page.
+     */
+    triggerEmittedAt: timestamp("trigger_emitted_at", { withTimezone: true }),
     dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),
     lastError: text("last_error"),
   },

@@ -45,6 +45,9 @@ export function createProblemsRouter({
       }),
     ),
     listProblemKinds: os.listProblemKinds.handler(async () => service.listProblemKinds()),
+    listActiveProblems: os.listActiveProblems.handler(async ({ input }) =>
+      service.listActiveProblems(input),
+    ),
     listLinkedProblems: os.listLinkedProblems.handler(async ({ input, context }) =>
       service.listLinkedProblems({
         user: context.user,

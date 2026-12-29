@@ -61,6 +61,7 @@ function setup() {
   const health = problems.kindHandle(fixtureHealthKind, {});
   problems.attachRuntime({
     store: createProblemStore({ db }),
+    announceRemoved: async () => {},
     auth,
     now: () => NOW,
     logger: { warn: () => {}, debug: () => {} },

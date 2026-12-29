@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { applyReport, applyUnmute, muteLabel, type MuteRef, type ProblemRecord } from "./lifecycle";
+import { applyReport, applyUnmute, mutedNote, muteLabel, type MuteRef, type ProblemRecord } from "./lifecycle";
 
 const AT = new Date("2026-01-01T00:00:00Z");
 const window: MuteRef = {
@@ -44,10 +44,20 @@ describe("muteLabel", () => {
 describe("mute notes on the problem timeline", () => {
   it("say what silenced the problem, never the internal mute kind id", () => {
     const decision = openMuted({ mute: window });
-    const note = decision.events.find((e) => e.type === "muted")?.note ?? "";
-    expect(note).toContain('silenced by the maintenance window "DB upgrade"');
-    expect(note).not.toContain("maintenance.window");
-    // The display label is not stored: the record keeps only kind and id.
+    const event = decision.events.find((e) => e.type === "muted");
+    const note = event?.note ?? "";
+    // The name is kept apart from the text: not every reader may see it.
+    expect(note).toStartWith("Opened while silenced;");
+    expect(event?.ref).toEqual({
+      type: "mute",
+      muteKind: "maintenance.window",
+      muteId: "mw-1",
+      label: 'the maintenance window "DB upgrade"',
+    });
+    expect(mutedNote({ note, label: window.label ?? null })).toStartWith(
+      'Opened while silenced by the maintenance window "DB upgrade";',
+    );
+    expect(mutedNote({ note, label: null })).toBe(note);
     expect(decision.record.mutedBy).toMatchObject({ kind: "maintenance.window", id: "mw-1" });
   });
 
@@ -63,6 +73,9 @@ describe("mute notes on the problem timeline", () => {
     const current: ProblemRecord = { id: "p1", ...created.record };
     const decision = applyUnmute({ current, now: AT, stillMuted: window });
     if (decision.action === "ignore") throw new Error("expected an event");
-    expect(decision.events[0]?.note).toBe('Still silenced by the maintenance window "DB upgrade"');
+    const [event] = decision.events;
+    expect(mutedNote({ note: event?.note ?? "", label: window.label ?? null })).toBe(
+      'Still silenced by the maintenance window "DB upgrade"',
+    );
   });
 });

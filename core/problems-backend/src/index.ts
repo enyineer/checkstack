@@ -28,8 +28,13 @@ import {
 } from "@checkstack/problems-backend-api";
 import { createProblemsRegistry } from "./registry";
 import { createProblemsService } from "./service";
-import { createProblemStore } from "./store";
-import { createOutboxStore, dispatchOutbox, type ProblemTriggerEmitter } from "./outbox";
+import { createProblemStore, type AnnounceRemoved } from "./store";
+import {
+  createOutboxStore,
+  dispatchOutbox,
+  emitRemoved,
+  type ProblemTriggerEmitter,
+} from "./outbox";
 import { createProblemsRouter } from "./router";
 import { buildProblemsGuidance } from "./guidance";
 import { findGateProblems } from "./gate-guard";
@@ -63,9 +68,11 @@ const OUTBOX_RETENTION_MS = 7 * DAY_MS;
 // - Close timers are delayed queue jobs with a deterministic id per
 //   (problem, closeAt); a once-a-minute sweep (one pod per tick) closes any
 //   problem whose timer was lost.
-// - The outbox is drained by a queue worker and the same sweep; rows are
-//   claimed with FOR UPDATE SKIP LOCKED plus a lease, and each send carries an
-//   idempotency key so a crash between send and stamp never sends twice.
+// - The outbox is drained by a queue worker and the same sweep. The triggers
+//   of all waiting rows go out first, each in the transaction that stamps it;
+//   then the messages, claimed one by one with FOR UPDATE SKIP LOCKED plus a
+//   lease. Each send carries an idempotency key, so a crash between send and
+//   stamp never sends twice.
 // - The kind/link/mute registry is pod-local CODE registered identically on
 //   every pod at boot; it holds no state.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -147,6 +154,11 @@ export default createBackendPlugin({
           if (!emitTrigger) return { dispatched: 0, failed: 0 };
           return dispatchOutbox({ db, outbox, registry, defaultFollowers, emitTrigger, logger });
         };
+        // Before every plugin is up nobody listens; on-call compares its alerts
+        // with the open problems every minute and finds these gone.
+        const announceRemoved: AnnounceRemoved = async ({ tx, rows }) => {
+          if (emitTrigger) await emitRemoved({ tx, rows, registry, emitTrigger, now: new Date() });
+        };
 
         const timers = env.registerWorker({
           ...timerWorker,
@@ -171,6 +183,7 @@ export default createBackendPlugin({
           store,
           auth,
           now: () => new Date(),
+          announceRemoved,
           userNames: async ({ ids }) => {
             const entries = await Promise.all(
               ids.map(async (userId) => {
@@ -268,15 +281,16 @@ export default createBackendPlugin({
         logger.debug("✅ Problems backend initialized");
         return {
           store,
+          announceRemoved,
           bindTriggerEmitter: (emitter: ProblemTriggerEmitter) => {
             emitTrigger = emitter;
           },
         };
       },
       afterPluginsReady: async ({ logger, initResult, emitHook, onHook, pluginIntrospection }) => {
-        const { store, bindTriggerEmitter } = initResult;
-        bindTriggerEmitter(({ event, payload, occurredAt }) =>
-          emitHook({ hook: problemHooks[event], payload, occurredAt }),
+        const { store, announceRemoved, bindTriggerEmitter } = initResult;
+        bindTriggerEmitter(({ event, payload, occurredAt, tx }) =>
+          emitHook({ hook: problemHooks[event], payload, occurredAt, tx }),
         );
 
         // Boot guard: every gate names rules and types that exist here.
@@ -286,6 +300,7 @@ export default createBackendPlugin({
             ...registry
               .linkTypes()
               .map(({ linkType }) => ({ id: linkType.id, gate: linkType.gate })),
+            ...registry.muteGates(),
           ],
           registeredRuleIds: new Set(pluginIntrospection.getAllAccessRules().map((rule) => rule.id)),
           registeredResourceTypes: new Set(
@@ -302,7 +317,7 @@ export default createBackendPlugin({
         onHook({
           hook: coreHooks.resourceDeleted,
           listener: createResourceDeletedListener({
-            deleteForSystem: ({ systemId }) => store.deleteForSystem({ systemId }),
+            deleteForSystem: ({ systemId }) => store.deleteForSystem({ systemId, announce: announceRemoved }),
             logger,
           }),
           options: { mode: "work-queue", workerGroup: "problems-system-deleted", staleAfterSeconds: "never" },

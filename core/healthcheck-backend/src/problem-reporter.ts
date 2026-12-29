@@ -389,3 +389,27 @@ export async function deleteHealthCheckProblems({
     logger?.warn("Failed to delete health-check problems", error);
   }
 }
+
+/**
+ * End the open problems of a check that no longer runs (paused, or switched
+ * off for a system): no run clears them, and whoever is on call would go on
+ * being alerted. Their history stays. Best-effort; a failure is logged.
+ */
+export async function closeHealthCheckProblems({
+  match,
+  note,
+  logger,
+  handle = problemHandle,
+}: {
+  match: Partial<HealthCheckProblemKey>;
+  note: string;
+  logger?: Logger;
+  handle?: HealthProblemHandle;
+}): Promise<void> {
+  if (!handle) return;
+  try {
+    await handle.closeForSubject({ match, note });
+  } catch (error) {
+    logger?.warn("Failed to close the problems of a check that no longer runs", error);
+  }
+}

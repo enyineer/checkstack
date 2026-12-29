@@ -61,6 +61,7 @@ function setup({ now }: { now: { value: Date } }) {
   const store = createProblemStore({ db });
   service.attachRuntime({
     store,
+    announceRemoved: async () => {},
     auth: fakeAuth,
     now: () => now.value,
     logger: { warn: () => {}, debug: () => {} },

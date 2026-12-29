@@ -171,6 +171,14 @@ export interface ProblemKindHandle<
    * subject was deleted: `{ satelliteId }`). Returns the number deleted.
    */
   deleteForSubject(match: Partial<TKey>): Promise<number>;
+  /**
+   * End every open problem of this kind whose key contains `match` because
+   * nobody looks at the subject anymore (it was paused or switched off). The
+   * problem closes with `note` on its timeline and stays readable; nobody is
+   * told it recovered, because nobody knows. A later report opens a new
+   * problem. Returns the number closed.
+   */
+  closeForSubject(args: { match: Partial<TKey>; note: string }): Promise<number>;
   /** The problem of `key` that is not closed, if any. */
   findActive(key: TKey): Promise<ProblemSummary | null>;
   /**
@@ -262,6 +270,13 @@ export interface ProblemMuteSource {
    * lifecycle lands on the incident timeline.
    */
   linkType?: ProblemLinkType;
+  /**
+   * Who may read one mute object (the mute id is the object id). The problem
+   * timeline names the mute only to them; everybody else reads that the
+   * problem was silenced, not by what. Defaults to the gate of `linkType`;
+   * without either, nobody is shown the name.
+   */
+  gate?: ProblemGate;
 }
 
 export interface ProblemMuteHandle {
