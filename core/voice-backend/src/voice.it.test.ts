@@ -589,10 +589,14 @@ describe.skipIf(!isIntegrationEnabled())(
       });
     }
 
-    const notify = (id: string) =>
-      strategy!.send(
+    const notify = async (id: string) => {
+      const result = await strategy!.send(
         sendContext({ notificationId: id, ackActionId: `handle-${id}` }),
       );
+      // The next alert is newer. Two in one millisecond have no order of their own.
+      await Bun.sleep(2);
+      return result;
+    };
     const age = ({ minutes }: { minutes: number }) =>
       testDb.pool.query(
         "UPDATE call_records SET created_at = created_at - ($1 || ' minutes')::interval, updated_at = updated_at - ($1 || ' minutes')::interval",
