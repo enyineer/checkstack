@@ -1,6 +1,6 @@
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
-import type { SatelliteAssignment } from "@checkstack/satellite-common";
+import type { SatelliteCheckBridge } from "@checkstack/satellite-backend-api/host";
 
 /**
  * Resolve a satellite collector run's secrets just-in-time.
@@ -22,19 +22,16 @@ export async function resolveSatelliteRunSecrets({
   satelliteId,
   configId,
   collectorId,
-  getAssignmentsForSatellite,
+  getAssignedCheck,
   resolver,
 }: {
   satelliteId: string;
   configId: string;
   collectorId: string;
-  getAssignmentsForSatellite: (
-    satelliteId: string,
-  ) => Promise<SatelliteAssignment[]>;
+  getAssignedCheck: SatelliteCheckBridge["getAssignedCheck"];
   resolver: SecretResolverService;
 }): Promise<Record<string, string>> {
-  const assignments = await getAssignmentsForSatellite(satelliteId);
-  const assignment = assignments.find((a) => a.configId === configId);
+  const assignment = await getAssignedCheck({ satelliteId, configId });
   if (!assignment) {
     throw new Error(
       `No assignment "${configId}" for this satellite; cannot deliver secrets.`,

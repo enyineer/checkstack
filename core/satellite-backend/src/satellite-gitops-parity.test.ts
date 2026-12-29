@@ -31,6 +31,7 @@ import type { SatelliteLivenessCache } from "./liveness-cache";
 type Effect =
   | { kind: "signal"; id: string; payload: unknown }
   | { kind: "removeProblems"; satelliteId: string }
+  | { kind: "emitAccessRevoked"; satelliteId: string }
   | { kind: "emitRemoved"; satelliteId: string };
 
 /** In-memory satellite store with the methods the lifecycle drives. */
@@ -71,6 +72,10 @@ function createFakeStore(): SatelliteLifecycleStore & {
     deleteSatellite: async (id) => {
       rows.delete(id);
     },
+    rotateSatelliteToken: async (id) => {
+      const satellite = rows.get(id);
+      return satellite && { satellite, plaintextToken: "csat_new" };
+    },
     getSatellite: async (id) => rows.get(id),
     getSatelliteByName: async (name) =>
       [...rows.values()].find((row) => row.name === name),
@@ -96,6 +101,9 @@ function world() {
     removeProblems: async ({ satelliteId }) => {
       effects.push({ kind: "removeProblems", satelliteId });
     },
+    emitAccessRevoked: async ({ satelliteId }) => {
+      effects.push({ kind: "emitAccessRevoked", satelliteId });
+    },
     emitRemoved: async ({ satelliteId }) => {
       effects.push({ kind: "emitRemoved", satelliteId });
     },
@@ -104,7 +112,6 @@ function world() {
     // The router's non-write reads are not exercised here.
     service: store as unknown as SatelliteService,
     lifecycle,
-    logger: createMockLogger(),
     livenessCache: {} as SatelliteLivenessCache,
     platformInfo: { releaseVersion: "1.0.0" },
   });
@@ -212,6 +219,7 @@ describe("Satellite: GitOps and RPC writes have the same side effects", () => {
     expect(gitops.effects).toEqual(rpc.effects);
     // Regression: the GitOps delete used to skip all three.
     expect(gitops.effects).toEqual([
+      { kind: "emitAccessRevoked", satelliteId: seeded.satellite.id },
       { kind: "removeProblems", satelliteId: seeded.satellite.id },
       { kind: "emitRemoved", satelliteId: seeded.satellite.id },
       {

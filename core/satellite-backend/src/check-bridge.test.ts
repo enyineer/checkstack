@@ -15,6 +15,7 @@ const result: ResultMessage = {
 function makeBridge(): SatelliteCheckBridge {
   return {
     getAssignmentsForSatellite: mock(async () => []),
+    getAssignedCheck: mock(async () => undefined),
     ingestResult: mock(async () => {}),
     resolveConfigSecrets: mock(async () => ({ strategy: {}, collectors: {} })),
   };
@@ -67,6 +68,11 @@ describe("SatelliteCheckBridgeHost", () => {
     registry.forOwner({ pluginId: "healthcheck" }).register(bridge);
 
     await registry.getAssignmentsForSatellite({ satelliteId: "s" });
+    await registry.getAssignedCheck({ satelliteId: "s", configId: "cfg" });
+    expect(bridge.getAssignedCheck).toHaveBeenCalledWith({
+      satelliteId: "s",
+      configId: "cfg",
+    });
     await registry.ingestResult({ satelliteId: "s", sourceLabel: "l", result });
     await registry.resolveConfigSecrets({ satelliteId: "s", configId: "cfg" });
 

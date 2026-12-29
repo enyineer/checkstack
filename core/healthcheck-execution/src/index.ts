@@ -5,6 +5,7 @@ export {
   type HealthCheckCollectionHooks,
   type HealthCheckCollectionOutcome,
   type RunHealthCheckCollectionParams,
+  DEFAULT_CHECK_TIMEOUT_MS,
   buildTemplateContext,
   runHealthCheckCollection,
 } from "./health-check-collection";

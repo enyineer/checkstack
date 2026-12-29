@@ -91,6 +91,7 @@ import {
   inArray,
   max,
   count,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
@@ -317,6 +318,22 @@ interface SystemHealthStatusResponse {
   evaluatedAt: Date;
   checkStatuses: SystemCheckStatus[];
 }
+
+/** One satellite result, graded and safe to store. */
+export interface ProcessedSatelliteResult {
+  status: HealthCheckStatus;
+  resultRecord: Record<string, unknown>;
+  /** The check's display name, resolved for the subscriber notification. */
+  configName: string;
+}
+
+/** The assignments, joined with their check, that a satellite runs now. */
+const runsOnSatellite = (satelliteId: string) =>
+  and(
+    eq(systemHealthChecks.enabled, true),
+    eq(healthCheckConfigurations.paused, false),
+    sql`${systemHealthChecks.satelliteIds} @> ${JSON.stringify([satelliteId])}::jsonb`,
+  );
 
 export class HealthCheckService {
   constructor(
@@ -3590,6 +3607,40 @@ export class HealthCheckService {
     );
   }
 
+  /** Every satellite id that a check or an assignment refers to. */
+  async getReferencedSatelliteIds(): Promise<string[]> {
+    const ids = new Set<string>();
+    const assignments = await this.db
+      .select({
+        satelliteIds: systemHealthChecks.satelliteIds,
+        satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
+      })
+      .from(systemHealthChecks);
+    for (const { satelliteIds, satelliteEnvironmentIds } of assignments) {
+      for (const id of satelliteIds ?? []) ids.add(id);
+      for (const id of Object.keys(satelliteEnvironmentIds ?? {})) ids.add(id);
+    }
+    const configurations = await this.db
+      .select({ assignmentDefaults: healthCheckConfigurations.assignmentDefaults })
+      .from(healthCheckConfigurations)
+      .where(isNotNull(healthCheckConfigurations.assignmentDefaults));
+    for (const { assignmentDefaults } of configurations) {
+      const defaults = readAssignmentDefaults(assignmentDefaults);
+      for (const id of defaults?.satelliteIds ?? []) ids.add(id);
+    }
+    return [...ids];
+  }
+
+  /** Whether the result named by this key is stored already. */
+  async isRunRecorded(idempotencyKey: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: healthCheckRuns.id })
+      .from(healthCheckRuns)
+      .where(eq(healthCheckRuns.idempotencyKey, idempotencyKey))
+      .limit(1);
+    return rows.length > 0;
+  }
+
   /**
    * Remove a satellite ID from all systemHealthChecks.satelliteIds arrays.
    * Called when a satellite is deleted via the satellite.removed hook.
@@ -3639,13 +3690,21 @@ export class HealthCheckService {
 
     // Update each association that contains this satellite ID
     for (const assoc of associations) {
-      if (!assoc.satelliteIds?.includes(satelliteId)) continue;
-
-      const updated = assoc.satelliteIds.filter((id) => id !== satelliteId);
+      const { [satelliteId]: scope, ...otherScopes } =
+        assoc.satelliteEnvironmentIds ?? {};
+      if (!assoc.satelliteIds?.includes(satelliteId) && scope === undefined) {
+        continue;
+      }
+      const updated = (assoc.satelliteIds ?? []).filter(
+        (id) => id !== satelliteId,
+      );
       await tx
         .update(systemHealthChecks)
         .set({
-          satelliteIds: updated.length > 0 ? updated : undefined,
+          // NULL, not undefined: undefined leaves the column as it is.
+          satelliteIds: updated.length > 0 ? updated : null,
+          satelliteEnvironmentIds:
+            Object.keys(otherScopes).length > 0 ? otherScopes : null,
           updatedAt: new Date(),
         })
         .where(
@@ -3670,53 +3729,45 @@ export class HealthCheckService {
    * Returns the full configuration payload needed for the satellite to execute checks.
    */
   async getAssignmentsForSatellite(satelliteId: string) {
-    // Get all associations that reference this satellite
-    const associations = await this.db
+    const matching = await this.db
       .select({
         systemId: systemHealthChecks.systemId,
-        configurationId: systemHealthChecks.configurationId,
-        satelliteIds: systemHealthChecks.satelliteIds,
-        satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
-        enabled: systemHealthChecks.enabled,
         environmentIds: systemHealthChecks.environmentIds,
+        satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
+        config: healthCheckConfigurations,
       })
-      .from(systemHealthChecks);
-
-    // Filter to associations that include this satellite and are enabled
-    const matchingAssociations = associations.filter(
-      (a) => a.enabled && a.satelliteIds?.includes(satelliteId),
-    );
-
-    if (matchingAssociations.length === 0) return [];
+      .from(systemHealthChecks)
+      .innerJoin(
+        healthCheckConfigurations,
+        eq(systemHealthChecks.configurationId, healthCheckConfigurations.id),
+      )
+      .where(runsOnSatellite(satelliteId))
+      // A fixed order: the same assignments always read the same.
+      .orderBy(systemHealthChecks.systemId, systemHealthChecks.configurationId);
 
     // Resolve human-readable system name + free-form metadata once per distinct
-    // systemId. Falls back to the systemId (and empty metadata) when no catalog
-    // client is wired or the lookup fails, mirroring the queue-executor's
-    // resolution behavior. The metadata rides the assignment so satellite runs
-    // template `{{ system.metadata.<key> }}` identically to local runs.
-    const systemCache = new Map<
-      string,
-      { name: string; metadata: Record<string, unknown> }
-    >();
+    // systemId. A failed read throws, like the environments below: the values
+    // are part of what the check sends, so a made-up name would change it. The
+    // metadata rides the assignment so satellite runs
+    // template `{{ system.metadata.<key> }}` identically to local runs. `null`
+    // means the catalog has no such system.
+    interface AssignedSystem {
+      name: string;
+      metadata: Record<string, unknown>;
+    }
+    const systemCache = new Map<string, AssignedSystem | null>();
     const resolveSystem = async (
       systemId: string,
-    ): Promise<{ name: string; metadata: Record<string, unknown> }> => {
+    ): Promise<AssignedSystem | null> => {
       const cached = systemCache.get(systemId);
       if (cached !== undefined) return cached;
 
-      let resolved: { name: string; metadata: Record<string, unknown> } = {
-        name: systemId,
-        metadata: {},
-      };
+      let resolved: AssignedSystem | null = { name: systemId, metadata: {} };
       if (this.catalogClient) {
-        try {
-          const system = await this.catalogClient.getSystem({ systemId });
-          if (system) {
-            resolved = { name: system.name, metadata: system.metadata ?? {} };
-          }
-        } catch {
-          // Fall back to systemId if catalog lookup fails.
-        }
+        const system = await this.catalogClient.getSystem({ systemId });
+        resolved = system
+          ? { name: system.name, metadata: system.metadata ?? {} }
+          : null;
       }
       systemCache.set(systemId, resolved);
       return resolved;
@@ -3740,16 +3791,12 @@ export class HealthCheckService {
       return membership;
     };
 
-    // Get configurations for each matching association
     const assignments = [];
-    for (const assoc of matchingAssociations) {
-      const [config] = await this.db
-        .select()
-        .from(healthCheckConfigurations)
-        .where(eq(healthCheckConfigurations.id, assoc.configurationId));
-
-      if (!config || config.paused) continue;
-
+    for (const { config, ...assoc } of matching) {
+      const system = await resolveSystem(assoc.systemId);
+      // Deleted a moment ago: its assignments are removed separately, so they
+      // can still be here when the satellites are told about the deletion.
+      if (system === null) continue;
       // The assignment decides which environments exist for this check; the
       // satellite decides which of those IT is responsible for. Narrowing in
       // that order is what lets a prod satellite run only prod, and stops any
@@ -3763,13 +3810,14 @@ export class HealthCheckService {
       // empty list would mean "run once without an environment".
       if (slices.length === 0) continue;
       const environments = slices.filter((slice) => slice !== null);
-      const system = await resolveSystem(assoc.systemId);
       assignments.push({
         configId: config.id,
         systemId: assoc.systemId,
         strategyId: config.strategyId,
-        config: config.config,
-        collectors: config.collectors ?? undefined,
+        // In today's shape, whatever version stored them: the agent has no
+        // way to know under which one they were written.
+        config: await this.migrateStrategyConfig(config.strategyId, config.config),
+        collectors: await this.migrateCollectorEntries(config.collectors),
         intervalSeconds: config.intervalSeconds,
         // Curated run-context metadata exposed to satellite collectors.
         configName: config.name,
@@ -3783,6 +3831,44 @@ export class HealthCheckService {
     }
 
     return assignments;
+  }
+
+  /**
+   * One check a satellite is assigned to run now, for some system. A single
+   * read without the catalog: it is asked for every secret of every run.
+   */
+  async getAssignedCheck({
+    satelliteId,
+    configId,
+  }: {
+    satelliteId: string;
+    configId: string;
+  }) {
+    const [row] = await this.db
+      .select({
+        strategyId: healthCheckConfigurations.strategyId,
+        config: healthCheckConfigurations.config,
+        collectors: healthCheckConfigurations.collectors,
+      })
+      .from(systemHealthChecks)
+      .innerJoin(
+        healthCheckConfigurations,
+        eq(systemHealthChecks.configurationId, healthCheckConfigurations.id),
+      )
+      .where(
+        and(
+          runsOnSatellite(satelliteId),
+          eq(systemHealthChecks.configurationId, configId),
+        ),
+      )
+      .limit(1);
+    if (!row) return;
+    return {
+      configId,
+      strategyId: row.strategyId,
+      config: await this.migrateStrategyConfig(row.strategyId, row.config),
+      collectors: await this.migrateCollectorEntries(row.collectors),
+    };
   }
 
   async getRunsForAnalysis(props: {
@@ -3851,7 +3937,11 @@ export class HealthCheckService {
    * Secrets: the satellite does not mask. Every secret value the core delivers
    * for this check is resolved again here (memory-only) and masked out of the
    * result and its captures by the SAME post-processing a local run uses, so a
-   * target echoing a credential back never stores it in clear.
+   * target echoing a credential back never stores it in clear. While a secret
+   * cannot be resolved the verdict still counts, but the details of the run are
+   * not stored: nobody could tell whether they contain it.
+   *
+   * Returns `undefined` for a check that does not exist or is paused.
    */
   async processSatelliteResult(props: {
     configId: string;
@@ -3862,12 +3952,7 @@ export class HealthCheckService {
      * a harness with no secret services) so a caller cannot skip it silently.
      */
     secretDeps: HealthCheckSecretsDeps | undefined;
-  }): Promise<{
-    status: HealthCheckStatus;
-    resultRecord: Record<string, unknown>;
-    /** The check's display name, resolved for the subscriber notification. */
-    configName?: string;
-  }> {
+  }): Promise<ProcessedSatelliteResult | undefined> {
     const { configId, result } = props;
 
     // Resolve the config once: its NAME (for the notification the shared
@@ -3879,31 +3964,48 @@ export class HealthCheckService {
         strategyId: healthCheckConfigurations.strategyId,
         config: healthCheckConfigurations.config,
         collectors: healthCheckConfigurations.collectors,
+        paused: healthCheckConfigurations.paused,
       })
       .from(healthCheckConfigurations)
       .where(eq(healthCheckConfigurations.id, configId));
-    const configName = configRow?.name;
+    if (!configRow || configRow.paused) return;
 
-    const secretValues = configRow
-      ? await resolveCheckSecretValues({
-          configurationId: configId,
-          strategyId: configRow.strategyId,
-          config: configRow.config,
-          collectors: configRow.collectors ?? [],
-          registry: this.registry,
-          collectorRegistry: this.collectorRegistry,
-          deps: props.secretDeps,
-        })
-      : new Set<string>();
+    // The shapes the satellite was given (see getAssignmentsForSatellite).
+    const entries =
+      (await this.migrateCollectorEntries(configRow.collectors)) ?? [];
+    const secrets = await resolveCheckSecretValues({
+      configurationId: configId,
+      strategyId: configRow.strategyId,
+      config: await this.migrateStrategyConfig(
+        configRow.strategyId,
+        configRow.config,
+      ),
+      collectors: entries,
+      registry: this.registry,
+      collectorRegistry: this.collectorRegistry,
+      deps: props.secretDeps,
+    });
 
     const { status, resultRecord } = gradeSatelliteResult({
       status: props.status,
       result,
-      entries: configRow?.collectors ?? [],
+      entries,
       collectorRegistry: this.collectorRegistry,
-      secretValues,
+      secretValues: secrets.values,
     });
-    return { status, resultRecord, configName };
+    return {
+      status,
+      resultRecord: secrets.complete
+        ? resultRecord
+        : {
+            status,
+            ...(result ? { latencyMs: result.latencyMs } : {}),
+            message:
+              "The details of this run were not stored because a secret of the check could not be read.",
+            metadata: {},
+          },
+      configName: configRow.name,
+    };
   }
 
   /**
@@ -3923,7 +4025,8 @@ export class HealthCheckService {
     result: Record<string, unknown>;
     sourceId: string;
     sourceLabel: string;
-    executedAt: string;
+    executedAt: Date;
+    idempotencyKey?: string;
   }): Promise<void> {
     const {
       configId,
@@ -3934,6 +4037,7 @@ export class HealthCheckService {
       sourceId,
       sourceLabel,
       executedAt,
+      idempotencyKey,
     } = props;
     // Same lift as the shared post-run path: the run row never carries a raw
     // response; captures go to health_check_run_captures.
@@ -3950,6 +4054,8 @@ export class HealthCheckService {
           sourceId,
           sourceLabel,
           environmentId,
+          timestamp: executedAt,
+          ...(idempotencyKey ? { idempotencyKey } : {}),
         })
         .returning({ id: healthCheckRuns.id });
       if (captures && inserted) {
@@ -3970,7 +4076,7 @@ export class HealthCheckService {
         configurationId: configId,
         status,
         latencyMs,
-        runTimestamp: new Date(executedAt),
+        runTimestamp: executedAt,
         result,
         collectorRegistry: this.collectorRegistry,
         sourceLabel,

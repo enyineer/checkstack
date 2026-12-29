@@ -62,10 +62,11 @@ function createMockService(
         props.clientId === validSatellite.id &&
         props.token === "csat_valid-token"
       ) {
-        return validSatellite;
+        return { satellite: validSatellite, credential: "token-1" };
       }
       return undefined;
     }),
+    getCredential: mock(async () => "token-1"),
     updateHeartbeat: mock(async () => {}),
     updateCapabilities: mock(async () => {}),
     updateStrategyReadiness: mock(async () => {}),
@@ -413,7 +414,7 @@ describe("SatelliteWsHandler", () => {
       expect(resultHandler.handleResult).toHaveBeenCalledTimes(1);
     });
 
-    it("refreshes the result-authorization cache when assignments change via pushConfigUpdate", async () => {
+    it("refreshes the result-authorization cache when assignments change via a push", async () => {
       const { onMessage } = await authenticateWs();
 
       // Reassign the satellite: it loses config-1/system-1 and gains
@@ -429,7 +430,7 @@ describe("SatelliteWsHandler", () => {
           intervalSeconds: 60,
         },
       ]);
-      await handler.pushConfigUpdate("sat-1");
+      await handler.pushConfigUpdateToAll();
 
       // The OLD assignment is now unauthorized...
       await onMessage(
@@ -478,33 +479,308 @@ describe("SatelliteWsHandler", () => {
     });
   });
 
-  describe("pushConfigUpdate", () => {
-    it("should send config update to connected satellites", async () => {
-      const ws = createMockWs();
-      const { onMessage } = handler.onConnection(ws);
+  describe("keeping assignments up to date", () => {
+    type Assignment = (typeof MOCK_ASSIGNMENTS)[number];
+    const other: Assignment = { ...MOCK_ASSIGNMENTS[0], configId: "config-2" };
+    const read = () =>
+      configRelay.getAssignmentsForSatellite as ReturnType<typeof mock>;
 
-      // Authenticate
-      await onMessage(
+    async function login() {
+      const ws = createMockWs();
+      const socket = handler.onConnection(ws);
+      await socket.onMessage(
         JSON.stringify({
           type: "authenticate",
           clientId: "sat-1",
           token: "csat_valid-token",
+          protocolVersion: SATELLITE_PROTOCOL_VERSION,
         }),
       );
-      ws.messages.length = 0;
+      return { ws, ...socket, sent: () => ws.messages.map((m) => JSON.parse(m)) };
+    }
 
-      // Push config update
-      await handler.pushConfigUpdate("sat-1");
+    it("sends a changed set to a connected satellite, and an unchanged one never", async () => {
+      const { sent } = await login();
+      await handler.pushConfigUpdateToAll();
+      expect(sent()).toHaveLength(1);
 
-      expect(ws.messages).toHaveLength(1);
-      const update = JSON.parse(ws.messages[0]);
-      expect(update.type).toBe("config_updated");
-      expect(update.assignments).toEqual(MOCK_ASSIGNMENTS);
+      read().mockImplementation(async () => [other]);
+      await handler.pushConfigUpdateToAll();
+      expect(sent()).toHaveLength(2);
+      expect(sent()[1]).toMatchObject({
+        type: "config_updated",
+        assignments: [other],
+      });
     });
 
-    it("should silently skip disconnected satellites", async () => {
-      // No satellite connected — should not throw
-      await handler.pushConfigUpdate("non-existent");
+    it("does nothing without a connected satellite", async () => {
+      await handler.pushConfigUpdateToAll();
+      expect(read()).not.toHaveBeenCalled();
+    });
+
+    it("a change during the login is never overwritten by an older set", async () => {
+      const release: (() => void)[] = [];
+      let current = [MOCK_ASSIGNMENTS[0]];
+      read().mockImplementation(async () => {
+        const snapshot = current;
+        await new Promise<void>((resolve) => release.push(resolve));
+        return snapshot;
+      });
+      const loggingIn = login();
+      while (release.length === 0) await Bun.sleep(1);
+      // The login has read the old set and is still waiting for it.
+      current = [other];
+      await handler.pushConfigUpdateToAll();
+      release[0]();
+      while (release.length < 2) await Bun.sleep(1);
+      release[1]();
+      const { sent } = await loggingIn;
+      expect(sent().map((m) => [m.type, m.assignments[0].configId])).toEqual([
+        ["authenticated", "config-1"],
+        ["config_updated", "config-2"],
+      ]);
+    });
+
+    it("reads one set at a time and ends with the newest", async () => {
+      const { sent } = await login();
+      let reading = 0;
+      let calls = 0;
+      let version = 0;
+      read().mockImplementation(async () => {
+        calls++;
+        expect(++reading).toBe(1);
+        const configId = `config-v${version}`;
+        await Bun.sleep(5);
+        reading--;
+        return [{ ...other, configId }];
+      });
+      const pushes = Array.from({ length: 10 }, () => {
+        version++;
+        return handler.pushConfigUpdateToAll();
+      });
+      await Promise.all(pushes);
+      expect(calls).toBeLessThanOrEqual(2);
+      expect(sent().at(-1).assignments[0].configId).toBe("config-v10");
+    });
+
+    it("keeps the current set while it cannot be read, then catches up", async () => {
+      handler.refreshRetryBaseMs = 5;
+      const { sent, onMessage } = await login();
+      read().mockImplementationOnce(async () => {
+        throw new Error("catalog down");
+      });
+      read().mockImplementation(async () => [other]);
+      await handler.pushConfigUpdateToAll();
+      expect(sent()).toHaveLength(1);
+      await onMessage(
+        JSON.stringify({
+          type: "result",
+          configId: "config-1",
+          systemId: "system-1",
+          status: "healthy",
+          executedAt: new Date().toISOString(),
+        }),
+      );
+      expect(resultHandler.handleResult).toHaveBeenCalledTimes(1);
+
+      await Bun.sleep(40);
+      expect(sent().at(-1)).toMatchObject({
+        type: "config_updated",
+        assignments: [other],
+      });
+    });
+
+    it("looks again on its own now and then", async () => {
+      handler.resyncMs = 0;
+      const { sent, onMessage } = await login();
+      read().mockImplementation(async () => [other]);
+      await Bun.sleep(2);
+      await onMessage(
+        JSON.stringify({ type: "heartbeat", version: "1", uptimeSeconds: 1 }),
+      );
+      expect(sent().map((m) => m.type)).toEqual([
+        "authenticated",
+        "heartbeat_ack",
+        "config_updated",
+      ]);
+    });
+
+    describe("what a satellite may report", () => {
+      const report = (environmentId: string | null | undefined, resultId = "r1") =>
+        JSON.stringify({
+          type: "result",
+          configId: "config-1",
+          systemId: "system-1",
+          status: "healthy",
+          executedAt: new Date().toISOString(),
+          environmentId,
+          resultId,
+        });
+
+      it("covers only the environments it was given", async () => {
+        read().mockImplementation(async () => [
+          {
+            ...MOCK_ASSIGNMENTS[0],
+            environments: [{ id: "staging", name: "Staging" }],
+          },
+        ]);
+        const { onMessage } = await login();
+        await onMessage(report("production"));
+        await onMessage(report(null));
+        expect(resultHandler.handleResult).not.toHaveBeenCalled();
+        await onMessage(report("staging"));
+        expect(resultHandler.handleResult).toHaveBeenCalledTimes(1);
+      });
+
+      it("covers no environment at all when the assignment has none", async () => {
+        const { onMessage } = await login();
+        await onMessage(report("staging"));
+        expect(resultHandler.handleResult).not.toHaveBeenCalled();
+        await onMessage(report(undefined));
+        expect(resultHandler.handleResult).toHaveBeenCalledTimes(1);
+      });
+
+      it("accepts a run without environment from an agent that knows none", async () => {
+        read().mockImplementation(async () => [
+          {
+            ...MOCK_ASSIGNMENTS[0],
+            environments: [{ id: "staging", name: "Staging" }],
+          },
+        ]);
+        const { onMessage } = handler.onConnection(createMockWs());
+        await onMessage(
+          JSON.stringify({
+            type: "authenticate",
+            clientId: "sat-1",
+            token: "csat_valid-token",
+          }),
+        );
+        await onMessage(report(undefined));
+        expect(resultHandler.handleResult).toHaveBeenCalledTimes(1);
+      });
+
+      it("is confirmed once stored or refused, not when storing failed", async () => {
+        const { onMessage, sent } = await login();
+        await onMessage(report(null, "stored"));
+        await onMessage(report("unknown", "refused"));
+        (resultHandler.handleResult as ReturnType<typeof mock>).mockImplementationOnce(
+          async () => {
+            throw new Error("db down");
+          },
+        );
+        await onMessage(report(null, "failed"));
+        expect(sent().slice(1)).toEqual([
+          { type: "result_ack", resultId: "stored" },
+          { type: "result_ack", resultId: "refused" },
+        ]);
+      });
+    });
+  });
+
+  describe("a token that no longer counts", () => {
+    const secrets = {
+      resolveRunSecrets: mock(async () => ({ PASSWORD: "value" })),
+      resolveConfigSecrets: mock(async () => ({ strategy: {}, collectors: {} })),
+    };
+    const credential = () => service.getCredential as ReturnType<typeof mock>;
+
+    async function login() {
+      const mirrors: string[] = [];
+      const h = new SatelliteWsHandler(
+        service,
+        configRelay,
+        resultHandler,
+        logger,
+        { mirror: async ({ lastEvent }) => void mirrors.push(lastEvent) },
+        undefined,
+        secrets,
+      );
+      const open = async () => {
+        const ws = createMockWs();
+        const socket = h.onConnection(ws);
+        await socket.onMessage(
+          JSON.stringify({
+            type: "authenticate",
+            clientId: "sat-1",
+            token: "csat_valid-token",
+          }),
+        );
+        return { ws, ...socket };
+      };
+      return { h, open, mirrors };
+    }
+
+    it("closes every socket of the satellite, an older one too", async () => {
+      const { h, open, mirrors } = await login();
+      const first = await open();
+      const second = await open();
+      h.revokeAccess({ satelliteId: "sat-1", reason: "token-replaced" });
+      await Bun.sleep(1);
+      expect(first.ws.close).toHaveBeenCalledTimes(1);
+      expect(second.ws.close).toHaveBeenCalledTimes(1);
+      expect(h.getConnectedSatelliteIds()).toEqual([]);
+      expect(mirrors.slice(2)).toEqual(["disconnected", "disconnected"]);
+
+      // Nothing is read from a closed socket anymore, and closing is final.
+      first.ws.messages.length = 0;
+      await first.onMessage(
+        JSON.stringify({
+          type: "request_run_secrets",
+          requestId: "r",
+          configId: "config-1",
+          collectorId: "c",
+          runId: "run",
+        }),
+      );
+      first.onClose();
+      expect(first.ws.messages).toEqual([]);
+      expect(secrets.resolveRunSecrets).not.toHaveBeenCalled();
+      expect(mirrors).toHaveLength(4);
+    });
+
+    it("leaves other satellites alone", async () => {
+      const { h, open } = await login();
+      const { ws } = await open();
+      h.revokeAccess({ satelliteId: "sat-2", reason: "deleted" });
+      expect(ws.close).not.toHaveBeenCalled();
+    });
+
+    it("hands out no secret even when the message to close got lost", async () => {
+      const { open } = await login();
+      const { ws, onMessage } = await open();
+      ws.messages.length = 0;
+      credential().mockImplementation(async () => "token-2");
+      await onMessage(
+        JSON.stringify({
+          type: "request_run_secrets",
+          requestId: "r",
+          configId: "config-1",
+          collectorId: "c",
+          runId: "run",
+        }),
+      );
+      expect(secrets.resolveRunSecrets).not.toHaveBeenCalled();
+      expect(ws.messages).toEqual([]);
+      expect(ws.close).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends a login whose token was replaced meanwhile", async () => {
+      const { h, open, mirrors } = await login();
+      credential().mockImplementation(async () => "token-2");
+      const { ws } = await open();
+      expect(ws.close).toHaveBeenCalledTimes(1);
+      expect(ws.messages).toEqual([]);
+      expect(h.getConnectedSatelliteIds()).toEqual([]);
+      expect(mirrors).toEqual([]);
+    });
+
+    it("records nothing about a deleted satellite", async () => {
+      const { h, open, mirrors } = await login();
+      const { ws } = await open();
+      h.revokeAccess({ satelliteId: "sat-1", reason: "deleted" });
+      await Bun.sleep(1);
+      expect(ws.close).toHaveBeenCalledTimes(1);
+      expect(mirrors).toEqual(["connected"]);
     });
   });
 
@@ -908,6 +1184,51 @@ describe("SatelliteWsHandler", () => {
       expect(msg.type).toBe("sandbox_policy");
       expect(msg.policy.network.mode).toBe("allowlist");
       expect(msg.policy.network.allow).toEqual(["10.0.0.1"]);
+    });
+
+    it("a policy or lockfile hash changed during the login is never undone by it", async () => {
+      const changed = { ...POLICY, resources: { cpuSeconds: 5 } };
+      let finishRead = () => {};
+      const reading = new Promise<void>((resolve) => {
+        finishRead = resolve;
+      });
+      const read = mock(async () => {
+        await reading;
+        return MOCK_ASSIGNMENTS;
+      });
+      const h = new SatelliteWsHandler(
+        service,
+        { getAssignmentsForSatellite: read } as unknown as ConfigRelay,
+        resultHandler,
+        logger,
+        undefined,
+        {
+          getDesiredLockfileHash: async () => "old-hash",
+        } as unknown as SatelliteScriptPackageSink,
+        undefined,
+        makeSandboxSink().sink,
+      );
+      const ws = createMockWs();
+      const loggingIn = h.onConnection(ws).onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+        }),
+      );
+      while (read.mock.calls.length === 0) await Bun.sleep(1);
+      h.pushSandboxPolicyToAll(changed);
+      h.pushRefreshScriptPackagesToAll("new-hash");
+      expect(ws.messages).toEqual([]);
+      finishRead();
+      await loggingIn;
+
+      const sent = ws.messages.map((message) => JSON.parse(message));
+      expect(sent).toMatchObject([
+        { type: "authenticated", sandboxPolicy: POLICY, scriptPackagesLockfileHash: "old-hash" },
+        { type: "sandbox_policy", policy: changed },
+        { type: "refresh_script_packages", lockfileHash: "new-hash" },
+      ]);
     });
   });
 

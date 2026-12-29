@@ -2,6 +2,7 @@ import { describe, it, expect } from "bun:test";
 import {
   buildMetricBatchItems,
   createMetricReceiverHandlers,
+  estimateMetricItemBytes,
   MAX_DATAPOINTS_PER_ITEM,
   METRICSTREAM_TELEMETRY_KIND,
 } from "./metric-receiver";
@@ -152,5 +153,26 @@ describe("buildMetricBatchItems", () => {
     expect(items).toHaveLength(2);
     expect(items[0]!.datapoints).toHaveLength(MAX_DATAPOINTS_PER_ITEM);
     expect(items[1]!.datapoints).toHaveLength(3);
+  });
+});
+
+describe("estimateMetricItemBytes", () => {
+  it("stays close to the real size, however large the labels are", () => {
+    for (const size of [0, 40, 1000]) {
+      const [item] = buildMetricBatchItems({
+        streamToken: TOKEN,
+        datapoints: Array.from({ length: 20 }, () => ({
+          name: "http_requests_total",
+          type: "gauge" as const,
+          labels: { pod: "x".repeat(size) },
+          value: 1.25,
+          ts: new Date(),
+        })),
+      });
+      const real = JSON.stringify(item).length;
+      const estimate = estimateMetricItemBytes(item);
+      expect(estimate).toBeGreaterThanOrEqual(real * 0.9);
+      expect(estimate).toBeLessThan(real * 2);
+    }
   });
 });

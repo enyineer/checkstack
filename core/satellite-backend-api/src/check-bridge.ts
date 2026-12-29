@@ -19,6 +19,12 @@ export interface SatelliteConfigSecrets {
   collectors: Record<string, Record<string, string>>;
 }
 
+/** What one assigned check runs, as stored: secrets are markers, not values. */
+export type SatelliteAssignedCheck = Pick<
+  SatelliteAssignment,
+  "configId" | "strategyId" | "config" | "collectors"
+>;
+
 /**
  * The health-check side of the satellite channel, supplied by the plugin that
  * owns health checks.
@@ -36,6 +42,14 @@ export interface SatelliteCheckBridge {
   getAssignmentsForSatellite(input: {
     satelliteId: string;
   }): Promise<SatelliteAssignment[]>;
+  /**
+   * One check, only when the satellite is assigned to run it now. Asked for
+   * every secret a run needs, so it must stay a cheap, targeted read.
+   */
+  getAssignedCheck(input: {
+    satelliteId: string;
+    configId: string;
+  }): Promise<SatelliteAssignedCheck | undefined>;
   /** Ingest one result a satellite executed (same post-run path as a local run). */
   ingestResult(input: {
     satelliteId: string;
@@ -63,7 +77,9 @@ export interface SatelliteCheckBridgeRegistry {
   register(bridge: SatelliteCheckBridge): void;
   /**
    * Ask the core to push the fresh assignment list to every satellite connected
-   * to THIS pod. Call it whenever the set of assignments changed.
+   * to THIS pod. Call it on every pod whenever anything in an assignment
+   * changed: which checks run, what is in them, or the system and environment
+   * data they carry. Satellites whose list came out the same get nothing.
    */
   notifyAssignmentsChanged(): Promise<void>;
   /**

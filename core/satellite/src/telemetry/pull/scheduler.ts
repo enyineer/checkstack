@@ -34,7 +34,6 @@ import {
   type TelemetryPullInstanceConfig,
   type TelemetryPullSecretRequest,
   type TelemetryPullStatus,
-  type WirePullRecords,
 } from "@checkstack/telemetry-common";
 import { filterWireRecordsToSignals } from "@checkstack/telemetry-common/host";
 import {
@@ -240,11 +239,9 @@ export class TelemetryPullScheduler {
   }
 }
 
-/** Approximate the serialized bytes of one "telemetry-pull" batch item. */
+/** The serialized size of one "telemetry-pull" batch item. */
 export function estimatePullItemBytes(item: unknown): number {
-  const typed = item as { instanceId: string; records: WirePullRecords };
-  const count = countWireRecords(typed.records);
-  // ~256 bytes/record (body + attributes + resource) is a proportional budget;
-  // avoids an O(payload) JSON.stringify on every telemetry push.
-  return typed.instanceId.length + 16 + count * 256;
+  // One poll's records: their labels, attributes and bodies vary too much for
+  // a flat size per record, and there is one item per poll to measure.
+  return JSON.stringify(item).length;
 }

@@ -17,6 +17,10 @@ import {
  * via the run-secret resolver), so satellite ingest can mask the run's result
  * and captures with the same values a local run masks with.
  *
+ * A value that cannot be resolved now (its secret was deleted, the store is
+ * down) makes the set incomplete instead of failing: what a run found out must
+ * still count. The caller then keeps nothing that could contain the value.
+ *
  * Memory-only; the values are never persisted or logged. Without secret deps
  * (a test harness) there is nothing resolvable, so the set is empty.
  */
@@ -36,19 +40,24 @@ export async function resolveCheckSecretValues({
   registry: Pick<HealthCheckRegistry, "getStrategy">;
   collectorRegistry: Pick<CollectorRegistry, "getCollector">;
   deps: HealthCheckSecretsDeps | undefined;
-}): Promise<Set<string>> {
+}): Promise<{ values: Set<string>; complete: boolean }> {
   const values = new Set<string>();
-  if (!deps) return values;
-  const add = (record: Record<string, string>) => {
-    for (const value of Object.values(record)) {
-      if (value.length > 0) values.add(value);
+  let complete = true;
+  if (!deps) return { values, complete };
+  const add = async (resolve: () => Promise<Record<string, string>>) => {
+    try {
+      for (const value of Object.values(await resolve())) {
+        if (value.length > 0) values.add(value);
+      }
+    } catch {
+      complete = false;
     }
   };
 
   const strategySchema = registry.getStrategy(strategyId)?.config.schema;
   if (strategySchema) {
-    add(
-      await collectConfigSecretValues({
+    await add(() =>
+      collectConfigSecretValues({
         configurationId,
         scope: { kind: "strategy" },
         schema: strategySchema,
@@ -62,8 +71,8 @@ export async function resolveCheckSecretValues({
     const schema = collectorRegistry.getCollector(entry.collectorId)?.collector
       .config.schema;
     if (schema) {
-      add(
-        await collectConfigSecretValues({
+      await add(() =>
+        collectConfigSecretValues({
           configurationId,
           scope: { kind: "collector", entryId: entry.id },
           schema,
@@ -76,11 +85,13 @@ export async function resolveCheckSecretValues({
       (entry.config as { secretEnv?: unknown }).secretEnv,
     );
     if (declared.success && Object.keys(declared.data).length > 0) {
-      const resolved = await deps.secretResolver.resolveForRun({
-        secretEnv: declared.data,
+      await add(async () => {
+        const { env } = await deps.secretResolver.resolveForRun({
+          secretEnv: declared.data,
+        });
+        return env;
       });
-      add(resolved.env);
     }
   }
-  return values;
+  return { values, complete };
 }

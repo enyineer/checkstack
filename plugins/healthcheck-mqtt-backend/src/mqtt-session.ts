@@ -49,7 +49,8 @@ function textOf({ payload }: { payload: Buffer | Uint8Array }): string {
 /**
  * Connect to a broker, pinned to the guard-validated address. A CONNACK
  * refusal (bad credentials, not authorized) is the broker's answer and comes
- * back in `info`; a refused connection, a timeout or a bad certificate throws.
+ * back in `info`; a refused or closed connection, a timeout or a bad
+ * certificate throws.
  */
 export async function openMqttSession({
   options,
@@ -97,6 +98,18 @@ export async function openMqttSession({
         reject(error);
       }
     });
+    // The client reports a broker that hangs up without an answer, and some
+    // socket errors, only as a closed connection.
+    let socketError: Error | undefined;
+    stream.once("error", (error) => {
+      socketError = error;
+    });
+    client.once("close", () =>
+      reject(
+        socketError ??
+          new Error("The broker closed the connection before it answered"),
+      ),
+    );
   }).catch((error: unknown) => {
     client.end(true);
     throw error;

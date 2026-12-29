@@ -1,5 +1,7 @@
+import net from "node:net";
 import { describe, expect, it } from "bun:test";
 import { auditConfigBounds } from "@checkstack/backend-api";
+import { openMqttSession } from "./mqtt-session";
 import { RetainedCollector } from "./retained-collector";
 import { RoundTripCollector } from "./roundtrip-collector";
 import { SessionCollector } from "./session-collector";
@@ -13,6 +15,58 @@ describe("MQTT strategy guards", () => {
   });
   it("rejects an empty rendered host", async () => {
     await expect(new MqttHealthCheckStrategy().createClient({ config: { host: " " } })).rejects.toThrow(/Rendered host is empty/);
+  });
+});
+
+describe("MQTT connect", () => {
+  /** Connect to a local server that treats every connection with `onSocket`. */
+  async function connectTo(onSocket: (socket: net.Socket) => void) {
+    const server = net.createServer((socket) => {
+      socket.on("error", () => {});
+      onSocket(socket);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    try {
+      return await openMqttSession({
+        options: {
+          ip: "127.0.0.1",
+          host: "127.0.0.1",
+          port,
+          secure: false,
+          username: undefined,
+          password: undefined,
+          allowInsecureAuth: false,
+          rejectUnauthorized: true,
+          ca: undefined,
+          timeoutMs: 60_000,
+        },
+      });
+    } finally {
+      server.close();
+    }
+  }
+
+  it("fails at once when the broker hangs up without an answer", async () => {
+    await expect(
+      connectTo((socket) => socket.once("data", () => socket.end())),
+    ).rejects.toThrow("The broker closed the connection before it answered");
+  });
+
+  it("fails at once when the broker resets the connection", async () => {
+    await expect(
+      connectTo((socket) => socket.once("data", () => socket.resetAndDestroy())),
+    ).rejects.toThrow();
+  });
+
+  it("keeps a refusal the broker's answer when it hangs up right after it", async () => {
+    // CONNACK with return code 5: not authorized.
+    const session = await connectTo((socket) =>
+      socket.once("data", () => socket.end(Buffer.from([0x20, 0x02, 0x00, 0x05]))),
+    );
+    expect(session.info).toMatchObject({ accepted: false, refusalCode: 5 });
+    await session.close();
   });
 });
 

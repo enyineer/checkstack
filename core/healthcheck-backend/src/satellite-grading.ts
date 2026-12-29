@@ -1,7 +1,10 @@
 import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
+import { describeTransportFailure } from "@checkstack/backend-api";
 import {
+  COLLECTOR_ERROR_KEY,
   collectorErrorOf,
   gradeCheckItem,
+  stripEphemeralFields,
   worseCheckItemVerdict,
   type CollectorConfigEntry,
   type HealthCheckRunResult,
@@ -78,7 +81,14 @@ export function gradeSatelliteResult({
           secretValues,
         }),
     });
-    if (grade.rules) nextCollectorsMeta[entry.id] = grade.rules.stored;
+    nextCollectorsMeta[entry.id] =
+      grade.rules?.stored ??
+      failedItemRecord({
+        entry,
+        entryResult,
+        collectorRegistry,
+        failureMessage: grade.failureMessage,
+      });
     if (worseCheckItemVerdict(runVerdict, grade.verdict) !== runVerdict) {
       runVerdict = grade.verdict;
       firstFailure = grade.failureMessage;
@@ -97,4 +107,33 @@ export function gradeSatelliteResult({
     });
   }
   return { status, resultRecord: masked() };
+}
+
+/**
+ * What is stored of an item whose probe could not complete: its partial result
+ * without the raw fields that are never stored, and the failure, as a local run
+ * records it. Nothing of the partial result when the check type is unknown
+ * here: there is then no telling which fields are raw.
+ */
+function failedItemRecord({
+  entry,
+  entryResult,
+  collectorRegistry,
+  failureMessage,
+}: {
+  entry: CollectorConfigEntry;
+  entryResult: Record<string, unknown>;
+  collectorRegistry: CollectorRegistry;
+  failureMessage: string | undefined;
+}): Record<string, unknown> {
+  const schema = collectorRegistry.getCollector(entry.collectorId)?.collector
+    .result.schema;
+  return {
+    ...(schema ? stripEphemeralFields(entryResult, schema) : {}),
+    _collectorId: entry.collectorId,
+    [COLLECTOR_ERROR_KEY]: collectorErrorOf(entryResult),
+    _transport:
+      entryResult._transport ??
+      describeTransportFailure(new Error(failureMessage ?? "no result")),
+  };
 }

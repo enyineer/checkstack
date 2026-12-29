@@ -4,8 +4,8 @@ import { HealthCheckService } from "./service";
 /**
  * Tests for getAssignmentsForSatellite run-context population:
  * - assignments carry configName (from the config row's name)
- * - systemName resolves via the optional catalog client, falling back to
- *   systemId when no client is wired or the lookup fails.
+ * - systemName resolves via the optional catalog client
+ * - a failed catalog read throws, so a satellite keeps the assignments it has
  */
 describe("HealthCheckService.getAssignmentsForSatellite", () => {
   const SATELLITE_ID = "sat-1";
@@ -31,34 +31,19 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
   let associations: Association[] = [];
   let configs: Config[] = [];
 
-  /**
-   * Mock db: the method issues two distinct select shapes:
-   * - associations: .select({...}).from(systemHealthChecks)  -> awaited array
-   * - config:        .select().from(...).where(...)           -> awaited array
-   * We disambiguate by call order: the first select() resolves associations,
-   * subsequent select().from().where() resolve a single matching config.
-   */
+  /** One join of the assignments with their checks (its filter: see the IT). */
   function createMockDb() {
-    let firstSelect = true;
-    return {
-      select: mock(() => {
-        if (firstSelect) {
-          firstSelect = false;
-          return {
-            from: mock(() => Promise.resolve([...associations])),
-          };
-        }
-        return {
-          from: mock(() => ({
-            where: mock(() => {
-              // Return the next unmatched config in order; the loop fetches
-              // one config per matching association.
-              return Promise.resolve(configs.length > 0 ? [configs[0]] : []);
-            }),
-          })),
-        };
-      }),
+    const rows = associations.map((association) => ({
+      ...association,
+      config: configs.find(({ id }) => id === association.configurationId),
+    }));
+    const query = {
+      from: () => query,
+      innerJoin: () => query,
+      where: () => query,
+      orderBy: async () => rows,
     };
+    return { select: mock(() => query) };
   }
 
   beforeEach(() => {
@@ -95,7 +80,7 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
     const mockDb = createMockDb();
     const service = new HealthCheckService(
       mockDb as never,
-      {} as never,
+      { getStrategy: () => undefined } as never,
       {} as never,
       undefined,
       catalogClient,
@@ -133,7 +118,7 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
     const mockDb = createMockDb();
     const service = new HealthCheckService(
       mockDb as never,
-      {} as never,
+      { getStrategy: () => undefined } as never,
       {} as never,
     );
 
@@ -144,7 +129,7 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
     expect(result[0].systemName).toBe("system-1");
   });
 
-  it("falls back to systemId when the catalog lookup throws", async () => {
+  it("throws when the system cannot be read", async () => {
     associations = [
       {
         systemId: "system-1",
@@ -171,23 +156,84 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
     const mockDb = createMockDb();
     const service = new HealthCheckService(
       mockDb as never,
-      {} as never,
+      { getStrategy: () => undefined } as never,
       {} as never,
       undefined,
       catalogClient,
     );
 
-    const result = await service.getAssignmentsForSatellite(SATELLITE_ID);
+    await expect(service.getAssignmentsForSatellite(SATELLITE_ID)).rejects.toThrow(
+      "catalog down",
+    );
+  });
 
-    expect(result).toHaveLength(1);
-    expect(result[0].systemName).toBe("system-1");
+  it("sends no check of a system that was just deleted", async () => {
+    associations = ["gone", "kept"].map((systemId) => ({
+      systemId,
+      configurationId: "config-1",
+      satelliteIds: [SATELLITE_ID],
+      enabled: true,
+    }));
+    configs = [
+      {
+        id: "config-1",
+        name: "API health",
+        strategyId: "http",
+        config: {},
+        collectors: null,
+        intervalSeconds: 60,
+        paused: false,
+      },
+    ];
+    const service = new HealthCheckService(
+      createMockDb() as never,
+      { getStrategy: () => undefined } as never,
+      {} as never,
+      undefined,
+      {
+        getSystem: async ({ systemId }: { systemId: string }) =>
+          systemId === "kept" ? { id: systemId, name: "Production API" } : null,
+        resolveSystemEnvironments: async () => [],
+      } as never,
+    );
+    const result = await service.getAssignmentsForSatellite(SATELLITE_ID);
+    expect(result.map(({ systemId }) => systemId)).toEqual(["kept"]);
+  });
+
+  it("sends a config stored by an older version in today's shape", async () => {
+    associations = [
+      { systemId: "system-1", configurationId: "config-1", satelliteIds: [SATELLITE_ID], enabled: true },
+    ];
+    configs = [
+      {
+        id: "config-1",
+        name: "API health",
+        strategyId: "http",
+        config: { version: 1, address: "https://example.com" },
+        collectors: null,
+        intervalSeconds: 60,
+        paused: false,
+      },
+    ];
+    const config = {
+      parseStoredAssumingV1: async ({ rawData }: { rawData: { address: string } }) => ({
+        url: rawData.address,
+      }),
+    };
+    const service = new HealthCheckService(
+      createMockDb() as never,
+      { getStrategy: () => ({ config }) } as never,
+      {} as never,
+    );
+    const [assignment] = await service.getAssignmentsForSatellite(SATELLITE_ID);
+    expect(assignment.config).toEqual({ url: "https://example.com" });
   });
 
   describe("where the check runs", () => {
     const serviceWith = (resolveSystemEnvironments: () => Promise<unknown[]>) =>
       new HealthCheckService(
         createMockDb() as never,
-        {} as never,
+        { getStrategy: () => undefined } as never,
         {} as never,
         undefined,
         {

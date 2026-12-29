@@ -28,6 +28,7 @@ import { registerHealthCheckRegistries } from "./registries";
 import { createPushRunRecorder } from "./push-run-recorder";
 import {
   createEnvironmentDeletedListener,
+  createSatelliteAssignmentsChangedListener,
   createSystemEnvironmentsChangedListener,
 } from "./catalog-changes";
 import {
@@ -114,6 +115,7 @@ import {
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import { backfillConfigSecrets } from "./config-secrets-backfill";
 import {
+  scrubMissingSatellites,
   scrubSatelliteAndAnnounce,
 } from "./configuration-lifecycle";
 import { createHealthCheckRouter } from "./router";
@@ -861,7 +863,7 @@ export default createBackendPlugin({
           recomputeRollup,
         };
       },
-      afterPluginsReady: async ({ clients: { catalog: reconcileCatalogClient },
+      afterPluginsReady: async ({ clients: { catalog: reconcileCatalogClient, satellite: satelliteClient },
         database,
         queueManager,
         logger,
@@ -908,6 +910,25 @@ export default createBackendPlugin({
             emitHook,
             logger,
             }),
+        });
+
+        // Before the schedule is reconciled: a check whose only satellite is gone
+        // runs on the core again.
+        await runUpgradeStep({
+          name: "Removing deleted satellites from health checks",
+          logger,
+          run: async () => {
+            const missing = await scrubMissingSatellites({
+              service: wiredService,
+              emitHook,
+              readSatellites: async (satelliteIds) => {
+                const { satellites } =
+                  await satelliteClient.getSatelliteStrategyReadiness({ satelliteIds });
+                return satellites;
+              },
+            });
+            if (missing.length > 0) await cache.invalidateAllSystems();
+          },
         });
 
         // No cross-pod status-cache broadcast: the status cache runs on the
@@ -1031,6 +1052,12 @@ export default createBackendPlugin({
           },
           options: { mode: "broadcast" },
         });
+        const satelliteAssignmentsChanged = createSatelliteAssignmentsChangedListener({
+          notifyAssignmentsChanged: () => satelliteCheckBridge.notifyAssignmentsChanged(),
+        });
+        for (const hook of [coreHooks.resourceUpdated, coreHooks.resourceDeleted]) {
+          onHook({ hook, listener: satelliteAssignmentsChanged, options: { mode: "broadcast" } });
+        }
 
         // Subscribe to satellite deletion to scrub satellite IDs from associations
         onHook({

@@ -250,14 +250,19 @@ export interface RunHealthCheckCollectionParams<TEntry> {
   pluginId: string;
   logger: Logger;
   /**
-   * Optional hard timeout (ms) wrapping the whole build + collect sequence. The
-   * core passes its per-check timeout; the satellite passes none (its scheduler
-   * bounds runs separately). On timeout the outcome reports the failure and the
-   * client is still closed.
+   * Hard timeout (ms) wrapping the whole build + collect sequence. Core and
+   * satellite both pass the check's own timeout (see
+   * {@link DEFAULT_CHECK_TIMEOUT_MS}): not every strategy bounds each of its
+   * phases, so without it a target that accepts the connection and then stays
+   * silent would never be reported. On timeout the outcome reports the failure
+   * and the client is still closed.
    */
   timeoutMs?: number;
   hooks: HealthCheckCollectionHooks<TEntry>;
 }
+
+/** The hard timeout of a check whose config carries none. */
+export const DEFAULT_CHECK_TIMEOUT_MS = 60_000;
 
 /** How long a transport client may take to close before the run moves on. */
 export const CLIENT_CLOSE_TIMEOUT_MS = 5000;

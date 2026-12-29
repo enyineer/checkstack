@@ -1,7 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
+import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import {
   createEnvironmentDeletedListener,
+  createSatelliteAssignmentsChangedListener,
   createSystemEnvironmentsChangedListener,
 } from "./catalog-changes";
 
@@ -62,5 +64,35 @@ describe("an environment was deleted", () => {
     expect(d.reconcile).not.toHaveBeenCalled();
     await listener({ resourceType: catalogResourceTypes.environment, ids: ["prod"] });
     expect(d.reconcile.mock.calls).toEqual([[{}]]);
+  });
+
+  it("is idempotent: a repeated resourceDeleted delivery asks for the same reconcile", async () => {
+    const d = deps();
+    const listener = createEnvironmentDeletedListener(d);
+    const event = { resourceType: catalogResourceTypes.environment, ids: ["prod"] };
+    await listener(event);
+    await listener(event);
+    expect(d.reconcile.mock.calls).toEqual([[{}], [{}]]);
+    expect(d.invalidateSystem).not.toHaveBeenCalled();
+  });
+});
+
+describe("satellites hear of everything their assignments are made of", () => {
+  it.each([
+    healthCheckResourceTypes.configuration,
+    catalogResourceTypes.system,
+    catalogResourceTypes.environment,
+  ])("a changed %s is pushed", async (resourceType) => {
+    const notifyAssignmentsChanged = mock(async () => {});
+    await createSatelliteAssignmentsChangedListener({ notifyAssignmentsChanged })({ resourceType });
+    expect(notifyAssignmentsChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("anything else is not", async () => {
+    const notifyAssignmentsChanged = mock(async () => {});
+    await createSatelliteAssignmentsChangedListener({ notifyAssignmentsChanged })({
+      resourceType: catalogResourceTypes.group,
+    });
+    expect(notifyAssignmentsChanged).not.toHaveBeenCalled();
   });
 });
