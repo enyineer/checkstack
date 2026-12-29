@@ -26,9 +26,10 @@ export const triageHooks = {
       acknowledgedAt: z.string(),
       /**
        * `alert` when somebody answered one on-call alert: that says nothing
-       * about the system's other alerts.
+       * about the system's other alerts. An event that was stored before this
+       * field existed was an acknowledge on Home.
        */
-      source: AcknowledgeSourceSchema,
+      source: AcknowledgeSourceSchema.default("home"),
     }),
   }),
 } as const;

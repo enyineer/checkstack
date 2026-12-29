@@ -1,5 +1,6 @@
 ---
 "@checkstack/triage-backend-api": patch
+"@checkstack/triage-common": patch
 "@checkstack/triage-backend": patch
 ---
 
