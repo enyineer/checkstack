@@ -520,6 +520,35 @@ describe("selectOnlineIndexCandidates with columns the batch adds", () => {
     ).toEqual([["k"]]);
   });
 
+  it("keeps a UNIQUE index for after a pending write to its table", () => {
+    const afterWrite = (statements: string[]) =>
+      selectOnlineIndexCandidates({
+        defaultSchema: "plugin_x",
+        migrations: [{ tag: "0001", statements }],
+      }).map((candidate) => candidate.afterPendingWrite);
+    const unique = 'CREATE UNIQUE INDEX "t_k_uq" ON "t" ("k");';
+
+    for (const write of [
+      '-- why\nUPDATE "t" AS x SET "k" = 1;',
+      'WITH d AS (SELECT 1) DELETE FROM "t";',
+      "DO $$ BEGIN EXECUTE 'UPDATE t SET k = 1'; END $$;",
+    ]) {
+      expect(afterWrite([write, unique])).toEqual([true]);
+    }
+    for (const other of [
+      'UPDATE "t_other" SET "k" = 1;',
+      '-- UPDATE "t"\nSELECT 1;',
+      'ALTER TABLE "t" ADD CONSTRAINT "fk" FOREIGN KEY ("k") REFERENCES "u" ON DELETE cascade ON UPDATE no action;',
+    ]) {
+      expect(afterWrite([other, unique])).toEqual([false]);
+    }
+    // A write after the index sees it anyway, and a plain index never refuses one.
+    expect(afterWrite([unique, 'UPDATE "t" SET "k" = 1;'])).toEqual([false]);
+    expect(
+      afterWrite(['UPDATE "t" SET "k" = 1;', 'CREATE INDEX "i" ON "t" ("k");']),
+    ).toEqual([false]);
+  });
+
   it("leaves the index to the migration when the column is dropped, renamed or added twice before it", () => {
     for (const statements of [
       [

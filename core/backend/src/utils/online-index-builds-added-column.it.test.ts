@@ -271,13 +271,13 @@ describe.skipIf(!isIntegrationEnabled())(
       });
       await run;
       expect(warnings).toEqual([]);
+      // The backfill comes first: the UNIQUE index is created after it.
       expect(statements.some((s) => s.includes("CONCURRENTLY IF NOT EXISTS"))).toBe(
-        true,
+        false,
       );
       expect(
         await indexState({ db, name: "notifications_source_key_uq" }),
       ).toEqual({ valid: true, unique: true });
-      // The backfill ran inside the migration, after the column was added early.
       const backfilled = await db.pool.query(
         `SELECT count(*)::int AS n FROM "notifications" WHERE "source_key" IS NOT NULL`,
       );
