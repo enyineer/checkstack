@@ -170,6 +170,20 @@ If you cannot install the profile, `seccompProfile: { type: Unconfined }` works 
 
 See [Script sandbox](/checkstack/developer-guide/security/script-sandbox/) for the full model.
 
+## Ping checks
+
+The Deployment above drops all capabilities. Ping checks then need unprivileged ICMP sockets, which the container runtime may not allow: every ping check reports 100% packet loss in that case, while the host answers. Allow them for the group Checkstack runs as with a pod sysctl, which Kubernetes counts as safe:
+
+```yaml partial
+# spec.template.spec of the Deployment
+securityContext:
+  sysctls:
+    - name: net.ipv4.ping_group_range
+      value: "65532 65532"
+```
+
+The same holds for a satellite that runs ping checks; use the group id of its pod.
+
 ## Browser checks
 
 To run Browser checks on the server, use `ghcr.io/enyineer/checkstack-browser:<version>` as the Deployment's `image:` instead of `ghcr.io/enyineer/checkstack:<version>`. Everything else in the manifest stays the same; the pod also needs `/dev/net/tun`, see [Container settings](/checkstack/user-guide/guides/run-browser-checks/#container-settings). A satellite Deployment that should run Browser checks uses `ghcr.io/enyineer/checkstack-satellite-browser:<version>`. For all four images and which you need, see [Container images](/checkstack/user-guide/installation/images/).
