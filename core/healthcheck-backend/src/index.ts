@@ -135,7 +135,7 @@ import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { resolveRoute } from "@checkstack/common";
-import { setupRollupConsumer } from "./rollup-consumer";
+import { enqueueRollup, setupRollupConsumer } from "./rollup-consumer";
 import { trackSystemEnvironments } from "./system-environments";
 import { createHealthCheckCache } from "./cache";
 import { createHeartbeatReader } from "./heartbeat";
@@ -538,15 +538,23 @@ export default createBackendPlugin({
         // COMPUTE-ON-READ service bound to the `health` entity read accessor
         // (the same db/registry the rollup write in `executeHealthCheckJob`
         // uses). Shared by the router and GitOps through config-mutations.ts.
+        // A failed one is handed to the rollup worker, whose jobs are retried:
+        // no other run may recompute this system for a long time.
         const recomputeRollup = async (systemId: string) => {
-          await recomputeSystemRollupHealth({
-            systemId,
-            service,
-            getHealthEntity: () => healthEntity,
-            advisoryLock,
-            logger,
-            db: database,
-          });
+          try {
+            await recomputeSystemRollupHealth({
+              systemId,
+              service,
+              getHealthEntity: () => healthEntity,
+              advisoryLock,
+              logger,
+              db: database,
+              throwOnFailure: true,
+            });
+          } catch {
+            // Logged by the recompute itself.
+            await enqueueRollup({ queueManager, systemId, now: Date.now() });
+          }
         };
 
         // One service wired exactly like the router's (settings, catalog,

@@ -184,6 +184,21 @@ function storedTimeoutMs({ config }: { config: Record<string, unknown> }): numbe
   return parsed.success ? parsed.data : DEFAULT_CHECK_TIMEOUT_MS;
 }
 
+/** Waits between the attempts of a database step that follows a finished check. */
+const RETRY_DELAYS_MS = [250, 1000];
+
+async function withRetries<T>({ run }: { run: (attempt: number) => Promise<T> }): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run(attempt);
+    } catch (error) {
+      const delayMs = RETRY_DELAYS_MS[attempt];
+      if (delayMs === undefined) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
 /** Fail with the engine's own timeout message when `run` takes too long. */
 async function withHardTimeout<T>({
   run,
@@ -550,6 +565,9 @@ export async function recomputeSystemRollupHealth(args: {
  * were silent. Keeping it in one function is what stops that from drifting
  * again; the only difference between the two callers is the `sourceId` /
  * `sourceLabel` / `runTimestamp` of the run, passed in.
+ *
+ * Throws when the run could not be stored. Once it is stored, a failure is only
+ * a failed reaction (see `throwOnFailedReaction`): the run counts.
  */
 export async function persistRunAndReact(params: {
   db: Db;
@@ -599,6 +617,8 @@ export async function persistRunAndReact(params: {
   stampRowTimestamp?: boolean;
   /** Unique key of a push-recorded run (see `health_check_runs.idempotency_key`). */
   idempotencyKey?: string;
+  /** Store the run under this id, so that the caller can look it up when it cannot tell whether it was saved. */
+  runId?: string;
   /**
    * The run is already stored under this id and an earlier attempt did not get
    * to everything that follows it: store nothing, catch up the rest.
@@ -656,17 +676,20 @@ export async function persistRunAndReact(params: {
 
   let previousState!: AggregatedHealth;
   let previousStatus!: SystemHealthStatus;
-  let newState!: AggregatedHealth;
+  // Unset when the status could not be read after the run was stored.
+  let newState: AggregatedHealth | undefined;
   // What the written entity stands for. A run without an environment writes the
   // SYSTEM's entity, and other checks of the system may have environments.
   let systemState!: AggregatedHealth;
-  // The stored run's id, for the problem story's "Open this run" link.
+  // The stored run's id, for the problem story's "Open this run" link. Set only
+  // once the run is committed.
   let storedRunId = params.storedRunId;
+  let committed = catchingUp;
   let failedReaction: unknown;
   const noteFailure = (error: unknown) => {
     failedReaction ??= error;
   };
-  await writeHealthEntity({
+  const written = writeHealthEntity({
     handle: getHealthEntity?.(),
     entityId: envEntityId,
     announcement: createHealthAnnouncement({
@@ -695,7 +718,7 @@ export async function persistRunAndReact(params: {
       // Batch the run INSERT + aggregate SELECT/UPSERT under ONE scoped
       // transaction so they commit atomically.
       if (!catchingUp) {
-        await withScopedTransaction({
+        storedRunId = await withScopedTransaction({
           db,
           run: async (tx) => {
             await settleFutureRuns({
@@ -707,6 +730,7 @@ export async function persistRunAndReact(params: {
             const [inserted] = await tx
               .insert(healthCheckRuns)
               .values({
+                ...(params.runId ? { id: params.runId } : {}),
                 configurationId: configId,
                 systemId,
                 environmentId,
@@ -719,7 +743,6 @@ export async function persistRunAndReact(params: {
                 ...(idempotencyKey ? { idempotencyKey } : {}),
               })
               .returning({ id: healthCheckRuns.id });
-            storedRunId = inserted?.id;
             if (captures && inserted) {
               await storeRunCaptures({
                 db: tx,
@@ -745,14 +768,27 @@ export async function persistRunAndReact(params: {
               sourceId,
               sourceLabel,
             });
+            return inserted?.id;
           },
         });
+        committed = true;
       }
-      newState = await service.getSystemHealthStatus(systemId, environmentId);
-      systemState =
-        environmentId === null && (await service.hasEnvironments(systemId))
-          ? await service.getSystemHealthStatus(systemId)
-          : newState;
+      // A short database problem here must not cost the change event and the
+      // transition of a run that is already stored.
+      const after = await withRetries({
+        run: async () => {
+          const slice = await service.getSystemHealthStatus(systemId, environmentId);
+          return {
+            slice,
+            system:
+              environmentId === null && (await service.hasEnvironments(systemId))
+                ? await service.getSystemHealthStatus(systemId)
+                : slice,
+          };
+        },
+      });
+      newState = after.slice;
+      systemState = after.system;
       return toHealthEntityView(systemState);
     },
     serialize: serializeEnvWrite,
@@ -761,6 +797,16 @@ export async function persistRunAndReact(params: {
       logger.warn(`Failed to mirror health entity for ${envEntityId}`, error);
     },
   });
+  try {
+    await written;
+  } catch (error) {
+    if (!committed) throw error;
+    noteFailure(error);
+    logger.error(
+      `Health check ${configId} for system ${systemId}: the run is stored, but the status could not be read after it`,
+      error,
+    );
+  }
 
   logger.debug(
     `Ran health check ${configId} for system ${systemId}: ${status}`,
@@ -786,7 +832,7 @@ export async function persistRunAndReact(params: {
 
   // Catching up, both states are from after the run: only a full refresh helps.
   await react("refreshing the cached status", () =>
-    catchingUp
+    catchingUp || !newState
       ? cache.invalidateSystem(systemId)
       : cache.reconcile({
           systemId,
@@ -796,21 +842,23 @@ export async function persistRunAndReact(params: {
         }),
   );
 
-  await signalService.broadcast({
-    signal: HEALTH_CHECK_RUN_COMPLETED,
-    payload: {
-      systemId,
-      systemName,
-      configurationId: configId,
-      // The realtime signal names the check; fall back to its id when the name
-      // could not be resolved (best-effort, as elsewhere).
-      configurationName: configName ?? configId,
-      status,
-      latencyMs,
-      environmentId: environmentId ?? undefined,
-      environmentName,
-    },
-  });
+  await react("telling the open pages about the run", () =>
+    signalService.broadcast({
+      signal: HEALTH_CHECK_RUN_COMPLETED,
+      payload: {
+        systemId,
+        systemName,
+        configurationId: configId,
+        // The realtime signal names the check; fall back to its id when the name
+        // could not be resolved (best-effort, as elsewhere).
+        configurationName: configName ?? configId,
+        status,
+        latencyMs,
+        environmentId: environmentId ?? undefined,
+        environmentName,
+      },
+    }),
+  );
 
   // Not repeated: a consumer counts every one of these as a run of its own.
   if (!catchingUp) {
@@ -829,6 +877,13 @@ export async function persistRunAndReact(params: {
         configurationName: configName,
       }),
     );
+  }
+
+  if (!newState) {
+    // Nothing to compare with. The next run of the slice sends the change event
+    // and reports the problem.
+    if (throwOnFailedReaction) throw failedReaction;
+    return;
   }
 
   // `newState.status` cannot be `unknown` here (a run just completed).
@@ -858,16 +913,18 @@ export async function persistRunAndReact(params: {
     );
 
     if (!isFannedOut) {
-      await signalService.broadcast({
-        signal: SYSTEM_STATUS_CHANGED,
-        payload: { systemId, previousStatus, newStatus },
-      });
-      await signalService.broadcast({
-        signal: SYSTEM_SITUATION_CHANGED,
-        payload: {
-          systemId,
-          sourceId: HEALTHCHECK_HUB_SOURCE_ID,
-        },
+      await react("telling the open pages about the status change", async () => {
+        await signalService.broadcast({
+          signal: SYSTEM_STATUS_CHANGED,
+          payload: { systemId, previousStatus, newStatus },
+        });
+        await signalService.broadcast({
+          signal: SYSTEM_SITUATION_CHANGED,
+          payload: {
+            systemId,
+            sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+          },
+        });
       });
     }
   }
@@ -928,10 +985,7 @@ export type HealthRunReaction = Omit<
   | "logger"
 >;
 
-/**
- * Execute a health check job
- */
-async function executeHealthCheckJob(props: {
+interface HealthCheckJobProps {
   payload: HealthCheckJobPayload;
   db: Db;
   advisoryLock: AdvisoryLockService;
@@ -980,44 +1034,97 @@ async function executeHealthCheckJob(props: {
    * the core stays silent and lets the satellites report.
    */
   getOnlineSatelliteIds?: () => Promise<string[]>;
-}): Promise<void> {
+}
+
+/**
+ * Execute a health check job: run the check, then record what came out of it.
+ *
+ * The two steps are apart on purpose. Only a check that could not run is a
+ * failure of its target. A result that cannot be saved says something about our
+ * own database, so it is never turned into a failed run.
+ */
+async function executeHealthCheckJob(props: HealthCheckJobProps): Promise<void> {
+  for (const run of await runHealthCheckJob(props)) await recordRun({ ...props, run });
+}
+
+/**
+ * Store one run through the ONE post-run path, whatever its outcome, so a
+ * failure reacts exactly like a result. The same run is tried again when the
+ * database does not take it.
+ */
+async function recordRun({
+  payload: { configId, systemId },
+  db,
+  advisoryLock,
+  registry,
+  collectorRegistry,
+  logger,
+  signalService,
+  getEmitHook,
+  getHealthEntity,
+  cache,
+  run,
+}: HealthCheckJobProps & { run: HealthRunReaction }): Promise<void> {
+  const service = new HealthCheckService(db, registry, collectorRegistry);
+  const runId = crypto.randomUUID();
+  await withRetries({
+    run: async (attempt) => {
+      // A connection that broke during the commit leaves open whether the run
+      // was saved.
+      const [stored] =
+        attempt === 0
+          ? []
+          : await db
+              .select({ id: healthCheckRuns.id })
+              .from(healthCheckRuns)
+              .where(eq(healthCheckRuns.id, runId));
+      try {
+        await persistRunAndReact({
+          db,
+          service,
+          cache,
+          signalService,
+          ...(getHealthEntity ? { getHealthEntity } : {}),
+          getEmitHook,
+          collectorRegistry,
+          advisoryLock,
+          logger,
+          ...run,
+          runId,
+          ...(stored ? { storedRunId: stored.id } : {}),
+          // The details themselves may be what cannot be saved. The verdict is
+          // kept, so the check does not stay on an old status.
+          ...(!stored && attempt === RETRY_DELAYS_MS.length
+            ? { result: { status: run.status, message: "The details of this run could not be saved." } }
+            : {}),
+        });
+      } catch (error) {
+        logger.error(
+          `Could not store the ${run.status} result of health check ${configId} for system ${systemId}`,
+          error,
+        );
+        throw error;
+      }
+    },
+  });
+}
+
+/** Run the check of one job. Resolves to the runs to record, none when there is nothing to do. */
+async function runHealthCheckJob(props: HealthCheckJobProps): Promise<HealthRunReaction[]> {
   const {
     payload,
     db,
-    advisoryLock,
     registry,
     collectorRegistry,
     logger,
     signalService,
     catalogClient,
-    getEmitHook,
-    getHealthEntity,
-    cache,
     secretResolver,
     internalSecrets,
     slowCheckRuntime,
     getOnlineSatelliteIds,
   } = props;
   const { configId, systemId } = payload;
-
-  // Create service for aggregated state evaluation
-  const service = new HealthCheckService(db, registry, collectorRegistry);
-
-  // Every run this job records goes through the ONE post-run path, whatever its
-  // outcome, so a failure reacts exactly like a result.
-  const record = (run: HealthRunReaction) =>
-    persistRunAndReact({
-      db,
-      service,
-      cache,
-      signalService,
-      ...(getHealthEntity ? { getHealthEntity } : {}),
-      getEmitHook,
-      collectorRegistry,
-      advisoryLock,
-      logger,
-      ...run,
-    });
 
   // Slow-check lane admission (set when this run was admitted to the suspect
   // lane); released in the outer finally so the slot frees on any exit path.
@@ -1033,42 +1140,44 @@ async function executeHealthCheckJob(props: {
   const maskRunValue = <T>(value: T): T =>
     maskSecretsDeep({ value, values: runSecretValues }) as T;
 
-  try {
-    // Fetch configuration (including name for signals)
-    const [configRow] = await db
-      .select({
-        configId: healthCheckConfigurations.id,
-        configName: healthCheckConfigurations.name,
-        strategyId: healthCheckConfigurations.strategyId,
-        config: healthCheckConfigurations.config,
-        collectors: healthCheckConfigurations.collectors,
-        interval: healthCheckConfigurations.intervalSeconds,
-        enabled: systemHealthChecks.enabled,
-        paused: healthCheckConfigurations.paused,
-        includeLocal: systemHealthChecks.includeLocal,
-        satelliteIds: systemHealthChecks.satelliteIds,
-        satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
-        environmentIds: systemHealthChecks.environmentIds,
-      })
-      .from(systemHealthChecks)
-      .innerJoin(
-        healthCheckConfigurations,
-        eq(systemHealthChecks.configurationId, healthCheckConfigurations.id),
-      )
-      .where(
-        and(
-          eq(systemHealthChecks.systemId, systemId),
-          eq(systemHealthChecks.configurationId, configId),
-          eq(systemHealthChecks.enabled, true),
-        ),
-      );
+  // Fetch configuration (including name for signals). Outside the `try`: without
+  // it nobody knows whether the check is even active, so a failed read is no
+  // failure of the target. The next tick tries again.
+  const [configRow] = await db
+    .select({
+      configId: healthCheckConfigurations.id,
+      configName: healthCheckConfigurations.name,
+      strategyId: healthCheckConfigurations.strategyId,
+      config: healthCheckConfigurations.config,
+      collectors: healthCheckConfigurations.collectors,
+      interval: healthCheckConfigurations.intervalSeconds,
+      enabled: systemHealthChecks.enabled,
+      paused: healthCheckConfigurations.paused,
+      includeLocal: systemHealthChecks.includeLocal,
+      satelliteIds: systemHealthChecks.satelliteIds,
+      satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
+      environmentIds: systemHealthChecks.environmentIds,
+    })
+    .from(systemHealthChecks)
+    .innerJoin(
+      healthCheckConfigurations,
+      eq(systemHealthChecks.configurationId, healthCheckConfigurations.id),
+    )
+    .where(
+      and(
+        eq(systemHealthChecks.systemId, systemId),
+        eq(systemHealthChecks.configurationId, configId),
+        eq(systemHealthChecks.enabled, true),
+      ),
+    );
 
+  try {
     // If configuration not found or disabled, exit without rescheduling
     if (!configRow) {
       logger.debug(
         `Health check ${configId} for system ${systemId} not found or disabled, not rescheduling`,
       );
-      return;
+      return [];
     }
 
     // If configuration is paused, skip execution (job continues to be scheduled)
@@ -1076,7 +1185,7 @@ async function executeHealthCheckJob(props: {
       logger.debug(
         `Health check ${configId} is paused, skipping execution for system ${systemId}`,
       );
-      return;
+      return [];
     }
 
     // A PUSH check is called BY its job: there is nothing to probe, no client to
@@ -1087,7 +1196,7 @@ async function executeHealthCheckJob(props: {
       logger.debug(
         `Health check ${configId} is a push check, not executing it for system ${systemId}`,
       );
-      return;
+      return [];
     }
 
     // If includeLocal is false and satellites are assigned, the SATELLITES
@@ -1128,7 +1237,7 @@ async function executeHealthCheckJob(props: {
         logger.debug(
           `Health check ${configId} for system ${systemId} is satellite-only, skipping local execution`,
         );
-        return;
+        return [];
       }
 
       logger.warn(
@@ -1159,9 +1268,16 @@ async function executeHealthCheckJob(props: {
         environmentId: payload.environmentId,
         effective,
       });
+      const runs: HealthRunReaction[] = [];
       for (const { satelliteId, environmentId } of slices) {
         const environmentName = effective?.find(({ id }) => id === environmentId)?.name;
-        await record({
+        let satelliteLabel: string | undefined;
+        try {
+          satelliteLabel = await lastSourceLabel({ db, configId, systemId, sourceId: satelliteId });
+        } catch {
+          // A label only: the run is recorded without it.
+        }
+        runs.push({
           systemId,
           systemName: unobservableSystemName,
           configId,
@@ -1169,7 +1285,7 @@ async function executeHealthCheckJob(props: {
           ...(environmentName ? { environmentName } : {}),
           ...buildUnobservableRun({
             satelliteId,
-            satelliteLabel: await lastSourceLabel({ db, configId, systemId, sourceId: satelliteId }),
+            satelliteLabel,
             environmentId,
             satelliteIds,
           }),
@@ -1180,7 +1296,7 @@ async function executeHealthCheckJob(props: {
           suppressSubscriberNotification: true,
         });
       }
-      return;
+      return runs;
     }
 
     // Fetch system name + metadata for signal payload and run-context. The
@@ -1207,7 +1323,7 @@ async function executeHealthCheckJob(props: {
       logger.warn(
         `Strategy ${configRow.strategyId} not found for config ${configId}; recording an unhealthy run`,
       );
-      await record({
+      return [{
         systemId,
         systemName,
         configId,
@@ -1217,8 +1333,7 @@ async function executeHealthCheckJob(props: {
           strategyId: configRow.strategyId,
         }),
         runTimestamp: new Date(),
-      });
-      return;
+      }];
     }
 
     // ── Per-environment fan-out (§7) ────────────────────────────────────────
@@ -1279,7 +1394,7 @@ async function executeHealthCheckJob(props: {
         logger.debug(
           `Env-less job for ${configId}/${systemId} is stale (system now has ${effectiveEnvs.length} env(s)); skipping`,
         );
-        return;
+        return [];
       }
       singleEnvironment = null;
     } else {
@@ -1299,7 +1414,7 @@ async function executeHealthCheckJob(props: {
         logger.debug(
           `Env ${targetEnvironmentId} no longer effective for ${configId}/${systemId}; skipping`,
         );
-        return;
+        return [];
       }
     }
 
@@ -1381,7 +1496,7 @@ async function executeHealthCheckJob(props: {
           );
           // Record nothing: the recurring job stays scheduled, so the next tick
           // retries once the lane drains / the in-flight run finishes.
-          return;
+          return [];
         }
         effectiveTimeout = decision.effectiveTimeoutMs;
         laneKey = decision.laneKey;
@@ -1489,7 +1604,17 @@ async function executeHealthCheckJob(props: {
       ? abortedRunResult({ outcome, maskText: maskRunText })
       : maskRunValue(completedRunResult({ outcome }));
 
-    await record({
+    // The system ROLLUP (bare `<systemId>` entity) for a fanned-out env-scoped
+    // run is recomputed ASYNCHRONOUSLY by the event-driven rollup consumer,
+    // which subscribes to per-env `health` entity changes and debounces per
+    // system (recordSystemRollupChange). Doing it inline per env-job would
+    // multiply the `health:<systemId>` advisory-lock load by the fan-out
+    // factor. An env-less run needs no separate rollup: its write IS the
+    // bare `<systemId>` entity, and it records its own transition,
+    // notification, and SYSTEM_STATUS_CHANGED signal.
+
+    // Note: No manual rescheduling needed - recurring job handles it automatically
+    return [{
       systemId,
       systemName,
       configId,
@@ -1501,18 +1626,7 @@ async function executeHealthCheckJob(props: {
       result: { ...result },
       sourceLabel: "Local",
       runTimestamp: new Date(),
-    });
-
-    // The system ROLLUP (bare `<systemId>` entity) for a fanned-out env-scoped
-    // run is recomputed ASYNCHRONOUSLY by the event-driven rollup consumer,
-    // which subscribes to per-env `health` entity changes and debounces per
-    // system (recordSystemRollupChange). Doing it inline per env-job would
-    // multiply the `health:<systemId>` advisory-lock load by the fan-out
-    // factor. An env-less run needs no separate rollup: its write above IS the
-    // bare `<systemId>` entity, and it already recorded its own transition,
-    // notification, and SYSTEM_STATUS_CHANGED signal.
-
-    // Note: No manual rescheduling needed - recurring job handles it automatically
+    }];
   } catch (error) {
     logger.error(
       `Failed to execute health check ${configId} for system ${systemId}`,
@@ -1520,8 +1634,7 @@ async function executeHealthCheckJob(props: {
     );
 
     // The run could not happen (its secret is gone, the stored config no longer
-    // parses, the database refused the configuration read) or could not be
-    // saved. It is recorded for the slice this job owns, like any other result:
+    // parses). It is recorded for the slice this job owns, like any other result:
     // a failure stored elsewhere would leave that slice on its last status
     // while nothing checks it any more.
 
@@ -1550,7 +1663,7 @@ async function executeHealthCheckJob(props: {
       // Use IDs as fallback
     }
 
-    await record({
+    return [{
       systemId,
       systemName,
       configId,
@@ -1562,9 +1675,7 @@ async function executeHealthCheckJob(props: {
       result: { error: maskRunText(String(error)) },
       sourceLabel: "Local",
       runTimestamp: new Date(),
-    });
-
-    // Note: No manual rescheduling needed - recurring job handles it automatically
+    }];
   } finally {
     // Release the suspect-lane slot (single-flight + capacity) on EVERY exit
     // path — success, timeout, or a catastrophic throw — so a slow run frees

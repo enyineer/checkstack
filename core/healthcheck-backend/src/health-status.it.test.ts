@@ -289,6 +289,53 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
       expect((await service.getSystemHealthOverview(SYSTEM)).checks[0]?.status).toBe("healthy");
     });
 
+    it("the overview counts as many failures in a row as the status does", async () => {
+      await assign({
+        thresholds: {
+          mode: "consecutive",
+          degraded: { minFailureCount: 28 },
+          unhealthy: { minFailureCount: 30 },
+        },
+      });
+      for (let i = 0; i < 30; i++) await run({ status: "unhealthy" });
+      expect(await status()).toBe("unhealthy");
+      const [check] = (await service.getSystemHealthOverview(SYSTEM)).checks;
+      expect(check?.status).toBe("unhealthy");
+      expect(check?.recentRuns).toHaveLength(25);
+    });
+
+    it("the overview knows the last success of each source by itself", async () => {
+      await assign({ satelliteIds: ["sat-1"] });
+      await run();
+      await run({ status: "unhealthy", sourceId: "sat-1", sourceLabel: "Berlin" });
+      const [check] = (await service.getSystemHealthOverview(SYSTEM)).checks;
+      const lastSuccess = (source: string | null) =>
+        check?.perEnvironment.find(({ sourceId }) => sourceId === source)?.lastSuccessfulRunAt;
+      expect(lastSuccess(null)).toBeInstanceOf(Date);
+      expect(check?.perEnvironment).toHaveLength(2);
+      expect(lastSuccess("sat-1")).toBeUndefined();
+    });
+
+    it("a satellite's run is summarized under that satellite, and saved whatever it contains", async () => {
+      await assign();
+      await run();
+      await run({
+        sourceId: "sat-1",
+        sourceLabel: "Berlin",
+        result: { status: "healthy", message: "nul \u0000 and half \uD83D" },
+      });
+      expect(
+        await query("SELECT source_id, healthy_count FROM health_check_aggregates ORDER BY source_id NULLS FIRST"),
+      ).toEqual([
+        { source_id: null, healthy_count: 1 },
+        { source_id: "sat-1", healthy_count: 1 },
+      ]);
+      const [row] = await query("SELECT status, result->>'message' AS message FROM health_check_runs WHERE source_id = 'sat-1'");
+      expect(row.status).toBe("healthy");
+      expect(row.message).toMatch(/^nul .*and half /);
+      expect(row.message).not.toContain("\u0000");
+    });
+
     it("the overview sees one failing environment among many, and agrees with the status", async () => {
       await assign();
       await run({ environmentId: "env-0", status: "unhealthy" });
@@ -407,6 +454,95 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
       expect(await query("SELECT to_status, environment_id FROM health_check_state_transitions")).toEqual([
         { to_status: "unhealthy", environment_id: "prod" },
       ]);
+    });
+
+    describe("a database problem while a finished check is recorded", () => {
+      const PROD = { environmentId: "prod", environments: [{ id: "prod", name: "Production" }] };
+      const stored = () => query("SELECT status, environment_id, result->>'message' AS message FROM health_check_runs");
+      let restore = () => {};
+      afterEach(() => restore());
+
+      /** Fail the status reads with these numbers, counted from the next one. */
+      function failStatusReads(...failing: number[]) {
+        const real = HealthCheckService.prototype.getSystemHealthStatus;
+        let reads = 0;
+        HealthCheckService.prototype.getSystemHealthStatus = function (...args) {
+          reads += 1;
+          if (failing.includes(reads)) throw new Error("Connection terminated unexpectedly");
+          return real.apply(this, args);
+        };
+        restore = () => {
+          HealthCheckService.prototype.getSystemHealthStatus = real;
+        };
+      }
+
+      it("before the run is stored: the same healthy run is stored a moment later", async () => {
+        await assign();
+        await run({ environmentId: "prod" });
+        events = [];
+        failStatusReads(1);
+        await tick(PROD);
+        expect((await stored()).map(({ status }) => status)).toEqual(["healthy", "healthy"]);
+        expect(events).toEqual([]);
+      });
+
+      it("after the run is stored: it stays the only run of this check", async () => {
+        await assign();
+        await run({ environmentId: "prod", status: "unhealthy" });
+        events = [];
+        // The baseline, then the read after the insert.
+        failStatusReads(2);
+        await tick(PROD);
+        expect((await stored()).map(({ status }) => status).toSorted()).toEqual(["healthy", "unhealthy"]);
+        expect(events).toEqual([{ id: "shop::prod", from: "unhealthy", to: "healthy" }]);
+        expect(await query("SELECT to_status FROM health_check_state_transitions ORDER BY transitioned_at")).toEqual([
+          { to_status: "unhealthy" },
+          { to_status: "healthy" },
+        ]);
+      });
+
+      it("that does not end: no failed run is made up, and the next run tells the change", async () => {
+        await assign();
+        await run({ environmentId: "prod", status: "unhealthy" });
+        events = [];
+        failStatusReads(2, 3, 4);
+        await tick(PROD);
+        restore();
+        expect((await stored()).map(({ status }) => status).toSorted()).toEqual(["healthy", "unhealthy"]);
+        expect(events).toEqual([]);
+        await tick(PROD);
+        expect(events).toEqual([{ id: "shop::prod", from: "unhealthy", to: "healthy" }]);
+
+        // Not even the first read works: the job fails, and nothing is stored.
+        failStatusReads(1, 2, 3);
+        await expect(tick(PROD)).rejects.toThrow("Connection terminated");
+        expect(await stored()).toHaveLength(3);
+      });
+
+      it("before the check is known: nothing is said about its target", async () => {
+        await assign();
+        const down = new Proxy(testDb.db, {
+          get: (target, key) => {
+            if (key === "select") throw new Error("too many clients");
+            return Reflect.get(target, key);
+          },
+        });
+        await expect(tick({ ...PROD, db: down })).rejects.toThrow("too many clients");
+        expect(await stored()).toEqual([]);
+      });
+
+      it("a result whose details cannot be saved keeps its verdict", async () => {
+        await assign();
+        await query("ALTER TABLE health_check_runs ADD CONSTRAINT small CHECK (result ? 'message' AND result->>'message' LIKE 'The details%')");
+        try {
+          await tick(PROD);
+          expect(await stored()).toEqual([
+            { status: "healthy", environment_id: "prod", message: "The details of this run could not be saved." },
+          ]);
+        } finally {
+          await query("ALTER TABLE health_check_runs DROP CONSTRAINT small");
+        }
+      });
     });
 
     it("a secret store that never answers fails the run at its timeout", async () => {

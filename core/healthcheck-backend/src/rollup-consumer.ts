@@ -42,6 +42,7 @@ import type {
   WorkerRegistrar,
 } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
+import type { QueueManager } from "@checkstack/queue-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type {
   OnEntityChanged,
@@ -78,6 +79,27 @@ export function encodeRollupDebounceJobId(props: {
   const { systemId, now, windowMs } = props;
   const bucket = Math.floor(now / windowMs);
   return `healthrollup:${systemId}:${bucket}`;
+}
+
+/** Ask the rollup worker, on any pod, to recompute one system after the debounce window. */
+export async function enqueueRollup({
+  queueManager,
+  systemId,
+  now,
+  windowMs = DEFAULT_ROLLUP_DEBOUNCE_MS,
+}: {
+  queueManager: QueueManager;
+  systemId: string;
+  now: number;
+  windowMs?: number;
+}): Promise<void> {
+  await queueManager.getQueue<HealthRollupJobPayload>(healthRollupWorker.names.queue).enqueue({
+    data: { systemId },
+    options: {
+      jobId: encodeRollupDebounceJobId({ systemId, now, windowMs }),
+      startDelay: Math.ceil(windowMs / 1000),
+    },
+  });
 }
 
 export interface RollupConsumerDeps {

@@ -5,7 +5,13 @@ import { trackSystemEnvironments } from "./system-environments";
 type Props = Parameters<typeof trackSystemEnvironments>[0];
 
 describe("trackSystemEnvironments", () => {
-  function setup({ resolve }: { resolve: () => Promise<Array<{ id: string }>> }) {
+  function setup({
+    resolve,
+    onChanged,
+  }: {
+    resolve: () => Promise<Array<{ id: string }>>;
+    onChanged?: () => Promise<void>;
+  }) {
     let known: { systemId: string; environmentIds: string[] } | undefined;
     const changed: string[] = [];
     const db = {
@@ -17,6 +23,11 @@ describe("trackSystemEnvironments", () => {
           },
         }),
       }),
+      delete: () => ({
+        where: async () => {
+          known = undefined;
+        },
+      }),
     } as unknown as Props["db"];
     const client = trackSystemEnvironments({
       client: { resolveSystemEnvironments: resolve, getSystem: async () => "system" } as unknown as Props["client"],
@@ -24,6 +35,7 @@ describe("trackSystemEnvironments", () => {
       logger: createMockLogger(),
       onChanged: async (systemId) => {
         changed.push(systemId);
+        await onChanged?.();
       },
     });
     return { client, changed, known: () => known?.environmentIds };
@@ -40,6 +52,21 @@ describe("trackSystemEnvironments", () => {
     await client.resolveSystemEnvironments({ systemId: "shop" });
     expect(changed).toEqual(["shop", "shop"]);
     expect(known()).toEqual([]);
+  });
+
+  it("reports a change again when the reaction to it failed", async () => {
+    let fails = true;
+    const { client, changed } = setup({
+      resolve: async () => [{ id: "a" }],
+      onChanged: async () => {
+        if (fails) throw new Error("queue unavailable");
+      },
+    });
+    expect(await client.resolveSystemEnvironments({ systemId: "shop" })).toHaveLength(1);
+    fails = false;
+    await client.resolveSystemEnvironments({ systemId: "shop" });
+    await client.resolveSystemEnvironments({ systemId: "shop" });
+    expect(changed).toEqual(["shop", "shop"]);
   });
 
   it("learns nothing from a failed read, and passes everything else through", async () => {

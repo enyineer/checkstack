@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type { InferClient, Logger } from "@checkstack/common";
@@ -72,7 +72,10 @@ export function trackSystemEnvironments({
   client: CatalogClient;
   db: Db;
   logger: Logger;
-  /** The system's environments differ from what was known: its status may too. */
+  /**
+   * The system's environments differ from what was known: its status may too.
+   * When it fails, the next read reports the change again.
+   */
   onChanged: (systemId: string) => Promise<void>;
 }): CatalogClient {
   const resolveSystemEnvironments: CatalogClient["resolveSystemEnvironments"] = async (
@@ -86,9 +89,19 @@ export function trackSystemEnvironments({
         systemId,
         environmentIds: environments.map(({ id }) => id),
       });
-      if (changed) await onChanged(systemId);
+      if (changed) {
+        try {
+          await onChanged(systemId);
+        } catch (error) {
+          // Forgotten again, so that the next read, at the next run, sees the
+          // change and tries again.
+          await db
+            .delete(healthCheckSystemEnvironments)
+            .where(eq(healthCheckSystemEnvironments.systemId, systemId));
+          throw error;
+        }
+      }
     } catch (error) {
-      // The next read, at the next run, tries again.
       logger.warn(`Could not remember the environments of system ${systemId}`, error);
     }
     return environments;
