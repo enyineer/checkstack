@@ -35,6 +35,7 @@
     "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/secrets-backend-api": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
     "@checkstack/storage-backend-api": "workspace:*",
     "@checkstack/storage-common": "workspace:*",
     "@orpc/server": "1.15.0",
@@ -43,6 +44,7 @@
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "^1.5.0",
     "@checkstack/drizzle-helper": "workspace:*",

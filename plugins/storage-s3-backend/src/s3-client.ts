@@ -103,6 +103,13 @@ export function createS3Client(options: S3ClientOptions) {
       ? undefined
       : trimTrailingSlashes({ value: options.endpoint });
 
+  // Without an endpoint the region is part of the host name.
+  if (endpoint === undefined && !/^[a-z0-9-]+$/i.test(options.region)) {
+    throw new Error(
+      `"${options.region}" is not an AWS region. Use a region such as us-east-1, or fill in the endpoint.`,
+    );
+  }
+
   const target = ({
     key,
     query,

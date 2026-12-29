@@ -19,6 +19,7 @@ import {
   type StorageSizeClass,
 } from "@checkstack/storage-common";
 import type { AdapterRegistry } from "./adapter-registry";
+import type { AdapterSettingsChange } from "./adapter-secret-access";
 
 /**
  * Where the settings live, all in Postgres through the platform config service
@@ -68,6 +69,15 @@ export function mergeAdapterInput({
   });
 }
 
+/**
+ * Rejects when the caller may not make this change. It runs on the very saved
+ * settings the input is completed with, so a save in between cannot slip past.
+ * Every call on behalf of a person passes it.
+ */
+export type AuthorizeSettings = (
+  change: AdapterSettingsChange,
+) => Promise<void>;
+
 export interface AdapterConfigStore {
   /** The adapter a size class stores on, and why it is (not) usable. */
   classSelection(args: {
@@ -100,11 +110,13 @@ export interface AdapterConfigStore {
   save(args: {
     adapterId: string;
     input: Record<string, unknown>;
+    authorize?: AuthorizeSettings;
   }): Promise<void>;
   /** The settings a connection test should use: the unsaved input, else the stored ones. */
   candidate(args: {
     adapterId: string;
     input?: Record<string, unknown>;
+    authorize?: AuthorizeSettings;
   }): Promise<Record<string, unknown> | undefined>;
   /**
    * Rewrite the saved settings that still name an adapter by its bare id
@@ -331,13 +343,12 @@ export function createAdapterConfigStore({
       return redacted as Record<string, unknown> | undefined;
     },
 
-    async save({ adapterId, input }) {
+    async save({ adapterId, input, authorize }) {
       const adapter = requireAdapter({ adapterId });
-      const merged = mergeAdapterInput({
-        schema: adapter.config.schema,
-        stored: await load({ adapterId }),
-        input,
-      });
+      const { schema } = adapter.config;
+      const stored = await load({ adapterId });
+      await authorize?.({ schema, stored, incoming: input });
+      const merged = mergeAdapterInput({ schema, stored, input });
       const parsed = adapter.config.safeValidate(merged);
       if (!parsed.success) {
         throw new AdapterConfigError({
@@ -357,11 +368,13 @@ export function createAdapterConfigStore({
       });
     },
 
-    async candidate({ adapterId, input }) {
+    async candidate({ adapterId, input, authorize }) {
       const adapter = requireAdapter({ adapterId });
+      const { schema } = adapter.config;
       const stored = await load({ adapterId });
+      if (input) await authorize?.({ schema, stored, incoming: input });
       const merged = input
-        ? mergeAdapterInput({ schema: adapter.config.schema, stored, input })
+        ? mergeAdapterInput({ schema, stored, input })
         : (stored ?? {});
       const parsed = adapter.config.safeValidate(merged);
       if (!parsed.success) {
@@ -377,7 +390,7 @@ export function createAdapterConfigStore({
       return parsed.data;
     },
 
-/** Boot step: read every saved config once (see `healStoredConfigs`). */
+    /** Boot step: read every saved config once (see `healStoredConfigs`). */
     async heal({ advisoryLock, logger }) {
       await healStoredConfigs({
         owner: "storage",

@@ -277,10 +277,26 @@ const AdapterSetupForm: React.FC<{
         message: "Fix the highlighted settings, then test again.",
       };
     }
-    const result = await testMutation.mutateAsync({
-      adapterId: adapter.id,
-      ...(withForm ? { config: prepared.config } : {}),
-    });
+    let result: ProbeResult;
+    try {
+      result = await testMutation.mutateAsync({
+        adapterId: adapter.id,
+        ...(withForm ? { config: prepared.config } : {}),
+      });
+    } catch (error) {
+      // Such as a saved key that has to be entered again for a new address.
+      const { fieldErrors: mapped, message } = configSaveErrors({
+        schema,
+        error,
+        fallback: "The test could not run. Try again.",
+      });
+      setFieldErrors(mapped);
+      return {
+        ok: false,
+        message: message ?? "Fix the highlighted settings, then test again.",
+      };
+    }
+    setFieldErrors({});
     setProbe({ key: resetKey, result });
     return probeToTestResult({ result });
   };

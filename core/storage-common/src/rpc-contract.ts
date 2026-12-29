@@ -37,6 +37,10 @@ export const storageContract = {
     userType: "user",
     access: [storageAccess.manage],
     operationType: "mutation",
+    accessNote: {
+      summary:
+        "Using a secret needs more than storage.manage. A saved secret that would go to a changed address must be entered again or cleared, unless the caller holds secrets.secret-reference.operate. Naming a new secret needs that rule and read access to the secret. Trusted services are exempt.",
+    },
     docs: {
       summary:
         "Save the settings of a storage option. A blank secret keeps the stored one. Does not change where new files go.",
@@ -58,6 +62,10 @@ export const storageContract = {
     userType: "user",
     access: [storageAccess.manage],
     operationType: "mutation",
+    accessNote: {
+      summary:
+        "Using a secret needs more than storage.manage. A saved secret that would go to a changed address must be entered again or cleared, unless the caller holds secrets.secret-reference.operate. Naming a new secret needs that rule and read access to the secret. Trusted services are exempt.",
+    },
     docs: {
       summary: "Test a storage option: write, read back, compare and delete a small file",
       description:

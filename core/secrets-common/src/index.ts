@@ -84,6 +84,7 @@ export {
 export {
   SECRET_USE_ACCESS_RULE_ID,
   collectSecretReferenceNames,
+  findAddedSecretReferences,
   holdsSecretUseRule,
   authorizeSecretReferences,
   type SecretReferencePrincipal,
