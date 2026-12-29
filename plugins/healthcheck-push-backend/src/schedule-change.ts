@@ -15,6 +15,10 @@ export type ScheduleChangeStore = Pick<
  * the new schedule. Without it the old schedule stays in force until the next
  * call, so a job moved from hourly to daily is reported missing an hour later.
  *
+ * An edit that did not touch the config (a rename, a pause) changes nothing: a
+ * started run that never finished is watched since its FIRST start, which the
+ * endpoint no longer knows, so recomputing its deadline would push it out.
+ *
  * Idempotent (delivery is at least once). A deadline that already passed is
  * left to the sweeper: that call was missed.
  */
@@ -27,8 +31,18 @@ export function createScheduleChangeListener({
   recorder: Pick<PushRunRecorder, "getSliceState">;
   logger: Logger;
 }) {
-  return async ({ resourceType, ids }: { resourceType: string; ids: string[] }): Promise<void> => {
+  return async ({
+    resourceType,
+    ids,
+    changedFields,
+  }: {
+    resourceType: string;
+    ids: string[];
+    /** Absent: unknown, so everything may have changed. */
+    changedFields?: string[] | undefined;
+  }): Promise<void> => {
     if (resourceType !== healthCheckResourceTypes.configuration) return;
+    if (changedFields && !changedFields.includes("config")) return;
     for (const configurationId of ids) {
       for (const endpoint of await store.listForConfiguration({ configurationId })) {
         const now = await store.dbNow();

@@ -89,6 +89,18 @@ describe("an edited check", () => {
     expect(moves).toEqual([]);
   });
 
+  it("an edit of something else does not extend a run that never finished", async () => {
+    const { moves, listener } = setup({
+      config: pushConfig({ everyMinutes: 1440 }),
+      nextDeadline: HOURLY,
+    });
+    const edit = { resourceType: healthCheckResourceTypes.configuration, ids: ["cfg-1"] };
+    await listener({ ...edit, changedFields: ["name"] });
+    expect(moves).toEqual([]);
+    await listener({ ...edit, changedFields: ["name", "config"] });
+    expect(moves).toHaveLength(1);
+  });
+
   it("leaves a call that is already overdue to the sweeper", async () => {
     const { moves, edited } = setup({
       config: pushConfig({ everyMinutes: 1440 }),
