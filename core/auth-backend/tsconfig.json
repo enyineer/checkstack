@@ -38,6 +38,9 @@
       "path": "../notification-common"
     },
     {
+      "path": "../secrets-common"
+    },
+    {
       "path": "../test-utils-backend"
     },
     {

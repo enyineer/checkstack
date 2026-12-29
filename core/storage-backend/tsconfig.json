@@ -17,10 +17,19 @@
       "path": "../drizzle-helper"
     },
     {
+      "path": "../secrets-backend-api"
+    },
+    {
+      "path": "../secrets-common"
+    },
+    {
       "path": "../storage-backend-api"
     },
     {
       "path": "../storage-common"
+    },
+    {
+      "path": "../test-utils-backend"
     }
   ]
 }

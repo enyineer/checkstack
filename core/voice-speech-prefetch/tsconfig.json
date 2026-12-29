@@ -41,6 +41,9 @@
       "path": "../outbound-proxy-common"
     },
     {
+      "path": "../secrets-backend"
+    },
+    {
       "path": "../storage-backend"
     },
     {

@@ -12,6 +12,9 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../secrets-frontend"
+    },
+    {
       "path": "../storage-common"
     },
     {
