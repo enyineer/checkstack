@@ -83,6 +83,7 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
       <div className={mode === "pick" ? undefined : "hidden"}>
         <DynamicOptionsField
           {...picker}
+          allowsUnlisted
           id={mode === "pick" ? id : `${id}-list`}
           onOptionsLoaded={({ options, failure: next }) => {
             setLoadedOptions(options);

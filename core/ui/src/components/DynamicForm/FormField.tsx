@@ -264,6 +264,10 @@ export const FormField: React.FC<FormFieldProps> = ({
               invalid={problem.invalid}
               errorId={outerRow.errorId}
               issues={placed}
+              shownError={outerRow.error}
+              onProblem={(message) =>
+                onReportIssues?.(message === undefined ? [] : [{ path: [], message }])
+              }
             />
           ) : (
             <Input
@@ -733,9 +737,11 @@ export const FormField: React.FC<FormFieldProps> = ({
         <JsonField
           id={id}
           label={label}
-          value={value as Record<string, unknown>}
+          value={value as Record<string, unknown> | string | undefined}
           propSchema={propSchema}
+          shownError={row.error}
           onChange={(val) => onChange(val)}
+          onInvalid={(typed) => onChange(typed)}
         />
         {storedBelow.length > 0 && (
           <p className="mt-1 text-xs text-muted-foreground">

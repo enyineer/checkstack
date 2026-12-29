@@ -323,31 +323,106 @@ import type { EditorType } from "@checkstack/common";
 // Re-export for local consumers
 export type { EditorType } from "@checkstack/common";
 
+/** A text cut into its `{{ ... }}` expressions and what stands between them. */
+function templateSegments(text: string): Array<{ template: boolean; text: string }> {
+  const segments: Array<{ template: boolean; text: string }> = [];
+  let index = 0;
+  // A linear scan, no backtracking regex.
+  while (index < text.length) {
+    const open = text.indexOf("{{", index);
+    const close = open === -1 ? -1 : text.indexOf("}}", open + 2);
+    if (close === -1) break;
+    if (open > index) segments.push({ template: false, text: text.slice(index, open) });
+    segments.push({ template: true, text: text.slice(open, close + 2) });
+    index = close + 2;
+  }
+  if (index < text.length) segments.push({ template: false, text: text.slice(index) });
+  return segments;
+}
+
+/**
+ * The filter that encodes a value when the template is filled in: only then is
+ * it known whether it holds a `&`. The editor adds and hides it.
+ */
+const URL_ENCODE = " | urlencode";
+
+function encodeTemplate(template: string): string {
+  const body = template.slice(2, -2);
+  const expression = body.trim();
+  if (expression === "" || expression.endsWith(URL_ENCODE.trim())) return template;
+  const start = body.indexOf(expression);
+  // A pipe binds tighter than `a ? b : c`.
+  const piped = expression.includes("?") ? `(${expression})` : expression;
+  return `{{${body.slice(0, start)}${piped}${URL_ENCODE}${body.slice(start + expression.length)}}}`;
+}
+
+function decodeTemplate(template: string): string {
+  const body = template.slice(2, -2);
+  const expression = body.trimEnd();
+  if (!expression.endsWith(URL_ENCODE)) return template;
+  const own = expression.slice(0, -URL_ENCODE.length);
+  const start = own.length - own.trimStart().length;
+  const piped = own.slice(start);
+  const wrapped = piped.startsWith("(") && piped.endsWith(")") && piped.includes("?");
+  return `{{${own.slice(0, start)}${wrapped ? piped.slice(1, -1) : piped}${body.slice(expression.length)}}}`;
+}
+
+const encodeFormPart = (text: string): string =>
+  templateSegments(text)
+    .map((part) => (part.template ? encodeTemplate(part.text) : encodeURIComponent(part.text)))
+    .join("");
+
+/** The text of a form-data part, or undefined when it is not URL-encoded. */
+function decodeFormPart(encoded: string): string | undefined {
+  try {
+    return templateSegments(encoded)
+      .map((part) =>
+        part.template
+          ? decodeTemplate(part.text)
+          : decodeURIComponent(part.text.replaceAll("+", " ")),
+      )
+      .join("");
+  } catch {
+    return undefined;
+  }
+}
+
+/** Split at a separator, but never inside a `{{ ... }}` expression. */
+function splitOutsideTemplates(text: string, separator: string): string[] {
+  const parts = [""];
+  for (const segment of templateSegments(text)) {
+    const [first = "", ...rest] = segment.template
+      ? [segment.text]
+      : segment.text.split(separator);
+    parts[parts.length - 1] += first;
+    parts.push(...rest);
+  }
+  return parts;
+}
+
 /**
  * Serialize key-value pairs to URL-encoded string format.
- * Example: [{ key: "a", value: "1" }] -> "a=1"
+ * Example: [{ key: "a", value: "1" }] -> "a=1". A `{{ template }}` stays one,
+ * and its value is encoded when it is filled in.
  */
 export function serializeFormData(pairs: KeyValuePair[]): string {
   const filtered = pairs.filter((p) => p.key.trim() !== "");
   if (filtered.length === 0) return "";
-  return filtered
-    .map((p) => `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`)
-    .join("&");
+  return filtered.map((p) => `${encodeFormPart(p.key)}=${encodeFormPart(p.value)}`).join("&");
 }
 
 /**
  * Parse URL-encoded string to key-value pairs.
- * Example: "a=1&b=2" -> [{ key: "a", value: "1" }, { key: "b", value: "2" }]
+ * Example: "a=1&b=2" -> [{ key: "a", value: "1" }, { key: "b", value: "2" }].
+ * A part that is not URL-encoded ("100%") is taken as it stands.
  */
 export function parseFormData(str: string): KeyValuePair[] {
   if (!str || str.trim() === "") return [];
 
-  return str.split("&").map((pair) => {
-    const [key, ...valueParts] = pair.split("=");
-    return {
-      key: decodeURIComponent(key || ""),
-      value: decodeURIComponent(valueParts.join("=") || ""),
-    };
+  return splitOutsideTemplates(str, "&").map((pair) => {
+    const [key = "", ...valueParts] = splitOutsideTemplates(pair, "=");
+    const value = valueParts.join("=");
+    return { key: decodeFormPart(key) ?? key, value: decodeFormPart(value) ?? value };
   });
 }
 
@@ -372,19 +447,11 @@ function isJsonWithTemplates(text: string): boolean {
   }
 }
 
-/** Replace each `{{ ... }}` with `0` (a linear scan, no backtracking regex). */
+/** Replace each `{{ ... }}` with `0`. */
 function fillTemplateExpressions(text: string): string {
-  let out = "";
-  let index = 0;
-  while (index < text.length) {
-    const open = text.indexOf("{{", index);
-    if (open === -1) break;
-    const close = text.indexOf("}}", open + 2);
-    if (close === -1) break;
-    out += `${text.slice(index, open)}0`;
-    index = close + 2;
-  }
-  return out + text.slice(index);
+  return templateSegments(text)
+    .map((part) => (part.template ? "0" : part.text))
+    .join("");
 }
 
 export function detectEditorType(
@@ -413,8 +480,10 @@ export function detectEditorType(
     value.includes("=") &&
     !value.includes("\n")
   ) {
-    const parts = value.split("&");
-    const looksLikeFormData = parts.every((p) => p.includes("="));
+    const looksLikeFormData = splitOutsideTemplates(value, "&").every(
+      (part) =>
+        splitOutsideTemplates(part, "=").length > 1 && decodeFormPart(part) !== undefined,
+    );
     if (looksLikeFormData) {
       return "formdata";
     }

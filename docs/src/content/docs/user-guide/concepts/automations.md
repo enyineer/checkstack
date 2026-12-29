@@ -101,7 +101,7 @@ Where you use this data decides how you write it:
 | A step's configuration (titles, messages, ids) | A **template**: text with `{{ }}` around each value | `{{ trigger.payload.issueKey }}: {{ trigger.payload.summary }}` |
 | Trigger filters, conditions, `choose` branches | A bare **expression**, no `{{ }}` | `trigger.payload.severity == 'critical'` |
 
-A template produces text. An expression produces yes or no. In both, start typing a field name (`issueKey`, `incidentId`, `status`) and the editor suggests matching fields. Below the list it explains the highlighted one, including which step a value comes from. Templates also support filters: `{{ trigger.payload.changes.fields | join(', ') }}`.
+A template produces text. An expression produces yes or no. In both, start typing a field name (`issueKey`, `incidentId`, `status`) and the editor suggests matching fields. Below the list it explains the highlighted one, including which step a value comes from. Templates also support filters: `{{ trigger.payload.changes.fields | join(', ') }}`. In a URL or a form data body, end the reference with `| urlencode` so a value with spaces, `&` or `+` arrives unchanged; the form data editor adds it for you.
 
 > [!IMPORTANT]
 > To check that something exists, use it directly: `trigger.id == 'recovered' && artifacts.open_incident.incident.incidentId`. Do not write `!= null`. A missing value is `undefined`, and `undefined != null` is `true` in automation expressions, so the check would pass even when there is no incident.

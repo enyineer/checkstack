@@ -19,6 +19,7 @@ export const TEMPLATE_FILTERS: readonly CompletionFilter[] = [
   { name: "truncate", signature: "length", description: "Truncate to N chars, append …", hasArgs: true },
   { name: "length", description: "How long a text or a list is." },
   { name: "json", description: "Stringify a value as JSON." },
+  { name: "urlencode", description: "Encode a value for a URL or a form-data body." },
   { name: "iso", description: "Format a date as ISO-8601." },
   { name: "date", signature: "format", description: 'Format: "ISO" | "date" | "time" | "unix" | "rfc2822".', hasArgs: true },
   { name: "join", signature: "separator", description: 'Join an array (default ", ").', hasArgs: true },

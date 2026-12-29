@@ -54,6 +54,25 @@ export function filterTemplatePropertiesByQuery(
 }
 
 /**
+ * What a code editor offers for a query. The inserted text is the reference
+ * that exists when the template runs, which is not always the path shown to
+ * people ("artifact.x" runs as "artifacts.x").
+ */
+export function templateSuggestions({
+  properties,
+  query,
+}: {
+  properties: TemplateProperty[];
+  query: string;
+}): Array<{ prop: TemplateProperty; text: string; filterText: string }> {
+  return filterTemplatePropertiesByQuery(properties, query).map((prop) => {
+    const ref = prop.templateRef ?? prop.path;
+    // The editor filters again, by what was typed: every match must pass.
+    return { prop, text: `{{${ref}}}`, filterText: `{{${query}${ref}` };
+  });
+}
+
+/**
  * Split a dotted template label into a `prefix` (the shared, contextual head,
  * including the trailing dot) and a `leaf` (the final segment).
  *

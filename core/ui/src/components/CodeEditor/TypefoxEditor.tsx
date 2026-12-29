@@ -78,6 +78,7 @@ import { validateYamlTemplate } from "./validateYamlTemplate";
 import { validateXmlTemplate } from "./validateXmlTemplate";
 import type { TemplateDiagnostic } from "./templateValidation";
 import { detectAutoClosedBraces, detectOpenTemplate } from "./templateUtils";
+import { templateSuggestions } from "../DynamicForm/templateAutocomplete";
 import {
   buildShellEnvVarInsertText,
   matchShellEnvVarTrigger,
@@ -923,26 +924,23 @@ export const TypefoxEditor = ({
         return { suggestions: [] };
       }
 
-      const query = openTemplate.query.toLowerCase();
+      const query = openTemplate.query;
       const startColumn = openTemplate.startColumn;
       // Monaco may have auto-closed with `}}` after the cursor; extend the
       // replaced range over it so we don't leave dangling braces.
       const endColumn =
         position.column + detectAutoClosedBraces({ content, cursorOffset });
 
-      const suggestions = properties
-        .filter(
-          (prop) => query === "" || prop.path.toLowerCase().includes(query),
-        )
-        .map((prop, index) => ({
-          label: `{{${prop.path}}}`,
+      const suggestions = templateSuggestions({ properties, query }).map(
+        ({ prop, text, filterText }, index) => ({
+          label: text,
           kind: monacoRuntime.languages.CompletionItemKind.Variable,
           detail: prop.type,
           documentation: prop.description,
-          insertText: `{{${prop.path}}}`,
+          insertText: text,
           // Leading space sorts these above the editor's own suggestions.
           sortText: ` ${String(index).padStart(4, "0")}`,
-          filterText: `{{${query}${prop.path}`,
+          filterText,
           preselect: index === 0,
           range: {
             startLineNumber: position.lineNumber,
@@ -950,7 +948,8 @@ export const TypefoxEditor = ({
             endLineNumber: position.lineNumber,
             endColumn,
           },
-        }));
+        }),
+      );
 
       return { suggestions, incomplete: false };
     };

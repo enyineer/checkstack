@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { JsonSchema } from "./types";
+import type { JsonSchema, JsonSchemaProperty } from "./types";
 import { secretAtPath } from "./storedSecrets.logic";
 import { fieldLabel, isValueEmpty, isFieldHiddenByCondition } from "./utils";
 import { emptyFieldMessage, problemFromIssue } from "./fieldMessages.logic";
@@ -139,7 +139,40 @@ export function deriveClientFieldErrors({
     prefix: "",
     errors,
   });
+  collectUnreadableText({ schema, value, prefix: "", errors });
   return errors;
+}
+
+export const NOT_JSON = "This is not valid JSON. Check the brackets, commas and quotes.";
+
+/** A record edited as JSON text holds that text while it does not parse (`JsonField`). */
+function collectUnreadableText({
+  schema,
+  value,
+  prefix,
+  errors,
+}: {
+  schema: Pick<JsonSchemaProperty, "properties" | "items" | "additionalProperties">;
+  value: unknown;
+  prefix: string;
+  errors: FieldErrorMap;
+}): void {
+  if (typeof value === "string") {
+    if (schema.additionalProperties && !schema.properties) errors[prefix] ??= NOT_JSON;
+    return;
+  }
+  if (typeof value !== "object" || value === null) return;
+  for (const [key, entry] of Object.entries(value)) {
+    const child = schema.items ?? schema.properties?.[key];
+    if (child) {
+      collectUnreadableText({
+        schema: child,
+        value: entry,
+        prefix: prefix === "" ? key : `${prefix}.${key}`,
+        errors,
+      });
+    }
+  }
 }
 
 /** Walk the required fields of an object, and of the required objects inside it. */

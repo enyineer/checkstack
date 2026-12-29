@@ -55,6 +55,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   formValues,
   optionsResolvers,
   resolversDependencyKey,
+  allowsUnlisted = false,
   onChange,
   onOptionsLoaded,
   invalid = false,
@@ -120,6 +121,50 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
     return dependsOn.map((key) => JSON.stringify(formValues[key])).join("|");
   }, [dependsOn, formValues]);
 
+  // Labels seen so far: a server-side search narrows `options`, but the
+  // selected value must keep its label. Another parent has its own labels.
+  const seenLabels = React.useRef({ dependencyValues, labels: new Map<string, string>() });
+  if (seenLabels.current.dependencyValues !== dependencyValues) {
+    seenLabels.current = { dependencyValues, labels: new Map() };
+  }
+
+  // The value and the parent it was chosen for (another project's key, another
+  // connection's id). A value that arrives together with its parent (an undo, a
+  // loaded record) belongs to that parent.
+  const chosenFor = React.useRef({ value: valueString, dependencyValues, listed: false });
+  if (chosenFor.current.value !== valueString) {
+    chosenFor.current = { value: valueString, dependencyValues, listed: false };
+  }
+  /** The first page of the list, and the parent it was loaded for. */
+  const [loaded, setLoaded] = React.useState<
+    { dependencyValues: string; items: readonly ResolverOption[] } | undefined
+  >();
+  /** Drop a value of the old parent that the new one does not have. */
+  const settleValue = () => {
+    if (loaded?.dependencyValues !== dependencyValues) return;
+    const chosen = chosenFor.current;
+    const listed =
+      loaded.items.some((item) => item.value === chosen.value) ||
+      seenLabels.current.labels.has(chosen.value);
+    if (listed || chosen.dependencyValues === dependencyValues) {
+      chosenFor.current = { ...chosen, dependencyValues, listed: chosen.listed || listed };
+      return;
+    }
+    // An id that was typed by hand never was in the list: it stays.
+    if (chosen.value === "" || (allowsUnlisted && !chosen.listed)) return;
+    emitValue();
+  };
+  const settleValueRef = React.useRef(settleValue);
+  settleValueRef.current = settleValue;
+  // `formValues` too: two fields that clear themselves at the same moment both
+  // start from the same form value, so the second would undo the first.
+  React.useEffect(() => settleValueRef.current(), [
+    loaded,
+    dependencyValues,
+    valueString,
+    formValues,
+  ]);
+
   React.useEffect(() => {
     const resolver = optionsResolversRef.current[resolverName];
     if (!resolver) {
@@ -134,6 +179,8 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
     const controller = new AbortController();
     setLoading(true);
     setFailure(undefined);
+    // Not the last parent's: its labels must not name this one's value.
+    setOptions((shown) => (shown.length === 0 ? shown : []));
 
     // Use refs to get the current resolvers + form values without adding them
     // to the dependencies (see the refs above).
@@ -146,6 +193,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
           setNextCursor(page.nextCursor);
           setSearchQuery("");
           setLoading(false);
+          setLoaded({ dependencyValues, items: page.items });
           onOptionsLoadedRef.current?.({ options: page.items });
         }
       })
@@ -231,13 +279,14 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   }, [options, searchQuery, searchable, serverSearch]);
 
   // Get the selected option label
-  // Labels seen so far: a server-side search narrows `options`, but the
-  // selected value must keep its label.
-  const seenLabels = React.useRef(new Map<string, string>());
   const selectedLabel = React.useMemo(() => {
-    for (const opt of options) seenLabels.current.set(opt.value, opt.label);
-    return seenLabels.current.get(valueString);
+    const { labels } = seenLabels.current;
+    for (const opt of options) labels.set(opt.value, opt.label);
+    return labels.get(valueString);
   }, [options, valueString]);
+  /** Shown while no option is selected. A stored value nobody can name is not "nothing". */
+  const unselectedText =
+    valueString === "" ? selectPlaceholder(label) : "The saved choice is not in the list";
 
   const cleanDesc = getCleanDescription(description);
   // Loading and failed share the size and the opaque fill of the control they
@@ -291,7 +340,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             )}
           >
             <span className={selected ? "" : "text-muted-foreground"}>
-              {selected?.label ?? `Choose ${label}`}
+              {selected?.label ?? (valueString === "" ? `Choose ${label}` : unselectedText)}
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
           </button>
@@ -380,7 +429,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             )}
           >
             <span className={selectedLabel ? "" : "text-muted-foreground"}>
-              {selectedLabel || selectPlaceholder(label)}
+              {selectedLabel || unselectedText}
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
           </button>
@@ -475,7 +524,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
     <div>
       <div className="relative">
           <Select
-            value={valueString}
+            value={selectedLabel === undefined ? "" : valueString}
             onValueChange={(val) =>
               emitValue(val === NONE_SENTINEL ? undefined : val)
             }
@@ -484,9 +533,9 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             <SelectTrigger id={id} aria-invalid={invalid} aria-describedby={errorId}>
               <SelectValue
                 placeholder={
-                  options.length === 0
+                  options.length === 0 && valueString === ""
                     ? "No options available"
-                    : selectPlaceholder(label)
+                    : unselectedText
                 }
               />
             </SelectTrigger>
