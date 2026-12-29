@@ -109,7 +109,7 @@ Acknowledge the alert itself (**Incidents > On-call alerts**), press the chat bu
 Being alerted is enough to acknowledge **that alert**: the Acknowledge button, the chat button and the phone key work for everyone the alert was sent to, even without the **Respond to on-call alerts** capability. It grants nothing else. Acknowledging from Home, answering other alerts and resolving still need the capability (or the Responder role of the team).
 
 > [!IMPORTANT]
-> When you save a policy, and while you edit it, the editor lists the people it alerts who lack the **Respond to on-call alerts** capability. They are still alerted and can acknowledge the alerts sent to them. Give them the capability or the team Responder role if they should also acknowledge from Home or resolve alerts.
+> When you save a policy, and while you edit it, the editor lists the people it alerts who lack the **Respond to on-call alerts** capability. They are still alerted and can acknowledge the alerts sent to them. Give them the capability or the team Responder role if they should also acknowledge from Home or resolve alerts. It also lists the people no channel outside Checkstack reaches: nothing is set up or confirmed, or they switched every channel off. An alert to them only appears in the app.
 
 ### The timeline
 

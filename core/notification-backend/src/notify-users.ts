@@ -5,6 +5,8 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
+  IN_APP_DELIVERY_ID,
+  NO_CHANNEL_DELIVERY_ID,
   qualifyNotificationUrls,
   type NotificationDetails,
 } from "@checkstack/notification-common";
@@ -31,6 +33,8 @@ export interface NotifyUsersInput {
   idempotencyKey: string;
   acknowledge?: FanOutAcknowledge;
   callFlowId?: string;
+  /** Ids the caller chose, by user id; the others are generated. */
+  notificationIds?: Record<string, string>;
 }
 
 export interface NotifyUsersDelivery {
@@ -47,14 +51,6 @@ export interface NotifyUsersResult {
     deliveries: NotifyUsersDelivery[];
   }>;
 }
-
-/** The in-app notification is reported as a delivery with this id. */
-export const IN_APP_DELIVERY_ID = "in-app";
-/**
- * Reported for a page that went nowhere outside the app, as a failed delivery:
- * the caller has to know that nobody's phone or chat was reached.
- */
-export const NO_CHANNEL_DELIVERY_ID = "outside-the-app";
 
 /** A page is always critical, whatever the caller asked for. */
 export function importanceOf({
@@ -146,6 +142,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
     };
     const inserted = await store.insertNotifications({
       notifications: known.map((userId) => ({
+        id: input.notificationIds?.[userId],
         userId,
         title: input.title,
         body: input.body,

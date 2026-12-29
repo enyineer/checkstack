@@ -21,6 +21,8 @@ const run = ({
   attached = null as string[] | null,
   /** Which systems each team-grant holder may operate (default: all of `attached`). */
   operableSystems = {} as Record<string, string[]>,
+  /** People no channel outside the app reaches. */
+  unreachable = [],
 }: {
   levels: ReturnType<typeof level>[];
   operators?: string[];
@@ -29,6 +31,7 @@ const run = ({
   participants?: string[];
   attached?: string[] | null;
   operableSystems?: Record<string, string[]>;
+  unreachable?: string[];
 }) =>
   computePolicyWarnings({
     levels,
@@ -43,11 +46,25 @@ const run = ({
         const operable = operableSystems[id] ?? systemIds;
         return systemIds.some((s) => operable.includes(s));
       }),
+    usersWithoutAlertChannel: async ({ userIds }) =>
+      userIds.filter((id) => unreachable.includes(id)),
     userNames: async ({ ids }) =>
       new Map(ids.map((id) => [id, id.toUpperCase()])),
   });
 
 describe("computePolicyWarnings", () => {
+  test("warns about people no channel outside the app reaches, scheduled ones included", async () => {
+    const warnings = await run({
+      levels: [level([{ kind: "user", id: "ann" }, { kind: "schedule", id: "s1" }])],
+      participants: ["bob", "cid"],
+      operators: ["ann", "bob", "cid"],
+      unreachable: ["bob"],
+    });
+    expect(warnings.map(({ kind, name }) => ({ kind, name }))).toEqual([
+      { kind: "no-alert-channel", name: "BOB" },
+    ]);
+  });
+
   test("warns about a person target without the operate rule, not about one with it", async () => {
     const warnings = await run({
       levels: [
@@ -124,6 +141,7 @@ describe("computePolicyWarnings", () => {
         ]),
       ],
       attachedSystemIds: null,
+      usersWithoutAlertChannel: async () => [],
       nativeScheduleParticipants: async () => [],
       usersWithOperate: async () => ["ann"],
       usersWithTeamOperate: async ({ userIds }) => {

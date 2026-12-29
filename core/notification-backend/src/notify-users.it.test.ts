@@ -20,7 +20,8 @@ import {
 } from "@checkstack/test-utils-backend";
 import { createUserFanOut, resumeFanOuts } from "./fan-out";
 import { createFanOutStore, FAN_OUT_LEASE_MS } from "./fan-out-store";
-import { createNotifyUsers, IN_APP_DELIVERY_ID } from "./notify-users";
+import { IN_APP_DELIVERY_ID } from "@checkstack/notification-common";
+import { createNotifyUsers } from "./notify-users";
 import * as schema from "./schema";
 
 const migrationsFolder = resolve(
@@ -203,6 +204,30 @@ describe.skipIf(!isIntegrationEnabled())(
       });
       expect(retry.notified).toEqual(first.notified);
       expect(sends.length).toBe(before + 1);
+    });
+
+    it("a caller that chose the ids gets them, the others are generated", async () => {
+      const { notifyUsers } = build();
+      const chosen = crypto.randomUUID();
+      const send = () =>
+        notifyUsers({
+          ...page,
+          userIds: ["alice", "bob"],
+          idempotencyKey: "page-ids",
+          notificationIds: { alice: chosen },
+        });
+      const { notified } = await send();
+      const idOf = (userId: string) =>
+        notified.find((n) => n.userId === userId)?.notificationId;
+      expect(idOf("alice")).toBe(chosen);
+      expect(idOf("bob")).toMatch(/^[0-9a-f-]{36}$/);
+      expect(idOf("bob")).not.toBe(chosen);
+      // The same again is no failure and sends nothing.
+      const before = sends.length;
+      expect(new Set((await send()).notified.map((n) => n.notificationId))).toEqual(
+        new Set(notified.map((n) => n.notificationId)),
+      );
+      expect(sends.length).toBe(before);
     });
 
     it("finishes an interrupted page on a retry, and once only", async () => {

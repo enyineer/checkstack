@@ -123,6 +123,34 @@ const PolicyEditorPageContent: React.FC = () => {
   return <PolicyEditorForm key={policy.id} mode="edit" policy={policy} />;
 };
 
+/** The people one kind of warning is about, by name. */
+const PolicyWarnings: React.FC<{
+  warnings: PolicyWarning[];
+  /** Follows the number of people. */
+  title: string;
+  description: string;
+}> = ({ warnings, title, description }) =>
+  warnings.length > 0 ? (
+    <Alert tone="warning" role="status">
+      <AlertIcon>
+        <AlertTriangle />
+      </AlertIcon>
+      <AlertContent>
+        <AlertTitle>
+          {`${countLabel({ count: warnings.length, singular: "person", plural: "people" })} ${title}`}
+        </AlertTitle>
+        <AlertDescription>{description}</AlertDescription>
+        <ul className="mt-1 list-disc pl-5 text-sm">
+          {warnings.map((warning) => (
+            <li key={warning.userId} className="break-words">
+              {warning.name ?? "Unknown person"}
+            </li>
+          ))}
+        </ul>
+      </AlertContent>
+    </Alert>
+  ) : null;
+
 function PolicyEditorForm({
   mode,
   policy,
@@ -423,30 +451,16 @@ function PolicyEditorForm({
               />
             ))}
             <FormError>{show(errors.levels)}</FormError>
-            {shownWarnings.length > 0 && (
-              <Alert tone="warning" role="status">
-                <AlertIcon>
-                  <AlertTriangle />
-                </AlertIcon>
-                <AlertContent>
-                <AlertTitle>
-                  {`${countLabel({ count: shownWarnings.length, singular: "person", plural: "people" })} can only acknowledge alerts sent to them`}
-                </AlertTitle>
-                <AlertDescription>
-                  They are alerted and can acknowledge the alerts sent to them,
-                  but not others from Home, and they cannot resolve any. Give
-                  them the right to respond to on-call alerts to change that.
-                </AlertDescription>
-                <ul className="mt-1 list-disc pl-5 text-sm">
-                  {shownWarnings.map((warning) => (
-                    <li key={warning.userId} className="break-words">
-                      {warning.name ?? "Unknown person"}
-                    </li>
-                  ))}
-                </ul>
-                </AlertContent>
-              </Alert>
-            )}
+            <PolicyWarnings
+              warnings={shownWarnings.filter((w) => w.kind === "no-alert-channel")}
+              title="can only be reached in the app"
+              description="They have no working notification channel outside Checkstack, so an alert at night goes unnoticed. Ask them to set one up in their notification settings."
+            />
+            <PolicyWarnings
+              warnings={shownWarnings.filter((w) => w.kind === "cannot-operate-pages")}
+              title="can only acknowledge alerts sent to them"
+              description="They are alerted and can acknowledge the alerts sent to them, but not others from Home, and they cannot resolve any. Give them the right to respond to on-call alerts to change that."
+            />
           </div>
         </EditorSection>
 

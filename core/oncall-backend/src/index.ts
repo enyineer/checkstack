@@ -477,6 +477,17 @@ export default createBackendPlugin({
             systemAccess: createSystemAccessResolver(rpcClient),
             secretNames: () =>
               rpcClient.forPlugin(SecretsApi).listSecretNames(),
+            usersWithoutAlertChannel: async ({ userIds }) => {
+              const found = await Promise.all(
+                chunked({ items: userIds, size: ACCESS_CHECK_BATCH }).map(
+                  (batch) =>
+                    rpcClient
+                      .forPlugin(NotificationApi)
+                      .listUsersWithoutAlertChannel({ userIds: batch }),
+                ),
+              );
+              return found.flatMap((batch) => batch.userIds);
+            },
             usersWithOperate: ({ userIds }) =>
               auth.filterUsersByAccessRule({
                 userIds,

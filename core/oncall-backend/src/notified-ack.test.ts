@@ -88,6 +88,7 @@ function build() {
     secretNames: async () => [],
     usersWithOperate: async ({ userIds }: { userIds: string[] }) => userIds,
     usersWithTeamOperate: async () => [],
+    usersWithoutAlertChannel: async () => [],
     teamAccess: {
       managesAnyTeam: async () => false,
       membership: async () => ({

@@ -84,7 +84,11 @@ const api = ({
   policy?: EscalationPolicy & { people: PolicyPerson[] };
   getFails?: boolean;
   flowsFail?: boolean;
-  warnAbout?: Array<{ userId: string; name: string }>;
+  warnAbout?: Array<{
+    userId: string;
+    name: string;
+    kind?: "cannot-operate-pages" | "no-alert-channel";
+  }>;
 } = {}) => [
   mockApi(OncallApi, {
     getPolicy: async () => {
@@ -94,7 +98,7 @@ const api = ({
     createPolicy: async () => ({ id: "pol-new", warnings: [] }),
     previewPolicyWarnings: async () =>
       warnAbout.map((w) => ({
-        kind: "cannot-operate-pages" as const,
+        kind: w.kind ?? ("cannot-operate-pages" as const),
         userId: w.userId,
         name: w.name,
         message: `${w.name} lacks the page operate permission.`,
@@ -339,13 +343,21 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
       plugin: oncallPlugin,
       route: oncallRoutes.routes.policyEdit,
       routeParams: { policyId: "pol-1" },
-      apis: api({ warnAbout: [{ userId: "u9", name: "Dana Doe" }] }),
+      apis: api({
+        warnAbout: [
+          { userId: "u9", name: "Dana Doe" },
+          { userId: "u9", name: "Dana Doe", kind: "no-alert-channel" },
+        ],
+      }),
     });
     await view.findByRole("heading", { name: "Escalation policy", level: 1 });
     await waitFor(
       () => {
         expect(view.container.textContent).toContain(
           "1 person can only acknowledge alerts sent to them",
+        );
+        expect(view.container.textContent).toContain(
+          "1 person can only be reached in the app",
         );
         expect(view.container.textContent).toContain("Dana Doe");
       },

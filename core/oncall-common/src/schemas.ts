@@ -382,7 +382,11 @@ export type CreateEscalationPolicyInput = z.input<
  * acknowledge each page they are paged on (`acknowledgeNotifiedPage`).
  */
 export const PolicyWarningSchema = z.object({
-  kind: z.literal("cannot-operate-pages"),
+  kind: z
+    .enum(["cannot-operate-pages", "no-alert-channel"])
+    .describe(
+      "`cannot-operate-pages`: may not respond to alerts of others. `no-alert-channel`: nothing outside Checkstack reaches them.",
+    ),
   userId: ResourceIdSchema,
   name: z.string().max(200).nullable(),
   message: z.string().max(500),

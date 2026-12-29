@@ -1,6 +1,6 @@
 import { testPluginMetadata } from "@checkstack/common";
 import { type NotificationStrategy, type NotificationStrategyRegistry, principalKey, type NotificationReadPrincipal, type NotificationAudienceEvent, type NotificationAudienceSink } from "@checkstack/notification-backend-api";
-import { describe, it, expect, mock } from "bun:test";
+import { afterAll, beforeAll, describe, it, expect, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { AuthUser } from "@checkstack/backend-api";
@@ -773,6 +773,15 @@ function sharedAudienceClaims(): AudienceDispatchClaims {
 }
 
 describe("notification router · notifyFollowers (audience sink retry)", () => {
+  const baseUrl = process.env.BASE_URL;
+  beforeAll(() => {
+    process.env.BASE_URL = "https://cs.example.com";
+  });
+  afterAll(() => {
+    if (baseUrl === undefined) delete process.env.BASE_URL;
+    else process.env.BASE_URL = baseUrl;
+  });
+
   const notificationRows = (capture: TableDbCapture) =>
     insertsInto(capture, schema.notifications).flatMap((i) => i.rows);
 
@@ -819,6 +828,7 @@ describe("notification router · notifyFollowers (audience sink retry)", () => {
         title: "Heads up",
         body: "Something happened",
         subjects: SUBJECTS_FIXTURE,
+        action: { label: "Open", url: "/incidents/1" },
         idempotencyKey,
       },
       {
@@ -855,6 +865,8 @@ describe("notification router · notifyFollowers (audience sink retry)", () => {
     expect(error.message).toContain("test.group-sink");
     // The delivered sink got the event; the failed one did not.
     expect(scenario.deliveredEvents).toHaveLength(1);
+    // Readers outside the app cannot follow a path of the app.
+    expect(scenario.deliveredEvents[0]?.link).toBe("https://cs.example.com/incidents/1");
     expect(scenario.flakyEvents).toHaveLength(0);
     // The user delivery still happened exactly once (the throw is LAST).
     expect(notificationRows(capture).map((r) => r.userId)).toEqual(["user-1"]);

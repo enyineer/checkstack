@@ -164,6 +164,7 @@ export function createOncallRouter({
   secretNames,
   usersWithOperate,
   usersWithTeamOperate,
+  usersWithoutAlertChannel,
 }: {
   service: OncallService;
   resolver: OnCallResolver;
@@ -183,6 +184,8 @@ export function createOncallRouter({
    * Of these users, the ones with a team Responder-or-higher grant on at least
    * one of `systemIds` (null: on any system) (auth plugin).
    */
+  /** Of these users, the ones no channel outside the app can reach. */
+  usersWithoutAlertChannel: (args: { userIds: string[] }) => Promise<string[]>;
   usersWithTeamOperate: (args: {
     userIds: string[];
     systemIds: string[] | null;
@@ -374,6 +377,7 @@ export function createOncallRouter({
       }),
       usersWithOperate,
       usersWithTeamOperate,
+      usersWithoutAlertChannel,
       userNames: ({ ids }) => directory.userNames({ ids }),
       nativeScheduleParticipants: async ({ scheduleIds }) => {
         const schedules = await service.listSchedulesByIds({

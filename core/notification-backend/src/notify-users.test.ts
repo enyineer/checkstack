@@ -4,7 +4,8 @@ import type { Logger } from "@checkstack/common";
 import { notificationContract } from "@checkstack/notification-common";
 import { createUserFanOut, FAN_OUT_STALE_AFTER_MS, resumeFanOuts } from "./fan-out";
 import { FAN_OUT_LEASE_MS } from "./fan-out-store";
-import { createNotifyUsers, importanceOf, NO_CHANNEL_DELIVERY_ID } from "./notify-users";
+import { NO_CHANNEL_DELIVERY_ID } from "@checkstack/notification-common";
+import { createNotifyUsers, importanceOf } from "./notify-users";
 import { createMemoryFanOutStore } from "./test-doubles";
 
 const logger = {

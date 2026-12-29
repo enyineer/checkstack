@@ -169,6 +169,7 @@ import {
   type TeamFanOut,
   type UserFanOut,
 } from "./fan-out-store";
+import { usersWithoutAlertChannel } from "./alert-channels";
 import { createSendTransactional } from "./send-transactional";
 import { createNotifyUsers } from "./notify-users";
 import { z } from "zod";
@@ -625,6 +626,10 @@ export const createNotificationRouter = ({
     if (sinks.length === 0) return [];
     // Each sink is scoped by its own resource type; the dispatcher narrows the
     // subjects / about resources to it, so this platform names no domain type.
+    const link = qualifyNotificationUrls({
+      baseUrl: process.env.BASE_URL,
+      action: input.action,
+    }).action?.url;
     const event = {
       title: input.title,
       // Readers outside the app have no saved time zone.
@@ -639,7 +644,7 @@ export const createNotificationRouter = ({
       ...(input.originEnvironmentId
         ? { originEnvironmentId: input.originEnvironmentId }
         : {}),
-      ...(input.action?.url ? { link: input.action.url } : {}),
+      ...(link ? { link } : {}),
     };
     const { failed } = await deliverToAudienceSinksOnce({
       sinks,
@@ -1550,8 +1555,23 @@ export const createNotificationRouter = ({
       }),
     ),
 
-    // Send transactional notification via ALL enabled strategies
-    // No internal notification created - sent directly via external channels
+    listUsersWithoutAlertChannel: os.listUsersWithoutAlertChannel.handler(
+      async ({ input }) => ({
+        userIds: await usersWithoutAlertChannel({
+          userIds: input.userIds,
+          strategyRegistry,
+          strategyService,
+          emailOf: async ({ userId }) => {
+            const user = await rpcApi.forPlugin(AuthApi).getUserById({ userId });
+            return user?.email;
+          },
+          identityContacts: async (args) =>
+            (await identity?.contactsFor(args)) ?? new Map<string, string>(),
+        }),
+      }),
+    ),
+
+    // A direct message to one person: no in-app notification is created.
     sendTransactional: os.sendTransactional.handler(async ({ input, context }) => {
       // It reaches the account email of a person who switched that channel off,
       // so it is for the platform's own mail only.

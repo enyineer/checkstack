@@ -783,6 +783,12 @@ export const notificationContract = {
           .max(100)
           .optional()
           .describe("Opaque call flow id the voice channel plays for this message."),
+        notificationIds: z
+          .record(ResourceIdSchema, z.uuid())
+          .optional()
+          .describe(
+            "The notification id each user gets, by user id. For a caller that must know the ids before the message is delivered, because an answer can arrive earlier. A user without one gets a generated id.",
+          ),
       }),
     )
     .output(
@@ -861,6 +867,24 @@ export const notificationContract = {
         ),
       }),
     ),
+
+  // Who could not be paged outside the app. SECURITY: `userType: "service"`,
+  // the answer says something about people the caller names.
+  listUsersWithoutAlertChannel: proc({
+    docs: {
+      summary: "Of these users, the ones no channel outside the app can reach (service only)",
+      description: "A user counts as reachable when at least one enabled and configured delivery channel has a contact for them and they did not switch it off. The in-app inbox does not count.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        userIds: z.array(ResourceIdSchema).max(1000).describe("Users to check."),
+      }),
+    )
+    .output(z.object({ userIds: z.array(ResourceIdSchema) })),
 
   // Send a direct message through the channels the person has turned on.
   // userType "authenticated" + access gate: trusted services bypass checks

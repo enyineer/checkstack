@@ -177,6 +177,7 @@ function build({
     secretNames: async () => [],
     usersWithOperate: async ({ userIds }: { userIds: string[] }) =>
       userIds.filter((id) => id !== "needs-team"),
+    usersWithoutAlertChannel: async () => [],
     usersWithTeamOperate: async (args: {
       userIds: string[];
       systemIds: string[] | null;
