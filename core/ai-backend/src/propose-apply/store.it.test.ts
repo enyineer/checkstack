@@ -109,23 +109,31 @@ describe.skipIf(!isIntegrationEnabled())("ai tool call store (shared Postgres)",
     const { rows } = await testDb.pool.query(
       "INSERT INTO ai_conversations (id, user_id, integration_id) VALUES ('conv', 'u1', 'c1') RETURNING id",
     );
+    const cleared = [
+      "automation_propose",
+      "automation_testStep",
+      "automation_update",
+      "healthcheck_propose",
+      "healthcheck_testNow",
+      "healthcheck_update",
+      "secrets_setSecret",
+    ];
     const message = (toolName: string) =>
       JSON.stringify([
         { role: "assistant", content: [{ type: "tool-call", toolName, input: { value: "old" } }] },
       ]);
-    for (const toolName of ["secrets_setSecret", "catalog_createSystem"]) {
+    for (const toolName of cleared.concat("catalog_createSystem")) {
       await testDb.pool.query(
         "INSERT INTO ai_messages (id, conversation_id, role, content, model_messages) VALUES (gen_random_uuid()::text, $1, 'assistant', $2, $3)",
         [rows[0].id, JSON.stringify({ text: toolName }), message(toolName)],
       );
     }
 
-    const sql = readFileSync(
-      resolve(migrationsFolder, "0014_clear_closed_proposals.sql"),
-      "utf8",
-    );
-    for (const statement of sql.split("--> statement-breakpoint")) {
-      await testDb.pool.query(statement);
+    for (const file of ["0014_clear_closed_proposals.sql", "0015_clear_draft_tool_calls.sql"]) {
+      const sql = readFileSync(resolve(migrationsFolder, file), "utf8");
+      for (const statement of sql.split("--> statement-breakpoint")) {
+        await testDb.pool.query(statement);
+      }
     }
 
     expect((await read(applied)).proposedPayload).toBeNull();
@@ -134,8 +142,9 @@ describe.skipIf(!isIntegrationEnabled())("ai tool call store (shared Postgres)",
       "SELECT content->>'text' AS text, model_messages IS NULL AS cleared FROM ai_messages ORDER BY 1",
     );
     expect(kept.rows).toEqual([
+      ...cleared.slice(0, 3).map((text) => ({ text, cleared: true })),
       { text: "catalog_createSystem", cleared: false },
-      { text: "secrets_setSecret", cleared: true },
+      ...cleared.slice(3).map((text) => ({ text, cleared: true })),
     ]);
   });
 });
