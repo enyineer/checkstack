@@ -75,7 +75,8 @@ export function toMs(ts: Date | number): number {
  * ordered by start time (ties broken by spanId for stability). A `visited` guard
  * makes the walk safe against duplicate spanIds and parent/child cycles; any
  * span trapped in a cycle with no path from a root is appended as a root so it
- * is never silently dropped.
+ * is never silently dropped. The walks use a list instead of recursion: a chain
+ * of 10,000 steps is deeper than the call stack.
  *
  * All spans share ONE time axis: `leftFraction`/`widthFraction` are computed
  * against the trace's `[startMs, endMs]` extent, so a bar's horizontal position
@@ -128,7 +129,7 @@ export function buildTraceTree({
   const visited = new Set<string>();
   let placed = 0;
 
-  const buildNode = (span: WaterfallSpan, depth: number): TraceTreeNode => {
+  const placeNode = (span: WaterfallSpan, depth: number): TraceTreeNode => {
     visited.add(span.spanId);
     placed += 1;
     const spanStart = toMs(span.startTs);
@@ -139,10 +140,6 @@ export function buildTraceTree({
     const rawWidth = duration / denom;
     const maxWidth = 1 - leftFraction;
     const widthFraction = Math.min(maxWidth, Math.max(0, rawWidth));
-    const kids = (childrenOf.get(span.spanId) ?? [])
-      .filter((c) => !visited.has(c.spanId))
-      .toSorted(byStart)
-      .map((c) => buildNode(c, depth + 1));
     return {
       span,
       spanId: span.spanId,
@@ -152,16 +149,30 @@ export function buildTraceTree({
       leftFraction,
       widthFraction,
       isError: span.statusCode === "error",
-      children: kids,
+      children: [],
     };
   };
 
-  const roots = rootSpans.toSorted(byStart).map((s) => buildNode(s, 0));
+  const buildSubtree = (span: WaterfallSpan): TraceTreeNode => {
+    const root = placeNode(span, 0);
+    const open = [root];
+    for (let node = open.pop(); node; node = open.pop()) {
+      const { depth } = node;
+      node.children = (childrenOf.get(node.spanId) ?? [])
+        .filter((child) => !visited.has(child.spanId))
+        .toSorted(byStart)
+        .map((child) => placeNode(child, depth + 1));
+      for (const child of node.children) open.push(child);
+    }
+    return root;
+  };
+
+  const roots = rootSpans.toSorted(byStart).map((s) => buildSubtree(s));
 
   // Any span caught in a parent/child cycle (never reached from a root) is
   // surfaced as a root rather than dropped.
   for (const s of byId.values()) {
-    if (!visited.has(s.spanId)) roots.push(buildNode(s, 0));
+    if (!visited.has(s.spanId)) roots.push(buildSubtree(s));
   }
   roots.sort((a, b) => byStart(a.span, b.span));
 
@@ -183,6 +194,22 @@ export interface WaterfallRow {
   isError: boolean;
 }
 
+/** Every node of the trees in display order; `skipChildren` leaves a subtree out. */
+function* walkTree({
+  roots,
+  skipChildren = () => false,
+}: {
+  roots: ReadonlyArray<TraceTreeNode>;
+  skipChildren?: (node: TraceTreeNode) => boolean;
+}): Generator<TraceTreeNode> {
+  const open = roots.toReversed();
+  for (let node = open.pop(); node; node = open.pop()) {
+    yield node;
+    if (skipChildren(node)) continue;
+    for (const child of node.children.toReversed()) open.push(child);
+  }
+}
+
 /**
  * Depth-first pre-order flatten of the tree into the rows currently visible,
  * skipping the subtrees of collapsed nodes. Producing a flat array is what lets
@@ -197,26 +224,22 @@ export function flattenVisibleRows({
   collapsed: ReadonlySet<string>;
 }): WaterfallRow[] {
   const rows: WaterfallRow[] = [];
-  const walk = (node: TraceTreeNode): void => {
+  const isHidden = (node: TraceTreeNode) => collapsed.has(node.spanId);
+  for (const node of walkTree({ roots, skipChildren: isHidden })) {
     const hasChildren = node.children.length > 0;
-    const isCollapsed = hasChildren && collapsed.has(node.spanId);
     rows.push({
       spanId: node.spanId,
       span: node.span,
       depth: node.depth,
       hasChildren,
-      collapsed: isCollapsed,
+      collapsed: hasChildren && isHidden(node),
       startMs: node.startMs,
       endMs: node.endMs,
       leftFraction: node.leftFraction,
       widthFraction: node.widthFraction,
       isError: node.isError,
     });
-    if (!isCollapsed) {
-      for (const child of node.children) walk(child);
-    }
-  };
-  for (const root of roots) walk(root);
+  }
   return rows;
 }
 
@@ -321,10 +344,8 @@ export function collectParentSpanIds({
   roots: ReadonlyArray<TraceTreeNode>;
 }): string[] {
   const ids: string[] = [];
-  const walk = (node: TraceTreeNode): void => {
+  for (const node of walkTree({ roots })) {
     if (node.children.length > 0) ids.push(node.spanId);
-    for (const child of node.children) walk(child);
-  };
-  for (const root of roots) walk(root);
+  }
   return ids;
 }

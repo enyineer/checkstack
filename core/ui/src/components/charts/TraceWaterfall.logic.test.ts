@@ -253,3 +253,15 @@ describe("waterfallColumns", () => {
     }
   });
 });
+
+test("a chain far deeper than the call stack is laid out whole", () => {
+  const depth = 100_000;
+  const spans = Array.from({ length: depth }, (_, i) =>
+    span(`s${i}`, i === 0 ? null : `s${i - 1}`, i, 10),
+  );
+  const { roots } = buildTraceTree({ spans });
+  const rows = flattenVisibleRows({ roots, collapsed: new Set() });
+  expect(rows).toHaveLength(depth);
+  expect(rows.at(-1)).toMatchObject({ spanId: `s${depth - 1}`, depth: depth - 1 });
+  expect(collectParentSpanIds({ roots })).toHaveLength(depth - 1);
+});

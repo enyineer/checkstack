@@ -37,7 +37,7 @@ const TOUCH_ROW_HEIGHT = 44;
 const INDENT_PX = 12;
 
 export interface TraceWaterfallProps {
-  /** Every span of ONE trace. Capped upstream at 2000 spans by the platform. */
+  /** The spans of ONE trace. The rows are virtualized, so thousands are fine. */
   spans: ReadonlyArray<WaterfallSpan>;
   /** Called when a row is clicked (opens the span detail panel). */
   onSpanClick?: (spanId: string) => void;
