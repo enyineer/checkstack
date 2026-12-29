@@ -4,6 +4,7 @@ import {
   asc,
   desc,
   eq,
+  exists,
   gte,
   inArray,
   isNull,
@@ -11,15 +12,18 @@ import {
   lte,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import type {
   SearchTraces,
   SearchTracesResult,
   TraceSummary,
 } from "@checkstack/tracestream-common";
 import * as schema from "../../schema";
-import { traceSummaries } from "../../schema";
+import { traceSpans, traceSummaries } from "../../schema";
 import type {
+  StoredTrace,
   StreamSummaryCounts,
   SummaryFlushInput,
   TraceSummaryStore,
@@ -64,13 +68,62 @@ function foldBatch(summaries: SummaryFlushInput[]): SummaryFlushInput[] {
     // Date comparison, NOT Math.min/max (those coerce Dates to numbers).
     if (s.startTs < existing.startTs) existing.startTs = s.startTs;
     if (s.lastSpanAt > existing.lastSpanAt) existing.lastSpanAt = s.lastSpanAt;
+    if (s.receivedAt > existing.receivedAt) existing.receivedAt = s.receivedAt;
     existing.spanCount += s.spanCount;
     existing.errorSpanCount += s.errorSpanCount;
     existing.hasError = existing.hasError || s.hasError;
     existing.rootServiceName = existing.rootServiceName ?? s.rootServiceName;
     existing.rootSpanName = existing.rootSpanName ?? s.rootSpanName;
   }
-  return [...byKey.values()];
+  // In key order, so two pods writing the same traces cannot deadlock.
+  return [...byKey.values()].toSorted((a, b) => (a.traceId < b.traceId ? -1 : 1));
+}
+
+/**
+ * The trace has a span of this service and operation (one span with both). The
+ * first span is also on the summary, which outlives the spans.
+ */
+function containsSpan({
+  runner,
+  serviceName,
+  spanName,
+}: {
+  runner: Runner;
+  serviceName?: string;
+  spanName?: string;
+}): SQL | undefined {
+  if (serviceName === undefined && spanName === undefined) return undefined;
+  const matches = ({ service, name }: { service: PgColumn; name: PgColumn }) =>
+    and(
+      serviceName === undefined ? undefined : eq(service, serviceName),
+      spanName === undefined ? undefined : eq(name, spanName),
+    );
+  return or(
+    matches({
+      service: traceSummaries.rootServiceName,
+      name: traceSummaries.rootSpanName,
+    }),
+    exists(
+      runner
+        .select({ one: sql`1` })
+        .from(traceSpans)
+        .where(
+          and(
+            eq(traceSpans.streamId, traceSummaries.streamId),
+            eq(traceSpans.traceId, traceSummaries.traceId),
+            matches({ service: traceSpans.serviceName, name: traceSpans.name }),
+          ),
+        ),
+    ),
+  );
+}
+
+/** Nothing arrived for the trace after `at`. */
+function receivedBefore(at: Date): SQL | undefined {
+  return or(
+    isNull(traceSummaries.lastReceivedAt),
+    lte(traceSummaries.lastReceivedAt, at),
+  );
 }
 
 export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSummaryStore {
@@ -78,6 +131,11 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
     async upsertFromFlush({ summaries }) {
       if (summaries.length === 0) return;
       const folded = foldBatch(summaries);
+      // duration = union extent = max(end) - min(start), in ms.
+      const duration = sql`extract(epoch from (greatest(${traceSummaries.lastSpanAt}, excluded.last_span_at) - least(${traceSummaries.startTs}, excluded.start_ts))) * 1000`;
+      // Sampled out before it was complete: these late spans may be the reason to
+      // keep it, so the next decision pass looks again.
+      const reopened = sql`${traceSummaries.retained} = false and (excluded.has_error or ${duration} > ${traceSummaries.durationMs})`;
       for (const part of chunk({ items: folded, size: STORAGE_CHUNK_SIZE })) {
         await runner
           .insert(traceSummaries)
@@ -99,6 +157,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
               retained: null,
               decidedAt: null,
               lastSpanAt: s.lastSpanAt,
+              lastReceivedAt: s.receivedAt,
             })),
           )
           .onConflictDoUpdate({
@@ -106,8 +165,10 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
             set: {
               startTs: sql`least(${traceSummaries.startTs}, excluded.start_ts)`,
               lastSpanAt: sql`greatest(${traceSummaries.lastSpanAt}, excluded.last_span_at)`,
-              // duration = union extent = max(end) - min(start), in ms.
-              durationMs: sql`extract(epoch from (greatest(${traceSummaries.lastSpanAt}, excluded.last_span_at) - least(${traceSummaries.startTs}, excluded.start_ts))) * 1000`,
+              lastReceivedAt: sql`greatest(${traceSummaries.lastReceivedAt}, excluded.last_received_at)`,
+              durationMs: duration,
+              retained: sql`case when ${reopened} then null else ${traceSummaries.retained} end`,
+              decidedAt: sql`case when ${reopened} then null else ${traceSummaries.decidedAt} end`,
               spanCount: sql`${traceSummaries.spanCount} + excluded.span_count`,
               errorSpanCount: sql`${traceSummaries.errorSpanCount} + excluded.error_span_count`,
               hasError: sql`${traceSummaries.hasError} or excluded.has_error`,
@@ -119,6 +180,29 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
             },
           });
       }
+    },
+
+    async storedTraces({ streamId, traceIds }) {
+      const out = new Map<string, StoredTrace>();
+      for (const part of chunk({ items: traceIds, size: STORAGE_CHUNK_SIZE })) {
+        const rows = await runner
+          .select({
+            traceId: traceSummaries.traceId,
+            spanCount: traceSummaries.spanCount,
+            rootSpanName: traceSummaries.rootSpanName,
+          })
+          .from(traceSummaries)
+          .where(
+            and(
+              eq(traceSummaries.streamId, streamId),
+              inArray(traceSummaries.traceId, part),
+            ),
+          );
+        for (const { traceId, spanCount, rootSpanName } of rows) {
+          out.set(traceId, { spanCount, hasRoot: rootSpanName !== null });
+        }
+      }
+      return out;
     },
 
     async listUndecidedReadyForDecision({ streamId, olderThan, limit }) {
@@ -135,6 +219,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
             eq(traceSummaries.streamId, streamId),
             isNull(traceSummaries.retained),
             lte(traceSummaries.lastSpanAt, olderThan),
+            receivedBefore(olderThan),
           ),
         )
         .orderBy(asc(traceSummaries.lastSpanAt))
@@ -142,7 +227,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
       return rows satisfies DecisionCandidate[];
     },
 
-    async markDecided({ streamId, traceIds, retained, decidedAt }) {
+    async markDecided({ streamId, traceIds, retained, decidedAt, settledBefore }) {
       if (traceIds.length === 0) return;
       for (const part of chunk({ items: traceIds, size: STORAGE_CHUNK_SIZE })) {
         await runner
@@ -152,6 +237,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
             and(
               eq(traceSummaries.streamId, streamId),
               inArray(traceSummaries.traceId, part),
+              receivedBefore(settledBefore),
             ),
           );
       }
@@ -197,12 +283,12 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
         gte(traceSummaries.startTs, input.from),
         lt(traceSummaries.startTs, input.to),
       ];
-      if (input.serviceName) {
-        conditions.push(eq(traceSummaries.rootServiceName, input.serviceName));
-      }
-      if (input.spanName) {
-        conditions.push(eq(traceSummaries.rootSpanName, input.spanName));
-      }
+      const contained = containsSpan({
+        runner,
+        serviceName: input.serviceName,
+        spanName: input.spanName,
+      });
+      if (contained) conditions.push(contained);
       if (input.status === "error") {
         conditions.push(eq(traceSummaries.hasError, true));
       } else if (input.status === "ok") {
@@ -253,12 +339,12 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
         gte(traceSummaries.startTs, input.from),
         lt(traceSummaries.startTs, input.to),
       ];
-      if (input.serviceName) {
-        conditions.push(eq(traceSummaries.rootServiceName, input.serviceName));
-      }
-      if (input.spanName) {
-        conditions.push(eq(traceSummaries.rootSpanName, input.spanName));
-      }
+      const contained = containsSpan({
+        runner,
+        serviceName: input.serviceName,
+        spanName: input.spanName,
+      });
+      if (contained) conditions.push(contained);
       if (input.status === "error") {
         conditions.push(eq(traceSummaries.hasError, true));
       } else if (input.status === "ok") {

@@ -44,6 +44,7 @@ function flush(over: Partial<SummaryFlushInput> & { streamId: string; traceId: s
     hasError: false,
     rootServiceName: null,
     rootSpanName: null,
+    receivedAt: over.lastSpanAt,
     ...over,
   };
 }
@@ -122,7 +123,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
         }),
       ],
     });
-    const spans = await storage.spans.listSpansForTrace({ streamId, traceId: "tr" });
+    const spans = await storage.spans.listSpansForTrace({ streamId, traceId: "tr", limit: 100 });
     expect(spans).toHaveLength(2);
     expect(spans[0].spanId).toBe("a");
     expect(spans[0].endTs.toISOString()).toBe(new Date(t0.getTime() + 25).toISOString());
@@ -154,7 +155,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
     expect(secondKeys.map((k) => k.spanId)).toEqual(["c"]);
 
     // The store holds exactly one row per (traceId, spanId): a, b, c.
-    const stored = await storage.spans.listSpansForTrace({ streamId, traceId: "tr" });
+    const stored = await storage.spans.listSpansForTrace({ streamId, traceId: "tr", limit: 100 });
     expect(stored.map((s) => s.spanId).toSorted()).toEqual(["a", "b", "c"]);
   });
 
@@ -208,7 +209,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
       await storage.summaries.upsertFromFlush({
         summaries: [flush({ streamId, traceId, startTs: at, lastSpanAt: at })],
       });
-      await storage.summaries.markDecided({ streamId, traceIds: [traceId], retained, decidedAt: now });
+      await storage.summaries.markDecided({ streamId, traceIds: [traceId], retained, decidedAt: now, settledBefore: new Date("2100-01-01") });
       await storage.spans.insertSpans({
         spans: [span({ streamId, traceId, spanId: `${traceId}-s`, startTs: at })],
       });
@@ -216,9 +217,9 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
 
     await runHotSweepPass({ storage, logger: silentLogger(), now });
 
-    expect(await storage.spans.listSpansForTrace({ streamId, traceId: "old-unret" })).toHaveLength(0);
-    expect(await storage.spans.listSpansForTrace({ streamId, traceId: "old-ret" })).toHaveLength(1);
-    expect(await storage.spans.listSpansForTrace({ streamId, traceId: "recent-unret" })).toHaveLength(1);
+    expect(await storage.spans.listSpansForTrace({ streamId, traceId: "old-unret", limit: 100 })).toHaveLength(0);
+    expect(await storage.spans.listSpansForTrace({ streamId, traceId: "old-ret", limit: 100 })).toHaveLength(1);
+    expect(await storage.spans.listSpansForTrace({ streamId, traceId: "recent-unret", limit: 100 })).toHaveLength(1);
   });
 
   it("hot sweep finishes across several batches and re-opens a trace on a late span", async () => {
@@ -236,14 +237,14 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
         spans: [span({ streamId, traceId, spanId: `${traceId}-s`, startTs: old })],
       });
     }
-    await storage.summaries.markDecided({ streamId, traceIds, retained: false, decidedAt: now });
+    await storage.summaries.markDecided({ streamId, traceIds, retained: false, decidedAt: now, settledBefore: new Date("2100-01-01") });
 
     // Before the fix this never returned: the summaries outlive their spans,
     // so every full batch re-selected the same ids.
     await runHotSweepPass({ storage, logger: silentLogger(), now, batchSize: 3 });
 
     for (const traceId of traceIds) {
-      expect(await storage.spans.listSpansForTrace({ streamId, traceId })).toHaveLength(0);
+      expect(await storage.spans.listSpansForTrace({ streamId, traceId, limit: 100 })).toHaveLength(0);
     }
     expect(
       await storage.summaries.listUnsweptUnretainedTracesBefore({ streamId, cutoff: now, limit: 100 }),
@@ -477,7 +478,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
         { serviceName: "svcB", spanName: "op1", kind: "server", seenAt: now },
       ],
     });
-    expect(serviceDrops.droppedServices).toBe(1);
+    expect(serviceDrops.droppedServices).toEqual(new Set(["svcB"]));
     expect((await storage.serviceOps.listServices({ streamId })).map((s) => s.serviceName)).toEqual(["svcA"]);
 
     const opDrops = await storage.serviceOps.touch({
@@ -489,7 +490,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
         { serviceName: "svcA", spanName: "op2", kind: "server", seenAt: now },
       ],
     });
-    expect(opDrops.droppedOperations).toBe(1);
+    expect(opDrops.droppedOperations).toEqual(new Map([["svcA", new Set(["op2"])]]));
     expect(await storage.serviceOps.listOperations({ streamId, serviceName: "svcA" })).toHaveLength(1);
   });
 
@@ -573,7 +574,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
         streamId,
         traceIds: ["a", "b", "c"],
         retained: true,
-        decidedAt: new Date(),
+        decidedAt: new Date(), settledBefore: new Date("2100-01-01"),
       });
 
       const counts = await storage.summaries.countRetainedByHour({
@@ -601,7 +602,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
 
     await storage.deleteStreamData({ streamId });
 
-    expect(await storage.spans.listSpansForTrace({ streamId, traceId: "tr" })).toHaveLength(0);
+    expect(await storage.spans.listSpansForTrace({ streamId, traceId: "tr", limit: 100 })).toHaveLength(0);
     expect(await storage.summaries.getSummary({ streamId, traceId: "tr" })).toBeNull();
     expect(await storage.serviceOps.listServices({ streamId })).toHaveLength(0);
     expect(await storage.activity.read({ streamId })).toBeNull();
@@ -833,6 +834,152 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
     await recorder.record({ streamId, ts: new Date(), type: "rate_limited", title: "slow down" });
     expect(broadcasts).toHaveLength(1);
     expect((await storage.importantEvents.list({ streamId, limit: 10 })).events).toHaveLength(1);
+  });
+
+  it("reads an hourly range from both tiers, whole hours and exact totals", async () => {
+    const streamId = "hour-read";
+    const hour = new Date("2026-07-14T10:00:00.000Z");
+    const at = (minutes: number) => new Date(hour.getTime() + minutes * 60_000);
+    const bucket = {
+      streamId,
+      serviceName: "svc",
+      spanName: "op",
+      spanCount: 4,
+      errorCount: 1,
+      durSumMs: 40,
+      durMinMs: 5,
+      durMaxMs: 15,
+      digest: null,
+    };
+    await test.db.insert(schema.traceOpHourlyBuckets).values({ ...bucket, bucketStart: hour });
+    await storage.opBuckets.foldSpans({
+      folds: [30, 70, 80].map((minutes) => ({
+        streamId,
+        serviceName: "svc",
+        spanName: "op",
+        bucketStart: at(minutes),
+        durationsMs: [10, 20],
+        errorCount: 0,
+      })),
+    });
+    const rows = await storage.opBuckets.queryBuckets({
+      streamId,
+      // Inside the first hour: that hour is still counted whole.
+      from: at(20),
+      to: at(120),
+      grain: "hour",
+    });
+    expect(rows).toMatchObject([
+      { bucketStart: hour, spanCount: 6, errorCount: 1 },
+      { bucketStart: at(60), spanCount: 4, errorCount: 0 },
+    ]);
+  });
+
+  describe("late spans of a decided trace", () => {
+    const start = new Date(Date.now() - 10 * 60_000);
+    const DROP_ALL = TraceStreamConfigSchema.parse({ sampling: { baselineSampleRate: 0, slowTraceThresholdMs: null } });
+    const after = (seconds: number) => new Date(start.getTime() + seconds * 1000);
+
+    /** A child arrives alone, and the trace is sampled out. */
+    async function sampledOut(name: string) {
+      const stream = await storage.streams.create({ name });
+      const key = { streamId: stream.id, traceId: "late" };
+      await storage.summaries.upsertFromFlush({
+        summaries: [flush({ ...key, startTs: start, lastSpanAt: after(1) })],
+      });
+      await decideStream({
+        storage,
+        streamId: stream.id,
+        config: DROP_ALL,
+        now: after(90),
+      });
+      expect((await storage.summaries.getSummary(key))?.retained).toBe(false);
+      return { key };
+    }
+
+    it("decides again when the late span failed, and keeps the trace", async () => {
+      const { key } = await sampledOut("late-error");
+      await storage.summaries.upsertFromFlush({
+        summaries: [
+          flush({ ...key, startTs: start, lastSpanAt: after(1), receivedAt: after(120), errorSpanCount: 1, hasError: true }),
+        ],
+      });
+      expect((await storage.summaries.getSummary(key))?.retained).toBeNull();
+      // It ended long ago but only just arrived: more may be on the way.
+      await decideStream({ storage, streamId: key.streamId, config: DROP_ALL, now: after(130) });
+      expect((await storage.summaries.getSummary(key))?.retained).toBeNull();
+      await decideStream({ storage, streamId: key.streamId, config: DROP_ALL, now: after(400) });
+      expect((await storage.summaries.getSummary(key))?.retained).toBe(true);
+    });
+
+    it("leaves the decision alone when the late span changes nothing", async () => {
+      const { key } = await sampledOut("late-same");
+      await storage.summaries.upsertFromFlush({
+        summaries: [flush({ ...key, startTs: start, lastSpanAt: after(1), receivedAt: after(120) })],
+      });
+      expect((await storage.summaries.getSummary(key))?.retained).toBe(false);
+    });
+
+    it("does not decide over a span that arrived in between", async () => {
+      const streamId = "late-race";
+      await storage.summaries.upsertFromFlush({
+        summaries: [flush({ streamId, traceId: "t", startTs: start, lastSpanAt: start, receivedAt: after(120) })],
+      });
+      await storage.summaries.markDecided({
+        streamId,
+        traceIds: ["t"],
+        retained: false,
+        decidedAt: after(121),
+        settledBefore: after(60),
+      });
+      expect((await storage.summaries.getSummary({ streamId, traceId: "t" }))?.retained).toBeNull();
+    });
+  });
+
+  it("finds a trace by the service and operation of any one span", async () => {
+    const streamId = "search-any-span";
+    const now = new Date();
+    const traceId = "t";
+    await storage.summaries.upsertFromFlush({
+      summaries: [
+        flush({ streamId, traceId, startTs: now, lastSpanAt: now, rootServiceName: "gateway", rootSpanName: "GET /" }),
+      ],
+    });
+    await storage.spans.insertSpans({
+      spans: [
+        span({ streamId, traceId, spanId: "1", startTs: now, serviceName: "db", name: "select" }),
+        span({ streamId, traceId, spanId: "2", startTs: now, serviceName: "cache", name: "get" }),
+      ],
+    });
+    const found = async (filter: { serviceName?: string; spanName?: string }) => {
+      const range = { from: new Date(now.getTime() - 1000), to: new Date(now.getTime() + 1000), limit: 10 };
+      const one = await storage.summaries.searchSummaries({ streamId, ...range, ...filter });
+      const many = await storage.summaries.searchSummariesInStreams({ streamIds: [streamId], ...range, ...filter });
+      expect(many.traces).toHaveLength(one.traces.length);
+      return one.traces.length;
+    };
+    expect(await found({ serviceName: "gateway", spanName: "GET /" })).toBe(1);
+    expect(await found({ serviceName: "db" })).toBe(1);
+    expect(await found({ serviceName: "db", spanName: "select" })).toBe(1);
+    // Both conditions are about the same span.
+    expect(await found({ serviceName: "db", spanName: "get" })).toBe(0);
+    expect(await found({ serviceName: "nothing" })).toBe(0);
+  });
+
+  it("limits the spans of a trace: the first step and failures stay", async () => {
+    const streamId = "span-limit";
+    const at = (ms: number) => new Date(Date.UTC(2026, 6, 14) + ms);
+    await storage.spans.insertSpans({
+      spans: [
+        ...[1, 2, 3, 4].map((i) =>
+          span({ streamId, traceId: "t", spanId: `c${i}`, parentSpanId: "r", startTs: at(i) }),
+        ),
+        span({ streamId, traceId: "t", spanId: "failed", parentSpanId: "r", startTs: at(50), statusCode: "error" }),
+        span({ streamId, traceId: "t", spanId: "r", startTs: at(100) }),
+      ],
+    });
+    const spans = await storage.spans.listSpansForTrace({ streamId, traceId: "t", limit: 3 });
+    expect(spans.map((s) => s.spanId)).toEqual(["c1", "failed", "r"]);
   });
 });
 

@@ -299,7 +299,11 @@ export function TracesTab({
         empty={<EmptyState
           icon={<Search className="h-8 w-8" />}
           title="No matching traces"
-          description="Remove a filter, or choose a longer time range at the top."
+          description={
+            filters.serviceName === null
+              ? "Remove a filter, or choose a longer time range at the top."
+              : "Remove a filter, or choose a longer time range at the top. A trace whose steps are no longer kept is found only by its first step."
+          }
         />}
         isEmpty={() => traces.length === 0}
       >

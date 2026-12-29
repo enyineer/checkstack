@@ -23,7 +23,10 @@ function dedupe(entries: CatalogTouchInput[]): CatalogTouchInput[] {
     const existing = byKey.get(key);
     if (!existing || e.seenAt > existing.seenAt) byKey.set(key, { ...e });
   }
-  return [...byKey.values()];
+  // In key order, so two pods writing the same operations cannot deadlock.
+  return [...byKey]
+    .toSorted(([a], [b]) => (a < b ? -1 : 1))
+    .map(([, entry]) => entry);
 }
 
 export function createServiceOpCatalogStore({
@@ -33,10 +36,9 @@ export function createServiceOpCatalogStore({
 }): ServiceOpCatalogStore {
   return {
     async touch({ streamId, entries, serviceCap, operationCapPerService }) {
-      const drops: CatalogDrops = {
-        droppedServices: 0,
-        droppedOperations: 0,
-      };
+      const droppedServices = new Set<string>();
+      const droppedOperations = new Map<string, Set<string>>();
+      const drops: CatalogDrops = { droppedServices, droppedOperations };
       const deduped = dedupe(entries);
       if (deduped.length === 0) return drops;
 
@@ -74,8 +76,6 @@ export function createServiceOpCatalogStore({
       const admitted: CatalogTouchInput[] = [];
       const newServices = new Set<string>();
       const newOps = new Map<string, Set<string>>();
-      const droppedServiceSet = new Set<string>();
-      const droppedOpSet = new Set<string>();
 
       for (const e of deduped) {
         const serviceKnown =
@@ -87,7 +87,7 @@ export function createServiceOpCatalogStore({
         }
         if (!serviceKnown) {
           if (existingServices.size + newServices.size >= serviceCap) {
-            droppedServiceSet.add(e.serviceName);
+            droppedServices.add(e.serviceName);
             continue;
           }
           newServices.add(e.serviceName);
@@ -100,7 +100,8 @@ export function createServiceOpCatalogStore({
           (existingOps.get(e.serviceName)?.size ?? 0) +
           (newOps.get(e.serviceName)?.size ?? 0);
         if (currentOps >= operationCapPerService) {
-          droppedOpSet.add(`${e.serviceName}\u0000${e.spanName}`);
+          const dropped = droppedOperations.get(e.serviceName) ?? new Set();
+          droppedOperations.set(e.serviceName, dropped.add(e.spanName));
           continue;
         }
         let set = newOps.get(e.serviceName);
@@ -135,8 +136,6 @@ export function createServiceOpCatalogStore({
           });
       }
 
-      drops.droppedServices = droppedServiceSet.size;
-      drops.droppedOperations = droppedOpSet.size;
       return drops;
     },
 

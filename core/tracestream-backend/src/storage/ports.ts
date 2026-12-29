@@ -88,6 +88,15 @@ export interface SummaryFlushInput {
   hasError: boolean;
   rootServiceName: string | null;
   rootSpanName: string | null;
+  /** When the spans arrived (platform clock). */
+  receivedAt: Date;
+}
+
+/** What is already stored of a trace (see {@link TraceSummaryStore.storedTraces}). */
+export interface StoredTrace {
+  spanCount: number;
+  /** Whether its first (parentless) span arrived. */
+  hasRoot: boolean;
 }
 
 /**
@@ -129,8 +138,10 @@ export interface InsertedSpanKey {
 
 /** Over-cap drops from a {@link ServiceOpCatalogStore.touch}, for events. */
 export interface CatalogDrops {
-  droppedServices: number;
-  droppedOperations: number;
+  /** Services past the cap, with every operation of them. */
+  droppedServices: ReadonlySet<string>;
+  /** Service (known) -> its operations past the cap. */
+  droppedOperations: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** A stream's denormalized activity row (overview + silence detection). */
@@ -216,9 +227,14 @@ export interface SpanStore {
    * inserted, so the caller can fold aggregates over exactly the new spans.
    */
   insertSpans(args: { spans: InsertSpanInput[] }): Promise<InsertedSpanKey[]>;
+  /**
+   * The spans of a trace, oldest first: at most `limit`, with first steps and
+   * failures preferred when there are more.
+   */
   listSpansForTrace(args: {
     streamId: string;
     traceId: string;
+    limit: number;
   }): Promise<TraceSpan[]>;
   /** Delete every span of the given trace ids (hot-sweep of unretained traces). */
   deleteSpansOfTraces(args: {
@@ -240,23 +256,37 @@ export interface SpanStore {
 
 /** Lightweight per-trace summaries: the search index + decision surface. */
 export interface TraceSummaryStore {
-  upsertFromFlush(args: { summaries: SummaryFlushInput[] }): Promise<void>;
   /**
-   * Undecided traces (`retained IS NULL`) whose last span landed at/before
-   * `olderThan` (settled past the completion grace). Returns the decision
-   * projection, oldest first, capped at `limit`.
+   * Fold a flush into the summaries. A trace that was sampled out and now turns
+   * out to have failed or to take longer becomes undecided again.
+   */
+  upsertFromFlush(args: { summaries: SummaryFlushInput[] }): Promise<void>;
+  /** What is stored of these traces so far; unknown ones are absent. */
+  storedTraces(args: {
+    streamId: string;
+    traceIds: string[];
+  }): Promise<Map<string, StoredTrace>>;
+  /**
+   * Undecided traces (`retained IS NULL`) whose last span ended AND arrived
+   * at/before `olderThan` (settled past the completion grace). Returns the
+   * decision projection, oldest first, capped at `limit`.
    */
   listUndecidedReadyForDecision(args: {
     streamId: string;
     olderThan: Date;
     limit: number;
   }): Promise<DecisionCandidate[]>;
-  /** Set the tail-sampling verdict for a batch of trace ids in one stream. */
+  /**
+   * Set the tail-sampling verdict for a batch of trace ids in one stream. A trace
+   * that received a span after `settledBefore` is skipped: the verdict does not
+   * know that span, so the next pass decides again.
+   */
   markDecided(args: {
     streamId: string;
     traceIds: string[];
     retained: boolean;
     decidedAt: Date;
+    settledBefore: Date;
   }): Promise<void>;
   /**
    * Count already-decided-RETAINED traces per start-hour for the given hour
@@ -358,7 +388,11 @@ export interface OpBucketStore {
     minuteCutoff: Date;
     batchSize?: number;
   }): Promise<number>;
-  /** Aggregate the tier's buckets for a `(service?, op?)` selection over `[from,to)`. */
+  /**
+   * Aggregate a `(service?, op?)` selection over `[from,to)` into buckets of
+   * `grain`. Hour grain reads both tiers (a bucket is in exactly one of them) and
+   * counts the hour that contains `from` whole.
+   */
   queryBuckets(args: {
     streamId: string;
     serviceName?: string;
@@ -417,8 +451,9 @@ export interface ServiceOpCatalogStore {
   /**
    * Fold sightings into the catalog, enforcing `serviceCap` /
    * `operationCapPerService`: a sighting that would introduce a NEW service (or
-   * a new operation for a service) past its cap is dropped. Returns the drop
-   * counts so the caller can record cap-exceeded important events.
+   * a new operation for a service) past its cap is dropped. Returns what was
+   * dropped, so the caller can count it as "(other)" and record cap-exceeded
+   * important events.
    */
   touch(args: {
     streamId: string;
@@ -566,7 +601,7 @@ export interface SystemLinkStore {
  */
 export interface FlushPorts {
   spans: Pick<SpanStore, "insertSpans">;
-  summaries: Pick<TraceSummaryStore, "upsertFromFlush">;
+  summaries: Pick<TraceSummaryStore, "upsertFromFlush" | "storedTraces">;
   opBuckets: Pick<OpBucketStore, "foldSpans">;
   serviceOps: Pick<ServiceOpCatalogStore, "touch">;
   activity: Pick<ActivityStore, "touch">;
@@ -599,11 +634,10 @@ export interface Storage {
   /**
    * Run a flush's writes in ONE transaction: `fn` receives write ports bound to
    * the transaction, so either every write commits or none do. The caller never
-   * sees the transaction runner (drizzle stays behind the ports). The returned
-   * `ServiceOpCatalogStore.touch` drop counts are only valid AFTER the
-   * transaction commits, so read them from `fn`'s captured result post-return.
+   * sees the transaction runner (drizzle stays behind the ports). Resolves to
+   * what `fn` returned, after the commit.
    */
-  withFlushTransaction(fn: (ports: FlushPorts) => Promise<void>): Promise<void>;
+  withFlushTransaction<R>(fn: (ports: FlushPorts) => Promise<R>): Promise<R>;
   /**
    * Run a stream/link write PLUS its outbox lifecycle event in ONE transaction:
    * `fn` receives write ports bound to the transaction and the `tx` handle to

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import path from "node:path";
+import { eq } from "drizzle-orm";
 import {
   withTestDb,
   isIntegrationEnabled,
@@ -97,7 +98,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
     await pipeline.flushNow();
     pipeline.stop();
 
-    const spans = await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID });
+    const spans = await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID, limit: 100 });
     expect(spans).toHaveLength(2);
 
     const summary = await storage.summaries.getSummary({ streamId, traceId: TRACE_ID });
@@ -151,6 +152,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
       hasError: false,
       rootServiceName: "svc",
       rootSpanName: "op",
+      receivedAt: now,
     };
     await expect(
       storage.withFlushTransaction(async (ports) => {
@@ -161,7 +163,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
       }),
     ).rejects.toThrow("boom mid-flush");
 
-    expect(await storage.spans.listSpansForTrace({ streamId, traceId })).toHaveLength(0);
+    expect(await storage.spans.listSpansForTrace({ streamId, traceId, limit: 100 })).toHaveLength(0);
     expect(await storage.summaries.getSummary({ streamId, traceId })).toBeNull();
   });
 
@@ -204,7 +206,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
     expect(calls).toBe(2);
     const summary = await storage.summaries.getSummary({ streamId, traceId: TRACE_ID });
     expect(summary?.spanCount).toBe(1); // committed once, not doubled
-    expect(await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID })).toHaveLength(1);
+    expect(await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID, limit: 100 })).toHaveLength(1);
   });
 
   it("re-flushing the same spans folds aggregates only over the newly-inserted subset", async () => {
@@ -237,7 +239,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
     p2.stop();
 
     // Exactly three spans stored (no duplicate rows).
-    const stored = await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID });
+    const stored = await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID, limit: 100 });
     expect(stored.map((s) => s.spanId).toSorted()).toEqual([
       "ddddddddddddddd1",
       "ddddddddddddddd2",
@@ -285,7 +287,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
     pipeline.stop();
 
     // The span is stored but its oversized payload was dropped.
-    const spans = await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID });
+    const spans = await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID, limit: 100 });
     expect(spans).toHaveLength(1);
     expect(spans[0].attributes).toBeNull();
     // The event is recorded fire-and-forget from ingest; poll for it.
@@ -294,5 +296,131 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
         (e) => e.type === "span_bytes_exceeded",
       ),
     );
+  });
+
+  /** Ingest and flush one delivery through a pipeline of its own. */
+  async function deliver({
+    streamId,
+    spans,
+    now,
+    config = DEFAULT_TRACE_STREAM_CONFIG,
+  }: {
+    streamId: string;
+    spans: NormalizedSpan[];
+    now: Date;
+    config?: TraceStreamConfig;
+  }) {
+    const pipeline = pipelineFor();
+    pipeline.ingest({ streamId, config, now, spans });
+    await pipeline.flushNow();
+    pipeline.stop();
+  }
+
+  it("stores a span with text the database refuses and its neighbors", async () => {
+    const streamId = "bad-text-stream";
+    const now = new Date();
+    await deliver({
+      streamId,
+      now,
+      spans: [
+        span({ spanId: "eeeeeeeeeeeeeee1" }),
+        span({
+          spanId: "eeeeeeeeeeeeeee2",
+          name: "a\u0000b",
+          attributes: { "k\u0000": "v\u0000", cut: "\uD83D" },
+          status: { code: "error", message: "bad\u0000" },
+        }),
+        span({
+          spanId: "eeeeeeeeeeeeeee3",
+          name: Array.from({ length: 6000 }, (_, i) => String.fromCodePoint(0x4e_00 + ((i * 7919) % 20_000))).join(""),
+          resource: { serviceName: "s".repeat(5000) },
+        }),
+      ],
+    });
+    const stored = await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID, limit: 100 });
+    expect(stored.map((s) => s.spanId).toSorted()).toEqual([
+      "eeeeeeeeeeeeeee1",
+      "eeeeeeeeeeeeeee2",
+      "eeeeeeeeeeeeeee3",
+    ]);
+  });
+
+  it("drops only the span the database refuses, and counts it", async () => {
+    const streamId = "one-refused-stream";
+    const now = new Date();
+    await deliver({
+      streamId,
+      now,
+      spans: [
+        ...Array.from({ length: 9 }, (_, i) => span({ spanId: `fffffffffffffff${i}` })),
+        // An id longer than an index entry can be.
+        span({
+          spanId: Array.from({ length: 9000 }, (_, i) => String.fromCodePoint(0x4e_00 + ((i * 7919) % 20_000))).join(""),
+        }),
+      ],
+    });
+    expect(await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID, limit: 100 })).toHaveLength(9);
+    expect((await storage.activity.read({ streamId }))?.droppedSpansCount).toBe(1);
+  });
+
+  it("holds the span cap over several deliveries, and still takes the first step", async () => {
+    const streamId = "cap-over-flushes";
+    const now = new Date();
+    const config = { ...DEFAULT_TRACE_STREAM_CONFIG, maxSpansPerTrace: 3 };
+    const child = (i: number) =>
+      span({ spanId: `aaaaaaaaaaaaaa${i}c`, parentSpanId: "aaaaaaaaaaaaaaff", startTs: now });
+    await deliver({ streamId, now, config, spans: [child(1), child(2)] });
+    await deliver({ streamId, now, config, spans: [child(3), child(4), child(5)] });
+    const summaryOf = () => storage.summaries.getSummary({ streamId, traceId: TRACE_ID });
+    expect((await summaryOf())?.spanCount).toBe(3);
+
+    await deliver({
+      streamId,
+      now,
+      config,
+      spans: [child(6), span({ spanId: "aaaaaaaaaaaaaaff", name: "root", startTs: now })],
+    });
+    expect(await summaryOf()).toMatchObject({ spanCount: 4, rootSpanName: "root" });
+  });
+
+  it("counts names past the caps under (other), so the totals stay exact", async () => {
+    const streamId = "cap-buckets";
+    const now = new Date();
+    const config = {
+      ...DEFAULT_TRACE_STREAM_CONFIG,
+      serviceCap: 1,
+      operationCapPerService: 2,
+    };
+    // One known service with its two operations first, then names past the caps.
+    await deliver({
+      streamId,
+      now,
+      config,
+      spans: ["op-a", "op-b"].map((name, i) =>
+        span({ spanId: `bbbbbbbbbbbbbbb${i}`, name, startTs: now }),
+      ),
+    });
+    await deliver({
+      streamId,
+      now,
+      config,
+      spans: Array.from({ length: 20 }, (_, i) =>
+        span({
+          spanId: `cccccccccccccc${String(i).padStart(2, "0")}`,
+          name: `op-${i}`,
+          startTs: now,
+          ...(i < 10 ? {} : { resource: { serviceName: `svc-${i}` } }),
+        }),
+      ),
+    });
+    const rows = await test.db
+      .select()
+      .from(schema.traceOpMinuteBuckets)
+      .where(eq(schema.traceOpMinuteBuckets.streamId, streamId));
+    expect(
+      rows
+        .map((r) => `${r.serviceName} ${r.spanName} ${r.spanCount}`)
+        .toSorted(),
+    ).toEqual(["(other) (other) 10", "checkout (other) 10", "checkout op-a 1", "checkout op-b 1"]);
   });
 });

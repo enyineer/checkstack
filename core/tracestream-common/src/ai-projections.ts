@@ -79,6 +79,7 @@ const LeanSpanShape = z.object({
 const GetTraceResultShape = z.object({
   summary: TraceSummarySchema,
   spans: z.array(LeanSpanShape.passthrough()),
+  spanLimit: z.number().optional(),
 });
 
 interface LeanSpan {
@@ -96,7 +97,7 @@ export function projectGetTraceForModel(output: unknown): unknown {
   // Defensive: on any shape mismatch return unchanged - the generic clamp is the
   // backstop, so a mismatch never crashes the read (it just sends the full shape).
   if (!parsed.success) return output;
-  const { summary, spans } = parsed.data;
+  const { summary, spans, spanLimit } = parsed.data;
   const leanSpans: LeanSpan[] = spans.map((s) => ({
     spanId: s.spanId,
     parentSpanId: s.parentSpanId,
@@ -106,7 +107,12 @@ export function projectGetTraceForModel(output: unknown): unknown {
     durationMs: s.durationMs,
     statusCode: s.statusCode,
   }));
-  return { summary, spans: leanSpans, spanCount: leanSpans.length };
+  return {
+    summary,
+    spans: leanSpans,
+    spanCount: leanSpans.length,
+    ...(spanLimit === undefined ? {} : { spanLimit }),
+  };
 }
 
 // ===========================================================================

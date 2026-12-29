@@ -126,8 +126,15 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
         />
         }
       >
-        {() => (
+        {({ spanLimit }) => (
         <>
+          {spanLimit !== undefined && (
+            <p role="status" className="text-sm text-muted-foreground">
+              This trace has more than{" "}
+              {countLabel({ count: spanLimit, singular: "step" })}. You see its first
+              step, its failed steps and the oldest of the others.
+            </p>
+          )}
           <SplitPane
             masterWidth="1/2"
             master={

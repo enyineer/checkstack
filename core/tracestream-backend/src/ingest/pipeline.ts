@@ -11,17 +11,17 @@
  * Each pod folds its own intake into the shared Postgres tables; a durable read
  * is identical on every pod. See state-and-scale.md.
  *
- * LATE SPANS: no decision-cache check runs here (v1). A span that arrives after
- * its trace was tail-sampling-decided is stored + folds into the summary
- * normally; the maintenance sweep reconciles post-decision arrivals. Documented
- * so this is a deliberate omission, not a gap.
+ * LATE SPANS: no decision-cache check runs here. A span that arrives after its
+ * trace was tail-sampling-decided is stored + folds into the summary normally; the
+ * summary store makes a sampled-out trace undecided again when that span is a
+ * reason to keep it.
  *
  * ATOMIC FLUSH: a stream's flush writes (spans, summary, op buckets, catalog,
  * activity) run inside ONE transaction via `storage.withFlushTransaction`, so
- * either all commit or none do. Because a failure rolls the batch back and
- * `foldSpans` is additive, a failed flush is safe to RETRY exactly once (nothing
- * was committed, so no double-fold); only if the retry also fails is the batch
- * dropped, with the drop counted on the stream's activity row and logged.
+ * either all commit or none do. That is what makes a failed flush safe to repeat
+ * (`writeBatch`): nothing was committed, so nothing folds twice. A span the
+ * database refuses is dropped alone; every drop is counted on the stream's
+ * activity row and logged.
  */
 
 import {
@@ -37,6 +37,7 @@ import {
   IngestBuffer,
   RateLimiter,
   createFlushLoop,
+  writeBatch,
 } from "@checkstack/ingest-utils";
 import type { Storage } from "../storage";
 import type { ImportantEventRecorder } from "../events/recorder";
@@ -46,6 +47,7 @@ import {
   capStreamSpans,
   buildSpanInserts,
   foldAggregates,
+  foldOverCap,
   keepPersistedSpans,
 } from "./fold";
 import { createErrorSpikeDetector } from "./error-spike";
@@ -103,6 +105,7 @@ export function createIngestPipeline({
   flushSizeThreshold = DEFAULT_FLUSH_SIZE_THRESHOLD,
   bufferCap,
   bufferByteCap,
+  retryDelaysMs,
 }: {
   storage: Storage;
   recorder: ImportantEventRecorder;
@@ -119,6 +122,8 @@ export function createIngestPipeline({
   flushSizeThreshold?: number;
   bufferCap?: number;
   bufferByteCap?: number;
+  /** Waits between attempts of a failed write (tests shorten them). */
+  retryDelaysMs?: readonly number[];
 }): IngestPipeline {
   const buffer = new IngestBuffer<BufferedSpan>({
     estimateBytes: (item) => item.prepared.estimatedBytes,
@@ -227,88 +232,89 @@ export function createIngestPipeline({
     const s = stateFor(streamId);
     const config = streamConfigs.get(streamId) ?? DEFAULT_TRACE_STREAM_CONFIG;
 
-    // Cap per trace (root-priority) and build the insert rows ONCE, outside the
-    // transaction; the aggregate fold happens inside, over only the spans the
-    // store actually persisted (idempotent re-deliveries fold into nothing).
-    const { kept, spanCapDropped } = capStreamSpans({
-      spans: items.map((i) => i.prepared),
-      maxSpansPerTrace: config.maxSpansPerTrace,
-    });
-    const inserts = buildSpanInserts({ streamId, spans: kept });
-
-    let droppedServices = 0;
-    let droppedOperations = 0;
-    let persistedSpanCount = 0;
-    let persistedErrorSpanCount = 0;
-    // The freshest minute bucket this flush committed error spans into (a span
-    // bucketStart, NOT the wall clock) - the minute the spike detector evaluates.
-    let persistedErrorMinuteStart: Date | null = null;
-    // The whole batch commits in ONE transaction; the drop counts and persisted
-    // count are (re)assigned inside so a rolled-back attempt leaks no stale value.
-    const writeOnce = () =>
+    /** Write some of the batch in ONE transaction and report what was stored. */
+    const write = (spans: PreparedSpan[]) =>
       storage.withFlushTransaction(async (ports) => {
-        droppedServices = 0;
-        droppedOperations = 0;
-        persistedSpanCount = 0;
-        persistedErrorSpanCount = 0;
-        persistedErrorMinuteStart = null;
-        const insertedKeys = await ports.spans.insertSpans({ spans: inserts });
-        persistedSpanCount = insertedKeys.length;
+        const stored = await ports.summaries.storedTraces({
+          streamId,
+          traceIds: [...new Set(spans.map((span) => span.traceId))],
+        });
+        const { kept, spanCapDropped } = capStreamSpans({
+          spans,
+          maxSpansPerTrace: config.maxSpansPerTrace,
+          stored,
+        });
+        const insertedKeys = await ports.spans.insertSpans({
+          spans: buildSpanInserts({ streamId, spans: kept }),
+        });
         // Fold summaries / buckets / catalog over the persisted subset only, so a
         // duplicate span never inflates a trace's span count or a latency bucket.
         const persisted = keepPersistedSpans({ spans: kept, insertedKeys });
-        const agg = foldAggregates({ streamId, spans: persisted });
-        // Error spans committed this flush - gates the post-commit spike + health
-        // fast-path (computed from the folded, persisted aggregates: cheap).
-        persistedErrorSpanCount = agg.summaries.reduce(
-          (total, s) => total + s.errorSpanCount,
-          0,
-        );
-        // Freshest op-bucket minute that received error spans this flush - the
-        // spike detector reads THIS minute (span-time), never floorToMinute(now),
-        // so export lag / boundary-straddling bursts are not missed.
-        for (const b of agg.buckets) {
-          if (
-            b.errorCount > 0 &&
-            (persistedErrorMinuteStart === null ||
-              b.bucketStart > persistedErrorMinuteStart)
-          ) {
-            persistedErrorMinuteStart = b.bucketStart;
-          }
-        }
+        const agg = foldAggregates({
+          streamId,
+          spans: persisted,
+          receivedAt: flushAt,
+        });
         await ports.summaries.upsertFromFlush({ summaries: agg.summaries });
-        await ports.opBuckets.foldSpans({ folds: agg.buckets });
+        // The catalog first: its caps decide which names get buckets.
         const drops = await ports.serviceOps.touch({
           streamId,
           entries: agg.catalogTouches,
           serviceCap: config.serviceCap,
           operationCapPerService: config.operationCapPerService,
         });
-        droppedServices = drops.droppedServices;
-        droppedOperations = drops.droppedOperations;
+        await ports.opBuckets.foldSpans({
+          folds: foldOverCap({ buckets: agg.buckets, drops }),
+        });
         await ports.activity.touch({
           streamId,
           receivedAt: flushAt,
-          received: items.length,
+          received: spans.length,
           droppedSpans: spanCapDropped,
         });
+        return { agg, drops, spanCapDropped, persistedSpans: insertedKeys.length };
       });
 
-    try {
-      await writeOnce();
-    } catch (firstError) {
-      // The failed transaction rolled back, so retrying cannot double-fold.
-      logger.warn(
-        `tracestream: flush failed for ${streamId}, retrying once: ${String(firstError)}`,
+    const { written, dropped, error } = await writeBatch({
+      items: items.map((item) => item.prepared),
+      write,
+      retryDelaysMs,
+    });
+    if (dropped.length > 0) {
+      logger.error(
+        `tracestream: flush write failed for ${streamId}, dropping ${countLabel({ count: dropped.length, singular: "span" })}: ${String(error)}`,
       );
-      try {
-        await writeOnce();
-      } catch (retryError) {
-        logger.error(
-          `tracestream: flush retry failed for ${streamId}, dropping ${countLabel({ count: items.length, singular: "span" })}: ${String(retryError)}`,
-        );
-        await countDroppedBatch(streamId, flushAt, items.length);
-        return;
+      await countDroppedBatch(streamId, flushAt, dropped.length);
+    }
+    if (written.length === 0) return;
+
+    let spanCapDropped = 0;
+    let droppedServices = 0;
+    let droppedOperations = 0;
+    let persistedSpanCount = 0;
+    let persistedErrorSpanCount = 0;
+    // The freshest minute bucket this flush committed error spans into (a span
+    // bucketStart, NOT the wall clock): the spike detector evaluates that minute,
+    // so export lag / boundary-straddling bursts are not missed.
+    let persistedErrorMinuteStart: Date | null = null;
+    for (const part of written) {
+      spanCapDropped += part.spanCapDropped;
+      persistedSpanCount += part.persistedSpans;
+      droppedServices += part.drops.droppedServices.size;
+      for (const names of part.drops.droppedOperations.values()) {
+        droppedOperations += names.size;
+      }
+      for (const summary of part.agg.summaries) {
+        persistedErrorSpanCount += summary.errorSpanCount;
+      }
+      for (const { errorCount, bucketStart } of part.agg.buckets) {
+        if (
+          errorCount > 0 &&
+          (persistedErrorMinuteStart === null ||
+            bucketStart > persistedErrorMinuteStart)
+        ) {
+          persistedErrorMinuteStart = bucketStart;
+        }
       }
     }
 

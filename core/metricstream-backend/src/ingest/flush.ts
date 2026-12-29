@@ -30,7 +30,7 @@ import {
   type NormalizedDatapoint,
 } from "@checkstack/metricstream-common";
 import { countLabel, type Logger } from "@checkstack/common";
-import { writeBatch } from "@checkstack/ingest-utils/host";
+import { writeBatch } from "@checkstack/ingest-utils";
 import * as schema from "../schema";
 import type { StoredExemplar } from "../schema";
 import {

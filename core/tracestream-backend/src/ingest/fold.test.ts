@@ -25,7 +25,7 @@ function foldStreamSpans({
   const inserts = buildSpanInserts({ streamId, spans: kept });
   return {
     inserts,
-    ...foldAggregates({ streamId, spans: kept }),
+    ...foldAggregates({ streamId, spans: kept, receivedAt: T0 }),
     spanCapDropped,
     persistedSpanCount: inserts.length,
   };
@@ -189,7 +189,7 @@ describe("keepPersistedSpans + foldAggregates (idempotent fold)", () => {
     const persisted = keepPersistedSpans({ spans, insertedKeys });
     expect(persisted.map((s) => s.spanId)).toEqual(["a"]);
 
-    const agg = foldAggregates({ streamId: "s1", spans: persisted });
+    const agg = foldAggregates({ streamId: "s1", spans: persisted, receivedAt: T0 });
     // Only the persisted span contributes: spanCount 1, no error, one 10ms sample.
     expect(agg.summaries[0]!.spanCount).toBe(1);
     expect(agg.summaries[0]!.errorSpanCount).toBe(0);
@@ -200,9 +200,30 @@ describe("keepPersistedSpans + foldAggregates (idempotent fold)", () => {
     const spans = [prep({ spanId: "a", traceId: "tr", serviceName: "svc" })];
     const persisted = keepPersistedSpans({ spans, insertedKeys: [] });
     expect(persisted).toHaveLength(0);
-    const agg = foldAggregates({ streamId: "s1", spans: persisted });
+    const agg = foldAggregates({ streamId: "s1", spans: persisted, receivedAt: T0 });
     expect(agg.summaries).toHaveLength(0);
     expect(agg.buckets).toHaveLength(0);
     expect(agg.catalogTouches).toHaveLength(0);
+  });
+});
+
+describe("capStreamSpans over earlier flushes", () => {
+  const children = [1, 2, 3].map((i) => prep({ spanId: `c${i}`, parentSpanId: "r" }));
+  const cap = (
+    args: { spanCount: number; hasRoot: boolean },
+    spans: PreparedSpan[],
+  ) =>
+    capStreamSpans({ spans, maxSpansPerTrace: 5, stored: new Map([["tr", args]]) });
+
+  it("leaves only the room that is left", () => {
+    const { kept, spanCapDropped } = cap({ spanCount: 4, hasRoot: true }, children);
+    expect(kept.map((s) => s.spanId)).toEqual(["c1"]);
+    expect(spanCapDropped).toBe(2);
+  });
+
+  it("takes the first root of a full trace, and no second one", () => {
+    const root = prep({ spanId: "r" });
+    expect(cap({ spanCount: 9, hasRoot: false }, [...children, root]).kept).toEqual([root]);
+    expect(cap({ spanCount: 9, hasRoot: true }, [root]).kept).toEqual([]);
   });
 });

@@ -123,6 +123,11 @@ export const traceSummaries = pgTable(
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     lastSpanAt: timestamp("last_span_at", { withTimezone: true }).notNull(),
     /**
+     * When the newest span ARRIVED (`lastSpanAt` is when it ended, by the clock of
+     * its sender). A trace settles by both. NULL on rows from before the column.
+     */
+    lastReceivedAt: timestamp("last_received_at", { withTimezone: true }),
+    /**
      * When the hourly hot sweep deleted this UNRETAINED trace's raw spans.
      * NULL = not swept yet. The summary outlives its spans, so without this
      * marker the sweep would re-select the same summaries forever. Reset to
@@ -154,7 +159,8 @@ export const traceSummaries = pgTable(
  * `(serviceName, spanName)` seen, driving the service/operation autocomplete
  * WITHOUT scanning spans. `kind` is the last-seen span kind for the operation.
  * Bounded by `serviceCap` / `operationCapPerService` at fold time (over-cap
- * entries are dropped and surfaced as an important event).
+ * entries are dropped and surfaced as an important event; their numbers go to
+ * the "(other)" buckets).
  */
 export const traceServiceOps = pgTable(
   "trace_service_ops",

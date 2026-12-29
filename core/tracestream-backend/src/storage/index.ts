@@ -79,18 +79,17 @@ export function createStorage({
       // One transaction, one SET LOCAL search_path: the flush writes commit
       // together or not at all. The ports handed to `fn` run on the tx runner,
       // so nothing touches the outer db mid-flush.
-      await withScopedTransaction({
+      return withScopedTransaction({
         db,
-        run: async (tx) => {
-          await fn({
+        run: (tx) =>
+          fn({
             spans: createSpanStore({ runner: tx }),
             summaries: createTraceSummaryStore({ runner: tx }),
             // db is present for the rollup seam but a flush never calls it.
             opBuckets: createOpBucketStore({ runner: tx, db }),
             serviceOps: createServiceOpCatalogStore({ runner: tx }),
             activity: createActivityStore({ runner: tx }),
-          });
-        },
+          }),
       });
     },
   };

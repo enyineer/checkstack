@@ -6,5 +6,3 @@ export {
   chunkTelemetryBatchItems,
   estimateTelemetryItemBytes,
 } from "./telemetry/batch-items";
-export { storableKey, storableRecord, storableText } from "./text/storable";
-export { writeBatch } from "./flush/write-batch";

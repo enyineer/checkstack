@@ -57,6 +57,7 @@ function flush(
     hasError: false,
     rootServiceName: "gateway",
     rootSpanName: "GET /pay",
+    receivedAt: over.lastSpanAt,
     ...over,
   };
 }
@@ -249,6 +250,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
     });
 
     const result = await service.getTrace({ streamId: stream.id, traceId: "trace-1" });
+    expect(result.spanLimit).toBeUndefined();
     expect(result.summary.traceId).toBe("trace-1");
     expect(result.spans).toHaveLength(2);
 
@@ -304,13 +306,13 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
       streamId: stream.id,
       traceIds: ["slow", "fast"],
       retained: true,
-      decidedAt: NOW,
+      decidedAt: NOW, settledBefore: new Date("2100-01-01"),
     });
     await storage.summaries.markDecided({
       streamId: stream.id,
       traceIds: ["err"],
       retained: false,
-      decidedAt: NOW,
+      decidedAt: NOW, settledBefore: new Date("2100-01-01"),
     });
     await storage.activity.touch({
       streamId: stream.id,

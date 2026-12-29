@@ -1,10 +1,9 @@
-import { IngestBuffer, type FlushLoop } from "@checkstack/ingest-utils";
+import { IngestBuffer, storableText, type FlushLoop } from "@checkstack/ingest-utils";
 import type { NormalizedDatapoint } from "@checkstack/metricstream-common";
 import type {
   MetricIngestSink,
   IngestSinkResult,
 } from "../sources/ingest-sink";
-import { storableText } from "@checkstack/ingest-utils/host";
 import {
   clampDatapointTs,
   MAX_METRIC_NAME_CHARS,

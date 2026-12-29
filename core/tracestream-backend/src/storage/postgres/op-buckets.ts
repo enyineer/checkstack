@@ -7,6 +7,7 @@ import {
   type TDigestState,
 } from "@checkstack/backend-api";
 import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { unionAll } from "drizzle-orm/pg-core";
 import type {
   BucketGrain,
   TraceOpBucket,
@@ -83,7 +84,10 @@ function foldMinute(folds: OpBucketFoldInput[]): MinuteAgg[] {
     existing.durationsMs.push(...f.durationsMs);
     existing.errorCount += f.errorCount;
   }
-  return [...byKey.values()];
+  // In key order, so two pods writing the same buckets cannot deadlock.
+  return [...byKey]
+    .toSorted(([a], [b]) => (a < b ? -1 : 1))
+    .map(([, bucket]) => bucket);
 }
 
 /**
@@ -331,32 +335,39 @@ export function createOpBucketStore({
     },
 
     async queryBuckets({ streamId, serviceName, spanName, from, to, grain }) {
-      const table = tierTable(grain);
-      const conditions = [
-        eq(table.streamId, streamId),
-        gte(table.bucketStart, from),
-        lt(table.bucketStart, to),
-      ];
-      if (serviceName !== undefined) {
-        conditions.push(eq(table.serviceName, serviceName));
-      }
-      if (spanName !== undefined) conditions.push(eq(table.spanName, spanName));
-      // Fetch the RAW rows (not a SQL group-by): several (service, op) rows can
+      // The RAW rows (not a SQL group-by): several (service, op) rows can
       // share a bucketStart when the query is not service/op-scoped, and their
       // digests must be MERGED in JS (SQL cannot merge t-digests) to get one p95.
-      const rows = await runner
-        .select({
-          bucketStart: table.bucketStart,
-          spanCount: table.spanCount,
-          errorCount: table.errorCount,
-          durSumMs: table.durSumMs,
-          durMinMs: table.durMinMs,
-          durMaxMs: table.durMaxMs,
-          digest: table.digest,
-        })
-        .from(table)
-        .where(and(...conditions))
-        .orderBy(asc(table.bucketStart));
+      const readTier = (tier: BucketGrain) => {
+        const table = tierTable(tier);
+        return runner
+          .select({
+            bucketStart: table.bucketStart,
+            spanCount: table.spanCount,
+            errorCount: table.errorCount,
+            durSumMs: table.durSumMs,
+            durMinMs: table.durMinMs,
+            durMaxMs: table.durMaxMs,
+            digest: table.digest,
+          })
+          .from(table)
+          .where(
+            and(
+              eq(table.streamId, streamId),
+              gte(table.bucketStart, grain === "hour" ? floorToHour(from) : from),
+              lt(table.bucketStart, to),
+              serviceName === undefined
+                ? undefined
+                : eq(table.serviceName, serviceName),
+              spanName === undefined ? undefined : eq(table.spanName, spanName),
+            ),
+          );
+      };
+      // One statement for both tiers: a rollup in between could otherwise move a
+      // row from the one to the other, and it would be missing or count twice.
+      const rows = await (grain === "hour"
+        ? unionAll(readTier("hour"), readTier("minute"))
+        : readTier("minute"));
 
       interface Acc {
         bucketStart: Date;
@@ -369,11 +380,12 @@ export function createOpBucketStore({
       }
       const byBucket = new Map<number, Acc>();
       for (const r of rows) {
-        const t = r.bucketStart.getTime();
+        const bucketStart = grain === "hour" ? floorToHour(r.bucketStart) : r.bucketStart;
+        const t = bucketStart.getTime();
         let acc = byBucket.get(t);
         if (!acc) {
           acc = {
-            bucketStart: r.bucketStart,
+            bucketStart,
             spanCount: 0,
             errorCount: 0,
             durSumMs: 0,
