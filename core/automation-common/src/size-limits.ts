@@ -2,6 +2,7 @@ import { z } from "zod";
 
 type Schema = z.core.$ZodType;
 
+/** @perCopy a cache of derived schemas. */
 const relaxed = new WeakMap<Schema, Schema>();
 
 /**
