@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
 import {
   mkdir,
+  open,
   readFile,
   readdir,
   rename,
   rm,
   stat,
+  statfs,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -191,7 +192,39 @@ export async function isInstalledLocally({
 
 class ChecksumError extends Error {}
 
-/** Stream into `target`, hashing; refuse more than `size` bytes; verify at the end. */
+const MB = 1_000_000;
+
+/** The reason people read when the data volume cannot hold a file. */
+const noSpaceMessage = (needed: number): string =>
+  `Not enough disk space on the data volume: this needs ${Math.ceil(needed / MB)} MB. Free some space; it is tried again every minute.`;
+
+const isNoSpace = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  (error.code === "ENOSPC" || error.code === "EDQUOT");
+
+/** Refuse before downloading hundreds of megabytes that cannot fit. */
+async function assertFreeSpace({
+  dir,
+  needed,
+}: {
+  dir: string;
+  needed: number;
+}): Promise<void> {
+  // A file system that cannot say how full it is must not block the install.
+  const free = await statfs(dir).then(
+    (info) => info.bavail * info.bsize,
+    () => Number.POSITIVE_INFINITY,
+  );
+  if (free < needed) throw new Error(noSpaceMessage(needed));
+}
+
+/**
+ * Stream into `target`, hashing; refuse more than `size` bytes; verify at the
+ * end. Every write is awaited on the file handle, so a failing disk rejects
+ * here and is reported on the entry, instead of being an event nobody handles.
+ */
 async function writeVerified({
   stream,
   target,
@@ -206,7 +239,7 @@ async function writeVerified({
   onBytes?: (received: number) => void;
 }): Promise<void> {
   const hash = createHash("sha256");
-  const out = createWriteStream(target);
+  const out = await open(target, "w");
   let received = 0;
   try {
     for await (const chunk of stream as unknown as AsyncIterable<Uint8Array>) {
@@ -216,12 +249,15 @@ async function writeVerified({
           "The download is larger than expected; refusing it.",
         );
       hash.update(chunk);
-      if (!out.write(chunk))
-        await new Promise<void>((resolve) => out.once("drain", resolve));
+      await out.writeFile(chunk);
       onBytes?.(received);
     }
+  } catch (error) {
+    throw isNoSpace(error)
+      ? new Error(noSpaceMessage(size), { cause: error })
+      : error;
   } finally {
-    await new Promise<void>((resolve) => out.end(resolve));
+    await out.close();
   }
   const digest = hash.digest("hex");
   if (received !== size)
@@ -385,6 +421,7 @@ async function installEntry({
         () => false,
       );
       if (!have) {
+        await assertFreeSpace({ dir: staged, needed: source.size });
         await fetchArtifactFile({
           deps,
           source,
