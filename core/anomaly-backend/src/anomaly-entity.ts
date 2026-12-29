@@ -24,6 +24,7 @@
 import { z } from "zod";
 import { inArray } from "drizzle-orm";
 import { entityKind } from "@checkstack/common";
+import { catalogAccess } from "@checkstack/catalog-common";
 import type {
   EmitHookFn,
   SafeDatabase,
@@ -70,6 +71,9 @@ export type AnomalyEntityState = z.infer<typeof AnomalyEntityStateSchema>;
 export const anomalyEntity = defineEntityType({
   kind: ANOMALY_ENTITY_KIND,
   state: AnomalyEntityStateSchema,
+  readRequires: ({ state }) => [
+    { rule: catalogAccess.system.read, ids: [state.systemId] },
+  ],
 });
 
 type AnomalyRow = typeof schema.anomalies.$inferSelect;

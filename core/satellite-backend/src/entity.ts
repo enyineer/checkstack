@@ -37,6 +37,7 @@
  * distinction the original triggers had.
  */
 import { entityKind } from "@checkstack/common";
+import { satelliteAccess } from "@checkstack/satellite-common";
 import { z } from "zod";
 import { defineEntityType, type EntityChangeOf, type EntityRead } from "@checkstack/automation-backend-api";
 import type { SatelliteService } from "./service";
@@ -95,6 +96,7 @@ export type SatelliteConnectionState = z.infer<
 export const satelliteConnectionEntity = defineEntityType({
   kind: SATELLITE_CONNECTION_ENTITY_KIND,
   state: satelliteConnectionStateSchema,
+  readRequires: ({ id }) => [{ rule: satelliteAccess.satellite.read, ids: [id] }],
 });
 
 /**

@@ -25,7 +25,12 @@ import type { RunSecretRegistry } from "./run-secret-registry";
 import type { EntityKindResolver } from "./state-scope";
 import type { OutcomeConditionDeps } from "../outcomes/outcome-conditions";
 import type { LatchStore } from "./latch-store";
-import type { RegisteredOutcome, TargetReader } from "@checkstack/automation-backend-api";
+import type {
+  RegisteredOutcome,
+  RunAsAccess,
+  TargetReader,
+} from "@checkstack/automation-backend-api";
+import type { EntityRegistry } from "../entity/registry";
 import type { TargetProviderLookup } from "../outcomes/target-resolver";
 
 /**
@@ -77,14 +82,15 @@ export interface DispatchDeps {
    */
   rpcClientForApplication?: (applicationId: string) => Promise<RpcClient>;
   /**
-   * Resolve the EFFECTIVE access rules of the run's `runAs` service account
-   * (qualified rule ids, including `"*"` for an admin-roled app). The engine
-   * uses these to enforce each action's `requiredAccessRules` BEFORE execute, so
-   * an integration action that bypasses the bounded `rpcClient` is still gated
-   * by the runAs's permissions. Optional so unit harnesses can omit it; when
-   * omitted, actions that declare `requiredAccessRules` fail closed.
+   * The run's `runAs` service account and what it may access: its effective
+   * rules and team roles, as the RPC layer would decide them. It bounds which
+   * events reach a run, which live state its conditions read, and what an
+   * action that does not go through `rpcClient` may do. Undefined when the
+   * account was deleted; a failed lookup throws.
    */
-  resolveRunAsAccessRules?: (applicationId: string) => Promise<string[]>;
+  resolveRunAsAccess: (
+    applicationId: string,
+  ) => Promise<RunAsAccess | undefined>;
   /**
    * The automations whose artifacts the run's `runAs` application may read
    * (`find_artifact` with `from: any_automation` or another automation's id):
@@ -122,6 +128,12 @@ export interface DispatchDeps {
    * `healthStateProvider`).
    */
   entityResolverFor?: (kind: string) => EntityKindResolver | undefined;
+  /**
+   * What reading an entity needs of the run's service account (see
+   * `EntityRegistry.readRequirements`). Without it, conditions on
+   * `state.<kind>.<id>` stay unresolved.
+   */
+  entityReadRequirements?: EntityRegistry["readRequirements"];
   /**
    * Outcome and target-provider registries for outcome CONDITIONS
    * (`enrichScopeWithOutcomes`). Read with the automation's run-as reader
@@ -270,12 +282,8 @@ export interface DispatchContext {
    * the engine's `resolveRunRpcClient` helper.
    */
   runRpcClient?: RpcClient;
-  /**
-   * Lazily-resolved effective access rules of the `runAs` service account,
-   * cached for the lifetime of this context (resolved once, checked per action).
-   * Built on first provider-action execution from `deps.resolveRunAsAccessRules`.
-   */
-  runAsAccessRules?: string[];
+  /** What the `runAs` service account may access; undefined without one. */
+  runAsAccess: RunAsAccess | undefined;
 }
 
 // ─── Run-store interface ─────────────────────────────────────────────────

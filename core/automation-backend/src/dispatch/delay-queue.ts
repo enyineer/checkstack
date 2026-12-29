@@ -23,6 +23,7 @@ import {
   resumeRun,
   type DelayResumeJob,
 } from "./engine";
+import { resolveRunAsAccount } from "./run-as";
 import { isTooLate } from "./staleness";
 import type { DispatchDeps } from "./types";
 
@@ -65,11 +66,17 @@ export function createDelayQueueWorker(
         return;
       }
 
+      // Before the lock goes: a failed lookup leaves the wait to be retried.
+      const runAs = await resolveRunAsAccount({
+        deps: args.deps,
+        runAs: automation.runAs ?? null,
+      });
       await args.deps.runStore.deleteWaitLock(waitLockId);
       const dueAt = lock.timeoutAt ?? job.dueAt;
       await resumeRun(args.deps, {
         runId,
         dueAt,
+        runAs,
         automation: {
           id: automation.id,
           name: automation.name,

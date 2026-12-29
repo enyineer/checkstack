@@ -1,3 +1,4 @@
+import { fakeRunAsAccess } from "./dispatch/test-fixtures";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/common";
@@ -39,7 +40,7 @@ function deps(registered: RegisteredAction | undefined): DispatchDeps {
       throw new Error("unused");
     },
     rpcClientForApplication: async () => ({}) as never,
-    resolveRunAsAccessRules: async () => [],
+    resolveRunAsAccess: async (id: string) => fakeRunAsAccess({ id, accessRules: [] }),
   } as unknown as DispatchDeps;
 }
 

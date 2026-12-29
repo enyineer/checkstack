@@ -87,6 +87,11 @@ import { collectSubjectWarnings } from "./outcomes/subject-checks";
 import { checkEvent } from "./explain/check-event";
 import { resolveExplainState } from "./explain/explain-state";
 import { resolveExampleScope } from "./example-scope-source";
+import {
+  eventReadProblems,
+  resolveRunAsAccount,
+  RUN_AS_DELETED_ERROR,
+} from "./dispatch/run-as";
 import { deriveTriggerId } from "./dispatch/trigger-subscriber";
 import {
   buildReplayArtifacts,
@@ -1382,6 +1387,10 @@ export function createAutomationRouter(deps: RouterDeps) {
       // The run's durable scope (kept while it runs or waits) is what its
       // conditions read; without it, read health the way dispatch does.
       const runState = await dispatchDeps.runStateStore.load(input.runId);
+      const runAs = await resolveRunAsAccount({
+        deps: dispatchDeps,
+        runAs: automation.runAs,
+      });
       const state = await resolveExplainState({
         snapshot: runState?.scopeSnapshot,
         definition: automation.definition,
@@ -1389,6 +1398,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         healthStateProvider: dispatchDeps.healthStateProvider,
         logger,
         outcomes: { deps: dispatchDeps, runAs: automation.runAs },
+        runAsAccess: runAs.access,
         subject: loaded.run.subject ?? undefined,
       });
       const draft = await explainWithNames({
@@ -1469,6 +1479,27 @@ export function createAutomationRouter(deps: RouterDeps) {
                 .getTrigger(firstTrigger.event)
                 ?.contextKey?.({ payload: picked.payload })
             : undefined) ?? null;
+      const runAs = await resolveRunAsAccount({
+        deps: dispatchDeps,
+        runAs: automation.runAs,
+      });
+      // A sample names made-up objects nobody can read.
+      const readProblems = new Map<string, readonly string[]>();
+      if (picked.source !== "sample") {
+        for (const trigger of automation.definition.triggers) {
+          readProblems.set(
+            trigger.id ?? deriveTriggerId(trigger),
+            runAs.state === "deleted"
+              ? [RUN_AS_DELETED_ERROR]
+              : await eventReadProblems({
+                  deps: dispatchDeps,
+                  trigger: triggerRegistry.getTrigger(trigger.event),
+                  payload: picked.payload,
+                  runAsAccess: runAs.access,
+                }),
+          );
+        }
+      }
       const state = await resolveExplainState({
         snapshot: runState?.scopeSnapshot,
         definition: automation.definition,
@@ -1476,6 +1507,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         healthStateProvider: dispatchDeps.healthStateProvider,
         logger,
         outcomes: { deps: dispatchDeps, runAs: automation.runAs },
+        runAsAccess: runAs.access,
         subject: resolveRunSubject({
           trigger: firstTrigger ? triggerRegistry.getTrigger(firstTrigger.event) : undefined,
           payload: picked.payload,
@@ -1494,6 +1526,7 @@ export function createAutomationRouter(deps: RouterDeps) {
             getTrigger: (event) => triggerRegistry.getTrigger(event),
             state,
             outcomeChecks,
+            readProblems,
             names,
           }),
       });

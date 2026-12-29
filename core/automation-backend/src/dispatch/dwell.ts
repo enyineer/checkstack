@@ -31,6 +31,7 @@ import {
 
 import type { AutomationStore } from "../automation-store";
 import type { DispatchDeps, LoadedAutomation, LoadedDwell } from "./types";
+import { resolveRunAsAccount, type RunAsAccount } from "./run-as";
 import { parseActorSnapshot } from "./snapshots";
 import { OUTCOME_ARMED_STATUS, reconfirmOutcomeDwell } from "./outcome-gate";
 
@@ -163,6 +164,10 @@ export type StartRunFromDwell = (args: {
   actor: Actor;
   /** Set for an immediate run; a dwell is claimed by deleting its row. */
   dispatchKey?: string;
+  /** The automation's service account, looked up for this event. */
+  runAs: RunAsAccount;
+  /** The caller just checked that the account may read the event. */
+  admitted?: boolean;
 }) => Promise<void>;
 
 export interface FireDwellArgs {
@@ -181,6 +186,13 @@ export interface FireDwellArgs {
 export async function fireDwell(args: FireDwellArgs): Promise<WorkOutcome> {
   const { deps, automationStore, dwell, startRun } = args;
 
+  // Before the claim: a failed lookup leaves the dwell to be retried.
+  const automation = await automationStore.getById(dwell.automationId);
+  const runAs = await resolveRunAsAccount({
+    deps,
+    runAs: automation?.runAs ?? null,
+  });
+
   // Delete-first makes firing idempotent AND mutually exclusive: the
   // delete is an atomic claim (DELETE ... RETURNING), so only the caller
   // whose delete actually removed the row proceeds. A racing
@@ -194,7 +206,6 @@ export async function fireDwell(args: FireDwellArgs): Promise<WorkOutcome> {
     return;
   }
 
-  const automation = await automationStore.getById(dwell.automationId);
   if (!automation || automation.status !== "enabled") {
     deps.logger.debug(
       `Dwell ${dwell.id} fired but automation ${dwell.automationId} is gone/disabled; dropping`,
@@ -248,6 +259,7 @@ export async function fireDwell(args: FireDwellArgs): Promise<WorkOutcome> {
     triggerId: dwell.triggerId,
     eventId: dwell.eventId,
     contextKey: dwell.contextKey,
+    runAs,
     triggerPayload: await migrateTriggerPayload({
       triggers: deps.registries.triggers,
       eventId: dwell.eventId,

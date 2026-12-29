@@ -14,10 +14,12 @@
  */
 import { z } from "zod";
 import {
+  incidentAccess,
   IncidentSeverityEnum,
   IncidentStatusEnum,
 } from "@checkstack/incident-common";
 import { entityKind } from "@checkstack/common";
+import { catalogAccess } from "@checkstack/catalog-common";
 import type {
   EntityChangeOf,
   EntityHandle,
@@ -46,6 +48,12 @@ export type IncidentEntityState = z.infer<typeof IncidentEntityStateSchema>;
 export const incidentEntity = defineEntityType({
   kind: INCIDENT_ENTITY_KIND,
   state: IncidentEntityStateSchema,
+  // Nobody holds a role on a deleted incident any more; its systems still tell
+  // who could see it.
+  readRequires: ({ id, state, deleted }) =>
+    deleted
+      ? [{ rule: catalogAccess.system.read, ids: state.systemIds }]
+      : [{ rule: incidentAccess.incident.read, ids: [id] }],
 });
 
 /**

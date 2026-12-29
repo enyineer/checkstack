@@ -22,6 +22,7 @@
  *  - the `writeHealthEntity` helper called at every evaluation-write site.
  */
 import { z } from "zod";
+import { catalogAccess } from "@checkstack/catalog-common";
 import { SystemHealthStatusSchema } from "@checkstack/healthcheck-common";
 import type { AdvisoryLockService } from "@checkstack/backend-api";
 import {
@@ -64,6 +65,12 @@ export type HealthEntityState = z.infer<typeof HealthEntityStateSchema>;
 export const healthEntity = defineEntityType({
   kind: HEALTH_ENTITY_KIND,
   state: HealthEntityStateSchema,
+  readRequires: ({ id }) => [
+    {
+      rule: catalogAccess.system.read,
+      ids: [parseHealthEntityId(id).systemId],
+    },
+  ],
 });
 
 /**

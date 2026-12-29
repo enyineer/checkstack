@@ -19,6 +19,7 @@
  */
 import { z } from "zod";
 import { entityKind } from "@checkstack/common";
+import { catalogAccess } from "@checkstack/catalog-common";
 import { ImpactTypeSchema } from "@checkstack/dependency-common";
 import type {
   EntityChangeOf,
@@ -48,6 +49,13 @@ export type DependencyEdgeState = z.infer<typeof DependencyEdgeStateSchema>;
 export const dependencyEdgeEntity = defineEntityType({
   kind: DEPENDENCY_EDGE_ENTITY_KIND,
   state: DependencyEdgeStateSchema,
+  // An edge shows what both ends are to each other.
+  readRequires: ({ state }) => [
+    {
+      rule: catalogAccess.system.read,
+      ids: [state.sourceSystemId, state.targetSystemId],
+    },
+  ],
 });
 
 /**

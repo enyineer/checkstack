@@ -25,6 +25,7 @@
  * thresholds as reactive conditions, not pre-baked event triggers.
  */
 import { entityKind } from "@checkstack/common";
+import { sloAccess } from "@checkstack/slo-common";
 import { z } from "zod";
 import type { EntityHandle, EntityMutationOpts, EntityRead } from "@checkstack/automation-backend-api";
 import { defineEntityType, withEntityWrite } from "@checkstack/automation-backend-api";
@@ -49,6 +50,7 @@ export type SloEntityState = z.infer<typeof SloEntityStateSchema>;
 export const sloEntity = defineEntityType({
   kind: SLO_ENTITY_KIND,
   state: SloEntityStateSchema,
+  readRequires: ({ id }) => [{ rule: sloAccess.slo.read, ids: [id] }],
 });
 
 

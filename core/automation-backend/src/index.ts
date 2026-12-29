@@ -130,7 +130,7 @@ import {
 } from "./dispatch/trigger-subscriber";
 import type { DispatchDeps } from "./dispatch/types";
 import { assembleDispatchGetService } from "./dispatch/assemble-get-service";
-import { automationActionExtensionPoint, automationTriggerConfigsRef, automationArtifactTypeExtensionPoint, automationFilterExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, automationOutcomeExtensionPoint, automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
+import { createRunAsAccess, automationActionExtensionPoint, automationTriggerConfigsRef, automationArtifactTypeExtensionPoint, automationFilterExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, automationOutcomeExtensionPoint, automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
 import {
   createAutomationTemplateRegistry,
 } from "./template-registry";
@@ -802,16 +802,18 @@ export default createBackendPlugin({
           // authenticates as the bounded service account (never god mode).
           rpcClientForApplication: (applicationId) =>
             rpcClientAs({ applicationId }),
-          // Resolve the runAs service account's effective access rules (a
-          // trusted S2S read of the app's own rules) so the engine can enforce
-          // each action's `requiredAccessRules` against the bounded principal -
-          // the only authz point for integration actions, which resolve
-          // credentials through a trusted service rather than the bounded client.
-          resolveRunAsAccessRules: async (applicationId) => {
+          // The runAs service account with its current rules and team roles (a
+          // trusted S2S read), so whatever does not go through the bounded
+          // client is still held to them.
+          resolveRunAsAccess: async (applicationId) => {
             const enriched = await clients.auth.enrichApplicationPrincipal({
               applicationId,
             });
-            return enriched?.accessRules ?? [];
+            if (!enriched) return;
+            return createRunAsAccess({
+              principal: { type: "application", ...enriched },
+              auth: await env.getService(coreServices.auth),
+            });
           },
           // `find_artifact` across automations reads only the automations the
           // runAs application may read (`automation.automation.read`, global
@@ -838,6 +840,8 @@ export default createBackendPlugin({
           // This is what lets a wait on `state.<kind>.<id>` (incident, slo, …)
           // re-evaluate correctly when that kind changes (not just health).
           entityResolverFor: (kind) => entityRegistry.entityResolverFor(kind),
+          entityReadRequirements: (entity) =>
+            entityRegistry.readRequirements(entity),
           // Outcome conditions resolve their target through the providers
           // (as the automation's runAs) and read state through the entity
           // registry above.

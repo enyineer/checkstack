@@ -5,7 +5,7 @@ import { testPluginMetadata, Versioned } from "@checkstack/common";
  * Provides minimal implementations of `RunStore`, `ArtifactStore`, and
  * registries so engine tests can run without a real database or queue.
  */
-import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
+import { createRunAsAccess, defineAction, defineArtifactType, type DefinedActionOf, type RunAsAccess } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
@@ -805,6 +805,30 @@ function createFakeQueueManager(opts?: {
 }
 
 /**
+ * A service account for tests: the real access decision over global rules
+ * (every rule by default) and the object ids its teams have a role on.
+ */
+export function fakeRunAsAccess({
+  id = "app-1",
+  accessRules = ["*"],
+  teamObjectIds = [],
+}: {
+  id?: string;
+  accessRules?: string[];
+  teamObjectIds?: string[];
+} = {}): RunAsAccess {
+  return createRunAsAccess({
+    principal: { type: "application", id, name: "Runner", accessRules },
+    auth: {
+      listAccessibleObjectIds: async ({ objectIds, hasGlobalAccess }) =>
+        objectIds.filter(
+          (objectId) => hasGlobalAccess || teamObjectIds.includes(objectId),
+        ),
+    },
+  });
+}
+
+/**
  * Compose a complete `DispatchDeps` for tests. Callers can pre-populate
  * the action / artifact-type / trigger registries before invoking the
  * engine.
@@ -875,6 +899,8 @@ export function makeDispatchDeps(opts?: {
     queueManager: queue.manager,
     healthStateProvider: opts?.healthStateProvider,
     entityResolverFor: opts?.entityResolverFor,
+    entityReadRequirements: () => [],
+    resolveRunAsAccess: async (id) => fakeRunAsAccess({ id }),
     getService: async () => {
       throw new Error("getService not stubbed for this test");
     },

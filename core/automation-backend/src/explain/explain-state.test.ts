@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { Logger } from "@checkstack/common";
+import { fakeRunAsAccess } from "../dispatch/test-fixtures";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 import { resolveExplainState } from "./explain-state";
@@ -55,6 +56,7 @@ describe("resolveExplainState", () => {
     const result = await resolveExplainState({
       snapshot,
       definition,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
       healthStateProvider: client,
       logger,
@@ -67,6 +69,7 @@ describe("resolveExplainState", () => {
     const { client, calls } = provider();
     const result = await resolveExplainState({
       definition,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
       healthStateProvider: client,
       logger,
@@ -80,6 +83,7 @@ describe("resolveExplainState", () => {
   it("has nothing to read without a health provider", async () => {
     const result = await resolveExplainState({
       definition,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
       healthStateProvider: undefined,
       logger,

@@ -28,7 +28,7 @@ import type {
   TriggerSubjectProvision,
 } from "@checkstack/automation-common";
 import type { EntityType } from "./entity/entity-type";
-import type { RunAsAccess } from "./run-as-access";
+import type { RunAsAccess, RunAsRequirement } from "./run-as-access";
 
 /** A value or a promise of it. */
 export type MaybePromise<T> = T | Promise<T>;
@@ -435,6 +435,29 @@ export interface TriggerDefinition<
     payload: TPayload;
     config: TConfig;
   }): MaybePromise<TPayload>;
+
+  /**
+   * Access rules the automation's `runAs` service account must hold for this
+   * trigger to start (or resume) a run, like
+   * {@link ActionDefinition.requiredAccessRules}. Declare them when the payload
+   * comes from a source with an access rule of its own, such as the issues an
+   * integration connection reads. Checked when the automation is saved and
+   * again for every event.
+   */
+  requiredAccessRules?: readonly AccessRule[];
+
+  /**
+   * What the service account must be allowed to read before an event reaches a
+   * run: the objects the payload tells something about. An event about an
+   * object it may not read starts and resumes nothing.
+   *
+   * Without it, every `entityRef("catalog.system")` in the payload must be
+   * readable. An event fired by an entity change additionally needs what the
+   * entity declares (`readRequires` of `defineEntityType`). Declare it when the
+   * payload names systems without that marker, or other guarded objects; the
+   * declaration replaces the default.
+   */
+  reads?(args: { payload: TPayload }): readonly RunAsRequirement[];
 
   /**
    * Set when the trigger is a compiled OUTCOME (see

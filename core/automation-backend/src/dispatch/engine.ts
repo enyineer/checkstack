@@ -67,7 +67,7 @@ import type {
   WaitForTriggerInput,
   WaitUntilInput,
 } from "@checkstack/automation-common";
-import { CONDITION_GATE_MESSAGE } from "@checkstack/automation-common";
+import { CONDITION_GATE_MESSAGE, EMPTY_RUN_SUBJECT } from "@checkstack/automation-common";
 import {
   applyRunSubject,
   artifactTypeOfActionId,
@@ -79,14 +79,13 @@ import { NoSubjectStopError } from "../outcomes/outcome-condition-inspect";
 import {
   SYSTEM_ACTOR,
   extractErrorMessage,
-  isRuleGranted,
   type Actor,
 } from "@checkstack/common";
 import type {
   TemplateContext,
 } from "@checkstack/template-engine";
 
-import { actionErrorMessage, lifecycleEntityOf, type ActionRunScope, type ArtifactLifecycle, type RegisteredAction } from "@checkstack/automation-backend-api";
+import { actionErrorMessage, lifecycleEntityOf, type ActionRunScope, type ArtifactLifecycle, type RegisteredAction, type RegisteredTrigger, type RunAsAccess } from "@checkstack/automation-backend-api";
 import type { PersistedArtifact } from "../artifact-store";
 import {
   artifactRowOf,
@@ -134,6 +133,13 @@ import {
   refToString,
   HEALTH_ENTITY_KIND,
 } from "./wake-refs";
+import {
+  eventReadProblems,
+  resolveRunAsAccount,
+  RUN_AS_DELETED_ERROR,
+  RUN_AS_UNSET_ERROR,
+  type RunAsAccount,
+} from "./run-as";
 import { outcomeConditionsIn } from "../outcomes/outcome-conditions";
 import {
   formatActionPath,
@@ -206,39 +212,24 @@ async function resolveRunRpcClient(
  * Verify the run's `runAs` service account holds every access rule the action
  * declares in `requiredAccessRules`. Returns an error string to fail the step,
  * or `undefined` when the action is allowed. Fails CLOSED: an action that
- * declares rules cannot run without a `runAs` and a way to resolve its rules.
- *
- * The runAs rules are resolved once and cached on the context. The match
- * mirrors the RPC middleware's global-rule predicate: a rule is satisfied by an
- * exact id or the `"*"` admin wildcard.
+ * declares rules cannot run without a `runAs`.
  */
-async function checkActionAccess(
+function checkActionAccess(
   registered: RegisteredAction,
   ctx: DispatchContext,
-): Promise<string | undefined> {
+): string | undefined {
   const required = registered.requiredAccessRules ?? [];
   if (required.length === 0) return undefined;
 
-  const runAs = ctx.run.automation.runAs;
-  if (!runAs) {
+  const access = ctx.runAsAccess;
+  if (!access) {
     return `Action "${registered.qualifiedId}" requires access rules (${required.join(", ")}) but the automation has no service account (runAs) assigned.`;
   }
 
-  if (!ctx.runAsAccessRules) {
-    const resolve = ctx.deps.resolveRunAsAccessRules;
-    if (!resolve) {
-      return `Action "${registered.qualifiedId}" requires access rules but the dispatch engine cannot resolve the service account's permissions.`;
-    }
-    ctx.runAsAccessRules = await resolve(runAs);
-  }
-
-  const granted = ctx.runAsAccessRules;
-  const missing = required.filter(
-    (rule) => !isRuleGranted({ granted, rule }),
-  );
+  const missing = required.filter((rule) => !access.holdsRule({ rule }));
   if (missing.length === 0) return undefined;
 
-  return `Service account "${runAs}" is not permitted to run "${registered.qualifiedId}": missing access rule(s) ${missing.join(", ")}. Grant the rule(s) to the service account's role.`;
+  return `Service account "${access.principal.name}" is not permitted to run "${registered.qualifiedId}": missing access rule(s) ${missing.join(", ")}. Grant the rule(s) to the service account's role.`;
 }
 
 /**
@@ -337,6 +328,8 @@ export interface DispatchTriggerArgs {
   contextKey: string | null;
   /** The delivery this run is for, see `automation_runs.dispatch_key`. */
   dispatchKey?: string;
+  /** The service account, when the caller already looked it up. */
+  runAs?: RunAsAccount;
 }
 
 /**
@@ -354,21 +347,38 @@ export async function dispatchTrigger(
   args: DispatchTriggerArgs,
 ): Promise<{ runId: string; status: string }> {
   const startedAt = new Date();
+  const trigger = deps.registries.triggers.getTrigger(args.triggerEventId);
+  // Before the run exists: a failed lookup then leaves the event to be
+  // delivered again.
+  const runAs =
+    args.runAs ??
+    (await resolveRunAsAccount({ deps, runAs: args.automation.runAs }));
+  const refusal = await runAsRefusal({ deps, runAs, trigger, payload: args.payload });
+  if (refusal) {
+    // The run says why nothing happened, without the event it may not know.
+    const runId = await deps.runStore.createRun({
+      automationId: args.automation.id,
+      triggerId: args.triggerId,
+      triggerEventId: args.triggerEventId,
+      triggerPayload: {},
+      triggerPayloadVersion: trigger?.payloadVersion ?? 1,
+      contextKey: null,
+      dispatchKey: args.dispatchKey,
+      subject: EMPTY_RUN_SUBJECT,
+    });
+    await deps.runStore.updateRunStatus(runId, "failed", refusal);
+    return { runId, status: "failed" };
+  }
   // The run's subject ("This run's system"), resolved once and stored with
   // the run: the trigger payload's `catalog.system` refs (an outcome
   // trigger's anchor, a system trigger's systemId), else empty.
-  const subject = resolveRunSubject({
-    trigger: deps.registries.triggers.getTrigger(args.triggerEventId),
-    payload: args.payload,
-  });
+  const subject = resolveRunSubject({ trigger, payload: args.payload });
   const runId = await deps.runStore.createRun({
     automationId: args.automation.id,
     triggerId: args.triggerId,
     triggerEventId: args.triggerEventId,
     triggerPayload: args.payload,
-    triggerPayloadVersion:
-      deps.registries.triggers.getTrigger(args.triggerEventId)?.payloadVersion ??
-      1,
+    triggerPayloadVersion: trigger?.payloadVersion ?? 1,
     contextKey: args.contextKey,
     dispatchKey: args.dispatchKey,
     subject,
@@ -394,6 +404,7 @@ export async function dispatchTrigger(
       subject,
     }),
     resuming: false,
+    runAsAccess: runAs.access,
   };
 
   // Make what earlier runs produced for this same context (e.g. the incident
@@ -416,6 +427,7 @@ export async function dispatchTrigger(
     contextKey: args.contextKey,
     usesState: args.automation.definition.uses_state,
     transitionWindowMinutes: args.automation.definition.state_window_minutes,
+    runAsAccess: runAs.access,
   });
   // Outcome conditions anywhere in the definition read their targets' state
   // here, for the same reason (see `enrichScopeWithOutcomes`).
@@ -443,6 +455,48 @@ export async function dispatchTrigger(
   return await finalizeRun(ctx, outcome);
 }
 
+/**
+ * Why a run may not start at all: its service account is gone, or there is none
+ * and the event tells about something access is needed for. A run whose account
+ * merely may not read the event never gets here (see `admitEvent`).
+ */
+async function runAsRefusal({
+  deps,
+  runAs,
+  trigger,
+  payload,
+}: {
+  deps: DispatchDeps;
+  runAs: RunAsAccount;
+  trigger: RegisteredTrigger | undefined;
+  payload: Record<string, unknown>;
+}): Promise<string | undefined> {
+  if (runAs.state === "deleted") return RUN_AS_DELETED_ERROR;
+  if (runAs.state === "found") return undefined;
+  const problems = await eventReadProblems({
+    deps,
+    trigger,
+    payload,
+    runAsAccess: undefined,
+  });
+  return problems.length > 0 ? RUN_AS_UNSET_ERROR : undefined;
+}
+
+/** End a run whose service account is gone: it must not go on as nobody. */
+async function failForDeletedRunAs({
+  deps,
+  runId,
+}: {
+  deps: DispatchDeps;
+  runId: string;
+}): Promise<void> {
+  for (const lock of await deps.runStore.findWaitLocksByRun(runId)) {
+    await deps.runStore.deleteWaitLock(lock.id);
+  }
+  await deps.runStore.updateRunStatus(runId, "failed", RUN_AS_DELETED_ERROR);
+  await deps.runStateStore.clear(runId);
+}
+
 export interface ResumeRunArgs {
   runId: string;
   automation: LoadedAutomation;
@@ -462,6 +516,8 @@ export interface ResumeRunArgs {
    * happened. A run that is far too late ends instead (see `staleness.ts`).
    */
   dueAt?: Date;
+  /** The service account, when the caller already looked it up. */
+  runAs?: RunAsAccount;
 }
 
 /**
@@ -504,6 +560,14 @@ export async function resumeRun(
     return { status: "failed" };
   }
 
+  const runAs =
+    args.runAs ??
+    (await resolveRunAsAccount({ deps, runAs: args.automation.runAs }));
+  if (runAs.state === "deleted") {
+    await failForDeletedRunAs({ deps, runId: args.runId });
+    return { status: "failed" };
+  }
+
   const waitedAt = parseActionPath(args.waitedAtPath);
 
   // Try to acquire the advisory lock so two resumers don't race.
@@ -540,6 +604,7 @@ export async function resumeRun(
       contextKey: run.contextKey,
       usesState: args.automation.definition.uses_state,
       transitionWindowMinutes: args.automation.definition.state_window_minutes,
+      runAsAccess: runAs.access,
     });
     await enrichRunScopeWithOutcomes({
       scope,
@@ -570,6 +635,7 @@ export async function resumeRun(
       payload: run.triggerPayload,
       scope,
       resuming: true,
+      runAsAccess: runAs.access,
     };
 
     // Drop the "actions" anchor before forwarding into the walker —
@@ -638,6 +704,15 @@ export async function recoverStalledRun(
     return { status: "failed" };
   }
 
+  const runAs = await resolveRunAsAccount({
+    deps,
+    runAs: args.automation.runAs,
+  });
+  if (runAs.state === "deleted") {
+    await failForDeletedRunAs({ deps, runId: args.runId });
+    return { status: "failed" };
+  }
+
   await deps.runStore.updateRunStatus(args.runId, "running");
   await deps.runStateStore.heartbeat(args.runId);
 
@@ -660,6 +735,7 @@ export async function recoverStalledRun(
     payload: run.triggerPayload,
     scope: { ...persisted.scopeSnapshot },
     resuming: true,
+    runAsAccess: runAs.access,
   };
 
   if (persisted.lastActionPath === null) {
@@ -747,8 +823,17 @@ async function reEnrichWaitScope(args: {
   contextKey: string | null;
   condition: Condition;
   changedRef?: string;
+  runAsAccess: RunAsAccess | undefined;
 }): Promise<void> {
-  const { deps, scope, automation, contextKey, condition, changedRef } = args;
+  const {
+    deps,
+    scope,
+    automation,
+    contextKey,
+    condition,
+    changedRef,
+    runAsAccess,
+  } = args;
 
   // Split the changed ref into its `${kind}:${id}` parts once — reused by
   // both the health-resolution injection below and the entity-ref collection.
@@ -781,6 +866,7 @@ async function reEnrichWaitScope(args: {
     contextKey,
     usesState,
     transitionWindowMinutes: automation.definition.state_window_minutes,
+    runAsAccess,
   });
 
   // 2. Outcome conditions in the wait: re-resolve their targets and state
@@ -816,6 +902,8 @@ async function reEnrichWaitScope(args: {
     logger: deps.logger,
     refs,
     resolverFor: (kind) => deps.entityResolverFor?.(kind),
+    readRequirements: deps.entityReadRequirements,
+    runAsAccess,
   });
 }
 
@@ -860,6 +948,15 @@ export async function checkWaitUntil(
     return "gone";
   }
 
+  const runAs = await resolveRunAsAccount({
+    deps,
+    runAs: args.automation.runAs,
+  });
+  if (runAs.state === "deleted") {
+    await failForDeletedRunAs({ deps, runId: args.runId });
+    return "failed";
+  }
+
   // Rebuild the scope from the snapshot + re-enrich live state so the
   // condition sees CURRENT state, not the value at suspension time.
   const persisted = await deps.runStateStore.load(args.runId);
@@ -879,6 +976,7 @@ export async function checkWaitUntil(
     contextKey: run.contextKey,
     condition: lock.waitConfig.condition,
     changedRef: args.changedRef,
+    runAsAccess: runAs.access,
   });
 
   let satisfied = false;
@@ -905,6 +1003,7 @@ export async function checkWaitUntil(
       waitedAtPath: lock.actionPath,
       // The wait was over at its deadline, whatever happened since.
       dueAt: (timedOut ? lock.timeoutAt : undefined) ?? args.changedAt,
+      runAs,
     });
     return status === "failed" ? "failed" : "resumed";
   }
@@ -1292,7 +1391,7 @@ async function executeProviderAction(
   // credentials through a TRUSTED service (not the bounded `rpcClient`), so this
   // is the only place their authorization is checked - without it, merely being
   // able to author an automation would let it act on any integration.
-  const authzError = await checkActionAccess(registered, ctx);
+  const authzError = checkActionAccess(registered, ctx);
   if (authzError) {
     await ctx.deps.runStore.updateStep(stepId, {
       status: "failed",
@@ -1380,6 +1479,7 @@ async function executeProviderAction(
       getService: ctx.deps.getService,
       rpcClient: await resolveRunRpcClient(ctx),
       runAs: ctx.run.automation.runAs,
+      runAsAccess: ctx.runAsAccess,
     });
   } catch (error) {
     const message = extractErrorMessage(error);
@@ -2718,6 +2818,7 @@ async function executeWaitUntil(
       automation: ctx.run.automation,
       contextKey: ctx.run.contextKey,
       condition: cfg.condition,
+      runAsAccess: ctx.runAsAccess,
     });
     armedSatisfied = evaluateCondition(
       cfg.condition,

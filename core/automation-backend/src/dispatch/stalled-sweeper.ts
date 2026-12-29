@@ -35,6 +35,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import type { AutomationStore } from "../automation-store";
 import { checkWaitUntil, recoverStalledRun, resumeRun } from "./engine";
 import { fireDwell } from "./dwell";
+import { resolveRunAsAccount } from "./run-as";
 import {
   evaluateAggregate,
   outcomeTriggerFingerprint,
@@ -235,9 +236,15 @@ async function sweepExpiredWaitLocks(
         await args.deps.runStore.deleteWaitLock(lock.id);
         continue;
       }
+      // Before the lock goes: a failed lookup leaves the wait to be retried.
+      const runAs = await resolveRunAsAccount({
+        deps: args.deps,
+        runAs: automation.runAs ?? null,
+      });
       await args.deps.runStore.deleteWaitLock(lock.id);
       await resumeRun(args.deps, {
         runId: lock.runId,
+        runAs,
         automation: {
           id: automation.id,
           name: automation.name,

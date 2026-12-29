@@ -43,6 +43,11 @@ export interface CheckEventArgs {
    * async reads (`explainOutcomeTrigger`). It replaces the config gate.
    */
   outcomeChecks?: ReadonlyMap<string, OutcomeTriggerExplanation>;
+  /**
+   * Why the automation's service account would not receive this event, by
+   * trigger id (see `eventReadProblems`). Absent or empty: it would.
+   */
+  readProblems?: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
@@ -160,6 +165,19 @@ async function checkTrigger({
         suggestion: "Compare the trigger's settings with the values of the event.",
       });
     }
+  }
+
+  const readProblems = args.readProblems?.get(triggerId) ?? [];
+  if (readProblems.length > 0) {
+    matched = false;
+    items.push({
+      kind: "trigger",
+      tone: "error",
+      title: "The service account may not read this event",
+      detail: readProblems.join(" "),
+      suggestion:
+        "Give the service account a team role or the access rule, or pick another one under Run as.",
+    });
   }
 
   if (trigger.filter) {

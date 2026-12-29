@@ -19,6 +19,7 @@ import { entityRef } from "@checkstack/automation-common";
 import { z } from "zod";
 import { type EmitHookFn } from "@checkstack/backend-api";
 import {
+  catalogAccess,
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
@@ -138,6 +139,13 @@ export const dependencyImpactPropagatedTrigger = defineTrigger({
   icon: "Network",
   payloadSchema: dependencyImpactPropagatedPayloadSchema,
   hook: dependencyHooks.impactPropagated,
+  // The list names every system the change reached, not only the source.
+  reads: ({ payload: p }) => [
+    {
+      rule: catalogAccess.system.read,
+      ids: [p.sourceSystemId, ...p.affectedSystems.map((s) => s.systemId)],
+    },
+  ],
   contextKey: ({ payload: p }) => p.sourceSystemId,
 });
 
