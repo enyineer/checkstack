@@ -173,6 +173,18 @@ describe("useEditorForm", () => {
     expect(result.current.baseline.name).toBe("B");
   });
 
+  it("markSaved with the sent value keeps later edits unsaved", () => {
+    const { result } = renderHook(() =>
+      useEditorForm<never, { name: string }>({ toForm: (data) => data, initial: { name: "" } }),
+    );
+    act(() => result.current.setForm({ name: "sent" }));
+    const sent = result.current.form;
+    act(() => result.current.setForm({ name: "later" }));
+    act(() => result.current.markSaved(sent));
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.baseline).toEqual({ name: "sent" });
+  });
+
   it("re-seeds when the key meta (dataUpdatedAt) changes", () => {
     let updatedAt = 1;
     let name = "First";

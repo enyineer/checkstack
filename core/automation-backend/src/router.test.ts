@@ -1046,6 +1046,29 @@ describe("Automation Router", () => {
       ).rejects.toThrow(/Trigger does-not-exist not found/);
     });
 
+    it("finds a trigger without an id by its derived id and by its event", async () => {
+      const created = await h.automationStore.create({
+        name: "X",
+        status: "enabled",
+        definition: {
+          ...sampleDefinition,
+          triggers: [
+            { event: "incident.created" },
+            { event: "healthcheck.system_degraded" },
+          ],
+        },
+        runAs: "app-test",
+      });
+      for (const triggerId of ["healthcheck_system_degraded", "healthcheck.system_degraded"]) {
+        const res = await call(
+          h.router.manualRun,
+          { automationId: created.id, triggerId, payload: {} },
+          { context: h.context },
+        );
+        expect(res.runId).toMatch(/^run-/);
+      }
+    });
+
     it("dispatches with the first trigger when none specified", async () => {
       const created = await h.automationStore.create({
         name: "X",

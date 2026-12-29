@@ -95,7 +95,12 @@ import {
 import { assignDefaultIds } from "../editor/action-helpers";
 import { assignDefaultTriggerIds } from "../editor/trigger-helpers";
 import { computeYamlMarkers } from "../editor/yaml-markers";
-import { parseYamlDefinition } from "../editor/yaml-definition";
+import {
+  parseYamlDefinition,
+  runSettingsOf,
+  withRunSettings,
+  type RunSettings,
+} from "../editor/yaml-definition";
 import { AutomationGroupCombobox } from "../components/AutomationGroupCombobox";
 import { AutomationNameField } from "../components/AutomationNameField";
 import { RunAsServiceAccountPicker } from "../components/RunAsServiceAccountPicker";
@@ -446,17 +451,27 @@ const AutomationEditContent: React.FC = () => {
     }
   }, [definition, tab]);
 
-  const switchTab = (next: EditTab) => {
-    if (next === tab) return;
-    if (tab === "yaml") {
+  // What is on the screen NOW, for code that runs after a server answer: the
+  // operator may have typed or changed the tab in the meantime.
+  const live = React.useRef({ tab, yamlText });
+  live.current = { tab, yamlText };
+
+  /**
+   * Change the mode without losing what was written in the one before. False
+   * when the YAML cannot be carried over: the mode stays, and a toast says why.
+   */
+  const switchTab = (next: EditTab): boolean => {
+    const from = live.current;
+    if (next === from.tab) return true;
+    if (from.tab === "yaml") {
       // Commit YAML into definition before switching to Visual.
       // Don't switch tabs while the YAML is unparseable or not shaped like a
       // definition (a half-typed `:` parses to `{ "": null }`, which the
       // visual editor cannot render) - the operator would lose their edits.
-      const parsed = parseYamlDefinition({ yamlText });
+      const parsed = parseYamlDefinition({ yamlText: from.yamlText });
       if (!parsed.ok) {
         toastError(toast, "Fix the YAML before you switch", parsed.error);
-        return;
+        return false;
       }
       // Switching modes is one undo step (the parsed YAML included).
       history.record({ coalesceKey: null });
@@ -465,6 +480,28 @@ const AutomationEditContent: React.FC = () => {
       history.record({ coalesceKey: null });
     }
     setTab(next);
+    return true;
+  };
+
+  // `definition` is what the visual editor holds; on the YAML tab the text is
+  // ahead of it. This is the definition a save would send, from either.
+  const parsedYaml = React.useMemo(
+    () => (tab === "yaml" ? parseYamlDefinition({ yamlText }) : undefined),
+    [tab, yamlText],
+  );
+  const currentDefinition = parsedYaml?.ok ? parsedYaml.definition : definition;
+
+  // The "Advanced" card is there on both tabs and writes to the active one.
+  const runSettings = runSettingsOf(currentDefinition);
+  const canChangeRunSettings = parsedYaml?.ok !== false;
+  const setRunSettings = (settings: Partial<RunSettings>) => {
+    if (tab === "visual") {
+      setDefinition({ ...definition, ...settings });
+      return;
+    }
+    history.record();
+    setYamlText(withRunSettings({ yamlText, settings }));
+    setSideDirty(true);
   };
 
   // Not gated: a sandboxed validation dry-run (type-scoped), not a resource
@@ -553,11 +590,6 @@ const AutomationEditContent: React.FC = () => {
   const updateMutation = client.updateAutomation.useGatedMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the automation" },
     gateInput: !isNew && automationId ? { id: automationId } : undefined,
-    onSuccess: () => {
-      editor.markSaved();
-      setSideDirty(false);
-      guard.markSaved();
-    },
   });
 
   // Effective edit permission, derived from the FUSED mutation gates (create for
@@ -612,6 +644,8 @@ const AutomationEditContent: React.FC = () => {
     // A save attempt reveals every error; if something blocks, take the user
     // to the first problem instead of silently doing nothing.
     visibility.markSubmitted();
+    const committed = commitActiveTab();
+    if (!committed) return;
     // Block here only on what is known fresh: the field errors and the
     // client-side placeholder check. The server's definition issues are
     // debounced and can be stale for a moment after an edit (a trigger was just
@@ -620,14 +654,17 @@ const AutomationEditContent: React.FC = () => {
     const freshBlockers = summarizeBlockingIssues({
       nameError,
       runAsError,
-      definitionIssues: findTemplatePlaceholders(definition),
+      definitionIssues: findTemplatePlaceholders(committed),
     });
     if (freshBlockers.length > 0) {
       handleResolveBlocker(freshBlockers[0]!);
       return;
     }
-    const committed = commitActiveTab();
-    if (!committed) return;
+
+    // Exactly what this save sends. The operator may go on editing while it
+    // runs; only this becomes the saved state, the rest stays unsaved.
+    const sent = { form: { ...editor.form, definition: committed }, yamlText };
+    editor.patch({ definition: committed });
 
     // The top-level form `name`/`description` are the source of truth and
     // overwrite whatever the definition carried (e.g. the starter's "New
@@ -670,29 +707,44 @@ const AutomationEditContent: React.FC = () => {
         teamId: ownerTeamId ?? undefined,
       });
     } else if (automationId) {
-      updateMutation.mutate({
-        id: automationId,
-        name,
-        description: description || undefined,
-        group: trimmedGroup || null,
-        runAs: runAsApplicationId,
-        status: statusEnabled ? "enabled" : "disabled",
-        definition: merged,
-      });
+      updateMutation.mutate(
+        {
+          id: automationId,
+          name,
+          // Null clears it; an absent key would leave the old text in place.
+          description: description.trim() || null,
+          group: trimmedGroup || null,
+          runAs: runAsApplicationId,
+          status: statusEnabled ? "enabled" : "disabled",
+          definition: merged,
+        },
+        {
+          onSuccess: () => {
+            editor.markSaved(sent.form);
+            if (live.current.tab === "visual" || live.current.yamlText === sent.yamlText) {
+              setSideDirty(false);
+            }
+          },
+        },
+      );
     }
   };
 
   const handleManualRun = () => {
-    if (!automationId) return;
-    const committed = commitActiveTab();
-    if (!committed) return;
-    if (committed.triggers.length === 0) {
-      toast.error("Add a trigger before you run it.");
+    // A run starts what is SAVED, so the dialog offers those triggers: one that
+    // was only just added here does not exist on the server yet.
+    const triggers = savedDefinition?.triggers ?? [];
+    if (triggers.length === 0) {
+      toast.error(
+        definition.triggers.length === 0
+          ? "Add a trigger before you run it."
+          : "Save the automation before you run it.",
+      );
       return;
     }
     // Choose the trigger + edit the event payload in a dialog (pre-filled
     // from the trigger's last run) instead of firing with an empty payload.
-    setRunNowTriggers(committed.triggers);
+    setRunNowTriggers(triggers);
   };
 
   const tabItems = [
@@ -715,13 +767,13 @@ const AutomationEditContent: React.FC = () => {
   const allIssues = React.useMemo(
     () =>
       withFieldLabels({
-        issues: [...validationErrors, ...findTemplatePlaceholders(definition)],
-        definition,
+        issues: [...validationErrors, ...findTemplatePlaceholders(currentDefinition)],
+        definition: currentDefinition,
         schemaOf: (id) =>
           (actionInfos ?? []).find((info) => info.qualifiedId === id)?.configSchema ??
           (triggerInfos ?? []).find((info) => info.qualifiedId === id)?.configSchema,
       }),
-    [validationErrors, definition, actionInfos, triggerInfos],
+    [validationErrors, currentDefinition, actionInfos, triggerInfos],
   );
   // The top-level `name` lives outside `definition`, so the definition
   // validator never checks it — an empty name slipped through to the create
@@ -735,7 +787,8 @@ const AutomationEditContent: React.FC = () => {
     runAsApplicationId.trim().length === 0
       ? requiredMessage({ field: "service account", verb: "choose" })
       : undefined;
-  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isSaving =
+    createMutation.isPending || updateMutation.isPending || validateMutation.isPending;
   // Field-level errors stay quiet until the field was touched or a save was
   // attempted (see `validation-visibility.ts`).
   const visibility = useValidationVisibilityState();
@@ -761,10 +814,10 @@ const AutomationEditContent: React.FC = () => {
   const [focusRequest, setFocusRequest] = React.useState<
     BlockingIssue | undefined
   >();
-  const handleResolveBlocker = React.useCallback((blocker: BlockingIssue) => {
-    if (blocker.target.kind === "definition") setTab("visual");
+  const handleResolveBlocker = (blocker: BlockingIssue) => {
+    if (blocker.target.kind === "definition" && !switchTab("visual")) return;
     setFocusRequest(blocker);
-  }, []);
+  };
   React.useEffect(() => {
     if (!focusRequest) return;
     if (focusRequest.target.kind === "field") focusBlocker({ field: focusRequest.target.field });
@@ -780,7 +833,8 @@ const AutomationEditContent: React.FC = () => {
     onSave: () => {
       if (dirty || isNew) void handleSave();
     },
-    enabled: canManage && !isSaving && !validateMutation.isPending,
+    pending: isSaving,
+    enabled: canManage,
   });
 
   // One undo step, so a discard by mistake can be taken back.
@@ -859,7 +913,9 @@ const AutomationEditContent: React.FC = () => {
       ) : (
         <StepPanelProvider>
         <StepPanelLayout>
-        <div className="space-y-4">
+        {/* A create leaves this page when it is done, so an edit made meanwhile
+            would be lost: nothing can be changed until then. */}
+        <div className="space-y-4" inert={isNew && isSaving}>
           {isLocked && provenance && (
             <GitOpsLockBanner provenance={provenance} />
           )}
@@ -1029,18 +1085,18 @@ const AutomationEditContent: React.FC = () => {
                 <FormRow
                   label="If it is already running"
                   htmlFor="mode"
-                  hint={CONCURRENCY_MODE_LABELS[definition.mode].description}
+                  hint={CONCURRENCY_MODE_LABELS[runSettings.mode].description}
                 >
                   <Select
-                    value={definition.mode}
+                    value={runSettings.mode}
                     onValueChange={(value) => {
                       const option = optionsOf(CONCURRENCY_MODE_LABELS).find(
                         (candidate) => candidate.value === value,
                       );
                       if (!option) return;
-                      setDefinition({ ...definition, mode: option.value });
+                      setRunSettings({ mode: option.value });
                     }}
-                    disabled={!canManage}
+                    disabled={!canManage || !canChangeRunSettings}
                   >
                     <SelectTrigger id="mode">
                       <SelectValue />
@@ -1057,18 +1113,17 @@ const AutomationEditContent: React.FC = () => {
                 <FormRow
                   label="What counts as already running"
                   htmlFor="concurrency_scope"
-                  hint={CONCURRENCY_SCOPE_LABELS[definition.concurrency_scope].description}
+                  hint={CONCURRENCY_SCOPE_LABELS[runSettings.concurrency_scope].description}
                 >
                   <Select
-                    value={definition.concurrency_scope}
+                    value={runSettings.concurrency_scope}
                     onValueChange={(value) => {
-                      setDefinition({
-                        ...definition,
+                      setRunSettings({
                         concurrency_scope:
                           value === "context_key" ? "context_key" : "automation",
                       });
                     }}
-                    disabled={!canManage}
+                    disabled={!canManage || !canChangeRunSettings}
                   >
                     <SelectTrigger id="concurrency_scope">
                       <SelectValue />
@@ -1083,7 +1138,7 @@ const AutomationEditContent: React.FC = () => {
                   </Select>
                 </FormRow>
                 {/* Only these two choices let several runs exist at once. */}
-                {usesMaxRuns({ mode: definition.mode }) && (
+                {usesMaxRuns({ mode: runSettings.mode }) && (
                   <FormRow
                     label="Most runs at the same time"
                     htmlFor="max_runs"
@@ -1094,14 +1149,13 @@ const AutomationEditContent: React.FC = () => {
                       type="number"
                       min={1}
                       max={1000}
-                      value={definition.max_runs}
+                      value={runSettings.max_runs}
                       onChange={(e) => {
-                        setDefinition({
-                          ...definition,
+                        setRunSettings({
                           max_runs: Math.min(1000, Math.max(1, Number(e.target.value))),
                         });
                       }}
-                      disabled={!canManage}
+                      disabled={!canManage || !canChangeRunSettings}
                     />
                   </FormRow>
                 )}
@@ -1125,7 +1179,7 @@ const AutomationEditContent: React.FC = () => {
               message: blocker.message,
             }))}
             dirty={dirty}
-            pending={isSaving || validateMutation.isPending}
+            pending={isSaving}
             onSave={() => void handleSave()}
             onDiscard={isNew ? undefined : discard}
             onJump={(anchor) => {

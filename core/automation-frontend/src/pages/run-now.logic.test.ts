@@ -168,3 +168,14 @@ describe("an event written by hand", () => {
     });
   });
 });
+
+describe("triggers without an id", () => {
+  it("go by the id they run under, so the chosen one is started", () => {
+    const triggers: Trigger[] = [{ event: "incident.created" }, { event: "healthcheck.system_degraded" }];
+    const options = triggerOptions({ triggers, nameOf: (event) => event, detailOf: () => undefined });
+    expect(options.map((option) => option.value)).toEqual([
+      "incident_created",
+      "healthcheck_system_degraded",
+    ]);
+  });
+});

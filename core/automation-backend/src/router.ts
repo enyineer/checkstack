@@ -860,8 +860,11 @@ export function createAutomationRouter(deps: RouterDeps) {
       }
 
       const triggers = automation.definition.triggers;
+      // A trigger without an id runs under one derived from its event. The
+      // event itself is accepted too, for callers that only know that.
       const selectedTrigger = input.triggerId
-        ? triggers.find((t) => (t.id ?? t.event) === input.triggerId)
+        ? (triggers.find((t) => (t.id ?? deriveTriggerId(t)) === input.triggerId) ??
+          triggers.find((t) => t.id === undefined && t.event === input.triggerId))
         : triggers[0];
       if (!selectedTrigger) {
         throw new ORPCError("BAD_REQUEST", {
@@ -883,7 +886,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           definition: automation.definition,
           runAs: automation.runAs ?? null,
         },
-        triggerId: selectedTrigger.id ?? selectedTrigger.event,
+        triggerId: selectedTrigger.id ?? deriveTriggerId(selectedTrigger),
         triggerEventId: selectedTrigger.event,
         payload: input.payload,
         // Attribute the manual run to whoever invoked it.

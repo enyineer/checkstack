@@ -1,7 +1,11 @@
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, parseDocument } from "yaml";
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
-import type { AutomationDefinition } from "@checkstack/automation-common";
+import {
+  AutomationModeSchema,
+  ConcurrencyScopeSchema,
+  type AutomationDefinition,
+} from "@checkstack/automation-common";
 
 /**
  * The structure the visual editor needs to render a definition: a mapping
@@ -53,4 +57,36 @@ export function parseYamlDefinition({
     actions: shape.data.actions ?? [],
   } as AutomationDefinition;
   return { ok: true, definition };
+}
+
+/** The settings of the "Advanced" card, which is there in both modes. */
+export type RunSettings = Pick<
+  AutomationDefinition,
+  "mode" | "concurrency_scope" | "max_runs"
+>;
+
+/**
+ * The run settings of a definition that may come from half-written YAML: one
+ * that is missing or not valid shows as its default (the validator names it).
+ */
+export function runSettingsOf(definition: AutomationDefinition): RunSettings {
+  const { mode, concurrency_scope, max_runs } = definition;
+  return {
+    mode: AutomationModeSchema.safeParse(mode).data ?? "single",
+    concurrency_scope: ConcurrencyScopeSchema.safeParse(concurrency_scope).data ?? "automation",
+    max_runs: z.number().safeParse(max_runs).data ?? 10,
+  };
+}
+
+/** The YAML text with these settings written into it; comments stay. */
+export function withRunSettings({
+  yamlText,
+  settings,
+}: {
+  yamlText: string;
+  settings: Partial<RunSettings>;
+}): string {
+  const document = parseDocument(yamlText);
+  for (const [key, value] of Object.entries(settings)) document.set(key, value);
+  return document.toString();
 }

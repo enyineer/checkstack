@@ -37,13 +37,14 @@ import {
   triggerOptions,
   valueAt,
   type RunNowField,
+  triggerKey,
 } from "../pages/run-now.logic";
 
 export interface RunNowDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   automationId: string;
-  /** The automation's triggers (from the committed definition). */
+  /** The triggers of the saved automation: a run starts what is saved. */
   triggers: ReadonlyArray<Trigger>;
   pending: boolean;
   onRun: (input: { triggerId: string | undefined; payload: Record<string, unknown> }) => void;
@@ -81,8 +82,8 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
   const [text, setText] = React.useState("{}");
   const [source, setSource] = React.useState<"last-run" | "schema">("schema");
 
-  const selected = triggers.find((t) => (t.id ?? t.event) === triggerId) ?? triggers[0];
-  const selectedKey = selected ? (selected.id ?? selected.event) : undefined;
+  const selected = triggers.find((t) => triggerKey(t) === triggerId) ?? triggers[0];
+  const selectedKey = selected && triggerKey(selected);
   const infoOf = (event: string) => triggerInfos?.items.find((t) => t.qualifiedId === event);
   const info = selected && infoOf(selected.event);
 
@@ -316,7 +317,7 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
             disabled={!parsed.ok || pending || loading || !selected}
             onClick={() => {
               if (!parsed.ok) return;
-              onRun({ triggerId: selected?.id, payload: parsed.payload });
+              onRun({ triggerId: selectedKey, payload: parsed.payload });
             }}
           >
             <Play className="mr-1 h-4 w-4" aria-hidden />

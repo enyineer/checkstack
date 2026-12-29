@@ -1,6 +1,7 @@
 import {
   ENTITY_REF_META_KEY,
   RUN_SUBJECT_KINDS,
+  deriveTriggerId,
   type Trigger,
 } from "@checkstack/automation-common";
 import { humanizeKey } from "@checkstack/ui";
@@ -25,6 +26,11 @@ interface JsonSchemaNode {
 }
 
 type EventPayload = Record<string, unknown>;
+
+/** The id a trigger runs under; YAML and GitOps may leave it out. */
+export function triggerKey(trigger: Trigger): string {
+  return trigger.id ?? deriveTriggerId(trigger.event);
+}
 
 /** The node itself, or the first variant that is not "nothing". */
 function concrete(node: JsonSchemaNode): JsonSchemaNode {
@@ -128,7 +134,7 @@ export function initialRunNowPayload({
   payloadSchema: unknown;
   isOutcome: boolean;
 }): { payload: EventPayload; source: "last-run" | "schema" } {
-  const last = recentRuns.find((run) => run.triggerId === (trigger.id ?? trigger.event));
+  const last = recentRuns.find((run) => run.triggerId === triggerKey(trigger));
   if (last && Object.keys(last.triggerPayload).length > 0) {
     return { payload: last.triggerPayload, source: "last-run" };
   }
@@ -278,7 +284,7 @@ export function triggerOptions({
     const twins = texts.filter((other) => other === text).length;
     const position = texts.slice(0, index + 1).filter((other) => other === text).length;
     return {
-      value: trigger.id ?? trigger.event,
+      value: triggerKey(trigger),
       label: twins > 1 ? `${text} (${position} of ${twins})` : text,
     };
   });

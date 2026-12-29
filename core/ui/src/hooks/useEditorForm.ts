@@ -100,10 +100,12 @@ export interface EditorForm<TData, TForm> {
   /** Throw away edits: back to the last loaded or saved value. */
   reset: () => void;
   /**
-   * Treat the current form as saved (re-baseline) without running a `submit`.
-   * For editors that save through a plain `mutate({ onSuccess })`.
+   * Treat the form as saved (re-baseline) without running a `submit`. For
+   * editors that save through a plain `mutate({ onSuccess })`: pass the value
+   * that was SENT, so what was edited while the save ran stays unsaved. Without
+   * an argument it is the current form.
    */
-  markSaved: () => void;
+  markSaved: (saved?: TForm) => void;
   /** A `submit` run is in flight. */
   isSubmitting: boolean;
   /**
@@ -230,7 +232,7 @@ export function useEditorForm<TData, TForm>({
   }, []);
 
   const reset = useCallback(() => setForm(baseline), [baseline]);
-  const markSaved = useCallback(() => setBaseline(form), [form]);
+  const markSaved = useCallback((saved: TForm = form) => setBaseline(saved), [form]);
 
   const submit = useCallback(
     async (run: (value: TForm) => Promise<unknown>): Promise<boolean> => {

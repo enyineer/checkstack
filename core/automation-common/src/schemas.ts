@@ -1381,7 +1381,11 @@ export type CreateAutomationInput = z.infer<typeof CreateAutomationInputSchema>;
 export const UpdateAutomationInputSchema = z.object({
   id: ResourceIdSchema.describe("Id of the automation to update."),
   name: z.string().min(1).max(200).optional().describe("New name."),
-  description: z.string().max(5000).optional().describe("New description."),
+  description: z
+    .string()
+    .max(5000)
+    .nullish()
+    .describe("New description; null clears it."),
   /**
    * `null` clears the group (back to Ungrouped); `undefined` leaves it
    * unchanged; a string sets it. Modeled with `.nullish()` so the set-builder
