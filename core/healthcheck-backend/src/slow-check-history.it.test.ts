@@ -1,6 +1,6 @@
 /**
  * Integration test (real Postgres): the history the slow-check classifier reads
- * carries the shortened timeout a failed probe had.
+ * carries the shortened timeout a failed probe had, and only runs of the core.
  *
  * Gated behind `CHECKSTACK_IT=1`.
  */
@@ -44,5 +44,23 @@ describe.skipIf(!isIntegrationEnabled())("slow-check history (real Postgres)", (
       limit: 20,
     });
     expect(runs.map((entry) => entry.shortenedTimeoutMs)).toEqual([1000, undefined, undefined, undefined]);
+  });
+
+  it("leaves out runs reported by satellites", async () => {
+    const run = { configurationId: CONFIG_ID, systemId: "S2", status: "healthy" as const };
+    await testDb.db.insert(schema.healthCheckRuns).values([
+      { ...run, latencyMs: 1, timestamp: new Date(1000) },
+      { ...run, latencyMs: 2, timestamp: new Date(2000), sourceId: "satellite-1" },
+      { ...run, latencyMs: 3, timestamp: new Date(3000) },
+      { ...run, latencyMs: 4, timestamp: new Date(4000), sourceId: "satellite-1" },
+    ]);
+    const runs = await fetchRecentRunsForSlice({
+      db: testDb.db,
+      configId: CONFIG_ID,
+      systemId: "S2",
+      environmentId: null,
+      limit: 2,
+    });
+    expect(runs.map((entry) => entry.latencyMs)).toEqual([3, 1]);
   });
 });

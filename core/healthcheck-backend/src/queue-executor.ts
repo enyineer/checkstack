@@ -124,8 +124,11 @@ function toHealthEntityView(state: AggregatedHealth): HealthEntityState {
 }
 
 /**
- * Read the most recent runs for ONE (config, system, environment) slice,
- * newest-first, projected to the fields the slow-check classifier needs. Used
+ * Read the most recent runs the CORE did for ONE (config, system, environment)
+ * slice, newest-first, projected to the fields the slow-check classifier needs.
+ * Runs reported by satellites are left out: they measure the target from another
+ * place and with another clock, so they say nothing about how long a probe holds
+ * a core slot, nor whether the core already ran the slice. Used
  * only when the slow-check bulkhead is enabled; keyed on the SAME
  * `environmentId` the job runs (an env-less job reads the `environment_id IS
  * NULL` slice), so the classification reflects exactly this slice's streak.
@@ -155,6 +158,7 @@ export async function fetchRecentRunsForSlice(props: {
         environmentId === null
           ? isNull(healthCheckRuns.environmentId)
           : eq(healthCheckRuns.environmentId, environmentId),
+        isNull(healthCheckRuns.sourceId),
       ),
     )
     .orderBy(desc(healthCheckRuns.timestamp))
@@ -1240,7 +1244,7 @@ async function executeHealthCheckJob(props: {
           environmentId: sliceEnvironmentId,
           limit: slowCheckRuntime.recentRunsLimit,
         });
-        // Another pod ran the slice while this run was waiting: nothing to add.
+        // Another core pod ran the slice while this run was waiting: nothing to add.
         const lastRunAt = recentRuns[0]?.timestamp;
         if (turn && lastRunAt && lastRunAt > turn.deferredAt) return;
         const deferredAt = new Date();

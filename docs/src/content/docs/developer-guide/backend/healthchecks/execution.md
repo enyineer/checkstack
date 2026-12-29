@@ -126,7 +126,8 @@ can pin a concurrency slot per check for the full timeout and let the backlog
 climb unbounded while healthy checks wait. The bulkhead
 (`slow-check-admission.ts`) prevents that.
 
-For each slice the admission logic classifies the recent runs:
+For each slice the admission logic classifies the recent runs of the core. Runs
+that a satellite reported for the same slice do not count:
 
 - A **healthy** slice is never gated: it always runs at the full configured
   timeout.

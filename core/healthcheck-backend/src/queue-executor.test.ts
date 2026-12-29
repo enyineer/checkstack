@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, it, expect, beforeEach } from "bun:test";
 import {
   setupHealthCheckWorker,
@@ -1785,6 +1787,21 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     timestamp: new Date(),
   });
 
+  interface RecentRunRow {
+    environmentId: string | null;
+    status: "healthy" | "unhealthy";
+    latencyMs: number | null;
+    timestamp: Date;
+    /** Set for a run a satellite reported. */
+    sourceId?: string;
+  }
+
+  /** What the database returns: satellite runs too, unless the query excludes them. */
+  const selectRuns = ({ rows, where }: { rows: RecentRunRow[]; where: SQL }) =>
+    new PgDialect().sqlToQuery(where).sql.includes('"source_id" is null')
+      ? rows.filter((row) => row.sourceId === undefined)
+      : rows;
+
   /**
    * Drive ONE env-less job with the slow-check bulkhead enabled and a
    * configurable recent-run history + lane. Captures whether the collector
@@ -1798,11 +1815,11 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     collectorError,
   }: {
     /** What the slice's history is when a deferred run gets its turn. */
-    recentRunsLater?: Array<{ environmentId: string | null; status: "healthy" | "unhealthy"; latencyMs: number | null; timestamp: Date }>;
+    recentRunsLater?: RecentRunRow[];
     /** Runs after the tick; the deferred run it starts is awaited. */
     afterFirstTick?: () => void;
     collectorError?: string;
-    recentRuns: Array<{ environmentId: string | null; status: "healthy" | "unhealthy"; latencyMs: number | null; timestamp: Date }>;
+    recentRuns: RecentRunRow[];
     slowCheckRuntime: SlowCheckRuntime;
   }): Promise<{
     collectorRan: boolean;
@@ -1858,9 +1875,13 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
       if (selectCallCount === 2) {
         return {
           from: mock(() => ({
-            where: mock(() => ({
+            where: mock((where: SQL) => ({
               orderBy: mock(() => ({
-                limit: mock(() => Promise.resolve(tick === 1 ? recentRuns : recentRunsLater)),
+                limit: mock(() =>
+                  Promise.resolve(
+                    selectRuns({ rows: tick === 1 ? recentRuns : recentRunsLater, where }),
+                  ),
+                ),
               })),
             })),
           })),
@@ -1981,6 +2002,24 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     expect(collectorRan).toBe(false);
     expect(ranAfterFirstTick).toBe(true);
     expect(runInserted).toBe(true);
+    expect(lane.active).toBe(0);
+  });
+
+  it("still starts the deferred run when a satellite reported the slice meanwhile", async () => {
+    const lane = new SuspectLane(1);
+    lane.tryAdmit("other:slice:_");
+    const { ranAfterFirstTick } = await runWithBulkhead({
+      recentRuns: [slowFail(), slowFail(), slowFail()],
+      recentRunsLater: [
+        { ...slowFail(), timestamp: new Date(Date.now() + 60_000), sourceId: "satellite-1" },
+        slowFail(),
+        slowFail(),
+        slowFail(),
+      ],
+      slowCheckRuntime: makeRuntime(lane),
+      afterFirstTick: () => lane.release("other:slice:_"),
+    });
+    expect(ranAfterFirstTick).toBe(true);
     expect(lane.active).toBe(0);
   });
 
