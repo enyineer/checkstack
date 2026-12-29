@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { type EmitHookFn, type OutboxExecutor } from "@checkstack/backend-api";
-import { Versioned } from "@checkstack/common";
+import { defineAccessRule, testPluginMetadata, Versioned } from "@checkstack/common";
 import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 import {
   AutomationDefinitionSchema,
@@ -188,17 +188,47 @@ export function permissiveRegistries({
   };
 }
 
+/** The rule the account needs to receive `test.watched`. */
+export const WATCH_RULE = defineAccessRule({
+  plugin: testPluginMetadata({ pluginId: "test" }),
+  resource: "watch",
+  level: "read",
+  label: "Watched thing",
+  labelPlural: "Watched things",
+  description: "Watch things",
+});
+
+/** A registry with one trigger that needs {@link WATCH_RULE}. */
+export function gatedTriggerRegistry(): TriggerRegistry {
+  const registry = createTriggerRegistry();
+  registry.register(
+    defineTrigger({
+      id: "watched",
+      label: "Something watched changed",
+      category: "Test",
+      payloadSchema: z.object({}),
+      setup: neverFires,
+      requiredAccessRules: [WATCH_RULE],
+    }),
+    testPluginMetadata({ pluginId: "test" }),
+  );
+  return registry;
+}
+
 /** A write path over `store`; `applications` are the run-as ids that exist. */
 export function createTestWrites({
   automationStore,
   registries = permissiveRegistries(),
   applications = ["app-1"],
+  accessRules = {},
   emitHook = async () => {},
 }: {
   automationStore: AutomationStore;
   /** Defaults to ones that accept every trigger and action id. */
   registries?: Parameters<typeof createAutomationWrites>[0]["registries"];
   applications?: string[];
+  /** The access rules of a run-as id (none by default). */
+  accessRules?: Record<string, string[]>;
   /** Receives the `core.resource.*` announcements of every write. */
   emitHook?: EmitHookFn;
 }): AutomationWrites {
@@ -214,7 +244,7 @@ export function createTestWrites({
               name: applicationId,
               roles: [],
               teamIds: [],
-              accessRules: [],
+              accessRules: accessRules[applicationId] ?? [],
             }
           : null,
     },

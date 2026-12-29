@@ -1,15 +1,9 @@
 import { ORPCError } from "@orpc/server";
-import type { AuthUser } from "@checkstack/backend-api";
-import { isStoredSecretMarker } from "@checkstack/common";
+import { mergeConfigSecrets, type AuthUser } from "@checkstack/backend-api";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import {
-  dedupeDestinationSecretConflicts,
-  scanDestinationSecretScope,
-  type DestinationSecretConflicts,
-} from "@checkstack/secrets-backend";
-import {
-  holdsSecretUseRule,
-  secretUseHint,
+  authorizeStoredSecretUse,
+  type StoredSecretAuthorization,
 } from "@checkstack/secrets-common";
 import {
   collectProviderActions,
@@ -19,75 +13,75 @@ import {
 import { hasGlobalAutomationManage } from "./write-access";
 
 /**
- * Write-time guard against redirecting a STORED step credential (the
- * automation twin of the health-check rule in
- * `healthcheck-backend/src/destination-secret-access.ts`).
+ * Write-time and test-time guard against sending a STORED step secret
+ * somewhere new (the automation side of the shared rule in
+ * `@checkstack/secrets-common`).
  *
- * An update that changes a step's `x-destination` field (e.g. the webhook URL)
- * while keeping a stored secret of that step (an untouched marker, a blank /
- * absent field, the same `${{ secrets.NAME }}` reference, or a marker copied
- * from another step) would send that credential to the new destination. That
- * needs the global automation manage rule, `secrets.secret-reference.operate`
- * (or `*`), or a trusted service (GitOps apply, S2S). Otherwise the update is
- * FORBIDDEN until the secret is re-entered or cleared.
+ * A secret is authorized per USE, not per name: the same step, the same field,
+ * the same destination and the same text that can read it. Adding the reference
+ * to another step, changing the address it goes to, or changing the script that
+ * reads it from `secretEnv` is a new use. That needs the global automation
+ * manage rule, `secrets.secret-reference.operate` (or `*`), or a trusted
+ * service (GitOps apply, S2S). Otherwise the secret has to be typed again.
  *
- * The check is per step: a step's secrets are only ever sent by that step. A
- * step with no stored counterpart (new, duplicated, moved without an id)
- * compares against nothing, so any destination it has counts as changed.
+ * The check is per step: a step's secrets are only ever read by that step.
  *
- * Handler-enforced; pinned by `destination-secret-access.test.ts` and
- * surfaced via `accessNote` on `updateAutomation`.
+ * Handler-enforced; pinned by `destination-secret-access.test.ts` and surfaced
+ * via `accessNote` on `updateAutomation` and `testStep`.
  */
-export function findAutomationDestinationSecretConflicts({
-  stored,
-  incoming,
-  getActionSchema,
-}: {
-  stored: AutomationDefinition;
-  incoming: AutomationDefinition;
-  getActionSchema: GetActionSchema;
-}): DestinationSecretConflicts {
-  const partnerOf = createStepPairing(stored);
-  const conflicts: DestinationSecretConflicts = {
-    changedDestinations: [],
-    keptSecrets: [],
-  };
-  for (const located of collectProviderActions(incoming.actions)) {
-    const schema = getActionSchema(located.node.action);
-    if (!schema) continue;
-    const step: DestinationSecretConflicts = {
-      changedDestinations: [],
-      keptSecrets: [],
-    };
-    scanDestinationSecretScope({
-      schema,
-      incoming: located.node.config,
-      stored: partnerOf(located)?.config,
-      prefix: `${located.path}.config`,
-      result: step,
-      isStoredHandle: isStoredSecretMarker,
-    });
-    // Only a conflict when the SAME step keeps a secret and moves.
-    if (step.changedDestinations.length > 0 && step.keptSecrets.length > 0) {
-      conflicts.changedDestinations.push(...step.changedDestinations);
-      conflicts.keptSecrets.push(...step.keptSecrets);
-    }
-  }
-  return dedupeDestinationSecretConflicts(conflicts);
+interface StepConfig {
+  action: string;
+  config: Record<string, unknown>;
 }
 
-export type AutomationDestinationSecretAuthorization =
-  | { allowed: true }
-  | {
-      allowed: false;
-      secretFields: string[];
-      destinationFields: string[];
-      message: string;
-    };
+/**
+ * PURE: may the caller save or test this ONE step?
+ *
+ * Allowed when the step uses its secrets just as some stored step of the same
+ * action does, so renaming, moving or copying a step is no new use. A blank
+ * secret field keeps the secret of `partner` (the stored step a save merges
+ * this one with), so it is filled in from there before anything is compared.
+ */
+export function resolveStepSecretAccess({
+  user,
+  path,
+  step,
+  stored,
+  partner,
+  getActionSchema,
+}: {
+  user: AuthUser | undefined;
+  /** Prefix of the reported field paths. */
+  path: string;
+  step: StepConfig;
+  stored: AutomationDefinition;
+  partner?: StepConfig;
+  getActionSchema: GetActionSchema;
+}): StoredSecretAuthorization {
+  const schema = getActionSchema(step.action);
+  if (!schema) return { allowed: true };
+  const incoming = mergeConfigSecrets({
+    schema,
+    incoming: step.config,
+    stored: partner?.config,
+  });
+  const sameAction = collectProviderActions(stored.actions)
+    .map(({ node }) => node)
+    .filter((node) => node.action === step.action);
+  // The partner first (it words the refusal), and nothing last: a step that
+  // uses no stored secret passes without any counterpart.
+  const verdicts = [partner, ...sameAction, undefined].map((candidate) =>
+    authorizeStoredSecretUse({
+      principal: user,
+      holdsGlobalManage: hasGlobalAutomationManage(user),
+      scopes: [{ path, schema, stored: candidate?.config, incoming }],
+    }),
+  );
+  if (verdicts.some((verdict) => verdict.allowed)) return { allowed: true };
+  return verdicts[partner || sameAction.length === 0 ? 0 : 1] ?? { allowed: true };
+}
 
-const leafName = (path: string): string => path.slice(path.lastIndexOf(".") + 1);
-
-/** PURE decision for an automation update. */
+/** PURE decision for an automation update: every step, all fields at once. */
 export function resolveAutomationDestinationSecretAccess({
   user,
   stored,
@@ -98,42 +92,39 @@ export function resolveAutomationDestinationSecretAccess({
   stored: AutomationDefinition;
   incoming: AutomationDefinition;
   getActionSchema: GetActionSchema;
-}): AutomationDestinationSecretAuthorization {
-  const { changedDestinations, keptSecrets } =
-    findAutomationDestinationSecretConflicts({ stored, incoming, getActionSchema });
-  if (changedDestinations.length === 0 || keptSecrets.length === 0) {
-    return { allowed: true };
-  }
-  // Covers services, `*` and the global automation manage rule.
-  if (hasGlobalAutomationManage(user)) return { allowed: true };
-  if (holdsSecretUseRule(user)) return { allowed: true };
-  const secrets = [...new Set(keptSecrets.map((path) => leafName(path)))].join(", ");
-  const destinations = [
-    ...new Set(changedDestinations.map((path) => leafName(path))),
-  ].join(", ");
+}): StoredSecretAuthorization {
+  const partnerOf = createStepPairing(stored);
+  const refused = collectProviderActions(incoming.actions)
+    .map((located) =>
+      resolveStepSecretAccess({
+        user,
+        path: `${located.path}.config`,
+        step: located.node,
+        stored,
+        partner: partnerOf(located),
+        getActionSchema,
+      }),
+    )
+    .filter((verdict) => !verdict.allowed);
+  const [first] = refused;
+  if (!first) return { allowed: true };
   return {
-    allowed: false,
-    secretFields: keptSecrets,
-    destinationFields: changedDestinations,
-    message:
-      `Re-enter ${secrets} when changing ${destinations}. A stored secret is not ` +
-      `sent to a new address without it. ` +
-      secretUseHint({ orElse: "or to make the change for you" }),
+    ...first,
+    secretFields: refused.flatMap((verdict) => verdict.secretFields),
+    destinationFields: refused.flatMap((verdict) => verdict.destinationFields),
   };
 }
 
-/** Throwing wrapper used by the router: FORBIDDEN naming the field paths. */
-export function assertAutomationDestinationSecretsAllowed(
-  input: Parameters<typeof resolveAutomationDestinationSecretAccess>[0],
+/** Throws FORBIDDEN naming the field paths of a refused verdict. */
+export function assertStoredSecretUseAllowed(
+  verdict: StoredSecretAuthorization,
 ): void {
-  const verdict = resolveAutomationDestinationSecretAccess(input);
-  if (!verdict.allowed) {
-    throw new ORPCError("FORBIDDEN", {
-      message: verdict.message,
-      data: {
-        secretFields: verdict.secretFields,
-        destinationFields: verdict.destinationFields,
-      },
-    });
-  }
+  if (verdict.allowed) return;
+  throw new ORPCError("FORBIDDEN", {
+    message: verdict.message,
+    data: {
+      secretFields: verdict.secretFields,
+      destinationFields: verdict.destinationFields,
+    },
+  });
 }

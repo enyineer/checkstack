@@ -5,6 +5,7 @@
  * problem BEFORE the incident is written, and the problem details go only into
  * ONE internal update.
  */
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { describe, expect, it, mock } from "bun:test";
 import { ORPCError } from "@orpc/server";
 import type { AuthUser } from "@checkstack/backend-api";
@@ -119,12 +120,12 @@ function harness({
   const resolveRunPrincipal = mock(async ({ runAs }: { runAs: string }) =>
     runAs === "app-bot" ? SERVICE_ACCOUNT : undefined,
   );
-  const onTimelineChanged = mock(async () => {});
+  const changed = mock(async () => {});
   const action = createIncidentActions({
     service,
     problemLinks: handle,
     resolveRunPrincipal,
-    onTimelineChanged,
+    aftermath: { refresh: async () => {}, created: async () => {}, changed },
   }).find((candidate) => candidate.id === "create")!;
   return {
     action,
@@ -134,12 +135,13 @@ function harness({
     link,
     createIncident,
     addUpdate,
-    onTimelineChanged,
+    changed,
     resolveRunPrincipal,
   };
 }
 
 const context = {
+  runAsAccess: fakeRunAsAccess({ id: "app-bot" }),
   consumedArtifacts: {},
   runId: "run-1",
   automationId: "auto-1",
@@ -174,7 +176,7 @@ describe("incident.create links problems (fromProblemIds)", () => {
     expect(h.assertReadable.mock.calls[0]![0]).toEqual({ problemIds: ["p1", "p2"], actor: SERVICE_ACCOUNT });
     expect(h.order).toEqual(["assertReadable", "createIncident", "link:p1", "link:p2", "addUpdate:internal"]);
     expect([...(h.linked.get(String(result.externalId)) ?? [])]).toEqual(["p1", "p2"]);
-    expect(h.onTimelineChanged).toHaveBeenCalledTimes(1);
+    expect(h.changed).toHaveBeenCalledTimes(1);
   });
 
   it("keeps problem details out of the public incident: only the internal update names them", async () => {

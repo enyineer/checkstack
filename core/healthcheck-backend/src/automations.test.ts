@@ -1,7 +1,8 @@
 /**
  * Behavior tests for the healthcheck automation triggers + actions.
  */
-import { triggerPayloadSchema } from "@checkstack/automation-backend-api";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
+import { runAsProblems, triggerPayloadSchema } from "@checkstack/automation-backend-api";
 import { describe, expect, it, mock } from "bun:test";
 import { coreHooks } from "@checkstack/backend-api";
 import { toJsonSchema } from "@checkstack/common";
@@ -28,6 +29,7 @@ import type { HealthCheckService } from "./service";
 const logger = createMockLogger() as Logger;
 
 const ctxBase = {
+  runAsAccess: fakeRunAsAccess(),
   runId: "run-1",
   automationId: "auto-1",
   contextKey: null,
@@ -494,4 +496,104 @@ describe("health-check actions config field help", () => {
       expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
     }
   });
+});
+
+describe("health check steps are held to the service account's access", () => {
+  const steps = ["run_now", "enable_assignment", "disable_assignment"];
+  const run = async (
+    id: string,
+    runAsAccess: ReturnType<typeof fakeRunAsAccess> | undefined,
+  ) => {
+    const { actions, setAssignmentEnabled, enqueueMock } = dryRunSetup({
+      assigned: true,
+    });
+    const action = actions.find((candidate) => candidate.id === id)!;
+    const dryRun = await action.dryRun!({ ...dryCtx, runAsAccess });
+    const result = await action.execute({ ...dryCtx, runAsAccess });
+    return {
+      ok: [dryRun.ok, result.ok],
+      text: `${dryRun.error} ${result.error}`,
+      writes:
+        setAssignmentEnabled.mock.calls.length + enqueueMock.mock.calls.length,
+    };
+  };
+
+  for (const id of steps) {
+    it(`${id} runs with a team role on the system`, async () => {
+      const verdict = await run(
+        id,
+        fakeRunAsAccess({
+          accessRules: [],
+          roles: { "catalog.system:sys-1": id === "run_now" ? "operate" : "manage" },
+        }),
+      );
+      expect(verdict.ok).toEqual([true, true]);
+      expect(verdict.writes).toBeGreaterThan(0);
+    });
+
+    it(`${id} changes nothing for anybody else`, async () => {
+      for (const access of [
+        undefined,
+        fakeRunAsAccess({
+          accessRules: ["healthcheck.healthcheck.read", "catalog.system.read"],
+        }),
+        fakeRunAsAccess({
+          accessRules: [],
+          roles: { "catalog.system:sys-2": "manage" },
+        }),
+        fakeRunAsAccess({ privateObjects: ["catalog.system:sys-1"] }),
+      ]) {
+        const verdict = await run(id, access);
+        expect(verdict.ok).toEqual([false, false]);
+        expect(verdict.writes).toBe(0);
+        expect(verdict.text).not.toContain("HTTP check");
+      }
+    });
+  }
+
+  it("running a check needs less than turning it on or off", async () => {
+    const operator = fakeRunAsAccess({
+      accessRules: ["healthcheck.healthcheck.operate", "catalog.system.read"],
+    });
+    expect((await run("run_now", operator)).ok).toEqual([true, true]);
+    expect((await run("enable_assignment", operator)).ok).toEqual([false, false]);
+  });
+});
+
+describe("a check that is private to a team", () => {
+  const payload = {
+    systemId: "sys-1",
+    configurationId: "cfg-1",
+    status: "unhealthy" as const,
+    environmentId: null,
+    result: { body: "collected" },
+    timestamp: "2026-01-01T00:00:00.000Z",
+  };
+  const CHECK = "healthcheck.healthcheck:cfg-1";
+  const account = (accessRules: string[], role?: "read" | "manage") =>
+    fakeRunAsAccess({
+      accessRules,
+      privateObjects: [CHECK],
+      roles: role ? { [CHECK]: role } : {},
+    });
+
+  for (const trigger of healthCheckTriggers) {
+    it(`reaches ${trigger.id} only through a role on the check`, async () => {
+      const problems = (runAsAccess: ReturnType<typeof account>) =>
+        runAsProblems({ runAsAccess, requires: trigger.reads?.({ payload }) ?? [] });
+      expect(await problems(account(["catalog.system.read"]))).toHaveLength(1);
+      expect(
+        await problems(account(["catalog.system.read", "healthcheck.healthcheck.read"])),
+      ).toHaveLength(1);
+      expect(await problems(account(["catalog.system.read"], "read"))).toEqual([]);
+      expect(await problems(account([], "manage"))).toHaveLength(1);
+    });
+
+    it(`${trigger.id} carries the collected result only for a manager of the check`, async () => {
+      const visible = (role: "read" | "manage") =>
+        trigger.visiblePayload?.({ payload, runAsAccess: account([], role) });
+      expect(await visible("read")).toEqual({ ...payload, result: undefined });
+      expect(await visible("manage")).toEqual(payload);
+    });
+  }
 });

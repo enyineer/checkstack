@@ -121,6 +121,8 @@ export async function validateTemplateContributions({
   artifactTypes.register(problemArtifactType, AUTOMATION_PLUGIN);
 
   registerBuiltinTriggers({
+    // Validation reads no event.
+    problemGates: { gateOf: () => {} },
     pluginMetadata: AUTOMATION_PLUGIN,
     registerTrigger: (trigger, metadata) => {
       triggerRegistry.register(trigger, metadata);

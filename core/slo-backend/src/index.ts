@@ -5,7 +5,6 @@ import {
 import { sloObjectivesSnapshotReader } from "./dashboard-snapshot-readers";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { z } from "zod";
 import {
   createTriageChangeNotifier,
   triageIssueSourceExtensionPoint,
@@ -19,10 +18,8 @@ import {
   sloContract,
   SloApi,
   sloRoutes,
-  AchievementTypeSchema,
   sloObjectivesDataSourceSpec,
   SLO_STATUS_CHANGED,
-  sloHooks,
 } from "@checkstack/slo-common";
 import {
   createBackendPlugin,
@@ -35,13 +32,12 @@ import {
   automationTemplateExtensionPoint,
   automationOutcomeExtensionPoint,
   automationTriggerExtensionPoint,
-  defineTrigger,
   entityExtensionPoint,
   type EntityHandle,
 } from "@checkstack/automation-backend-api";
-import { entityRef } from "@checkstack/automation-common";
+import { sloAchievementTrigger } from "./achievement-trigger";
+import { sloWeeklyDigestTrigger } from "./weekly-digest-trigger";
 import { sloAutomationTemplates } from "./automation-templates";
-import { SLO_TRIGGER_IDS } from "./trigger-ids";
 import { SloService } from "./service";
 import { SloEngine } from "./slo-engine";
 import { createRouter } from "./router";
@@ -130,32 +126,6 @@ import { registerSloEmbedWidgets } from "./embed-widget";
 // pre-baked event triggers. The hooks they fronted were never emitted by
 // the engine (inert), so removing the trigger registrations is behavior-
 // preserving.
-
-const sloAchievementUnlockedPayloadSchema = z.object({
-  systemId: entityRef("catalog.system"),
-  achievement: AchievementTypeSchema,
-});
-
-const sloWeeklyDigestPayloadSchema = z.object({
-  totalObjectives: z.number(),
-  breachingCount: z.number(),
-  atRiskCount: z.number(),
-  healthyCount: z.number(),
-  topPerformers: z.array(
-    z.object({
-      systemName: z.string(),
-      availability: z.number(),
-      streakDays: z.number(),
-    }),
-  ),
-  worstPerformers: z.array(
-    z.object({
-      systemName: z.string(),
-      availability: z.number(),
-      budgetRemainingPercent: z.number(),
-    }),
-  ),
-});
 
 // `incidentHooks` (incident-common: created/updated/resolved/deleted) fire on
 // EVERY incident write, incl. override changes. Consumed with `work-queue`
@@ -258,30 +228,8 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
 
-        automationTriggers.register(
-          defineTrigger({
-            id: SLO_TRIGGER_IDS.achievementUnlocked,
-            label: "SLO achievement unlocked",
-            description:
-              "Fired when a system unlocks a new reliability achievement",
-            category: "SLO",
-            payloadSchema: sloAchievementUnlockedPayloadSchema,
-            hook: sloHooks.achievementUnlocked,
-            contextKey: ({ payload: p }) => p.systemId,
-          }),
-        );
-
-        automationTriggers.register(
-          defineTrigger({
-            id: SLO_TRIGGER_IDS.weeklyDigest,
-            label: "SLO weekly digest",
-            description:
-              "Weekly summary of SLO performance across all systems (Monday 09:00 UTC)",
-            category: "SLO",
-            payloadSchema: sloWeeklyDigestPayloadSchema,
-            hook: sloHooks.weeklyDigestGenerated,
-          }),
-        );
+        automationTriggers.register(sloAchievementTrigger);
+        automationTriggers.register(sloWeeklyDigestTrigger);
 
         // Ready-made automations for the template gallery.
         const automationTemplates = env.getExtensionPoint(

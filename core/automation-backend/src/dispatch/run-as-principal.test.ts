@@ -11,6 +11,7 @@ import {
   testPluginMetadata,
   Versioned,
 } from "@checkstack/common";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
@@ -173,15 +174,11 @@ describe("action requiredAccessRules enforced against runAs", () => {
     };
   }
 
-  function wire(
-    deps: DispatchDeps,
-    resolveRunAsAccessRules?: (id: string) => Promise<string[]>,
-  ): DispatchDeps {
+  function wire(deps: DispatchDeps, accessRules: string[]): DispatchDeps {
     return {
       ...deps,
-      rpcClientForApplication: async () =>
-        createMockRpcClient(),
-      resolveRunAsAccessRules,
+      rpcClientForApplication: async () => createMockRpcClient(),
+      resolveRunAsAccess: async (id) => fakeRunAsAccess({ id, accessRules }),
     };
   }
 
@@ -204,7 +201,7 @@ describe("action requiredAccessRules enforced against runAs", () => {
     actions.register(probe.definition, testPlugin);
     const { deps } = makeDispatchDeps({ actions });
 
-    const result = await run(wire(deps, async () => ["test.thing.manage"]));
+    const result = await run(wire(deps, ["test.thing.manage"]));
     expect(result.status).toBe("success");
     expect(probe.ran.value).toBe(true);
   });
@@ -215,7 +212,7 @@ describe("action requiredAccessRules enforced against runAs", () => {
     actions.register(probe.definition, testPlugin);
     const { deps, runs } = makeDispatchDeps({ actions });
 
-    const result = await run(wire(deps, async () => ["something.else.read"]));
+    const result = await run(wire(deps, ["something.else.read"]));
     expect(result.status).toBe("failed");
     expect(probe.ran.value).toBe(false);
     const step = runs.steps.find((s) => s.actionId === "g");
@@ -229,19 +226,8 @@ describe("action requiredAccessRules enforced against runAs", () => {
     actions.register(probe.definition, testPlugin);
     const { deps } = makeDispatchDeps({ actions });
 
-    const result = await run(wire(deps, async () => ["*"]));
+    const result = await run(wire(deps, ["*"]));
     expect(result.status).toBe("success");
     expect(probe.ran.value).toBe(true);
-  });
-
-  it("fails closed when no rule resolver is wired", async () => {
-    const actions = createActionRegistry();
-    const probe = makeGatedProbe();
-    actions.register(probe.definition, testPlugin);
-    const { deps } = makeDispatchDeps({ actions });
-
-    const result = await run(wire(deps, undefined));
-    expect(result.status).toBe("failed");
-    expect(probe.ran.value).toBe(false);
   });
 });

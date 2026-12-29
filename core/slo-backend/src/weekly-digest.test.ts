@@ -192,7 +192,7 @@ describe("runWeeklyDigest", () => {
     const top = emitted[0].topPerformers;
     expect(top.map((t) => t.systemName)).toEqual(["sys-b", "sys-c", "sys-a"]);
     // streak days are joined in from getAllStreaks (0 when no streak row).
-    expect(top[0]).toEqual({ systemName: "sys-b", availability: 99.99, streakDays: 12 });
+    expect(top[0]).toEqual({ systemId: "sys-b", objectiveId: "b", systemName: "sys-b", availability: 99.99, streakDays: 12 });
     expect(top[2].streakDays).toBe(0);
   });
 
@@ -219,6 +219,8 @@ describe("runWeeklyDigest", () => {
     const worst = emitted[0].worstPerformers;
     expect(worst.map((w) => w.systemName)).toEqual(["sys-d", "sys-b", "sys-c"]);
     expect(worst[0]).toEqual({
+      systemId: "sys-d",
+      objectiveId: "d",
       systemName: "sys-d",
       availability: 95,
       budgetRemainingPercent: 0,

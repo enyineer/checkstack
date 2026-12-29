@@ -24,13 +24,14 @@
 import { z } from "zod";
 import { inArray } from "drizzle-orm";
 import { entityKind } from "@checkstack/common";
+import { catalogAccess } from "@checkstack/catalog-common";
 import type {
   EmitHookFn,
   SafeDatabase,
   ScopedQueryRunner,
 } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
-import { anomalyHooks } from "@checkstack/anomaly-common";
+import { anomalyAccess, anomalyHooks } from "@checkstack/anomaly-common";
 import {
   defineEntityType,
   type EntityHandle,
@@ -70,6 +71,10 @@ export type AnomalyEntityState = z.infer<typeof AnomalyEntityStateSchema>;
 export const anomalyEntity = defineEntityType({
   kind: ANOMALY_ENTITY_KIND,
   state: AnomalyEntityStateSchema,
+  readRequires: ({ state }) => [
+    { rule: catalogAccess.system.read, ids: [state.systemId] },
+    { rule: anomalyAccess.feed.read, ids: [state.systemId], globalRule: true },
+  ],
 });
 
 type AnomalyRow = typeof schema.anomalies.$inferSelect;

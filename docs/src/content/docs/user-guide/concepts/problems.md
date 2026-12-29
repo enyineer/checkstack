@@ -81,7 +81,7 @@ triggers:
     filter: "trigger.payload.severity == 'critical' && trigger.payload.kindId == 'healthcheck.check-failing'"
 ```
 
-Notifications already tell the people who follow a system that its problems opened and recovered, so use these triggers for work a message cannot do. The **AI first look at a critical problem** template (Automations > Templates) asks the AI to read a new critical problem and its system and sends a responder a summary and a first step.
+Notifications already tell the people who follow a system that its problems opened and recovered, so use these triggers for work a message cannot do. An automation only receives a problem its service account may open. The **AI first look at a critical problem** template (Automations > Templates) asks the AI to read a new critical problem and its system and sends a responder a summary and a first step.
 
 ## Retention
 

@@ -6,6 +6,7 @@ import { testPluginMetadata, Versioned } from "@checkstack/common";
  * registries so engine tests can run without a real database or queue.
  */
 import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
@@ -571,6 +572,11 @@ export function createInMemoryDwellStore(): {
       // model of the DB's `DELETE ... RETURNING` atomic claim.
       return dwells.delete(id);
     },
+    async restore(dwell) {
+      const { automationId, triggerId, contextKey } = dwell;
+      if (await store.findByKey(automationId, triggerId, contextKey)) return;
+      dwells.set(dwell.id, dwell);
+    },
     async deleteByKey(automationId, triggerId, contextKey) {
       for (const [id, d] of dwells.entries()) {
         if (matchesKey(d, automationId, triggerId, contextKey)) dwells.delete(id);
@@ -875,6 +881,8 @@ export function makeDispatchDeps(opts?: {
     queueManager: queue.manager,
     healthStateProvider: opts?.healthStateProvider,
     entityResolverFor: opts?.entityResolverFor,
+    entityReadRequirements: () => [],
+    resolveRunAsAccess: async (id) => fakeRunAsAccess({ id }),
     getService: async () => {
       throw new Error("getService not stubbed for this test");
     },

@@ -1,5 +1,6 @@
 export * from "./action-types";
 export * from "./dry-run";
+export * from "./run-as-access";
 export { automationHooks } from "./hooks";
 export * from "./extension-points";
 export * from "./outcomes/outcome-types";

@@ -1,7 +1,6 @@
 import {
   SYSTEM_ACTOR,
   extractErrorMessage,
-  isRuleGranted,
   resolveText,
   type Logger,
 } from "@checkstack/common";
@@ -13,12 +12,13 @@ import type {
 } from "@checkstack/automation-common";
 import type { DispatchDeps } from "./dispatch/types";
 import { renderConfig } from "./dispatch/render";
+import { resolveRunAsAccount, RUN_AS_DELETED_ERROR } from "./dispatch/run-as";
 import { buildInitialScope } from "./dispatch/scope";
 import {
   inflateActionConfigSecrets,
   redactActionConfigSecrets,
 } from "./action-config-secrets";
-import { REDACTED, actionErrorMessage } from "@checkstack/automation-backend-api";
+import { NO_RUN_AS_PROBLEM, REDACTED, actionErrorMessage } from "@checkstack/automation-backend-api";
 import { checkProducedArtifact } from "./dispatch/artifact-validation";
 
 export interface RunStepTestArgs {
@@ -126,23 +126,28 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
     });
   }
 
-  const required = registered.requiredAccessRules ?? [];
-  if (required.length > 0) {
-    const runAs = args.automation.runAs;
-    const granted =
-      runAs && deps.resolveRunAsAccessRules
-        ? await deps.resolveRunAsAccessRules(runAs)
-        : undefined;
-    const missing = granted
-      ? required.filter((rule) => !isRuleGranted({ granted, rule }))
-      : required;
-    if (missing.length > 0) {
-      return failure(args, {
-        ...base,
-        renderedConfig: shown,
-        error: `The automation's service account is not permitted to run "${registered.qualifiedId}": missing access rule(s) ${missing.join(", ")}.`,
-      });
-    }
+  const account = await resolveRunAsAccount({
+    deps,
+    runAs: args.automation.runAs,
+  });
+  const runAsAccess = account.access;
+  if (!runAsAccess || !deps.rpcClientForApplication) {
+    return failure(args, {
+      ...base,
+      renderedConfig: shown,
+      error:
+        account.state === "deleted" ? RUN_AS_DELETED_ERROR : NO_RUN_AS_PROBLEM,
+    });
+  }
+  const missing = (registered.requiredAccessRules ?? []).filter(
+    (rule) => !runAsAccess.holdsRule({ rule }),
+  );
+  if (missing.length > 0) {
+    return failure(args, {
+      ...base,
+      renderedConfig: shown,
+      error: `The automation's service account is not permitted to run "${registered.qualifiedId}": missing access rule(s) ${missing.join(", ")}.`,
+    });
   }
 
   let parsed: Awaited<ReturnType<typeof registered.config.parseAssumingV1>>;
@@ -180,15 +185,6 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
   const maskDeep = <T>(value: T): T =>
     maskSecretsDeep({ value, values: secretValues }) as T;
 
-  const runAs = args.automation.runAs;
-  if (!runAs || !deps.rpcClientForApplication) {
-    return failure(args, {
-      ...base,
-      renderedConfig: shown,
-      error: "The automation has no service account to run the step as. Pick one under Run as.",
-    });
-  }
-
   try {
     const fn = mode === "dryRun" ? registered.dryRun! : registered.execute;
     const result = await fn({
@@ -209,8 +205,11 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
       contextKey: null,
       logger: args.logger,
       getService: deps.getService,
-      rpcClient: await deps.rpcClientForApplication(runAs),
-      runAs,
+      rpcClient: await deps.rpcClientForApplication(
+        runAsAccess.principal.id,
+      ),
+      runAs: runAsAccess.principal.id,
+      runAsAccess,
     });
     // A real run validates the produced artifact against its type and fails
     // the step when the type rejects it. Nothing is recorded here, but the

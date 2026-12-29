@@ -9,6 +9,7 @@ import {
   type ProblemMessage,
 } from "@checkstack/problems-common";
 import type {
+  ProblemGateReader,
   ProblemKindRegistration,
   ProblemLinkTypeRegistration,
   ProblemMuteSource,
@@ -146,6 +147,17 @@ export function createProblemsRegistry() {
     },
     kind(kindId: string): RegisteredKind | undefined {
       return kinds.get(kindId);
+    },
+    /** See `ProblemGateReader`. */
+    gateOf({ kindId, key }: Parameters<ProblemGateReader["gateOf"]>[0]): ReturnType<ProblemGateReader["gateOf"]> {
+      const kind = kinds.get(kindId)?.kind;
+      if (!kind) return;
+      try {
+        return { gate: kind.gate, gateId: kind.describeKey(key).gateId };
+      } catch {
+        // Not a key of this kind (any more): there is no object to check.
+        return;
+      }
     },
     kinds(): RegisteredKind[] {
       return kinds.list();

@@ -13,13 +13,13 @@ import {
   type AutomationDefinition,
 } from "@checkstack/automation-common";
 import {
-  findAutomationDestinationSecretConflicts,
   resolveAutomationDestinationSecretAccess,
+  resolveStepSecretAccess,
 } from "./destination-secret-access";
 
 /**
  * Behavioral drift guard for the handler-enforced automation rule: a stored
- * step secret must not follow a changed destination unless the caller may.
+ * step secret is not sent or read anywhere new unless the caller may use secrets.
  */
 
 const hookSchema = z.object({
@@ -27,8 +27,13 @@ const hookSchema = z.object({
   token: secret({ id: "token" }).optional(),
 });
 validateSecretIds({ schema: hookSchema, label: "test.hook" });
+const scriptSchema = z.object({
+  script: z.string(),
+  timeoutMs: z.number().optional(),
+  secretEnv: z.record(z.string(), z.string()).optional(),
+});
 const getActionSchema = (id: string) =>
-  id === "test.hook" ? hookSchema : undefined;
+  id === "test.hook" ? hookSchema : id === "test.script" ? scriptSchema : undefined;
 
 const MARKER = `${AUTOMATION_SECRET_MARKER_PREFIX}tok-1:token`;
 const OTHER_MARKER = `${AUTOMATION_SECRET_MARKER_PREFIX}tok-2:token`;
@@ -104,7 +109,8 @@ describe("automation destination + kept secret guard", () => {
       { url: "https://a.example", token: MARKER },
       { url: "https://b.example" },
     ]);
-    const conflicts = findAutomationDestinationSecretConflicts({
+    const verdict = resolveAutomationDestinationSecretAccess({
+      user: teamOnly,
       stored: twoSteps,
       incoming: def([
         { url: "https://a.example", token: MARKER },
@@ -112,6 +118,93 @@ describe("automation destination + kept secret guard", () => {
       ]),
       getActionSchema,
     });
-    expect(conflicts).toEqual({ changedDestinations: [], keptSecrets: [] });
+    expect(verdict.allowed).toBe(true);
+  });
+});
+
+describe("a secret is authorized per use, not per name", () => {
+  const REF = "${{ secrets.PROD }}";
+  type Step = { id?: string; action: string; config: Record<string, unknown> };
+  const steps = (actions: Step[]): AutomationDefinition =>
+    AutomationDefinitionSchema.parse({
+      name: "Hook",
+      triggers: [{ event: "test.event" }],
+      conditions: [],
+      actions,
+    });
+  const hook = (url: string, token: string | undefined, id?: string): Step => ({
+    id,
+    action: "test.hook",
+    config: { url, token },
+  });
+  const script = (body: string, id?: string): Step => ({
+    id,
+    action: "test.script",
+    config: { script: body, secretEnv: { P: REF } },
+  });
+  const verdict = (before: Step[], after: Step[], who: AuthUser = teamOnly) =>
+    resolveAutomationDestinationSecretAccess({
+      user: who,
+      stored: steps(before),
+      incoming: steps(after),
+      getActionSchema,
+    });
+
+  const A = "https://a.example";
+  const B = "https://b.example";
+  const cases: Array<[string, Step[], Step[]]> = [
+    ["a new step of another action", [hook(A, REF)], [hook(A, REF), script("x")]],
+    ["a new step with another address", [hook(A, REF, "h")], [hook(A, REF, "h"), hook(B, REF, "n")]],
+    ["a renamed step with another address", [hook(A, REF, "h")], [hook(B, REF, "other")]],
+    ["a changed script that reads it", [script("x", "s")], [script("y", "s")]],
+    ["a renamed step with a changed script", [script("x", "s")], [script("y", "t")]],
+    ["a kept secret sent to the address of another step", [hook(A, REF, "h"), hook(B, undefined, "i")], [hook(B, undefined, "h")]],
+  ];
+  for (const [name, before, after] of cases) {
+    it(`refuses ${name}, unless the caller may use secrets`, () => {
+      const refused = verdict(before, after);
+      expect(refused.allowed).toBe(false);
+      if (!refused.allowed) expect(refused.secretFields.length).toBeGreaterThan(0);
+      expect(verdict(before, after, user(["secrets.secret-reference.operate"])).allowed).toBe(true);
+      expect(verdict(before, after, user(["automation.automation.manage"])).allowed).toBe(true);
+    });
+  }
+
+  it("allows the same use when steps are renamed, copied, moved or removed", () => {
+    const before = [hook(A, REF), hook(B, REF), script("x")];
+    expect(verdict(before, [hook(B, REF), script("x")]).allowed).toBe(true);
+    expect(verdict(before, [script("x", "s"), hook(B, REF), hook(A, REF, "a")]).allowed).toBe(true);
+    expect(verdict(before, [...before, hook(A, REF)]).allowed).toBe(true);
+  });
+
+  it("allows edits that no secret can follow", () => {
+    const slower: Step = { ...script("x", "s"), config: { ...script("x").config, timeoutMs: 5 } };
+    expect(verdict([script("x", "s")], [slower]).allowed).toBe(true);
+    expect(verdict([script("x", "s")], [script("x", "s"), hook(B, "typed")]).allowed).toBe(true);
+  });
+
+  it("names every refused step at once", () => {
+    const refused = verdict([hook(A, REF, "h"), script("x", "s")], [hook(B, REF, "h"), script("y", "s")]);
+    expect(refused).toMatchObject({
+      allowed: false,
+      secretFields: ["actions[0].config.token", "actions[1].config.secretEnv.P"],
+      destinationFields: ["actions[0].config.url", "actions[1].config.script"],
+    });
+  });
+
+  it("holds a tested step to the same rule", () => {
+    const test = (step: Step) =>
+      resolveStepSecretAccess({
+        user: teamOnly,
+        path: "action.config",
+        step,
+        stored: steps([hook(A, REF, "h"), script("x", "s")]),
+        getActionSchema,
+      }).allowed;
+    expect(test(hook(A, REF))).toBe(true);
+    expect(test(script("x"))).toBe(true);
+    expect(test(hook(B, "typed"))).toBe(true);
+    expect(test(hook(B, REF))).toBe(false);
+    expect(test(script("y"))).toBe(false);
   });
 });

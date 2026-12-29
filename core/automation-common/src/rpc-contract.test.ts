@@ -98,11 +98,10 @@ describe("run procs are parentScoped on the owning automation", () => {
    * Each of these carries the owning `automationId` in its input, so the correct
    * gate is `parent` on `automation.automation` - a team-scoped caller may
    * touch a run iff they hold the matching grant on its automation. `read` for
-   * the read paths; `manage` for the cancel mutation. (A bare `global` here would
+   * the read paths; `operate` for the cancel mutation. (A bare `global` here would
    * wrongly exclude team-scoped managers who lack a global rule.)
    */
   const readParentScoped: Array<keyof typeof automationContract> = [
-    "listRuns",
     "getRun",
     "getRunScopeForReplay",
   ];
@@ -118,11 +117,17 @@ describe("run procs are parentScoped on the owning automation", () => {
     });
   }
 
-  test("cancelRun is parentScoped (manage) on the automation via 'automationId'", () => {
+  test("the run lists cover only automations the caller may read", () => {
+    for (const procName of ["listRuns", "listRunsForSystem"] as const) {
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "listFilter" });
+    }
+  });
+
+  test("cancelRun is parentScoped (operate) on the automation via 'automationId'", () => {
     expect(metaFor("cancelRun").instanceAccess).toEqual({
       by: "parent",
         type: automationResourceTypes.automation,
-        action: "manage",
+        action: "operate",
         idParam: "automationId",
     });
   });

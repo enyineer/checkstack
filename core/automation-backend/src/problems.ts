@@ -43,11 +43,12 @@ import {
   Versioned,
   withConfigMeta,
 } from "@checkstack/common";
+import { systemRule } from "./dispatch/run-as";
 import { suggestFix } from "./explain/fix-hints";
 import type { RunFailureContext } from "./run-failure-context";
 import { automationRoutes } from "@checkstack/automation-common";
 import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
-import { dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";
+import { dryRunPlan, dryRunProblems, refusedBy, runAsProblems, type RunAsAccess } from "@checkstack/automation-backend-api";
 
 type RunFailingKey = ProblemKeyOf<typeof automationRunFailingProblem>;
 type RunFailingEvidence = ProblemEvidenceOf<typeof automationRunFailingProblem>;
@@ -557,6 +558,24 @@ function artifactOf({
   };
 }
 
+/**
+ * Why the step may not open or close a problem about its system (empty: it
+ * may). A problem without a system is the automation's own.
+ */
+async function systemProblems({
+  key,
+  runAsAccess,
+}: {
+  key: ProblemKey;
+  runAsAccess: RunAsAccess | undefined;
+}): Promise<string[]> {
+  if (!key.systemId) return [];
+  return runAsProblems({
+    runAsAccess,
+    requires: [{ rule: systemRule("operate"), ids: [key.systemId] }],
+  });
+}
+
 export interface ProblemActionDeps {
   /** The "Automation problem" kind handle (registered in init). */
   handle: Pick<ProblemKindHandle<ProblemKey, ProblemEvidence>, "report" | "findActive">;
@@ -580,10 +599,12 @@ export function createOpenProblemAction({ handle, loadAutomationName, now = () =
     icon: "CircleExclamationPoint",
     config: new Versioned({ version: 1, schema: openProblemConfigSchema }),
     produces: problemArtifactType,
-    dryRun: async ({ config, automationId }) => {
+    dryRun: async ({ config, automationId, runAsAccess }) => {
       const { key, issues } = resolveProblemSubject({ automationId, config });
       const problems = [...issues, ...factIssues(config.facts)];
       if (problems.length > 0) return dryRunProblems({ problems });
+      const denied = await systemProblems({ key, runAsAccess });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const active = await handle.findActive(key);
       const about = key.systemId
         ? ` about system ${key.systemId}${key.environmentId ? ` (environment ${key.environmentId})` : ""}`
@@ -604,10 +625,14 @@ export function createOpenProblemAction({ handle, loadAutomationName, now = () =
         }),
       });
     },
-    execute: async ({ config, automationId, runId, logger }) => {
+    execute: async ({ config, automationId, runId, logger, runAsAccess }) => {
       const { key, issues } = resolveProblemSubject({ automationId, config });
       const problems = [...issues, ...factIssues(config.facts)];
       if (problems.length > 0) return { ok: false, error: problems.join(" ") };
+      const refused = refusedBy({
+        problems: await systemProblems({ key, runAsAccess }),
+      });
+      if (refused) return refused;
       const automationName = (await loadAutomationName(automationId)) ?? "Unknown automation";
       const result = await handle.report({
         key,
@@ -653,10 +678,12 @@ export function createCloseProblemAction({ handle, loadAutomationName, now = () 
     icon: "CircleCheck",
     config: new Versioned({ version: 1, schema: closeProblemConfigSchema }),
     produces: problemArtifactType,
-    dryRun: async ({ config, automationId }) => {
+    dryRun: async ({ config, automationId, runAsAccess }) => {
       const { key, issues } = resolveProblemSubject({ automationId, config });
       const problems = [...issues, ...factIssues(config.facts)];
       if (problems.length > 0) return dryRunProblems({ problems });
+      const denied = await systemProblems({ key, runAsAccess });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const active = await handle.findActive(key);
       return dryRunPlan({
         summary: active
@@ -674,10 +701,14 @@ export function createCloseProblemAction({ handle, loadAutomationName, now = () 
         }),
       });
     },
-    execute: async ({ config, automationId, runId, logger }) => {
+    execute: async ({ config, automationId, runId, logger, runAsAccess }) => {
       const { key, issues } = resolveProblemSubject({ automationId, config });
       const problems = [...issues, ...factIssues(config.facts)];
       if (problems.length > 0) return { ok: false, error: problems.join(" ") };
+      const refused = refusedBy({
+        problems: await systemProblems({ key, runAsAccess }),
+      });
+      if (refused) return refused;
       const active = await handle.findActive(key);
       if (!active) {
         logger.info(`No open problem with key ${key.key}; nothing to close`);

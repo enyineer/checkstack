@@ -18,6 +18,8 @@ import {
   storeOf,
 } from "./outcome-test-fixtures";
 import { fakeReader } from "../outcomes/fake-target-providers";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
+import { systemRule } from "./run-as";
 import type { LoadedAutomation } from "./types";
 
 type Harness = ReturnType<typeof makeOutcomeHarness>;
@@ -227,6 +229,70 @@ describe("outcome gate: behavior each", () => {
     const automation = outcomeAutomation({ trigger: groupTarget });
     await transition({ h, automation, systemId: "s1", from: "healthy", to: "unhealthy" });
     expect(runsOf(h)).toHaveLength(0);
+  });
+});
+
+describe("outcome gate and the service account", () => {
+  const first = outcomeAutomation({
+    trigger: { target: { groups: ["g_pay"] }, behavior: "first" },
+  });
+  const goesDown = healthChange({
+    systemId: "s1",
+    prevStatus: "healthy",
+    nextStatus: "unhealthy",
+  });
+  const seeded = () => {
+    const h = makeOutcomeHarness();
+    for (const id of ["s1", "s2", "s3"]) h.setState(id, "healthy");
+    h.deps.entityReadRequirements = ({ id }) => [
+      { rule: systemRule("read"), ids: [id] },
+    ];
+    h.setState("s1", "unhealthy");
+    return h;
+  };
+
+  it("fires on the retry when the account lookup or the access read failed", async () => {
+    const down = async () => {
+      throw new Error("auth is down");
+    };
+    for (const broken of [
+      down,
+      async () => ({ ...fakeRunAsAccess(), accessibleIds: down }),
+    ]) {
+      const h = seeded();
+      h.deps.resolveRunAsAccess = broken;
+      await expect(
+        dispatch({ h, automation: first, changed: goesDown }),
+      ).rejects.toThrow("auth is down");
+      expect(h.latchStore.rows.size).toBe(0);
+      h.deps.resolveRunAsAccess = async () => fakeRunAsAccess();
+      await dispatch({ h, automation: first, changed: goesDown });
+      expect(runsOf(h)).toHaveLength(1);
+      expect(h.latchStore.rows.size).toBe(1);
+    }
+  });
+
+  it("gives the period back when the run cannot be created", async () => {
+    const h = seeded();
+    const { createRun } = h.deps.runStore;
+    h.deps.runStore.createRun = async () => {
+      throw new Error("database is down");
+    };
+    await expect(
+      dispatch({ h, automation: first, changed: goesDown }),
+    ).rejects.toThrow("database is down");
+    expect(h.latchStore.rows.size).toBe(0);
+    h.deps.runStore.createRun = createRun;
+    await dispatch({ h, automation: first, changed: goesDown });
+    expect(runsOf(h)).toHaveLength(1);
+  });
+
+  it("claims no period for a change the account may not read", async () => {
+    const h = seeded();
+    h.deps.resolveRunAsAccess = async () => fakeRunAsAccess({ accessRules: [] });
+    await dispatch({ h, automation: first, changed: goesDown });
+    expect(runsOf(h)).toEqual([]);
+    expect(h.latchStore.rows.size).toBe(0);
   });
 });
 

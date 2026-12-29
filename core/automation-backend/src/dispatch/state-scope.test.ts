@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { Logger } from "@checkstack/common";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import {
   enrichScopeWithState,
   MAX_RESOLVED_SYSTEMS,
@@ -83,6 +84,7 @@ describe("enrichScopeWithState", () => {
       scope,
       client,
       logger: noopLogger,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
     });
     expect(calls).toEqual([["sys-1"]]);
@@ -101,6 +103,7 @@ describe("enrichScopeWithState", () => {
       scope,
       client,
       logger: noopLogger,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
       transitionWindowMinutes: 90,
     });
@@ -118,6 +121,7 @@ describe("enrichScopeWithState", () => {
       scope,
       client,
       logger: noopLogger,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
     });
     const health = getHealth(scope);
@@ -135,6 +139,7 @@ describe("enrichScopeWithState", () => {
       scope,
       client,
       logger: noopLogger,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
     });
     expect(getHealth(scope).system?.in_status_since).toBeNull();
@@ -150,6 +155,7 @@ describe("enrichScopeWithState", () => {
       scope,
       client,
       logger: noopLogger,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
       usesState: ["sys-2", "sys-1"], // sys-1 duplicate dropped
     });
@@ -167,6 +173,7 @@ describe("enrichScopeWithState", () => {
       scope,
       client,
       logger: noopLogger,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: null,
     });
     expect(calls).toEqual([]); // no query issued
@@ -179,6 +186,7 @@ describe("enrichScopeWithState", () => {
       scope,
       client: undefined,
       logger: noopLogger,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
     });
     expect(getHealth(scope)).toEqual({ systems: {} });
@@ -192,10 +200,49 @@ describe("enrichScopeWithState", () => {
       scope,
       client,
       logger,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
     });
     expect(getHealth(scope)).toEqual({ systems: {} });
     expect(warnings.some((w) => w.includes("failed to resolve"))).toBe(true);
+  });
+
+  it("asks only for the systems the service account may read", async () => {
+    const read = async (runAsAccess: Parameters<typeof enrichScopeWithState>[0]["runAsAccess"]) => {
+      const { client, calls } = makeClient({});
+      const { logger } = collectingLogger();
+      await enrichScopeWithState({
+        scope: {},
+        client,
+        logger,
+        contextKey: "sys-1::prod",
+        usesState: ["sys-2", "sys-1"],
+        runAsAccess,
+      });
+      return calls;
+    };
+    expect(
+      await read(fakeRunAsAccess({ accessRules: [], roles: { "catalog.system:sys-1": "manage" } })),
+    ).toEqual([["sys-1::prod", "sys-1"]]);
+    expect(await read(fakeRunAsAccess({ accessRules: [] }))).toEqual([]);
+    expect(await read(undefined)).toEqual([]);
+  });
+
+  it("throws when the account's access cannot be read, unlike a provider outage", async () => {
+    await expect(
+      enrichScopeWithState({
+        scope: {},
+        client: makeClient({}).client,
+        logger: noopLogger,
+        contextKey: "sys-1",
+        runAsAccess: {
+          ...fakeRunAsAccess(),
+          accessibleIds: async () => {
+            throw new Error("auth is down");
+          },
+        },
+      }),
+    ).rejects.toThrow("auth is down");
   });
 
   it("caps the resolved set and warns when over the limit", async () => {
@@ -210,6 +257,7 @@ describe("enrichScopeWithState", () => {
       scope,
       client,
       logger,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: big[0]!,
       usesState: big.slice(1),
     });
@@ -225,6 +273,7 @@ describe("enrichScopeWithState", () => {
       scope,
       client,
       logger: noopLogger,
+      runAsAccess: fakeRunAsAccess(),
       contextKey: "sys-1",
     });
     const health = getHealth(scope);

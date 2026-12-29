@@ -1,3 +1,5 @@
+import { runAsProblems } from "@checkstack/automation-backend-api";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { describe, expect, test } from "bun:test";
 import {
   createOncallActions,
@@ -24,6 +26,29 @@ describe("on-call automation surface", () => {
 
   test("every trigger is backed by a hook", () => {
     for (const trigger of onCallTriggers) expect(trigger.hook).toBeDefined();
+  });
+
+  test("on_call_changed needs the schedule, with or without attached systems", async () => {
+    const trigger = onCallTriggers.find((t) => t.id === "on_call_changed");
+    const problems = (accessRules: string[], systemIds: string[]) =>
+      runAsProblems({
+        runAsAccess: fakeRunAsAccess({ accessRules }),
+        requires:
+          trigger?.reads?.({ payload: { scheduleId: "sch-1", systemIds } }) ?? [],
+      });
+    expect(await problems(["catalog.system.read"], [])).toHaveLength(1);
+    expect(await problems(["oncall.schedule.read"], [])).toEqual([]);
+    expect(await problems(["oncall.schedule.read"], ["sys-1"])).toHaveLength(1);
+  });
+
+  test("alert triggers need the rule to see on-call alerts", () => {
+    const pages = onCallTriggers.filter((t) => t.id.startsWith("page_"));
+    expect(pages).toHaveLength(5);
+    for (const trigger of pages) {
+      expect(trigger.requiredAccessRules?.map((rule) => rule.qualifiedId)).toEqual([
+        "oncall.page.read",
+      ]);
+    }
   });
 
   test("firstOnCallUser skips shifts with no Checkstack user", () => {

@@ -84,7 +84,7 @@ export interface EntityTriggerSpec<
    * once per firing, so keep it to one cheap read.
    */
   toPayload(changed: EntityChangeOf<TState>): MaybePromise<NoInfer<TPayload>>;
-  /** Durable lookup key of the entity a run is "about" (see `TriggerDefinition`). */
+  /** The id of the changed entity, read from the payload (see `TriggerDefinition`). */
   contextKey?(args: { payload: TPayload }): MaybePromise<string | undefined>;
   /** Human label for the dimension `contextKey` extracts. */
   contextKeyLabel?: Text;
@@ -222,6 +222,7 @@ export function toTriggerDefinition<TState extends Record<string, unknown>>(
     payloadSchema: spec.payloadSchema,
     contextKey: spec.contextKey,
     contextKeyLabel: spec.contextKeyLabel,
+    entityKind: spec.entity.kind,
     setup: makeEntityDrivenTriggerSetup<unknown, void>(),
   });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { matchRoutes } from "react-router";
-import { automationRoutes } from "@checkstack/automation-common";
+import { automationContract, automationRoutes } from "@checkstack/automation-common";
+import automationPlugin from "../index";
 import {
   isAutomationTab,
   resolveAutomationTab,
@@ -14,11 +15,18 @@ describe("visibleAutomationTabs", () => {
     ).toEqual(["automations", "runs", "templates", "playground"]);
   });
 
-  test("hides Runs from team-scoped callers and Templates from non-creators", () => {
+  test("hides Runs without access to runs and Templates from non-creators", () => {
     expect(
       visibleAutomationTabs({ canReadAllRuns: false, canCreate: false }),
     ).toEqual(["automations", "playground"]);
   });
+});
+
+test("the Runs tab opens a page with the same gate", () => {
+  const route = automationPlugin.routes?.find(
+    (entry) => entry.route.id === automationRoutes.routes.allRuns.id,
+  );
+  expect(route?.gate).toEqual({ procedure: automationContract.listRuns });
 });
 
 describe("resolveAutomationTab", () => {

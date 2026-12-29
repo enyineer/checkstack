@@ -41,6 +41,7 @@ function fakeRpcClient({
       validateDefinition,
       createAutomation,
       getBindableApplications,
+      listTriggers: async () => ({ items: [] }),
       listActions,
       listConnectionSummaries,
     }),

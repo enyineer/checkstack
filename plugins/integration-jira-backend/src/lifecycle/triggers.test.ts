@@ -1,4 +1,5 @@
 import { describe, it, expect } from "bun:test";
+import { jiraAccess } from "@checkstack/integration-jira-common";
 import type { IssueSnapshot } from "./issue-snapshot";
 import { buildIssueChangedPayload } from "./poller";
 import {
@@ -260,6 +261,16 @@ describe("createJiraIssueTriggers", () => {
       expect(t.evaluateConfig).toBeDefined();
       expect(t.connectionProviderId).toBe("integration-jira.jira");
       expect(t.config?.schema).toBeDefined();
+    }
+  });
+});
+
+describe("who may receive Jira issues", () => {
+  it("every issue trigger needs the rule of the search action", () => {
+    const triggers = createJiraIssueTriggers();
+    expect(triggers).toHaveLength(JIRA_ISSUE_TRIGGER_EVENT_IDS.length);
+    for (const trigger of triggers) {
+      expect(trigger.requiredAccessRules).toEqual([jiraAccess.searchIssues]);
     }
   });
 });

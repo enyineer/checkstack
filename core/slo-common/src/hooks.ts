@@ -24,6 +24,8 @@ export const sloWeeklyDigestGeneratedPayloadSchema = z.object({
   healthyCount: z.number(),
   topPerformers: z.array(
     z.object({
+      systemId: z.string().optional(),
+      objectiveId: z.string().optional(),
       systemName: z.string(),
       availability: z.number(),
       streakDays: z.number(),
@@ -31,6 +33,8 @@ export const sloWeeklyDigestGeneratedPayloadSchema = z.object({
   ),
   worstPerformers: z.array(
     z.object({
+      systemId: z.string().optional(),
+      objectiveId: z.string().optional(),
       systemName: z.string(),
       availability: z.number(),
       budgetRemainingPercent: z.number(),

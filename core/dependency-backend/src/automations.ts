@@ -19,11 +19,12 @@ import { entityRef } from "@checkstack/automation-common";
 import { z } from "zod";
 import { type EmitHookFn } from "@checkstack/backend-api";
 import {
+  catalogAccess,
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
-import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
-import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger } from "@checkstack/automation-backend-api";
+import type { DefinedAction, DefinedTrigger, RunAsRequirement } from "@checkstack/automation-backend-api";
+import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger, refusedBy, runAsProblems } from "@checkstack/automation-backend-api";
 import {
   extractErrorMessage,
   configBoolean,
@@ -34,6 +35,7 @@ import {
   docsPath,
 } from "@checkstack/common";
 import {
+  dependencyAccess,
   dependencyResourceTypes,
   DerivedStateSchema,
   IMPACT_TYPE_LABELS,
@@ -138,6 +140,13 @@ export const dependencyImpactPropagatedTrigger = defineTrigger({
   icon: "Network",
   payloadSchema: dependencyImpactPropagatedPayloadSchema,
   hook: dependencyHooks.impactPropagated,
+  // The list names every system the change reached, not only the source.
+  reads: ({ payload: p }) => [
+    {
+      rule: catalogAccess.system.read,
+      ids: [p.sourceSystemId, ...p.affectedSystems.map((s) => s.systemId)],
+    },
+  ],
   contextKey: ({ payload: p }) => p.sourceSystemId,
 });
 
@@ -287,6 +296,31 @@ export function planDependencyCreate({
   };
 }
 
+/**
+ * What the service account needs to connect two systems: the gate of the RPC
+ * `createDependency`. An edge is changed with a role on both of its systems.
+ */
+const createRequires = ({
+  config,
+}: {
+  config: DependencyCreateConfig;
+}): RunAsRequirement[] => [
+  {
+    rule: dependencyAccess.dependency.manage,
+    parentType: catalogResourceTypes.system,
+    ids: [config.sourceSystemId],
+    creates: true,
+  },
+  {
+    rule: catalogAccess.system.manage,
+    ids: [config.sourceSystemId, config.targetSystemId],
+  },
+];
+
+const removeRequires = (dependencyId: string): RunAsRequirement[] => [
+  { rule: dependencyAccess.dependency.manage, ids: [dependencyId] },
+];
+
 export function createDependencyActions(
   deps: DependencyActionDeps,
 ): DefinedAction[] {
@@ -304,7 +338,12 @@ export function createDependencyActions(
     // Validates both systems (read through the run's service account), the
     // duplicate edge and the cycle check, then reports the edge it would add.
     // Writes nothing.
-    dryRun: async ({ config, rpcClient }) => {
+    dryRun: async ({ config, rpcClient, runAsAccess }) => {
+      const denied = await runAsProblems({
+        runAsAccess,
+        requires: createRequires({ config }),
+      });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const request = planDependencyCreate({ config });
       const problems: string[] = [];
       const catalog = rpcClient.forPlugin(CatalogApi);
@@ -348,7 +387,14 @@ export function createDependencyActions(
         payload: request,
       });
     },
-    execute: async ({ config, logger }) => {
+    execute: async ({ config, logger, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await runAsProblems({
+          runAsAccess,
+          requires: createRequires({ config }),
+        }),
+      });
+      if (refused) return refused;
       try {
         // The shared write path: the reactive `dependency-edge` entity write
         // (fires `dependency.created`), the duplicate / cycle validation that
@@ -388,7 +434,12 @@ export function createDependencyActions(
     }),
     produces: dependencyArtifactType,
     // Looks the edge up and reports what would be deleted. Deletes nothing.
-    dryRun: async ({ config }) => {
+    dryRun: async ({ config, runAsAccess }) => {
+      const denied = await runAsProblems({
+        runAsAccess,
+        requires: removeRequires(config.dependencyId),
+      });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const existing = await deps.service.getDependencyById(
         config.dependencyId,
       );
@@ -410,7 +461,14 @@ export function createDependencyActions(
         },
       });
     },
-    execute: async ({ config, logger }) => {
+    execute: async ({ config, logger, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await runAsProblems({
+          runAsAccess,
+          requires: removeRequires(config.dependencyId),
+        }),
+      });
+      if (refused) return refused;
       const existing = await deps.service.getDependencyById(config.dependencyId);
       if (!existing) {
         return {

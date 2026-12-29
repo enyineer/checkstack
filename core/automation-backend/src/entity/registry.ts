@@ -19,7 +19,7 @@
 import { z } from "zod";
 import { createOwnedList, createOwnedRegistry } from "@checkstack/backend-api";
 
-import type { DeclareNonReactiveStateInput, DefineEntity, DefineEntityInput, EntityHandle, EntityRead } from "@checkstack/automation-backend-api";
+import type { DeclareNonReactiveStateInput, DefineEntity, DefineEntityInput, EntityHandle, EntityRead, RunAsRequirement } from "@checkstack/automation-backend-api";
 import type { EntityStore } from "./entity-store";
 import { createEntityHandle } from "./create-handle";
 import type { ChangeEmitter } from "./change-emitter";
@@ -68,6 +68,20 @@ export interface EntityRegistry {
    * unknown kind (enrichment leaves it unresolved, fail-open).
    */
   entityResolverFor(kind: string): EntityKindResolver | undefined;
+  /**
+   * What reading one entity needs of a service account (`readRequires` of its
+   * `defineEntityType`). Undefined when the kind is unknown, declares nothing,
+   * or the state is not one of its states: nobody may be shown it then.
+   */
+  readRequirements(args: EntityReadArgs): readonly RunAsRequirement[] | undefined;
+}
+
+/** One entity and the state somebody wants to see. */
+export interface EntityReadArgs {
+  kind: string;
+  id: string;
+  state: Record<string, unknown>;
+  deleted: boolean;
 }
 
 /** Hard-fail validation for a malformed registration (§6.3). */
@@ -142,7 +156,13 @@ export function createEntityRegistry(args: {
   // plugin's kind. A duplicate kind throws naming both plugins; an
   // uninstalled plugin's kinds (and their per-kind `read` accessor, which
   // backs `entityResolverFor`) leave with it.
-  const kinds = createOwnedRegistry<{ id: string; read: EntityKindResolver }>({
+  const kinds = createOwnedRegistry<{
+    id: string;
+    read: EntityKindResolver;
+    readRequirements: (
+      args: Omit<EntityReadArgs, "kind">,
+    ) => readonly RunAsRequirement[] | undefined;
+  }>({
     name: "automation.entityKind",
     idMode: "global", notNamespaced: "a kind is a scope key in conditions, checked against the plugin in validate",
     validate: ({ id, owner }) => {
@@ -204,6 +224,12 @@ export function createEntityRegistry(args: {
         id: input.kind,
         read: (ids) =>
           read(ids) as Promise<Record<string, Record<string, unknown>>>,
+        readRequirements: ({ id, state, deleted }) => {
+          const parsed = input.state.safeParse(state);
+          return parsed.success
+            ? input.readRequires?.({ id, state: parsed.data, deleted })
+            : undefined;
+        },
       },
     });
 
@@ -253,6 +279,10 @@ export function createEntityRegistry(args: {
     entityResolverFor(kind) {
       // Plugin-backed kinds resolve through their own `read` immediately.
       return kinds.get(kind)?.read;
+    },
+
+    readRequirements({ kind, ...entity }) {
+      return kinds.get(kind)?.readRequirements(entity);
     },
   };
 }

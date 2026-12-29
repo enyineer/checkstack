@@ -1,5 +1,6 @@
 import type { Logger } from "@checkstack/common";
 import type { AutomationDefinition } from "@checkstack/automation-common";
+import type { RunAsAccess } from "@checkstack/automation-backend-api";
 import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 import {
   SUBJECT_SCOPE_ROOT,
@@ -43,6 +44,7 @@ export async function resolveExplainState({
   logger,
   outcomes,
   subject,
+  runAsAccess,
 }: {
   snapshot?: Record<string, unknown>;
   /** The run's subject, for conditions on "this run's system" (live reads only). */
@@ -51,6 +53,8 @@ export async function resolveExplainState({
   contextKey: string | null;
   healthStateProvider: AutomationHealthStateProvider | undefined;
   logger: Logger;
+  /** The service account whose access a live read is held to, as in dispatch. */
+  runAsAccess: RunAsAccess | undefined;
   /**
    * Read outcome conditions live the way dispatch does (as the automation's
    * runAs). Absent: outcome conditions are explained as not read.
@@ -77,6 +81,7 @@ export async function resolveExplainState({
       contextKey,
       usesState: definition.uses_state,
       transitionWindowMinutes: definition.state_window_minutes,
+      runAsAccess,
     });
     values.health = scope.health;
   }

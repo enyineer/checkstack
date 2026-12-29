@@ -215,6 +215,7 @@ export async function handleDispatchJob(args: {
       actor: job.changed.actor,
       contextKey: lock.contextKey,
       occurredAt: changedAt,
+      changed: job.changed,
     });
     return;
   }

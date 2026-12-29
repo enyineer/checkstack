@@ -45,6 +45,24 @@ test("a run with a failed step finishes with errors", async ({ page }) => {
     proc: "createApplication",
     input: { name: `Runner-${NS}` },
   });
+  // It only hears about an incident it may read, on a system it may read.
+  const role = await rpc<{ id: string }>({
+    page,
+    plugin: "auth",
+    proc: "createCustomRole",
+    input: {
+      name: `Runner-${NS}`,
+      basePreset: "none",
+      addedCapabilities: ["catalog.viewSystems", "incident.respond"],
+      removedCapabilities: [],
+    },
+  });
+  await rpc({
+    page,
+    plugin: "auth",
+    proc: "updateApplication",
+    input: { id: application.id, roles: [role.id] },
+  });
   const automation = await rpc<{ id: string }>({
     page,
     plugin: "automation",

@@ -18,6 +18,7 @@ import type { ProblemLinkHandle } from "@checkstack/problems-backend-api";
 import {
   extractErrorMessage,
   field,
+  type Logger,
   configBoolean,
   configString,
   Versioned,
@@ -27,8 +28,8 @@ import {
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
-import type { DefinedAction, EntityChangeOf, EntityHandle } from "@checkstack/automation-backend-api";
-import { defineAction, defineEntityTrigger, dryRunPlan, dryRunProblems, readConsumedArtifact } from "@checkstack/automation-backend-api";
+import type { DefinedAction, EntityChangeOf, EntityHandle, RunAsAccess } from "@checkstack/automation-backend-api";
+import { defineAction, defineEntityTrigger, dryRunPlan, dryRunProblems, readConsumedArtifact, refusedBy, runAsProblems } from "@checkstack/automation-backend-api";
 import {
   INCIDENT_SEVERITIES,
   INCIDENT_SEVERITY_OPTION_LABELS,
@@ -36,9 +37,12 @@ import {
   INCIDENT_STATUSES,
   IncidentSeverityEnum,
   IncidentStatusEnum,
+  incidentAccess,
   incidentResourceTypes,
+  type IncidentWithSystems,
 } from "@checkstack/incident-common";
 
+import { timelineVerb, type IncidentAftermath } from "./aftermath";
 import type { IncidentService } from "./service";
 import { announceInTransaction, emitHookOf } from "./hooks";
 import { linkProblemsToIncident } from "./problems";
@@ -530,9 +534,50 @@ export interface IncidentActionDeps {
    * (rules + teams). Problem reads are checked with it.
    */
   resolveRunPrincipal?: (args: { runAs: string }) => Promise<AuthUser | undefined>;
-  /** Invalidate caches and tell open pages after a timeline write. */
-  onTimelineChanged?: (args: { incidentId: string; systemIds: string[] }) => Promise<void>;
+  /**
+   * What follows a committed write: caches, open pages and followers, the same
+   * as for a person's change. Undefined in tests that only look at the write.
+   */
+  aftermath?: IncidentAftermath;
 }
+
+/**
+ * Whether the service account may open an incident about the step's systems:
+ * the gate of the RPC `createIncident`.
+ */
+const createProblems = ({
+  runAsAccess,
+  systemIds,
+}: {
+  runAsAccess: RunAsAccess | undefined;
+  systemIds: readonly string[];
+}): Promise<string[]> =>
+  runAsProblems({
+    runAsAccess,
+    requires: [
+      {
+        rule: incidentAccess.incident.operate,
+        parentType: catalogResourceTypes.system,
+        ids: systemIds,
+        creates: true,
+      },
+    ],
+  });
+
+/** Whether the service account may act on (`operate`) or see one incident. */
+const incidentProblems = ({
+  runAsAccess,
+  incidentId,
+  level = "operate",
+}: {
+  runAsAccess: RunAsAccess | undefined;
+  incidentId: string;
+  level?: "read" | "operate";
+}): Promise<string[]> =>
+  runAsProblems({
+    runAsAccess,
+    requires: [{ rule: incidentAccess.incident[level], ids: [incidentId] }],
+  });
 
 export function createIncidentActions(
   deps: IncidentActionDeps,
@@ -543,9 +588,32 @@ export function createIncidentActions(
     eventBus,
     problemLinks,
     resolveRunPrincipal,
-    onTimelineChanged,
+    aftermath,
   } = deps;
   const emitHook = emitHookOf({ eventBus });
+
+  /**
+   * Run the follow-up of a committed write. The write stands whatever happens
+   * here: a failed step would be retried and write a second time.
+   */
+  const follow = async ({
+    logger,
+    incidentId,
+    run,
+  }: {
+    logger: Logger;
+    incidentId: string;
+    run: (aftermath: IncidentAftermath) => Promise<void>;
+  }): Promise<void> => {
+    if (!aftermath) return;
+    try {
+      await run(aftermath);
+    } catch (error) {
+      logger.warn(
+        `Incident ${incidentId} was saved, but not everybody could be told: ${extractErrorMessage(error)}`,
+      );
+    }
+  };
 
   /**
    * Link the authorized problems to the incident the step created or reused,
@@ -556,9 +624,11 @@ export function createIncidentActions(
     incident,
     problemIds,
     reused,
+    logger,
   }: {
+    logger: Logger;
     authorized: { links: ProblemLinkHandle; actor: AuthUser } | undefined;
-    incident: { id: string; number: number; title: string; systemIds: string[] };
+    incident: IncidentWithSystems;
     problemIds: string[];
     reused: boolean;
   }): Promise<number> => {
@@ -580,7 +650,12 @@ export function createIncidentActions(
       }),
     });
     if (linked > 0) {
-      await onTimelineChanged?.({ incidentId: incident.id, systemIds: incident.systemIds });
+      await follow({
+        logger,
+        incidentId: incident.id,
+        run: (after) =>
+          after.changed({ before: undefined, incident, extra: ["updates"] }),
+      });
     }
     return linked;
   };
@@ -616,8 +691,12 @@ export function createIncidentActions(
     produces: incidentArtifactType,
     // Reads the systems (as the service account) and, with dedupe, the open
     // incident. Writes nothing and emits no lifecycle event.
-    dryRun: async ({ config, rpcClient, runAs }) => {
-      const problems: string[] = [];
+    dryRun: async ({ config, rpcClient, runAs, runAsAccess }) => {
+      const problems = await createProblems({
+        runAsAccess,
+        systemIds: config.systemIds,
+      });
+      if (problems.length > 0) return dryRunProblems({ problems });
       // Problems to link are checked first with the acting principal, exactly
       // like the real run, so a refused link is reported before anything else.
       const problemIds = planProblemIds({ config });
@@ -648,6 +727,12 @@ export function createIncidentActions(
           config.systemIds[0]!,
         );
         if (open) {
+          const hidden = await incidentProblems({
+            runAsAccess,
+            incidentId: open.id,
+            level: problemIds.length > 0 ? "operate" : "read",
+          });
+          if (hidden.length > 0) return dryRunProblems({ problems: hidden });
           return dryRunPlan({
             summary: `Would reuse the already-open incident ${open.id} on system ${config.systemIds[0]} instead of opening a new one${linkSummary({ problemIds })}.`,
             payload: { reuse: true, incidentId: open.id, status: open.status, problemIds },
@@ -666,7 +751,14 @@ export function createIncidentActions(
         payload: { reuse: false, incident: createInput, problemIds },
       });
     },
-    execute: async ({ config, logger, runId, runAs }) => {
+    execute: async ({ config, logger, runId, runAs, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await createProblems({
+          runAsAccess,
+          systemIds: config.systemIds,
+        }),
+      });
+      if (refused) return refused;
       const createInput = planIncidentCreate({ config });
       const handle = getIncidentEntity?.();
 
@@ -736,13 +828,29 @@ export function createIncidentActions(
             },
           );
         if (reused) {
+          // The open incident can be one the service account may not see: its
+          // facts then stay out of the run, and nothing is linked to it.
+          const hidden = refusedBy({
+            problems: await incidentProblems({
+              runAsAccess,
+              incidentId: incident.id,
+              level: problemIds.length > 0 ? "operate" : "read",
+            }),
+          });
+          if (hidden) return hidden;
           logger.info(
             `Automation reused open incident ${incident.id} for system ${config.systemIds[0]} (dedupe)`,
           );
         } else {
           logger.info(`Automation created incident ${incident.id}`);
+          await follow({
+            logger,
+            incidentId: incident.id,
+            run: (after) =>
+              after.created({ incident, message: config.initialMessage }),
+          });
         }
-        await linkStepProblems({ authorized, incident, problemIds, reused });
+        await linkStepProblems({ logger, authorized, incident, problemIds, reused });
         return {
           ok: true,
           externalId: incident.id,
@@ -777,7 +885,19 @@ export function createIncidentActions(
         },
       });
       logger.info(`Automation created incident ${incident.id}`);
-      await linkStepProblems({ authorized, incident, problemIds, reused: false });
+      await follow({
+        logger,
+        incidentId: incident.id,
+        run: (after) =>
+          after.created({ incident, message: config.initialMessage }),
+      });
+      await linkStepProblems({
+        logger,
+        authorized,
+        incident,
+        problemIds,
+        reused: false,
+      });
       return {
         ok: true,
         externalId: incident.id,
@@ -802,9 +922,11 @@ export function createIncidentActions(
       schema: incidentResolveConfigSchema,
     }),
     consumes: [incidentArtifactType],
-    dryRun: async ({ config, consumedArtifacts }) => {
+    dryRun: async ({ config, consumedArtifacts, runAsAccess }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
+      const denied = await incidentProblems({ runAsAccess, incidentId });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const incident = await service.getIncident(incidentId);
       if (!incident) {
         return dryRunProblems({ problems: [`Incident ${incidentId} not found.`] });
@@ -823,7 +945,7 @@ export function createIncidentActions(
         externalId: incidentId,
       });
     },
-    execute: async ({ config, consumedArtifacts, logger, runId }) => {
+    execute: async ({ config, consumedArtifacts, logger, runId, runAsAccess }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) {
         return {
@@ -831,6 +953,10 @@ export function createIncidentActions(
           error: NO_INCIDENT_ERROR,
         };
       }
+      const refused = refusedBy({
+        problems: await incidentProblems({ runAsAccess, incidentId }),
+      });
+      if (refused) return refused;
       // Guard existence BEFORE the driven write so `apply` never throws on a
       // missing incident (a graceful action failure, not a run error).
       const before = await service.getIncident(incidentId);
@@ -880,6 +1006,18 @@ export function createIncidentActions(
         };
       }
       logger.info(`Automation resolved incident ${incident.id}`);
+      await follow({
+        logger,
+        incidentId,
+        run: (after) =>
+          after.changed({
+            before,
+            incident,
+            extra: ["updates"],
+            verb: "resolved",
+            message: config.message,
+          }),
+      });
       return {
         ok: true,
         externalId: incident.id,
@@ -898,9 +1036,11 @@ export function createIncidentActions(
       schema: incidentAddUpdateConfigSchema,
     }),
     consumes: [incidentArtifactType],
-    dryRun: async ({ config, consumedArtifacts }) => {
+    dryRun: async ({ config, consumedArtifacts, runAsAccess }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
+      const denied = await incidentProblems({ runAsAccess, incidentId });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const incident = await service.getIncident(incidentId);
       if (!incident) {
         return dryRunProblems({ problems: [`Incident ${incidentId} not found.`] });
@@ -919,7 +1059,7 @@ export function createIncidentActions(
         externalId: incidentId,
       });
     },
-    execute: async ({ config, consumedArtifacts, logger, runId }) => {
+    execute: async ({ config, consumedArtifacts, logger, runId, runAsAccess }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) {
         return {
@@ -927,6 +1067,10 @@ export function createIncidentActions(
           error: NO_INCIDENT_ERROR,
         };
       }
+      const refused = refusedBy({
+        problems: await incidentProblems({ runAsAccess, incidentId }),
+      });
+      if (refused) return refused;
       // 6(a): route the update through the reactive `incident` entity (like the
       // RPC router). `apply` posts the update row + (optionally) flips status,
       // then re-reads the post-write reactive state. When `statusChange` flips
@@ -963,8 +1107,8 @@ export function createIncidentActions(
           return toIncidentEntityState(incident);
         },
       });
-      const update = captured.update;
-      if (!update) {
+      const { update, incident } = captured;
+      if (!update || !incident) {
         return {
           ok: false,
           error: `Incident ${incidentId} not found`,
@@ -973,6 +1117,21 @@ export function createIncidentActions(
       logger.info(
         `Automation added update ${update.id} to incident ${incidentId}`,
       );
+      await follow({
+        logger,
+        incidentId,
+        run: (after) =>
+          after.changed({
+            before,
+            incident,
+            extra: ["updates"],
+            verb: timelineVerb({
+              previousStatus: before?.status,
+              statusChange: config.statusChange,
+            }),
+            message: config.message,
+          }),
+      });
       return {
         ok: true,
         externalId: update.id,
@@ -991,9 +1150,11 @@ export function createIncidentActions(
       schema: incidentUpdateStatusConfigSchema,
     }),
     consumes: [incidentArtifactType],
-    dryRun: async ({ config, consumedArtifacts }) => {
+    dryRun: async ({ config, consumedArtifacts, runAsAccess }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
+      const denied = await incidentProblems({ runAsAccess, incidentId });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const incident = await service.getIncident(incidentId);
       if (!incident) {
         return dryRunProblems({ problems: [`Incident ${incidentId} not found.`] });
@@ -1009,7 +1170,7 @@ export function createIncidentActions(
         externalId: incidentId,
       });
     },
-    execute: async ({ config, consumedArtifacts, logger, runId }) => {
+    execute: async ({ config, consumedArtifacts, logger, runId, runAsAccess }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) {
         return {
@@ -1017,6 +1178,10 @@ export function createIncidentActions(
           error: NO_INCIDENT_ERROR,
         };
       }
+      const refused = refusedBy({
+        problems: await incidentProblems({ runAsAccess, incidentId }),
+      });
+      if (refused) return refused;
       // 6(a): route the status flip through the reactive `incident` entity
       // (like the RPC router) so it appends an `entity_transitions` row, emits
       // `ENTITY_CHANGED` (waking any `wait_until`), and fires `incident.resolved`
@@ -1052,8 +1217,8 @@ export function createIncidentActions(
           return toIncidentEntityState(incident);
         },
       });
-      const update = captured.update;
-      if (!update) {
+      const { update, incident } = captured;
+      if (!update || !incident) {
         return {
           ok: false,
           error: `Incident ${incidentId} not found`,
@@ -1062,6 +1227,21 @@ export function createIncidentActions(
       logger.info(
         `Automation set incident ${incidentId} status → ${config.status}`,
       );
+      await follow({
+        logger,
+        incidentId,
+        run: (after) =>
+          after.changed({
+            before,
+            incident,
+            extra: ["updates"],
+            verb: timelineVerb({
+              previousStatus: before?.status,
+              statusChange: config.status,
+            }),
+            message: planStatusMessage({ config }),
+          }),
+      });
       return {
         ok: true,
         externalId: update.id,

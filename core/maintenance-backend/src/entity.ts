@@ -14,8 +14,10 @@
  * firing.
  */
 import { entityKind } from "@checkstack/common";
+import { catalogAccess } from "@checkstack/catalog-common";
 import { z } from "zod";
 import {
+  maintenanceAccess,
   MaintenanceStatusEnum,
   type MaintenanceStatus,
 } from "@checkstack/maintenance-common";
@@ -64,6 +66,12 @@ export type MaintenanceEntityState = z.infer<
 export const maintenanceEntity = defineEntityType({
   kind: MAINTENANCE_ENTITY_KIND,
   state: maintenanceEntityStateSchema,
+  // Nobody holds a role on a deleted window any more; its systems still tell
+  // who could see it.
+  readRequires: ({ id, state, deleted }) =>
+    deleted
+      ? [{ rule: catalogAccess.system.read, ids: state.systemIds }]
+      : [{ rule: maintenanceAccess.maintenance.read, ids: [id] }],
 });
 
 /**

@@ -1,3 +1,4 @@
+import type { RunAsRule } from "@checkstack/automation-backend-api";
 import { entityKind } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
@@ -235,5 +236,44 @@ describe("isEntityKindOwnedBy", () => {
   it("refuses a kind that squats another plugin's name", () => {
     expect(isEntityKindOwnedBy({ kind: "incident", pluginId: "my-plugin" })).toBe(false);
     expect(isEntityKindOwnedBy({ kind: "catalog.system", pluginId: "other" })).toBe(false);
+  });
+});
+
+describe("entity registry - who may read a kind", () => {
+  const rule: RunAsRule = {
+    pluginId: "test",
+    resource: "thing",
+    level: "read",
+    qualifiedId: "test.thing.read",
+    resourceLabel: "Thing",
+    resourceLabelPlural: "Things",
+  };
+
+  it("answers from the kind's own declaration, with the parsed state", () => {
+    const reg = makeRegistry();
+    reg.defineEntity({
+      kind: entityKind("thing"),
+      state: stateSchema,
+      read: emptyRead,
+      readRequires: ({ id, state }) => [{ rule, ids: [id, state.region] }],
+    });
+    const state = { status: "ok", region: "eu" };
+    expect(
+      reg.readRequirements({ kind: "thing", id: "t1", state, deleted: false }),
+    ).toEqual([{ rule, ids: ["t1", "eu"] }]);
+  });
+
+  it("answers nothing for a kind, or a state, it does not know", () => {
+    const reg = makeRegistry();
+    reg.defineEntity({
+      kind: entityKind("silent"),
+      state: stateSchema,
+      read: emptyRead,
+    });
+    for (const kind of ["silent", "unknown"]) {
+      expect(
+        reg.readRequirements({ kind, id: "t1", state: {}, deleted: false }),
+      ).toBeUndefined();
+    }
   });
 });

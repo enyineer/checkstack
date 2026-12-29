@@ -26,24 +26,28 @@ import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { entityRef, entityRefArray } from "@checkstack/automation-common";
 import { z } from "zod";
 import {
+  catalogAccess,
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
-import type { DefinedAction, EntityHandle } from "@checkstack/automation-backend-api";
-import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger } from "@checkstack/automation-backend-api";
+import type { DefinedAction, EntityHandle, RunAsAccess, RunAsRequirement } from "@checkstack/automation-backend-api";
+import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger, refusedBy, runAsProblems } from "@checkstack/automation-backend-api";
 import {
   SYSTEM_ACTOR,
   configBoolean,
   configNumber,
   configString,
   Versioned,
+  extractErrorMessage,
   withConfigMeta,
+  type Logger,
   type PlainConfigMeta,
 } from "@checkstack/common";
 import {
   MAINTENANCE_STATUS_LABELS,
   MaintenanceStatusEnum,
   type MaintenanceStatus,
+  maintenanceAccess,
   maintenanceHooks,
   MaintenanceWindowEndedPayloadSchema,
   MaintenanceWindowEventPayloadSchema,
@@ -51,6 +55,7 @@ import {
 } from "@checkstack/maintenance-common";
 
 import type { ActionExecutionContext, ActionRunScope, EntityMutationOpts } from "@checkstack/automation-backend-api";
+import { timelineVerb, type MaintenanceAftermath } from "./aftermath";
 import type { MaintenanceService } from "./service";
 import {
   maintenanceChangeToPayload,
@@ -131,6 +136,16 @@ const windowEndedPayloadSchema = MaintenanceWindowEndedPayloadSchema.extend({
   systemIds: entityRefArray("catalog.system"),
 });
 
+/** The window itself, like the entity-driven triggers, and its systems. */
+const windowReads = ({
+  payload: p,
+}: {
+  payload: { maintenanceId: string; systemIds: string[] };
+}): RunAsRequirement[] => [
+  { rule: maintenanceAccess.maintenance.read, ids: [p.maintenanceId] },
+  { rule: catalogAccess.system.read, ids: p.systemIds },
+];
+
 export const maintenanceWindowStartedTrigger = defineTrigger({
   id: "window_started",
   label: "Maintenance window started",
@@ -140,6 +155,7 @@ export const maintenanceWindowStartedTrigger = defineTrigger({
   icon: "Wrench",
   payloadSchema: windowStartedPayloadSchema,
   hook: maintenanceHooks.windowStarted,
+  reads: windowReads,
   contextKey: ({ payload: p }) => p.maintenanceId,
   contextKeyLabel: "maintenance",
 });
@@ -153,6 +169,7 @@ export const maintenanceWindowEndedTrigger = defineTrigger({
   icon: "CalendarCheck",
   payloadSchema: windowEndedPayloadSchema,
   hook: maintenanceHooks.windowEnded,
+  reads: windowReads,
   contextKey: ({ payload: p }) => p.maintenanceId,
   contextKeyLabel: "maintenance",
 });
@@ -440,19 +457,57 @@ export interface MaintenanceActionDeps {
    */
   now?: () => Date;
   /**
-   * Called after every successful write an action drove through the entity
-   * handle. The entity handle only fires reactive automation events, so this is
-   * where the router's follow-ups (cache invalidation, the
-   * `maintenance.updated` signal that also re-announces the system hub /
-   * triage situation) run for automation writes too.
+   * What follows a committed write: caches, open pages and followers, the same
+   * as for a person's change. Undefined in tests that only look at the write.
    */
-  onChanged?: (change: MaintenanceChange) => Promise<void>;
+  aftermath?: MaintenanceAftermath;
 }
 
-export interface MaintenanceChange {
-  maintenanceId: string;
-  systemIds: string[];
-  action: "created" | "updated" | "closed";
+/**
+ * What the service account needs to put `systemIds` into maintenance: the gate
+ * of the RPC `createMaintenance`.
+ */
+const aboutSystems = (systemIds: readonly string[]): RunAsRequirement => ({
+  rule: maintenanceAccess.maintenance.manage,
+  parentType: catalogResourceTypes.system,
+  ids: systemIds,
+  creates: true,
+});
+
+const onWindow = ({
+  id,
+  level,
+}: {
+  id: string;
+  level: "operate" | "manage";
+}): RunAsRequirement => ({
+  rule: maintenanceAccess.maintenance[level],
+  ids: [id],
+});
+
+/** Why the service account may not clear a system's windows (empty: it may). */
+async function clearProblems({
+  runAsAccess,
+  systemId,
+  windows,
+}: {
+  runAsAccess: RunAsAccess | undefined;
+  systemId: string;
+  windows: readonly { id: string }[];
+}): Promise<string[]> {
+  const rule = maintenanceAccess.maintenance.operate;
+  const onSystem = await runAsProblems({
+    runAsAccess,
+    requires: [
+      { rule, parentType: catalogResourceTypes.system, ids: [systemId] },
+    ],
+  });
+  if (onSystem.length > 0) return onSystem;
+  // A window can cover other systems too, so each one is checked itself.
+  return runAsProblems({
+    runAsAccess,
+    requires: [{ rule, ids: windows.map((window) => window.id) }],
+  });
 }
 
 function toArtifact(maint: {
@@ -574,10 +629,50 @@ function windowProblems({
   return problems;
 }
 
+/** Problems with attaching systems the window does not cover yet. */
+const attachProblems = ({
+  runAsAccess,
+  previous,
+  next,
+}: {
+  runAsAccess: RunAsAccess | undefined;
+  previous: readonly string[];
+  next: readonly string[] | undefined;
+}) =>
+  runAsProblems({
+    runAsAccess,
+    requires: [
+      aboutSystems((next ?? []).filter((id) => !previous.includes(id))),
+    ],
+  });
+
 export function createMaintenanceActions(
   deps: MaintenanceActionDeps,
 ): DefinedAction[] {
   const now = deps.now ?? (() => new Date());
+
+  /**
+   * Run the follow-up of a committed write. The write stands whatever happens
+   * here: a failed step would be retried and write a second time.
+   */
+  const follow = async ({
+    logger,
+    maintenanceId,
+    run,
+  }: {
+    logger: Logger;
+    maintenanceId: string;
+    run: (aftermath: MaintenanceAftermath) => Promise<void>;
+  }): Promise<void> => {
+    if (!deps.aftermath) return;
+    try {
+      await run(deps.aftermath);
+    } catch (error) {
+      logger.warn(
+        `Maintenance ${maintenanceId} was saved, but not everybody could be told: ${extractErrorMessage(error)}`,
+      );
+    }
+  };
 
   const createAction = defineAction({
     id: "create",
@@ -588,7 +683,12 @@ export function createMaintenanceActions(
     config: new Versioned({ version: 1, schema: createConfigSchema }),
     produces: maintenanceArtifactType,
     // Validates the systems and the window, writes nothing.
-    dryRun: async ({ config, rpcClient }) => {
+    dryRun: async ({ config, rpcClient, runAsAccess }) => {
+      const denied = await runAsProblems({
+        runAsAccess,
+        requires: [aboutSystems(config.systemIds)],
+      });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const problems = [
         ...windowProblems({ startAt: config.startAt, endAt: config.endAt }),
         ...(await unknownSystemProblems({
@@ -602,7 +702,14 @@ export function createMaintenanceActions(
         payload: serializePlan(planMaintenanceCreate({ config })),
       });
     },
-    execute: async ({ config, logger, runId, scope }) => {
+    execute: async ({ config, logger, runId, scope, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await runAsProblems({
+          runAsAccess,
+          requires: [aboutSystems(config.systemIds)],
+        }),
+      });
+      if (refused) return refused;
       // Drive the create through the reactive `maintenance` entity (§10.2):
       // the REAL write runs inside `apply` and the deriver fires
       // `maintenance.created`. The id is generated up front so the create's
@@ -621,10 +728,10 @@ export function createMaintenanceActions(
           return toMaintenanceEntityState(created);
         },
       });
-      await deps.onChanged?.({
+      await follow({
+        logger,
         maintenanceId: created.id,
-        systemIds: created.systemIds,
-        action: "created",
+        run: (after) => after.created({ maintenance: created }),
       });
       const artifact = toArtifact(created);
       logger.info(`Automation scheduled maintenance ${created.id}`);
@@ -645,7 +752,12 @@ export function createMaintenanceActions(
     config: new Versioned({ version: 1, schema: updateConfigSchema }),
     produces: maintenanceArtifactType,
     // Reads the window and shows the before/after of each changed field.
-    dryRun: async ({ config, rpcClient }) => {
+    dryRun: async ({ config, rpcClient, runAsAccess }) => {
+      const denied = await runAsProblems({
+        runAsAccess,
+        requires: [onWindow({ id: config.maintenanceId, level: "manage" })],
+      });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const existing = await deps.service.getMaintenance(config.maintenanceId);
       if (!existing) {
         return dryRunProblems({
@@ -654,6 +766,11 @@ export function createMaintenanceActions(
       }
       const plan = serializePlan(planMaintenanceUpdate({ config }));
       const problems = [
+        ...(await attachProblems({
+          runAsAccess,
+          previous: existing.systemIds,
+          next: config.systemIds,
+        })),
         ...windowProblems({ startAt: config.startAt, endAt: config.endAt }),
         ...(config.systemIds
           ? await unknownSystemProblems({
@@ -678,7 +795,14 @@ export function createMaintenanceActions(
         externalId: config.maintenanceId,
       });
     },
-    execute: async ({ config, logger, runId, scope }) => {
+    execute: async ({ config, logger, runId, scope, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await runAsProblems({
+          runAsAccess,
+          requires: [onWindow({ id: config.maintenanceId, level: "manage" })],
+        }),
+      });
+      if (refused) return refused;
       // Probe existence first so a missing window returns a clean failure
       // without driving an entity write (no `prev` to snapshot).
       const exists = await deps.service.getMaintenance(config.maintenanceId);
@@ -688,6 +812,14 @@ export function createMaintenanceActions(
           error: `Maintenance not found: ${config.maintenanceId}`,
         };
       }
+      const unattachable = refusedBy({
+        problems: await attachProblems({
+          runAsAccess,
+          previous: exists.systemIds,
+          next: config.systemIds,
+        }),
+      });
+      if (unattachable) return unattachable;
       // Drive the update through the reactive `maintenance` entity (§10.2);
       // the REAL write runs inside `apply` and the deriver fires
       // `maintenance.updated`.
@@ -709,10 +841,10 @@ export function createMaintenanceActions(
           return toMaintenanceEntityState(updated);
         },
       });
-      await deps.onChanged?.({
+      await follow({
+        logger,
         maintenanceId: updated.id,
-        systemIds: [...new Set([...exists.systemIds, ...updated.systemIds])],
-        action: "updated",
+        run: (after) => after.changed({ before: exists, maintenance: updated }),
       });
       const artifact = toArtifact(updated);
       logger.info(`Automation updated maintenance ${updated.id}`);
@@ -728,7 +860,12 @@ export function createMaintenanceActions(
     icon: "MessageSquarePlus",
     config: new Versioned({ version: 1, schema: addUpdateConfigSchema }),
     produces: maintenanceArtifactType,
-    dryRun: async ({ config }) => {
+    dryRun: async ({ config, runAsAccess }) => {
+      const denied = await runAsProblems({
+        runAsAccess,
+        requires: [onWindow({ id: config.maintenanceId, level: "operate" })],
+      });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const existing = await deps.service.getMaintenance(config.maintenanceId);
       if (!existing) {
         return dryRunProblems({
@@ -749,7 +886,15 @@ export function createMaintenanceActions(
         externalId: config.maintenanceId,
       });
     },
-    execute: async ({ config, logger, runId, scope }) => {
+    execute: async ({ config, logger, runId, scope, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await runAsProblems({
+          runAsAccess,
+          requires: [onWindow({ id: config.maintenanceId, level: "operate" })],
+        }),
+      });
+      if (refused) return refused;
+      const before = await deps.service.getMaintenance(config.maintenanceId);
       // Drive the update through the reactive `maintenance` entity (§10.2):
       // `apply` posts the update row + (optionally) flips status, then
       // re-reads the post-write state. The deriver fires `maintenance.updated`
@@ -788,10 +933,20 @@ export function createMaintenanceActions(
           error: `Maintenance ${config.maintenanceId} not found after update`,
         };
       }
-      await deps.onChanged?.({
-        maintenanceId: refreshed.id,
-        systemIds: refreshed.systemIds,
-        action: config.statusChange === "completed" ? "closed" : "updated",
+      const saved = refreshed;
+      await follow({
+        logger,
+        maintenanceId: saved.id,
+        run: (after) =>
+          after.changed({
+            maintenance: saved,
+            action: config.statusChange === "completed" ? "closed" : "updated",
+            verb: timelineVerb({
+              previousStatus: before?.status,
+              statusChange: config.statusChange,
+            }),
+            message: config.message,
+          }),
       });
       const artifact = toArtifact(refreshed);
       logger.info(`Automation added update to maintenance ${refreshed.id}`);
@@ -808,7 +963,12 @@ export function createMaintenanceActions(
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: setSystemConfigSchema }),
     produces: maintenanceArtifactType,
-    dryRun: async ({ config, rpcClient }) => {
+    dryRun: async ({ config, rpcClient, runAsAccess }) => {
+      const denied = await runAsProblems({
+        runAsAccess,
+        requires: [aboutSystems([config.systemId])],
+      });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const problems = await unknownSystemProblems({
         rpcClient,
         systemIds: [config.systemId],
@@ -820,7 +980,14 @@ export function createMaintenanceActions(
         payload: serializePlan(plan),
       });
     },
-    execute: async ({ config, logger, runId, scope }) => {
+    execute: async ({ config, logger, runId, scope, runAsAccess }) => {
+      const refused = refusedBy({
+        problems: await runAsProblems({
+          runAsAccess,
+          requires: [aboutSystems([config.systemId])],
+        }),
+      });
+      if (refused) return refused;
       const startAt = now();
       // Drive the create through the reactive `maintenance` entity (§10.2):
       // the REAL write runs inside `apply` and the deriver fires
@@ -840,10 +1007,10 @@ export function createMaintenanceActions(
           return toMaintenanceEntityState(created);
         },
       });
-      await deps.onChanged?.({
+      await follow({
+        logger,
         maintenanceId: created.id,
-        systemIds: created.systemIds,
-        action: "created",
+        run: (after) => after.created({ maintenance: created }),
       });
       const artifact = toArtifact(created);
       logger.info(
@@ -862,8 +1029,14 @@ export function createMaintenanceActions(
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: clearSystemConfigSchema }),
     produces: clearedWindowsArtifactType,
-    dryRun: async ({ config }) => {
+    dryRun: async ({ config, runAsAccess }) => {
       const active = await deps.service.getMaintenancesForSystem(config.systemId);
+      const denied = await clearProblems({
+        runAsAccess,
+        systemId: config.systemId,
+        windows: active,
+      });
+      if (denied.length > 0) return dryRunProblems({ problems: denied });
       const message = config.message ?? "Cleared by automation";
       return dryRunPlan({
         summary:
@@ -883,8 +1056,16 @@ export function createMaintenanceActions(
         externalId: config.systemId,
       });
     },
-    execute: async ({ config, logger, runId, scope }) => {
+    execute: async ({ config, logger, runId, scope, runAsAccess }) => {
       const active = await deps.service.getMaintenancesForSystem(config.systemId);
+      const refused = refusedBy({
+        problems: await clearProblems({
+          runAsAccess,
+          systemId: config.systemId,
+          windows: active,
+        }),
+      });
+      if (refused) return refused;
       const closedIds: string[] = [];
       const message = config.message ?? "Cleared by automation";
       for (const window of active) {
@@ -905,10 +1086,17 @@ export function createMaintenanceActions(
         });
         if (!closed) continue;
         closedIds.push(closed.id);
-        await deps.onChanged?.({
-          maintenanceId: closed.id,
-          systemIds: closed.systemIds,
-          action: "closed",
+        const saved = closed;
+        await follow({
+          logger,
+          maintenanceId: saved.id,
+          run: (after) =>
+            after.changed({
+              maintenance: saved,
+              action: "closed",
+              verb: "completed",
+              message,
+            }),
         });
       }
       logger.info(

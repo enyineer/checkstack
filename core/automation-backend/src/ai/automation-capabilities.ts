@@ -41,7 +41,7 @@ const AUTOMATION_READ_RULE = automationAccess.read.qualifiedId;
  */
 interface AutomationCatalogEntry extends RawCapabilityEntry {
   configSchema: Record<string, unknown>;
-  /** Access rules the runAs must hold to run this kind (actions only). */
+  /** Access rules the runAs must hold to use this kind (triggers and actions). */
   requiredAccessRules?: string[];
 }
 
@@ -226,6 +226,7 @@ async function fetchCatalog({
       // Triggers carry an optional `configSchema`; the always-present
       // `payloadSchema` describes the emitted event, not the config form.
       configSchema: trigger.configSchema ?? {},
+      requiredAccessRules: trigger.requiredAccessRules,
       configSummary: summarizeConfigSchema({
         configSchema: trigger.configSchema,
       }),

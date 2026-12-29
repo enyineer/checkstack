@@ -24,6 +24,10 @@ import {
   type Trigger,
 } from "@checkstack/automation-common";
 
+/** Why a change does not count for an account that may not read it. */
+const UNREADABLE_CHANGE_SKIP =
+  "The automation's run-as service account may not read what the change is about.";
+
 /** Why a trigger whose target is "This run's system" never fires (save-time validation rejects it). */
 const TRIGGER_SUBJECT_TARGET_SKIP =
   "A trigger cannot target this run's system: the trigger decides what the run is about. Pick systems, groups, environments or teams.";
@@ -308,12 +312,19 @@ export interface EvaluateOutcomeGateArgs {
   source: OutcomeSource;
   /** The domain payload (the kind's `toPayload`); outcome fields are added. */
   basePayload: Record<string, unknown>;
+  /**
+   * Whether the service account may read what the change is about. When it may
+   * not, nothing fires and no latch is set, but an outcome that ended still
+   * re-arms the trigger.
+   */
+  readable: boolean;
 }
 
 export async function evaluateOutcomeGate(
   args: EvaluateOutcomeGateArgs,
 ): Promise<OutcomeGateResult> {
-  const { deps, automation, trigger, triggerId, source, basePayload } = args;
+  const { deps, automation, trigger, triggerId, source, basePayload, readable } =
+    args;
   const outcomeDeps = deps.outcomes;
   if (!outcomeDeps) return skip("Outcome triggers are not available.");
   const outcome = outcomeDeps.outcomes.getOutcome(trigger.event);
@@ -362,6 +373,7 @@ export async function evaluateOutcomeGate(
           outcome: outcomeInfo,
           target: { matchedBy: [source.change.dimension] },
         },
+        readable,
       });
     }
 
@@ -398,6 +410,7 @@ export async function evaluateOutcomeGate(
     };
 
     if (outcome.shape === "event") {
+      if (!readable) return skip(UNREADABLE_CHANGE_SKIP);
       return outcome.matches({ changed, params })
         ? { fire: true, payload, contextKey: changed.id, reason: "The event matched." }
         : skip("The change does not match the outcome.");
@@ -412,6 +425,7 @@ export async function evaluateOutcomeGate(
     }
 
     if (behavior === "each") {
+      if (after && !readable) return skip(UNREADABLE_CHANGE_SKIP);
       return after
         ? { fire: true, payload, contextKey: changed.id, reason: "The outcome started to hold." }
         : {
@@ -432,6 +446,7 @@ export async function evaluateOutcomeGate(
       params,
       reader,
       payload,
+      readable,
     });
   } catch (error) {
     return skip(`The outcome gate failed: ${extractErrorMessage(error)}`);
@@ -449,6 +464,7 @@ async function settleAggregate({
   params,
   reader,
   payload,
+  readable,
 }: {
   deps: DispatchDeps;
   outcomeDeps: OutcomeDispatchDeps;
@@ -460,6 +476,7 @@ async function settleAggregate({
   params: unknown;
   reader: TargetReader;
   payload: Record<string, unknown>;
+  readable: boolean;
 }): Promise<OutcomeGateResult> {
   const target = trigger.target;
   if (!target) return skip("The trigger does not say which systems it is about.");
@@ -486,6 +503,7 @@ async function settleAggregate({
       );
       return skip(verdict.reason);
     }
+    if (verdict.met && !readable) return skip(UNREADABLE_CHANGE_SKIP);
     const { fired } = await settleLatch({
       store: outcomeDeps.latchStore,
       automationId: automation.id,

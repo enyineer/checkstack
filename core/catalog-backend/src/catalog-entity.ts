@@ -19,6 +19,7 @@ import {
   CATALOG_GROUP_ENTITY_KIND,
   CATALOG_SYSTEM_ENTITY_KIND,
 } from "@checkstack/catalog-backend-api";
+import { catalogAccess } from "@checkstack/catalog-common";
 import type { EntityChangeOf, EntityHandle, EntityMutationOpts, EntityRead } from "@checkstack/automation-backend-api";
 import { defineEntityType, withEntityRemove, withEntityWrite } from "@checkstack/automation-backend-api";
 
@@ -44,12 +45,14 @@ export type CatalogGroupState = z.infer<typeof CatalogGroupStateSchema>;
 export const catalogSystemEntity = defineEntityType({
   kind: CATALOG_SYSTEM_ENTITY_KIND,
   state: CatalogSystemStateSchema,
+  readRequires: ({ id }) => [{ rule: catalogAccess.system.read, ids: [id] }],
 });
 
 /** The reactive `catalog-group` entity: its kind and state schema. */
 export const catalogGroupEntity = defineEntityType({
   kind: CATALOG_GROUP_ENTITY_KIND,
   state: CatalogGroupStateSchema,
+  readRequires: ({ id }) => [{ rule: catalogAccess.group.read, ids: [id] }],
 });
 
 /** The catalog `system.updated` trigger's `changedFields` enum members. */

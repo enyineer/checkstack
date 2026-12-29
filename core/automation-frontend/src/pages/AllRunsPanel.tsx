@@ -32,10 +32,9 @@ import {
 import { nextRunsLimit, RUNS_PAGE_SIZE } from "./all-runs.logic";
 
 /**
- * The Runs tab of the Automations page: every automation's runs, newest first,
- * with the automation each belongs to and a status filter. Shown only to
- * holders of the global read rule (the page hides the tab otherwise), because
- * `listRuns` without an automation id fails closed for team-scoped callers.
+ * The Runs tab of the Automations page: the runs of every automation the caller
+ * may read, newest first, with the automation each belongs to and a status
+ * filter. `listRuns` does the scoping, so team members get theirs.
  */
 export const AllRunsPanel: React.FC = () => {
   const client = usePluginClient(AutomationApi);

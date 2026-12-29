@@ -32,7 +32,7 @@ import { automationHealthStateExtensionPoint } from "@checkstack/automation-back
 import { AutomationHealthStateRegistry } from "./health-state-provider";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi, alertTypeToRecord, targetToRegistration } from "@checkstack/notification-common";
-import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
+import { problemGateReaderRef, problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import {
   automationAccess as automationRules,
   automationProblem,
@@ -109,6 +109,7 @@ import {
   type Stage1Router,
 } from "./dispatch/stage1-router";
 import { createDwellStore } from "./dispatch/dwell-store";
+import { createRunAsAccessResolver } from "./dispatch/run-as";
 import { createWindowStore } from "./dispatch/window-store";
 import { createRunStore } from "./dispatch/run-state";
 import { automationHooks } from "@checkstack/automation-backend-api";
@@ -407,6 +408,7 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         advisoryLock: coreServices.advisoryLock,
         settings: coreServices.settings,
+        problemGates: problemGateReaderRef,
       },
       init: async ({ clients,
         logger,
@@ -419,6 +421,7 @@ export default createBackendPlugin({
         signalService,
         advisoryLock,
         settings,
+        problemGates,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(automationTourContribution);
@@ -715,11 +718,21 @@ export default createBackendPlugin({
         const entityStore = createEntityStore(database);
         entityRegistry.setStore({ store: entityStore });
 
+        // The runAs service account with its current rules and team roles (a
+        // trusted S2S read), so whatever does not go through the bounded
+        // client is still held to them.
+        const resolveRunAsAccess = createRunAsAccessResolver({
+          auth: clients.auth,
+        });
+
         env.registerService({
           ref: automationTriggerConfigsRef,
-          impl: createTriggerConfigReader({ automationStore }),
-        }
-        );
+          impl: createTriggerConfigReader({
+            automationStore,
+            triggerRegistry,
+            resolveRunAsAccess,
+          }),
+        });
 
         // ─── Built-in triggers + actions ──────────────────────────────
         // automation-backend ships its own triggers/actions through the
@@ -729,6 +742,7 @@ export default createBackendPlugin({
         // afterPluginsReady on, when every trigger and action is known.
         registerBuiltinTriggers({
           pluginMetadata,
+          problemGates,
           registerTrigger: (trigger, metadata) => {
             triggerRegistry.register(trigger, metadata);
           },
@@ -802,17 +816,7 @@ export default createBackendPlugin({
           // authenticates as the bounded service account (never god mode).
           rpcClientForApplication: (applicationId) =>
             rpcClientAs({ applicationId }),
-          // Resolve the runAs service account's effective access rules (a
-          // trusted S2S read of the app's own rules) so the engine can enforce
-          // each action's `requiredAccessRules` against the bounded principal -
-          // the only authz point for integration actions, which resolve
-          // credentials through a trusted service rather than the bounded client.
-          resolveRunAsAccessRules: async (applicationId) => {
-            const enriched = await clients.auth.enrichApplicationPrincipal({
-              applicationId,
-            });
-            return enriched?.accessRules ?? [];
-          },
+          resolveRunAsAccess,
           // `find_artifact` across automations reads only the automations the
           // runAs application may read (`automation.automation.read`, global
           // or through team grants) - the same RLAC as the UI. Fails closed.
@@ -838,6 +842,8 @@ export default createBackendPlugin({
           // This is what lets a wait on `state.<kind>.<id>` (incident, slo, …)
           // re-evaluate correctly when that kind changes (not just health).
           entityResolverFor: (kind) => entityRegistry.entityResolverFor(kind),
+          entityReadRequirements: (entity) =>
+            entityRegistry.readRequirements(entity),
           // Outcome conditions resolve their target through the providers
           // (as the automation's runAs) and read state through the entity
           // registry above.

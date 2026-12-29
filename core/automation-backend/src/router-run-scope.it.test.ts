@@ -29,7 +29,8 @@ import {
 } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import type { Pool } from "pg";
-import { type RpcClient } from "@checkstack/backend-api";
+import { type RpcContext } from "@checkstack/backend-api";
+import { testPluginMetadata } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import type {
   Automation,
@@ -264,6 +265,59 @@ describe.skipIf(!isIntegrationEnabled())(
           { context },
         ),
       ).rejects.toThrow(/not found/i);
+    });
+
+    // ─── listRuns ────────────────────────────────────────────────────────
+
+    it("listRuns covers only the runs of automations the caller may read", async () => {
+      await insertRun({ id: "run-a", automationId: AUTOMATION_A });
+      await insertRun({ id: "run-b", automationId: AUTOMATION_B });
+      /** `closed` is a private automation, `team` one a team role opens. */
+      const reader = ({
+        accessRules,
+        closed = [],
+        team = [],
+      }: {
+        accessRules: string[];
+        closed?: string[];
+        team?: string[];
+      }) =>
+        createMockRpcContext({
+          user: { type: "user", id: "u-1", accessRules },
+          pluginMetadata: testPluginMetadata({ pluginId: "automation" }),
+          auth: {
+            resolveReadScope: async ({
+              hasGlobalAccess,
+            }: {
+              hasGlobalAccess: boolean;
+            }) =>
+              hasGlobalAccess
+                ? { kind: "all" as const, except: closed }
+                : { kind: "ids" as const, ids: team },
+            hasAnyTypeGrant: async () => ({ hasGrant: team.length > 0 }),
+          } as unknown as RpcContext["auth"],
+        });
+      const list = async (caller: RpcContext, automationId?: string) => {
+        const { items, total } = await call(
+          router.listRuns,
+          { automationId, limit: 50, offset: 0 },
+          { context: caller },
+        );
+        return { ids: items.map(({ id }) => id).toSorted(), total };
+      };
+      const READ = "automation.automation.read";
+
+      const everything = reader({ accessRules: [READ] });
+      expect(await list(everything)).toEqual({ ids: ["run-a", "run-b"], total: 2 });
+
+      const outsider = reader({ accessRules: [READ], closed: [AUTOMATION_B] });
+      expect(await list(outsider)).toEqual({ ids: ["run-a"], total: 1 });
+      expect(await list(outsider, AUTOMATION_B)).toEqual({ ids: [], total: 0 });
+
+      const member = reader({ accessRules: [], team: [AUTOMATION_B] });
+      expect(await list(member)).toEqual({ ids: ["run-b"], total: 1 });
+
+      await expect(list(reader({ accessRules: [] }))).rejects.toThrow();
     });
 
     // ─── The systems a run is about (LATE-5) ─────────────────────────────

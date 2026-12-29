@@ -26,6 +26,7 @@ import {
   type Logger,
 } from "@checkstack/common";
 import { createProblemTriggers } from "./problem-triggers";
+import type { ProblemGateReader } from "@checkstack/problems-backend-api";
 
 import {
   defineTrigger,
@@ -350,10 +351,12 @@ export async function runTimeTriggerTick({
 export function registerBuiltinTriggers(args: {
   pluginMetadata: PluginMetadata;
   registerTrigger: (trigger: DefinedTrigger, metadata: PluginMetadata) => void;
+  /** Who may read the problems the problem triggers tell about. */
+  problemGates: ProblemGateReader;
 }): void {
   args.registerTrigger(createTimeCronTrigger(), args.pluginMetadata);
   args.registerTrigger(createTimeIntervalTrigger(), args.pluginMetadata);
-  for (const trigger of createProblemTriggers()) {
+  for (const trigger of createProblemTriggers({ gates: args.problemGates })) {
     args.registerTrigger(trigger, args.pluginMetadata);
   }
 }

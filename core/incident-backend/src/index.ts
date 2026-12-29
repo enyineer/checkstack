@@ -46,6 +46,7 @@ import {
   NotificationApi,
 } from "@checkstack/notification-common";
 import { IncidentService } from "./service";
+import { createIncidentAftermath } from "./aftermath";
 import { createRouter } from "./router";
 import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
@@ -316,7 +317,13 @@ export default createBackendPlugin({
               teamIds: enriched.teamIds,
             };
           },
-          onTimelineChanged,
+          aftermath: createIncidentAftermath({
+            signalService,
+            catalogClient,
+            notificationClient,
+            logger,
+            cache,
+          }),
         })) {
           automationActions.register(action);
         }

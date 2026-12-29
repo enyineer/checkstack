@@ -70,6 +70,8 @@ export async function runWeeklyDigest(deps: {
     )
     .slice(0, 3)
     .map((s) => ({
+      systemId: s.status.systemId,
+      objectiveId: s.objective.id,
       systemName: s.status.systemId,
       availability: s.status.currentAvailability ?? 0,
       streakDays: streakMap.get(s.objective.id) ?? 0,
@@ -84,6 +86,8 @@ export async function runWeeklyDigest(deps: {
     )
     .slice(0, 3)
     .map((s) => ({
+      systemId: s.status.systemId,
+      objectiveId: s.objective.id,
       systemName: s.status.systemId,
       availability: s.status.currentAvailability ?? 0,
       budgetRemainingPercent: s.status.errorBudgetRemainingPercent,

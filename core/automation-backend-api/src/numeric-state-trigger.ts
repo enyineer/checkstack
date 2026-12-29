@@ -88,6 +88,10 @@ export interface DefineNumericStateTriggerInput<
   /** The durable lookup key the event is about (see `TriggerDefinition.contextKey`). */
   contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"];
   contextKeyLabel?: Text;
+  /** What the service account must be able to read (see `TriggerDefinition.reads`). */
+  reads?: TriggerDefinition<TPayload, NumericStateConfig>["reads"];
+  /** What the account sees of the payload (see `TriggerDefinition.visiblePayload`). */
+  visiblePayload?: TriggerDefinition<TPayload, NumericStateConfig>["visiblePayload"];
   /** Former qualified ids that still resolve to this trigger. */
   aliases?: readonly string[];
 }
@@ -114,6 +118,8 @@ export function defineNumericStateTrigger<
   describeInvalidField,
   contextKey,
   contextKeyLabel,
+  reads,
+  visiblePayload,
   aliases,
 }: DefineNumericStateTriggerInput<TPayload>): DefinedTriggerOf<
   TPayload,
@@ -130,6 +136,8 @@ export function defineNumericStateTrigger<
     hook,
     contextKey,
     contextKeyLabel,
+    reads,
+    visiblePayload,
     aliases,
     validateConfig: ({ config }) => {
       const message = describeInvalidField?.({ field: config.field });

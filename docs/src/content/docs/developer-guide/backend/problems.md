@@ -662,7 +662,7 @@ Every kind, with its key, recovery time, gate and default followers, is listed i
 
 ## Automation triggers
 
-The outbox also emits one hook of `problemHooks` (`@checkstack/problems-common`) per lifecycle event, and automation-backend turns them into the triggers `automation.problem_opened`, `_escalated`, `_flapping`, `_recovered` and `_resolved` (`core/automation-backend/src/problem-triggers.ts`). The payload schema is `ProblemTriggerPayloadSchema`; automation marks its `systemId` as a catalog system so a run is about the problem's system.
+The outbox also emits one hook of `problemHooks` (`@checkstack/problems-common`) per lifecycle event, and automation-backend turns them into the triggers `automation.problem_opened`, `_escalated`, `_flapping`, `_recovered` and `_resolved` (`core/automation-backend/src/problem-triggers.ts`). The payload schema is `ProblemTriggerPayloadSchema`; automation marks its `systemId` as a catalog system so a run is about the problem's system. The kind's gate also decides which automations receive the event: the service account needs what `getProblem` asks for, read through `problemGateReaderRef` (`@checkstack/problems-backend-api`). An event whose kind is not registered, or whose key no longer parses, reaches only accounts that administer problems.
 
 | Hook | Timeline event | Notes |
 | --- | --- | --- |

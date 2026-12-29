@@ -1,9 +1,10 @@
 import { pluginMetadata } from "@checkstack/problems-common";
-import { createExtensionPoint, type AuthUser } from "@checkstack/backend-api";
+import { createExtensionPoint, createServiceRef, type AuthUser } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 import type {
   ProblemEventType,
   ProblemEvidence,
+  ProblemGate,
   ProblemKey,
   ProblemKind,
   ProblemLinkType,
@@ -306,6 +307,25 @@ export interface ProblemLinkTypeExtensionPoint {
 export interface ProblemMuteSourceExtensionPoint {
   register(source: ProblemMuteSource): ProblemMuteHandle;
 }
+
+/** Who may read a problem, for a plugin that hands problems on to somebody else. */
+export interface ProblemGateReader {
+  /**
+   * The gate of the kind and the object id it checks for `key`. Undefined when
+   * no such kind is registered or `key` is not one of its keys: treat the
+   * problem as one nobody but an administrator may read.
+   */
+  gateOf(args: {
+    kindId: string;
+    key: ProblemKey;
+  }): { gate: ProblemGate; gateId: string } | undefined;
+}
+
+/** The registered problem kinds' read gates. */
+export const problemGateReaderRef = createServiceRef<ProblemGateReader>({
+  plugin: pluginMetadata,
+  id: "gateReader",
+});
 
 /** Register problem kinds. */
 export const problemKindExtensionPoint =

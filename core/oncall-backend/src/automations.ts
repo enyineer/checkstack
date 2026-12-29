@@ -8,7 +8,7 @@ import {
   type DefinedTrigger,
 } from "@checkstack/automation-backend-api";
 import { entityRef, entityRefArray } from "@checkstack/automation-common";
-import { catalogResourceTypes } from "@checkstack/catalog-common";
+import { catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   extractErrorMessage,
   configString,
@@ -16,6 +16,7 @@ import {
 } from "@checkstack/common";
 import { ProblemsApi } from "@checkstack/problems-common";
 import {
+  oncallAccess,
   OncallApi,
   onCallChangedHook,
   onCallChangedPayloadSchema,
@@ -45,6 +46,11 @@ export const onCallTriggers: DefinedTrigger[] = [
       systemIds: entityRefArray("catalog.system"),
     }),
     hook: onCallChangedHook,
+    // Names the schedule and the people on it, so the schedule counts too.
+    reads: ({ payload: p }) => [
+      { rule: catalogAccess.system.read, ids: p.systemIds },
+      { rule: oncallAccess.schedule.read, ids: [p.scheduleId] },
+    ],
     contextKey: ({ payload: p }) => p.scheduleId,
     contextKeyLabel: "schedule",
   }),
@@ -58,6 +64,7 @@ export const onCallTriggers: DefinedTrigger[] = [
       systemId: entityRef("catalog.system"),
     }),
     hook: pageOpenedHook,
+    requiredAccessRules: [oncallAccess.page.read],
     contextKey: ({ payload: p }) => p.pageId,
     contextKeyLabel: "on-call alert",
   }),
@@ -72,6 +79,7 @@ export const onCallTriggers: DefinedTrigger[] = [
       systemId: entityRef("catalog.system"),
     }),
     hook: pageAcknowledgedHook,
+    requiredAccessRules: [oncallAccess.page.read],
     contextKey: ({ payload: p }) => p.pageId,
     contextKeyLabel: "on-call alert",
   }),
@@ -86,6 +94,7 @@ export const onCallTriggers: DefinedTrigger[] = [
       systemId: entityRef("catalog.system"),
     }),
     hook: pageDeclinedHook,
+    requiredAccessRules: [oncallAccess.page.read],
     contextKey: ({ payload: p }) => p.pageId,
     contextKeyLabel: "on-call alert",
   }),
@@ -100,6 +109,7 @@ export const onCallTriggers: DefinedTrigger[] = [
       systemId: entityRef("catalog.system"),
     }),
     hook: pageEscalatedHook,
+    requiredAccessRules: [oncallAccess.page.read],
     contextKey: ({ payload: p }) => p.pageId,
     contextKeyLabel: "on-call alert",
   }),
@@ -114,6 +124,7 @@ export const onCallTriggers: DefinedTrigger[] = [
       systemId: entityRef("catalog.system"),
     }),
     hook: pageExpiredHook,
+    requiredAccessRules: [oncallAccess.page.read],
     contextKey: ({ payload: p }) => p.pageId,
     contextKeyLabel: "on-call alert",
   }),

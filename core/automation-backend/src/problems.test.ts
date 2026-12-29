@@ -1,3 +1,4 @@
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { describe, expect, it } from "bun:test";
 import type { Logger } from "@checkstack/common";
 import { createMockLogger, stubRpcClient } from "@checkstack/test-utils-backend";
@@ -27,6 +28,7 @@ import {
 } from "./problems";
 
 const ctx = {
+  runAsAccess: fakeRunAsAccess(),
   automationId: "auto-1",
   contextKey: null,
   consumedArtifacts: {},
@@ -387,5 +389,45 @@ describe("Automation problem story", () => {
     await open.execute({ ...ctx, runId: "run-1", config: openProblemConfigSchema.parse({ title: "Payments database is slow", systemId: "sys-1" }) });
     await close.execute({ ...ctx, runId: "run-2", config: closeProblemConfigSchema.parse({ systemId: "sys-1" }) });
     expect(stories).toEqual(["Payments database is slow", "Payments database is slow"]);
+  });
+});
+
+describe("problems about a system need the service account's access to it", () => {
+  const run = async (
+    runAsAccess: ReturnType<typeof fakeRunAsAccess> | undefined,
+    systemId: string | undefined = "sys-1",
+  ) => {
+    const sim = createInMemoryProblems({ kind: automationProblem, notify: async () => {} });
+    const deps = { handle: sim.handle, loadAutomationName, now: () => sim.date() };
+    const open = createOpenProblemAction(deps);
+    const close = createCloseProblemAction(deps);
+    const config = openProblemConfigSchema.parse({ title: "Slow", systemId, key: "k" });
+    const closing = closeProblemConfigSchema.parse({ systemId, key: "k" });
+    const context = { ...ctx, runAsAccess, runId: "run-1" };
+    return [
+      await open.dryRun!({ ...context, config }),
+      await open.execute({ ...context, config }),
+      await close.dryRun!({ ...context, config: closing }),
+      await close.execute({ ...context, config: closing }),
+    ].map((result) => result.ok);
+  };
+
+  it("opens and closes with a team role on the system", async () => {
+    expect(
+      await run(
+        fakeRunAsAccess({ accessRules: [], roles: { "catalog.system:sys-1": "operate" } }),
+      ),
+    ).toEqual([true, true, true, true]);
+  });
+
+  it("refuses everybody else, but not a problem without a system", async () => {
+    for (const access of [
+      undefined,
+      fakeRunAsAccess({ accessRules: ["catalog.system.read"] }),
+      fakeRunAsAccess({ accessRules: [], roles: { "catalog.system:sys-2": "manage" } }),
+    ]) {
+      expect(await run(access)).toEqual([false, false, false, false]);
+      expect(await run(access, "")).toEqual([true, true, true, true]);
+    }
   });
 });

@@ -31,7 +31,10 @@ import {
 import {
   entityKind,
   testPluginMetadata,
+  configString,
+  defineAccessRule,
   defineHook,
+  secret,
   Versioned,
 } from "@checkstack/common";
 
@@ -58,6 +61,7 @@ import { createChangeDeriverRegistry } from "./entity/change-derivers";
 import { createOutcomeRegistry, type OutcomeRegistry } from "./outcomes/outcome-registry";
 import { fakeReader, lookupOf, sampleCatalog } from "./outcomes/fake-target-providers";
 import type { TargetProviderLookup } from "./outcomes/target-resolver";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
 // ─── Test plugin metadata ────────────────────────────────────────────────
@@ -419,6 +423,40 @@ function makeRouter({
     dispatchDeps,
   };
 }
+
+/**
+ * A caller with these global rules and no team grants: an instance is reachable
+ * only through the rules (the real auth service answers `hasGlobalAccess` back
+ * for an object that is not team-private). `teamAction` gives a team grant at
+ * that level on every automation instead.
+ */
+const asUser = (
+  accessRules: string[],
+  { teamAction }: { teamAction?: "read" | "operate" | "manage" } = {},
+) => {
+  const levels = ["read", "operate", "manage"];
+  return createMockRpcContext({
+    user: { type: "user", id: "u-1", accessRules },
+    pluginMetadata: testPluginMetadata({ pluginId: "automation" }),
+    auth: {
+      check: async ({
+        hasGlobalAccess,
+        action,
+      }: {
+        hasGlobalAccess: boolean;
+        action: string;
+      }) => ({
+        hasAccess:
+          hasGlobalAccess ||
+          (teamAction !== undefined &&
+            levels.indexOf(action) <= levels.indexOf(teamAction)),
+      }),
+      listAccessibleObjectIds: async () => [],
+      hasAnyTypeGrant: async () => ({ hasGrant: teamAction !== undefined }),
+    } as unknown as RpcContext["auth"],
+  });
+};
+const FORBIDDEN = /FORBIDDEN|Missing access|Access denied/i;
 
 // ─── Tests ───────────────────────────────────────────────────────────────
 
@@ -1032,22 +1070,6 @@ describe("Automation Router", () => {
   });
 
   describe("manualRun access level (operate)", () => {
-    // No team grants: an instance is reachable only through the caller's
-    // global rules (the real auth service answers `hasGlobalAccess` back for an
-    // object that is not team-private).
-    const asUser = (accessRules: string[]) =>
-      createMockRpcContext({
-        user: { type: "user", id: "u-1", accessRules },
-        pluginMetadata: testPluginMetadata({ pluginId: "automation" }),
-        auth: {
-          check: async ({ hasGlobalAccess }: { hasGlobalAccess: boolean }) => ({
-            hasAccess: hasGlobalAccess,
-          }),
-          listAccessibleObjectIds: async () => [],
-          hasAnyTypeGrant: async () => ({ hasGrant: false }),
-        } as unknown as RpcContext["auth"],
-      });
-
     async function seedAutomation() {
       return h.automationStore.create({
         name: "X",
@@ -1169,6 +1191,31 @@ describe("Automation Router", () => {
           .getRecordedSignalsById(AUTOMATION_RUN_COMPLETED.id)[0]
           ?.payload,
       ).toMatchObject({ runId: "r1", status: "cancelled" });
+    });
+  });
+
+  describe("cancelRun access level (operate)", () => {
+    const cancel = (context: RpcContext) =>
+      call(h.router.cancelRun, { id: "r1", automationId: "a1" }, { context });
+
+    it("lets everyone who may start a run stop it", async () => {
+      for (const context of [
+        asUser(["automation.automation.operate"]),
+        asUser([], { teamAction: "operate" }),
+        asUser(["automation.automation.manage"]),
+      ]) {
+        // Past the access check: no such run in the empty database.
+        await expect(cancel(context)).rejects.toThrow(/not found/i);
+      }
+    });
+
+    it("denies a viewer", async () => {
+      for (const context of [
+        asUser(["automation.automation.read"]),
+        asUser([], { teamAction: "read" }),
+      ]) {
+        await expect(cancel(context)).rejects.toThrow(FORBIDDEN);
+      }
     });
   });
 
@@ -1740,5 +1787,267 @@ describe("outcome targets", () => {
         supportsHeldSince: false,
       }),
     ]);
+  });
+});
+
+describe("testStep access", () => {
+  const REF = "${{ secrets.PROD }}";
+  const MANAGE = "automation.automation.manage";
+  const APP_RULE = "incident.incident.manage";
+  type Mode = "preview" | "dryRun" | "execute";
+
+  /** An automation whose one step uses a secret, run as an account with `appRules`. */
+  async function setup({ appRules = [] }: { appRules?: string[] } = {}) {
+    const h = makeRouter({ appAccessRules: appRules });
+    const ran = mock((_url: string) => {});
+    h.actionRegistry.register(
+      defineAction({
+        id: "send",
+        label: "Send",
+        category: "Test",
+        config: new Versioned({
+          version: 1,
+          schema: z.object({
+            url: configString({ "x-destination": true }).max(200).describe("URL"),
+            token: secret({ id: "token" }).max(200).optional().describe("Token"),
+          }),
+        }),
+        dryRun: async ({ config }) => {
+          ran(config.url);
+          return { ok: true, dryRun: { summary: "would send" } };
+        },
+        execute: async ({ config }) => {
+          ran(config.url);
+          return { ok: true };
+        },
+      }),
+      testPlugin,
+    );
+    const created = await h.automationStore.create({
+      name: "A",
+      status: "enabled",
+      definition: {
+        ...sampleDefinition,
+        actions: [
+          {
+            id: "s",
+            action: "test.send",
+            enabled: true,
+            continue_on_error: false,
+            config: { url: "https://a.example", token: REF },
+          },
+        ],
+      },
+      runAs: "app-test",
+    });
+    const test = (
+      context: RpcContext,
+      { mode, config }: { mode: Mode; config: Record<string, unknown> },
+    ) =>
+      call(
+        h.router.testStep,
+        {
+          automationId: created.id,
+          action: { action: "test.send", config },
+          mode,
+          confirm: true,
+        },
+        { context },
+      );
+    return { ran, test };
+  }
+  const plain = { url: "https://b.example" };
+  const teamManager = asUser([], { teamAction: "manage" });
+
+  it("needs manage in every mode, since the caller supplies the step", async () => {
+    const { ran, test } = await setup();
+    for (const mode of ["preview", "dryRun", "execute"] as const) {
+      for (const context of [
+        asUser(["automation.automation.operate"]),
+        asUser([], { teamAction: "operate" }),
+      ]) {
+        await expect(test(context, { mode, config: plain })).rejects.toThrow(FORBIDDEN);
+      }
+    }
+    expect(ran).not.toHaveBeenCalled();
+    expect((await test(teamManager, { mode: "execute", config: plain })).executed).toBe(true);
+    expect(ran).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs only as an account the caller could choose", async () => {
+    const { ran, test } = await setup({ appRules: [APP_RULE] });
+    for (const mode of ["dryRun", "execute"] as const) {
+      await expect(test(teamManager, { mode, config: plain })).rejects.toThrow(
+        /not allowed to run an automation as/,
+      );
+    }
+    expect(ran).not.toHaveBeenCalled();
+    // A preview runs nothing.
+    expect((await test(teamManager, { mode: "preview", config: plain })).success).toBe(true);
+    const holder = asUser([MANAGE, APP_RULE]);
+    expect((await test(holder, { mode: "execute", config: plain })).executed).toBe(true);
+  });
+
+  it("uses a secret only as the saved automation does", async () => {
+    const { ran, test } = await setup();
+    const refused = [
+      { url: "https://b.example", token: REF },
+      { url: "https://a.example", token: "${{ secrets.OTHER }}" },
+    ];
+    for (const mode of ["dryRun", "execute"] as const) {
+      for (const config of refused) {
+        await expect(test(teamManager, { mode, config })).rejects.toThrow(/PROD|OTHER|token/);
+      }
+    }
+    expect(ran).not.toHaveBeenCalled();
+    // The saved step passes the checks; its secret does not exist here.
+    const saved = await test(teamManager, {
+      mode: "execute",
+      config: { url: "https://a.example", token: REF },
+    });
+    expect(saved.error).toContain("secret");
+    // A global manager may use any secret.
+    const global = await test(asUser([MANAGE]), { mode: "execute", config: refused[0]! });
+    expect(global.error).toContain("secret");
+  });
+});
+
+describe("checkEvent and the service account", () => {
+  const satelliteRead = defineAccessRule({
+    plugin: testPluginMetadata({ pluginId: "satellite" }),
+    resource: "satellite",
+    level: "read",
+    label: "Satellite",
+    labelPlural: "Satellites",
+    description: "Read satellites",
+  });
+  const payloadSchema = z.object({ satelliteId: z.string() });
+
+  /** Checks a satellite's event for an automation run as an account with `rules`. */
+  async function check(rules: string[]) {
+    const h = makeRouter({ appAccessRules: rules });
+    h.triggerRegistry.register(
+      {
+        ...defineTrigger({
+          id: "disconnected",
+          label: "Satellite disconnected",
+          category: "Test",
+          payloadSchema,
+          hook: defineHook({
+            plugin: testPluginMetadata({ pluginId: "test" }),
+            id: "satellite.disconnected",
+            payload: payloadSchema,
+          }),
+          contextKey: ({ payload }) => payload.satelliteId,
+        }),
+        entityKind: "satellite",
+      },
+      testPlugin,
+    );
+    h.dispatchDeps.resolveRunAsAccess = async () =>
+      fakeRunAsAccess({ accessRules: rules });
+    h.dispatchDeps.entityResolverFor = (kind) =>
+      kind === "satellite"
+        ? async (ids) => Object.fromEntries(ids.map((id) => [id, { status: "offline" }]))
+        : undefined;
+    h.dispatchDeps.entityReadRequirements = ({ kind }) =>
+      kind === "satellite" ? [{ rule: satelliteRead, ids: ["sat-1"] }] : undefined;
+    const { id: automationId } = await h.automationStore.create({
+      name: "A",
+      status: "enabled",
+      definition: { ...sampleDefinition, triggers: [{ event: "test.disconnected" }] },
+      runAs: "app-test",
+    });
+    return call(
+      h.router.checkEvent,
+      { automationId, payload: { satelliteId: "sat-1" } },
+      { context: h.context },
+    );
+  }
+
+  it("names what the changed entity asks for, although the payload names no system", async () => {
+    const refused = await check([]);
+    expect(refused.wouldFire).toBe(false);
+    expect(JSON.stringify(refused.triggers)).toContain("satellite.satellite.read");
+    expect((await check(["satellite.satellite.read"])).wouldFire).toBe(true);
+  });
+
+  /** Checks an event of a trigger with rules and hidden detail of its own. */
+  async function checkReport({
+    rules,
+    payload,
+    deleted = false,
+  }: {
+    rules: string[];
+    payload?: { detail: string };
+    deleted?: boolean;
+  }) {
+    const h = makeRouter({ appAccessRules: rules });
+    const reportSchema = z.object({ detail: z.string() });
+    h.triggerRegistry.register(
+      defineTrigger({
+        id: "report",
+        label: "Report",
+        category: "Test",
+        payloadSchema: reportSchema,
+        hook: defineHook({
+          plugin: testPluginMetadata({ pluginId: "test" }),
+          id: "satellite.reported",
+          payload: reportSchema,
+        }),
+        requiredAccessRules: [satelliteRead],
+        reads: () => [],
+        visiblePayload: ({ payload, runAsAccess }) =>
+          runAsAccess.holdsRule({ rule: "satellite.satellite.manage" })
+            ? payload
+            : { detail: "hidden" },
+      }),
+      testPlugin,
+    );
+    h.dispatchDeps.resolveRunAsAccess = async () =>
+      deleted ? undefined : fakeRunAsAccess({ accessRules: rules });
+    const { id: automationId } = await h.automationStore.create({
+      name: "A",
+      status: "enabled",
+      definition: {
+        ...sampleDefinition,
+        triggers: [
+          {
+            event: "test.report",
+            ...(payload ? { filter: 'trigger.payload.detail == "body"' } : {}),
+          },
+        ],
+      },
+      runAs: "app-test",
+    });
+    return call(
+      h.router.checkEvent,
+      { automationId, ...(payload ? { payload } : {}) },
+      { context: h.context },
+    );
+  }
+
+  it("filters on what the account sees of the event", async () => {
+    const payload = { detail: "body" };
+    const read = "satellite.satellite.read";
+    expect((await checkReport({ rules: [read], payload })).wouldFire).toBe(false);
+    expect(
+      (await checkReport({ rules: [read, "satellite.satellite.manage"], payload })).wouldFire,
+    ).toBe(true);
+  });
+
+  it("checks a sample for all that does not depend on its made-up ids", async () => {
+    const missing = await checkReport({ rules: [] });
+    expect(missing.source).toBe("sample");
+    expect(missing.wouldFire).toBe(false);
+    expect(JSON.stringify(missing.triggers)).toContain("satellite.satellite.read");
+
+    const gone = await checkReport({ rules: ["*"], deleted: true });
+    expect(gone.wouldFire).toBe(false);
+    expect(JSON.stringify(gone.triggers)).toContain("was deleted");
+
+    const allowed = await checkReport({ rules: ["satellite.satellite.read"] });
+    expect(allowed.wouldFire).toBe(true);
+    expect(JSON.stringify(allowed.triggers)).toContain("was not checked");
   });
 });

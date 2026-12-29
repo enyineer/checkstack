@@ -1,6 +1,7 @@
 /**
  * Behavior tests for the dependency automation triggers + actions.
  */
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { triggerPayloadSchema } from "@checkstack/automation-backend-api";
 import { describe, expect, it, mock } from "bun:test";
 import { toJsonSchema } from "@checkstack/common";
@@ -25,6 +26,7 @@ import { withInTransactionFake } from "./services/in-transaction-fake";
 const logger = createMockLogger() as Logger;
 
 const ctxBase = {
+  runAsAccess: fakeRunAsAccess(),
   runId: "run-1",
   automationId: "auto-1",
   contextKey: null,
@@ -566,5 +568,90 @@ describe("dependency actions config field help", () => {
     for (const { schema, fields } of cases) {
       expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
     }
+  });
+});
+
+describe("dependency steps are held to the service account's access", () => {
+  const run = async (
+    index: 0 | 1,
+    runAsAccess: ReturnType<typeof fakeRunAsAccess> | undefined,
+  ) => {
+    const service = Object.assign(
+      makeService({
+        existingForRemove: {
+          id: "dep-1",
+          sourceSystemId: "sys-a",
+          targetSystemId: "sys-b",
+          impactType: "critical",
+        } as FakeDependencyRow,
+      }),
+      { getDependencies: async () => [], detectCycle: async () => {} },
+    );
+    const actions = actionsOver({ service, emitHook: async () => {} });
+    const { rpcClient } = dryRunDeps({ knownSystems: ["sys-a", "sys-b"] });
+    const context = {
+      ...ctxBase,
+      runAsAccess,
+      rpcClient,
+      consumedArtifacts: {},
+      config: index === 0 ? createConfig : ({ dependencyId: "dep-1" } as never),
+    };
+    const dryRun = await actions[index]!.dryRun!(context);
+    const result = await actions[index]!.execute(context);
+    return {
+      dryRun: dryRun.ok,
+      ok: result.ok,
+      text: `${dryRun.error} ${result.error}`,
+      writes:
+        service.createMock.mock.calls.length +
+        service.deleteMock.mock.calls.length,
+    };
+  };
+  const team = (roles: Record<string, "read" | "manage">) =>
+    fakeRunAsAccess({ accessRules: [], roles });
+
+  it("creates with a role on both systems, and not with one", async () => {
+    const both = await run(
+      0,
+      team({ "catalog.system:sys-a": "manage", "catalog.system:sys-b": "manage" }),
+    );
+    expect(both.dryRun).toBe(true);
+    expect(both.writes).toBe(1);
+    for (const access of [
+      undefined,
+      team({ "catalog.system:sys-a": "manage" }),
+      team({ "catalog.system:sys-a": "manage", "catalog.system:sys-b": "read" }),
+      fakeRunAsAccess({ accessRules: ["dependency.dependency.manage"] }),
+    ]) {
+      const refused = await run(0, access);
+      expect(refused).toMatchObject({ dryRun: false, ok: false, writes: 0 });
+    }
+  });
+
+  it("removes with a role on the dependency only", async () => {
+    const allowed = await run(1, team({ "dependency.dependency:dep-1": "manage" }));
+    expect(allowed).toMatchObject({ dryRun: true, ok: true, writes: 1 });
+    for (const access of [
+      undefined,
+      team({ "dependency.dependency:dep-1": "read" }),
+      team({ "dependency.dependency:dep-2": "manage" }),
+    ]) {
+      const refused = await run(1, access);
+      expect(refused).toMatchObject({ dryRun: false, ok: false, writes: 0 });
+      expect(refused.text).not.toContain("sys-a");
+    }
+  });
+});
+
+describe("dependency.impact_propagated", () => {
+  it("is about every system it names, not only the source", () => {
+    const requires = dependencyImpactPropagatedTrigger.reads!({
+      payload: {
+        sourceSystemId: "sys-a",
+        affectedSystems: [{ systemId: "sys-b", previousState: null, newState: null }],
+        timestamp: new Date().toISOString(),
+      },
+    });
+    expect(requires.flatMap(({ ids }) => ids)).toEqual(["sys-a", "sys-b"]);
   });
 });

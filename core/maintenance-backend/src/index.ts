@@ -64,6 +64,7 @@ import {
   createMaintenanceTaskSource,
   createMaintenanceTriageSource,
 } from "./triage-source";
+import { createMaintenanceAftermath } from "./aftermath";
 import { createRouter } from "./router";
 import {
   CatalogApi,
@@ -93,10 +94,6 @@ import { maintenanceTourContribution } from "@checkstack/maintenance-common";
 // =============================================================================
 // Plugin Definition
 // =============================================================================
-
-type AutomationWriteFollowUp = NonNullable<
-  Parameters<typeof createMaintenanceActions>[0]["onChanged"]
->;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -304,15 +301,13 @@ export default createBackendPlugin({
         });
         rpc.registerRouter({ router, contract: maintenanceContract, legacyApi });
 
-        const hubSignals = relaySystemSituationChanges(signalService);
-        const onAutomationWrite: AutomationWriteFollowUp = async (change) => {
-          // Same invariant as the router: write -> invalidate -> signal.
-          await cache.invalidateForMutation(change);
-          await hubSignals.broadcast({
-            signal: MAINTENANCE_UPDATED,
-            payload: change,
-          });
-        };
+        const aftermath = createMaintenanceAftermath({
+          signalService: relaySystemSituationChanges(signalService),
+          catalogClient,
+          notificationClient,
+          logger,
+          cache,
+        });
 
         // A deleted catalog system leaves no dangling target on any window
         // (the junction has no FK into the catalog schema). Cleaned up by the
@@ -320,7 +315,7 @@ export default createBackendPlugin({
         // afterPluginsReady (work-queue = once per cluster, retried).
         const onSystemDeleted = createSystemDeletedCleanup({
           service: maintenanceService,
-          onWindowChanged: onAutomationWrite,
+          onWindowChanged: aftermath.refresh,
         });
 
         // Contribute in-progress maintenance windows to triage (Home + the AI
@@ -386,7 +381,7 @@ export default createBackendPlugin({
           maintenanceEntityHandle,
           maintenanceService,
           maintenanceClient,
-          onAutomationWrite,
+          aftermath,
           onSystemDeleted,
         };
       },
@@ -395,7 +390,7 @@ export default createBackendPlugin({
           maintenanceEntityHandle,
           maintenanceService,
           maintenanceClient,
-          onAutomationWrite,
+          aftermath,
           onSystemDeleted,
         } = initResult;
 
@@ -422,7 +417,7 @@ export default createBackendPlugin({
         for (const action of createMaintenanceActions({
           service: maintenanceService,
           entityHandle: maintenanceEntityHandle,
-          onChanged: (change) => onAutomationWrite(change),
+          aftermath,
         })) {
           automationActions.register(action);
         }

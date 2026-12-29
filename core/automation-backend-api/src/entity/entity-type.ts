@@ -16,6 +16,7 @@
 import type { z } from "zod";
 import type { EntityKind } from "@checkstack/common";
 import type { EntityChanged } from "@checkstack/automation-common";
+import type { RunAsRequirement } from "../run-as-access";
 
 /** A reactive entity kind and the schema of its current state. */
 export interface EntityType<TState extends Record<string, unknown>> {
@@ -29,6 +30,17 @@ export interface EntityType<TState extends Record<string, unknown>> {
    * with a visible boundary in the history, never a silent change.
    */
   readonly stateVersion?: number;
+  /**
+   * What an automation's service account must be allowed to read to see `state`
+   * (the last known one, when the entity was just deleted): its changes start
+   * and resume runs, and a condition on `state.<kind>.<id>` reads it, only
+   * then. A kind that declares nothing is never put into a condition's scope.
+   */
+  readRequires?(args: {
+    id: string;
+    state: TState;
+    deleted: boolean;
+  }): readonly RunAsRequirement[];
 }
 
 /**
@@ -40,11 +52,14 @@ export function defineEntityType<TShape extends z.ZodRawShape>({
   kind,
   state,
   stateVersion,
+  readRequires,
 }: {
   kind: EntityKind;
   state: z.ZodObject<TShape>;
   /** See {@link EntityType.stateVersion}. */
   stateVersion?: number;
+  /** See {@link EntityType.readRequires}. */
+  readRequires?: EntityType<z.output<z.ZodObject<TShape>>>["readRequires"];
 }): EntityType<z.output<z.ZodObject<TShape>>> & {
   readonly state: z.ZodObject<TShape>;
 } {
@@ -52,6 +67,7 @@ export function defineEntityType<TShape extends z.ZodRawShape>({
     kind,
     state,
     ...(stateVersion === undefined ? {} : { stateVersion }),
+    ...(readRequires === undefined ? {} : { readRequires }),
   };
 }
 

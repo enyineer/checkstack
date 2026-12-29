@@ -28,6 +28,7 @@ import type {
   TriggerSubjectProvision,
 } from "@checkstack/automation-common";
 import type { EntityType } from "./entity/entity-type";
+import type { RunAsAccess, RunAsRequirement } from "./run-as-access";
 
 /** A value or a promise of it. */
 export type MaybePromise<T> = T | Promise<T>;
@@ -436,6 +437,47 @@ export interface TriggerDefinition<
   }): MaybePromise<TPayload>;
 
   /**
+   * Access rules the automation's `runAs` service account must hold for this
+   * trigger to start (or resume) a run, like
+   * {@link ActionDefinition.requiredAccessRules}. Declare them when the payload
+   * comes from a source with an access rule of its own, such as the issues an
+   * integration connection reads. Checked when the automation is saved and
+   * again for every event.
+   */
+  requiredAccessRules?: readonly AccessRule[];
+
+  /**
+   * What the service account must be allowed to read before an event reaches a
+   * run: the objects the payload tells something about. An event about an
+   * object it may not read starts and resumes nothing.
+   *
+   * Without it, every `entityRef("catalog.system")` in the payload must be
+   * readable. An event fired by an entity change additionally needs what the
+   * entity declares (`readRequires` of `defineEntityType`). Declare it when the
+   * payload names systems without that marker, or other guarded objects; the
+   * declaration replaces the default.
+   */
+  reads?(args: { payload: TPayload }): readonly RunAsRequirement[];
+
+  /**
+   * The payload as this service account may see it, for a payload that carries
+   * more than `reads` asks for: entries of a summary about objects it may not
+   * read, or detail that needs a higher rule. Runs after `projectPayload`, and
+   * its result is all the run, its filter and its conditions ever get. Let a
+   * failed access read throw: the event is then delivered again.
+   */
+  visiblePayload?(args: {
+    payload: TPayload;
+    runAsAccess: RunAsAccess;
+  }): MaybePromise<TPayload>;
+
+  /**
+   * The entity kind whose changes fire this trigger; `contextKey` is then the
+   * id of the entity. Set by `defineEntityTrigger`, not by plugins.
+   */
+  entityKind?: string;
+
+  /**
    * Set when the trigger is a compiled OUTCOME (see
    * `outcomes/outcome-compiler.ts`): the dispatch gate then decides firing
    * from the trigger's `target` / `behavior` instead of `evaluateConfig`.
@@ -710,6 +752,13 @@ export interface ActionExecutionContext<TConfig = unknown> {
    * it; the dispatch engine always provides it.
    */
   runAs?: string | null;
+  /**
+   * What that service account may access. An action that writes through its own
+   * plugin's service instead of `rpcClient` checks its targets with it first
+   * (`runAsProblems`). The dispatch engine always
+   * provides it; the checks refuse when it is missing.
+   */
+  runAsAccess?: RunAsAccess;
 
   /** Scoped logger — log lines surface in the run-detail UI. */
   logger: Logger;

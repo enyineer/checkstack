@@ -12,12 +12,21 @@
 import { entityRef, RUN_SUBJECT_KINDS } from "@checkstack/automation-common";
 import {
   PROBLEM_TRIGGER_EVENTS,
+  problemsAccess,
   ProblemTriggerPayloadSchema,
   problemHooks,
+  type ProblemGate,
   type ProblemTriggerEvent,
   type ProblemTriggerPayload,
 } from "@checkstack/problems-common";
-import { defineTrigger, type DefinedTrigger } from "@checkstack/automation-backend-api";
+import {
+  defineTrigger,
+  type DefinedTrigger,
+  type RunAsRequirement,
+} from "@checkstack/automation-backend-api";
+import type { ProblemGateReader } from "@checkstack/problems-backend-api";
+import { qualifyResourceType } from "@checkstack/common";
+import { systemRule } from "./dispatch/run-as";
 
 /** Local trigger ids (`automation.<id>` once registered). */
 export const PROBLEM_TRIGGER_IDS: Readonly<Record<ProblemTriggerEvent, string>> = {
@@ -66,7 +75,64 @@ const LABELS: Readonly<Record<ProblemTriggerEvent, { label: string; description:
   },
 };
 
-function problemTrigger(event: ProblemTriggerEvent) {
+/** What a kind's read gate asks for, as requirements on a service account. */
+function gateRequirements({
+  gate,
+  gateId,
+}: {
+  gate: ProblemGate;
+  gateId: string;
+}): RunAsRequirement[] {
+  if ("all" in gate) {
+    return gate.all.flatMap((sub) => gateRequirements({ gate: sub, gateId }));
+  }
+  const { rule } = gate;
+  if (gate.by === "rule") return [{ rule, ids: [gateId], globalRule: true }];
+  const ownType =
+    gate.resourceType ===
+    qualifyResourceType({ pluginId: rule.pluginId, resource: rule.resource });
+  return [
+    { rule, ids: [gateId], ...(ownType ? {} : { parentType: gate.resourceType }) },
+  ];
+}
+
+/**
+ * Who may read a problem is up to its kind, so an event needs what opening the
+ * problem needs, and its system. Without a known gate only an account that
+ * administers problems gets it.
+ */
+function problemReads({
+  payload,
+  gates,
+}: {
+  payload: Pick<ProblemTriggerPayload, "kindId" | "key" | "systemId">;
+  gates: ProblemGateReader;
+}): RunAsRequirement[] {
+  const found = gates.gateOf({ kindId: payload.kindId, key: payload.key });
+  const system: RunAsRequirement[] = payload.systemId
+    ? [{ rule: systemRule("read"), ids: [payload.systemId] }]
+    : [];
+  return [
+    ...system,
+    ...(found
+      ? gateRequirements(found)
+      : [
+          {
+            rule: problemsAccess.settings,
+            ids: [payload.kindId],
+            globalRule: true as const,
+          },
+        ]),
+  ];
+}
+
+function problemTrigger({
+  event,
+  gates,
+}: {
+  event: ProblemTriggerEvent;
+  gates: ProblemGateReader;
+}) {
   return defineTrigger<ProblemTriggerPayload>({
     id: PROBLEM_TRIGGER_IDS[event],
     // `problem_closed` was renamed `problem_resolved` before 1.0; stored
@@ -82,6 +148,7 @@ function problemTrigger(event: ProblemTriggerEvent) {
     icon: "TriangleExclamationPoint",
     payloadSchema: problemTriggerPayloadSchema,
     hook: problemHooks[event],
+    reads: ({ payload }) => problemReads({ payload, gates }),
     // Per problem: windows count per problem, and `wait_for_trigger` on
     // Problem resolved resumes for the same problem that opened the run.
     contextKey: ({ payload }) => payload.problemId,
@@ -90,6 +157,10 @@ function problemTrigger(event: ProblemTriggerEvent) {
 }
 
 /** Every problem lifecycle trigger, in lifecycle order. */
-export function createProblemTriggers(): DefinedTrigger[] {
-  return PROBLEM_TRIGGER_EVENTS.map((event) => problemTrigger(event));
+export function createProblemTriggers({
+  gates,
+}: {
+  gates: ProblemGateReader;
+}): DefinedTrigger[] {
+  return PROBLEM_TRIGGER_EVENTS.map((event) => problemTrigger({ event, gates }));
 }
