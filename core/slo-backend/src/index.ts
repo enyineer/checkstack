@@ -40,6 +40,7 @@ import {
   type EntityHandle,
 } from "@checkstack/automation-backend-api";
 import { entityRef } from "@checkstack/automation-common";
+import { sloWeeklyDigestTrigger } from "./weekly-digest-trigger";
 import { sloAutomationTemplates } from "./automation-templates";
 import { SLO_TRIGGER_IDS } from "./trigger-ids";
 import { SloService } from "./service";
@@ -134,27 +135,6 @@ import { registerSloEmbedWidgets } from "./embed-widget";
 const sloAchievementUnlockedPayloadSchema = z.object({
   systemId: entityRef("catalog.system"),
   achievement: AchievementTypeSchema,
-});
-
-const sloWeeklyDigestPayloadSchema = z.object({
-  totalObjectives: z.number(),
-  breachingCount: z.number(),
-  atRiskCount: z.number(),
-  healthyCount: z.number(),
-  topPerformers: z.array(
-    z.object({
-      systemName: z.string(),
-      availability: z.number(),
-      streakDays: z.number(),
-    }),
-  ),
-  worstPerformers: z.array(
-    z.object({
-      systemName: z.string(),
-      availability: z.number(),
-      budgetRemainingPercent: z.number(),
-    }),
-  ),
 });
 
 // `incidentHooks` (incident-common: created/updated/resolved/deleted) fire on
@@ -271,17 +251,7 @@ export default createBackendPlugin({
           }),
         );
 
-        automationTriggers.register(
-          defineTrigger({
-            id: SLO_TRIGGER_IDS.weeklyDigest,
-            label: "SLO weekly digest",
-            description:
-              "Weekly summary of SLO performance across all systems (Monday 09:00 UTC)",
-            category: "SLO",
-            payloadSchema: sloWeeklyDigestPayloadSchema,
-            hook: sloHooks.weeklyDigestGenerated,
-          }),
-        );
+        automationTriggers.register(sloWeeklyDigestTrigger);
 
         // Ready-made automations for the template gallery.
         const automationTemplates = env.getExtensionPoint(

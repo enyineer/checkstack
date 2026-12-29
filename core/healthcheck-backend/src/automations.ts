@@ -129,7 +129,12 @@ const checkFailedPayloadSchema = z.object({
     .describe("Display name of the health check."),
   status: HealthCheckStatusSchema,
   latencyMs: z.number().optional(),
-  result: z.record(z.string(), z.unknown()).optional(),
+  result: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      "What the check collected. Only present when the service account may manage the health check.",
+    ),
   timestamp: z.iso.datetime(),
 });
 
@@ -292,6 +297,42 @@ export const systemHealthChangedTrigger = defineEntityTrigger({
   when: healthStatusChanged,
 });
 
+/**
+ * One run of one health check: the account needs the system AND the check, which
+ * may be private to another team on a system everybody sees.
+ */
+const checkRunReads = ({
+  payload,
+}: {
+  payload: { systemId: string; configurationId: string };
+}): RunAsRequirement[] => [
+  { rule: catalogAccess.system.read, ids: [payload.systemId] },
+  { rule: healthCheckAccess.configuration.read, ids: [payload.configurationId] },
+];
+
+/**
+ * The collected `result` can carry what the check read from its target, so, like
+ * the detailed run history, it takes manage on the check.
+ */
+async function visibleCheckRun<
+  T extends { configurationId: string; result?: unknown },
+>({
+  payload,
+  runAsAccess,
+}: {
+  payload: T;
+  runAsAccess: RunAsAccess;
+}): Promise<T> {
+  if (payload.result === undefined) return payload;
+  const managed = await runAsAccess.accessibleIds({
+    rule: healthCheckAccess.configuration.manage,
+    ids: [payload.configurationId],
+  });
+  return managed.has(payload.configurationId)
+    ? payload
+    : { ...payload, result: undefined };
+}
+
 export const checkFailedTrigger = defineTrigger({
   id: "check_failed",
   label: "Health check failed",
@@ -301,6 +342,8 @@ export const checkFailedTrigger = defineTrigger({
   icon: "TriangleExclamationPoint",
   payloadSchema: checkFailedPayloadSchema,
   hook: healthCheckHooks.checkFailed,
+  reads: ({ payload }) => checkRunReads({ payload }),
+  visiblePayload: (args) => visibleCheckRun(args),
   contextKey: ({ payload: p }) => p.systemId,
   contextKeyLabel: "system",
 });
@@ -326,6 +369,8 @@ export const numericStateTrigger = defineNumericStateTrigger({
   icon: "Gauge",
   hook: healthCheckHooks.checkCompleted,
   payloadSchema: numericStatePayloadSchema,
+  reads: ({ payload }) => checkRunReads({ payload }),
+  visiblePayload: (args) => visibleCheckRun(args),
   readField: ({ payload, field }) => extractNumericField(payload, field),
   describeInvalidField: ({ field }) => numericFieldProblem({ field }),
   contextKey: ({ payload: p }) => p.systemId,

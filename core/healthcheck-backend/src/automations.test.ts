@@ -2,7 +2,7 @@
  * Behavior tests for the healthcheck automation triggers + actions.
  */
 import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
-import { triggerPayloadSchema } from "@checkstack/automation-backend-api";
+import { runAsProblems, triggerPayloadSchema } from "@checkstack/automation-backend-api";
 import { describe, expect, it, mock } from "bun:test";
 import { coreHooks } from "@checkstack/backend-api";
 import { toJsonSchema } from "@checkstack/common";
@@ -558,4 +558,42 @@ describe("health check steps are held to the service account's access", () => {
     expect((await run("run_now", operator)).ok).toEqual([true, true]);
     expect((await run("enable_assignment", operator)).ok).toEqual([false, false]);
   });
+});
+
+describe("a check that is private to a team", () => {
+  const payload = {
+    systemId: "sys-1",
+    configurationId: "cfg-1",
+    status: "unhealthy" as const,
+    environmentId: null,
+    result: { body: "collected" },
+    timestamp: "2026-01-01T00:00:00.000Z",
+  };
+  const CHECK = "healthcheck.healthcheck:cfg-1";
+  const account = (accessRules: string[], role?: "read" | "manage") =>
+    fakeRunAsAccess({
+      accessRules,
+      privateObjects: [CHECK],
+      roles: role ? { [CHECK]: role } : {},
+    });
+
+  for (const trigger of healthCheckTriggers) {
+    it(`reaches ${trigger.id} only through a role on the check`, async () => {
+      const problems = (runAsAccess: ReturnType<typeof account>) =>
+        runAsProblems({ runAsAccess, requires: trigger.reads?.({ payload }) ?? [] });
+      expect(await problems(account(["catalog.system.read"]))).toHaveLength(1);
+      expect(
+        await problems(account(["catalog.system.read", "healthcheck.healthcheck.read"])),
+      ).toHaveLength(1);
+      expect(await problems(account(["catalog.system.read"], "read"))).toEqual([]);
+      expect(await problems(account([], "manage"))).toHaveLength(1);
+    });
+
+    it(`${trigger.id} carries the collected result only for a manager of the check`, async () => {
+      const visible = (role: "read" | "manage") =>
+        trigger.visiblePayload?.({ payload, runAsAccess: account([], role) });
+      expect(await visible("read")).toEqual({ ...payload, result: undefined });
+      expect(await visible("manage")).toEqual(payload);
+    });
+  }
 });
