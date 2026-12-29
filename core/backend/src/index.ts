@@ -1452,6 +1452,7 @@ const init = async () => {
       const authService = await pluginManager.getService(coreServices.auth);
       return authService ? authService.getAnonymousAccessRules() : [];
     },
+    resolveUserId: resolveSignalUserId,
   });
 
   // Register the core "init" readiness probe. Plugin-contributed probes are
@@ -1561,6 +1562,13 @@ async function waitForRoutesReady(): Promise<Response | undefined> {
   return undefined;
 }
 
+/** The signed-in person behind a request; only they have a private channel. */
+async function resolveSignalUserId(request: Request): Promise<string | undefined> {
+  const authService = await pluginManager.getService(coreServices.auth);
+  const user = await authService?.authenticate(request);
+  return user?.type === "user" ? user.id : undefined;
+}
+
 // Custom fetch handler that handles WebSocket upgrades
 const fetch = async (
   req: Request,
@@ -1610,24 +1618,15 @@ const fetch = async (
   // Handle WebSocket upgrade for signals
   if (url.pathname === "/api/signals/ws") {
     // Try to authenticate, but allow anonymous connections for broadcast signals
-    const authService = await pluginManager.getService(coreServices.auth);
     let userId: string | undefined;
-
-    if (authService) {
-      let user: AuthUser | undefined;
-      try {
-        user = await authService.authenticate(req);
-      } catch (error) {
-        // Refused, so the browser tries again. Connected as a guest it would
-        // miss its private signals until the next page load.
-        const response = authenticationUnavailableResponse({ error, pathname: url.pathname });
-        if (response) return response;
-        throw error;
-      }
-      // Only RealUser (type: 'user') can have a private channel
-      if (user?.type === "user") {
-        userId = user.id;
-      }
+    try {
+      userId = await resolveSignalUserId(req);
+    } catch (error) {
+      // Refused, so the browser tries again. Connected as a guest it would
+      // miss its private signals until the next page load.
+      const response = authenticationUnavailableResponse({ error, pathname: url.pathname });
+      if (response) return response;
+      throw error;
     }
 
     const success = server.upgrade(req, {
@@ -1635,6 +1634,8 @@ const fetch = async (
         connectionType: "signal" as const,
         userId, // undefined for anonymous, set for authenticated users
         createdAt: Date.now(),
+        // A copy: the original belongs to the server and ends with the upgrade.
+        ...(userId ? { request: new Request(req.url, { headers: new Headers(req.headers) }) } : {}),
       },
     });
 
@@ -1851,6 +1852,7 @@ const shutdownSteps: ShutdownStep[] = [
     run: async () => {
       // A proper close frame (1001) so browsers and satellites reconnect to
       // another pod at once instead of waiting for a connection reset.
+      wsHandler?.stop();
       const count = closeSocketsGoingAway({ sockets: openSockets });
       if (count > 0) {
         rootLogger.info(`Sent close frame 1001 to ${count} WebSocket(s)`);

@@ -82,7 +82,11 @@ The full id is always `${pluginId}.${id}`. Write the local id in lower case, wit
 
 ### Signals and anonymous visitors
 
-A broadcast reaches **anonymous** sockets only when the signal declares the rule a reader needs (`accessRule`) and the Anonymous role holds it (or the matching manage rule). A signal without `accessRule` never reaches anonymous visitors, whatever its payload. Signed-in sockets receive every broadcast. Declare the read rule of the data the payload describes:
+A broadcast reaches **anonymous** sockets only when the signal declares the rule a reader needs (`accessRule`) and the Anonymous role holds it (or the matching manage rule). A signal without `accessRule` never reaches anonymous visitors, whatever its payload. Signed-in sockets receive every broadcast.
+
+An anonymous socket is only told that something changed: `signalId`, `pluginId` and `timestamp`, without `payload` and `resourceKey`. The role's rule says nothing about the one object a payload names, which its team may keep private. The queries of the page refresh through the API, which checks that. `useSignal` callbacks do not run for these visitors.
+
+Declare the read rule of the data the payload describes:
 
 ```typescript
 import { createSignal } from "@checkstack/signal-common";
@@ -363,6 +367,7 @@ ws://{backend-url}/api/signals/ws
 - **Anonymous connections allowed** - receive only the broadcasts whose signal declares an `accessRule` the Anonymous role holds (see below). A signal without one never reaches them.
 - **Authenticated connections** - receive every broadcast + private user channel
 - Authentication uses the session cookie (same as HTTP requests)
+- A signed-in connection is checked again every two minutes, and at once on every instance when sign-ins are revoked (`coreHooks.signInsRevoked`). When the person is no longer signed in, the server closes it with code `1008`. The client then connects again as a visitor.
 
 ### Closing and reconnecting
 
@@ -384,6 +389,18 @@ ws.addEventListener("close", (event) => {
 
 `SignalProvider` keeps this logic in `openSignalConnection` (`core/signal-frontend/src/signal-connection.ts`). It opens the first socket on the next task, so React's StrictMode mount, unmount and mount in development opens one socket, not two. Disposing a socket that is still connecting closes it once it opens instead of aborting the handshake, which the browser would log as "WebSocket is closed before the connection is established". Render `SignalProvider` above `PlaceholderApiBoundary`: the boundary remounts everything below it when the auth plugin replaces the placeholder AccessApi, and `scripts/placeholder-api-boundary.test.ts` fails when a connection-opening provider sits below it.
 
+### Catching up after an interruption
+
+Signals are not stored, so a browser misses those sent while it was not connected. When the connection is back, the app invalidates the queries of every plugin with data on the page and compares the loaded plugins with the server's list. A component that keeps data from signals outside a query does the same with `useSignalReconnected`:
+
+```tsx
+import { useSignalReconnected } from "@checkstack/signal-frontend";
+
+useSignalReconnected(() => {
+  setEntries([]);
+});
+```
+
 ### Message types
 
 #### Server to client
@@ -391,7 +408,7 @@ ws.addEventListener("close", (event) => {
 | Type | Description |
 |------|-------------|
 | `connected` | Connection confirmed, `userId` is `"anonymous"` for a visitor who is not signed in |
-| `signal` | Signal payload - `signalId`, `pluginId`, `payload`, `timestamp`, and `resourceKey` when it is about one resource |
+| `signal` | Signal payload - `signalId`, `pluginId`, `payload`, `timestamp`, and `resourceKey` when it is about one resource. Without `payload` and `resourceKey` for a visitor who is not signed in |
 | `pong` | Response to client ping |
 | `error` | Error message |
 
@@ -452,7 +469,7 @@ Bun's native pub/sub is used for efficient routing:
 | Channel | Pattern | Purpose |
 |---------|---------|---------|
 | `signals:broadcast` | Every signed-in client | All broadcasts |
-| `signals:broadcast:anonymous` | Every client that is not signed in | Broadcasts whose `accessRule` the Anonymous role holds |
+| `signals:broadcast:anonymous` | Every client that is not signed in | Broadcasts whose `accessRule` the Anonymous role holds, without their content |
 | `signals:user:{userId}` | Per-user subscription | Private notifications |
 
 ## Good practice

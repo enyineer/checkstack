@@ -11,6 +11,8 @@ const loadSinglePlugin = mock(
   async (_args: { packageName: string; version?: string }) => {},
 );
 const unloadPlugin = mock((_args: { packageName: string }) => {});
+const syncRemotePlugins = mock(async () => {});
+let reconnected = () => {};
 const subscriptions = new Map<string, (payload: never) => void>();
 
 mock.module("@checkstack/signal-frontend", () => ({
@@ -18,8 +20,15 @@ mock.module("@checkstack/signal-frontend", () => ({
   useSignal: (signal: { id: string }, cb: (payload: never) => void) => {
     subscriptions.set(signal.id, cb);
   },
+  useSignalReconnected: (cb: () => void) => {
+    reconnected = cb;
+  },
 }));
-mock.module("../plugin-loader", () => ({ loadSinglePlugin, unloadPlugin }));
+mock.module("../plugin-loader", () => ({
+  loadSinglePlugin,
+  syncRemotePlugins,
+  unloadPlugin,
+}));
 
 afterAll(() => {
   mock.module("@checkstack/signal-frontend", () => realSignalFrontendModule);
@@ -33,6 +42,15 @@ function Host() {
   usePluginLifecycle();
   return null;
 }
+
+describe("usePluginLifecycle after an interruption", () => {
+  it("compares the loaded plugins with the server's list", () => {
+    render(<Host />);
+    expect(syncRemotePlugins).not.toHaveBeenCalled();
+    reconnected();
+    expect(syncRemotePlugins).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("createPluginLifecycleHandlers", () => {
   it("loads by the package name and version carried in the signal", async () => {

@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import {
   PLUGIN_SIGNAL_SCOPE,
   SIGNAL_SCOPE_META_KEY,
@@ -110,4 +111,22 @@ export function queryMatchesResource({
   if (query.meta?.[SIGNAL_SCOPE_META_KEY] === PLUGIN_SIGNAL_SCOPE) return true;
   if (query.queryHash.includes(resourceId)) return true;
   return !UUID_PATTERN.test(query.queryHash);
+}
+
+/**
+ * The plugins whose data the cache holds. A plugin query is keyed
+ * `[[pluginId, ...], ...]`; other queries belong to no plugin and no signal.
+ */
+export function pluginIdsInCache({
+  queryClient,
+}: {
+  queryClient: Pick<QueryClient, "getQueryCache">;
+}): string[] {
+  const ids = new Set<string>();
+  for (const { queryKey } of queryClient.getQueryCache().getAll()) {
+    const [path] = queryKey;
+    const pluginId: unknown = Array.isArray(path) ? path[0] : undefined;
+    if (typeof pluginId === "string") ids.add(pluginId);
+  }
+  return [...ids];
 }

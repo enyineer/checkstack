@@ -31,7 +31,8 @@ export interface Signal<T = unknown> {
   /**
    * The rule a reader needs to receive this signal on an ANONYMOUS socket.
    * Anonymous sockets get a broadcast only when the signal declares a rule and
-   * the Anonymous role holds it; a signal without one never reaches them.
+   * the Anonymous role holds it; a signal without one never reaches them. They
+   * get it without payload and resource id, and refetch through the API.
    * Declare the read rule of the data the payload describes (e.g. health
    * check status for a run result). Signed-in sockets are not filtered.
    */
@@ -180,9 +181,13 @@ export type ServerToClientMessage =
       type: "signal";
       signalId: string;
       pluginId: string;
-      payload: unknown;
+      /**
+       * Absent for a visitor who is not signed in: the message then only says
+       * that something of the plugin changed.
+       */
+      payload?: unknown;
       timestamp: string;
-      /** See {@link SignalMessage.resourceKey}. */
+      /** See {@link SignalMessage.resourceKey}. Absent like the payload. */
       resourceKey?: string;
     }
   | { type: "error"; message: string };

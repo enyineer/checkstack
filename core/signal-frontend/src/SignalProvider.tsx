@@ -36,6 +36,11 @@ interface SignalContextValue {
    * Used by the auto-invalidation layer to receive every message.
    */
   subscribeAll(callback: SignalAllCallback): () => void;
+  /**
+   * Be called whenever the connection is back after an interruption. Returns an
+   * unsubscribe function.
+   */
+  subscribeReconnected(callback: () => void): () => void;
 }
 
 const SignalContext = createRegisteredContext<SignalContextValue | undefined>(
@@ -76,6 +81,7 @@ export const SignalProvider: React.FC<SignalProviderProps> = ({
     new Map()
   );
   const allListenersRef = useRef<Set<SignalAllCallback>>(new Set());
+  const reconnectedListenersRef = useRef<Set<() => void>>(new Set());
 
   useEffect(() => {
     // Determine WebSocket URL - use provided backendUrl or VITE_API_BASE_URL
@@ -93,10 +99,18 @@ export const SignalProvider: React.FC<SignalProviderProps> = ({
     const connection = openSignalConnection({
       url: wsUrl,
       onConnectedChange: setIsConnected,
+      onReconnected: () => {
+        for (const callback of reconnectedListenersRef.current) callback();
+      },
       onMessage: (message) => {
         // Ignore "connected" and "pong" messages
         if (message.type !== "signal") return;
-        const listeners = listenersRef.current.get(message.signalId);
+        // Without a payload (a visitor who is not signed in) there is nothing to
+        // hand to a listener of the signal; the queries still refresh.
+        const listeners =
+          message.payload === undefined
+            ? undefined
+            : listenersRef.current.get(message.signalId);
         if (listeners) {
           for (const callback of listeners) {
             callback(message.payload);
@@ -145,10 +159,18 @@ export const SignalProvider: React.FC<SignalProviderProps> = ({
     };
   }, []);
 
+  const subscribeReconnected = useCallback((callback: () => void) => {
+    reconnectedListenersRef.current.add(callback);
+    return () => {
+      reconnectedListenersRef.current.delete(callback);
+    };
+  }, []);
+
   const value: SignalContextValue = {
     isConnected,
     subscribe,
     subscribeAll,
+    subscribeReconnected,
   };
 
   return (

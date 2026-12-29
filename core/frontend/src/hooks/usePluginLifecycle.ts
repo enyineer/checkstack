@@ -1,8 +1,12 @@
 import { useEffect, useReducer } from "react";
-import { useSignal } from "@checkstack/signal-frontend";
+import { useSignal, useSignalReconnected } from "@checkstack/signal-frontend";
 import { PLUGIN_INSTALLED, PLUGIN_DEREGISTERED } from "@checkstack/signal-common/host";
 import { pluginRegistry } from "@checkstack/frontend-api";
-import { loadSinglePlugin, unloadPlugin } from "../plugin-loader";
+import {
+  loadSinglePlugin,
+  syncRemotePlugins,
+  unloadPlugin,
+} from "../plugin-loader";
 
 /** The loader operations the lifecycle signals drive (injectable for tests). */
 export interface PluginLifecycleLoader {
@@ -67,6 +71,8 @@ export function usePluginLifecycle(): { version: number } {
 
   useSignal(PLUGIN_INSTALLED, defaultHandlers.onInstalled);
   useSignal(PLUGIN_DEREGISTERED, defaultHandlers.onDeregistered);
+  // Neither signal is repeated for a browser that was not connected.
+  useSignalReconnected(() => void syncRemotePlugins());
 
   return { version: pluginRegistry.getVersion() };
 }

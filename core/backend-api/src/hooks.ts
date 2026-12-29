@@ -114,6 +114,20 @@ export const coreHooks = {
   }),
 
   /**
+   * Emitted after sign-ins were revoked (signed out elsewhere, an account taken
+   * over). Every instance then checks the live connections it holds. It names
+   * nobody: whoever holds a connection asks the auth service about it again.
+   */
+  signInsRevoked: defineHook({
+    plugin: corePlugin,
+    id: "sign-ins.revoked",
+    version: 1,
+    description: "Sign-ins were revoked; check open connections again.",
+    internal: true,
+    payload: z.object({}),
+  }),
+
+  /**
    * Emitted once after a resource of a team-scopable type was CREATED, from
    * every path that creates one (RPC, bulk, GitOps sync, imports, AI and
    * automation actions). The owner emits it through

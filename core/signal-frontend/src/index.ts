@@ -9,6 +9,7 @@ export {
 export {
   useSignal,
   useSignalConnection,
+  useSignalReconnected,
   useSubscribeAllSignals,
   useSignalActivity,
 } from "./useSignal";

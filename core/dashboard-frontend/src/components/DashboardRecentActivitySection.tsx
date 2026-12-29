@@ -49,6 +49,9 @@ export const DashboardRecentActivitySection: React.FC = () => {
   const statusAccess = accessApi.useProcedureAccess(
     HealthCheckApi.contract.getBulkSystemHealthStatus,
   );
+  // The feed is filled by live results, which a visitor who is not signed in
+  // does not receive: it would stay empty for them.
+  const signedIn = accessApi.useGateAccess({ signedIn: true }).allowed;
   const [terminalEntries, setTerminalEntries] = useState<TerminalEntry[]>([]);
 
   // Only decides whether the feed is worth showing (no systems: no feed). It
@@ -90,7 +93,7 @@ export const DashboardRecentActivitySection: React.FC = () => {
     },
   );
 
-  if (sectionAccess(statusAccess) !== "shown") return null;
+  if (!signedIn || sectionAccess(statusAccess) !== "shown") return null;
   if (systemsCount === 0) return null;
 
   return (

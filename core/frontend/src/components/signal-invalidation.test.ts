@@ -1,3 +1,5 @@
+import { QueryClient } from "@tanstack/react-query";
+import { pluginIdsInCache } from "./signal-invalidation";
 import { describe, expect, it } from "bun:test";
 import { signalScopeMeta } from "@checkstack/signal-common/host";
 import {
@@ -114,5 +116,16 @@ describe("selecting invalidated queries from the envelope alone", () => {
 
   it("refreshes the whole plugin only when the signal chose scope 'plugin' (no resourceKey)", () => {
     expect(selectFor(undefined).sort()).toEqual(["detail-a", "detail-b", "list"]);
+  });
+});
+
+describe("pluginIdsInCache", () => {
+  it("names each plugin with data once and skips queries of no plugin", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData([["incident", "list"], { type: "query" }], []);
+    queryClient.setQueryData([["incident", "get"], { type: "query" }], {});
+    queryClient.setQueryData([["slo", "list"], { type: "query" }], []);
+    queryClient.setQueryData(["session"], {});
+    expect(pluginIdsInCache({ queryClient })).toEqual(["incident", "slo"]);
   });
 });
