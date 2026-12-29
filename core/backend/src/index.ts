@@ -123,10 +123,7 @@ import {
   SignalServiceImpl,
   type WebSocketData,
 } from "@checkstack/signal-backend";
-import type {
-  AuthUser,
-  BackendPlugin,
-} from "@checkstack/backend-api";
+import type { BackendPlugin } from "@checkstack/backend-api";
 import { createDevAuthService } from "./services/dev-auth";
 import {
   findPackageRoot,
