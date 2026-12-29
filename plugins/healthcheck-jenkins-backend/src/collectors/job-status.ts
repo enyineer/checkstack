@@ -45,7 +45,7 @@ const jobStatusConfigSchema = z.object({
     .boolean()
     .default(true)
     .describe(
-      "Read the last completed build. When off, rules on the last build have nothing to check.",
+      "Read the last completed build. When off, remove the rules on the last build, including the default one on its result: they have no value to check and fail every run.",
     ),
 });
 
