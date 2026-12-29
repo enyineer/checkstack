@@ -360,11 +360,13 @@ function templateSegments(text: string): Array<{ template: boolean; text: string
  * it known whether it holds a `&`. The editor adds and hides it.
  */
 const URL_ENCODE = " | urlencode";
+/** The same filter as a person may have typed it. */
+const TYPED_URL_ENCODE = /\|\s*urlencode$/;
 
 function encodeTemplate(template: string): string {
   const body = template.slice(2, -2);
   const expression = body.trim();
-  if (expression === "" || expression.endsWith(URL_ENCODE.trim())) return template;
+  if (expression === "" || TYPED_URL_ENCODE.test(expression)) return template;
   const start = body.indexOf(expression);
   // A pipe binds tighter than `a ? b : c`.
   const piped = expression.includes("?") ? `(${expression})` : expression;
