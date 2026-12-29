@@ -75,7 +75,7 @@ describe("getBackendConfig — writable capability flag", () => {
 /** External backend with a connection form and a stored config. */
 const externalForm = defineForm(
   z.object({
-    address: field.text({ label: "Address", format: "url" }),
+    address: field.text({ label: "Address", format: "url", destination: true }),
     mount: field.text({ label: "Mount" }).default("secret"),
     credential: field.secret({ label: "Credential" }).optional(),
   }),
@@ -102,6 +102,7 @@ function externalWithConfig(stored?: Record<string, unknown>) {
 }
 
 const STORED = { address: "https://vault.internal.example:8200", mount: "kv-prod" };
+const SAME = { address: STORED.address };
 
 const managerContext = () =>
   createMockRpcContext({
@@ -167,7 +168,7 @@ describe("setBackendConfig — validated against the backend's form", () => {
     const context = createMockRpcContext({ user: mockUser });
     await call(
       router.setBackendConfig,
-      { activeBackend: VAULT_ID, config: { address: "https://v.example", credential: "" } },
+      { activeBackend: VAULT_ID, config: { ...SAME, credential: "" } },
       { context },
     );
     await call(
@@ -184,10 +185,52 @@ describe("setBackendConfig — validated against the backend's form", () => {
       { context },
     );
     expect(configured).toEqual([
-      { values: { address: "https://v.example", mount: "secret" }, clearSecrets: [] },
+      { values: { ...SAME, mount: "secret" }, clearSecrets: [] },
       { values: { address: "https://v.example", mount: "secret", credential: "s.new" }, clearSecrets: [] },
       { values: { address: "https://v.example", mount: "secret" }, clearSecrets: ["credential"] },
     ]);
+  });
+
+  it("asks for the credential again when a save or a test names another address", async () => {
+    const { backend, configured } = externalWithConfig(STORED);
+    const tested: unknown[] = [];
+    const connection = backend.connection!;
+    const router = makeRouter(LOCAL_ID, [
+      localBackend(),
+      {
+        ...backend,
+        connection: {
+          ...connection,
+          testConnection: async (input) => {
+            tested.push(input);
+            return { ok: true, message: "checked" };
+          },
+        },
+      },
+    ]);
+    // Even a wildcard admin: nobody may read the credential, so nobody may send it on.
+    const context = createMockRpcContext({ user: mockUser });
+    const config = { address: "https://elsewhere.example" };
+    for (const attempt of [
+      () => call(router.setBackendConfig, { activeBackend: VAULT_ID, config }, { context }),
+      () => call(router.testBackend, { backend: VAULT_ID, config }, { context }),
+    ]) {
+      const error = await attempt().catch((caught: unknown) => caught);
+      expect(error).toMatchObject({
+        code: "BAD_REQUEST",
+        data: {
+          code: "CONFIG_VALIDATION",
+          issues: [
+            {
+              path: ["credential"],
+              message:
+                "Re-enter credential when changing address. A stored secret is not sent to a new address without it.",
+            },
+          ],
+        },
+      });
+    }
+    expect({ configured, tested }).toEqual({ configured: [], tested: [] });
   });
 
   it("rejects an invalid config with every issue mapped to its field", async () => {
@@ -242,7 +285,7 @@ describe("testBackend — dry run of a draft config", () => {
     const context = createMockRpcContext({ user: mockUser });
     const ok = await call(
       router.testBackend,
-      { backend: VAULT_ID, config: { address: "https://reachable.example" } },
+      { backend: VAULT_ID, config: { address: "https://reachable.example", credential: "s.new" } },
       { context },
     );
     expect(ok).toMatchObject({ ok: true, message: "checked" });

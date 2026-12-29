@@ -38,9 +38,25 @@ export function createVaultFake(options: VaultFakeOptions): {
   fetchImpl: FetchLike;
   /** Count of KV reads, to assert cache hits avoid network. */
   kvReadCount: () => number;
+  /** Count of successful AppRole / OIDC logins. */
+  loginCount: () => number;
+  /** Every request, as `<METHOD> <path>`. */
+  requests: string[];
+  /** End every minted session, as Vault does when a lease is revoked. */
+  revokeSessions: () => void;
+  /** Change what the fake accepts, as an operator does in Vault. */
+  options: VaultFakeOptions;
 } {
   const mount = options.mount ?? "secret";
-  const minted = options.mintedToken ?? "minted-client-token";
+  const live = new Set<string>();
+  let logins = 0;
+  const requests: string[] = [];
+  const mint = () => {
+    logins++;
+    const token = options.mintedToken ?? `minted-client-token-${logins}`;
+    live.add(token);
+    return token;
+  };
   const lease = options.leaseDuration ?? 3600;
   const kv = options.kv ?? {};
   let kvReads = 0;
@@ -50,6 +66,9 @@ export function createVaultFake(options: VaultFakeOptions): {
     const path = url.replace(`${base}/v1/`, "");
     const method = init?.method ?? "GET";
     const token = init?.headers?.["X-Vault-Token"];
+    const authenticated =
+      token !== undefined && (live.has(token) || token === options.validToken);
+    requests.push(`${method} ${path}`);
 
     // Token self-lookup
     if (path === "auth/token/lookup-self") {
@@ -71,7 +90,7 @@ export function createVaultFake(options: VaultFakeOptions): {
         body.secret_id === options.approle.secretId
       ) {
         return jsonResponse(200, {
-          auth: { client_token: minted, lease_duration: lease },
+          auth: { client_token: mint(), lease_duration: lease },
         });
       }
       return jsonResponse(400, { errors: ["invalid role or secret id"] });
@@ -89,7 +108,7 @@ export function createVaultFake(options: VaultFakeOptions): {
         body.jwt === options.oidc.jwt
       ) {
         return jsonResponse(200, {
-          auth: { client_token: minted, lease_duration: lease },
+          auth: { client_token: mint(), lease_duration: lease },
         });
       }
       return jsonResponse(400, { errors: ["invalid jwt"] });
@@ -99,8 +118,7 @@ export function createVaultFake(options: VaultFakeOptions): {
     const kvPrefix = `${mount}/data/`;
     if (path.startsWith(kvPrefix) && method === "GET") {
       // Only an authenticated token may read.
-      const validReadToken = token === minted || token === options.validToken;
-      if (!validReadToken) {
+      if (!authenticated) {
         return jsonResponse(403, { errors: ["permission denied"] });
       }
       const secretPath = path.slice(kvPrefix.length);
@@ -112,8 +130,35 @@ export function createVaultFake(options: VaultFakeOptions): {
       return jsonResponse(200, { data: { data } });
     }
 
-    return jsonResponse(404, { errors: ["unsupported path"] });
+    // KV v2 list: <mount>/metadata/<folder>?list=true
+    const listPrefix = `${mount}/metadata/`;
+    if (path.startsWith(listPrefix) && path.endsWith("?list=true")) {
+      if (!authenticated) {
+        return jsonResponse(403, { errors: ["permission denied"] });
+      }
+      const folder = `${path.slice(listPrefix.length, -"?list=true".length)}/`;
+      const keys = new Set(
+        Object.keys(kv)
+          .filter((key) => key.startsWith(folder))
+          .map((key) => {
+            const [first, ...nested] = key.slice(folder.length).split("/");
+            return nested.length > 0 ? `${first}/` : first;
+          }),
+      );
+      return keys.size > 0
+        ? jsonResponse(200, { data: { keys: [...keys] } })
+        : jsonResponse(404, { errors: [] });
+    }
+
+    return jsonResponse(404, { errors: ["no handler for route"] });
   };
 
-  return { fetchImpl, kvReadCount: () => kvReads };
+  return {
+    fetchImpl,
+    kvReadCount: () => kvReads,
+    loginCount: () => logins,
+    requests,
+    revokeSessions: () => live.clear(),
+    options,
+  };
 }

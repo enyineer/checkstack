@@ -45,6 +45,10 @@ export interface StoredSecretScope {
    * The SAVED value, in the shape of `schema` (migrate it first). Undefined for
    * something new, and when the saved one was of another type: everything in
    * `incoming` then counts as new.
+   *
+   * Its secret fields hold what a read hands out (a marker, a reference, or the
+   * stand-in of {@link withStoredSecrets}), never a decrypted value: typing the
+   * same password again for a new address is exactly what is asked for.
    */
   stored: unknown;
   incoming: unknown;

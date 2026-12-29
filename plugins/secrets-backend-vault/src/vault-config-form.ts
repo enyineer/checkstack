@@ -25,6 +25,13 @@ export const VAULT_AUTH_METHOD_LABELS = {
   },
 } as const;
 
+/** Where a secret lives when nothing else is set: `<mount>/<folder>/<NAME>`, key `value`. */
+export const DEFAULT_VAULT_FOLDER = "checkstack";
+export const DEFAULT_VAULT_VALUE_KEY = "value";
+
+/** Path segments that need no URL encoding and can never climb out of the mount. */
+const VAULT_FOLDER_REGEX = /^[\w-][\w.-]*(?:\/[\w-][\w.-]*)*$/;
+
 /**
  * The Vault connection form: what the secrets settings page renders (served
  * as JSON Schema through `getBackendConfig`), what `setBackendConfig`
@@ -39,6 +46,7 @@ export const vaultConfigForm = defineForm(
         description: "URL of the Vault server, including the port.",
         placeholder: "https://vault.example.com:8200",
         format: "url",
+        destination: true,
         section: "connection",
       })
       .max(2000),
@@ -53,11 +61,37 @@ export const vaultConfigForm = defineForm(
       .min(1)
       .max(200)
       .default("secret"),
+    folder: field
+      .text({
+        label: "Folder",
+        description:
+          "The folder in the mount that holds the secrets. ${{ secrets.DB_PASSWORD }} is read from the secret DB_PASSWORD in it.",
+        placeholder: DEFAULT_VAULT_FOLDER,
+        section: "connection",
+      })
+      .max(200)
+      .regex(
+        VAULT_FOLDER_REGEX,
+        "Use letters, numbers, dots, dashes and underscores, with a slash between folders.",
+      )
+      .default(DEFAULT_VAULT_FOLDER),
+    valueKey: field
+      .text({
+        label: "Key",
+        description: "The key inside each secret that holds its value.",
+        placeholder: DEFAULT_VAULT_VALUE_KEY,
+        section: "connection",
+        advanced: true,
+      })
+      .min(1)
+      .max(200)
+      .default(DEFAULT_VAULT_VALUE_KEY),
     namespace: field
       .text({
         label: "Namespace",
         description:
           "Only for Vault Enterprise, for example admin/team-a. Leave it empty for open-source Vault.",
+        destination: true,
         section: "connection",
         advanced: true,
       })
@@ -67,6 +101,8 @@ export const vaultConfigForm = defineForm(
       label: "Sign in with",
       labels: VAULT_AUTH_METHOD_LABELS,
       style: "segmented",
+      // Another method sends the credential to another endpoint, as something else.
+      destination: true,
       section: "auth",
     }),
     role: field
@@ -93,6 +129,7 @@ export const vaultConfigForm = defineForm(
         label: "Auth mount",
         description:
           "Mount path of the auth method. Defaults to approle or jwt.",
+        destination: true,
         section: "auth",
         advanced: true,
         hiddenWhen: { authMethod: ["token"] },
@@ -114,7 +151,7 @@ export const vaultConfigForm = defineForm(
         description: "How Checkstack signs in to Vault.",
       },
     ],
-    summary: (value) => `Reads secrets from ${value.address} (${value.mount})`,
+    summary: (value) => `Reads secrets from ${value.address} (${value.mount}/${value.folder})`,
   },
 );
 
