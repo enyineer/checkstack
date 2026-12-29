@@ -141,7 +141,12 @@ interface AiExposedToolBase {
   core?: boolean;
 }
 
-/** A read tool: runs directly, never needs approval. */
+/**
+ * A read tool: runs directly, never needs approval. "Read" means no side effect
+ * outside the platform and no destination or code the caller chose. A test of a
+ * draft connection, a probe of a given URL and a script run are `mutate`, even
+ * when they store nothing.
+ */
 export interface AiReadTool extends AiExposedToolBase {
   effect: "read";
   /**
@@ -156,12 +161,21 @@ export interface AiReadTool extends AiExposedToolBase {
 }
 
 /**
- * A mutating tool. The platform generates its dry run from the procedure's own
+ * A mutating tool. `destructive` is for what cannot be taken back or what hands
+ * out trust: deleting data, revoking access, acting as someone else, installing
+ * code. It always needs a person's yes, whatever the chat's permission mode.
+ * The platform generates its dry run from the procedure's own
  * input schema (every issue reported at once, with paths) and returns a
  * readable summary card; the call then runs as the user with the same authz.
  */
 export interface AiWriteTool extends AiExposedToolBase {
   effect: "mutate" | "destructive";
+  /**
+   * For a `mutate` tool some of whose calls need the care of a destructive one
+   * (a test run that sends a stored secret, an update that takes access away).
+   * Return true for such an input. Pure and synchronous; see `aiCallEffect`.
+   */
+  destructiveWhen?: (input: unknown) => boolean;
   /** The confirm card. Omitted: the first sentence of `description`. */
   preview?: AiPreviewSpec;
   /** Optional pure, defensive model-facing lean projection of the output. */

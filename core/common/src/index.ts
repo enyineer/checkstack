@@ -193,6 +193,12 @@ export {
 export * from "./transport-client";
 export * from "./json-schema";
 export * from "./schema-tree";
+export {
+  aiCallEffect,
+  aiExposureCallEffect,
+  whenInput,
+  type AiCallEffect,
+} from "./ai-effect";
 export * from "./chart-types";
 export {
   type RequireInstanceAccess,

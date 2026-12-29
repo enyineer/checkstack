@@ -3,6 +3,7 @@ import { z } from "zod";
 import { proc } from "./procedure-builder";
 import type { AccessRule } from "./access-utils";
 import type { Text } from "./text";
+import type { AiWriteTool } from "./types";
 import { Versioned } from "./config-versioning";
 import type { MigrationChain } from "./migration";
 import { redactSchema, secretsOptionalSchema } from "./secret-schema";
@@ -90,7 +91,15 @@ export interface DefineSettingsOptions<
    */
   ai?: {
     get: { title: Text; description: string };
-    update: { title: Text; description: string };
+    /**
+     * `effect` defaults to `mutate`. A setting that deletes data once it is saved
+     * (a retention) is `destructive`, so an agent never saves it on its own.
+     */
+    update: {
+      title: Text;
+      description: string;
+      effect?: AiWriteTool["effect"];
+    };
   };
   /**
    * Who the READ procedure reaches. `global` (default): callers holding the
@@ -174,6 +183,7 @@ function buildUpdateProcedure<Input, Redacted>({
   access,
   title,
   description,
+  effect,
   settingsId,
   input,
   output,
@@ -181,6 +191,7 @@ function buildUpdateProcedure<Input, Redacted>({
   access: AccessRule;
   title: Text;
   description: string;
+  effect: AiWriteTool["effect"];
   settingsId: string;
   input: z.ZodType<Input, Input>;
   output: z.ZodType<Redacted, Redacted>;
@@ -190,7 +201,7 @@ function buildUpdateProcedure<Input, Redacted>({
     access: [access],
     instanceAccess: { by: "global" },
     settings: { id: settingsId, kind: "update" } as const,
-    ai: { effect: "mutate", label: title, description },
+    ai: { effect, label: title, description },
   })
     .input(input)
     .output(output);
@@ -265,6 +276,7 @@ export function defineSettings<
         access: write,
         title: ai.update.title,
         description: ai.update.description,
+        effect: ai.update.effect ?? "mutate",
         settingsId: id,
         input: inputSchema as unknown as z.ZodType<
           UpdateInputOf<TSchema>,
