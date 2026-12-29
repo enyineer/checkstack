@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hashPassword } from "better-auth/crypto";
 import { coreServices, PEER_IP_HEADER } from "@checkstack/backend-api";
+import { isPasswordAccountProvider } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import {
   createFakeCacheManager,
@@ -79,7 +80,7 @@ export async function startAuthServer({
         provideService(coreServices.cacheManager, cacheManager as never),
         provideService(coreServices.logger, logger as never),
         provideService(hostServices.pluginIntrospection, {
-          getAllAccessRules: () => [{ id: "incident.incident.manage" }, { id: "incident.incident.read" }],
+          getAllAccessRules: () => [{ id: "demo.thing.manage" }, { id: "demo.thing.read" }],
         } as never),
         provideService(coreServices.rpc, {
           registerRouter: (args: { router: typeof router }) => {
@@ -162,7 +163,7 @@ export async function startAuthServer({
         accountId: id,
         providerId: provider,
         userId: id,
-        password: provider === "credential" ? await hashPassword(PASSWORD) : undefined,
+        password: isPasswordAccountProvider({ providerId: provider }) ? await hashPassword(PASSWORD) : undefined,
         createdAt: now,
         updatedAt: now,
       });

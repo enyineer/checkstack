@@ -1,5 +1,5 @@
 import { noBackendExportError } from "./plugin-manager/register-plugin";
-import { hostServices } from "@checkstack/backend-api/host";
+import { hostServices, stampPeerIp } from "@checkstack/backend-api/host";
 import { parseInstanceNamespace, createInstanceRuntime, type WsConnectionHandlers } from "@checkstack/backend-api/host";
 import type { Server } from "bun";
 import { type Context, Hono } from "hono";
@@ -100,7 +100,7 @@ import { authenticationUnavailableResponse } from "./plugin-manager/request-auth
 import { createPluginInstanceStates } from "./services/plugin-instance-states";
 import { createPluginJobs } from "./plugin-manager/plugin-jobs";
 import { verificationSweepJob } from "./services/verification";
-import { credentialAllowsEffect, legacyRename, stampPeerIp } from "@checkstack/backend-api";
+import { credentialAllowsEffect, legacyRename } from "@checkstack/backend-api";
 import { setPluginLegacyApi } from "./plugin-manager/legacy-api-dispatch";
 import { incompatiblePluginsNotice } from "./plugin-manager/upgrade-notice";
 import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";

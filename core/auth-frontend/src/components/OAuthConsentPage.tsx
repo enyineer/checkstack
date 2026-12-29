@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { CircleAlert, ShieldCheck } from "lucide-react";
-import { loadErrorText, userFacingErrorText } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, scopesAtWriteLevel } from "@checkstack/auth-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
@@ -20,6 +20,7 @@ import {
   CardFooter,
   Badge,
   IdText,
+  QueryErrorState,
   RadioGroup,
   RadioGroupItem,
   Spinner,
@@ -210,10 +211,12 @@ export const OAuthConsentPage = () => {
             <legend className="text-sm font-medium">
               What may this connection change?
             </legend>
-            {connectionInfo.state === "error" || connectionInfo.state === "denied" ? (
-              <AuthFailure>
-                {loadErrorText({ thing: "what this connection may change" })}
-              </AuthFailure>
+            {connectionInfo.state === "error" ? (
+              <QueryErrorState
+                error={connectionInfo.error}
+                onRetry={() => void connectionInfo.refetch()}
+                resource="what this connection may change"
+              />
             ) : ceiling === undefined ? (
               <Spinner label="Loading options..." />
             ) : options.length === 0 ? (

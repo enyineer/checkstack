@@ -4,7 +4,6 @@ import { notFound } from "@checkstack/backend-api";
 import {
   redirectToAuthError,
   signInErrorMessage,
-  SignInRefusedError,
 } from "./auth-error-redirect";
 
 describe("redirectToAuthError", () => {
@@ -43,9 +42,6 @@ describe("signInErrorMessage", () => {
   const shown = (error: unknown) => signInErrorMessage({ error, fallback });
 
   it("shows a refusal meant for the person", () => {
-    expect(shown(new SignInRefusedError("You have no account here yet."))).toBe(
-      "You have no account here yet.",
-    );
     expect(shown(notFound({ what: "Role" }))).toBe("Role not found");
   });
 

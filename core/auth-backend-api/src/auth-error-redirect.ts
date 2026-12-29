@@ -3,7 +3,7 @@ import {
   SIGN_IN_MESSAGE_CODE,
   signInMessageCookie,
 } from "@checkstack/auth-common";
-import { isBrandedInstance, resolveRoute } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import { z } from "zod";
 import { isSecureBaseUrl } from "./link-flow";
 
@@ -34,27 +34,6 @@ export function redirectToAuthError({
   });
 }
 
-const SIGN_IN_REFUSED_BRAND = Symbol.for("checkstack.auth-backend-api.SignInRefusedError");
-
-/**
- * A sign-in that is refused for a reason the person may know. Its message is
- * shown on the error page (see {@link signInErrorMessage}).
- */
-export class SignInRefusedError extends Error {
-  override readonly name = "SignInRefusedError";
-  /** Recognized by `instanceof` across copies of this package. */
-  readonly [SIGN_IN_REFUSED_BRAND] = true as const;
-
-  static [Symbol.hasInstance](value: unknown): boolean {
-    return isBrandedInstance({
-      self: this,
-      base: SignInRefusedError,
-      brand: SIGN_IN_REFUSED_BRAND,
-      value,
-    });
-  }
-}
-
 /** An answer of Checkstack's own API that says no (4xx), with its reason. */
 const RefusedAnswerSchema = z.object({
   code: z.string(),
@@ -64,8 +43,7 @@ const RefusedAnswerSchema = z.object({
 
 /**
  * What the person who signs in may read about `error`: the reason of a
- * {@link SignInRefusedError} or of a 4xx answer of Checkstack's API ("Registration
- * is disabled."), otherwise `fallback`. Anything else (a failed connection, a
+ * 4xx answer of Checkstack's API ("Registration is disabled."), otherwise `fallback`. Anything else (a failed connection, a
  * library error) can name internal hosts and settings, so it belongs in the log.
  */
 export function signInErrorMessage({
@@ -75,7 +53,6 @@ export function signInErrorMessage({
   error: unknown;
   fallback: string;
 }): string {
-  if (error instanceof SignInRefusedError) return error.message;
   const refused = RefusedAnswerSchema.safeParse(error);
   return refused.success ? refused.data.message : fallback;
 }

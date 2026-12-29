@@ -245,7 +245,7 @@ describe.skipIf(!isIntegrationEnabled())("connecting an AI tool", () => {
 
   it("an approval grants exactly what it names, and has to name something", async () => {
     const { clientId, oauth_query } = await askFor(
-      "checkstack:read checkstack:write:none incident.incident.manage",
+      "checkstack:read checkstack:write:none demo.thing.manage",
     );
     const decide = (body: Record<string, unknown>) =>
       server.request({ path: "/oauth2/consent", cookie, body: { accept: true, oauth_query, ...body } });
@@ -258,8 +258,8 @@ describe.skipIf(!isIntegrationEnabled())("connecting an AI tool", () => {
     for (const body of [
       {},
       { scope: "" },
-      { scope: "checkstack:read incident.incident.manage" },
-      { scope: "checkstack:read checkstack:write:none incident.incident.manage" },
+      { scope: "checkstack:read demo.thing.manage" },
+      { scope: "checkstack:read checkstack:write:none demo.thing.manage" },
     ]) {
       expect((await decide(body)).status).toBe(400);
     }
