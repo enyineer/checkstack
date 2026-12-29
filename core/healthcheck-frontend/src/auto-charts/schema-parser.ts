@@ -282,7 +282,8 @@ export function getFieldValue(
 /**
  * Extract the computed value from an aggregated state object.
  * Uses the required `_type` discriminator field for type detection.
- * Logs errors instead of throwing to avoid breaking the app.
+ * A state that no run contributed a value to reads as undefined: its number is
+ * a placeholder, and drawing it would show a measured 0.
  *
  * @param value - Value from API data (unknown type from JSON parsing)
  */
@@ -300,17 +301,17 @@ function extractComputedValue(value: unknown): unknown {
 
   switch (obj._type) {
     case "average": {
-      return obj.avg;
+      return obj._count === 0 ? undefined : obj.avg;
     }
     case "rate": {
-      return obj.rate;
+      return obj._total === 0 ? undefined : obj.rate;
     }
     case "counter": {
       return obj.count;
     }
     case "minmax": {
       // Default to max for minmax; caller can access min directly if needed
-      return obj.max;
+      return obj._empty === true ? undefined : obj.max;
     }
     default: {
       return value;

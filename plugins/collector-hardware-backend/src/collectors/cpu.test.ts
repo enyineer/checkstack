@@ -122,7 +122,19 @@ describe("CpuCollector", () => {
       const second = collector.mergeResult({ existing: first, run: measured });
       const merged = collector.mergeResult({ existing: second, run: failed });
       expect(merged.avgUsagePercent.avg).toBe(80);
-      expect(merged.maxUsagePercent.max).toBe(80);
+      expect(merged.maxUsagePercent).toEqual({ _type: "minmax", min: 80, max: 80 });
+
+      // Only failed runs: the states stay marked as holding no value, also
+      // after the platform combined them with another such bucket.
+      const onlyFailed = collector.mergeResult({ existing: first, run: failed });
+      const combined = collector.aggregatedResult.mergeAggregatedStates({
+        a: first,
+        b: onlyFailed,
+      });
+      for (const state of [onlyFailed, combined]) {
+        expect(state.avgUsagePercent).toMatchObject({ _count: 0 });
+        expect(state.maxUsagePercent).toMatchObject({ _empty: true });
+      }
     });
 
     it("should calculate average and max CPU usage", () => {

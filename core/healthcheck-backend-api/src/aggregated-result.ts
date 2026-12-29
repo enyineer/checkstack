@@ -276,6 +276,7 @@ export function aggregatedMinMax(meta: ChartMeta): AggregatedMinMaxField {
     _type: z.literal("minmax"),
     min: z.number(),
     max: z.number(),
+    _empty: z.literal(true).optional(),
   });
   // Register chart metadata for this field
   stateSchema.register(healthResultRegistry, meta);
@@ -288,7 +289,12 @@ export function aggregatedMinMax(meta: ChartMeta): AggregatedMinMaxField {
     getDisplayValue: (state) => state.max, // Default to max
     getMinValue: (state) => state.min,
     getMaxValue: (state) => state.max,
-    getInitialState: () => ({ _type: "minmax" as const, min: 0, max: 0 }),
+    getInitialState: () => ({
+      _type: "minmax" as const,
+      min: 0,
+      max: 0,
+      _empty: true as const,
+    }),
   };
 }
 
