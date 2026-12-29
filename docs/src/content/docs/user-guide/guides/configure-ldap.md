@@ -59,7 +59,7 @@ OpenLDAP example:
 The **Username attribute** is how Checkstack recognizes a returning person, without regard to letter case. Choose an attribute that is unique and that people cannot change themselves. If the filter also matches another attribute, such as `mail`, people reach the same account whichever name they type. An entry without the attribute is recognized by the typed name.
 
 > [!NOTE]
-> Changing the **Server URL** asks for the bind password again, for a test and for a save: a stored password is never sent to a server it was not entered for.
+> Changing the **Server URL** asks for the bind password again, for a test and for a save: a stored password is never sent to a server it was not entered for. Enter the current password if it is the same on the new server. A stored **Custom CA certificate** has to be entered again too.
 
 ### Attribute mapping
 

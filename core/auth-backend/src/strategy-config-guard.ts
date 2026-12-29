@@ -1,8 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
 import { ORPCError } from "@orpc/server";
-import { mergeConfigSecrets, type AuthUser } from "@checkstack/backend-api";
+import {
+  mergeConfigSecrets,
+  visitConfigSecrets,
+  type AuthUser,
+} from "@checkstack/backend-api";
 import type { AuthStrategy } from "@checkstack/auth-backend-api";
 import {
+  collectSecretNames,
   findStoredSecretRedirects,
   formatStoredSecretRedirects,
 } from "@checkstack/secrets-common";
@@ -67,13 +72,16 @@ export function assertMayConfigureStrategy({
   });
 }
 
+/** Stands in for a stored value, which the settings page never shows. */
+const STORED_VALUE = "\u0000stored";
+
 /**
  * A stored secret (the directory's bind password) is not sent to a server it
- * was not entered for. This holds for administrators too: nobody can read a
+ * was not entered for: it has to be entered again, and the same value will do. This holds for administrators too: nobody can read a
  * stored secret, and a test or save an assistant runs for an administrator must
  * not be a way to read it.
  */
-export function assertSecretsStayWithDestination({
+export async function assertSecretsStayWithDestination({
   strategy,
   stored,
   incoming,
@@ -81,10 +89,26 @@ export function assertSecretsStayWithDestination({
   strategy: GuardedStrategy;
   stored: StoredConfig;
   incoming: Record<string, unknown>;
-}): void {
+}): Promise<void> {
+  const { schema } = strategy.config;
   const redirects = findStoredSecretRedirects({
     scopes: [
-      { path: "config", schema: strategy.config.schema, stored, incoming },
+      {
+        path: "config",
+        schema,
+        // `stored` is decrypted here. Without its values, somebody who types
+        // the same password for a new server is not taken for keeping it. A
+        // reference stays, because sending it back is keeping it.
+        stored: await visitConfigSecrets({
+          schema,
+          data: stored,
+          visit: async ({ value }) =>
+            value.trim() === "" || collectSecretNames({ value }).length > 0
+              ? value
+              : STORED_VALUE,
+        }),
+        incoming,
+      },
     ],
   });
   if (redirects.length === 0) return;

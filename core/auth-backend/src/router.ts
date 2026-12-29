@@ -1091,7 +1091,7 @@ export const createAuthRouter = (
       config: strategy.config,
     })) as Record<string, unknown> | undefined;
     if (config) {
-      assertSecretsStayWithDestination({ strategy, stored, incoming: config });
+      await assertSecretsStayWithDestination({ strategy, stored, incoming: config });
     }
     return runStrategyTest({ strategy, draft: config, stored });
   });
@@ -1126,7 +1126,7 @@ export const createAuthRouter = (
         stored,
         incoming: config,
       });
-      assertSecretsStayWithDestination({ strategy, stored, incoming: config });
+      await assertSecretsStayWithDestination({ strategy, stored, incoming: config });
     }
 
     // Lockout guard: turning a strategy off must leave at least one platform

@@ -20,6 +20,7 @@ const directorySchema = z.object({
   url: configString({ "x-destination": true }).default("ldaps://ldap.example.com"),
   bindPassword: secret().optional(),
   defaultRole: configString({}).optional(),
+  tlsOptions: z.object({ ca: secret().optional() }).optional(),
 });
 const stored = {
   url: "ldaps://ldap.corp.test",
@@ -27,7 +28,10 @@ const stored = {
   defaultRole: "viewer",
 };
 
-function setup({ unreadable = false }: { unreadable?: boolean } = {}) {
+function setup({
+  unreadable = false,
+  saved = stored,
+}: { unreadable?: boolean; saved?: z.infer<typeof directorySchema> } = {}) {
   const testConnection = mock(async () => ({ ok: true, message: "Bound." }));
   const set = mock(async () => {});
   const router = createAuthRouter(
@@ -47,7 +51,7 @@ function setup({ unreadable = false }: { unreadable?: boolean } = {}) {
       get: async ({ id }: { id: string }) => {
         if (id !== "directory") return undefined;
         if (unreadable) throw new Error("Failed to decrypt secret config field");
-        return stored;
+        return saved;
       },
       getRedacted: async () => ({}),
       set,
@@ -173,6 +177,54 @@ describe("a stored secret and another server", () => {
     expect(testConnection).toHaveBeenCalledWith({
       config: { ...elsewhere, bindPassword: "typed" },
     });
+  });
+
+  describe("with the same values entered again", () => {
+    const withCa = { ...stored, tlsOptions: { ca: "certificate" } };
+    const moved = { ...withCa, ...elsewhere };
+
+    it("is tested and saved for the new server", async () => {
+      const { router, as, testConnection, savedConfigs } = setup({ saved: withCa });
+      await call(router.testStrategy, { id: "directory", config: moved }, as(admin));
+      expect(testConnection).toHaveBeenCalledWith({ config: moved });
+      await call(
+        router.updateStrategy,
+        { id: "directory", enabled: true, config: moved },
+        as(admin),
+      );
+      expect(savedConfigs()).toEqual(["directory"]);
+    });
+
+    it("still asks for a nested secret that was left blank", async () => {
+      const { router, as, testConnection } = setup({ saved: withCa });
+      await expect(
+        call(
+          router.testStrategy,
+          { id: "directory", config: { ...moved, tlsOptions: { ca: "" } } },
+          as(admin),
+        ),
+      ).rejects.toThrow(/Re-enter ca when changing url/);
+      expect(testConnection).not.toHaveBeenCalled();
+    });
+  });
+
+  it("an unchanged reference to a platform secret counts as kept", async () => {
+    const saved = { ...stored, bindPassword: "${{ secrets.LDAP }}" };
+    const { router, as, savedConfigs } = setup({ saved });
+    const config = { ...saved, ...elsewhere };
+    await expect(
+      call(router.testStrategy, { id: "directory", config }, as(admin)),
+    ).rejects.toThrow(/Re-enter bindPassword when changing url/);
+    await expect(
+      call(router.updateStrategy, { id: "directory", enabled: true, config }, as(admin)),
+    ).rejects.toThrow(/Re-enter bindPassword when changing url/);
+    expect(savedConfigs()).toEqual([]);
+  });
+
+  it("a stored password that is blank does not hold up a new server", async () => {
+    const { router, as, testConnection } = setup({ saved: { ...stored, bindPassword: "" } });
+    await call(router.testStrategy, { id: "directory", config: elsewhere }, as(admin));
+    expect(testConnection).toHaveBeenCalledTimes(1);
   });
 
   it("the stored password is still used for the stored server", async () => {
