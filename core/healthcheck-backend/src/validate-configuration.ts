@@ -1,3 +1,4 @@
+import { missingAllowedHostsMessage } from "./allowed-hosts-guard";
 import { carryLegacyRules, collectAssertionSetIssues } from "./assertion-sets";
 /**
  * Deep validation of a proposed health-check configuration.
@@ -92,6 +93,7 @@ export async function validateVersionedConfigStrict({
  * GitOps reconcile path and the create path's stored `strategyId`.
  */
 export interface StoredConfigurationConfigs {
+  strategyId: string;
   config: Record<string, unknown>;
   collectors?: ReadonlyArray<{
     id?: string;
@@ -155,6 +157,16 @@ export async function collectConfigurationIssues({
   });
   if (!strategyResult.ok) {
     issues.push(...strategyResult.issues);
+  }
+
+  const missingAllowedHosts = missingAllowedHostsMessage({
+    next: input,
+    stored,
+    registry,
+    collectorRegistry,
+  });
+  if (missingAllowedHosts) {
+    issues.push({ path: ["config", "allowedHosts"], message: missingAllowedHosts });
   }
 
   // ── Collector resolution + config (migrate-then-validate-strict) ─────────

@@ -33,6 +33,7 @@ import {
 import type { SecretWriteLifecycle } from "./admin-service";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import { createBackendConfigValidator } from "./backend-config-input";
+import { createExistingSecretsLookup } from "./existing-secrets";
 import { createSecretResolverService } from "./resolver-service";
 import { createSecretAdminService } from "./admin-service";
 import { createInternalSecretsService } from "./internal-secrets-service";
@@ -233,14 +234,24 @@ export default createBackendPlugin({
           },
         };
 
+        const findExisting = createExistingSecretsLookup({
+          backends,
+          getActiveBackendId,
+          loadChosenBackendId: async () => {
+            const stored = await resolvedConfigStore.loadRedacted();
+            return stored?.activeBackend;
+          },
+        });
+
         // Team grants are stored as opaque secrets.secret:<name> rows; let the
         // Teams admin UI render and search them by name.
         secretsRegistration.provide({
           resolver: {
           resolve: async ({ ids }) => {
-            const all = await adminService.list();
-            const names = new Set(all.map((m) => m.name));
-            return namesToResources({ names: new Map(ids.filter((id) => names.has(id)).map((id) => [id, id])) });
+            const known = await findExisting(ids);
+            return namesToResources({
+              names: new Map([...known].map((name) => [name, name])),
+            });
           },
           search: async ({ query, limit }) => {
             const q = query.toLowerCase();
@@ -345,7 +356,7 @@ export {
   scanDestinationSecretScope,
   dedupeDestinationSecretConflicts,
   type DestinationSecretConflicts,
-} from "./destination-secret-conflicts";
+} from "@checkstack/secrets-common";
 export {
   createSecretResolverService,
   type SecretResolverService,

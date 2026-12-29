@@ -17,6 +17,11 @@ export const secretMetadataSchema = z.object({
   createdBy: z.string().nullable(),
   createdAt: z.date(),
   updatedAt: z.date(),
+  /**
+   * True when the store does not say when the secret was created or changed.
+   * `createdAt` and `updatedAt` are then the Unix epoch and must not be shown.
+   */
+  timesUnknown: z.boolean().optional(),
 });
 
 export type SecretMetadata = z.infer<typeof secretMetadataSchema>;

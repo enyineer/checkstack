@@ -20,7 +20,32 @@ Named secrets live in **Settings > Organization > Secrets**, one list for health
 - **Replacement schedule**: set "Replace every (days)" to see when a value is due or overdue. Checkstack only reminds you, it does not change the value. For HashiCorp Vault, where values change outside Checkstack, choose **Mark as replaced** after you changed one, otherwise the status stays "Never replaced".
 
 - **Where secrets are kept**: the strip under the page header names the store (the local encrypted store by default, or an external one such as HashiCorp Vault) and, for an external one, whether the last test worked. Choose **Change where secrets are kept** (or **Edit settings** when the store has settings) to open `/settings/secrets/backend/setup`. Pick a store, fill in its settings, and choose **Run test** to try them without saving. You can also save without a test. The local store has no connection, so it has no test.
-- **Switching the store**: secrets are not copied or deleted. Your existing secrets stay in the old store but stop resolving, because every `${{ secrets.NAME }}` reference now looks in the new one. A reference fails until a secret with that name exists there, so add the ones you still need (or, for a read-through store like Vault, make sure they already exist in it). Switching back makes the old secrets available again. The setup page explains this and asks you to tick a confirmation before it saves a switch.
+- **Switching the store**: secrets are not copied or deleted. Your existing secrets stay in the old store but stop resolving, because every `${{ secrets.NAME }}` reference now looks in the new one. A reference fails until a secret with that name exists there, so add the ones you still need (for Vault, see the next section). Switching back makes the old secrets available again, with the teams that own them. The setup page explains this and asks you to tick a confirmation before it saves a switch.
+
+## Keep secrets in HashiCorp Vault
+
+Checkstack reads secrets from a KV version 2 engine and never writes to it. Each secret is one entry in one folder, and its name is the name you use in `${{ secrets.NAME }}`.
+
+1. Put your secrets in the folder. The defaults are the mount `secret`, the folder `checkstack` and the key `value`:
+
+   ```bash
+   vault kv put secret/checkstack/DB_PASSWORD value='s3cret'
+   ```
+
+   You use this one as `${{ secrets.DB_PASSWORD }}`. A name starts with a letter and has only letters, numbers, dashes and underscores. Other entries and nested folders are left out.
+
+2. Allow Checkstack to read the values and to list the names:
+
+   ```bash
+   vault policy write checkstack - <<'POLICY'
+   path "secret/data/checkstack/*" { capabilities = ["read"] }
+   path "secret/metadata/checkstack/*" { capabilities = ["list"] }
+   POLICY
+   ```
+
+3. In **Settings > Organization > Secrets**, choose **Change where secrets are kept**, pick **HashiCorp Vault**, fill in the address and how to sign in, and choose **Run test**. The test says how many secrets it found in the folder.
+
+A value you change in Vault is used after at most five minutes. When you change the address or how Checkstack signs in, enter the credential again: the stored one is never sent to another server.
 
 ## Required setup
 

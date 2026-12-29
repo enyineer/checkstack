@@ -466,6 +466,7 @@ function enumSchema<const T extends readonly [string, ...string[]]>(
   ui: FieldUi & {
     labels: { readonly [K in T[number]]: FieldEnumLabel | string };
     style?: "select" | "segmented" | "cards";
+    destination?: boolean;
   },
 ): z.ZodEnum<{ [K in T[number]]: K }> {
   const labels: Record<string, FieldEnumLabel> = {};
@@ -479,6 +480,7 @@ function enumSchema<const T extends readonly [string, ...string[]]>(
     hints: {
       "x-enum-labels": labels,
       ...(ui.style === undefined ? {} : { "x-enum-style": ui.style }),
+      ...(ui.destination ? { "x-destination": true } : {}),
     },
   }) as unknown as z.ZodEnum<{ [K in T[number]]: K }>;
 }

@@ -191,6 +191,7 @@ describe.skipIf(!lane)("browser worker inside the kernel sandbox", () => {
           isMobile: false,
           hasTouch: false,
           blockedDomains: [],
+          allowedHosts: [],
           budgetMs: 2500,
           snapshot: false,
         },

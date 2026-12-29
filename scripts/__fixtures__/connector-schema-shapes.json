@@ -911,6 +911,18 @@
         "minLength": 1,
         "maxLength": 200
       },
+      "folder": {
+        "default": "checkstack",
+        "type": "string",
+        "maxLength": 200,
+        "pattern": "^[\\w-][\\w.-]*(?:\\/[\\w-][\\w.-]*)*$"
+      },
+      "valueKey": {
+        "default": "value",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
       "namespace": {
         "type": "string",
         "maxLength": 200
@@ -939,6 +951,8 @@
     "required": [
       "address",
       "mount",
+      "folder",
+      "valueKey",
       "authMethod"
     ],
     "additionalProperties": false

@@ -6,6 +6,7 @@ import {
   MAX_IDENTIFIER_CHARS,
 } from "@checkstack/backend-api";
 import {
+  allowedHostsConfig,
   baseStrategyConfigSchema,
   aggregatedAverage,
   aggregatedCounter,
@@ -151,6 +152,7 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
       "SNMPv3 privacy (encryption) key (password)",
     )
     .meta({ title: "Privacy key" }),
+  ...allowedHostsConfig,
 });
 
 export type SnmpConfig = z.infer<typeof snmpConfigSchema>;

@@ -6,7 +6,7 @@ import {
   MAX_LIST_ENTRIES,
   MAX_URL_CHARS,
 } from "@checkstack/backend-api";
-import { baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
+import { allowedHostsConfig, baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
 import { DEVICE_VIEWPORTS } from "@checkstack/healthcheck-browser-common";
 import { isAddressOrCidrText } from "./cidr";
 import { SCREENSHOT_MODES, type WorkerOptionsInput } from "./protocol";
@@ -195,6 +195,9 @@ export const browserStrategyConfigSchema = baseStrategyConfigSchema
         "Also trust the certificates added under Settings > Outbound network > Trusted certificates when the browser verifies a site's certificate. The system root certificates stay trusted.",
       )
       .meta({ title: "Trust Checkstack's certificates" }),
+    allowedHosts: allowedHostsConfig.allowedHosts.describe(
+      "The only hosts the browser may open pages from, such as app.example.com or *.example.com. Covers redirects, clicks and new tabs, but not the files and frames a page loads. Required when the check uses secrets and an environment or system field decides the address of a page.",
+    ),
   })
   .superRefine((data, ctx) => {
     if (data.proxyUrl !== undefined && data.proxyUrl.trim().length > 0) {

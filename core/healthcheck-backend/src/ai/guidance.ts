@@ -27,6 +27,9 @@ export const ONBOARDING_INSTRUCTION =
   "because the assertion was wrong, fix the draft and test again; only " +
   "propose a check that does what the operator expects. When editing a saved " +
   "check, pass existingConfigurationId so its stored secrets are used. " +
+  "A check that has credentials and an environment or system template in the " +
+  "host of its address needs allowedHosts in its strategy config, such as " +
+  '["*.example.com"]; ask the operator which hosts are theirs. ' +
   "Write rules from real values: run {{tool:healthcheck.testNow}} without " +
   "rules first, pick a value from the raw response (a status code, a JSON " +
   "field via jsonPath such as $.status), then write the rule against it and " +

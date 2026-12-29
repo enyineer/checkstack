@@ -701,6 +701,26 @@ describe("HttpHealthCheckStrategy", () => {
         expect(result.body).toBe("Hello World");
       });
 
+      it("keeps requests and redirects on the allowed hosts", async () => {
+        const connected = await redirectStrategy.createClient({
+          config: {
+            timeout: 5000,
+            authType: "token",
+            authToken: "t",
+            allowedHosts: ["127.0.0.1"],
+          },
+        });
+        const get = (url: string) =>
+          connected.client.exec({ url, method: "GET", timeout: 5000 });
+        expect((await get(redirectUrl({ to: "/text" }))).statusCode).toBe(200);
+        await expect(
+          get(redirectUrl({ to: `http://localhost:${serverPort}/text` })),
+        ).rejects.toThrow("not one of the allowed hosts");
+        await expect(get(`http://localhost:${serverPort}/text`)).rejects.toThrow(
+          "not one of the allowed hosts",
+        );
+      });
+
       it("refuses a redirect to the cloud-metadata IP literal", async () => {
         await expect(
           execRedirect({

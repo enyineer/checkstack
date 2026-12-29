@@ -17,6 +17,7 @@ import {
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
+  allowedHostsConfig,
   baseStrategyConfigSchema,
   type StrategyTemplate,
 } from "@checkstack/healthcheck-backend-api";
@@ -66,6 +67,7 @@ export const jenkinsConfigSchema = baseStrategyConfigSchema.extend({
       "Jenkins API token (generate from User > Configure > API Token)",
     )
     .meta({ title: "API token" }),
+  ...allowedHostsConfig,
 });
 
 /**

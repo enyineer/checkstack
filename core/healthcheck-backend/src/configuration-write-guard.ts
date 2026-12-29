@@ -183,7 +183,7 @@ export async function assertUpdatedConfigurationValid({
     config?: Record<string, unknown>;
     collectors?: ReadonlyArray<{ id?: string; collectorId: string; config: Record<string, unknown> }>;
   };
-  stored: ({ strategyId: string } & StoredConfigurationConfigs) | undefined;
+  stored: StoredConfigurationConfigs | undefined;
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
   restoreSecrets: (props: {

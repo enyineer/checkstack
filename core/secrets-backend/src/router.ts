@@ -9,6 +9,9 @@ import {
 import {
   computeSecretRotation,
   countSecretReferences,
+  findStoredSecretRedirects,
+  formatStoredSecretRedirects,
+  withStoredSecrets,
   secretsAccess,
   secretsContract,
   type BackendConfigDto,
@@ -18,6 +21,7 @@ import {
   type SecretUsage,
   type SecretsBackendConfigValues } from "@checkstack/secrets-common";
 import {
+  SECRET_CLEAR_SENTINEL,
   countLabel,
   extractErrorMessage,
   resolveText,
@@ -195,8 +199,13 @@ export interface SecretsRouterDeps {
   now?: () => Date;
 }
 
-/** Validate a submitted config against the backend's form (every issue at once). */
-function parseConfigFor({
+/**
+ * Validate a submitted config against the backend's form (every issue at once).
+ * A stored credential is only used again at the address it was entered for:
+ * otherwise a test or a save would hand it to whatever server the draft names.
+ * Nobody is exempt, since the credential is never shown to anyone.
+ */
+async function parseConfigFor({
   backend,
   config,
 }: {
@@ -209,9 +218,38 @@ function parseConfigFor({
       message: `Backend "${backend.id}" has nothing to configure.`,
     });
   }
+  const what = `${resolveText(backend.label)} config`;
   const parsed = parseBackendConfig({ form: connection.form, config });
   if (!parsed.ok) {
-    throw configValidationError({ what: `${resolveText(backend.label)} config`, issues: parsed.issues });
+    throw configValidationError({ what, issues: parsed.issues });
+  }
+  const stored = await connection.load();
+  const redirects = findStoredSecretRedirects({
+    scopes: [
+      {
+        path: "config",
+        schema: connection.form.schema,
+        stored: stored && withStoredSecrets(stored),
+        incoming: {
+          ...parsed.values,
+          ...Object.fromEntries(
+            parsed.clearSecrets.map((key) => [key, SECRET_CLEAR_SENTINEL]),
+          ),
+        },
+      },
+    ],
+  }).filter((redirect) => redirect.kind === "destination");
+  if (redirects.length > 0) {
+    const message = formatStoredSecretRedirects({ redirects });
+    throw configValidationError({
+      what,
+      issues: redirects.flatMap(({ secretFields }) =>
+        secretFields.map((field) => ({
+          path: [field.slice("config.".length)],
+          message,
+        })),
+      ),
+    });
   }
   return { connection, ...parsed };
 }
@@ -475,7 +513,7 @@ export function createSecretsRouter({
     // Configure the target backend BEFORE switching to it, so we never
     // activate an unconfigured backend.
     if (input.config) {
-      const { connection, values, clearSecrets } = parseConfigFor({
+      const { connection, values, clearSecrets } = await parseConfigFor({
         backend: target,
         config: input.config,
       });
@@ -495,7 +533,7 @@ export function createSecretsRouter({
       // Dry run of a draft: validate, then connect when the backend can.
       // Nothing is saved and the last check is not recorded.
       const backend = requireBackend(id);
-      const { connection, values } = parseConfigFor({ backend, config: input.config });
+      const { connection, values } = await parseConfigFor({ backend, config: input.config });
       const { testConnection: testDraft } = connection;
       if (!testDraft) {
         return {

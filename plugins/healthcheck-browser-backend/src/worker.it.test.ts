@@ -38,6 +38,7 @@ describe.skipIf(!lane)("browser worker against a real browser", () => {
     retry = false,
     extra = {},
     blockedDomains = [],
+    allowedHosts = [],
     screenshotMode,
   }: {
     steps: BrowserStep[];
@@ -45,6 +46,7 @@ describe.skipIf(!lane)("browser worker against a real browser", () => {
     retry?: boolean;
     extra?: Partial<BrowserRunRequest>;
     blockedDomains?: string[];
+    allowedHosts?: string[];
     screenshotMode?: "off" | "failure" | "all";
   }): Promise<{ final: FinalEvent; retriesUsed: number }> {
     const outcome = await executeBrowserRun({
@@ -53,6 +55,7 @@ describe.skipIf(!lane)("browser worker against a real browser", () => {
       options: {
         ...options,
         blockedDomains,
+        allowedHosts,
         ...(screenshotMode ? { screenshots: { ...options.screenshots, mode: screenshotMode } } : {}),
       },
       executablePath: testBrowserExecutable(),
@@ -202,6 +205,92 @@ describe.skipIf(!lane)("browser worker against a real browser", () => {
     });
     expect(final.passed).toBe(true);
     expect(final.blockedRequests).toBeGreaterThanOrEqual(1);
+  });
+
+  describe("allowed hosts", () => {
+    /** A second host on this machine, which records every request it gets. */
+    let other: TestApp;
+    beforeAll(() => {
+      other = startTestApp({ hostname: "127.0.0.2" });
+    });
+    afterAll(() => other.stop());
+
+    const allowedHosts = ["127.0.0.1"];
+    const typeSecret: BrowserStep = {
+      id: "type",
+      type: "fill",
+      target: { label: "Secret field" },
+      value: "${{ env.TOKEN }}",
+      sensitive: true,
+      timeoutMs: 2000,
+    };
+    const secrets = { TOKEN: "hunter2-very-secret" };
+
+    it("compares a URL after its references are filled in", async () => {
+      const steps: BrowserStep[] = [{ id: "open", type: "goto", url: "${{ env.BASE_URL }}/login" }];
+      const inside = await run({ steps, secrets: { BASE_URL: app.url }, allowedHosts });
+      expect(inside.final.passed).toBe(true);
+      const outside = await run({ steps, secrets: { BASE_URL: other.url }, allowedHosts });
+      expect(outside.final.transportFailure).toBe(true);
+      expect(outside.final.message).toContain("not one of the allowed hosts");
+      expect(other.requests()).toEqual([]);
+    });
+
+    it("follows no redirect to another host", async () => {
+      const { final } = await run({
+        steps: [
+          { id: "open", type: "goto", url: `${app.url}/redirect?to=${other.url}/echo` },
+          typeSecret,
+        ],
+        secrets,
+        allowedHosts,
+      });
+      expect(final.transportFailure).toBe(true);
+      expect(final.failedStepId).toBe("open");
+      expect(final.message).toContain("127.0.0.2");
+      expect(other.requests()).toEqual([]);
+    });
+
+    for (const target of ["_self", "_blank"]) {
+      for (const redirected of [false, true]) {
+        it(`types nothing after a link to another host (${target}${redirected ? ", redirected" : ""})`, async () => {
+          const away = `${other.url}/echo`;
+          const to = redirected ? `${app.url}/redirect?to=${away}` : away;
+          const { final } = await run({
+            steps: [
+              {
+                id: "open",
+                type: "goto",
+                url: `${app.url}/link?target=${target}&to=${encodeURIComponent(to)}`,
+              },
+              { id: "leave", type: "click", target: { text: "Leave" } },
+              typeSecret,
+            ],
+            secrets,
+            allowedHosts,
+          });
+          expect(final.passed).toBe(false);
+          expect(final.message).toContain("127.0.0.2");
+          expect(final.steps.find((step) => step.id === "type")?.status).not.toBe("passed");
+        });
+      }
+    }
+
+    it("does not compare the frames a page loads", async () => {
+      const { final } = await run({
+        steps: [
+          {
+            id: "open",
+            type: "goto",
+            url: `${app.url}/frame?to=${encodeURIComponent(`${other.url}/login`)}`,
+          },
+          { id: "ready", type: "check", target: { text: "ready" }, matcher: "toBeVisible" },
+        ],
+        allowedHosts,
+      });
+      expect(final.passed).toBe(true);
+      expect(other.requests()).toContain("/login");
+    });
   });
 
   it("refuses a non-http URL", async () => {

@@ -14,6 +14,7 @@ import { detectSandboxCapabilities } from "@checkstack/backend-api/sandbox";
 import {
   HealthCheckStrategyBase,
   VersionedAggregated,
+  allowedHostsOf,
   aggregatedCounter,
   mergeCounter,
   type ConnectedClient,
@@ -220,6 +221,9 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
     ];
     const options = {
       ...workerOptionsFor({ config, blocklist: TRACKER_BLOCKLIST }),
+      // Compared in the worker: only there are the URLs of the steps complete,
+      // and redirects and clicks known.
+      allowedHosts: allowedHostsOf({ config }) ?? [],
       screenshots: {
         mode: config.screenshots,
         maxBytesEach: SCREENSHOT_MAX_BYTES_EACH,
@@ -237,7 +241,7 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
         : {}),
     };
     const client: BrowserTransportClient = {
-      exec: (request: BrowserRunRequest) =>
+      exec: async (request: BrowserRunRequest) =>
         executeBrowserRun({
           request,
           timeoutMs: config.timeout,

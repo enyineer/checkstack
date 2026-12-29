@@ -107,7 +107,7 @@ export const setBackendConfigInputSchema = z.object({
   })
     .optional()
     .describe(
-      "The backend's whole connection config (the fields of its configSchema). Required the first time a configurable backend is activated; omit it to switch without changing the stored config. Omit a secret field to keep its stored value.",
+      "The backend's whole connection config (the fields of its configSchema). Required the first time a configurable backend is activated; omit it to switch without changing the stored config. Omit a secret field to keep its stored value; it must be sent again when the address or the sign-in method changes.",
     ),
 });
 
@@ -131,7 +131,7 @@ export const testBackendInputSchema = z
     })
       .optional()
       .describe(
-        "A draft connection config to check instead of the stored one (nothing is saved). Needs `backend`. Omit a secret field to use its stored value.",
+        "A draft connection config to check instead of the stored one (nothing is saved). Needs `backend`. Omit a secret field to use its stored value; it must be sent again when the address or the sign-in method changes.",
       ),
   })
   .refine((input) => input.config === undefined || input.backend !== undefined, {

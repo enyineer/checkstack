@@ -169,6 +169,22 @@ For example, an HTTP check whose URL is:
 
 runs against `https://prod.example.com/healthz` in `production` and `https://staging.example.com/healthz` in `staging`, from a single configuration. The config editor shows a **Preview** line under each templatable field so you can see the resolved value while editing.
 
+### Keep credentials on your own hosts
+
+Whoever can edit an environment's or a system's fields decides where a templated address points. If the check also has a password or a token, that person could send it to another server. Such a check needs **Allowed hosts**, or it cannot be saved or tested:
+
+```yaml
+allowedHosts:
+  - api.example.com
+  - "*.staging.example.com"
+```
+
+The check then fails instead of connecting to any other host. `*.staging.example.com` covers every subdomain, but not `staging.example.com` itself. Include the proxy's host if the check uses one. Without a password, a token or a template in the host, the list is optional, and an empty list allows every host.
+
+A check you saved before this rule keeps running without a list. You are asked for it the next time you change the check's settings. In GitOps, a sync of unchanged YAML still passes.
+
+In a [browser check](/checkstack/user-guide/guides/run-browser-checks/#secrets) the list covers the pages the browser opens, but not the files and frames they load.
+
 ### Previewing against a sample environment and system
 
 Above each templatable config section the editor offers two pickers:

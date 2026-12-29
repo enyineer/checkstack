@@ -2,6 +2,8 @@ import { z } from "zod";
 import { type SettingsService } from "@checkstack/backend-api";
 import { defineSettings, field, Versioned, secret } from "@checkstack/common";
 import {
+  DEFAULT_VAULT_FOLDER,
+  DEFAULT_VAULT_VALUE_KEY,
   VAULT_AUTH_METHODS,
   VAULT_AUTH_METHOD_LABELS,
 } from "./vault-config-form";
@@ -51,6 +53,16 @@ export const storedVaultConfigSchema = z.object({
     .max(200)
     .optional()
     .describe("Vault Enterprise namespace; empty for open-source Vault."),
+  folder: z
+    .string()
+    .max(200)
+    .default(DEFAULT_VAULT_FOLDER)
+    .describe("Folder in the mount that holds the secrets."),
+  valueKey: z
+    .string()
+    .max(200)
+    .default(DEFAULT_VAULT_VALUE_KEY)
+    .describe("Key inside each secret that holds its value."),
   /** Encrypted at rest; stripped by getRedacted. */
   credential: secret()
     .max(8192)
@@ -79,7 +91,13 @@ export const vaultConfigSettings = defineSettings({
   id: VAULT_CONFIG_ID,
   version: VAULT_CONFIG_VERSION,
   schema: storedVaultConfigSchema,
-  default: { address: "", mount: "secret", authMethod: "token" },
+  default: {
+    address: "",
+    mount: "secret",
+    authMethod: "token",
+    folder: DEFAULT_VAULT_FOLDER,
+    valueKey: DEFAULT_VAULT_VALUE_KEY,
+  },
 });
 
 export type StoredVaultConfig = z.infer<typeof storedVaultConfigSchema>;

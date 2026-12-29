@@ -10,6 +10,7 @@ import type {
   WorkerJob,
 } from "../protocol";
 import { EVENT_PREFIX, messageOf } from "./constants";
+import { createNavigationGuard, isPageRequest } from "./allowed-hosts";
 import { isBlockedHost, normalizeBlockEntry } from "./domain-block";
 import { takeScreenshot } from "./capture";
 import { selectScreenshots } from "./select-screenshots";
@@ -181,10 +182,14 @@ async function main(): Promise<void> {
     const blocked = options.blockedDomains
       .map((entry) => normalizeBlockEntry({ entry }))
       .filter((entry): entry is string => entry !== undefined);
-    if (blocked.length > 0) {
+    const navigation = createNavigationGuard({ allowedHosts: options.allowedHosts });
+    if (blocked.length > 0 || options.allowedHosts.length > 0) {
       await context.route("**/*", async (route) => {
-        const host = hostOf({ url: route.request().url() });
-        if (host !== undefined && isBlockedHost({ hostname: host, blocked })) {
+        const request = route.request();
+        const host = hostOf({ url: request.url() });
+        if (isPageRequest({ request }) && !navigation.admit({ url: request.url() })) {
+          await route.abort("blockedbyclient");
+        } else if (host !== undefined && isBlockedHost({ hostname: host, blocked })) {
           counters.blocked += 1;
           await route.abort("blockedbyclient");
         } else {
@@ -218,10 +223,21 @@ async function main(): Promise<void> {
         if (!/^(https?:|about:|data:|blob:|chrome-error:)/i.test(url)) {
           page.close().catch(() => {});
         }
+        navigation.onNavigated({ page, frame });
       });
     };
-    context.on("page", track);
+    const watches = new Map<Page, Promise<void>>();
+    context.on("page", (page) => {
+      track(page);
+      // A tab is reported once its first page is there, redirects included.
+      navigation.onNavigated({ page, frame: page.mainFrame() });
+      const watch = navigation.watch({ page });
+      watches.set(page, watch);
+      // A new tab can close before it is watched. The first one is awaited below.
+      watch.catch(() => {});
+    });
     const first = await context.newPage();
+    await watches.get(first);
     // newPage fires the `page` event as well, so it is already tracked.
     const currentPage = () => pages.at(-1) ?? first;
 
@@ -236,6 +252,7 @@ async function main(): Promise<void> {
       defaultTimeoutMs: options.stepTimeoutMs,
       remainingMs,
       counters,
+      navigation,
       setLastStatus: (status) => {
         lastStatus = status;
       },

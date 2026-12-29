@@ -4,7 +4,11 @@ import { createVaultFake } from "./vault-fake";
 import { vaultConfigForm } from "./vault-config-form";
 import type { VaultIndexStore, SecretIndexRow } from "./index-store";
 import { toSecretMetadata, VAULT_SECRET_BACKEND_ID } from "./index-store";
-import type { VaultConfigStore, StoredVaultConfig } from "./vault-config-store";
+import {
+  storedVaultConfigSchema,
+  type StoredVaultConfig,
+  type VaultConfigStore,
+} from "./vault-config-store";
 
 const ADDRESS = "https://vault.example.com";
 
@@ -59,6 +63,8 @@ const tokenConfig: StoredVaultConfig = {
   address: ADDRESS,
   mount: "secret",
   authMethod: "token",
+  folder: "checkstack",
+  valueKey: "value",
   credential: "s.real-token",
 };
 
@@ -174,6 +180,7 @@ describe("VaultBackend.test", () => {
     const { fetchImpl } = createVaultFake({
       address: ADDRESS,
       validToken: "s.real-token",
+      kv: { "checkstack/DB": { value: "x" } },
     });
     const backend = createVaultBackend({
       indexStore: fakeIndexStore([]),
@@ -182,7 +189,7 @@ describe("VaultBackend.test", () => {
     });
     expect(await backend.testConnection!()).toEqual({
       ok: true,
-      message: "Vault authentication succeeded.",
+      message: "Signed in to Vault. 1 secret found in secret/checkstack.",
     });
   });
 
@@ -239,6 +246,8 @@ describe("VaultBackend config (form, configure, load, testDraft)", () => {
       values: {
         address: ADDRESS,
         mount: "secret",
+        folder: "checkstack",
+        valueKey: "value",
         authMethod: "approle",
         role: "role-1",
       },
@@ -249,12 +258,7 @@ describe("VaultBackend config (form, configure, load, testDraft)", () => {
   });
 
   it("keeps the existing credential when omitted and clears it on request", async () => {
-    const store = fakeConfigStore({
-      address: ADDRESS,
-      mount: "secret",
-      authMethod: "token",
-      credential: "s.keep-me",
-    });
+    const store = fakeConfigStore({ ...tokenConfig, credential: "s.keep-me" });
     const backend = createVaultBackend({
       indexStore: fakeIndexStore([]),
       configStore: store,
@@ -276,12 +280,7 @@ describe("VaultBackend config (form, configure, load, testDraft)", () => {
   });
 
   it("tests a draft without saving it, using the stored credential when omitted", async () => {
-    const store = fakeConfigStore({
-      address: ADDRESS,
-      mount: "secret",
-      authMethod: "token",
-      credential: "s.real-token",
-    });
+    const store = fakeConfigStore(tokenConfig);
     const backend = createVaultBackend({
       indexStore: fakeIndexStore([]),
       configStore: store,
@@ -291,14 +290,14 @@ describe("VaultBackend config (form, configure, load, testDraft)", () => {
       }).fetchImpl,
     });
     const kept = await backend.connection!.testConnection!({
-      values: { address: ADDRESS, mount: "other", authMethod: "token" },
+      values: { address: ADDRESS, folder: "other", authMethod: "token" },
     });
     expect(kept.ok).toBe(true);
     const wrong = await backend.connection!.testConnection!({
       values: { address: ADDRESS, authMethod: "token", credential: "s.wrong" },
     });
     expect(wrong.ok).toBe(false);
-    expect((await store.load())?.mount).toBe("secret");
+    expect((await store.load())?.folder).toBe("checkstack");
   });
 });
 
@@ -334,5 +333,274 @@ describe("vaultConfigForm", () => {
     expect(
       invalid.error?.issues.map((issue) => issue.path.join(".")).toSorted(),
     ).toEqual(["address", "authMethod"]);
+  });
+});
+
+describe("VaultBackend: secrets found by name in the folder", () => {
+  const kv = {
+    "checkstack/DB_PASSWORD": { value: "p@ss" },
+    "checkstack/other-key": { password: "x" },
+    "checkstack/team/NESTED": { value: "n" },
+    "legacy/db": { password: "old" },
+  };
+  const setup = (config: Partial<StoredVaultConfig> = {}) => {
+    const fake = createVaultFake({ address: ADDRESS, validToken: "s.real-token", kv });
+    return {
+      fake,
+      backend: createVaultBackend({
+        indexStore: fakeIndexStore([
+          { name: "LEGACY", vaultPath: "legacy/db", vaultKey: "password" },
+        ]),
+        configStore: fakeConfigStore({ ...tokenConfig, ...config }),
+        fetchImpl: fake.fetchImpl,
+      }),
+    };
+  };
+
+  it("resolves a name without any index row", async () => {
+    const { backend } = setup();
+    expect(await backend.get({ name: "DB_PASSWORD" })).toEqual({ value: "p@ss" });
+    expect(await backend.get({ name: "NOT_THERE" })).toBeUndefined();
+    // A row of the index still decides the place of its own name.
+    expect(await backend.get({ name: "LEGACY" })).toEqual({ value: "old" });
+  });
+
+  it("reads the configured key and says when it is missing", async () => {
+    const { backend } = setup();
+    await expect(backend.get({ name: "other-key" })).rejects.toThrow(
+      'has no key "value" at secret/checkstack/other-key',
+    );
+    const custom = setup({ valueKey: "password" });
+    expect(await custom.backend.get({ name: "other-key" })).toEqual({ value: "x" });
+  });
+
+  it("never asks Vault for a name that is no secret name", async () => {
+    const { backend, fake } = setup();
+    expect(await backend.get({ name: "../../sys/seal" })).toBeUndefined();
+    expect(fake.requests).toEqual([]);
+  });
+
+  it("lists index rows and folder secrets as one paged, sorted list", async () => {
+    const { backend } = setup();
+    const first = await backend.list({ limit: 2 });
+    expect(first.items.map((item) => item.name)).toEqual(["DB_PASSWORD", "LEGACY"]);
+    expect(first.items.map((item) => item.timesUnknown)).toEqual([true, undefined]);
+    const second = await backend.list({ limit: 2, cursor: first.nextCursor });
+    expect(second.items.map((item) => item.name)).toEqual(["other-key"]);
+    expect(second.nextCursor).toBeUndefined();
+  });
+
+  it("holds nothing while it is installed but not configured", async () => {
+    const backend = createVaultBackend({
+      indexStore: fakeIndexStore([]),
+      configStore: fakeConfigStore(undefined),
+      fetchImpl: createVaultFake({ address: ADDRESS }).fetchImpl,
+    });
+    expect(await backend.list({ limit: 5 })).toEqual({ items: [] });
+  });
+
+  it("fails the list instead of returning an empty one when Vault refuses", async () => {
+    const { backend } = setup({ credential: "s.wrong" });
+    await expect(backend.list({ limit: 5 })).rejects.toThrow("status 403");
+  });
+});
+
+describe("VaultBackend: sessions", () => {
+  const kv = { "checkstack/A": { value: "a" }, "checkstack/B": { value: "b" } };
+  const approle = {
+    ...tokenConfig,
+    authMethod: "approle",
+    role: "role-1",
+    credential: "secret-1",
+  } satisfies StoredVaultConfig;
+
+  it("uses a rotated credential on a pod that did not save it", async () => {
+    const fake = createVaultFake({ address: ADDRESS, validToken: "old", kv: { ...kv } });
+    const configStore = fakeConfigStore({ ...tokenConfig, credential: "old" });
+    const pod = () =>
+      createVaultBackend({
+        indexStore: fakeIndexStore([]),
+        configStore,
+        fetchImpl: fake.fetchImpl,
+      });
+    const [a, b] = [pod(), pod()];
+    expect((await b.get({ name: "A" }))?.value).toBe("a");
+
+    await a.connection!.configure({
+      values: { address: ADDRESS, authMethod: "token", credential: "new" },
+      clearSecrets: [],
+    });
+    fake.options.validToken = "new";
+    fake.options.kv!["checkstack/A"] = { value: "a2" };
+
+    expect((await b.testConnection!()).ok).toBe(true);
+    expect((await b.get({ name: "B" }))?.value).toBe("b");
+    // Values read with the old config are gone too.
+    expect((await b.get({ name: "A" }))?.value).toBe("a2");
+  });
+
+  it("signs in again once when Vault ended the session early", async () => {
+    const fake = createVaultFake({
+      address: ADDRESS,
+      approle: { roleId: "role-1", secretId: "secret-1" },
+      kv,
+    });
+    const backend = createVaultBackend({
+      indexStore: fakeIndexStore([]),
+      configStore: fakeConfigStore(approle),
+      fetchImpl: fake.fetchImpl,
+      valueTtlMs: 0,
+    });
+    await backend.get({ name: "A" });
+    fake.revokeSessions();
+    const values = await Promise.all([
+      backend.get({ name: "A" }),
+      backend.get({ name: "B" }),
+    ]);
+    expect(values.map((secret) => secret?.value)).toEqual(["a", "b"]);
+    expect(fake.loginCount()).toBe(2);
+  });
+
+  it("keeps a working session when a refused path cannot be fixed by signing in", async () => {
+    const fake = createVaultFake({
+      address: ADDRESS,
+      approle: { roleId: "role-1", secretId: "secret-1" },
+      kv: { "checkstack/A": { value: "1" }, "checkstack/B": { value: "2" } },
+    });
+    const backend = createVaultBackend({
+      indexStore: fakeIndexStore([]),
+      configStore: fakeConfigStore(approle),
+      fetchImpl: async (url, init) => {
+        const answer = await fake.fetchImpl(url, init);
+        return url.includes("/metadata/") ? { ...answer, ok: false, status: 403 } : answer;
+      },
+    });
+    expect((await backend.get({ name: "A" }))?.value).toBe("1");
+    // Vault takes no new sign-in, but the session it gave out still works.
+    fake.options.approle = undefined;
+    await expect(backend.list({ limit: 5 })).rejects.toThrow("status 403");
+    expect((await backend.get({ name: "B" }))?.value).toBe("2");
+  });
+
+  it("reports a 403 that a new session does not fix, after one retry", async () => {
+    const fake = createVaultFake({
+      address: ADDRESS,
+      approle: { roleId: "role-1", secretId: "secret-1" },
+    });
+    const backend = createVaultBackend({
+      indexStore: fakeIndexStore([]),
+      configStore: fakeConfigStore(approle),
+      fetchImpl: async (url, init) => {
+        const answer = await fake.fetchImpl(url, init);
+        return url.includes("/data/") ? { ...answer, ok: false, status: 403 } : answer;
+      },
+    });
+    await expect(backend.get({ name: "A" })).rejects.toThrow("status 403");
+    expect(fake.loginCount()).toBe(2);
+  });
+
+  it("fails fast for a while after a request that Vault never answered", async () => {
+    let time = 0;
+    let calls = 0;
+    const fake = createVaultFake({ address: ADDRESS, validToken: "s.real-token", kv });
+    let hangs = true;
+    const backend = createVaultBackend({
+      indexStore: fakeIndexStore([]),
+      configStore: fakeConfigStore(tokenConfig),
+      fetchImpl: (url, init) => {
+        calls++;
+        if (!hangs) return fake.fetchImpl(url, init);
+        return new Promise((_, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        });
+      },
+      requestTimeoutMs: 20,
+      now: () => time,
+    });
+    await expect(backend.get({ name: "A" })).rejects.toThrow("did not answer");
+    await expect(backend.get({ name: "B" })).rejects.toThrow("did not answer");
+    expect(calls).toBe(1);
+    hangs = false;
+    time = 10_000;
+    expect((await backend.get({ name: "A" }))?.value).toBe("a");
+  });
+});
+
+describe("VaultBackend: the stored credential stays with its server", () => {
+  const setup = (stored: StoredVaultConfig = tokenConfig) => {
+    const sent: string[] = [];
+    const store = fakeConfigStore(stored);
+    const backend = createVaultBackend({
+      indexStore: fakeIndexStore([]),
+      configStore: store,
+      fetchImpl: async (url) => {
+        sent.push(url);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { keys: [] } }),
+          text: async () => "",
+        };
+      },
+    });
+    return { sent, store, connection: backend.connection! };
+  };
+  const base = { address: ADDRESS, authMethod: "token" };
+
+  it("neither tests nor saves another server, namespace or sign-in without it", async () => {
+    for (const change of [
+      { address: "https://elsewhere.example" },
+      { namespace: "team" },
+      { authMethod: "approle", role: "r" },
+      { authMount: "custom" },
+    ]) {
+      const { sent, store, connection } = setup();
+      const values = { ...base, ...change };
+      const tested = await connection.testConnection!({ values });
+      expect(tested).toMatchObject({ ok: false });
+      expect(tested.message).toStartWith("Re-enter credential when changing");
+      await expect(
+        connection.configure({ values, clearSecrets: [] }),
+      ).rejects.toThrow("Re-enter credential");
+      expect(sent).toEqual([]);
+      expect(await store.load()).toEqual(tokenConfig);
+    }
+  });
+
+  it("accepts the same credential typed again, or a cleared one", async () => {
+    const { store, connection } = setup();
+    const values = { ...base, address: "https://moved.example" };
+    await connection.configure({
+      values: { ...values, credential: "s.real-token" },
+      clearSecrets: [],
+    });
+    expect((await store.load())?.address).toBe("https://moved.example");
+    await connection.configure({
+      values: { ...base, address: "https://again.example" },
+      clearSecrets: ["credential"],
+    });
+    expect((await store.load())?.credential).toBeUndefined();
+  });
+});
+
+describe("Vault connection settings", () => {
+  it("refuses a folder that leaves the mount and keeps the field hints", () => {
+    const parse = (folder: string) =>
+      vaultConfigForm.schema.safeParse({ address: ADDRESS, authMethod: "token", folder })
+        .success;
+    expect(["checkstack", "apps/prod.eu/x_1"].map((folder) => parse(folder))).toEqual([true, true]);
+    expect(["", "/a", "a/", "a//b", "../sys", "a/../b", "a?b"].some((folder) => parse(folder))).toBe(false);
+    const json = vaultConfigForm.toJsonSchema() as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    const destinations = Object.entries(json.properties)
+      .filter(([, property]) => property["x-destination"] === true)
+      .map(([key]) => key);
+    expect(destinations.toSorted()).toEqual(["address", "authMethod", "authMount", "namespace"]);
+  });
+
+  it("reads a config saved before the folder existed with the defaults", () => {
+    const stored = storedVaultConfigSchema.parse({ address: ADDRESS, authMethod: "token" });
+    expect(stored).toMatchObject({ folder: "checkstack", valueKey: "value" });
   });
 });

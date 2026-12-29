@@ -25,6 +25,7 @@ import {
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
+  allowedHostsConfig,
   baseStrategyConfigSchema,
   type StrategyTemplate,
 } from "@checkstack/healthcheck-backend-api";
@@ -63,6 +64,7 @@ export const rconConfigSchema = baseStrategyConfigSchema.extend({
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
     .describe("The remote console password from the server's settings."),
+  ...allowedHostsConfig,
 });
 
 export type RconConfig = z.infer<typeof rconConfigSchema>;

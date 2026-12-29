@@ -113,12 +113,14 @@ onHook({
 
 ## Vault backend
 
-`@checkstack/secrets-backend-vault` is an optional, opt-in `SecretBackend` against HashiCorp Vault. Install the plugin and select HashiCorp Vault as the active backend. Its connection form (`vaultConfigForm` in the plugin) has the address, KV mount, namespace (advanced), auth method (token, AppRole, OIDC / JWT), role and auth mount (hidden for token auth) and the write-only credential.
+`@checkstack/secrets-backend-vault` is an optional, opt-in `SecretBackend` against HashiCorp Vault. Install the plugin and select HashiCorp Vault as the active backend. Its connection form (`vaultConfigForm` in the plugin) has the address, KV mount, namespace (advanced), auth method (token, AppRole, OIDC / JWT), role and auth mount (hidden for token auth) and the write-only credential. The folder (default `checkstack`) and the key (default `value`) say where in the mount the secrets are.
 
-- **Auth:** token, AppRole (`role_id` + `secret_id`), and OIDC/JWT (`role` + JWT) are all supported. The client logs in once, caches the session until the lease TTL (capped), and re-logs in on expiry.
-- **Reads:** `get({ name })` maps the name via the backend's own `secret_index` table (name to a KV v2 path + key), reads `<mount>/data/<path>`, and returns the chosen key. `list({ cursor, limit })` returns one page of index metadata only, NEVER values. Vault is read-through (`capabilities.write: false`, no `set` / `delete`); secrets are authored in Vault and indexed here.
-- **Caching:** resolved values are cached in memory with a capped TTL so rotated values are re-read; the cache is cleared on config change. Nothing is persisted to disk.
-- **`testBackend`** validates auth/connectivity and returns status only. With a `config` it is a dry run: the draft is validated against the form, then tested (a blank credential uses the stored one) without saving it or recording a last check.
+- **Auth:** token, AppRole (`role_id` + `secret_id`), and OIDC/JWT (`role` + JWT) are all supported. The client logs in once, caches the session until the lease TTL (capped), and logs in again on expiry. When Vault ends a session early (a revoked lease), the first refused read logs in again and is repeated once.
+- **Reads:** `get({ name })` reads the KV v2 secret `<mount>/<folder>/<NAME>` and returns the value of the configured key. A row in the plugin's `secret_index` table overrides the path and key of one name. `list({ cursor, limit })` returns the names in the folder, NEVER values, with `timesUnknown: true` because Vault's listing has no dates. Vault is read-through (`capabilities.write: false`, no `set` / `delete`).
+- **Caching:** resolved values are cached in memory with a capped TTL so rotated values are re-read. The stored settings are read on every use, so a changed address or credential ends the session and drops the cached values on every pod. Nothing is persisted to disk.
+- **Time limit:** each request may take 10 seconds. After one that was never answered, reads fail at once for 10 seconds, so checks do not queue up behind an unreachable Vault.
+- **`testBackend`** signs in, looks into the folder and returns status only. With a `config` it is a dry run: the draft is validated against the form, then tested without saving it or recording a last check.
+- **Stored credential:** a blank credential uses the stored one only while the address, namespace, sign-in method and auth mount are unchanged. Otherwise a test and a save both ask for it again. The host does this for every backend: mark each such field of your form with `destination: true`.
 
 > [!IMPORTANT]
 > **Bootstrapping the Vault auth credential (the chicken/egg).** The Vault auth secret (token / AppRole `secret_id` / OIDC JWT) cannot live in Vault. It is stored as a `secret()` field in the Vault backend's own `ConfigService` config, so it is encrypted at rest with the platform AES-GCM master key (env-provided, `ENCRYPTION_MASTER_KEY`) and stripped by `getRedacted`. It is write-only over the API (`setBackendConfig`), never returned in any DTO, and never logged.
@@ -179,7 +181,7 @@ The configuration editor round-trips a redacted config, so a blank or absent `se
 - Otherwise the update fails with `FORBIDDEN` and a message such as "Re-enter password when changing host". The error data lists the field paths (`secretFields`, `destinationFields`, for example `config.password` and `collectors[<entryId>].url`).
 - Re-entering the secret (a non-blank value) or clearing it passes. Edits that change no destination are unaffected.
 - The check spans the whole configuration, because a secret in one scope can be sent to a destination in another: the HTTP strategy's bearer token goes to the HTTP request collector's `url`. A new collector entry's destination counts as changed.
-- Destination values compare raw: a templated value such as `{{ environment.host }}` only counts as changed when its text changes. A blank value equals the field's schema default.
+- Destination values compare raw: a templated value such as `{{ environment.host }}` only counts as changed when its text changes. A blank value equals the field's schema default. Who may change the values behind a template is a different question: see [Templated addresses](#templated-addresses).
 
 ```ts
 import { configNumber, configString, secret } from "@checkstack/common";
@@ -192,6 +194,60 @@ export const fooConfigSchema = baseStrategyConfigSchema.extend({
 ```
 
 The decision is a pure function (`resolveDestinationSecretAccess` in `core/healthcheck-backend/src/destination-secret-access.ts`) pinned by behavioral tests, and is documented on the procedure through its `accessNote`.
+
+#### Templated addresses
+
+`{{ environment.* }}` and `{{ system.metadata.* }}` are filled in per run with fields that other people may edit: a system's fields belong to whoever manages that system. A check with a credential and a templated address can therefore list the hosts it may connect to. Add the shared field to every strategy that has both:
+
+```ts
+import {
+  allowedHostsConfig,
+  baseStrategyConfigSchema,
+} from "@checkstack/healthcheck-backend-api";
+
+export const myConfigSchema = baseStrategyConfigSchema.extend({
+  host: configString({ "x-templatable": true, "x-destination": true }),
+  password: secret({ id: "password" }),
+  ...allowedHostsConfig,
+});
+```
+
+The execution engine, on the core and on satellites, compares every rendered `x-destination` text of the strategy and of its collectors with the list and fails the run before it connects. When your strategy connects to an address that no such field holds, such as a redirect or a step, call `assertAllowedHost({ allowedHosts: allowedHostsOf({ config }), address })` yourself. A check without a list is not restricted, but one that combines a credential with a template in its host cannot be created, edited or tested until the list is filled in (`findMissingAllowedHosts`, enforced in the one write path of health checks). A text field named `url` counts as an address there even without the marker, because the steps of a flow render their own templates. The list is a destination field too, so changing it asks for the credentials again.
+
+#### Use the shared rule in your plugin
+
+Every plugin that stores a config with secrets and an address needs this rule, for saving AND for testing a draft. Do not write your own comparison: `@checkstack/secrets-common` has it as pure functions.
+
+```ts
+import { ORPCError } from "@orpc/server";
+import { authorizeStoredSecretUse } from "@checkstack/secrets-common";
+
+const verdict = authorizeStoredSecretUse({
+  principal: context.user,
+  // Decided by your plugin: the GLOBAL manage rule of the thing being saved.
+  holdsGlobalManage,
+  // Everything whose secrets and addresses can meet goes into ONE call.
+  scopes: [{ path: "config", schema: provider.config.schema, stored, incoming }],
+  // Only when you keep secrets behind markers of your own.
+  isStoredHandle: (value) => value.startsWith("__mymarker__:"),
+});
+if (!verdict.allowed) {
+  throw new ORPCError("FORBIDDEN", { message: verdict.message, data: verdict });
+}
+```
+
+It refuses three things, unless the caller is a service, holds your global manage rule or holds `secrets.secret-reference.operate`:
+
+| Kind | What happened |
+| --- | --- |
+| `destination` | An `x-destination` field changed while a stored secret is kept (blank, a marker, or the same `${{ secrets.NAME }}` reference) |
+| `moved` | A reference or marker is in a field that did not hold it before, also at an unchanged address |
+| `code` | Text in a scope with a `secretEnv` mapping changed: a script body, a step, a header. Numbers, switches and fixed choices do not count |
+
+- Pass the SAVED value as `stored`, migrated to the current schema. Pass `undefined` for a new entry, or when the saved one was of another type.
+- Pass scopes that never share a secret (two automation steps) in separate calls.
+- When you can only read the stored config without its secrets, wrap it with `withStoredSecrets({ values, storedSecretFields })`.
+- When nobody may skip re-entering the secret, call `findStoredSecretRedirects` and refuse on any result; `formatStoredSecretRedirects` gives the text.
 
 ## Secret to env-var injection for scripts
 

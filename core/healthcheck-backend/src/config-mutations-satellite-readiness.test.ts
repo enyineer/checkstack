@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
+import { z } from "zod";
 import { createHealthCheckMutations } from "./config-mutations";
 import type { SatelliteReadinessReader } from "./satellite-readiness-guard";
 
@@ -24,7 +25,7 @@ function build({ readSatellites }: { readSatellites?: SatelliteReadinessReader }
     service: service as never,
     database: {} as never,
     registry: {
-      getStrategy: () => ({ label: "Browser" }),
+      getStrategy: () => ({ label: "Browser", config: { schema: z.object({}) } }),
       getStrategiesWithMeta: () => [],
     } as never,
     collectorRegistry: { getCollector: () => ({}), getCollectors: () => [] } as never,

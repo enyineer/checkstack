@@ -8,6 +8,8 @@
 export interface TestApp {
   port: number;
   url: string;
+  /** The paths requested so far. */
+  requests(): string[];
   stop(): void;
 }
 
@@ -74,11 +76,13 @@ setTimeout(() => {
 export function startTestApp({
   hostname = "127.0.0.1",
 }: { hostname?: string } = {}): TestApp {
+  const requested: string[] = [];
   const server = Bun.serve({
     port: 0,
     hostname,
     async fetch(request, serverRef) {
       const url = new URL(request.url);
+      requested.push(url.pathname);
       switch (url.pathname) {
         case "/": {
           return page({
@@ -100,6 +104,18 @@ export function startTestApp({
         }
         case "/redirect": {
           return Response.redirect(url.searchParams.get("to") ?? "/", 302);
+        }
+        case "/link": {
+          return page({
+            title: "Link",
+            body: `<a target="${url.searchParams.get("target")}" href="${url.searchParams.get("to")}">Leave</a>`,
+          });
+        }
+        case "/frame": {
+          return page({
+            title: "Frame",
+            body: `<iframe src="${url.searchParams.get("to")}"></iframe><div>ready</div>`,
+          });
         }
         case "/slow": {
           await Bun.sleep(Number(url.searchParams.get("ms") ?? "1500"));
@@ -161,6 +177,7 @@ ws.onclose = () => { if (state.textContent !== 'open') state.textContent = 'clos
   return {
     port,
     url: `http://${hostname === "0.0.0.0" ? "127.0.0.1" : hostname}:${port}`,
+    requests: () => [...requested],
     stop: () => void server.stop(true),
   };
 }

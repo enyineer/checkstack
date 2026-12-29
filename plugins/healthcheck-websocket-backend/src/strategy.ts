@@ -28,6 +28,7 @@ import {
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
+  allowedHostsConfig,
   baseStrategyConfigSchema,
   type StrategyTemplate,
 } from "@checkstack/healthcheck-backend-api";
@@ -90,6 +91,7 @@ export const webSocketConfigSchema = baseStrategyConfigSchema.extend({
       "Also trust the certificates added under Settings > Outbound network > Trusted certificates (wss only). The system root certificates stay trusted.",
     )
     .meta({ title: "Trust Checkstack's certificates" }),
+  ...allowedHostsConfig,
 });
 
 export type WebSocketConfig = z.infer<typeof webSocketConfigSchema>;

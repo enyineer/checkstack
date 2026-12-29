@@ -57,7 +57,12 @@ export interface SecretMetadataPage {
  * encrypted at rest by the backend, never returned.
  */
 export interface SecretBackendConnection {
-  /** The connection form. Labels, sections and the credential as `field.secret`. */
+  /**
+   * The connection form. Labels, sections and the credential as `field.secret`.
+   * Mark every field that decides where the credential goes with `destination:
+   * true` (the address, the auth method): when one changes, the host asks for
+   * the credential again instead of using the stored one.
+   */
   form: FormDefinition;
   /**
    * Persist a config the host already validated against {@link form}. A

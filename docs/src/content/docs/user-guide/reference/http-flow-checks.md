@@ -156,7 +156,9 @@ metadata:
 spec:
   strategy: healthcheck-http.http
   intervalSeconds: 300
-  config: {}
+  config:
+    # Required: the check has a secret and the environment decides its address.
+    allowedHosts: ["*.example.com"]
   collectors:
     - collectorId: healthcheck-http.flow
       config:

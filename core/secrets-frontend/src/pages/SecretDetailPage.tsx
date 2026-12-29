@@ -52,7 +52,14 @@ import {
 } from "../components/secrets.logic";
 import { backendLabel } from "../components/secretsDisplay.logic";
 
-function DateFact({ date }: { date: Date | null }): React.ReactElement {
+function DateFact({
+  date,
+  unknown = false,
+}: {
+  date: Date | null;
+  unknown?: boolean;
+}): React.ReactElement {
+  if (unknown) return <NoValue word="Not known" />;
   if (!date) return <NoValue word="Never" />;
   return (
     <span className="flex flex-wrap items-center gap-x-2">
@@ -251,8 +258,8 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                     />
                   ),
                 },
-                { label: "Created", value: <DateFact date={secret.createdAt} /> },
-                { label: "Updated", value: <DateFact date={secret.updatedAt} /> },
+                { label: "Created", value: <DateFact date={secret.createdAt} unknown={secret.timesUnknown} /> },
+                { label: "Updated", value: <DateFact date={secret.updatedAt} unknown={secret.timesUnknown} /> },
                 { label: "Last replaced", value: <DateFact date={secret.rotatedAt} /> },
                 {
                   label: "Replacement schedule",

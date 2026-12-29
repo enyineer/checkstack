@@ -1,8 +1,22 @@
 import type { SecretBackend } from "@checkstack/secrets-backend-api";
-import type { SecretsBackendConfigValues } from "@checkstack/secrets-common";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  SECRET_NAME_REGEX,
+  findStoredSecretRedirects,
+  formatStoredSecretRedirects,
+  withStoredSecrets,
+  type SecretMetadata,
+  type SecretsBackendConfigValues,
+} from "@checkstack/secrets-common";
+import {
+  SECRET_CLEAR_SENTINEL,
+  countLabel,
+  extractErrorMessage,
+} from "@checkstack/common";
 import {
   createVaultClient,
+  VaultNotFoundError,
+  VaultStatusError,
+  VaultTimeoutError,
   type FetchLike,
   type VaultClient,
   type VaultSession,
@@ -15,10 +29,24 @@ import type { VaultIndexStore } from "./index-store";
 import { VAULT_SECRET_BACKEND_ID } from "./index-store";
 import { createValueCache, type ValueCache } from "./cache";
 
-import { vaultConfigForm } from "./vault-config-form";
+import {
+  DEFAULT_VAULT_FOLDER,
+  DEFAULT_VAULT_VALUE_KEY,
+  vaultConfigForm,
+} from "./vault-config-form";
 
 /** Default read-through value cache TTL (capped lifetime for rotated values). */
 const DEFAULT_VALUE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * After a request that Vault never answered, reads fail at once for this long.
+ * Otherwise every check with a Vault secret waits out the full timeout and
+ * together they use up the workers that unrelated checks need.
+ */
+const UNREACHABLE_PAUSE_MS = 10_000;
+
+/** Page size for reading the whole hand-made index. */
+const INDEX_PAGE_SIZE = 500;
 
 export interface VaultBackendDeps {
   indexStore: VaultIndexStore;
@@ -29,15 +57,55 @@ export interface VaultBackendDeps {
   valueTtlMs?: number;
   /** Injectable clock for deterministic session/cache expiry in tests. */
   now?: () => number;
+  /** Limit of one Vault request in ms (default 10s). */
+  requestTimeoutMs?: number;
 }
 
 /**
- * HashiCorp Vault {@link SecretBackend}. Read-through: `get` maps a name via
- * the index to a KV v2 path/key, logs in (token / AppRole / OIDC, cached
- * until lease expiry), reads the value, and caches it with a TTL. `list`
- * returns index metadata only. `set`/`delete` are intentionally NOT
- * implemented — Vault is read-through; secrets are written in Vault and
- * indexed here via the admin index API (a separate concern).
+ * Everything that belongs to ONE stored config. It is replaced as a whole when
+ * the config changes, so no session or value of an old address or credential
+ * survives, whichever pod saved the change.
+ */
+interface VaultConnection {
+  configKey: string;
+  config: StoredVaultConfig;
+  client: VaultClient;
+  session?: VaultSession;
+  /** A login on its way, shared by the reads that wait for it. */
+  login?: Promise<VaultSession>;
+  values: ValueCache;
+  unreachable?: { untilMs: number; error: VaultTimeoutError };
+}
+
+/** The entries of a folder a `${{ secrets.NAME }}` reference can name (no folders). */
+const secretNamesIn = (keys: string[]): string[] =>
+  keys.filter((key) => SECRET_NAME_REGEX.test(key));
+
+/**
+ * Metadata of a secret found in the folder. Vault's listing has names only, and
+ * asking for each secret's times would take one request per secret.
+ */
+const foundInVault = (name: string): SecretMetadata => ({
+  id: name,
+  name,
+  description: null,
+  hasValue: true,
+  backend: VAULT_SECRET_BACKEND_ID,
+  createdBy: null,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+  timesUnknown: true,
+});
+
+/** Plain code-unit order: the same on every pod, unlike a database collation. */
+const byName = (a: SecretMetadata, b: SecretMetadata): number =>
+  a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+
+/**
+ * HashiCorp Vault {@link SecretBackend}. Read-through: secrets are written in
+ * Vault, never here. `${{ secrets.NAME }}` is the KV v2 secret `NAME` in the
+ * configured folder, its value under the configured key; a row of the plugin's
+ * own index overrides the place of a single name. `list` reads names only.
  */
 export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
   const fetchImpl: FetchLike =
@@ -50,85 +118,157 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
         text: () => r.text(),
       })));
   const now = deps.now ?? (() => Date.now());
-  const valueCache: ValueCache = createValueCache({
-    ttlMs: deps.valueTtlMs ?? DEFAULT_VALUE_TTL_MS,
-    now,
-  });
 
-  // Cached client + session, rebuilt when config changes or the session
-  // lease expires.
-  let client: VaultClient | undefined;
-  let clientConfigKey: string | undefined;
-  let session: VaultSession | undefined;
+  const clientFor = (config: StoredVaultConfig): VaultClient =>
+    createVaultClient({ config, fetchImpl, timeoutMs: deps.requestTimeoutMs });
 
-  const buildClient = async (): Promise<{
-    client: VaultClient;
-    config: StoredVaultConfig;
-  }> => {
+  let connection: VaultConnection | undefined;
+
+  /**
+   * The connection of the CURRENT stored config. Read on every use: another pod
+   * may have saved a new address or credential, and nothing announces that.
+   */
+  const connect = async (): Promise<VaultConnection> => {
     const config = await deps.configStore.load();
     if (!config) {
       throw new Error("Vault backend is not configured.");
     }
-    // Rebuild the client (and drop the session) when config changes.
-    const key = JSON.stringify({
-      address: config.address,
-      mount: config.mount,
-      authMethod: config.authMethod,
-      role: config.role,
-      authMount: config.authMount,
-      namespace: config.namespace,
-      hasCred: config.credential !== undefined,
-    });
-    if (!client || clientConfigKey !== key) {
-      client = createVaultClient({
-        config: {
-          address: config.address,
-          mount: config.mount,
-          authMethod: config.authMethod,
-          role: config.role,
-          authMount: config.authMount,
-          namespace: config.namespace,
-          credential: config.credential,
-        },
-        fetchImpl,
+    // The whole config, credential included: replacing only the credential
+    // must also end the old session. In memory only, never logged.
+    const configKey = JSON.stringify(config);
+    if (connection?.configKey !== configKey) {
+      connection = {
+        configKey,
+        config,
+        client: clientFor(config),
+        values: createValueCache({
+          ttlMs: deps.valueTtlMs ?? DEFAULT_VALUE_TTL_MS,
+          now,
+        }),
+      };
+    }
+    return connection;
+  };
+
+  /** Sign in. The session in use is replaced only when that works. */
+  const logIn = (conn: VaultConnection): Promise<VaultSession> => {
+    conn.login ??= conn.client
+      .login()
+      .then((session) => {
+        conn.session = session;
+        return session;
+      })
+      .finally(() => {
+        conn.login = undefined;
       });
-      clientConfigKey = key;
-      session = undefined;
-    }
-    return { client, config };
+    return conn.login;
   };
 
-  const ensureSession = async (c: VaultClient): Promise<VaultSession> => {
-    if (session && now() < session.expiresAtMs) {
-      return session;
-    }
-    session = await c.login();
-    return session;
-  };
+  const ensureSession = (conn: VaultConnection): Promise<VaultSession> =>
+    conn.session && now() < conn.session.expiresAtMs
+      ? Promise.resolve(conn.session)
+      : logIn(conn);
 
-  /** Sign in with a config; reports status only, never a value. */
-  const checkLogin = async (config: StoredVaultConfig) => {
+  /**
+   * A session to repeat a read with that `refused` was not allowed. Without one
+   * the refusal stands, and other secrets stay readable with the session in
+   * use: it may only lack the right to this one path.
+   */
+  const renewSession = async ({
+    conn,
+    used,
+    refused,
+  }: {
+    conn: VaultConnection;
+    used: VaultSession;
+    refused: VaultStatusError;
+  }): Promise<VaultSession> => {
+    // Another read may have signed in again already.
+    if (conn.session && conn.session !== used) return ensureSession(conn);
     try {
-      const draftClient = createVaultClient({
-        config: {
-          address: config.address,
-          mount: config.mount,
-          authMethod: config.authMethod,
-          role: config.role,
-          authMount: config.authMount,
-          namespace: config.namespace,
-          credential: config.credential,
-        },
-        fetchImpl,
-      });
-      await draftClient.login();
-      return { ok: true, message: "Vault authentication succeeded." };
+      return await logIn(conn);
+    } catch (error) {
+      throw error instanceof VaultTimeoutError ? error : refused;
+    }
+  };
+
+  /**
+   * Run one read with a valid session. Vault can end a session before its lease
+   * (a revoked lease, a restored snapshot) and then answers 403, exactly as for
+   * a path the policy forbids, so a 403 is retried once after a new login. A
+   * static token has nothing to log in again with.
+   */
+  const withSession = async <T>({
+    conn,
+    read,
+  }: {
+    conn: VaultConnection;
+    read: (clientToken: string) => Promise<T>;
+  }): Promise<T> => {
+    if (conn.unreachable && now() < conn.unreachable.untilMs) {
+      throw conn.unreachable.error;
+    }
+    try {
+      const session = await ensureSession(conn);
+      try {
+        return await read(session.clientToken);
+      } catch (error) {
+        if (
+          !(error instanceof VaultStatusError) ||
+          error.status !== 403 ||
+          conn.config.authMethod === "token"
+        ) {
+          throw error;
+        }
+        const renewed = await renewSession({ conn, used: session, refused: error });
+        return await read(renewed.clientToken);
+      }
+    } catch (error) {
+      if (error instanceof VaultTimeoutError) {
+        conn.unreachable = { untilMs: now() + UNREACHABLE_PAUSE_MS, error };
+      }
+      throw error;
+    }
+  };
+
+  /** Every row of the hand-made index. */
+  const listIndexed = async (): Promise<SecretMetadata[]> => {
+    const all: SecretMetadata[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await deps.indexStore.list({ cursor, limit: INDEX_PAGE_SIZE });
+      all.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor !== undefined);
+    return all;
+  };
+
+  /**
+   * Sign in with a config and look into its folder, so a wrong mount or a
+   * missing right shows up here and not when a check needs the secret. Reports
+   * status only, never a value.
+   */
+  const checkConfig = async (config: StoredVaultConfig) => {
+    try {
+      const client = clientFor(config);
+      const { clientToken } = await client.login();
+      const found = secretNamesIn(
+        await client.listKvV2({ clientToken, folder: config.folder }),
+      );
+      return {
+        ok: true,
+        message: `Signed in to Vault. ${countLabel({ count: found.length, singular: "secret" })} found in ${config.mount}/${config.folder}.`,
+      };
     } catch (error) {
       return { ok: false, message: extractErrorMessage(error) };
     }
   };
 
-  /** A validated form value merged with the stored credential (kept when omitted). */
+  /**
+   * A validated form value merged with the stored credential (kept when
+   * omitted). The stored credential only ever goes to the server and auth
+   * method it was entered for, in a save and in a test.
+   */
   const mergeConfig = async ({
     values,
     clearSecrets = [],
@@ -139,12 +279,37 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
     const { schema } = vaultConfigForm;
     const parsed = schema.parse(values);
     const existing = await deps.configStore.load();
-    const credential = clearSecrets.includes("credential")
+    const cleared = clearSecrets.includes("credential");
+    const redirects = findStoredSecretRedirects({
+      scopes: [
+        {
+          path: "config",
+          schema,
+          stored:
+            existing &&
+            withStoredSecrets({
+              values: existing,
+              storedSecretFields:
+                existing.credential === undefined ? [] : ["credential"],
+            }),
+          incoming: {
+            ...parsed,
+            ...(cleared ? { credential: SECRET_CLEAR_SENTINEL } : {}),
+          },
+        },
+      ],
+    });
+    if (redirects.length > 0) {
+      throw new Error(formatStoredSecretRedirects({ redirects }));
+    }
+    const credential = cleared
       ? undefined
       : (parsed.credential ?? existing?.credential);
     return {
       address: parsed.address,
       mount: parsed.mount,
+      folder: parsed.folder,
+      valueKey: parsed.valueKey,
       authMethod: parsed.authMethod,
       role: parsed.role,
       authMount: parsed.authMount,
@@ -167,52 +332,84 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
       rotate: false,
     },
 
-    async get({ name }) {
-      const cached = valueCache.get(name);
+    async get({ name, signal }) {
+      const conn = await connect();
+      const cached = conn.values.get(name);
       if (cached !== undefined) return { value: cached };
 
-      const entry = await deps.indexStore.lookup(name);
-      if (!entry) return;
+      const indexed = await deps.indexStore.lookup(name);
+      if (!indexed && !SECRET_NAME_REGEX.test(name)) return;
+      const path = indexed?.vaultPath ?? `${conn.config.folder}/${name}`;
+      const key = indexed?.vaultKey ?? conn.config.valueKey;
 
-      const { client: c } = await buildClient();
-      const sess = await ensureSession(c);
-      const data = await c.readKvV2({
-        clientToken: sess.clientToken,
-        path: entry.vaultPath,
-      });
-      const raw = data[entry.vaultKey];
+      let data: Record<string, unknown>;
+      try {
+        data = await withSession({
+          conn,
+          read: (clientToken) =>
+            conn.client.readKvV2({ clientToken, path, signal }),
+        });
+      } catch (error) {
+        // An index row says the secret exists; without one, it just does not.
+        if (error instanceof VaultNotFoundError && !indexed) return;
+        throw error;
+      }
+      const raw = data[key];
       if (raw === undefined) {
         throw new Error(
-          `Vault secret "${name}" has no key "${entry.vaultKey}" at its path.`,
+          `The Vault secret "${name}" has no key "${key}" at ${conn.config.mount}/${path}.`,
         );
       }
       const value = typeof raw === "string" ? raw : JSON.stringify(raw);
-      valueCache.set(name, value);
+      conn.values.set(name, value);
       return { value };
     },
 
-    list({ cursor, limit }) {
-      return deps.indexStore.list({ cursor, limit });
+    async list({ cursor, limit, signal }) {
+      const indexed = await listIndexed();
+      const names = new Set(indexed.map((item) => item.name));
+      // An installed but never configured Vault holds nothing.
+      const configured = (await deps.configStore.load()) !== undefined;
+      const found: string[] = [];
+      if (configured) {
+        const conn = await connect();
+        found.push(
+          ...secretNamesIn(
+            await withSession({
+              conn,
+              read: (clientToken) =>
+                conn.client.listKvV2({
+                  clientToken,
+                  folder: conn.config.folder,
+                  signal,
+                }),
+            }),
+          ),
+        );
+      }
+      const rest = [
+        ...indexed,
+        ...found.filter((name) => !names.has(name)).map((name) => foundInVault(name)),
+      ]
+        .toSorted(byName)
+        .filter((item) => cursor === undefined || item.name > cursor);
+      const items = rest.slice(0, limit);
+      return {
+        items,
+        ...(rest.length > limit ? { nextCursor: items.at(-1)?.name } : {}),
+      };
     },
 
     dispose() {
-      // Drop the cached client, session and values so nothing outlives the plugin.
-      client = undefined;
-      clientConfigKey = undefined;
-      session = undefined;
-      valueCache.clear();
+      // Drop the client, session and values so nothing outlives the plugin.
+      connection = undefined;
     },
 
     async testConnection() {
-      try {
-        const { client: c } = await buildClient();
-        // Force a fresh login so a bad credential is reported clearly.
-        session = undefined;
-        await ensureSession(c);
-        return { ok: true, message: "Vault authentication succeeded." };
-      } catch (error) {
-        return { ok: false, message: extractErrorMessage(error) };
-      }
+      const config = await deps.configStore.load();
+      return config
+        ? checkConfig(config)
+        : { ok: false, message: "Vault backend is not configured." };
     },
 
     connection: {
@@ -222,11 +419,6 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
         await deps.configStore.save(
           await mergeConfig({ values, clearSecrets }),
         );
-        // Config changed → drop cached client/session/values.
-        client = undefined;
-        clientConfigKey = undefined;
-        session = undefined;
-        valueCache.clear();
       },
 
       async load(): Promise<SecretsBackendConfigValues | undefined> {
@@ -236,6 +428,8 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
         const values: Record<string, unknown> = {
           address: redacted.address,
           mount: redacted.mount ?? "secret",
+          folder: redacted.folder ?? DEFAULT_VAULT_FOLDER,
+          valueKey: redacted.valueKey ?? DEFAULT_VAULT_VALUE_KEY,
           authMethod: redacted.authMethod,
           ...(redacted.role === undefined ? {} : { role: redacted.role }),
           ...(redacted.authMount === undefined
@@ -253,7 +447,11 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
       },
 
       async testConnection({ values }) {
-        return checkLogin(await mergeConfig({ values }));
+        try {
+          return await checkConfig(await mergeConfig({ values }));
+        } catch (error) {
+          return { ok: false, message: extractErrorMessage(error) };
+        }
       },
     },
   };
