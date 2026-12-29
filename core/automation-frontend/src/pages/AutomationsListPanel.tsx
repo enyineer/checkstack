@@ -1,3 +1,4 @@
+import { GIT_MANAGED_REASON, useProvenanceLocks } from "@checkstack/gitops-frontend";
 import React from "react";
 import { AutomationsEmptyState } from "../components/AutomationsEmptyState";
 import { useRunNames } from "./use-run-names";
@@ -169,6 +170,13 @@ const AutomationListContent: React.FC = () => {
     if (confirmed) deleteMutation.mutate({ id });
   };
 
+  // An automation from a Git repository is changed there.
+  const { getLock } = useProvenanceLocks();
+  const lockReason = (automationId: string) =>
+    getLock({ kind: "Automation", entityId: automationId }).isLocked
+      ? GIT_MANAGED_REASON
+      : undefined;
+
   // Rows for the access check and grouping; the list itself renders inside
   // the QueryBoundary below, which handles denied / error / empty.
   const items = readyData(query)?.items;
@@ -229,7 +237,7 @@ const AutomationListContent: React.FC = () => {
       // Enabled sorts before disabled.
       sortValue: (automation) => (automation.status === "enabled" ? 0 : 1),
       cell: (automation) =>
-        canAccess(automation.id) ? (
+        canAccess(automation.id) && !lockReason(automation.id) ? (
           <Toggle
             checked={automation.status === "enabled"}
             onCheckedChange={(enabled) =>
@@ -319,7 +327,13 @@ const AutomationListContent: React.FC = () => {
         }),
       },
       more: canAccess(automation.id)
-        ? [{ kind: "delete", onClick: () => void requestDelete(automation.id) }]
+        ? [
+            {
+              kind: "delete",
+              disabledReason: lockReason(automation.id),
+              onClick: () => void requestDelete(automation.id),
+            },
+          ]
         : undefined,
     }),
   };

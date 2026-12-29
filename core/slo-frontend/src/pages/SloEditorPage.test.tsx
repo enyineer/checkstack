@@ -15,6 +15,7 @@ import {
   type SloObjective,
   type SloStatus,
 } from "@checkstack/slo-common";
+import { GitOpsApi, type Provenance } from "@checkstack/gitops-common";
 import { SloApi } from "../api";
 import sloPlugin from "../index";
 
@@ -152,6 +153,36 @@ describe("SLO editor page", () => {
     await waitFor(() =>
       expect(view.queryByRole("heading", { name: "New SLO", level: 1 })).toBeNull(),
     );
+  });
+
+  it("shows an SLO from a Git repository without a way to change it", async () => {
+    const provenance: Provenance = {
+      id: "prov-1",
+      apiVersion: "checkstack.io/v1",
+      kind: "SLO",
+      entityName: "checkout",
+      entityId: SLO_ID,
+      providerId: "provider-1",
+      repository: "acme/infra",
+      filePath: "slos/checkout.yaml",
+      sourceUrl: null,
+      lastSyncHash: "abc",
+      status: "synced",
+      errorMessage: null,
+      warnings: [],
+      lastSyncedAt: new Date(0),
+      createdAt: new Date(0),
+    };
+    const view = await renderPlugin({
+      plugin: sloPlugin,
+      route: sloRoutes.routes.edit,
+      routeParams: { sloId: SLO_ID },
+      overrides: [session],
+      apis: [...apis(), mockApi(GitOpsApi, { getProvenance: async () => provenance })],
+    });
+    expect(await view.findByText(/slos\/checkout.yaml/)).toBeTruthy();
+    expect(view.container.querySelector("fieldset:disabled #slo-target")).toBeTruthy();
+    expect(view.queryByRole("button", { name: /No changes|Save changes/ })).toBeNull();
   });
 
   it("edits an existing SLO: the scope is read-only and Save sends the change", async () => {

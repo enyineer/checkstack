@@ -341,6 +341,7 @@ export const anomalyContract = {
     // configuration (`healthcheck.healthcheck`); a team-scoped manager of that
     // check may edit its anomaly defaults without the global anomaly rule.
     instanceAccess: { by: "parent", type: healthCheckResourceTypes.configuration, action: "manage", idParam: "configurationId" },
+    gitops: { kind: "Healthcheck", idParam: "configurationId" },
   })
     .route({ method: "PATCH" })
     .input(z.object({
@@ -386,6 +387,7 @@ export const anomalyContract = {
     // system, so a team-scoped system manager may edit anomaly exceptions for
     // their own system without the global anomaly rule.
     instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "systemId" },
+    gitops: { kind: "System", idParam: "systemId" },
   })
     .route({ method: "PATCH" })
     .input(z.object({

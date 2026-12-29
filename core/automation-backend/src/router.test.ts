@@ -924,6 +924,29 @@ describe("Automation Router", () => {
     });
   });
 
+  it("leaves an automation from a Git repository to its repository", async () => {
+    const { id } = await h.automationStore.create({
+      name: "From Git",
+      status: "enabled",
+      definition: sampleDefinition,
+      runAs: "app-test",
+    });
+    const isLocked = mock(async () => true);
+    const context = { ...h.context, gitopsLock: { isLocked } };
+    for (const write of [
+      call(h.router.toggleAutomation, { id, enabled: false }, { context }),
+      call(h.router.updateAutomation, { id, name: "Renamed" }, { context }),
+      call(h.router.deleteAutomation, { id }, { context }),
+    ]) {
+      await expect(write).rejects.toThrow("Automation is managed in Git");
+    }
+    expect(isLocked).toHaveBeenCalledWith({ kind: "Automation", entityId: id });
+    expect(await h.automationStore.getById(id)).toMatchObject({
+      name: "From Git",
+      status: "enabled",
+    });
+  });
+
   describe("toggleAutomation", () => {
     it("disables an enabled row", async () => {
       const created = await h.automationStore.create({
