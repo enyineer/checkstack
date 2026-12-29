@@ -23,7 +23,9 @@ interface GitHubUser {
 }
 
 interface GitHubTreeItem {
+  /** Relative to the tree that was asked for. */
   path: string;
+  sha: string;
   type: "blob" | "tree";
 }
 
@@ -36,7 +38,7 @@ interface GitHubTreeResponse {
 interface GitHubContentResponse {
   /** Absent for something that is not a file, e.g. a link to a folder. */
   content?: string;
-  /** `none` for a file GitHub does not send here (over 1 MB). */
+  /** `none` for a file over 1 MB, which GitHub only sends raw. */
   encoding?: string;
 }
 
@@ -79,10 +81,11 @@ async function githubFetch(params: {
   url: string;
   authToken?: string;
   fetchFn: FetchFn;
+  accept?: string;
 }): Promise<Response> {
-  const { url, authToken, fetchFn } = params;
+  const { url, authToken, fetchFn, accept = "application/vnd.github+json" } = params;
   const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
+    Accept: accept,
     "X-GitHub-Api-Version": "2022-11-28",
   };
   if (authToken) {
@@ -174,10 +177,15 @@ async function enumerateRepos(params: {
   return repos;
 }
 
+/** Cap on requests that list the files of ONE repository (GitHub limits them per hour). */
+export const MAX_TREE_REQUESTS_PER_REPO = 100;
+
 /**
- * Gets the file tree for a repository using the Git Trees API.
- * Returns only blob (file) paths matching the path pattern, and whether GitHub
- * cut the list off (a very large repository).
+ * Gets the paths of a repository's files that match the path pattern, using the
+ * Git Trees API, and whether the list stayed incomplete.
+ *
+ * GitHub cuts off the recursive list of a very large tree. Such a tree is then
+ * read one folder at a time, entering only folders that can hold a match.
  */
 async function getMatchingFiles(params: {
   repo: GitHubRepo;
@@ -187,29 +195,67 @@ async function getMatchingFiles(params: {
   apiUrl: string;
 }): Promise<{ paths: string[]; truncated: boolean }> {
   const { repo, pathPattern, authToken, fetchFn, apiUrl } = params;
+  const paths = new Set<string>();
+  let requests = 0;
+  let truncated = false;
 
-  const url = `${apiUrl}/repos/${repo.full_name}/git/trees/${encodeURIComponent(repo.default_branch)}?recursive=1`;
-  const response = await githubFetch({ url, authToken, fetchFn });
-
-  if (response.status === 409 && /empty/i.test(await response.text())) {
-    // "Git Repository is empty.": nothing to read, and nothing went wrong.
-    return { paths: [], truncated: false };
-  }
-  if (!response.ok) {
-    throw new Error(
-      `GitHub API error getting tree for ${repo.full_name}: ${response.status} ${response.statusText}`,
-    );
-  }
-
-  const tree = (await response.json()) as GitHubTreeResponse;
-
-  return {
-    paths: tree.tree
-      .filter((item) => item.type === "blob")
-      .map((item) => item.path)
-      .filter((path) => minimatch(path, pathPattern)),
-    truncated: tree.truncated,
+  /** `undefined` when the repository is empty. */
+  const readTree = async ({
+    ref,
+    recursive,
+  }: {
+    ref: string;
+    recursive: boolean;
+  }): Promise<GitHubTreeResponse | undefined> => {
+    requests++;
+    const url = `${apiUrl}/repos/${repo.full_name}/git/trees/${encodeURIComponent(ref)}${recursive ? "?recursive=1" : ""}`;
+    const response = await githubFetch({ url, authToken, fetchFn });
+    if (response.status === 409 && /empty/i.test(await response.text())) {
+      // "Git Repository is empty.": nothing to read, and nothing went wrong.
+      return undefined;
+    }
+    if (!response.ok) {
+      throw new Error(
+        `GitHub API error getting tree for ${repo.full_name}: ${response.status} ${response.statusText}`,
+      );
+    }
+    return (await response.json()) as GitHubTreeResponse;
   };
+
+  /** Adds the matching files of a tree; `folder` is "" or ends with "/". */
+  const collect = ({ tree, folder }: { tree: GitHubTreeResponse; folder: string }) => {
+    for (const item of tree.tree) {
+      const path = folder + item.path;
+      if (item.type === "blob" && minimatch(path, pathPattern)) paths.add(path);
+    }
+  };
+
+  const pending = [{ ref: repo.default_branch, folder: "" }];
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const { ref, folder } = next;
+    if (requests >= MAX_TREE_REQUESTS_PER_REPO) {
+      truncated = true;
+      break;
+    }
+    const whole = await readTree({ ref, recursive: true });
+    if (!whole) break;
+    collect({ tree: whole, folder });
+    if (!whole.truncated) continue;
+
+    // By its sha, so a push in between does not mix two versions.
+    const level = await readTree({ ref: whole.sha, recursive: false });
+    if (!level) break;
+    collect({ tree: level, folder });
+    if (level.truncated) truncated = true;
+    for (const item of level.tree) {
+      const path = folder + item.path;
+      if (item.type === "tree" && minimatch(path, pathPattern, { partial: true })) {
+        pending.push({ ref: item.sha, folder: `${path}/` });
+      }
+    }
+  }
+
+  return { paths: [...paths], truncated };
 }
 
 /**
@@ -236,9 +282,23 @@ async function fetchFileContent(params: {
 
   const data = (await response.json()) as GitHubContentResponse;
 
+  if (data.encoding === "none") {
+    const raw = await githubFetch({
+      url,
+      authToken,
+      fetchFn,
+      accept: "application/vnd.github.raw+json",
+    });
+    if (!raw.ok) {
+      throw new Error(
+        `GitHub API error fetching ${filePath} from ${repoFullName}: ${raw.status} ${raw.statusText}`,
+      );
+    }
+    return raw.text();
+  }
   if (data.encoding !== "base64" || data.content === undefined) {
     throw new Error(
-      `GitHub does not return the content of ${filePath} from ${repoFullName}. It may be larger than 1 MB or not a file.`,
+      `GitHub does not return the content of ${filePath} from ${repoFullName}. It may not be a file.`,
     );
   }
   return Buffer.from(data.content, "base64").toString("utf8");
@@ -306,7 +366,7 @@ export const githubScraper: Scraper = {
           unread.push({
             repository: repo.full_name,
             reason:
-              "GitHub cut off the list of files because the repository is too large",
+              "GitHub cut off the list of files because the repository is too large. Let the path pattern start with the folder of your Checkstack files.",
           });
         }
 
