@@ -70,7 +70,8 @@ export function TestCallPanel({
     link?: { page: SettingsPageDescriptor; section?: string };
   }[] = [];
   if (blocked) problems.push({ text: blocked });
-  if (info && !info.tts.available) {
+  // Only a provider that speaks with the platform's voices needs one.
+  if (info?.activeProviderUsesPlatformSpeech && !info.tts.available) {
     problems.push({
       text: `${info.tts.reason ?? "No voice is ready."} Go to`,
       link: { page: voiceSettingsPage, section: "speech" },

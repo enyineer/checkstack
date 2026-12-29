@@ -178,7 +178,9 @@ export function ProviderSection(): React.ReactElement {
   const selected =
     list.find((p) => p.id === selectedId) ?? list.find((p) => p.active);
   const tts = status.state === "ready" ? status.data.tts : undefined;
-  const statusFailed = status.state === "error";
+  // A provider with its own voice places calls without one of ours.
+  const needsVoice = list.some((p) => p.active && p.usesPlatformSpeech);
+  const statusFailed = needsVoice && status.state === "error";
 
   return (
     <div className="space-y-4">
@@ -191,7 +193,7 @@ export function ProviderSection(): React.ReactElement {
           </AlertDescription>
         </Alert>
       )}
-      {tts && !tts.available && (
+      {needsVoice && tts && !tts.available && (
         <Alert tone="danger">
           <AlertTitle>Calls have no voice</AlertTitle>
           <AlertDescription>

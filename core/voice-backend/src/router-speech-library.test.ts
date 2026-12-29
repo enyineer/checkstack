@@ -236,6 +236,23 @@ describe("speech library procedures (the one mechanism for engines and models)",
     files: [],
   });
 
+  it("says whether the active provider needs a voice of ours to place calls", async () => {
+    const noVoice: Partial<VoiceRouterDeps> = {
+      ttsStatus: async () => ({ available: false, engineId: null, reason: "No voice is installed." }) as never,
+      rpcClientAsUser: async () =>
+        ({ forPlugin: () => ({ getUserDeliveryChannels: async () => [] }) }) as never,
+    };
+    for (const [activeProviderId, needed] of [["sip", true], ["twilio", false]] as const) {
+      const { router } = setup({ activeProviderId, extra: noVoice });
+      const status = await callRouter({ procedure: router.getVoiceStatus, input: undefined, as: admin });
+      expect(status).toMatchObject({
+        activeProviderId,
+        activeProviderUsesPlatformSpeech: needed,
+        tts: { available: false },
+      });
+    }
+  });
+
   describe("a voice is required before calls are activated", () => {
     it("refuses to activate a provider that speaks with the platform when no engine is installed", async () => {
       const { router, calls } = setup();
