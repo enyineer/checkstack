@@ -1,5 +1,6 @@
 export * from "./model";
 export * from "./json-path";
+export * from "./linear-regex";
 export * from "./safe-pattern";
 export * from "./evaluate";
 export * from "./legacy-rule";

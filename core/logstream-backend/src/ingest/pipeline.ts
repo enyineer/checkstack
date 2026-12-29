@@ -49,6 +49,7 @@ const ACTIVITY_DEBOUNCE_MS = 2000;
 const DEFAULT_RETRY_BACKOFF_MS = 100;
 /** How often (per stream) to re-resolve the healthcheck-referenced protected set. */
 const PROTECTED_REFRESH_INTERVAL_MS = 60_000;
+const SLOW_EXTRACTION_WARN_INTERVAL_MS = 60_000;
 
 /**
  * Resolve the pattern ids a stream's healthcheck collectors reference, so the
@@ -170,6 +171,7 @@ export function createIngestPipeline({
   const rateLimiter = new RateLimiter();
   const streamConfigs = new Map<string, LogStreamConfig>();
   const activity = new Map<string, ActivityState>();
+  const slowExtractionWarnedAt = new Map<string, number>();
   // Per-stream protected-set refresh bookkeeping. `lastAttemptMs` bounds the
   // resolver call to once per interval; `lastIds` is the most recent resolved
   // set (retained so an executor reset can re-push it WITHOUT re-resolving);
@@ -230,6 +232,25 @@ export function createIngestPipeline({
     }
   }
 
+  /** Say (at most once a minute per stream) that its trace-id pattern is too slow. */
+  function warnSlowExtraction({
+    streamId,
+    lines,
+    at,
+  }: {
+    streamId: string;
+    lines: number;
+    at: Date;
+  }): void {
+    if (lines === 0) return;
+    const last = slowExtractionWarnedAt.get(streamId);
+    if (last !== undefined && at.getTime() - last < SLOW_EXTRACTION_WARN_INTERVAL_MS) return;
+    slowExtractionWarnedAt.set(streamId, at.getTime());
+    logger.warn(
+      `logstream: the trace id pattern of stream ${streamId} is too slow; ${countLabel({ count: lines, singular: "line was", plural: "lines were" })} stored without an extracted id. Make the pattern more specific.`,
+    );
+  }
+
   async function flushStream(
     streamId: string,
     lines: import("@checkstack/logstream-common").IngestedLine[],
@@ -279,6 +300,7 @@ export function createIngestPipeline({
 
     counters.recordFlush(streamId, performance.now() - startMs);
     if (plan.droppedByCap > 0) counters.addDropped(streamId, plan.droppedByCap);
+    warnSlowExtraction({ streamId, lines: plan.linesOverExtractionBudget, at: flushAt });
 
     // Spike detection reads run AFTER the write commits, in their own read
     // transaction, so their SELECTs never lengthen the write's lock hold.

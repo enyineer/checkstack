@@ -43,12 +43,14 @@ import {
 } from "./model";
 import {
   childJsonPath,
+  createJsonPathBudget,
   extractJsonPathValue,
   isIndefiniteJsonPath,
+  type JsonPathBudget,
   queryJsonPath,
 } from "./json-path";
 import { evaluateLegacyOperator } from "./legacy-rule";
-import { checkRulePattern, MAX_PATTERN_INPUT_CHARS } from "./safe-pattern";
+import { createPatternRunner, type PatternRunner } from "./safe-pattern";
 
 // ============================================================================
 // OUTCOME TYPES
@@ -311,11 +313,13 @@ export function evaluateOperatorOnValue({
   actual,
   expected,
   expectedType,
+  patterns = createPatternRunner(),
 }: {
   operator: RuleOperator;
   actual: unknown;
   expected: RuleValue | undefined;
   expectedType: RuleExpectedType;
+  patterns?: PatternRunner;
 }): ValueVerdict {
   switch (operator) {
     case "exists": {
@@ -394,18 +398,14 @@ export function evaluateOperatorOnValue({
     if (text === undefined) return { passed: false, typeProblem: "text" };
     const needle = String(expected ?? "");
     if (PATTERN_OPERATORS.has(operator)) {
-      const problem = checkRulePattern(needle);
+      const { match, problem } = patterns.exec({ pattern: needle, text });
       if (problem) {
         return {
           passed: false,
           ruleError: { reason: "invalidPattern", message: problem },
         };
       }
-      const matched = new RegExp(needle).test(
-        text.length > MAX_PATTERN_INPUT_CHARS
-          ? text.slice(0, MAX_PATTERN_INPUT_CHARS)
-          : text,
-      );
+      const matched = match !== undefined;
       return { passed: operator === "matches" ? matched : !matched };
     }
     switch (operator) {
@@ -476,6 +476,21 @@ export interface EvaluateSetInput {
   describeField?: DescribeField;
 }
 
+/** What the rules of one evaluation share. */
+interface EvaluationContext {
+  readSource: ReturnType<typeof createSourceReader>;
+  patterns: PatternRunner;
+  jsonPathBudget: JsonPathBudget;
+}
+
+function createEvaluationContext(result: Record<string, unknown>): EvaluationContext {
+  return {
+    readSource: createSourceReader(result),
+    patterns: createPatternRunner(),
+    jsonPathBudget: createJsonPathBudget(),
+  };
+}
+
 /** Parse a JSON source field once per evaluation. */
 function createSourceReader(result: Record<string, unknown>) {
   const cache = new Map<string, { json?: unknown; error?: string }>();
@@ -510,22 +525,22 @@ function sourceFieldOf(field: string): string {
 function lookup({
   rule,
   result,
-  readSource,
+  context,
 }: {
   rule: GroupMemberRule;
   result: Record<string, unknown>;
-  readSource: ReturnType<typeof createSourceReader>;
+  context: EvaluationContext;
 }): Lookup {
   const path = rule.jsonPath?.trim();
   if (path) {
-    const source = readSource(sourceFieldOf(rule.field));
+    const source = context.readSource(sourceFieldOf(rule.field));
     if (source.error === "missing") return { kind: "missing" };
     if (source.error) {
       return { kind: "error", reason: "sourceNotJson", message: source.error };
     }
     let matches;
     try {
-      matches = queryJsonPath({ path, json: source.json });
+      matches = queryJsonPath({ path, json: source.json, budget: context.jsonPathBudget });
     } catch (error) {
       return {
         kind: "error",
@@ -593,14 +608,14 @@ function candidatesOf({
 function legacyOutcome({
   rule,
   result,
-  readSource,
+  context,
   subject,
   phrase,
   unit,
 }: {
   rule: GroupMemberRule;
   result: Record<string, unknown>;
-  readSource: ReturnType<typeof createSourceReader>;
+  context: EvaluationContext;
   subject: string;
   phrase: string;
   unit?: string;
@@ -609,7 +624,7 @@ function legacyOutcome({
   const path = rule.jsonPath?.trim();
   let actual: unknown = result[field];
   if (path) {
-    const source = readSource(field);
+    const source = context.readSource(field);
     if (source.error === "missing" || source.json === null) {
       return { state: "fail", reason: "notFound", message: `${subject} not found` };
     }
@@ -617,7 +632,7 @@ function legacyOutcome({
       return { state: "error", reason: "sourceNotJson", message: `Rule cannot run: ${source.error}` };
     }
     try {
-      actual = extractJsonPathValue({ path, json: source.json });
+      actual = extractJsonPathValue({ path, json: source.json, budget: context.jsonPathBudget });
     } catch (error) {
       return {
         state: "error",
@@ -630,9 +645,19 @@ function legacyOutcome({
     actual === undefined ? {} : { actual, actualType: actualTypeOf(actual) };
   // A JSONPath rule compared with the expected value as text.
   const expected = path && rule.value !== undefined ? String(rule.value) : rule.value;
-  if (evaluateLegacyOperator({ operator: rule.operator, actual, expected })) {
-    return { state: "pass", ...observed };
+  let passed: boolean;
+  try {
+    const { patterns } = context;
+    passed = evaluateLegacyOperator({ operator: rule.operator, actual, expected, patterns });
+  } catch (error) {
+    return {
+      state: "error",
+      reason: "invalidPattern",
+      ...observed,
+      message: `Rule cannot run: ${extractErrorMessage(error)}`,
+    };
   }
+  if (passed) return { state: "pass", ...observed };
   return actual === undefined
     ? { state: "fail", reason: "notFound", message: `${subject} not found` }
     : {
@@ -648,12 +673,12 @@ export function evaluateRule({
   rule,
   result,
   describeField,
-  readSource = createSourceReader(result),
+  context = createEvaluationContext(result),
 }: {
   rule: GroupMemberRule;
   result: Record<string, unknown>;
   describeField?: DescribeField;
-  readSource?: ReturnType<typeof createSourceReader>;
+  context?: EvaluationContext;
 }): RuleOutcome {
   const base = {
     ruleId: rule.id,
@@ -669,11 +694,14 @@ export function evaluateRule({
     unit,
   })}`;
 
+  if (rule.unreadable) {
+    return { ...base, state: "error", message: `Rule cannot run: ${rule.unreadable}` };
+  }
   if (rule.legacyComparison) {
-    return { ...base, ...legacyOutcome({ rule, result, readSource, subject, phrase, unit }) };
+    return { ...base, ...legacyOutcome({ rule, result, context, subject, phrase, unit }) };
   }
 
-  const found = lookup({ rule, result, readSource });
+  const found = lookup({ rule, result, context });
 
   if (found.kind === "error") {
     return {
@@ -731,6 +759,7 @@ export function evaluateRule({
       actual: value,
       expected: rule.value,
       expectedType: rule.expectedType,
+      patterns: context.patterns,
     });
 
   const describeFailure = ({
@@ -976,7 +1005,7 @@ export function evaluateAssertionSet({
   result,
   describeField,
 }: EvaluateSetInput): AssertionSetEvaluation {
-  const readSource = createSourceReader(result);
+  const context = createEvaluationContext(result);
   const rules: RuleOutcome[] = [];
   const groups: GroupOutcome[] = [];
   const failing: Array<{ id: string; severity: RuleSeverity; message?: string }> = [];
@@ -984,7 +1013,7 @@ export function evaluateAssertionSet({
   const evaluateItem = (item: AssertionItem) => {
     if (isAssertionGroup(item)) {
       const members = item.rules.map((rule) => ({
-        ...evaluateRule({ rule, result, describeField, readSource }),
+        ...evaluateRule({ rule, result, describeField, context }),
         groupId: item.id,
       }));
       rules.push(...members);
@@ -1003,7 +1032,7 @@ export function evaluateAssertionSet({
       }
       return;
     }
-    const outcome = evaluateRule({ rule: item, result, describeField, readSource });
+    const outcome = evaluateRule({ rule: item, result, describeField, context });
     rules.push(outcome);
     if (outcome.state === "fail" || outcome.state === "error") {
       failing.push({ id: item.id, severity: item.severity, message: outcome.message });

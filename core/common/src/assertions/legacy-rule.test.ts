@@ -64,6 +64,20 @@ describe("rules written before 1.0", () => {
     expect(differences).toEqual([]);
   });
 
+  it("match a pattern with inline flags, which are the only way to ignore case", () => {
+    for (const legacyComparison of [true, undefined]) {
+      const verdict = (value: string) =>
+        evaluateRule({
+          rule: { ...upgraded({ operator: "matches", value }), legacyComparison },
+          result: { f: "OK all good, no ERROR" },
+        }).state;
+      expect(verdict("(?i:service unavailable|error)")).toBe("pass");
+      expect(verdict("^(?i:ok)")).toBe("pass");
+      expect(verdict("(?i:timeout)")).toBe("fail");
+      expect(verdict("^(?-i:ok)")).toBe("fail");
+    }
+  });
+
   it("differ from a new rule where 1.0 changed the comparison", () => {
     const rule = upgraded({ path: "$.error", operator: "notEquals", value: "fatal" });
     const result = { f: '{"status":"up"}' };

@@ -14,6 +14,22 @@ export interface JsonPathMatch {
   value: unknown;
 }
 
+/**
+ * Work left for one or several queries. A short path can visit the same values
+ * over and over (`$..*..*..*` on nested objects, `$[*,*][*,*]`), so what counts
+ * is the work done, not how the path looks.
+ */
+export interface JsonPathBudget {
+  steps: number;
+}
+
+/** Enough for `$..name` over megabytes of JSON; far below what stalls a process. */
+const JSON_PATH_STEPS = 5_000_000;
+
+export function createJsonPathBudget(): JsonPathBudget {
+  return { steps: JSON_PATH_STEPS };
+}
+
 type JsonInput = string | number | boolean | object | null;
 
 function isJsonInput(value: unknown): value is JsonInput {
@@ -84,24 +100,85 @@ export function isIndefiniteJsonPath(path: string): boolean {
 }
 
 /**
- * Evaluate a JSONPath against parsed JSON. Throws on a malformed path or a
- * blocked script/filter expression (eval is disabled).
+ * Run jsonpath-plus with a limit on its work. The library has no such limit and
+ * no way to stop it, so its recursion (`_trace`) and its iteration over children
+ * (`_walk`) are counted on this one instance.
+ */
+function runJsonPath({
+  path,
+  json,
+  wrap,
+  resultType,
+  budget,
+}: {
+  path: string;
+  json: JsonInput;
+  wrap: boolean;
+  resultType: "all" | "value";
+  budget: JsonPathBudget;
+}): unknown {
+  const query = JSONPath({ path, json, wrap, eval: false, resultType, autostart: false });
+  const spend = (steps: number) => {
+    budget.steps -= steps;
+    if (budget.steps < 0) {
+      throw new Error(
+        "this path reads too many values; make it more specific, for example with one .. instead of several",
+      );
+    }
+  };
+  const replaceMethod = (name: string, replace: (original: LibraryMethod) => LibraryMethod) => {
+    const original: unknown = Reflect.get(query, name);
+    if (!isLibraryMethod(original)) throw new TypeError(`jsonpath-plus has no ${name}`);
+    Object.defineProperty(query, name, { value: replace(original) });
+  };
+  replaceMethod("_trace", (original) => (...args) => {
+    const location = args[2];
+    spend(1 + (Array.isArray(location) ? location.length : 0));
+    const found = Reflect.apply(original, query, args);
+    if (Array.isArray(found)) spend(found.length); // copied once per level
+    return found;
+  });
+  replaceMethod("_walk", (original) => (value, visit) =>
+    Reflect.apply(original, query, [
+      value,
+      (key: unknown) => {
+        spend(1);
+        if (isLibraryMethod(visit)) visit(key);
+      },
+    ]),
+  );
+  const result: unknown = query.evaluate({
+    path,
+    json,
+    callback: undefined,
+    otherTypeCallback: undefined,
+  });
+  return result;
+}
+
+type LibraryMethod = (...args: unknown[]) => unknown;
+
+function isLibraryMethod(value: unknown): value is LibraryMethod {
+  return typeof value === "function";
+}
+
+/**
+ * Evaluate a JSONPath against parsed JSON. Throws on a malformed path, a
+ * blocked script/filter expression (eval is disabled) or a path that needs too
+ * much work on this document.
  */
 export function queryJsonPath({
   path,
   json,
+  budget = createJsonPathBudget(),
 }: {
   path: string;
   json: unknown;
+  /** Pass one budget to several queries to limit them together. */
+  budget?: JsonPathBudget;
 }): JsonPathMatch[] {
   if (!isJsonInput(json)) return [];
-  const raw: unknown = JSONPath({
-    path,
-    json,
-    wrap: true,
-    eval: false,
-    resultType: "all",
-  });
+  const raw = runJsonPath({ path, json, wrap: true, resultType: "all", budget });
   if (!Array.isArray(raw)) return [];
   const matches: JsonPathMatch[] = [];
   for (const entry of raw) {
@@ -139,8 +216,15 @@ export function checkJsonPathSyntax(path: string): string | undefined {
  * (`undefined` when absent), a path that can match several yields a list.
  * Throws like {@link queryJsonPath}.
  */
-export function extractJsonPathValue({ path, json }: { path: string; json: unknown }): unknown {
+export function extractJsonPathValue({
+  path,
+  json,
+  budget = createJsonPathBudget(),
+}: {
+  path: string;
+  json: unknown;
+  budget?: JsonPathBudget;
+}): unknown {
   if (!isJsonInput(json)) return undefined;
-  const value: unknown = JSONPath({ path, json, wrap: false, eval: false });
-  return value;
+  return runJsonPath({ path, json, wrap: false, resultType: "value", budget });
 }

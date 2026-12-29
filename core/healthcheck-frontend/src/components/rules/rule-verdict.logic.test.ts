@@ -30,7 +30,7 @@ describe("evaluateDraft", () => {
       items: [
         { id: "a", field: "body", jsonPath: "$.missing", operator: "equals", value: "x", optional: true },
         { id: "b", field: "body", jsonPath: "$.missing", operator: "equals", value: "x" },
-        { id: "c", field: "body", jsonPath: "$.status", operator: "matches", value: "(a+)+" },
+        { id: "c", field: "body", jsonPath: "$.status", operator: "matches", value: "(a)\\1" },
       ],
       assertable,
       values,

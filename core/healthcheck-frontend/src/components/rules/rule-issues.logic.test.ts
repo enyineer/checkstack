@@ -32,7 +32,7 @@ describe("collectRuleIssues", () => {
         kind: "group",
         id: "g",
         mode: "any",
-        rules: [{ id: "b", field: "body", jsonPath: "status", operator: "matches", value: "(a+)+" }],
+        rules: [{ id: "b", field: "body", jsonPath: "status", operator: "matches", value: "(a)\\1" }],
       },
     ];
     const issues = collectRuleIssues({ items, assertable });

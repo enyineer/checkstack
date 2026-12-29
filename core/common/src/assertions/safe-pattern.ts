@@ -1,108 +1,66 @@
-import { extractErrorMessage } from "../error-utils";
 /**
- * Bounds for user-authored regular expressions in assertion rules.
+ * Bounds for user-authored regular expressions: assertion rules, a flow's regex
+ * extract and the trace-id rules of a log stream.
  *
- * JavaScript regexes backtrack and cannot be interrupted, so a hostile or
- * careless pattern over a large response body can stall a worker. Two bounds
- * keep `matches` predictable:
+ * A pattern runs in the process that serves the API and sends the alerts, so no
+ * pattern may block it. Which patterns `RegExp` can run quickly cannot be told
+ * from how they look (`error.*code.*timeout` is an ordinary rule and takes
+ * minutes on a long line), so user patterns never run in `RegExp`: they run in
+ * {@link compileLinearRegex}, whose work grows with the text and stops at a
+ * limit. On top of that:
  *
  * 1. At SAVE time a pattern must compile, be at most {@link MAX_PATTERN_LENGTH}
- *    characters, and avoid the constructs that cause catastrophic backtracking
- *    (a repeated group that itself contains a repetition, e.g. `(a+)+`, and
- *    backreferences).
- * 2. At RUN time the same check runs again (a stored pattern from before this
- *    rule is reported as a rule error, not executed), and the text a pattern
- *    is tested against is cut to {@link MAX_PATTERN_INPUT_CHARS}.
+ *    characters and have no backreference, the one construct that needs
+ *    unbounded work in any engine.
+ * 2. At RUN time the same check runs again and the text is cut to
+ *    {@link MAX_PATTERN_INPUT_CHARS}. A pattern that cannot run is reported as
+ *    a rule error.
  */
+import { extractErrorMessage } from "../error-utils";
+import {
+  compileLinearRegex,
+  DEFAULT_PATTERN_STEPS,
+  type LinearRegex,
+  type PatternBudget,
+  PatternLimitError,
+  type PatternMatch,
+} from "./linear-regex";
 
 export const MAX_PATTERN_LENGTH = 500;
 /** Matching input bound: 64 KiB of text, the same as the captured body. */
 export const MAX_PATTERN_INPUT_CHARS = 64 * 1024;
+/** Steps all patterns of one rule set share: about a second of work. */
+const PATTERN_STEPS_PER_RUNNER = 50_000_000;
 
-const QUANTIFIER_START = new Set(["*", "+", "?", "{"]);
+/** A compiled user pattern, or why it cannot be used. */
+export type UserPattern =
+  | { regex: LinearRegex; problem?: undefined; tooBig?: undefined }
+  | {
+      regex?: undefined;
+      problem: string;
+      /** The pattern is well formed but too big to run: older versions stored such patterns. */
+      tooBig?: boolean;
+    };
 
-/** Whether text at `index` starts a quantifier (`*`, `+`, `?`, `{n}`...). */
-function quantifierAt(pattern: string, index: number): boolean {
-  const ch = pattern[index];
-  if (ch === undefined || !QUANTIFIER_START.has(ch)) return false;
-  if (ch !== "{") return true;
-  return /^\{\d+(,\d*)?\}/.test(pattern.slice(index));
-}
-
-/**
- * Whether the quantifier at `index` repeats: more than once, or (with
- * `unboundedOnly`) without an upper bound (`*`, `+`, `{n,}`).
- */
-function repeatsAt(
-  pattern: string,
-  index: number,
-  unboundedOnly = false,
-): boolean {
-  const ch = pattern[index];
-  if (ch === "*" || ch === "+") return true;
-  if (ch === "{") {
-    const match = /^\{(\d+)(,(\d*))?\}/.exec(pattern.slice(index));
-    if (!match) return false;
-    if (match[2] === undefined) return !unboundedOnly && Number(match[1]) > 1;
-    if (match[3] === "") return true;
-    return !unboundedOnly && Number(match[3]) > 1;
+/** Compile a user pattern; `problem` is a sentence for its author. */
+export function compileUserPattern({ pattern }: { pattern: string }): UserPattern {
+  let regex: LinearRegex;
+  try {
+    regex = compileLinearRegex({ pattern });
+  } catch (error) {
+    const reason = extractErrorMessage(error);
+    return {
+      problem:
+        error instanceof SyntaxError ? `Invalid pattern: ${reason}` : `Pattern not allowed: ${reason}.`,
+      ...(error instanceof PatternLimitError ? { tooBig: true } : {}),
+    };
   }
-  return false;
-}
-
-/**
- * Structural safety scan. Returns a reason when the pattern uses a construct
- * that can backtrack catastrophically, otherwise undefined.
- */
-export function findUnsafePatternConstruct(pattern: string): string | undefined {
-  // Stack of open groups: whether a repeating quantifier occurred inside.
-  const groups: boolean[] = [];
-  let inClass = false;
-  for (let i = 0; i < pattern.length; i++) {
-    const ch = pattern[i];
-    if (ch === "\\") {
-      const next = pattern[i + 1];
-      if (next !== undefined && /[1-9]/.test(next)) {
-        return String.raw`backreferences (\1) are not supported`;
-      }
-      if (next === "k" && pattern[i + 2] === "<") {
-        return String.raw`named backreferences (\k<name>) are not supported`;
-      }
-      i += 1;
-      continue;
-    }
-    if (inClass) {
-      if (ch === "]") inClass = false;
-      continue;
-    }
-    if (ch === "[") {
-      inClass = true;
-      continue;
-    }
-    if (ch === "(") {
-      groups.push(false);
-      continue;
-    }
-    if (ch === ")") {
-      const hadRepeat = groups.pop() ?? false;
-      if (hadRepeat && repeatsAt(pattern, i + 1)) {
-        return "a repeated group that contains a repetition, like (a+)+, can be extremely slow";
-      }
-      // The group (with any quantifier) counts as a repetition for its parent.
-      if (groups.length > 0 && (hadRepeat || repeatsAt(pattern, i + 1, true))) {
-        groups[groups.length - 1] = true;
-      }
-      continue;
-    }
-    if (
-      groups.length > 0 &&
-      quantifierAt(pattern, i) &&
-      repeatsAt(pattern, i, true)
-    ) {
-      groups[groups.length - 1] = true;
-    }
+  if (regex.hasBackreference) {
+    return {
+      problem: String.raw`Pattern not allowed: backreferences (\1, \k<name>) are not supported. Simplify the pattern.`,
+    };
   }
-  return undefined;
+  return { regex };
 }
 
 /**
@@ -110,15 +68,69 @@ export function findUnsafePatternConstruct(pattern: string): string | undefined 
  * undefined when the pattern is safe to run.
  */
 export function checkRulePattern(pattern: string): string | undefined {
-  if (pattern.length > MAX_PATTERN_LENGTH) {
-    return `The pattern is longer than ${MAX_PATTERN_LENGTH} characters; shorten it.`;
-  }
-  try {
-    new RegExp(pattern);
-  } catch (error) {
-    return `Invalid pattern: ${extractErrorMessage(error)}`;
-  }
-  const unsafe = findUnsafePatternConstruct(pattern);
-  if (unsafe) return `Pattern not allowed: ${unsafe}. Simplify the pattern.`;
-  return undefined;
+  return compileRulePattern(pattern).problem;
+}
+
+function compileRulePattern(pattern: string): UserPattern {
+  return pattern.length > MAX_PATTERN_LENGTH
+    ? { problem: `The pattern is longer than ${MAX_PATTERN_LENGTH} characters; shorten it.` }
+    : compileUserPattern({ pattern });
+}
+
+/** Runs user patterns: compiles each once and limits what they cost together. */
+export interface PatternRunner {
+  /** Match a rule pattern against the first {@link MAX_PATTERN_INPUT_CHARS} of the text. */
+  exec(args: { pattern: string; text: string }): { match?: PatternMatch; problem?: string };
+  /**
+   * Test the pattern of a rule kept from before 1.0: any pattern `RegExp`
+   * accepts, on the whole text. Throws when the pattern cannot run.
+   */
+  testLegacy(args: { pattern: string; text: string }): boolean;
+}
+
+/**
+ * One runner per piece of work (a rule set, a flow step). A rule that applies to
+ * every item of a list, or a check with a hundred patterns, shares one limit.
+ */
+export function createPatternRunner(): PatternRunner {
+  let stepsLeft = PATTERN_STEPS_PER_RUNNER;
+  const compiled = new Map<string, UserPattern>();
+  const compiledLegacy = new Map<string, LinearRegex>();
+  const run = <T>(limit: number, work: (budget: PatternBudget) => T): T => {
+    const granted = Math.min(stepsLeft, limit);
+    const budget = { steps: granted };
+    try {
+      return work(budget);
+    } finally {
+      stepsLeft -= granted - Math.max(0, budget.steps);
+    }
+  };
+  return {
+    exec({ pattern, text }) {
+      let entry = compiled.get(pattern);
+      if (!entry) {
+        entry = compileRulePattern(pattern);
+        compiled.set(pattern, entry);
+      }
+      const { regex, problem } = entry;
+      if (!regex) return { problem };
+      try {
+        const match = run(DEFAULT_PATTERN_STEPS, (budget) =>
+          regex.exec({ text: text.slice(0, MAX_PATTERN_INPUT_CHARS), budget }),
+        );
+        return match ? { match } : {};
+      } catch (error) {
+        return { problem: extractErrorMessage(error) };
+      }
+    },
+    testLegacy({ pattern, text }) {
+      let regex = compiledLegacy.get(pattern);
+      if (!regex) {
+        regex = compileLinearRegex({ pattern });
+        compiledLegacy.set(pattern, regex);
+      }
+      // The text is not cut, so an ordinary pattern on a large body may use it all.
+      return run(PATTERN_STEPS_PER_RUNNER, (budget) => regex.test({ text, budget }));
+    },
+  };
 }

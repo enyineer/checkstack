@@ -92,6 +92,9 @@ describe("rule changes", () => {
   it("drops the value for a value-less operator", () => {
     expect(changeRuleOperator({ rule, operator: "exists" })).not.toHaveProperty("value");
     expect(changeRuleOperator({ rule, operator: "equals" }).value).toBe("x");
+    // Choosing a comparison corrects a stored rule the server could not read.
+    const broken = { ...rule, unreadable: '"eq" is not a comparison' };
+    expect(changeRuleOperator({ rule: broken, operator: "equals" })).not.toHaveProperty("unreadable");
   });
 
   it("defaults the match mode for a many-valued path and drops it when the path no longer is", () => {

@@ -11,7 +11,7 @@
  * Do not "fix" anything in this file: it is a record of how 0.x behaved, pinned
  * by `legacy-rule.test.ts`.
  */
-import { checkRulePattern, MAX_PATTERN_INPUT_CHARS } from "./safe-pattern";
+import { createPatternRunner, type PatternRunner } from "./safe-pattern";
 
 /** The operators a 0.x rule could use. */
 export const LEGACY_OPERATORS: readonly string[] = [
@@ -21,27 +21,38 @@ export const LEGACY_OPERATORS: readonly string[] = [
   "exists", "notExists",
 ];
 
-function matchesPattern({ pattern, text }: { pattern: string; text: string }): boolean {
+/** 0.x took a pattern that does not compile for one that does not match. */
+function matchesPattern({
+  pattern,
+  text,
+  patterns,
+}: {
+  pattern: string;
+  text: string;
+  patterns: PatternRunner;
+}): boolean {
   try {
-    const expression = new RegExp(pattern);
-    // 0.x tested any pattern against the whole text. A pattern that can
-    // backtrack without bound only ever sees the capped input.
-    const input = checkRulePattern(pattern) ? text.slice(0, MAX_PATTERN_INPUT_CHARS) : text;
-    return expression.test(input);
-  } catch {
-    return false;
+    return patterns.testLegacy({ pattern, text });
+  } catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
   }
 }
 
-/** Whether the 0.x `operator` accepts `actual`. */
+/**
+ * Whether the 0.x `operator` accepts `actual`. Throws when a `matches` pattern
+ * cannot be decided within its limit: "too slow" is not "does not match".
+ */
 export function evaluateLegacyOperator({
   operator,
   actual,
   expected,
+  patterns = createPatternRunner(),
 }: {
   operator: string;
   actual: unknown;
   expected: unknown;
+  patterns?: PatternRunner;
 }): boolean {
   if (operator === "exists") return actual !== undefined && actual !== null;
   if (operator === "notExists") return actual === undefined || actual === null;
@@ -123,7 +134,7 @@ export function evaluateLegacyOperator({
       return text.endsWith(wanted);
     }
     case "matches": {
-      return matchesPattern({ pattern: wanted, text });
+      return matchesPattern({ pattern: wanted, text, patterns });
     }
     default: {
       return false;

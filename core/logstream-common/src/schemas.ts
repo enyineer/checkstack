@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  extractErrorMessage,
+  compileUserPattern,
   field,
   MAX_RESOURCE_ID_CHARS,
   ResourceIdSchema,
@@ -8,7 +8,6 @@ import {
 } from "@checkstack/common";
 import { telemetrySampleRateKind } from "@checkstack/telemetry-common";
 import { SEVERITY_BANDS } from "./severity";
-import { assessRegexSafety } from "./regex-safety";
 import { PatternMuteSchema } from "./pattern-mute";
 import { LogStreamIdSchema, LogPatternIdSchema } from "./ids";
 
@@ -94,10 +93,17 @@ export type SeverityRules = z.infer<typeof SeverityRulesSchema>;
 export const MAX_TRACE_EXTRACTION_PATHS = 8;
 /**
  * A body regex only ever runs against this many leading characters of the
- * line body, so a pathological user-authored pattern cannot stall the ingest
- * worker on a huge line.
+ * line body.
  */
 export const TRACE_EXTRACTION_BODY_SLICE = 4096;
+/**
+ * Matcher steps the body regexes of one stream may use per flush: a fraction of
+ * a second. An ordinary rule needs a few hundred steps per line, so a full
+ * buffer fits many times over. Past the limit the flush stores its remaining
+ * lines without extracted ids, so one stream's pattern cannot hold up the lines
+ * of the others.
+ */
+export const TRACE_EXTRACTION_FLUSH_STEPS = 30_000_000;
 /** Extracted ids longer than this are discarded (W3C ids are 32/16 hex). */
 export const MAX_EXTRACTED_TRACE_ID_LENGTH = 64;
 
@@ -111,38 +117,27 @@ export const TraceExtractionFieldRuleSchema = z.object({
     .max(MAX_TRACE_EXTRACTION_PATHS)
     .optional(),
   /** Regex applied to the (sliced) line BODY; capture group 1 is the id.
-   * Must compile, contain at least one capture group, and pass the
-   * backtracking-safety analysis (it runs inside the shared ingest flush
-   * path, so super-linear patterns are rejected - see `regex-safety.ts`). */
+   * Must compile, contain at least one capture group and no backreference. It
+   * runs inside the shared ingest flush path, so it never runs in `RegExp`:
+   * see `compileUserPattern` in `@checkstack/common`. */
   bodyRegex: z
     .string()
     .min(1)
     .max(512)
     .superRefine((pattern, ctx) => {
-      let compiled: RegExp;
-      try {
-        compiled = new RegExp(pattern);
-      } catch (error) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `bodyRegex does not compile: ${extractErrorMessage(error)}`,
-        });
+      const { regex, problem, tooBig } = compileUserPattern({ pattern });
+      // Refused on save by `findTraceExtractionProblem`. Stored ones exist, and
+      // this schema also reads the stored config: the stream must stay usable.
+      if (tooBig) return;
+      if (!regex) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `bodyRegex: ${problem}` });
         return;
       }
-      // `RegExp.prototype.source` round-trip keeps this a pure check; a rule
-      // without a capture group can never yield an id.
-      if (new RegExp(`${compiled.source}|`).exec("")!.length < 2) {
+      // A rule without a capture group can never yield an id.
+      if (regex.groupCount === 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "bodyRegex must contain at least one capture group.",
-        });
-        return;
-      }
-      const safety = assessRegexSafety({ source: compiled.source });
-      if (!safety.safe) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `bodyRegex is not backtracking-safe: ${safety.reason}`,
         });
       }
     })
@@ -167,6 +162,19 @@ export const TraceExtractionRulesSchema = z.object({
   spanId: TraceExtractionFieldRuleSchema.optional(),
 });
 export type TraceExtractionRules = z.infer<typeof TraceExtractionRulesSchema>;
+
+/** Why rules cannot be saved although the schema reads them, or undefined. */
+export function findTraceExtractionProblem({
+  rules,
+}: {
+  rules: TraceExtractionRules | undefined;
+}): string | undefined {
+  for (const pattern of [rules?.traceId?.bodyRegex, rules?.spanId?.bodyRegex]) {
+    const problem = pattern ? compileUserPattern({ pattern }).problem : undefined;
+    if (problem) return `bodyRegex: ${problem}`;
+  }
+  return undefined;
+}
 
 // =============================================================================
 // STREAM CONFIG (tiered storage: retention, sampling, ingest caps)

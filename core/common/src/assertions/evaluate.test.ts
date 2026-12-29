@@ -8,6 +8,7 @@ import {
 import {
   NUMERIC_OPERATORS,
   normalizeAssertionSet,
+  readAssertionSet,
   RULE_OPERATORS,
   type GroupMemberRule,
   type RuleOperator,
@@ -206,13 +207,88 @@ describe("F6: patterns are bounded and errors are reported", () => {
     expect(outcome.state).toBe("error");
     expect(outcome.reason).toBe("invalidPattern");
   });
-  it("a catastrophic pattern is refused before running", () => {
-    const outcome = run({ field: "v", operator: "matches", value: "(a+)+$" }, { v: `${"a".repeat(40)}!` });
-    expect(outcome.state).toBe("error");
+  it.each([
+    ["(a+)+$", `${"a".repeat(60_000)}!`],
+    ["error.*code.*id.*timeout", "error code id ".repeat(4500)],
+    [".*error.*status.*failed", '{"id":1,"status":"ok","error":null},'.repeat(1800)],
+    ["\\s*\\s*\\s*x", " ".repeat(60_000)],
+    [`${"a?".repeat(34)}b`, "a".repeat(60_000)],
+  ])("decides %s on a hostile text at once", (value, text) => {
+    const started = performance.now();
+    expect(run({ field: "v", operator: "matches", value }, { v: text }).state).toBe("fail");
+    expect(run({ field: "v", operator: "matches", value, legacyComparison: true }, { v: text }).state).toBe("fail");
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+  it("reports a rule it cannot decide instead of guessing", () => {
+    const v = "a".repeat(5000);
+    const started = performance.now();
+    for (const [value, legacyComparison] of [
+      ["(.{0,400}){9}q", undefined],
+      ["(.{0,400}){9}q", true],
+      ["(a+)+\\1b", true],
+    ] as const) {
+      const outcome = run({ field: "v", operator: "notMatches", value, legacyComparison }, { v });
+      const matches = run({ field: "v", operator: "matches", value, legacyComparison }, { v });
+      if (!legacyComparison) expect(outcome.state).toBe("error");
+      expect(matches.state).toBe("error");
+      expect(matches.reason).toBe("invalidPattern");
+      expect(matches.message).toContain("too much work");
+    }
+    expect(performance.now() - started).toBeLessThan(8000);
+  });
+  it("limits what all patterns of one set cost together", () => {
+    const set = normalizeAssertionSet(
+      Array.from({ length: 100 }, (_, index) => ({
+        field: "v",
+        operator: "notMatches",
+        value: `(.{0,400}){9}q${index}`,
+      })),
+    );
+    const started = performance.now();
+    const evaluation = evaluateAssertionSet({ set, result: { v: "a".repeat(60_000) } });
+    expect(evaluation.verdict).toBe("unhealthy");
+    expect(performance.now() - started).toBeLessThan(8000);
   });
   it("matching runs on a bounded input", () => {
     const big = `${"a".repeat(200_000)}needle`;
     expect(run({ field: "v", operator: "matches", value: "needle" }, { v: big }).state).toBe("fail");
+  });
+});
+
+describe("JSONPath work is bounded", () => {
+  const nested = (depth: number): unknown =>
+    Array.from({ length: depth }).reduce<unknown>((inner) => ({ a: inner }), 1);
+
+  it.each([
+    ["$..*..*..*", 90],
+    ["$..*..*..*..*..missing", 200],
+    [`$${"[*,*]".repeat(60)}`, 80],
+  ])("%s is a rule error, not a stall", (jsonPath, depth) => {
+    const started = performance.now();
+    for (const legacyComparison of [undefined, true]) {
+      const outcome = run(
+        { field: "v", jsonPath, operator: "exists", match: "any", legacyComparison },
+        { v: nested(depth) },
+      );
+      expect(outcome.state).toBe("error");
+      expect(outcome.message).toContain("reads too many values");
+    }
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
+  it("still answers ordinary recursive paths on a large document", () => {
+    const items = Array.from({ length: 5000 }, (_, id) => ({ id, meta: { region: "eu" } }));
+    const rule = { field: "v", jsonPath: "$..meta..region", operator: "equals", value: "eu", match: "every" } as const;
+    expect(run(rule, { v: { items } }).state).toBe("pass");
+  });
+});
+
+describe("a stored rule the server cannot read", () => {
+  it("reports an error, so the check does not pass without it", () => {
+    const set = readAssertionSet([{ field: "v", operator: "eq", value: 1 }]);
+    const evaluation = evaluateAssertionSet({ set, result: { v: 1 } });
+    expect(evaluation.verdict).toBe("unhealthy");
+    expect(evaluation.summary).toContain('"eq" is not a comparison');
   });
 });
 

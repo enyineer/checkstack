@@ -108,7 +108,7 @@ export const IssuesShown: Story = {
     <Harness
       initial={[
         { id: "rule-1", field: "statusCode", operator: "lessThan" },
-        { id: "rule-2", field: "body", jsonPath: "status", operator: "matches", value: "(a+)+" },
+        { id: "rule-2", field: "body", jsonPath: "status", operator: "matches", value: String.raw`(a)\1` },
         { id: "rule-3", field: "responseTimeMs", operator: "greaterThan", value: "fast" },
       ]}
       showAllIssues

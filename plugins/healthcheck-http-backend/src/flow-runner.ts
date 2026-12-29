@@ -1,7 +1,6 @@
 import {
-  checkRulePattern,
+  createPatternRunner,
   evaluateAssertionSet,
-  MAX_PATTERN_INPUT_CHARS,
   normalizeAssertionSet,
   queryJsonPath,
   extractErrorMessage,
@@ -261,13 +260,13 @@ function runExtract({
         : { value };
     }
     case "regex": {
-      const unsafe = checkRulePattern(extract.expression);
-      if (unsafe !== undefined) return { problem: `regular expression refused: ${unsafe}` };
-      const match = new RegExp(extract.expression).exec(
-        bodyText.slice(0, MAX_PATTERN_INPUT_CHARS),
-      );
+      const { match, problem } = createPatternRunner().exec({
+        pattern: extract.expression,
+        text: bodyText,
+      });
+      if (problem !== undefined) return { problem: `the regular expression cannot run: ${problem}` };
       if (!match) return { problem: `the pattern /${extract.expression}/ did not match the body` };
-      const value = match[1] ?? match[0];
+      const value = match[1] ?? match[0] ?? "";
       return value === "" ? { problem: "the pattern matched an empty value" } : { value };
     }
   }
