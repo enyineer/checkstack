@@ -190,6 +190,22 @@ describe("SatelliteWsHandler", () => {
       expect(JSON.parse(ws.messages[0]).type).toBe("auth_failed");
     });
 
+    it("closes without auth_failed when the checks cannot be read, so the agent retries", async () => {
+      (configRelay.getAssignmentsForSatellite as ReturnType<typeof mock>).mockImplementationOnce(
+        async () => {
+          throw new Error("catalog down");
+        },
+      );
+      const ws = createMockWs();
+      const { onMessage } = handler.onConnection(ws);
+      await onMessage(
+        JSON.stringify({ type: "authenticate", clientId: "sat-1", token: "csat_valid-token" }),
+      );
+      expect(ws.close).toHaveBeenCalledTimes(1);
+      expect(ws.messages).toEqual([]);
+      expect(handler.getConnectedSatelliteIds()).toEqual([]);
+    });
+
     it("ignores frames queued after a failed auth (one verify per socket)", async () => {
       const ws = createMockWs();
       const { onMessage } = handler.onConnection(ws);
