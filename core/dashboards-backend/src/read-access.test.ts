@@ -263,3 +263,22 @@ describe("unpinnableDashboardIds", () => {
     expect(unpinnableDashboardIds({ requestedIds: [], readable: [] })).toEqual([]);
   });
 });
+
+describe("filterDashboardsForCaller during an auth outage", () => {
+  const down = async (): Promise<never> => {
+    throw new Error("auth down");
+  };
+  const auth = {
+    getAnonymousAccessRules: async () => ["dashboards.dashboard.read-published"],
+    listAccessibleObjectIds: down,
+    filterPublicObjectIds: down,
+  };
+  const rows = [{ id: "d1", systemId: null, ...dash("public") }];
+
+  it("throws, never an empty list", async () => {
+    await expect(
+      filterDashboardsForCaller({ user: { type: "user", id: "u", accessRules: ["*"] }, auth, rows }),
+    ).rejects.toThrow("auth down");
+    await expect(filterDashboardsForCaller({ user: undefined, auth, rows })).rejects.toThrow("auth down");
+  });
+});

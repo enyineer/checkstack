@@ -11,6 +11,7 @@ import {
 } from "@checkstack/backend-api/host";
 import { setHandlerBodyLimit } from "./http-body-limits";
 import type { AnyContractRouter } from "@orpc/contract";
+import { ORPCError } from "@orpc/server";
 import { wellKnownHandlerKey } from "./well-known";
 import { declareTopLevelMount } from "./top-level-handlers";
 import { pluginHttpPath, type PluginHttpHandlers } from "./plugin-http-handlers";
@@ -57,6 +58,23 @@ import {
   ANONYMOUS_ACCESS_RULES_CACHE_KEY,
   privateObjectIdsCacheKey,
 } from "@checkstack/auth-common";
+
+/**
+ * What a caller sees when the auth service did not answer which objects they
+ * may open. Handlers pass it on as it is, so it must not carry internals.
+ */
+const accessLookupFailed = ({
+  lookup,
+  error,
+}: {
+  lookup: string;
+  error: unknown;
+}): ORPCError<"SERVICE_UNAVAILABLE", undefined> => {
+  rootLogger.error(`[auth] ${lookup}: S2S call failed. Error: ${error}`);
+  return new ORPCError("SERVICE_UNAVAILABLE", {
+    message: "Your access could not be checked. Try again in a moment.",
+  });
+};
 
 /** The address this instance reaches itself at. */
 const instanceUrl = (): string =>
@@ -315,20 +333,28 @@ export function registerCoreServices({
       // "you may see none of these" for ids nobody checked. More ids than one
       // auth call takes are asked for in batches.
       listAccessibleObjectIds: async (params) => {
-        const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
-        const authClient = rpcClient.forPlugin(AuthApi);
-        return listAccessibleInBatches({
-          objectIds: params.objectIds,
-          list: (objectIds) =>
-            authClient.listAccessibleObjectIds({ ...params, objectIds }),
-        });
+        try {
+          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
+          const authClient = rpcClient.forPlugin(AuthApi);
+          return await listAccessibleInBatches({
+            objectIds: params.objectIds,
+            list: (objectIds) =>
+              authClient.listAccessibleObjectIds({ ...params, objectIds }),
+          });
+        } catch (error) {
+          throw accessLookupFailed({ lookup: "listAccessibleObjectIds", error });
+        }
       },
 
       resolveReadScope: async (params) => {
         // A failure is thrown: an empty scope would read as "there is nothing
         // here" on every list.
-        const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
-        return rpcClient.forPlugin(AuthApi).resolveReadScope(params);
+        try {
+          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
+          return await rpcClient.forPlugin(AuthApi).resolveReadScope(params);
+        } catch (error) {
+          throw accessLookupFailed({ lookup: "resolveReadScope", error });
+        }
       },
 
       filterPublicObjectIds: async ({ objectType, objectIds }) =>

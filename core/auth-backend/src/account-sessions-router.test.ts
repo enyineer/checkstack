@@ -315,7 +315,19 @@ describe("sessions & connected apps router", () => {
     });
   });
 
-  describe("service principal", () => {
+  describe("principals without a session of their own", () => {
+    it("refuses an access token or a connected app, which would read IP addresses and devices", async () => {
+      for (const user of [
+        { ...alice, credential: { kind: "personal-access-token", tokenId: "pat-1" } },
+        {
+          ...alice,
+          credential: { kind: "oauth-token", scopes: ["checkstack:read"], grantedRules: [], maxEffect: "read" },
+        },
+      ] satisfies AuthUser[]) {
+        await expect(call(build().listMySessions, undefined, ctx(user))).rejects.toMatchObject({ code: "FORBIDDEN" });
+      }
+    });
+
     it("is rejected by every session procedure (services own no sessions)", async () => {
       await expect(
         call(build().listMySessions, undefined, ctx(service)),

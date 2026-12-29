@@ -61,7 +61,7 @@ export const createNavigationRouter = ({
       }),
       onError: ({ resourceType, error }) =>
         logger.warn(
-          `Failed to resolve names for ${resourceType}; keeping stored labels: ${extractErrorMessage(error)}`,
+          `Failed to check access to or resolve names for ${resourceType}: ${extractErrorMessage(error)}`,
         ),
     });
 

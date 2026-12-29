@@ -415,6 +415,7 @@ export const authContract = {
     },
     operationType: "query",
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: {
       summary:
@@ -532,6 +533,7 @@ export const authContract = {
         "List the signed-in user's own personal access tokens (API tokens): name, prefix, expiry, last use and whether each is active, expired or revoked. Never returns token secrets.",
     },
     userType: "user",
+    interactiveOnly: true,
     access: [],
     accessNote: {
       summary:

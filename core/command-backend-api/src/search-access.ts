@@ -24,7 +24,7 @@ import {
  *   the global rule with team grants AND hides team-private objects from global
  *   rule holders who are not on a granted team.
  *
- * Fails CLOSED: an auth-service error yields an empty set.
+ * An auth-service error is thrown: an empty set would read as "nothing found".
  */
 export type FilterAccessibleIds = (params: {
   /** The owning plugin's metadata (qualifies the rule id and resource type). */
@@ -54,36 +54,31 @@ export function createFilterAccessibleIds({
 
     if (user?.type === "service") return new Set(ids);
 
-    try {
-      if (!user) {
-        const anonymousRules = await auth.getAnonymousAccessRules();
-        const hasGlobal = isRuleGranted({
-          granted: anonymousRules,
-          rule: qualifiedRuleId,
-        });
-        if (!hasGlobal) return new Set();
-        return new Set(
-          await auth.filterPublicObjectIds({ objectType, objectIds: ids }),
-        );
-      }
-
-      const userRules = user.accessRules ?? [];
-      const hasGlobalAccess = isRuleGranted({
-        granted: userRules,
+    if (!user) {
+      const anonymousRules = await auth.getAnonymousAccessRules();
+      const hasGlobal = isRuleGranted({
+        granted: anonymousRules,
         rule: qualifiedRuleId,
       });
-      const accessible = await auth.listAccessibleObjectIds({
-        userId: user.id,
-        userType: user.type,
-        objectType,
-        objectIds: ids,
-        action: rule.level === "manage" ? "manage" : "read",
-        hasGlobalAccess,
-      });
-      return new Set(accessible);
-    } catch {
-      // SECURITY: fail closed.
-      return new Set();
+      if (!hasGlobal) return new Set();
+      return new Set(
+        await auth.filterPublicObjectIds({ objectType, objectIds: ids }),
+      );
     }
+
+    const userRules = user.accessRules ?? [];
+    const hasGlobalAccess = isRuleGranted({
+      granted: userRules,
+      rule: qualifiedRuleId,
+    });
+    const accessible = await auth.listAccessibleObjectIds({
+      userId: user.id,
+      userType: user.type,
+      objectType,
+      objectIds: ids,
+      action: rule.level === "manage" ? "manage" : "read",
+      hasGlobalAccess,
+    });
+    return new Set(accessible);
   };
 }

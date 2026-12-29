@@ -35,14 +35,14 @@ describe("team access while the auth plugin is unreachable", () => {
     });
     await expect(
       auth.listAccessibleObjectIds({ ...listing, objectIds: ["w1"] }),
-    ).rejects.toThrow("auth is unreachable");
+    ).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
   });
 
   it("resolveReadScope rejects instead of reporting an empty list", async () => {
     const auth = await authWith({
       resolveReadScope: () => Promise.reject(new Error("auth is unreachable")),
     });
-    await expect(auth.resolveReadScope(listing)).rejects.toThrow("auth is unreachable");
+    await expect(auth.resolveReadScope(listing)).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
   });
 
   it("listAccessibleObjectIds asks for a long list in parts and joins the answers", async () => {

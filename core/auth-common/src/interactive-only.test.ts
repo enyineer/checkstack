@@ -3,9 +3,10 @@ import type { ProcedureMetadata } from "@checkstack/common";
 import { authContract } from "./rpc-contract";
 
 /**
- * What only the person themselves may change, in their own signed-in session:
- * credentials, sessions, the contact address and who is in a team. Such a change outlives the
- * access token that would have made it. A procedure that joins or leaves the
+ * What only the person themselves may do, in their own signed-in session:
+ * change credentials, sessions, the contact address and who is in a team, and
+ * read where they are signed in and which tokens they have. Such a change
+ * outlives the access token that would have made it. A procedure that joins or leaves the
  * list does so here, on purpose.
  */
 const INTERACTIVE_ONLY = [
@@ -16,6 +17,8 @@ const INTERACTIVE_ONLY = [
   "createLinkIntent",
   "createPersonalAccessToken",
   "decideAccountLinkRequests",
+  "listMySessions",
+  "listPersonalAccessTokens",
   "markEmailVerified",
   "regenerateApplicationSecret",
   "removeTeamManager",

@@ -116,4 +116,14 @@ describe("filterSloRowsForCaller", () => {
       "o-priv",
     ]);
   });
+
+  it("throws when the auth service errors, never an empty answer", async () => {
+    const auth = {
+      ...makeAuth(),
+      listAccessibleObjectIds: async () => {
+        throw new Error("auth down");
+      },
+    };
+    await expect(run(globalReader, auth)).rejects.toThrow("auth down");
+  });
 });

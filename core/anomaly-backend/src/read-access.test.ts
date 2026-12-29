@@ -135,15 +135,15 @@ describe("resolveAnomalySystemScope", () => {
     ).toBeUndefined();
   });
 
-  it("fails closed when the auth service errors", async () => {
-    expect(
-      await resolveAnomalySystemScope({
+  it("throws when the auth service errors, never an empty answer", async () => {
+    await expect(
+      resolveAnomalySystemScope({
         user: globalReader,
         auth: fakeAuth({ throws: true }),
         requested: undefined,
         listAllSystemIds: all,
       }),
-    ).toEqual([]);
+    ).rejects.toThrow();
   });
 });
 
@@ -215,12 +215,13 @@ describe("resolveAnomalyRuleSystemScope (listAnomalyRules)", () => {
     ).toBeUndefined();
   });
 
-  it("fails closed when auth errors", async () => {
-    const scope = await resolveAnomalyRuleSystemScope({
-      user: globalReader,
-      auth: fakeAuth({ throws: true }),
-      systemIds: ids,
-    });
-    expect(scope && [...scope]).toEqual([]);
+  it("throws when the auth service errors, never an empty answer", async () => {
+    await expect(
+      resolveAnomalyRuleSystemScope({
+        user: globalReader,
+        auth: fakeAuth({ throws: true }),
+        systemIds: ids,
+      }),
+    ).rejects.toThrow();
   });
 });

@@ -46,7 +46,7 @@ You need `auth.strategies.manage`. Open **Settings > Organization > AI tools** (
 
 ## Example: revoke over the REST API
 
-The same actions are procedures on the [REST surface](/checkstack/user-guide/reference/public-rest-api/). They act on the signed-in user, so call them with your browser session cookie (application API keys are not users and are refused):
+The same actions are procedures on the [REST surface](/checkstack/user-guide/reference/public-rest-api/). They act on the signed-in user, so call them with your browser session cookie (application API keys are not users and are refused, and so are personal access tokens and connected apps):
 
 ```bash
 # List your own sessions and connected apps

@@ -32,7 +32,7 @@ The same header works on the MCP endpoint, so an MCP client that supports a stat
 | Cannot exceed the owner | A token has no scopes of its own and can never hold a permission you do not hold. |
 | Storage | Only a SHA-256 hash of the 256-bit secret is stored. Lists show a short prefix (`ckpat_` plus the first characters of the id) so you can tell tokens apart. |
 | Expiry and revocation | An expired or revoked token is rejected even with the right secret. Revocation takes effect on the next request. |
-| Only in your own session | A token (a PAT or an OAuth token) cannot create or revoke tokens, change your name or email address, end sessions, link sign-in methods, change where you or a team are notified, change who is in a team, or create users and applications. The request is refused with `403`. Sign in to Checkstack to do these. |
+| Only in your own session | A token (a PAT or an OAuth token) cannot list, create or revoke tokens, change your name or email address, see or end your sessions, link sign-in methods, change where you or a team are notified, change who is in a team, apply a Backstage team sync or confirm Backstage identity matches, or create users and applications. The request is refused with `403`. Sign in to Checkstack to do these. |
 | Agents | The AI assistant you use while signed in can list and revoke your tokens, but it can never create one. |
 | Last used | `lastUsedAt` is updated at most once a minute per token. |
 

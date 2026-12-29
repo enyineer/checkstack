@@ -126,12 +126,12 @@ describe("createFilterAccessibleIds", () => {
     ]);
   });
 
-  it("fails closed when the auth service errors", async () => {
+  it("throws when the auth service errors, never an empty answer", async () => {
     const filter = createFilterAccessibleIds({
       user: { type: "user", id: "u1", accessRules: ["*"] },
       auth: fakeAuth({ fail: true }).auth,
     });
-    expect((await filter({ pluginMetadata, rule, ids })).size).toBe(0);
+    await expect(filter({ pluginMetadata, rule, ids })).rejects.toThrow("boom");
   });
 
   it("signed-in caller: a manage grant satisfies a read rule (hasGlobalAccess)", async () => {

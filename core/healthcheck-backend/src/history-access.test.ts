@@ -14,7 +14,8 @@ import {
  * team-scoped caller is restricted to runs of their granted CONFIGURATIONS
  * plus all runs of the SYSTEMS they manage (a system's owning team sees every
  * run of that system, whoever owns the configuration), anyone else is
- * forbidden, and any auth (S2S) failure fails CLOSED.
+ * forbidden, and an auth (S2S) failure never widens access:
+ * a list throws, a single check denies.
  */
 
 const QUALIFIED_MANAGE = "healthcheck.healthcheck.manage";
@@ -127,7 +128,7 @@ describe("listTeamManageableConfigurationIds", () => {
     ).resolves.toEqual(["cfg-2"]);
   });
 
-  test("fails CLOSED when the auth S2S errors", async () => {
+  test("throws when the auth S2S errors, never an empty answer", async () => {
     const auth = authWith({
       listAccessibleObjectIds: async () => {
         throw new Error("auth down");
@@ -140,7 +141,7 @@ describe("listTeamManageableConfigurationIds", () => {
         user: realUser([]),
         allConfigurationIds: ["cfg-1"],
       }),
-    ).resolves.toEqual([]);
+    ).rejects.toThrow("auth down");
   });
 });
 
@@ -179,7 +180,7 @@ describe("listManageableSystemIds", () => {
     ).resolves.toEqual(["sys-1", "sys-2"]);
   });
 
-  test("fails CLOSED when the auth S2S errors", async () => {
+  test("throws when the auth S2S errors, never an empty answer", async () => {
     const auth = authWith({
       listAccessibleObjectIds: async () => {
         throw new Error("auth down");
@@ -192,7 +193,7 @@ describe("listManageableSystemIds", () => {
         user: realUser([]),
         allSystemIds: ["sys-1"],
       }),
-    ).resolves.toEqual([]);
+    ).rejects.toThrow("auth down");
   });
 });
 

@@ -75,7 +75,7 @@ A user can also reach a resource through a team role, and team roles are looked 
 
 - **Scope.** Every access rule of the procedure must be covered by the granted scopes. A team role on an object counts only when the token was granted the rule for that type and action (`catalog.system.manage` to change a system through a team). `context.auth` in a handler applies the same limit.
 - **Write level.** The effect in the procedure's contract (`read`, `mutate`, `destructive`) must be within the lower of the connection's choice and the admin ceiling. If the ceiling cannot be read, the token may only read.
-- **Interactive-only procedures.** A procedure that declares `interactiveOnly: true` refuses every delegated credential, a [personal access token](/checkstack/user-guide/reference/personal-access-tokens/) included. Declare it on what outlives the token that made the call: sign-in credentials, the contact address, delivery channels, sessions, tokens and team membership.
+- **Interactive-only procedures.** A procedure that declares `interactiveOnly: true` refuses every delegated credential, a [personal access token](/checkstack/user-guide/reference/personal-access-tokens/) included. Declare it on what outlives the token that made the call: sign-in credentials, the contact address, delivery channels, sessions, tokens and team membership. Declare it as well on a read that shows how the person signs in, such as the list of their sessions.
 
 ```ts
 revokeMySession: proc({
