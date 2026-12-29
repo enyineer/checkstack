@@ -417,6 +417,9 @@ export async function resolvePluginDataConflict({
           pool,
           migrationsFolder,
           migrationsSchema: oldSchema,
+          // This data is in the old id's schema already. A table in `public`
+          // with the same name belongs to somebody else.
+          runtimeInstalled: true,
         });
       }
       await inTransaction({

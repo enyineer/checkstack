@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { dropTestDatabase, isIntegrationEnabled } from "@checkstack/test-utils-backend";
 import { Pool } from "pg";
+import { resolvePluginDataConflict } from "./adopt-previous-plugin-data";
 import { runPluginMigrations } from "./run-plugin-migrations";
 
 setDefaultTimeout(60_000);
@@ -85,5 +86,31 @@ describe.skipIf(!isIntegrationEnabled())("table names of an installed plugin (Po
     ]);
     const core = await pool.query('SELECT "name" FROM public."plugins"');
     expect(core.rows).toEqual([{ name: "core row" }]);
+  });
+
+  it("leaves them there when an administrator chooses the data of the plugin's old id", async () => {
+    await pool.query(
+      `ALTER TABLE public."plugins" ADD COLUMN IF NOT EXISTS "metadata_plugin_id" text;
+       CREATE TABLE plugin_data_conflicts (plugin_id text, previous_plugin_id text,
+         detected_at timestamptz DEFAULT now(), choice text, resolved_at timestamptz);
+       INSERT INTO plugin_data_conflicts VALUES ('acme-new', 'acme-old');
+       CREATE TABLE plugin_configs (plugin_id text, config_id text, data jsonb);
+       CREATE SCHEMA "plugin_acme-old";
+       CREATE TABLE "plugin_acme-old"."settings" ("id" text);
+       INSERT INTO "plugin_acme-old"."settings" VALUES ('old row');`,
+    );
+    const resolved = await resolvePluginDataConflict({
+      pool,
+      pluginId: "acme-new",
+      previousPluginId: "acme-old",
+      choice: "previous",
+      migrationsFolder: folder,
+      logger: { info: () => {} },
+    });
+    expect(resolved).toBe(true);
+    const foreign = await pool.query('SELECT "name" FROM public."feeds"');
+    expect(foreign.rows).toEqual([{ name: "foreign row" }]);
+    const own = await pool.query('SELECT "id" FROM "plugin_acme-new"."settings"');
+    expect(own.rows).toEqual([{ id: "old row" }]);
   });
 });
