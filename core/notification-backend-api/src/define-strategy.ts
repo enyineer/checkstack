@@ -11,6 +11,7 @@ import { z } from "zod";
 import { parseStoredConfig, type Versioned } from "@checkstack/common";
 import type {
   ErasedNotificationStrategy,
+  NotificationDeliveryResult,
   NotificationStrategy,
   NotificationTeamDestination,
   ResolvedNotificationChannelCapabilities,
@@ -75,6 +76,40 @@ export function parseNotificationConfig<T>({
 }
 
 /**
+ * Longest one `send` or `sendDigest` may take. A channel sets its own, shorter
+ * request timeouts; this one is the backstop, because a page waits for its sends
+ * before the next escalation level is timed.
+ */
+export const NOTIFICATION_SEND_TIMEOUT_MS = 75_000;
+
+/** The result of `send`, or a retryable failure when it takes too long. */
+async function withinSendTimeout({
+  send,
+  timeoutMs,
+}: {
+  send: Promise<NotificationDeliveryResult>;
+  timeoutMs: number;
+}): Promise<NotificationDeliveryResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<NotificationDeliveryResult>((resolve) => {
+    timer = setTimeout(
+      () =>
+        resolve({
+          ok: false,
+          failure: "retryable",
+          error: `The channel did not answer within ${Math.round(timeoutMs / 1000)} seconds`,
+        }),
+      timeoutMs,
+    );
+  });
+  try {
+    return await Promise.race([send, timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Check a strategy definition with its full config types and return the erased
  * form the registry stores. `notificationStrategyExtensionPoint.register` calls
  * this for you; call it yourself only to register into a registry directly
@@ -94,6 +129,7 @@ export function defineNotificationStrategy<
     TTeamAddress,
     TPersonalAddress
   >,
+  { sendTimeoutMs = NOTIFICATION_SEND_TIMEOUT_MS }: { sendTimeoutMs?: number } = {},
 ): ErasedNotificationStrategy {
   const {
     send,
@@ -178,21 +214,27 @@ export function defineNotificationStrategy<
     contactResolution,
     capabilities,
     send: async (context) =>
-      send.call(strategy, {
-        ...context,
-        strategyConfig: parseConfig(context.strategyConfig),
-        userConfig: parseUserConfig(context.userConfig),
-        layoutConfig: parseLayoutConfig(context.layoutConfig),
+      withinSendTimeout({
+        timeoutMs: sendTimeoutMs,
+        send: send.call(strategy, {
+          ...context,
+          strategyConfig: parseConfig(context.strategyConfig),
+          userConfig: parseUserConfig(context.userConfig),
+          layoutConfig: parseLayoutConfig(context.layoutConfig),
+        }),
       }),
   };
 
   if (sendDigest) {
     erased.sendDigest = async (context) =>
-      sendDigest.call(strategy, {
-        ...context,
-        strategyConfig: parseConfig(context.strategyConfig),
-        userConfig: parseUserConfig(context.userConfig),
-        layoutConfig: parseLayoutConfig(context.layoutConfig),
+      withinSendTimeout({
+        timeoutMs: sendTimeoutMs,
+        send: sendDigest.call(strategy, {
+          ...context,
+          strategyConfig: parseConfig(context.strategyConfig),
+          userConfig: parseUserConfig(context.userConfig),
+          layoutConfig: parseLayoutConfig(context.layoutConfig),
+        }),
       });
   }
 

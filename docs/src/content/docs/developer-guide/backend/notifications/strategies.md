@@ -1109,6 +1109,7 @@ shared helpers from `@checkstack/notification-backend-api`:
 import {
   createWebhookFetch,
   postJson,
+  urlHostForLog,
   validateWebhookUrl,
 } from "@checkstack/notification-backend-api";
 
@@ -1121,8 +1122,11 @@ async send({ userConfig, notification, logger }) {
   //    sent. Internal RFC1918 hosts are ALLOWED (see policy below).
   const validation = await validateWebhookUrl({ url });
   if (!validation.ok) {
-    logger.warn(`Blocked delivery to ${url}: ${validation.error}`);
-    return { ok: false, error: validation.error };
+    // Log the host only: the rest of a webhook URL is a credential.
+    logger.warn(`Blocked delivery to ${urlHostForLog({ url })}: ${validation.error}`);
+    // `failure` is "retryable" when the name did not resolve, "permanent" when
+    // the address is refused.
+    return { ok: false, error: validation.error, failure: validation.failure };
   }
 
   // 2. Deliver through the pinned egress: it re-validates the host, connects
@@ -1141,7 +1145,9 @@ async send({ userConfig, notification, logger }) {
 
 Both steps are required together: the pre-flight blocks the original host with
 an operator-friendly error, and `createWebhookFetch` closes the DNS-rebind and
-redirect-follow bypasses. The built-in Webhook, Discord, Slack, Gotify, and
+redirect-follow bypasses. It also stops reading an answer after 1 MiB
+(`maxResponseBytes`); use `readErrorText({ response })` for an error body you read
+yourself. The built-in Webhook, Discord, Slack, Gotify, and
 Backstage channels all use this pattern. Strategies that POST to a hard-coded
 host (e.g. Pushover, Telegram, Teams, Webex) do not need it.
 

@@ -13,7 +13,10 @@ Every call to a channel's `send()` is recorded as one row, so an admin sees a de
 | returns `{ ok: false, error, failure: "retryable" }` | `failure` with your `error` | sent again after 15 seconds, one minute and five minutes |
 | returns `{ ok: false, error, failure: "permanent" }` | `failure` with your `error` | not sent again |
 | returns `{ ok: false, error, failure: "recipient-gone" }` | `failure` with your `error` | not sent again |
+| does not answer within 75 seconds | `failure` | treated as `retryable` |
 | throws, or names no `failure` | `failure` with the message | treated as `retryable` |
+
+Give your own requests a shorter timeout (10 to 15 seconds): the 75 seconds are only a backstop, and the first escalation level of a page waits for its sends.
 
 Write `error` as a sentence an admin can act on, and never include a token or a full webhook URL.
 

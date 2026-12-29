@@ -1,4 +1,4 @@
-import { createWebhookFetch, markdownMessageFormat, notificationStrategyExtensionPoint, postJson, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import { createWebhookFetch, markdownMessageFormat, notificationStrategyExtensionPoint, postJson, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy, type WebhookEgressOptions, urlHostForLog, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import {
   field,
@@ -151,14 +151,8 @@ function createWebhookStrategy({
     // person's webhook; `send` reads them from `userConfig`).
     team: {
       address: new Versioned({ version: 1, schema: webhookUserConfigSchemaV1 }),
-      describe: ({ address }) => {
-        // The path carries the token: show only the host.
-        try {
-          return new URL(address.url).host;
-        } catch {
-          return "(invalid URL)";
-        }
-      },
+      // The path carries the token: show only the host.
+      describe: ({ address }) => urlHostForLog({ url: address.url }),
       toRecipient: ({ address }) => ({ contact: address.url, userConfig: address }),
       instructions:
         "Enter the URL of the endpoint that should receive the team's alerts as JSON. A verification code is POSTed there first; read it from the request body.",
@@ -188,8 +182,10 @@ function createWebhookStrategy({
         lookupFn: egress.lookupFn,
       });
       if (!validation.ok) {
-        logger.warn(`Blocked webhook delivery to ${url}: ${validation.error}`);
-        return { ok: false, error: validation.error };
+        logger.warn(
+          `Blocked webhook delivery to ${urlHostForLog({ url })}: ${validation.error}`,
+        );
+        return { ok: false, failure: validation.failure, error: validation.error };
       }
 
       const payload = buildWebhookPayload({ notification });

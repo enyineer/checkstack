@@ -1,4 +1,4 @@
-import { buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, postJson, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import { buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, postJson, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy, type WebhookEgressOptions, urlHostForLog, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import {
   defineForm,
   field,
@@ -205,8 +205,10 @@ function createGotifyStrategy({
         lookupFn: egress.lookupFn,
       });
       if (!validation.ok) {
-        logger.warn(`Blocked Gotify delivery to ${serverUrl}: ${validation.error}`);
-        return { ok: false, error: validation.error };
+        logger.warn(
+          `Blocked Gotify delivery to ${urlHostForLog({ url: serverUrl })}: ${validation.error}`,
+        );
+        return { ok: false, failure: validation.failure, error: validation.error };
       }
 
       // Send to Gotify
@@ -227,14 +229,20 @@ function createGotifyStrategy({
       if (!result.ok) {
         return { ok: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
       }
-      const body = (await result.response.json()) as { id?: number };
+      // The push was accepted; an unreadable answer only means no message id.
+      const body = gotifyMessageSchema.safeParse(
+        await result.response.json().catch(() => {}),
+      );
       return {
         ok: true,
-        externalId: body.id ? String(body.id) : undefined,
+        externalId: body.success ? String(body.data.id) : undefined,
       };
     },
   };
 }
+
+/** The created message Gotify answers with. */
+const gotifyMessageSchema = z.object({ id: z.number() });
 
 /** Gotify itself has no hard cap; bound the text so a huge body cannot bloat the push. */
 const GOTIFY_MAX_MESSAGE_LENGTH = 4000;

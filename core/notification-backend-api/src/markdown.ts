@@ -134,14 +134,13 @@ export function markdownToPlainText({
 }: {
   markdown: string;
 }): string {
-  // Convert to HTML first, then strip tags
-  const html = markdownToHtml({ markdown });
-
-  // Decode HTML entities FIRST so any escaped markup like `&lt;script&gt;`
-  // is exposed to the tag stripper in the next pass. `&amp;` must be
-  // decoded last; otherwise `&amp;lt;` would round-trip to `<` and
-  // reintroduce a control character (CodeQL js/double-escaping).
-  let text = html
+  // Tags go first, by a real HTML parser; entities are decoded LAST, so a
+  // written "<" (`&lt;` in the HTML) is text and never starts a tag. `&amp;` is
+  // decoded at the very end, or `&amp;lt;` would turn into "<".
+  const text = sanitizeHtml(markdownToHtml({ markdown }), {
+    allowedTags: [],
+    allowedAttributes: {},
+  })
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
     .replaceAll("&quot;", '"')
@@ -149,37 +148,6 @@ export function markdownToPlainText({
     .replaceAll("&nbsp;", " ")
     .replaceAll("&amp;", "&");
 
-  // Strip HTML tags. Loop until the output stabilizes so adversarial inputs
-  // like `<scr<script>ipt>` cannot leave a residual `<script>` substring
-  // after a single pass (CodeQL js/incomplete-multi-character-sanitization).
-  let previous: string;
-  do {
-    previous = text;
-    text = stripAngleTags(text);
-  } while (text !== previous);
-
   // Collapse multiple whitespace/newlines
-  text = text.replaceAll(/\n\s*\n/g, "\n").trim();
-
-  return text;
-}
-
-/**
- * Remove every `<...>` span: the matches of `/<[^>]*>/g`, found with
- * `indexOf` in linear time (the regex rescans to the end from every `<` when
- * no `>` follows, which is quadratic on text full of `<`).
- */
-function stripAngleTags(text: string): string {
-  let out = "";
-  let emitted = 0;
-  for (;;) {
-    const open = text.indexOf("<", emitted);
-    if (open === -1) break;
-    const close = text.indexOf(">", open + 1);
-    // No `>` after this `<` means no later `<` can close either.
-    if (close === -1) break;
-    out += text.slice(emitted, open);
-    emitted = close + 1;
-  }
-  return emitted === 0 ? text : out + text.slice(emitted);
+  return text.replaceAll(/\n\s*\n/g, "\n").trim();
 }

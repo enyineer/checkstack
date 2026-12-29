@@ -124,6 +124,12 @@ describe("markdownToPlainText", () => {
     expect(result).toBe("A &lt; B");
   });
 
+  it("keeps text in angle brackets", () => {
+    expect(
+      markdownToPlainText({ markdown: "`<timeout>` was 1 < 2 and `a > b`, `x: <nil>`" }),
+    ).toBe("<timeout> was 1 < 2 and a > b, x: <nil>");
+  });
+
   it("strips nested tag attempts in raw HTML", () => {
     // marked passes raw HTML through; the tag stripper must loop until
     // stable so nested constructs cannot leak through.

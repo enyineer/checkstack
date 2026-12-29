@@ -1,5 +1,5 @@
 import { egressErrorText, Versioned } from "@checkstack/common";
-import { failureOfStatus, buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import { failureOfStatus, buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, readErrorText, urlHostForLog, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { createBackendPlugin } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -9,8 +9,10 @@ import {
 } from "./config";
 import {
   ANNOTATION_FIELD,
+  BACKSTAGE_TIMEOUT_MS,
   BackstageAddressSchema,
   BackstageTeamAddressSchema,
+  CATALOG_MAX_RESPONSE_BYTES,
   DIRECTORY_FIELDS,
   addressFromSubject,
   listCatalogUsers,
@@ -98,7 +100,7 @@ function createBackstageStrategy({
     return {
       baseUrl,
       token: config.token,
-      fetchFn: createWebhookFetch({ logger, ...egress }),
+      fetchFn: createWebhookFetch({ logger, maxResponseBytes: CATALOG_MAX_RESPONSE_BYTES, ...egress }),
       logger,
     };
   };
@@ -234,8 +236,10 @@ function createBackstageStrategy({
       // fetch below also refuses redirects.
       const validation = await validateWebhookUrl({ url, lookupFn: egress.lookupFn });
       if (!validation.ok) {
-        logger?.warn?.(`Blocked Backstage delivery to ${url}: ${validation.error}`);
-        return { ok: false, error: validation.error };
+        logger?.warn?.(
+          `Blocked Backstage delivery to ${urlHostForLog({ url })}: ${validation.error}`,
+        );
+        return { ok: false, failure: validation.failure, error: validation.error };
       }
 
       try {
@@ -247,10 +251,10 @@ function createBackstageStrategy({
             Authorization: `Bearer ${strategyConfig.token}`,
           },
           body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(BACKSTAGE_TIMEOUT_MS),
         });
         if (!response.ok) {
-          const responseText = await response.text();
-          const errorText = responseText.slice(0, 500);
+          const errorText = await readErrorText({ response, maxBytes: 500 });
           logger?.error?.("Backstage API error", { status: response.status, error: errorText });
           return {
             ok: false,
@@ -284,7 +288,7 @@ function createBackstageStrategy({
         logger?.error?.("Failed to send notification to Backstage", {
           error: egressErrorText({ error }),
         });
-        return { ok: false, error: egressErrorText({ error }) };
+        return { ok: false, failure: "retryable", error: egressErrorText({ error }) };
       }
     },
   };

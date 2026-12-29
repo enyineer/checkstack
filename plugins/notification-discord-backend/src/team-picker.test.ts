@@ -159,4 +159,25 @@ describe("discord team channel addressed by channel only", () => {
       error: "This Discord channel needs the bot token in the Discord settings (or a webhook URL)",
     });
   });
+
+  it("a webhook host that does not resolve is tried again, and only the host is logged", async () => {
+    const warnings: string[] = [];
+    const strategy = createDiscordStrategy({
+      egress: { lookupFn: () => Promise.reject(new Error("EAI_AGAIN")) },
+    });
+    const webhookUrl = "https://discord.com/api/webhooks/123/secret-token";
+    const result = await strategy.send({
+      user: { userId: "u1" },
+      contact: webhookUrl,
+      userConfig: { webhookUrl },
+      layoutConfig: undefined,
+      strategyConfig: {},
+      logger: { ...logger, warn: (message: string) => warnings.push(message) },
+      notification: { title: "Down", body: "b", importance: "critical", type: "notification" },
+    });
+    expect(result).toMatchObject({ ok: false, failure: "retryable" });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("discord.com");
+    expect(warnings[0]).not.toContain("secret-token");
+  });
 });

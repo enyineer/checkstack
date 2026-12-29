@@ -573,3 +573,42 @@ describe("defineNotificationStrategy: team destinations", () => {
     expect(strategy.id).toBe("rooms");
   });
 });
+
+describe("send timeout", () => {
+  it("a channel that never answers fails as retryable", async () => {
+    const { strategy } = recordingStrategy();
+    const erased = defineNotificationStrategy(
+      {
+        ...strategy,
+        send: () => new Promise(() => {}),
+        sendDigest: () => new Promise(() => {}),
+      },
+      { sendTimeoutMs: 10 },
+    );
+    const context = {
+      user: { userId: "u1" },
+      contact: "c",
+      strategyConfig: { token: "t" },
+      userConfig: { handle: "h" },
+      layoutConfig: undefined,
+      logger,
+    };
+    const sent = await erased.send({
+      ...context,
+      notification: { title: "t", importance: "info", type: "n" },
+    });
+    expect(sent).toMatchObject({ ok: false, failure: "retryable" });
+    const digest = await erased.sendDigest!({
+      ...context,
+      digest: {
+        reason: "daily",
+        items: [],
+        totalCount: 0,
+        importance: "info",
+        windowStart: new Date(0).toISOString(),
+        windowEnd: new Date(0).toISOString(),
+      },
+    });
+    expect(digest).toMatchObject({ ok: false, failure: "retryable" });
+  });
+});

@@ -42,6 +42,7 @@ export type {
 } from "./strategy";
 export {
   NotificationConfigInvalidError,
+  NOTIFICATION_SEND_TIMEOUT_MS,
   type NotificationConfigKind,
   defineNotificationStrategy,
 } from "./define-strategy";
@@ -84,10 +85,11 @@ export {
 } from "./rich-message";
 export * from "./rich-digest";
 export { failureOfStatus } from "./delivery-failure";
-export { postJson } from "./post-json";
+export { postJson, readErrorText } from "./post-json";
 export type { PostJsonOptions, PostJsonResult } from "./post-json";
 export {
   createWebhookFetch,
+  urlHostForLog,
   validateWebhookUrl,
   WebhookRedirectError,
   WEBHOOK_EGRESS_DENY_CIDRS,

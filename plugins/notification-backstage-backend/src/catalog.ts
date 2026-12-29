@@ -1,4 +1,4 @@
-import { type PersonalDirectoryEntry, type PersonalDirectoryPage } from "@checkstack/notification-backend-api";
+import { readErrorText, type PersonalDirectoryEntry, type PersonalDirectoryPage } from "@checkstack/notification-backend-api";
 import type { Logger } from "@checkstack/common";
 import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
@@ -143,6 +143,12 @@ export interface CatalogClientArgs {
   logger: Logger;
 }
 
+/** Longest one request to Backstage may take, its answer included. */
+export const BACKSTAGE_TIMEOUT_MS = 15_000;
+
+/** A catalog page holds up to 500 entities with all their annotations. */
+export const CATALOG_MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
+
 async function getJson({
   url,
   token,
@@ -154,14 +160,14 @@ async function getJson({
 }): Promise<{ status: number; body: unknown }> {
   const response = await fetchFn(url, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(BACKSTAGE_TIMEOUT_MS),
   });
   if (response.status === 404) {
     await response.body?.cancel();
     return { status: 404, body: undefined };
   }
   if (!response.ok) {
-    const body = await response.text();
-    const text = body.slice(0, 300);
+    const text = await readErrorText({ response, maxBytes: 300 });
     throw new Error(`Backstage catalog answered HTTP ${response.status}${text ? `: ${text}` : ""}`);
   }
   return { status: response.status, body: await response.json() };

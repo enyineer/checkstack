@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { validateWebhookUrl } from "./egress";
+import { createWebhookFetch, urlHostForLog, validateWebhookUrl } from "./egress";
 
 /** A lookup stub that always resolves a host to the given IP. */
 function lookupTo(address: string, family = 4) {
@@ -92,5 +92,59 @@ describe("validateWebhookUrl", () => {
   it("allows a public IPv4 literal", async () => {
     const result = await validateWebhookUrl({ url: "https://8.8.8.8/hook" });
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("webhook failure kind", () => {
+  it("a name that does not resolve may be tried again", async () => {
+    const result = await validateWebhookUrl({
+      url: "https://hooks.example.com/secret-path",
+      lookupFn: () => Promise.reject(new Error("EAI_AGAIN")),
+    });
+    expect(result).toMatchObject({ ok: false, failure: "retryable" });
+  });
+
+  it("a refused address or an unusable URL may not", async () => {
+    for (const url of ["http://127.0.0.1/hook", "ftp://example.com/hook", "not a url"]) {
+      expect(await validateWebhookUrl({ url })).toMatchObject({ ok: false, failure: "permanent" });
+    }
+  });
+});
+
+describe("urlHostForLog", () => {
+  it("never shows the path or query, which carry the credential", () => {
+    expect(urlHostForLog({ url: "https://hooks.example.com:8443/T1/B2/token?key=k" })).toBe(
+      "hooks.example.com:8443",
+    );
+    expect(urlHostForLog({ url: "https//token" })).toBe("(invalid URL)");
+  });
+});
+
+describe("createWebhookFetch response size", () => {
+  const fetchAnswering = (response: Response) =>
+    createWebhookFetch({
+      logger: { debug() {}, info() {}, warn() {}, error() {} },
+      lookupFn: lookupTo("203.0.113.10"),
+      fetchImpl: (async () => response) as unknown as typeof fetch,
+      maxResponseBytes: 100,
+    });
+
+  it("stops reading an answer that never ends", async () => {
+    let chunks = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunks++;
+        controller.enqueue(new Uint8Array(60));
+      },
+    });
+    const response = await fetchAnswering(new Response(endless))("https://hooks.example.com/x");
+    await expect(response.text()).rejects.toThrow("too large");
+    expect(chunks).toBeLessThan(10);
+  });
+
+  it("passes a normal answer through", async () => {
+    const response = await fetchAnswering(Response.json({ id: 1 }, { status: 201 }))("https://hooks.example.com/x");
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ id: 1 });
   });
 });
