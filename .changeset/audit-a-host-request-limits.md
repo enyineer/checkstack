@@ -18,4 +18,4 @@ Requests are held to a size limit that fits what they carry.
 - `/rest` responses carry the same security headers as `/api` responses.
 
 BREAKING CHANGES:
-- A raw handler registered with `rpc.registerHttpHandler` accepts 5 MiB (`DEFAULT_MAX_REQUEST_BODY_BYTES`) instead of 128 MiB. Pass `maxBodyBytes` for a route that takes more.
+- A raw handler registered with `rpc.registerHttpHandler` accepts 5 MiB instead of 128 MiB. Pass `maxBodyBytes` for a route that takes more.

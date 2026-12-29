@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { Hono } from "hono";
-import { DEFAULT_MAX_REQUEST_BODY_BYTES } from "@checkstack/backend-api";
+import { DEFAULT_MAX_REQUEST_BODY_BYTES } from "@checkstack/backend-api/host";
 import {
   bodyLimitFor,
   createBodyLimitMiddleware,

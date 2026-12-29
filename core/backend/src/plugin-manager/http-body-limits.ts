@@ -1,5 +1,5 @@
 import { pluginError } from "@checkstack/common/host";
-import { DEFAULT_MAX_REQUEST_BODY_BYTES } from "@checkstack/backend-api";
+import { DEFAULT_MAX_REQUEST_BODY_BYTES } from "@checkstack/backend-api/host";
 import type { MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
