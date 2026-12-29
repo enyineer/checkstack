@@ -1,24 +1,41 @@
-import { isRuleGranted } from "@checkstack/common";
-import type { AuthUser, AuthService } from "@checkstack/backend-api";
+import { and, or, type AnyColumn, type SQL } from "drizzle-orm";
+import {
+  isEmptyReadScope,
+  isRuleGranted,
+  UNRESTRICTED_READ_SCOPE,
+  type ReadScope,
+} from "@checkstack/common";
+import {
+  readScopeSql,
+  type AuthUser,
+  type AuthService,
+} from "@checkstack/backend-api";
 import {
   healthCheckAccess,
-  healthCheckResourceTypes } from "@checkstack/healthcheck-common";
+  healthCheckResourceTypes,
+} from "@checkstack/healthcheck-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 
 /**
- * The qualified global rule that unlocks the UNFILTERED run-history feed.
- * Kept in lock-step with the history procs' contract docs: their `access` is
+ * Authorization of the DETAILED run history (`getDetailedHistory`, `getRunById`,
+ * `getRunCaptures`, `getDetailedAggregatedHistory`). Their contract `access` is
  * deliberately empty (the OR below is not expressible declaratively), so THIS
- * module is the authorization for them.
+ * module is the authorization for them. Pinned by `history-access.test.ts`.
+ *
+ * A run belongs to a check and a system. The caller may read it when
+ *
+ * - a team role lets them manage the CHECK, or the SYSTEM (a system's owning
+ *   team sees every run of it, whoever owns the check); or
+ * - they manage health checks, or systems, through a global rule and neither the
+ *   check nor the system is private to teams they are not on. A private object
+ *   ignores global rules here exactly as it does everywhere else.
+ *
+ * Trusted services read everything.
  */
-const QUALIFIED_MANAGE_RULE = healthCheckAccess.configuration.manage.qualifiedId;
-
-/**
- * The parent (catalog.system) global manage rule. Follows the middleware's
- * parent convention: authorizing via a parent consults the parent's own
- * grants AND its global `{resourceType}.{action}` rule.
- */
-const QUALIFIED_SYSTEM_MANAGE_RULE = `${catalogResourceTypes.system}.manage`;
+const CONFIGURATION_MANAGE_RULE =
+  healthCheckAccess.configuration.manage.qualifiedId;
+/** The parent convention: the parent's own global `{resourceType}.{action}` rule. */
+const SYSTEM_MANAGE_RULE = `${catalogResourceTypes.system}.manage`;
 
 /** A user/application principal (the only kinds that can hold team grants). */
 type GrantHolder = AuthUser & { type: "user" | "application" };
@@ -26,124 +43,144 @@ type GrantHolder = AuthUser & { type: "user" | "application" };
 const isGrantHolder = (user: AuthUser): user is GrantHolder =>
   user.type === "user" || user.type === "application";
 
-/**
- * Does the caller hold UNRESTRICTED run-history access? True for wildcard
- * admins, global `healthcheck.healthcheck.manage` holders, and trusted
- * services (same stance as the middleware).
- */
-export function hasGlobalHistoryAccess(user: AuthUser | undefined): boolean {
-  if (!user) return false;
-  if (user.type === "service") return true;
-  const rules = user.accessRules ?? [];
-  return isRuleGranted({ granted: rules, rule: QUALIFIED_MANAGE_RULE });
+const holds = ({ user, rule }: { user: GrantHolder; rule: string }): boolean =>
+  isRuleGranted({ granted: user.accessRules ?? [], rule });
+
+/** Runs whose check AND system are inside both scopes. */
+export interface HistoryClause {
+  configuration: ReadScope;
+  system: ReadScope;
 }
 
-/** The outcome of authorizing the run-history FEED for the current caller. */
 export type HistoryScope =
-  /** Global manage (or wildcard/service): the caller sees every run. */
-  | { kind: "all" }
-  /**
-   * Team-scoped caller: restrict rows to runs of these configurations OR runs
-   * belonging to these systems (a system's owning team sees ALL of its runs,
-   * regardless of who owns the configuration).
-   */
-  | { kind: "scoped"; configurationIds: string[]; systemIds: string[] }
+  /** Runs matching ANY clause (never empty). */
+  | { kind: "scoped"; clauses: HistoryClause[] }
   /** No global rule and no team grant of either kind: the read is forbidden. */
   | { kind: "forbidden" };
 
 /**
- * Pure decision half of the feed authorization: given the caller and their
- * team-accessible configuration/system ids, decide the feed scope. Split from
- * the S2S lookups so the branching is unit-testable without an auth service.
+ * The scope of the run-history FEED for this caller. An auth error is thrown:
+ * an empty scope would read as "no runs".
  */
-export function resolveHistoryScope({
+export async function resolveHistoryScope({
+  auth,
   user,
-  accessibleConfigurationIds,
-  accessibleSystemIds,
 }: {
+  auth: Pick<AuthService, "resolveReadScope">;
   user: AuthUser | undefined;
-  accessibleConfigurationIds: string[];
-  accessibleSystemIds: string[];
-}): HistoryScope {
+}): Promise<HistoryScope> {
   if (!user) return { kind: "forbidden" };
-  if (hasGlobalHistoryAccess(user)) return { kind: "all" };
-
-  if (
-    accessibleConfigurationIds.length === 0 &&
-    accessibleSystemIds.length === 0
-  ) {
-    return { kind: "forbidden" };
+  if (user.type === "service") {
+    return {
+      kind: "scoped",
+      clauses: [
+        {
+          configuration: UNRESTRICTED_READ_SCOPE,
+          system: UNRESTRICTED_READ_SCOPE,
+        },
+      ],
+    };
   }
-  return {
-    kind: "scoped",
-    configurationIds: accessibleConfigurationIds,
-    systemIds: accessibleSystemIds,
+  if (!isGrantHolder(user)) return { kind: "forbidden" };
+
+  const scopeOf = ({
+    type,
+    action,
+    hasGlobalAccess,
+  }: {
+    type: "configuration" | "system";
+    action: "read" | "manage";
+    hasGlobalAccess: boolean;
+  }) =>
+    auth.resolveReadScope({
+      userId: user.id,
+      userType: user.type,
+      objectType:
+        type === "configuration"
+          ? healthCheckResourceTypes.configuration
+          : catalogResourceTypes.system,
+      action,
+      hasGlobalAccess,
+    });
+  const clause = async (parts: {
+    configuration: Promise<ReadScope>;
+    system: Promise<ReadScope>;
+  }): Promise<HistoryClause> => {
+    const [configuration, system] = await Promise.all([
+      parts.configuration,
+      parts.system,
+    ]);
+    return { configuration, system };
   };
+  const everything = Promise.resolve(UNRESTRICTED_READ_SCOPE);
+
+  const clauses = await Promise.all([
+    clause({
+      configuration: scopeOf({ type: "configuration", action: "manage", hasGlobalAccess: false }),
+      system: everything,
+    }),
+    clause({
+      configuration: everything,
+      system: scopeOf({ type: "system", action: "manage", hasGlobalAccess: false }),
+    }),
+    // The rule opens the caller's own side; the other side only has to be no
+    // secret to them.
+    ...(holds({ user, rule: CONFIGURATION_MANAGE_RULE })
+      ? [
+          clause({
+            configuration: scopeOf({ type: "configuration", action: "manage", hasGlobalAccess: true }),
+            system: scopeOf({ type: "system", action: "read", hasGlobalAccess: true }),
+          }),
+        ]
+      : []),
+    ...(holds({ user, rule: SYSTEM_MANAGE_RULE })
+      ? [
+          clause({
+            configuration: scopeOf({ type: "configuration", action: "read", hasGlobalAccess: true }),
+            system: scopeOf({ type: "system", action: "manage", hasGlobalAccess: true }),
+          }),
+        ]
+      : []),
+  ]);
+  const matching = clauses.filter(
+    ({ configuration, system }) =>
+      !isEmptyReadScope({ scope: configuration }) &&
+      !isEmptyReadScope({ scope: system }),
+  );
+  return matching.length === 0
+    ? { kind: "forbidden" }
+    : { kind: "scoped", clauses: matching };
 }
 
 /**
- * Resolve which of `allConfigurationIds` the caller may MANAGE via team
- * grants on the CONFIGURATION itself. An S2S error is thrown: an empty
- * set would read as "no runs".
+ * The feed's row filter, or `undefined` when every run is visible. No clause
+ * matches nothing (never the full feed).
  */
-export async function listTeamManageableConfigurationIds({
-  auth,
-  user,
-  allConfigurationIds,
+export function historyClausesSql({
+  clauses,
+  configurationColumn,
+  systemColumn,
 }: {
-  auth: AuthService;
-  user: AuthUser;
-  allConfigurationIds: string[];
-}): Promise<string[]> {
-  if (!isGrantHolder(user)) return [];
-  if (allConfigurationIds.length === 0) return [];
-  return await auth.listAccessibleObjectIds({
-    userId: user.id,
-    userType: user.type,
-    objectType: healthCheckResourceTypes.configuration,
-    objectIds: allConfigurationIds,
-    action: "manage",
-    hasGlobalAccess: false,
-  });
-}
-
-/**
- * Resolve which of `allSystemIds` the caller may MANAGE - via a team grant on
- * the system, or via the global `catalog.system.manage` rule (the parent
- * convention). A system's owning team sees every run of that system, even for
- * configurations owned elsewhere. An S2S error is thrown.
- */
-export async function listManageableSystemIds({
-  auth,
-  user,
-  allSystemIds,
-}: {
-  auth: AuthService;
-  user: AuthUser;
-  allSystemIds: string[];
-}): Promise<string[]> {
-  if (!isGrantHolder(user)) return [];
-  if (allSystemIds.length === 0) return [];
-  const rules = user.accessRules ?? [];
-  if (isRuleGranted({ granted: rules, rule: QUALIFIED_SYSTEM_MANAGE_RULE })) {
-    return allSystemIds;
+  clauses: readonly HistoryClause[];
+  configurationColumn: AnyColumn;
+  systemColumn: AnyColumn;
+}): SQL | undefined {
+  const branches = clauses.map(({ configuration, system }) =>
+    and(
+      readScopeSql({ scope: configuration, column: configurationColumn }),
+      readScopeSql({ scope: system, column: systemColumn }),
+    ),
+  );
+  if (branches.length === 0) {
+    return readScopeSql({ scope: { kind: "ids", ids: [] }, column: systemColumn });
   }
-  return await auth.listAccessibleObjectIds({
-    userId: user.id,
-    userType: user.type,
-    objectType: catalogResourceTypes.system,
-    objectIds: allSystemIds,
-    action: "manage",
-    hasGlobalAccess: false,
-  });
+  // `or` drops an undefined branch, which here means "every run".
+  return branches.includes(undefined) ? undefined : or(...branches);
 }
 
 /**
- * Per-object check for the single-configuration history surfaces
- * (`getRunById`, `getDetailedAggregatedHistory`): the caller may read runs of
- * (`configurationId`, `systemId`) iff they hold global history access, a team
- * manage grant on the CONFIGURATION, or manage access to the SYSTEM (team
- * grant or global catalog rule). FAILS CLOSED on S2S errors.
+ * The same decision for ONE (check, system) pair, behind the single-run and
+ * single-check reads. FAILS CLOSED on an auth error.
  */
 export async function canReadRunScope({
   auth,
@@ -151,40 +188,58 @@ export async function canReadRunScope({
   configurationId,
   systemId,
 }: {
-  auth: AuthService;
+  auth: Pick<AuthService, "check">;
   user: AuthUser | undefined;
   configurationId: string;
   systemId: string;
 }): Promise<boolean> {
   if (!user) return false;
-  if (hasGlobalHistoryAccess(user)) return true;
+  if (user.type === "service") return true;
   if (!isGrantHolder(user)) return false;
 
-  const rules = user.accessRules ?? [];
-  if (isRuleGranted({ granted: rules, rule: QUALIFIED_SYSTEM_MANAGE_RULE })) {
-    return true;
-  }
+  const may = async ({
+    type,
+    action,
+    hasGlobalAccess,
+  }: {
+    type: "configuration" | "system";
+    action: "read" | "manage";
+    hasGlobalAccess: boolean;
+  }) => {
+    const { hasAccess } = await auth.check({
+      userId: user.id,
+      userType: user.type,
+      ...(type === "configuration"
+        ? {
+            objectType: healthCheckResourceTypes.configuration,
+            objectId: configurationId,
+          }
+        : { objectType: catalogResourceTypes.system, objectId: systemId }),
+      action,
+      hasGlobalAccess,
+    });
+    return hasAccess;
+  };
 
   try {
-    const configCheck = await auth.check({
-      userId: user.id,
-      userType: user.type,
-      objectType: healthCheckResourceTypes.configuration,
-      objectId: configurationId,
-      action: "manage",
-      hasGlobalAccess: false,
-    });
-    if (configCheck.hasAccess) return true;
-
-    const systemCheck = await auth.check({
-      userId: user.id,
-      userType: user.type,
-      objectType: catalogResourceTypes.system,
-      objectId: systemId,
-      action: "manage",
-      hasGlobalAccess: false,
-    });
-    return systemCheck.hasAccess;
+    if (
+      (await may({ type: "configuration", action: "manage", hasGlobalAccess: false })) ||
+      (await may({ type: "system", action: "manage", hasGlobalAccess: false }))
+    ) {
+      return true;
+    }
+    if (
+      holds({ user, rule: CONFIGURATION_MANAGE_RULE }) &&
+      (await may({ type: "configuration", action: "manage", hasGlobalAccess: true })) &&
+      (await may({ type: "system", action: "read", hasGlobalAccess: true }))
+    ) {
+      return true;
+    }
+    return (
+      holds({ user, rule: SYSTEM_MANAGE_RULE }) &&
+      (await may({ type: "system", action: "manage", hasGlobalAccess: true })) &&
+      (await may({ type: "configuration", action: "read", hasGlobalAccess: true }))
+    );
   } catch {
     // SECURITY: fail closed - an auth outage must not widen access.
     return false;

@@ -95,12 +95,9 @@ export {
 export { secretUseHint } from "./secret-use-denial";
 export {
   authorizeStoredSecretUse,
-  dedupeDestinationSecretConflicts,
   findStoredSecretRedirects,
   formatStoredSecretRedirects,
-  scanDestinationSecretScope,
   withStoredSecrets,
-  type DestinationSecretConflicts,
   type StoredSecretAuthorization,
   type StoredSecretRedirect,
   type StoredSecretScope,

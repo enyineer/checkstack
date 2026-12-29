@@ -43,9 +43,6 @@ import { createHealthCheckWriteService, type HealthCheckService } from "./servic
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import {
   canReadRunScope,
-  hasGlobalHistoryAccess,
-  listManageableSystemIds,
-  listTeamManageableConfigurationIds,
   resolveHistoryScope,
 } from "./history-access";
 import { withConfigurationNames } from "./run-names";
@@ -352,6 +349,11 @@ export const createHealthCheckRouter = (opts: {
     return folded;
   };
 
+  const getStrategySchema = (strategyId: string) =>
+    registry.getStrategy(strategyId)?.config.schema;
+  const getCollectorSchema = (collectorId: string) =>
+    collectorRegistry.getCollector(collectorId)?.collector.config.schema;
+
   // Create contract implementer with context type AND auto auth middleware
   const os = implementContract(healthCheckContract);
 
@@ -647,23 +649,19 @@ export const createHealthCheckRouter = (opts: {
               collectors: collectors as never,
             }),
         });
-        // Changing a destination (host/url/port/proxy) while keeping a stored
-        // secret (blank = keep) would send that secret to the new destination:
-        // require re-entering it unless the caller may use secrets (see
-        // destination-secret-access.ts).
-        if (stored && (input.body.config || input.body.collectors)) {
+        // A stored secret (blank = keep) may not be used somewhere new, e.g.
+        // at a changed address: it has to be entered again unless the caller
+        // may use secrets (see destination-secret-access.ts).
+        if (
+          stored &&
+          (input.body.strategyId || input.body.config || input.body.collectors)
+        ) {
           assertDestinationSecretsAllowed({
             user: context.user,
-            strategySchema: registry.getStrategy(
-              input.body.strategyId ?? stored.strategyId,
-            )?.config.schema,
-            storedConfig: stored.config,
-            incomingConfig: input.body.config,
-            storedCollectors: stored.collectors,
-            incomingCollectors: input.body.collectors,
-            getCollectorSchema: (collectorId) =>
-              collectorRegistry.getCollector(collectorId)?.collector.config
-                .schema,
+            stored,
+            incoming: input.body,
+            getStrategySchema,
+            getCollectorSchema,
           });
         }
         const result = await mutations.updateConfiguration({
@@ -989,39 +987,10 @@ export const createHealthCheckRouter = (opts: {
     getDetailedHistory: os.getDetailedHistory.handler(
       async ({ input, context }) => {
         // Handler-side authorization (the contract's `access` is deliberately
-        // empty - see the contract doc): global `configuration.manage` (or a
-        // trusted service) gets the full feed; a team-scoped caller gets the
-        // feed filtered to the configurations their teams manage PLUS all
-        // runs of the systems they manage (a system's owning team sees every
-        // run of that system); everyone else is forbidden. Fail-closed via
-        // history-access.ts.
-        const user = context.user;
-        let accessibleConfigurationIds: string[] = [];
-        let accessibleSystemIds: string[] = [];
-        if (
-          user &&
-          (user.type === "user" || user.type === "application") &&
-          !hasGlobalHistoryAccess(user)
-        ) {
-          const configs = await service.getConfigurations();
-          [accessibleConfigurationIds, accessibleSystemIds] =
-            await Promise.all([
-              listTeamManageableConfigurationIds({
-                auth: context.auth,
-                user,
-                allConfigurationIds: configs.map((c) => c.id),
-              }),
-              listManageableSystemIds({
-                auth: context.auth,
-                user,
-                allSystemIds: await service.getRunSystemIds(),
-              }),
-            ]);
-        }
-        const scope = resolveHistoryScope({
-          user,
-          accessibleConfigurationIds,
-          accessibleSystemIds,
+        // empty - see the contract doc and history-access.ts).
+        const scope = await resolveHistoryScope({
+          auth: context.auth,
+          user: context.user,
         });
         if (scope.kind === "forbidden") {
           throw new ORPCError("FORBIDDEN", {
@@ -1029,17 +998,10 @@ export const createHealthCheckRouter = (opts: {
               "Run history requires health check manage access (globally, or via a team grant on a configuration or system)",
           });
         }
-        const page = await service.getDetailedHistory(
-          scope.kind === "all"
-            ? input
-            : {
-                ...input,
-                teamScope: {
-                  configurationIds: scope.configurationIds,
-                  systemIds: scope.systemIds,
-                },
-              },
-        );
+        const page = await service.getDetailedHistory({
+          ...input,
+          access: scope.clauses,
+        });
         // Name each run's check, so the run list never shows a raw id, and
         // explain each run (item names, rules in field labels) for the list
         // rows, the rule filter and the AI run tools.
@@ -1131,14 +1093,14 @@ export const createHealthCheckRouter = (opts: {
       if (stored) {
         assertDestinationSecretsAllowed({
           user: context.user,
-          strategySchema: registry.getStrategy(input.strategyId)?.config.schema,
-          storedConfig: stored.config,
-          incomingConfig: input.config,
-          storedCollectors: stored.collectors,
-          incomingCollectors: input.collectors,
-          getCollectorSchema: (collectorId) =>
-            collectorRegistry.getCollector(collectorId)?.collector.config
-              .schema,
+          stored,
+          incoming: {
+            strategyId: input.strategyId,
+            config: input.config,
+            collectors: input.collectors ?? [],
+          },
+          getStrategySchema,
+          getCollectorSchema,
         });
       }
       const restored = input.existingConfigurationId

@@ -99,6 +99,14 @@ export interface ConfigMeta {
    */
   "x-destination"?: boolean;
   /**
+   * Like `x-destination`, for an address the collector renders itself while it
+   * runs (the URL of a flow step). The stored-secret rule treats a change of it
+   * as a changed destination. The execution engine does NOT compare it with the
+   * allowed hosts, because it would only see the unrendered template: the
+   * collector has to compare every address it connects to.
+   */
+  "x-step-destination"?: boolean;
+  /**
    * Rich help shown behind an "i" button next to the field's label in the
    * config form: what the field does, how it works, an example and a docs
    * path (below the docs root). Prefer it over a long `.describe()` when the
@@ -373,6 +381,14 @@ export function getSecretId(schema: z.ZodTypeAny): string | undefined {
  */
 export function isDestinationSchema(schema: z.ZodTypeAny): boolean {
   return getConfigMeta(schema)?.["x-destination"] === true;
+}
+
+/**
+ * Check if a schema holds an address that receives the check's credentials but
+ * is rendered by the collector itself (`x-step-destination`).
+ */
+export function isStepDestinationSchema(schema: z.ZodTypeAny): boolean {
+  return getConfigMeta(schema)?.["x-step-destination"] === true;
 }
 
 // ============================================================================

@@ -57,6 +57,7 @@ import {
   readRunCaptures,
   storeRunCaptures,
 } from "./run-capture-store";
+import { historyClausesSql, type HistoryClause } from "./history-access";
 import { announceLinksChange, notifyLinksChanged } from "./links-changed";
 import { summarizeRuns, type StatRun } from "./run-stats.logic";
 import {
@@ -2989,15 +2990,10 @@ export class HealthCheckService {
     systemId?: string;
     configurationId?: string;
     /**
-     * Restrict the feed to a team-scoped caller's slice: runs of their
-     * configurations OR runs belonging to their systems (a system's owning
-     * team sees every run of that system). Applied on TOP of the other
-     * filters; both `total` and the page respect it, so pagination stays
-     * correct for a filtered feed. At least one array must be non-empty
-     * (an entirely-empty scope is the caller's "forbidden" case, decided
-     * before the query).
+     * The runs the caller may read (`history-access.ts`), applied on TOP of the
+     * other filters: both `total` and the page respect it. Omitted: every run.
      */
-    teamScope?: { configurationIds: string[]; systemIds: string[] };
+    access?: readonly HistoryClause[];
     startDate?: Date;
     endDate?: Date;
     sourceFilter?: string;
@@ -3020,7 +3016,7 @@ export class HealthCheckService {
     const {
       systemId,
       configurationId,
-      teamScope,
+      access,
       startDate,
       endDate,
       sourceFilter,
@@ -3038,26 +3034,13 @@ export class HealthCheckService {
     if (systemId) conditions.push(eq(healthCheckRuns.systemId, systemId));
     if (configurationId)
       conditions.push(eq(healthCheckRuns.configurationId, configurationId));
-    if (teamScope) {
-      // drizzle's inArray rejects empty arrays, so only include non-empty
-      // branches of the OR.
-      const scopeBranches = [];
-      if (teamScope.configurationIds.length > 0) {
-        scopeBranches.push(
-          inArray(healthCheckRuns.configurationId, teamScope.configurationIds),
-        );
-      }
-      if (teamScope.systemIds.length > 0) {
-        scopeBranches.push(
-          inArray(healthCheckRuns.systemId, teamScope.systemIds),
-        );
-      }
-      if (scopeBranches.length === 0) {
-        // Defensive: an empty scope must never widen to the full feed.
-        return { runs: [], total: 0 };
-      }
+    if (access) {
       conditions.push(
-        scopeBranches.length === 1 ? scopeBranches[0] : or(...scopeBranches),
+        historyClausesSql({
+          clauses: access,
+          configurationColumn: healthCheckRuns.configurationId,
+          systemColumn: healthCheckRuns.systemId,
+        }),
       );
     }
     if (startDate) conditions.push(gte(healthCheckRuns.timestamp, startDate));

@@ -24,6 +24,7 @@ The types are in [`ConfigMeta`](https://github.com/enyineer/checkstack/blob/main
 | `x-secret-env` | `withConfigMeta` on a record | Maps environment variable names to secrets |
 | `x-templatable` | `configString` | `{{ ... }}` is rendered at run time |
 | `x-destination` | `configString`, `configNumber` | Says where credentials are sent |
+| `x-step-destination` | `configString` | The same for an address the collector renders itself, such as a flow step's URL |
 | `x-options-resolver`, `x-depends-on`, `x-searchable` | `field.options` | A dropdown filled at run time |
 | `x-options-style` | `configString` | `select` (default) or `catalog`: a dialog that shows each option's description |
 | `x-resource` | `field.resource` | A picker over systems, checks, streams and other objects |

@@ -14,6 +14,7 @@
  * Gated behind `CHECKSTACK_IT=1`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { UNRESTRICTED_READ_SCOPE } from "@checkstack/common";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -177,7 +178,7 @@ describe.skipIf(!isIntegrationEnabled())("runs viewer server-side filters (real 
       expect(total).toBe(2);
       const scoped = await service.getDetailedHistory({
         latestFailureOf: [{ configurationId: CONFIG_ID, systemId: "sys-1" }],
-        teamScope: { configurationIds: [], systemIds: ["sys-2"] },
+        access: [{ configuration: UNRESTRICTED_READ_SCOPE, system: { kind: "ids", ids: ["sys-2"] } }],
         sortOrder: "desc",
         limit: 100,
       });

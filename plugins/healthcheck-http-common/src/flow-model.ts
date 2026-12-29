@@ -14,6 +14,7 @@ import {
   RuleMatchModeSchema,
   RuleOperatorSchema,
   RuleSeveritySchema,
+  configString,
   defineFieldKind,
 } from "@checkstack/common";
 
@@ -167,8 +168,9 @@ export const requestStepSchema = z.object({
     .describe("Stable step id (a-z, 0-9, _). It keys history and ${{ steps.<id>.<variable> }}."),
   name: z.string().min(1).max(100).describe("Readable step name, e.g. Log in."),
   method: z.enum(HTTP_STEP_METHODS).default("GET").describe("HTTP method."),
-  url: z
-    .string()
+  // The check's token, password and client certificate go to this address. The
+  // runner renders it and compares it with the allowed hosts itself.
+  url: configString({ "x-step-destination": true })
     .min(1)
     .max(MAX_URL_CHARS)
     .describe(

@@ -149,7 +149,7 @@ env.registerInit({
 
 A `${{ secrets.NAME }}` reference is resolved at run time with no notion of who wrote it, so whoever can save a reference can make a run use that secret (and, with a script or a URL they control, exfiltrate it). The reference is therefore authorized when the configuration that carries it is SAVED:
 
-- Only references **newly added** compared to the stored version are checked. Existing configurations keep saving and running untouched; there is no run-time enforcement. Automations are stricter: a reference the automation already has is checked again when another step, address or script uses it.
+- Only references **newly added** compared to the stored version are checked. Existing configurations keep saving and running untouched; there is no run-time enforcement. Health checks and automations check a reference they already have again when another field, step, address or script uses it.
 - A newly added reference is allowed when the caller holds the **global manage rule of the resource being saved** (for example `healthcheck.healthcheck.manage` for a health check, `automation.automation.manage` for an automation), or holds **`secrets.secret-reference.operate`** ("Reference secrets in configurations you author"). Wildcard admins pass naturally. The rule is NOT default-granted.
 - Otherwise the write fails with `FORBIDDEN`, naming every rejected secret. Team-scoped managers (a team grant, no global rule) need `secrets.secret-reference.operate` to add references.
 - Trusted service principals (GitOps apply, S2S) are allowed: GitOps repository contributors are trusted to the same degree as the platform itself.
@@ -174,12 +174,13 @@ References are collected schema-free: every `${{ secrets.NAME }}` template anywh
 
 ### Kept secrets and destination changes
 
-The configuration editor round-trips a redacted config, so a blank or absent `secret()` field means "keep the stored value". Without a guard, a team-scoped manager could change where a check connects while keeping a credential they never saw, and the platform would send it to the new destination. Health-check updates (`updateConfiguration`) therefore apply a second handler-enforced rule:
+The configuration editor round-trips a redacted config, so a blank or absent `secret()` field means "keep the stored value". Without a guard, a team-scoped manager could change where a check connects while keeping a credential they never saw, and the platform would send it to the new destination. Saving (`updateConfiguration`) and testing (`testNow`) an existing health check therefore apply a second handler-enforced rule:
 
 - Plugins mark every field that defines where a probe connects or sends credentials with the `x-destination` metadata: hosts, URLs, base URLs, ports, and proxy URLs. Mark them in every strategy and collector config schema that also has `x-secret` fields.
-- When an update changes any `x-destination` value AND keeps any stored `secret()` value (blank or absent, or a `${{ secrets.NAME }}` reference sent back unchanged), the caller must hold the global `healthcheck.healthcheck.manage` rule, hold `secrets.secret-reference.operate` (or `*`), or be a trusted service (GitOps apply, S2S).
-- Otherwise the update fails with `FORBIDDEN` and a message such as "Re-enter password when changing host". The error data lists the field paths (`secretFields`, `destinationFields`, for example `config.password` and `collectors[<entryId>].url`).
-- Re-entering the secret (a non-blank value) or clearing it passes. Edits that change no destination are unaffected.
+- An address that receives the check's credentials but that the collector renders itself while it runs, such as the URL of a flow step, gets `x-step-destination` instead. It follows the same rule here, but the execution engine does not compare it with the allowed hosts: the collector must do that (see [Templated addresses](#templated-addresses)).
+- Using a stored secret somewhere new needs the global `healthcheck.healthcheck.manage` rule, `secrets.secret-reference.operate` (or `*`), or a trusted service (GitOps apply, S2S). New means: a destination changed while a stored `secret()` value is kept (blank or absent, or a `${{ secrets.NAME }}` reference sent back unchanged); a stored value or reference is put into another field, another collector or a check of another type; or a script, step or header changed that can read a secret from the same collector's `secretEnv`.
+- Otherwise the call fails with `FORBIDDEN` and a message such as "Re-enter password when changing host". The error data lists the field paths (`secretFields`, `destinationFields`, for example `config.password` and `collectors[<entryId>].url`).
+- Re-entering the secret (a non-blank value) or clearing it passes. Other edits are unaffected, and an exact copy of a collector is no new use.
 - The check spans the whole configuration, because a secret in one scope can be sent to a destination in another: the HTTP strategy's bearer token goes to the HTTP request collector's `url`. A new collector entry's destination counts as changed.
 - Destination values compare raw: a templated value such as `{{ environment.host }}` only counts as changed when its text changes. A blank value equals the field's schema default. Who may change the values behind a template is a different question: see [Templated addresses](#templated-addresses).
 
@@ -240,7 +241,7 @@ It refuses three things, unless the caller is a service, holds your global manag
 
 | Kind | What happened |
 | --- | --- |
-| `destination` | An `x-destination` field changed while a stored secret is kept (blank, a marker, or the same `${{ secrets.NAME }}` reference) |
+| `destination` | An `x-destination` or `x-step-destination` field changed while a stored secret is kept (blank, a marker, or the same `${{ secrets.NAME }}` reference) |
 | `moved` | A reference or marker is in a field that did not hold it before, also at an unchanged address |
 | `code` | Text in a scope with a `secretEnv` mapping changed: a script body, a step, a header. Numbers, switches and fixed choices do not count |
 

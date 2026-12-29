@@ -220,7 +220,7 @@ Aggregated data access follows the same tiered access model as raw data:
 | Endpoint | Access | Returns |
 |----------|------------|---------|
 | `getAggregatedHistory` | `healthcheck.status` (global), or a team grant on the system; a team-private check also needs a grant on the check | Core metrics only (`AggregatedBucketBase`) |
-| `getDetailedAggregatedHistory` | Health check manage, globally or through a team grant on the check or the system | Core metrics + `aggregatedResult` |
+| `getDetailedAggregatedHistory` | Health check manage through a team grant on the check or the system, or health check or system manage globally when neither the check nor the system is private to other teams | Core metrics + `aggregatedResult` |
 
 ## Keep aggregated results small
 

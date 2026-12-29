@@ -19,13 +19,14 @@ export type TestNowAccess =
  * contract admits anyone who may manage SOME health check, `{ by: "type" }`):
  *
  * - `existingConfigurationId` merges THAT check's stored secrets into the
- *   draft, so the caller must manage that check (the global manage rule, or a
- *   team manage grant on it).
+ *   draft, so the caller must manage that check (the global manage rule on a
+ *   check that is not private to other teams, or a team manage grant on it).
  * - `systemId` feeds the system's name and catalog metadata into templates
  *   (and so into the run output), so the caller must be able to read that
- *   system (the global system read rule, or a team read grant on it).
+ *   system (likewise: the global read rule, or a team read grant).
  *
- * Services pass. Fails CLOSED when the grant lookup errors.
+ * The global rule is handed to the platform's decision, never answered here: a
+ * private object ignores it. Services pass. Fails CLOSED when the grant lookup errors.
  */
 export async function resolveTestNowAccess({
   auth,
@@ -43,17 +44,17 @@ export async function resolveTestNowAccess({
   const rules = user.accessRules ?? [];
 
   try {
-    if (
-      existingConfigurationId &&
-      !isRuleGranted({ granted: rules, rule: QUALIFIED_CONFIGURATION_MANAGE_RULE })
-    ) {
+    if (existingConfigurationId) {
       const check = await auth.check({
         userId: user.id,
         userType: user.type,
         objectType: healthCheckResourceTypes.configuration,
         objectId: existingConfigurationId,
         action: "manage",
-        hasGlobalAccess: false,
+        hasGlobalAccess: isRuleGranted({
+          granted: rules,
+          rule: QUALIFIED_CONFIGURATION_MANAGE_RULE,
+        }),
       });
       if (!check.hasAccess) {
         return {
@@ -63,17 +64,17 @@ export async function resolveTestNowAccess({
         };
       }
     }
-    if (
-      systemId &&
-      !isRuleGranted({ granted: rules, rule: QUALIFIED_SYSTEM_READ_RULE })
-    ) {
+    if (systemId) {
       const check = await auth.check({
         userId: user.id,
         userType: user.type,
         objectType: catalogResourceTypes.system,
         objectId: systemId,
         action: "read",
-        hasGlobalAccess: false,
+        hasGlobalAccess: isRuleGranted({
+          granted: rules,
+          rule: QUALIFIED_SYSTEM_READ_RULE,
+        }),
       });
       if (!check.hasAccess) {
         return {

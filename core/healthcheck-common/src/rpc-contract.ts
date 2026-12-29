@@ -379,6 +379,16 @@ export const healthCheckContract = {
     // Editor utility with no saved instance to scope on (a draft): MANAGE on
     // any check or the create capability lets a team-scoped manager test.
     instanceAccess: { by: "type", action: "manage" },
+    // test-now-access.ts, secret-reference-access.ts and
+    // destination-secret-access.ts + their behavioral tests.
+    accessNote: {
+      summary:
+        "testing an edit of a saved check (existingConfigurationId) also " +
+        "requires manage on that check, and systemId requires read on that " +
+        "system. Secrets follow the rules of saving: a new reference, or a " +
+        "stored secret used somewhere new, requires global health-check manage " +
+        "or secrets.secret-reference.operate.",
+    },
   })
     .input(TestNowInputSchema)
     .output(ResultEnvelopeSchema),
@@ -581,12 +591,11 @@ export const healthCheckContract = {
       summary:
         "a NEWLY added ${{ secrets.NAME }} reference (strategy/collector config " +
         "or secretEnv) additionally requires global health-check manage OR " +
-        "secrets.secret.use.manage; unchanged references are not re-checked. " +
-        "Changing an x-destination field (host, URL, port, proxy URL) while a " +
-        "stored x-secret value is kept (blank = keep existing, or an unchanged " +
-        "reference) also requires global health-check manage, " +
-        "secrets.secret.use.manage, or a service caller; otherwise re-enter " +
-        "or clear the secret.",
+        "secrets.secret-reference.operate. The same is required to use a stored " +
+        "secret (blank = keep existing, or an unchanged reference) somewhere " +
+        "new: at a changed address (host, URL, port, proxy URL, step URL), in " +
+        "another field, collector or type of check, or in a changed script or " +
+        "step that can read it from secretEnv; otherwise re-enter or clear it.",
     },
   })
     .route({ method: "PATCH" })
@@ -1310,11 +1319,11 @@ export const healthCheckContract = {
 
   /**
    * Global run-history feed (the History page). AUTHORIZED IN THE HANDLER,
-   * not declaratively: the caller needs global `configuration.manage` (full
-   * feed) OR a team manage grant on a configuration OR manage access to a
-   * SYSTEM (a system's owning team sees ALL of its runs, whoever owns the
-   * configuration) - the feed is then filtered to exactly those
-   * configurations/systems. That OR-with-row-filtering on a PAGINATED list is
+   * not declaratively: the caller needs a team manage grant on a configuration
+   * OR on a SYSTEM (a system's owning team sees ALL of its runs, whoever owns
+   * the configuration), OR one of the two manage rules globally (every run but
+   * those of configurations and systems private to other teams) - the feed is
+   * then filtered to exactly those runs. That OR-with-row-filtering on a PAGINATED list is
    * not expressible with the middleware's instanceAccess modes (`listFilter`
    * post-filters by each row's own id and would corrupt `total`/paging; run
    * rows are keyed by run id, grants by configuration/system id), so `access`
@@ -1336,8 +1345,9 @@ export const healthCheckContract = {
     // `.claude/rules/rlac.md`.
     accessNote: {
       summary:
-        "requires health-check MANAGE globally, OR a team manage grant on a " +
-        "referenced configuration or system; detailed run data is otherwise denied.",
+        "requires a team manage grant on the run's configuration or system, OR " +
+        "health-check or system MANAGE globally. A global rule does not cover " +
+        "runs of a configuration or system that is private to other teams.",
     },
   })
     .input(
@@ -1420,8 +1430,7 @@ export const healthCheckContract = {
   /**
    * Single-run detail. AUTHORIZED IN THE HANDLER against the fetched run's
    * OWN configuration/system (so the anchor cannot be spoofed via input):
-   * global `configuration.manage`, a team manage grant on the run's
-   * configuration, or manage access to the run's system. An unauthorized
+   * the rule of `getDetailedHistory` for that one run. An unauthorized
    * caller gets the same explicit `null` as a missing run - run ids don't leak
    * existence. `access` is deliberately empty; see `history-access.ts`.
    */
@@ -1500,9 +1509,8 @@ export const healthCheckContract = {
   /**
    * Detailed per-configuration aggregated history (charts on the history
    * detail page / drawer). AUTHORIZED IN THE HANDLER on the input
-   * (`configurationId`, `systemId`) pair - exactly the slice it returns:
-   * global `configuration.manage`, a team manage grant on the configuration,
-   * or manage access to the system. `authenticated` (was `public`): anonymous
+   * (`configurationId`, `systemId`) pair - exactly the slice it returns, by
+   * the rule of `getDetailedHistory`. `authenticated` (was `public`): anonymous
    * callers can never hold any of those, so a public userType only produced
    * guaranteed-403 attempts. `access` is deliberately empty; see
    * `history-access.ts`.

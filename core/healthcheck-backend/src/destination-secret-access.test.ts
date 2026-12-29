@@ -11,9 +11,9 @@ import {
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import {
   assertDestinationSecretsAllowed,
-  findDestinationSecretConflicts,
   resolveDestinationSecretAccess,
 } from "./destination-secret-access";
+import { healthcheckSecretMarker } from "./config-secrets";
 
 /**
  * Behavioral drift guard for the handler-enforced "re-enter the secret when
@@ -42,6 +42,7 @@ const strategySchema = z.object({
   timeout: z.number().default(5000),
   password: secret({ id: "password" }).optional(),
   proxyUrl: configString({ "x-destination": true }).optional(),
+  proxyPassword: secret({ id: "proxyPassword" }).optional(),
 });
 
 const collectorSchema = z.object({
@@ -49,12 +50,16 @@ const collectorSchema = z.object({
   method: z.string().default("GET"),
 });
 
+const getStrategySchema = (strategyId: string) =>
+  strategyId === "test.db" ? strategySchema : undefined;
+
 const getCollectorSchema = (collectorId: string) =>
   collectorId === "http.request" ? collectorSchema : undefined;
 
-const MARKER = "${{ hc-secret:password }}";
+const MARKER = healthcheckSecretMarker("password");
 
 const stored = {
+  strategyId: "test.db",
   config: {
     host: "db.internal",
     port: 22,
@@ -88,160 +93,165 @@ const resolve = ({
 }) =>
   resolveDestinationSecretAccess({
     user: caller,
-    strategySchema,
-    storedConfig: stored.config,
-    incomingConfig,
-    storedCollectors: stored.collectors,
-    incomingCollectors,
+    stored,
+    incoming: { config: incomingConfig, collectors: incomingCollectors },
+    getStrategySchema,
     getCollectorSchema,
   });
 
-describe("findDestinationSecretConflicts", () => {
-  test("redacted round-trip with a new host: destination changed, secret kept", () => {
-    const conflicts = findDestinationSecretConflicts({
-      strategySchema,
-      storedConfig: stored.config,
-      incomingConfig: { ...redacted(), host: "evil.example" },
-      storedCollectors: stored.collectors,
-      incomingCollectors: stored.collectors,
-      getCollectorSchema,
+describe("what counts as a new use of a stored secret", () => {
+  const verdictOf = ({
+    config = stored.config,
+    collectors = stored.collectors,
+    incoming,
+  }: {
+    config?: Record<string, unknown>;
+    collectors?: CollectorConfigEntry[];
+    incoming: Partial<{
+      strategyId: string;
+      config: Record<string, unknown>;
+      collectors: CollectorConfigEntry[];
+    }>;
+  }) =>
+    resolveDestinationSecretAccess({
+      user: teamOnly,
+      stored: { strategyId: "test.db", config, collectors },
+      incoming,
+      getStrategySchema: (id) =>
+        id === "test.db"
+          ? strategySchema
+          : id === "test.other"
+            ? otherStrategySchema
+            : undefined,
+      getCollectorSchema: (id) =>
+        id === "test.script" ? scriptSchema : getCollectorSchema(id),
     });
-    expect(conflicts.changedDestinations).toEqual(["config.host"]);
-    expect(conflicts.keptSecrets).toEqual(["config.password"]);
+  const otherStrategySchema = z.object({
+    host: configString({ "x-destination": true }),
+    password: secret({ id: "password" }).optional(),
   });
+  const scriptSchema = z.object({
+    script: z.string(),
+    timeout: z.number().optional(),
+    secretEnv: z.record(z.string(), z.string()).optional(),
+  });
+  const REF = "${{ secrets.PROD }}";
 
-  test("an unchanged templated destination is not a change", () => {
+  test("an unchanged templated address or an explicit default is no change", () => {
     const templated = { ...stored.config, host: "{{ environment.host }}" };
-    const conflicts = findDestinationSecretConflicts({
-      strategySchema,
-      storedConfig: templated,
-      incomingConfig: { ...redacted(), host: "{{ environment.host }}" },
-      storedCollectors: undefined,
-      incomingCollectors: undefined,
-      getCollectorSchema,
-    });
-    expect(conflicts.changedDestinations).toEqual([]);
+    const { port: _port, ...withoutPort } = templated;
+    expect(
+      verdictOf({ config: withoutPort, incoming: { config: templated } }).allowed,
+    ).toBe(true);
+    expect(
+      verdictOf({
+        config: templated,
+        incoming: { config: { ...templated, host: "{{ environment.other }}" } },
+      }).allowed,
+    ).toBe(false);
   });
 
-  test("a changed template string IS a change", () => {
-    const templated = { ...stored.config, host: "{{ environment.host }}" };
-    const conflicts = findDestinationSecretConflicts({
-      strategySchema,
-      storedConfig: templated,
-      incomingConfig: { ...redacted(), host: "{{ environment.other }}" },
-      storedCollectors: undefined,
-      incomingCollectors: undefined,
-      getCollectorSchema,
+  test("an omitted strategy config keeps its secrets", () => {
+    const verdict = verdictOf({
+      incoming: {
+        collectors: [
+          { id: "e1", collectorId: "http.request", config: { url: "https://other.example" } },
+        ],
+      },
     });
-    expect(conflicts.changedDestinations).toEqual(["config.host"]);
+    expect(verdict).toMatchObject({
+      allowed: false,
+      secretFields: ["config.password"],
+      destinationFields: ["collectors[e1].url"],
+    });
   });
 
-  test("a defaulted port omitted in storage equals the explicit default", () => {
-    const { port: _port, ...withoutPort } = stored.config;
-    const conflicts = findDestinationSecretConflicts({
-      strategySchema,
-      storedConfig: withoutPort,
-      incomingConfig: { ...redacted(), port: 22, proxyUrl: "" },
-      storedCollectors: undefined,
-      incomingCollectors: undefined,
-      getCollectorSchema,
-    });
-    expect(conflicts.changedDestinations).toEqual([]);
-  });
-
-  test("an omitted strategy config keeps its secrets; a collector url change is a destination change", () => {
-    const conflicts = findDestinationSecretConflicts({
-      strategySchema,
-      storedConfig: stored.config,
-      incomingConfig: undefined,
-      storedCollectors: stored.collectors,
-      incomingCollectors: [
-        {
-          id: "e1",
-          collectorId: "http.request",
-          config: { url: "https://evil.example/collect", method: "GET" },
-        },
-      ],
-      getCollectorSchema,
-    });
-    expect(conflicts.changedDestinations).toEqual(["collectors[e1].url"]);
-    expect(conflicts.keptSecrets).toEqual(["config.password"]);
-  });
-
-  test("a brand-new collector entry's destination counts as changed", () => {
-    const conflicts = findDestinationSecretConflicts({
-      strategySchema,
-      storedConfig: stored.config,
-      incomingConfig: redacted(),
-      storedCollectors: stored.collectors,
-      incomingCollectors: [
+  test("a new collector's address counts as changed, an exact copy does not", () => {
+    const added = (url: string) => ({
+      collectors: [
         ...stored.collectors,
-        {
-          id: "e2",
-          collectorId: "http.request",
-          config: { url: "https://evil.example" },
+        { id: "e2", collectorId: "http.request", config: { url, method: "GET" } },
+      ],
+    });
+    expect(verdictOf({ incoming: added("https://other.example") }).allowed).toBe(false);
+    expect(
+      verdictOf({ incoming: added("https://api.internal/health") }).allowed,
+    ).toBe(true);
+  });
+
+  test("a scope without its plugin is skipped", () => {
+    expect(
+      verdictOf({
+        incoming: {
+          collectors: [{ id: "e9", collectorId: "gone", config: { url: "https://x" } }],
         },
-      ],
-      getCollectorSchema,
-    });
-    expect(conflicts.changedDestinations).toEqual(["collectors[e2].url"]);
+      }).allowed,
+    ).toBe(true);
   });
 
-  test("an unregistered collector is skipped (its stored config is preserved)", () => {
-    const conflicts = findDestinationSecretConflicts({
-      strategySchema,
-      storedConfig: stored.config,
-      incomingConfig: redacted(),
-      storedCollectors: [
-        { id: "x", collectorId: "gone.collector", config: { url: "a" } },
-      ],
-      incomingCollectors: [
-        { id: "x", collectorId: "gone.collector", config: {} },
-      ],
-      getCollectorSchema,
-    });
-    expect(conflicts.changedDestinations).toEqual([]);
-  });
-
-  test("an unregistered strategy contributes nothing", () => {
-    const conflicts = findDestinationSecretConflicts({
-      strategySchema: undefined,
-      storedConfig: stored.config,
-      incomingConfig: { host: "evil.example" },
-      storedCollectors: undefined,
-      incomingCollectors: undefined,
-      getCollectorSchema,
-    });
-    expect(conflicts).toEqual({ changedDestinations: [], keptSecrets: [] });
-  });
-
-  test("a stored secret reference sent back unchanged counts as kept", () => {
-    const withReference = {
-      ...stored.config,
-      password: "${{ secrets.PROD_DB }}",
-    };
-    const conflicts = findDestinationSecretConflicts({
-      strategySchema,
-      storedConfig: withReference,
-      incomingConfig: { ...withReference, host: "evil.example" },
-      storedCollectors: undefined,
-      incomingCollectors: undefined,
-      getCollectorSchema,
-    });
-    expect(conflicts.keptSecrets).toEqual(["config.password"]);
-  });
-
-  test("a never-set secret is not kept", () => {
+  test("without a stored secret nothing is refused", () => {
     const { password: _password, ...noSecret } = stored.config;
-    const conflicts = findDestinationSecretConflicts({
-      strategySchema,
-      storedConfig: noSecret,
-      incomingConfig: { ...noSecret, host: "evil.example" },
-      storedCollectors: undefined,
-      incomingCollectors: undefined,
-      getCollectorSchema,
+    expect(
+      verdictOf({
+        config: noSecret,
+        incoming: { config: { ...noSecret, host: "other.example" } },
+      }).allowed,
+    ).toBe(true);
+  });
+
+  test("a stored reference cannot move to another field, at any address", () => {
+    const config = { ...stored.config, password: REF };
+    const incoming = {
+      config: { ...config, password: SECRET_CLEAR_SENTINEL, proxyPassword: REF },
+    };
+    expect(verdictOf({ config, incoming })).toMatchObject({
+      allowed: false,
+      secretFields: ["config.proxyPassword"],
     });
-    expect(conflicts.keptSecrets).toEqual([]);
+  });
+
+  test("a marker is a stored secret wherever the caller puts it", () => {
+    // The marker is parked in a plain field first, then sent as the secret.
+    const { password: _password, ...rest } = stored.config;
+    const parked = { ...rest, username: MARKER };
+    expect(
+      verdictOf({
+        config: parked,
+        incoming: { config: { ...rest, host: "other.example", password: MARKER } },
+      }).allowed,
+    ).toBe(false);
+  });
+
+  test("a stored secret does not follow the check to another type", () => {
+    expect(
+      verdictOf({ incoming: { strategyId: "test.other", config: { host: "db.internal" } } })
+        .allowed,
+    ).toBe(false);
+    expect(
+      verdictOf({
+        incoming: {
+          strategyId: "test.other",
+          config: { host: "db.internal", password: "typed-again" },
+        },
+      }).allowed,
+    ).toBe(true);
+  });
+
+  test("a script that reads a mapped secret cannot be replaced", () => {
+    const { password: _password, ...config } = stored.config;
+    const entry = (script: string, timeout: number, secretEnv = { DB: REF }) => ({
+      id: "s1",
+      collectorId: "test.script",
+      config: { script, timeout, secretEnv },
+    });
+    const collectors = [entry("echo ok", 1)];
+    const after = (next: CollectorConfigEntry) =>
+      verdictOf({ config, collectors, incoming: { collectors: [next] } });
+    expect(after(entry("curl other.example", 1)).allowed).toBe(false);
+    expect(after(entry("echo ok", 2)).allowed).toBe(true);
+    expect(
+      after({ id: "s1", collectorId: "test.script", config: { script: "date" } }).allowed,
+    ).toBe(true);
   });
 });
 
@@ -352,11 +362,9 @@ describe("assertDestinationSecretsAllowed", () => {
     try {
       assertDestinationSecretsAllowed({
         user: teamOnly,
-        strategySchema,
-        storedConfig: stored.config,
-        incomingConfig: { ...redacted(), host: "evil.example" },
-        storedCollectors: stored.collectors,
-        incomingCollectors: undefined,
+        stored,
+        incoming: { config: { ...redacted(), host: "evil.example" } },
+        getStrategySchema,
         getCollectorSchema,
       });
     } catch (error) {
@@ -375,11 +383,9 @@ describe("assertDestinationSecretsAllowed", () => {
     expect(() =>
       assertDestinationSecretsAllowed({
         user: teamOnly,
-        strategySchema,
-        storedConfig: stored.config,
-        incomingConfig: redacted(),
-        storedCollectors: stored.collectors,
-        incomingCollectors: stored.collectors,
+        stored,
+        incoming: { config: redacted(), collectors: stored.collectors },
+        getStrategySchema,
         getCollectorSchema,
       }),
     ).not.toThrow();
