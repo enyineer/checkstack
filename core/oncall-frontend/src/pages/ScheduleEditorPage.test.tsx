@@ -67,6 +67,17 @@ const api = ({ getFails = false }: { getFails?: boolean } = {}) =>
     },
     createSchedule: async () => ({ id: "sched-new" }),
     updateSchedule: async () => ({ id: "sched-1" }),
+    previewScheduleWarnings: async ({ userIds }: { userIds: string[] }) =>
+      userIds.includes("u2")
+        ? [
+            {
+              kind: "no-alert-channel" as const,
+              userId: "u2",
+              name: "Bob",
+              message: "Bob has no working notification channel",
+            },
+          ]
+        : [],
     whoIsOnCallForSchedules: async () => ({
       schedules: {
         "sched-1": { current: [{ userId: "u1", name: "Alice" }], unknownReason: null },
@@ -257,5 +268,19 @@ describe("schedule editor: edit", () => {
     });
     expect(await view.findByText("Could not load the schedule.")).toBeTruthy();
     expect(nameInput(view)).toBeNull();
+  });
+});
+
+describe("schedule editor: people no channel reaches", () => {
+  it("names them next to the layers", async () => {
+    const view = await renderPlugin({
+      plugin: oncallPlugin,
+      route: oncallRoutes.routes.scheduleEdit,
+      routeParams: { scheduleId: "sched-1" },
+      apis: [api(), ...enrichment],
+    });
+    expect(
+      await view.findByText("1 person can only be reached in the app"),
+    ).toBeTruthy();
   });
 });

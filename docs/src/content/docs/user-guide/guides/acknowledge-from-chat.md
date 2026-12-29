@@ -74,11 +74,11 @@ Plain webhooks cannot reply to a message, so an update is a new message that quo
      -d "secret_token=<WEBHOOK_SECRET>"
    ```
 
-Telegram includes the secret in a header on every call and Checkstack rejects calls without it. Updates reply to the first message and, if that message was deleted, are sent as a new one.
+Telegram includes the secret in a header on every call and Checkstack rejects calls without it. The private reply with the link and the code arrives as a message in your own chat with the bot. If nothing arrives, open the bot, press **Start** and click **Acknowledge** again. Updates reply to the first message and, if that message was deleted, are sent as a new one.
 
 ### Microsoft Teams
 
-Teams delivers cards through Graph chats, which cannot thread or carry action buttons. Updates arrive as separate messages with an "Update:" or "Resolved:" prefix. Digests and quiet hours work as everywhere else.
+The bot posts cards to one-to-one chats, which cannot thread. The cards carry no Acknowledge button. Updates arrive as separate messages with an "Update:" or "Resolved:" prefix. Digests and quiet hours work as everywhere else.
 
 > [!IMPORTANT]
 > Checkstack must be reachable from the chat platform at the URLs above, and `BASE_URL` must be set so the link in the "link your account" reply is a full address.

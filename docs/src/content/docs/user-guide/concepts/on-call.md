@@ -96,6 +96,7 @@ An **on-call alert** goes to the people on call and must be acknowledged. It is 
 - It is **critical** and bypasses quiet hours and digests, even when you turned the critical bypass off. It goes to every channel you use, including phone calls.
 - It carries an **Acknowledge** button (Slack, Discord, Telegram) and, in a phone call, a key press.
 - It **escalates**: when nobody acknowledges within the time of the step, the next step of the policy is alerted. After the last step the policy starts again as many times as it says. Then the alert ends as **Nobody answered**, and the team that owns the system is told.
+- It **does not wait for people who were not told**: when no channel outside Checkstack reached anybody of a step, the next step follows after at most 2 minutes, and the timeline says so. The last step of the policy keeps its time. When a channel failed (rather than nobody having one), a repeat of the whole policy also keeps its time, so an outage of the channel does not use up the repeats.
 - It can **escalate early from a phone call**. A call flow can offer an Escalate key: pressing it alerts the next step at once, and **Decline** only records that you declined. See [What the outcome cards do](/checkstack/user-guide/concepts/call-flows/#what-the-outcome-cards-do).
 
 ### When an on-call alert opens
@@ -117,7 +118,7 @@ Answering one alert never answers another alert of the same system. **Acknowledg
 Being alerted is enough to acknowledge **that alert**: the Acknowledge button, the chat button and the phone key work for everyone the alert was sent to, even without the **Respond to on-call alerts** capability. It grants nothing else. On Home it covers the alerts sent to you. Answering other alerts and resolving still need the capability (or the Responder role of the team).
 
 > [!IMPORTANT]
-> When you save a policy, and while you edit it, the editor lists the people it alerts who lack the **Respond to on-call alerts** capability. They are still alerted and can acknowledge the alerts sent to them. Give them the capability or the team Responder role if they should also answer other alerts or resolve alerts.
+> When you save a policy, and while you edit it, the editor lists the people it alerts who lack the **Respond to on-call alerts** capability. They are still alerted and can acknowledge the alerts sent to them. Give them the capability or the team Responder role if they should also answer other alerts or resolve alerts. It also lists the people no channel outside Checkstack reaches: nothing is set up or confirmed, or they switched every channel off. An alert to them only appears in the app. The schedule editor shows the same for the people of its layers, and Home counts the systems concerned as a [coverage gap](/checkstack/user-guide/concepts/home/#coverage-gaps).
 
 ### The timeline
 

@@ -14,6 +14,7 @@ import {
   type NotificationThreadRef,
   type RichNotification,
   type WebhookEgressOptions,
+  urlHostForLog,
   validateWebhookUrl,
 } from "@checkstack/notification-backend-api";
 import { SUBJECT_STATUS_EMOJI } from "@checkstack/notification-common";
@@ -154,7 +155,7 @@ const discordTeamAddressSchema = defineForm(
       {
         id: "channel",
         title: "Team channel",
-        description: "Where the team's alerts land. A webhook, a picked channel, or both.",
+        description: "Where the team's alerts land. A webhook or a picked channel. With both, the webhook is used.",
       },
     ],
   },
@@ -612,14 +613,16 @@ function createDiscordStrategy({
   }: {
     webhookUrl: string;
     logger: Logger;
-  }): Promise<string | undefined> => {
+  }): Promise<{ error: string; failure: NotificationFailureKind } | undefined> => {
     const validation = await validateWebhookUrl({
       url: webhookUrl,
       lookupFn: egress.lookupFn,
     });
     if (validation.ok) return undefined;
-    logger.warn(`Blocked Discord delivery to ${webhookUrl}: ${validation.error}`);
-    return validation.error;
+    logger.warn(
+      `Blocked Discord delivery to ${urlHostForLog({ url: webhookUrl })}: ${validation.error}`,
+    );
+    return { error: validation.error, failure: validation.failure };
   };
 
   type Deliverable = Exclude<DiscordTarget, { kind: "none" }>;
@@ -722,12 +725,12 @@ function createDiscordStrategy({
     userConfig: Partial<DiscordUserConfig> | undefined;
     strategyConfig: DiscordConfig;
     logger: Logger;
-  }): Promise<Deliverable | { error: string }> => {
+  }): Promise<Deliverable | { error: string; failure: NotificationFailureKind }> => {
     const target = discordTargetOf({ contact, userConfig, strategyConfig });
-    if (target.kind === "none") return { error: target.error };
+    if (target.kind === "none") return { error: target.error, failure: "permanent" };
     if (target.kind === "webhook") {
       const blocked = await guard({ webhookUrl: target.webhookUrl, logger });
-      if (blocked) return { error: blocked };
+      if (blocked) return blocked;
     }
     return target;
   };
@@ -803,7 +806,7 @@ function createDiscordStrategy({
       const { contact, userConfig, notification, logger, strategyConfig } = context;
 
       const target = await resolveTarget({ contact, userConfig, strategyConfig, logger });
-      if ("error" in target) return { ok: false, failure: "permanent", error: target.error };
+      if ("error" in target) return { ok: false, failure: target.failure, error: target.error };
 
       // The button only works when the application can verify the click.
       const interactive = discordInteractionHandler.isEnabled({ strategyConfig });
@@ -877,7 +880,7 @@ function createDiscordStrategy({
     ): Promise<NotificationDeliveryResult> {
       const { contact, userConfig, digest, logger, strategyConfig } = context;
       const target = await resolveTarget({ contact, userConfig, strategyConfig, logger });
-      if ("error" in target) return { ok: false, failure: "permanent", error: target.error };
+      if ("error" in target) return { ok: false, failure: target.failure, error: target.error };
       const result = await post({
         target,
         message: buildDiscordDigestMessage({ digest }),

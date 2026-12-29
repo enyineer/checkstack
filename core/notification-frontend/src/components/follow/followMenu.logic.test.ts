@@ -45,6 +45,17 @@ describe("toggleAlertType: on", () => {
     ).toEqual({ kind: "set", setting: follow(null) });
   });
 
+  it("keeps the environments of the follow", () => {
+    const narrowed: FollowSetting = {
+      ...follow([MNT]),
+      environmentIds: ["production"],
+      includeUnscoped: false,
+    };
+    expect(
+      toggleAlertType({ direct: narrowed, entry: here("off"), on: true, applicable }),
+    ).toEqual({ kind: "set", setting: { ...narrowed, alertTypeIds: null } });
+  });
+
   it("lifts it from a mute; a mute of nothing else becomes a follow", () => {
     expect(toggleAlertType({ direct: mute([INC]), entry: here("muted"), on: true, applicable })).toEqual({
       kind: "set",

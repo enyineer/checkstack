@@ -7,13 +7,120 @@
  * @module
  */
 
-import { marked } from "marked";
+import { Marked } from "marked";
 import sanitizeHtml from "sanitize-html";
 
-// Configure marked for email-safe HTML
-marked.setOptions({
-  gfm: true, // GitHub Flavored Markdown
-  breaks: true, // Convert \n to <br>
+/** Formatting that may stay in the HTML of a mail. */
+const FORMATTING_TAGS = [
+  "p",
+  "br",
+  "hr",
+  "blockquote",
+  "pre",
+  "code",
+  "span",
+  "div",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "strong",
+  "b",
+  "em",
+  "i",
+  "u",
+  "s",
+  "del",
+  "ins",
+  "sub",
+  "sup",
+  "mark",
+  "ul",
+  "ol",
+  "li",
+  "a",
+  "img",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "caption",
+];
+
+/**
+ * Other HTML that is removed from a message. Left out on purpose: names people
+ * also write as a placeholder (`<path>`, `<body>`, `<address>`). Those stay
+ * in the message as text, like every name that is no HTML at all.
+ */
+const REMOVED_TAGS = [
+  "script",
+  "style",
+  "iframe",
+  "frame",
+  "frameset",
+  "noscript",
+  "embed",
+  "applet",
+  "svg",
+  "math",
+  "html",
+  "head",
+  "meta",
+  "textarea",
+  "canvas",
+  "audio",
+  "video",
+  "picture",
+  "small",
+  "big",
+  "font",
+  "center",
+  "wbr",
+  "kbd",
+  "samp",
+  "abbr",
+  "cite",
+  "dfn",
+  "dl",
+  "dt",
+  "dd",
+  "colgroup",
+  "col",
+  "figure",
+  "figcaption",
+  "article",
+  "aside",
+  "nav",
+];
+
+const MARKUP_TAGS: ReadonlySet<string> = new Set([
+  ...FORMATTING_TAGS,
+  ...REMOVED_TAGS,
+]);
+
+/**
+ * `<timeout>`, `<nil>` or `<service-a>` looks like a tag to a markdown parser,
+ * but it is what the message says. Escaped it stays; the sanitizer would drop it.
+ */
+const keepPlaceholders = (html: string): string =>
+  html.replaceAll(/<\/?([a-z][^\s/<>]*)(?:[\s/][^<>]*)?>/gi, (tag, name: string) =>
+    MARKUP_TAGS.has(name.toLowerCase())
+      ? tag
+      : tag.replace("<", "&lt;").replace(">", "&gt;"),
+  );
+
+// GitHub Flavored Markdown, with \n as <br>.
+const markdownParser = new Marked({
+  gfm: true,
+  breaks: true,
+  renderer: {
+    html: ({ text }) => keepPlaceholders(text),
+  },
 });
 
 /**
@@ -33,46 +140,7 @@ marked.setOptions({
  *   attributes are in the allow-list, so they are removed.
  */
 const EMAIL_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
-  allowedTags: [
-    "p",
-    "br",
-    "hr",
-    "blockquote",
-    "pre",
-    "code",
-    "span",
-    "div",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "strong",
-    "b",
-    "em",
-    "i",
-    "u",
-    "s",
-    "del",
-    "ins",
-    "sub",
-    "sup",
-    "mark",
-    "ul",
-    "ol",
-    "li",
-    "a",
-    "img",
-    "table",
-    "thead",
-    "tbody",
-    "tfoot",
-    "tr",
-    "th",
-    "td",
-    "caption",
-  ],
+  allowedTags: FORMATTING_TAGS,
   allowedAttributes: {
     a: ["href", "name", "title", "target", "rel"],
     img: ["src", "alt", "title", "width", "height"],
@@ -109,11 +177,11 @@ export function sanitizeEmailHtml({ html }: { html: string }): string {
  * ```
  */
 export function markdownToHtml({ markdown }: { markdown: string }): string {
-  // marked.parse can return string | Promise<string>, but with sync config it's
+  // parse can return string | Promise<string>, but with sync config it's
   // always string. `marked` does NOT sanitize, so the rendered HTML is passed
   // through an email-safe sanitizer before it can reach an email body: any
   // `<script>`, `on*=` handler, or `javascript:`/`data:` URL is removed.
-  const rawHtml = marked.parse(markdown) as string;
+  const rawHtml = markdownParser.parse(markdown) as string;
   return sanitizeEmailHtml({ html: rawHtml });
 }
 
@@ -134,14 +202,13 @@ export function markdownToPlainText({
 }: {
   markdown: string;
 }): string {
-  // Convert to HTML first, then strip tags
-  const html = markdownToHtml({ markdown });
-
-  // Decode HTML entities FIRST so any escaped markup like `&lt;script&gt;`
-  // is exposed to the tag stripper in the next pass. `&amp;` must be
-  // decoded last; otherwise `&amp;lt;` would round-trip to `<` and
-  // reintroduce a control character (CodeQL js/double-escaping).
-  let text = html
+  // Tags go first, by a real HTML parser; entities are decoded LAST, so a
+  // written "<" (`&lt;` in the HTML) is text and never starts a tag. `&amp;` is
+  // decoded at the very end, or `&amp;lt;` would turn into "<".
+  const text = sanitizeHtml(markdownToHtml({ markdown }), {
+    allowedTags: [],
+    allowedAttributes: {},
+  })
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
     .replaceAll("&quot;", '"')
@@ -149,37 +216,6 @@ export function markdownToPlainText({
     .replaceAll("&nbsp;", " ")
     .replaceAll("&amp;", "&");
 
-  // Strip HTML tags. Loop until the output stabilizes so adversarial inputs
-  // like `<scr<script>ipt>` cannot leave a residual `<script>` substring
-  // after a single pass (CodeQL js/incomplete-multi-character-sanitization).
-  let previous: string;
-  do {
-    previous = text;
-    text = stripAngleTags(text);
-  } while (text !== previous);
-
   // Collapse multiple whitespace/newlines
-  text = text.replaceAll(/\n\s*\n/g, "\n").trim();
-
-  return text;
-}
-
-/**
- * Remove every `<...>` span: the matches of `/<[^>]*>/g`, found with
- * `indexOf` in linear time (the regex rescans to the end from every `<` when
- * no `>` follows, which is quadratic on text full of `<`).
- */
-function stripAngleTags(text: string): string {
-  let out = "";
-  let emitted = 0;
-  for (;;) {
-    const open = text.indexOf("<", emitted);
-    if (open === -1) break;
-    const close = text.indexOf(">", open + 1);
-    // No `>` after this `<` means no later `<` can close either.
-    if (close === -1) break;
-    out += text.slice(emitted, open);
-    emitted = close + 1;
-  }
-  return emitted === 0 ? text : out + text.slice(emitted);
+  return text.replaceAll(/\n\s*\n/g, "\n").trim();
 }

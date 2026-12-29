@@ -3,7 +3,7 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import { extractErrorMessage, type Logger } from "@checkstack/common";
 import { and, gte, inArray, sql } from "drizzle-orm";
 import * as schema from "./schema";
-import { configOrDefaults } from "./strategy-service";
+import { configOrDefaults, type StrategyService } from "./strategy-service";
 
 /**
  * Whether a channel has every setting it needs to deliver. The one answer for
@@ -23,6 +23,31 @@ export function isChannelConfigured({
   if (config === undefined) return false;
   return strategy.isConfigured?.({ config }) ?? true;
 }
+
+/**
+ * The channels an admin enabled and set up, with their settings, in one read.
+ * One whose stored settings cannot be read is left out: nothing can be sent
+ * through it, and it must not take the others down.
+ */
+export async function enabledStrategies({
+  strategies,
+  strategyService,
+}: {
+  strategies: RegisteredNotificationStrategy[];
+  strategyService: Pick<StrategyService, "getStrategySettings">;
+}): Promise<Array<{ strategy: RegisteredNotificationStrategy; config: unknown }>> {
+  const settings = await strategyService.getStrategySettings({ strategies });
+  return strategies.flatMap((strategy) => {
+    const stored = settings.get(strategy.qualifiedId);
+    if (!stored || !stored.meta.enabled || stored.unreadable) return [];
+    const config = configOrDefaults({ schema: strategy.config, stored: stored.config });
+    return config === undefined ? [] : [{ strategy, config }];
+  });
+}
+
+/** Why a channel whose stored settings are broken does not deliver. */
+export const UNREADABLE_CHANNEL_SETTINGS =
+  "The saved settings cannot be read. Enter them again and save.";
 
 /** What the last deliveries of a channel say about it. */
 export type ChannelDeliveryState =

@@ -63,7 +63,7 @@ Webhook, Slack, Discord, Telegram, email and Backstage serve teams today. Three 
 | Slack | admin bot token (`channels:read`, `groups:read`) | `channelId` | `chat.postMessage` through the bot |
 | Discord | admin bot token and server ID | `channelId` | `POST /channels/<id>/messages` through the bot |
 
-A Slack or Discord team address is a webhook URL, a channel id, or both; a channel-only address reaches `send()` as `contact = slack-channel:<id>` / `discord-channel:<id>` with no `userConfig`, and is delivered through the bot. Telegram cannot list chats (the Bot API has no "list my chats" call), email and webhook have nothing to list, and Microsoft Teams does not serve team channels: Microsoft Graph does not let an application post to a channel without a signed-in user or a Bot Framework bot. Use the Webhook channel with a Teams Workflows webhook for a Teams channel instead.
+A Slack or Discord team address is a webhook URL, a channel id, or both; a channel-only address reaches `send()` as `contact = slack-channel:<id>` / `discord-channel:<id>` with no `userConfig`, and is delivered through the bot. Telegram cannot list chats (the Bot API has no "list my chats" call), email and webhook have nothing to list, and Microsoft Teams does not serve team channels: its bot only messages people. Use the Webhook channel with a Teams Workflows webhook for a Teams channel instead.
 
 A strategy can serve both people and teams. Backstage reaches a person at a proven personal address (`personal`, see [Delivery strategies](/checkstack/developer-guide/backend/notifications/strategies/)) and a team at a group, through the same `send()`: the `contact` is a `user:` ref for a person and a `group:` ref for a team. The two address types are separate generics, `NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress, TPersonalAddress>`.
 
@@ -110,7 +110,7 @@ A team is a read principal of its own (`{ kind: "team", teamId }`), never "the u
 
 ## Delivery
 
-Team delivery runs in the same dispatch as personal delivery, after the follow graph and the team read filter. Each channel gets one delivery row per notification key (idempotent across retries and pods), follow-ups thread under the channel's first message where the strategy supports threads, and `lastDeliveredAt` / `lastError` are stored on the channel for the UI.
+Team delivery runs in the same dispatch as personal delivery, after the follow graph and the team read filter. Each channel gets one delivery row per notification key (idempotent across retries and pods), a message that a newer one of the same thread has overtaken is not sent again, follow-ups thread under the channel's first message where the strategy supports threads, and `lastDeliveredAt` / `lastError` are stored on the channel for the UI.
 
 Team channels reuse the personal delivery machinery rather than a copy of it. The recipient id of a channel in that machinery is `team-channel:<channelId>` (`teamChannelRecipient`), which never collides with a user id:
 

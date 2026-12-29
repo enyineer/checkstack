@@ -12,6 +12,7 @@ import {
   createMemoryDigestStore,
   createMemoryInteractionStore,
 } from "./test-doubles";
+import { UNREADABLE_CHANNEL_SETTINGS } from "./channel-state";
 import { createNotificationRouter } from "./router";
 import { createStrategyService } from "./strategy-service";
 
@@ -129,7 +130,7 @@ async function build() {
     interactionStore: createMemoryInteractionStore(),
     verification: createFakeVerificationService(),
   });
-  return { router, counts };
+  return { router, counts, config };
 }
 
 const context = (userId: string, rules: string[] = ["*"]) =>
@@ -164,5 +165,59 @@ describe("page loads read the settings in batches", () => {
     expect(result).toHaveLength(CHANNELS);
     console.log(`getDeliveryStrategies: ${counts.reads} reads`);
     expect(counts.reads).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("a channel whose settings cannot be read", () => {
+  it("is shown as failing with the reason, the others are not touched", async () => {
+    const { router, config } = await build();
+    const { getMany } = config;
+    config.getMany = async ({ entries, onUnreadable }) => {
+      const broken = entries.find(
+        ({ id }) => id.includes("channel3") && !id.endsWith(".meta"),
+      );
+      if (broken) onUnreadable?.({ id: broken.id, error: new Error("cannot decrypt") });
+      return getMany({ entries: entries.filter((entry) => entry !== broken) });
+    };
+    const listed = await call(router.getDeliveryStrategies, {}, { context: context("ada") });
+    const failing = listed.filter((strategy) => strategy.delivery.state === "failing");
+    expect(failing.map((s) => s.qualifiedId)).toEqual(["test-plugin.channel3"]);
+    expect(failing[0]).toMatchObject({
+      enabled: true,
+      configured: true,
+      delivery: { reason: UNREADABLE_CHANNEL_SETTINGS },
+    });
+  });
+});
+
+describe("setUserDeliveryPreference", () => {
+  it("refuses settings the channel could not send with, and stores nothing", async () => {
+    const { router } = await build();
+    const save = (userConfig: Record<string, unknown>) =>
+      call(
+        router.setUserDeliveryPreference,
+        { strategyId: "test-plugin.channel1", enabled: true, userConfig },
+        { context: context("ada") },
+      );
+    await expect(save({ address: 5 })).rejects.toThrow(/address/);
+    await expect(save({})).rejects.toThrow(/address/);
+    const mine = async () => {
+      const channels = await call(router.getUserDeliveryChannels, undefined, {
+        context: context("ada"),
+      });
+      return channels.find((c) => c.strategyId === "test-plugin.channel1")?.userConfig;
+    };
+    expect(await mine()).toEqual({ address: "ada@example.com" });
+    await save({ address: "new@example.com" });
+    expect(await mine()).toEqual({ address: "new@example.com" });
+  });
+
+  it("switching a channel off needs no settings", async () => {
+    const { router } = await build();
+    await call(
+      router.setUserDeliveryPreference,
+      { strategyId: "test-plugin.channel1", enabled: false },
+      { context: context("ada") },
+    );
   });
 });

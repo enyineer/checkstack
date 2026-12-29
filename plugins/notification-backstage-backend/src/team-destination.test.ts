@@ -172,3 +172,24 @@ describe("group refs", () => {
     expect(urls[0].searchParams.get("limit")).toBe("20");
   });
 });
+
+describe("requests to Backstage end", () => {
+  it("a send and a catalog read carry a deadline", async () => {
+    const { requests, egress: stub } = egress((url) =>
+      url.pathname.includes("/catalog/") ? Response.json({ items: [] }) : Response.json([{ id: "n1" }]),
+    );
+    const strategy = createBackstageStrategy({ egress: stub });
+    await strategy.send({
+      user: { userId: "team:t1" },
+      contact: address.entityRef,
+      notification: { title: "t", importance: "info", type: "n" },
+      strategyConfig: config,
+      userConfig: undefined,
+      layoutConfig: undefined,
+      logger,
+    });
+    await strategy.team!.list!({ strategyConfig: config, query: "", logger });
+    expect(requests).toHaveLength(2);
+    for (const { init } of requests) expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+});

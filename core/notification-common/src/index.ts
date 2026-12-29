@@ -3,6 +3,7 @@ export * from "./retention-settings";
 export * from "./access";
 export { notificationCapabilities } from "./capabilities";
 export * from "./rpc-contract";
+export * from "./page-deliveries";
 export * from "./signals";
 export * from "./plugin-metadata";
 export * from "./builders";

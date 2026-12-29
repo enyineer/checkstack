@@ -56,15 +56,32 @@ export function createNotificationSubscriberMailer({
   };
 }
 
-/** The address of a public page. */
+/** Where the page lives in this Checkstack, also for somebody not signed in. */
+function pageAddress({ baseUrl, slug }: { baseUrl: string; slug: string }): string {
+  return `${baseUrl.replace(/\/$/, "")}/statuspage/view/${encodeURIComponent(slug)}`;
+}
+
+/**
+ * The address a reader of the page opens: its own domain when that is verified
+ * and serves the page, otherwise the page's public path in this Checkstack.
+ */
 export function publicPageUrl({
   baseUrl,
-  slug,
+  page,
 }: {
   baseUrl: string;
-  slug: string;
+  page: {
+    slug: string;
+    visibility: string;
+    customDomain: string | null;
+    customDomainVerifiedAt: Date | null;
+  };
 }): string {
-  return `${baseUrl.replace(/\/$/, "")}/statuspage/view/${encodeURIComponent(slug)}`;
+  return page.customDomain &&
+    page.customDomainVerifiedAt &&
+    page.visibility === "public"
+    ? `https://${page.customDomain}`
+    : pageAddress({ baseUrl, slug: page.slug });
 }
 
 /** Build the public verification / unsubscribe URLs for a page's base origin. */
@@ -79,7 +96,7 @@ export function subscriberUrls({
   verificationToken: string;
   unsubscribeToken: string;
 }): { verifyUrl: string; unsubscribeUrl: string } {
-  const view = publicPageUrl({ baseUrl, slug });
+  const view = pageAddress({ baseUrl, slug });
   return {
     verifyUrl: `${view}?verify=${encodeURIComponent(verificationToken)}`,
     unsubscribeUrl: `${view}?unsubscribe=${encodeURIComponent(unsubscribeToken)}`,

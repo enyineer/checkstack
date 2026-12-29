@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
 import { type ErasedNotificationSendContext, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { describeAttempts, summarizeAttemptCounts } from "./delivery-attempts";
@@ -12,6 +13,7 @@ import {
   implementContract,
   notFound,
   type VerificationService,
+  mergeConfigSecrets,
   redactConfigSecrets,
   storedSecretFieldsOf,
 } from "@checkstack/backend-api";
@@ -21,7 +23,11 @@ import {
   clickerPrincipalFromParam,
   parseChatLinkContext,
 } from "./chat-link";
-import { isChannelConfigured, loadDeliveryStates } from "./channel-state";
+import {
+  isChannelConfigured,
+  loadDeliveryStates,
+  UNREADABLE_CHANNEL_SETTINGS,
+} from "./channel-state";
 import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
 import {
   notificationContract,
@@ -37,7 +43,6 @@ import {
   refKey,
   fillLinkTemplate,
   bodyWithTimes,
-  type FollowSubject,
   type NotificationDetails,
 } from "@checkstack/notification-common";
 import {
@@ -78,6 +83,7 @@ import {
 import {
   configOrDefaults,
   createStrategyService,
+  isAccountLinked,
   type StrategyService,
 } from "./strategy-service";
 import { readPrincipalOf } from "./resource-access";
@@ -151,6 +157,20 @@ import {
   type AudienceDispatchClaims,
 } from "./audience-dispatch";
 import { extractErrorMessage } from "@checkstack/common";
+import {
+  createUserFanOut,
+  resumeFanOuts,
+  runTeamFanOut,
+  type TeamDispatch,
+} from "./fan-out";
+import {
+  createFanOutStore,
+  type FanOutStore,
+  type TeamFanOut,
+  type UserFanOut,
+} from "./fan-out-store";
+import { usersWithoutAlertChannel } from "./alert-channels";
+import { createSendTransactional } from "./send-transactional";
 import { createNotifyUsers } from "./notify-users";
 import { z } from "zod";
 
@@ -270,6 +290,10 @@ export interface NotificationRouterDeps {
   verification: VerificationService;
   /** Prebuilt delivery orchestration (index.ts shares it with the flush job). */
   externalDelivery?: ExternalDelivery;
+  /** The outbox of sends outside the app. */
+  fanOutStore?: FanOutStore;
+  /** Receives the tick that finishes interrupted sends (a recurring job). */
+  bindFanOutResume?: (args: { resume: () => Promise<unknown> }) => void;
   /** Team channels (index.ts shares it with the prune job and hook listener). */
   teamChannels?: TeamChannelService;
   /** Personal channel identities (absent only in stripped-down tests). */
@@ -323,6 +347,8 @@ export const createNotificationRouter = ({
   acknowledgeActions = createAcknowledgeActionRegistry(),
   audienceClaims = createAudienceDispatchClaims({ db: database }),
   externalDelivery,
+  fanOutStore = createFanOutStore({ db: database }),
+  bindFanOutResume = () => {},
   verification,
   teamChannels: providedTeamChannels,
   identity,
@@ -348,6 +374,44 @@ export const createNotificationRouter = ({
       return contacts?.get(userId);
     }
     return resolveContact({ strategy, userId, userEmail, userPreference });
+  };
+
+  /**
+   * Refuse personal channel settings the channel could not send with. Secrets
+   * the browser never saw are taken from what is stored.
+   */
+  const assertUserConfigValid = async ({
+    strategy,
+    userId,
+    userConfig,
+  }: {
+    strategy: RegisteredNotificationStrategy;
+    userId: string;
+    userConfig: Record<string, unknown>;
+  }): Promise<void> => {
+    if (!strategy.userConfig) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: `${resolveText(strategy.label)} has no personal settings.`,
+      });
+    }
+    const stored = await strategyService.getUserPreference(userId, strategy.qualifiedId);
+    const parsed = strategy.userConfig.safeValidate(
+      mergeConfigSecrets({
+        schema: strategy.userConfig.schema,
+        incoming: userConfig,
+        stored: stored?.userConfig,
+      }),
+    );
+    if (parsed.success) return;
+    throw new ORPCError("BAD_REQUEST", {
+      message: parsed.error.issues
+        .map((issue) =>
+          issue.path.length > 0
+            ? `${issue.path.map(String).join(".")}: ${issue.message}`
+            : issue.message,
+        )
+        .join("; "),
+    });
   };
 
   const logAccessResolverError = (error: unknown) => {
@@ -434,6 +498,12 @@ export const createNotificationRouter = ({
     const settings = await strategyService.getStrategySettings({ strategies });
     for (const strategy of strategies) {
       const stored = settings.get(strategy.qualifiedId);
+      if (stored?.unreadable) {
+        logger.error(
+          `[external-delivery] The saved settings of ${strategy.qualifiedId} cannot be read; nothing is sent through it until they are saved again`,
+        );
+        continue;
+      }
       if (!stored?.meta.enabled) {
         logger.debug(
           `[external-delivery] Strategy ${strategy.qualifiedId} is disabled, skipping`,
@@ -457,30 +527,69 @@ export const createNotificationRouter = ({
         layoutConfig: stored.layoutConfig,
       });
     }
+    if (byStrategyId.size > 0 && !process.env.BASE_URL) {
+      logger.warn(
+        "[external-delivery] BASE_URL is not configured; external notification links will be delivered as relative paths and may not resolve in email/chat channels",
+      );
+    }
     return byStrategyId;
   };
+
+  /** Refresh the open clients of one person; the stored row is what counts. */
+  const showInApp = async ({
+    userId,
+    notificationId,
+    title,
+    body,
+    importance,
+  }: {
+    userId: string;
+    notificationId: string;
+    title: string;
+    body: string;
+    importance: "info" | "warning" | "critical";
+  }): Promise<void> => {
+    await cache.invalidateForUser(userId);
+    void signalService.sendToUser({
+      signal: NOTIFICATION_RECEIVED,
+      userId,
+      payload: { id: notificationId, title, body, importance },
+    });
+  };
+
+  const userFanOut = createUserFanOut({
+    database,
+    store: fanOutStore,
+    logger,
+    strategyRegistry,
+    delivery,
+    threads: threadStore,
+    preloadStrategyConfigs,
+  });
+
+  const sendTransactional = createSendTransactional({
+    logger,
+    strategyRegistry,
+    strategyService,
+    schedule: scheduleStore,
+    digests: digestStore,
+    getUser: async ({ userId }) =>
+      (await rpcApi.forPlugin(AuthApi).getUserById({ userId })) ?? undefined,
+    contactOf,
+    listIdentities: ({ userId }) => interactionStore.listIdentities({ userId }),
+    listPersonalContacts: async ({ userId }) =>
+      (await identity?.provenContactsOf({ userId })) ?? [],
+  });
 
   const notifyUsers = createNotifyUsers({
     database,
     logger,
     strategyRegistry,
-    delivery,
-    preloadStrategyConfigs,
+    store: fanOutStore,
+    fanOut: userFanOut,
     userExists: async ({ userId }) =>
       (await rpcApi.forPlugin(AuthApi).getUserById({ userId })) != null,
-    onInApp: async ({ userId, notificationId, title, body, importance }) => {
-      await cache.invalidateForUser(userId);
-      void signalService.sendToUser({
-        signal: NOTIFICATION_RECEIVED,
-        userId,
-        payload: {
-          id: notificationId,
-          title,
-          body,
-          importance,
-        },
-      });
-    },
+    onInApp: showInApp,
   });
 
   /**
@@ -522,6 +631,10 @@ export const createNotificationRouter = ({
     if (sinks.length === 0) return [];
     // Each sink is scoped by its own resource type; the dispatcher narrows the
     // subjects / about resources to it, so this platform names no domain type.
+    const link = qualifyNotificationUrls({
+      baseUrl: process.env.BASE_URL,
+      action: input.action,
+    }).action?.url;
     const event = {
       title: input.title,
       // Readers outside the app have no saved time zone.
@@ -536,7 +649,7 @@ export const createNotificationRouter = ({
       ...(input.originEnvironmentId
         ? { originEnvironmentId: input.originEnvironmentId }
         : {}),
-      ...(input.action?.url ? { link: input.action.url } : {}),
+      ...(link ? { link } : {}),
     };
     const { failed } = await deliverToAudienceSinksOnce({
       sinks,
@@ -620,74 +733,29 @@ export const createNotificationRouter = ({
       buildDigest: (args) => delivery.buildDigest(args),
     });
 
-  /**
-   * Team channel fan-out of one followed notification. Runs on its own (the
-   * person fan-out may have no recipients) and never fails the dispatch.
-   */
-  const dispatchToTeamChannels = async ({
-    alertType,
-    input,
-  }: {
-    alertType: typeof schema.alertTypes.$inferSelect;
-    input: {
-      alertTypeId: string;
-      about: FollowSubject[];
-      importance?: "info" | "warning" | "critical";
-      originEnvironmentId?: string;
-      idempotencyKey?: string;
-      title: string;
-      body?: string;
-      details?: NotificationDetails;
-      action?: { label: string; url: string };
-      subjects: NotificationPayload["subjects"];
-      collapseKey?: string;
-      thread?: { event: "start" | "update" | "resolve" };
-      fields?: NotificationPayload["fields"];
-      imageUrl?: string;
-      acknowledge?: { actionId: string; params: Record<string, unknown> };
-    };
-  }): Promise<void> => {
-    try {
-      const { action: qualifiedAction, subjects: qualifiedSubjects } =
-        qualifyNotificationUrls({
-          baseUrl: process.env.BASE_URL,
-          action: input.action,
-          subjects: input.subjects,
-        });
-      await teamChannels.dispatch({
-        alertTypeId: input.alertTypeId,
-        readRuleIds: alertType.readRuleIds,
-        about: input.about,
-        importance: input.importance ?? "info",
-        environmentId: input.originEnvironmentId ?? null,
-        idempotencyKey: input.idempotencyKey,
-        details: input.details,
-        payload: {
-          title: input.title,
-          body: input.body,
-          importance: input.importance ?? "info",
-          action: qualifiedAction,
-          subjects: qualifiedSubjects,
-          fields: input.fields,
-          imageUrl: input.imageUrl,
-          source: alertType.displayTitle,
-          timestamp: new Date().toISOString(),
-          type: "notification",
-          // Channels with topics (Backstage) group a team's alerts by type.
-          alertType: input.alertTypeId,
-        },
-        thread:
-          input.thread && input.collapseKey
-            ? { key: input.collapseKey, event: input.thread.event }
-            : undefined,
-        acknowledge: input.acknowledge,
-      });
-    } catch (error) {
-      logger.error(
-        `[team-channels] Fan-out of ${input.alertTypeId} failed: ${extractErrorMessage(error)}`,
-      );
-    }
+  const dispatchTeam: TeamDispatch = async ({ id, fanOut, raisedAt, resumed }) => {
+    const { message, idempotencyKey, ...rest } = fanOut;
+    return teamChannels.dispatch({
+      ...rest,
+      importance: message.importance,
+      // A send without a key needs one too, so a resumed run repeats no channel.
+      idempotencyKey: idempotencyKey ?? `fan-out:${id}`,
+      payload: message,
+      raisedAt,
+      resumed,
+    });
   };
+
+  bindFanOutResume({
+    resume: () =>
+      resumeFanOuts({
+        store: fanOutStore,
+        users: userFanOut,
+        dispatchTeam,
+        logger,
+        now: () => new Date(),
+      }),
+  });
 
   // Create contract implementer with context type AND auto auth middleware
   const os = implementContract(notificationContract);
@@ -1362,7 +1430,63 @@ export const createNotificationRouter = ({
           defaultUserIds: input.defaultFollowerUserIds,
         });
         // Team channels: only what each TEAM may read (fail closed).
-        void dispatchToTeamChannels({ alertType, input });
+        // Stored first, so a crash loses nothing; it runs on its own, as the
+        // person fan-out may have no recipients.
+        const dispatchedAt = new Date();
+        // Channels outside the app render a bare "/catalog/systems/..." path as
+        // a broken link, so they get absolute URLs. The inbox keeps relative ones.
+        const qualified = qualifyNotificationUrls({
+          baseUrl: process.env.BASE_URL,
+          action: input.action,
+          subjects: input.subjects,
+        });
+        const outside: UserFanOut = {
+          message: {
+            title: input.title,
+            body: input.body,
+            importance: input.importance ?? "info",
+            action: qualified.action,
+            subjects: qualified.subjects,
+            fields: input.fields,
+            imageUrl: input.imageUrl,
+            source: alertType.displayTitle,
+            timestamp: dispatchedAt.toISOString(),
+            type: "notification",
+            // Channels with topics (Backstage) group alerts by type.
+            alertType: input.alertTypeId,
+          },
+          details: input.details,
+          thread:
+            input.thread && input.collapseKey
+              ? { key: input.collapseKey, event: input.thread.event }
+              : undefined,
+          acknowledge: input.acknowledge,
+        };
+        const claim = { token: randomUUID(), now: dispatchedAt };
+        const teamFanOut: TeamFanOut = {
+          ...outside,
+          alertTypeId: input.alertTypeId,
+          readRuleIds: alertType.readRuleIds,
+          about: input.about,
+          environmentId: input.originEnvironmentId ?? null,
+          idempotencyKey: input.idempotencyKey,
+        };
+        const { id: teamFanOutId } = await fanOutStore.insertTeam({
+          payload: teamFanOut,
+          claim,
+        });
+        void runTeamFanOut({
+          store: fanOutStore,
+          logger,
+          dispatch: dispatchTeam,
+          id: teamFanOutId,
+          token: claim.token,
+          attempts: 1,
+          fanOut: teamFanOut,
+          raisedAt: claim.now,
+          resumed: false,
+          now: () => new Date(),
+        });
 
         // Drop followers who cannot read what the notification is about.
         const graph = await loadFollowGraph({ db: database, subjects: input.about });
@@ -1386,142 +1510,49 @@ export const createNotificationRouter = ({
           return finishAudienceSinks(0);
         }
 
-        const {
-          title,
-          body,
-          details,
-          importance,
-          action,
-          collapseKey,
-          subjects,
-          fields,
-          imageUrl,
-        } = input;
-        const dispatchedAt = new Date();
-        const notificationValues = recipients.map((userId) => ({
-          userId,
-          title,
-          body,
-          action,
-          importance: importance ?? "info",
-          collapseKey,
-          subjects,
-          details,
-          idempotencyKey: input.idempotencyKey ?? null,
-        }));
+        const { title, body } = input;
+        const importance = input.importance ?? "info";
         // With an idempotency key, a recipient who already has this
-        // notification (a retried send) gets no new row, and only NEWLY
-        // inserted rows go on to signals and external channels.
-        const inserted = await database
-          .insert(schema.notifications)
-          .values(notificationValues)
-          .onConflictDoNothing()
-          .returning({
-            id: schema.notifications.id,
-            userId: schema.notifications.userId,
-          });
-
+        // notification (a retried send) gets no new row; what an interrupted
+        // earlier send left open is finished by `resumeFanOuts`.
+        const inserted = await fanOutStore.insertNotifications({
+          notifications: recipients.map((userId) => ({
+            userId,
+            title,
+            body,
+            action: input.action,
+            importance,
+            collapseKey: input.collapseKey,
+            subjects: input.subjects,
+            details: input.details,
+            idempotencyKey: input.idempotencyKey ?? null,
+          })),
+          payload: outside,
+          claim,
+        });
         if (inserted.length === 0) {
           return finishAudienceSinks(0);
         }
-        const delivered = inserted.map((n) => n.userId);
         await Promise.all(
-          delivered.map((userId) => cache.invalidateForUser(userId)),
-        );
-
-        for (const notification of inserted) {
-          void signalService.sendToUser({
-            signal: NOTIFICATION_RECEIVED,
-            userId: notification.userId,
-            payload: {
-              id: notification.id,
-              title,
-              body,
-              importance: importance ?? "info",
-            },
-          });
-        }
-        // Map userId -> notificationId so each external-delivery
-        // attempt links back to the recipient's own notification row
-        // (used by `getDeliveryAttempts` to filter).
-        const notificationIdByUser = new Map(
-          inserted.map((n) => [n.userId, n.id]),
-        );
-
-        // Resolve the RECIPIENT-INDEPENDENT dispatch inputs exactly ONCE for
-        // the whole fan-out, then reuse them for every recipient:
-        //   1. Per-strategy meta/config/layout (see `preloadStrategyConfigs`).
-        //   2. The fully-qualified action + subject deep links.
-        // External channels (email, Slack, Teams, ...) render a bare
-        // "/catalog/systems/..." path as a broken link, so they need an
-        // absolute URL. The in-app read path keeps relative links; only this
-        // external-delivery branch qualifies. When BASE_URL is unset we still
-        // deliver (links stay relative) rather than dropping the notification.
-        const preparedConfigs = await preloadStrategyConfigs(
-          strategyRegistry.getStrategies(),
-        );
-        if (preparedConfigs.size > 0) {
-          const baseUrl = process.env.BASE_URL;
-          if (!baseUrl) {
-            logger.warn(
-              "[external-delivery] BASE_URL is not configured; external notification links will be delivered as relative paths and may not resolve in email/chat channels",
-            );
-          }
-          const { action: qualifiedAction, subjects: qualifiedSubjects } =
-            qualifyNotificationUrls({ baseUrl, action, subjects });
-
-          const fanOut = await delivery.prepareFanOut({
-            recipients: delivered,
-            notificationIds: notificationIdByUser,
-            preparedConfigs,
-            thread:
-              input.thread && collapseKey
-                ? { key: collapseKey, event: input.thread.event }
-                : undefined,
-            acknowledge: input.acknowledge,
-          });
-
-          for (const userId of delivered) {
-            const notificationId = notificationIdByUser.get(userId);
-            if (!notificationId) {
-              // Insert returned nothing for this user - should not happen
-              // (recipients drive the insert), but guard anyway so we
-              // never record an attempt with a fabricated id.
-              logger.error(
-                `[external-delivery] No notification row for user ${userId}, skipping external send`,
+          inserted.map(async ({ userId, notificationId }) => {
+            try {
+              await showInApp({ userId, notificationId, title, body, importance });
+            } catch (error) {
+              logger.warn(
+                `[notification] Could not refresh the inbox of ${userId}: ${extractErrorMessage(error)}`,
               );
-              continue;
             }
-            void delivery
-              .sendToUserChannels({
-                userId,
-                notificationId,
-                notification: {
-                  title,
-                  body,
-                  details,
-                  importance: importance ?? "info",
-                  alertType: input.alertTypeId,
-                },
-                preparedConfigs,
-                qualifiedAction,
-                qualifiedSubjects,
-                rich: {
-                  source: alertType.displayTitle,
-                  fields,
-                  imageUrl,
-                  timestamp: dispatchedAt.toISOString(),
-                },
-                fanOut,
-              })
-              .catch((error) =>
-                logger.error(
-                  `[external-delivery] Fan-out for user ${userId} failed: ${extractErrorMessage(error)}`,
-                ),
-              );
-          }
+          }),
+        );
+        try {
+          // The sends themselves run on; only what they share is awaited.
+          await userFanOut.start({ rows: inserted, token: claim.token, fanOut: outside });
+        } catch (error) {
+          logger.error(
+            `[external-delivery] Fan-out failed, trying again: ${extractErrorMessage(error)}`,
+          );
         }
-        return finishAudienceSinks(delivered.length);
+        return finishAudienceSinks(inserted.length);
       },
     ),
 
@@ -1532,147 +1563,32 @@ export const createNotificationRouter = ({
       }),
     ),
 
-    // Send transactional notification via ALL enabled strategies
-    // No internal notification created - sent directly via external channels
-    sendTransactional: os.sendTransactional.handler(async ({ input }) => {
-      const { userId, notification } = input;
+    listUsersWithoutAlertChannel: os.listUsersWithoutAlertChannel.handler(
+      async ({ input }) => ({
+        userIds: await usersWithoutAlertChannel({
+          userIds: input.userIds,
+          strategyRegistry,
+          strategyService,
+          emailOf: async ({ userId }) => {
+            const user = await rpcApi.forPlugin(AuthApi).getUserById({ userId });
+            return user?.email;
+          },
+          identityContacts: async (args) =>
+            (await identity?.contactsFor(args)) ?? new Map<string, string>(),
+        }),
+      }),
+    ),
 
-      // Get all strategies
-      const allStrategies = strategyRegistry.getStrategies();
-
-      // Get user info from auth backend
-      const authClient = rpcApi.forPlugin(AuthApi);
-      const user = await authClient.getUserById({ userId });
-
-      if (!user) {
-        return {
-          deliveredCount: 0,
-          results: [
-            {
-              strategyId: "none",
-              success: false,
-              error: "User not found",
-            },
-          ],
-        };
-      }
-
-      // Build results for each strategy
-      const results: Array<{
-        strategyId: string;
-        success: boolean;
-        error?: string;
-      }> = [];
-
-      for (const strategy of allStrategies) {
-        // Check if strategy is enabled
-        const meta = await strategyService.getStrategyMeta(
-          strategy.qualifiedId
-        );
-        if (!meta.enabled) {
-          continue; // Skip disabled strategies
-        }
-
-        // Get user preference for contact resolution
-        const pref = await strategyService.getUserPreference(
-          userId,
-          strategy.qualifiedId
-        );
-
-        // Resolve contact based on contactResolution type
-        const contact = await contactOf({
-          userId,
-          strategy,
-          userEmail: user.email,
-          userPreference: pref,
+    // A direct message to one person: no in-app notification is created.
+    sendTransactional: os.sendTransactional.handler(async ({ input, context }) => {
+      // It reaches the account email of a person who switched that channel off,
+      // so it is for the platform's own mail only.
+      if (input.delivery === "account" && context.user?.type !== "service") {
+        throw new ORPCError("FORBIDDEN", {
+          message: "Only Checkstack itself may send account mail.",
         });
-
-        if (!contact) {
-          // Cannot resolve contact for this strategy, skip
-          results.push({
-            strategyId: strategy.qualifiedId,
-            success: false,
-            error: "Could not resolve user contact for this channel",
-          });
-          continue;
-        }
-
-        // Get strategy config
-        const strategyConfig = await strategyService.getStrategyConfig({ strategy });
-        if (!strategyConfig) {
-          results.push({
-            strategyId: strategy.qualifiedId,
-            success: false,
-            error: "Strategy not configured",
-          });
-          continue;
-        }
-
-        // Get layout config if supported
-        const layoutConfig = await strategyService.getLayoutConfig({ strategy });
-
-        // Get user config if strategy supports it
-        const userPref = await strategyService.getUserPreference(
-          userId,
-          strategy.qualifiedId
-        );
-
-        // Build notification payload
-        const payload: NotificationPayload = {
-          title: notification.title,
-          body: notification.body,
-          importance: notification.importance ?? "info",
-          action: notification.action,
-          timestamp: new Date().toISOString(),
-          type: "transactional",
-        };
-
-        // Migrate-then-validate the stored per-strategy userConfig against the
-        // strategy's own schema before handing it to send().
-        const userConfig = await resolveStrategyUserConfig({
-          userConfigSchema: strategy.userConfig,
-          storedUserConfig: userPref?.userConfig,
-        });
-
-        // Build send context
-        // Erased context: the registered strategy's `send` (built by
-        // `defineNotificationStrategy`) parses every config through the
-        // strategy's own schema before its typed `send` runs.
-        const sendContext: ErasedNotificationSendContext =
-          {
-            user: {
-              userId: user.id,
-              email: user.email,
-              displayName: user.name ?? undefined,
-            },
-            contact,
-            notification: payload,
-            strategyConfig,
-            userConfig,
-            layoutConfig,
-            logger,
-          };
-
-        // Send via strategy
-        try {
-          const result = await strategy.send(sendContext);
-          results.push({
-            strategyId: strategy.qualifiedId,
-            success: result.ok,
-            error: result.error,
-          });
-        } catch (error) {
-          results.push({
-            strategyId: strategy.qualifiedId,
-            success: false,
-            error: extractErrorMessage(error, "Unknown error"),
-          });
-        }
       }
-
-      const deliveredCount = results.filter((r) => r.success).length;
-
-      return { deliveredCount, results };
+      return sendTransactional(input);
     }),
 
     // Send an email to a RAW address (no auth account). Delivers via every
@@ -1698,48 +1614,49 @@ export const createNotificationRouter = ({
         `[Unsubscribe](${input.unsubscribeUrl}).`;
 
       for (const strategy of emailStrategies) {
-        const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
-        if (!meta.enabled) continue;
-
-        const strategyConfig = await strategyService.getStrategyConfig({ strategy });
-        if (!strategyConfig) {
-          results.push({
-            strategyId: strategy.qualifiedId,
-            success: false,
-            error: "Strategy not configured",
-          });
-          continue;
-        }
-
-        const layoutConfig = await strategyService.getLayoutConfig({ strategy });
-        // No auth account -> no stored per-user config; validate an empty one
-        // against the strategy's schema so defaults are applied.
-        const userConfig = await resolveStrategyUserConfig({
-          userConfigSchema: strategy.userConfig,
-          storedUserConfig: undefined,
-        });
-
-        const payload: NotificationPayload = {
-          title: input.subject,
-          body,
-          importance: input.importance ?? "info",
-          action: { label: "Unsubscribe", url: input.unsubscribeUrl },
-          type: "transactional",
-        };
-
-        // Erased context, parsed by the registered strategy's `send`.
-        const sendContext: ErasedNotificationSendContext = {
-          // Synthetic, accountless recipient identity.
-          user: { userId: "", email: input.to },
-          contact: input.to,
-          notification: payload,
-          strategyConfig,
-          userConfig,
-          layoutConfig,
-          logger,
-        };
-
+        // One mail server that cannot be used never stops the others.
         try {
+          const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
+          if (!meta.enabled) continue;
+
+          const strategyConfig = await strategyService.getStrategyConfig({ strategy });
+          if (!strategyConfig) {
+            results.push({
+              strategyId: strategy.qualifiedId,
+              success: false,
+              error: "Strategy not configured",
+            });
+            continue;
+          }
+
+          const layoutConfig = await strategyService.getLayoutConfig({ strategy });
+          // No auth account -> no stored per-user config; validate an empty one
+          // against the strategy's schema so defaults are applied.
+          const userConfig = await resolveStrategyUserConfig({
+            userConfigSchema: strategy.userConfig,
+            storedUserConfig: undefined,
+          });
+
+          const payload: NotificationPayload = {
+            title: input.subject,
+            body,
+            importance: input.importance ?? "info",
+            action: { label: "Unsubscribe", url: input.unsubscribeUrl },
+            type: "transactional",
+          };
+
+          // Erased context, parsed by the registered strategy's `send`.
+          const sendContext: ErasedNotificationSendContext = {
+            // Synthetic, accountless recipient identity.
+            user: { userId: "", email: input.to },
+            contact: input.to,
+            notification: payload,
+            strategyConfig,
+            userConfig,
+            layoutConfig,
+            logger,
+          };
+
           const result = await strategy.send(sendContext);
           results.push({
             strategyId: strategy.qualifiedId,
@@ -1826,8 +1743,12 @@ export const createNotificationRouter = ({
             userConfigSchema,
             layoutConfigSchema,
             enabled: meta.enabled,
-            configured: isChannelConfigured({ strategy, stored: stored?.config }),
-            delivery: deliveries.get(strategy.qualifiedId) ?? { state: "unknown" as const },
+            configured:
+              stored?.unreadable === true ||
+              isChannelConfigured({ strategy, stored: stored?.config }),
+            delivery: stored?.unreadable
+              ? { state: "failing" as const, reason: UNREADABLE_CHANNEL_SETTINGS }
+              : (deliveries.get(strategy.qualifiedId) ?? { state: "unknown" as const }),
             config: toConfigRecord(config),
             storedSecretFields,
             layoutConfig: toConfigRecord(layoutConfig),
@@ -1943,7 +1864,7 @@ export const createNotificationRouter = ({
               }
               case "oauth-link": {
                 // Need to be linked
-                isConfigured = !!pref?.linkedAt;
+                isConfigured = isAccountLinked({ preference: pref });
                 break;
               }
               case "user-config": {
@@ -1985,7 +1906,10 @@ export const createNotificationRouter = ({
               },
               enabled: pref?.enabled ?? true,
               isConfigured,
-              linkedAt: pref?.linkedAt ? new Date(pref.linkedAt) : undefined,
+              linkedAt:
+                pref?.linkedAt && isAccountLinked({ preference: pref })
+                  ? new Date(pref.linkedAt)
+                  : undefined,
               userConfigSchema,
               userConfig: userConfigView?.config,
               storedUserSecretFields: userConfigView?.storedSecretFields ?? [],
@@ -2011,6 +1935,9 @@ export const createNotificationRouter = ({
           throw notFound({ what: "Strategy", id: strategyId });
         }
 
+        if (userConfig !== undefined) {
+          await assertUserConfigValid({ strategy, userId, userConfig });
+        }
         await strategyService.setUserPreference(userId, strategyId, {
           enabled,
           // Switching a channel on or off sends no settings: keep them.

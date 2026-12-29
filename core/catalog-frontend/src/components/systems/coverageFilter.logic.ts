@@ -28,6 +28,11 @@ const KNOWN_GAP_COPY: Readonly<Record<string, CoverageGapCopy>> = {
     explanation:
       "No enabled health check watches these systems. Assign a check on the system's Checks tab.",
   },
+  "oncall.unreachable-people": {
+    chip: "On-call people no channel reaches",
+    explanation:
+      "Alerts of these systems go to somebody who only sees them in the app. Ask the on-call people to set up a channel in their notification settings.",
+  },
   "notification.no-alert-route": {
     chip: "Without alert route",
     explanation:

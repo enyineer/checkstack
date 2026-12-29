@@ -3,8 +3,7 @@ import { type NotificationStrategyRegistry, type RegisteredNotificationStrategy 
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import {
   createStrategyService,
-  type StrategyService,
-} from "./strategy-service";
+  type StrategyService, isAccountLinked } from "./strategy-service";
 import type { ConfigService } from "@checkstack/backend-api";
 import { secret, Versioned } from "@checkstack/common";
 import { z } from "zod";
@@ -48,9 +47,18 @@ function createMockConfigService(): ConfigService & {
       const stored = storage.get(id);
       return stored?.data;
     }) as ConfigService["get"],
-    getMany: (async ({ entries }: { entries: ReadonlyArray<{ id: string }> }) => {
+    getMany: (async ({
+      entries,
+      onUnreadable,
+    }: Parameters<ConfigService["getMany"]>[0]) => {
       const found = new Map<string, unknown>();
       for (const { id } of entries) {
+        if (storage.get(id)?.data === "broken") {
+          const error = new Error("cannot decrypt");
+          if (!onUnreadable) throw error;
+          onUnreadable({ id, error });
+          continue;
+        }
         const stored = storage.get(id);
         if (stored) found.set(id, stored.data);
       }
@@ -285,6 +293,34 @@ describe("StrategyService", () => {
         "test-plugin.sms",
         "test-plugin.smtp",
       ]);
+    });
+
+    it("reports a preference that cannot be read and returns the others", async () => {
+      await strategyService.setUserPreference("user-123", "test-plugin.smtp", {
+        enabled: true,
+      });
+      await strategyService.setUserPreference("user-123", "test-plugin.sms", {
+        enabled: true,
+      });
+      const broken = [...configService.storage.keys()].find((id) =>
+        id.includes("test-plugin.sms"),
+      );
+      configService.storage.set(broken!, { data: "broken", version: 1 });
+      const args = {
+        userId: "user-123",
+        strategyIds: ["test-plugin.smtp", "test-plugin.sms"],
+      };
+      const unreadable: string[] = [];
+      const prefs = await strategyService.getUserPreferences({
+        ...args,
+        onUnreadable: ({ strategyId }) => unreadable.push(strategyId),
+      });
+      expect([...prefs.keys()]).toEqual(["test-plugin.smtp"]);
+      expect(unreadable).toEqual(["test-plugin.sms"]);
+      // Without a way to report it, the read still fails.
+      await expect(strategyService.getUserPreferences(args)).rejects.toThrow(
+        "cannot decrypt",
+      );
     });
   });
 
@@ -539,6 +575,47 @@ describe("StrategyService", () => {
         "test-plugin.sms"
       );
       expect(smsPref?.enabled).toBe(true);
+    });
+  });
+});
+
+describe("isAccountLinked", () => {
+  it("a link without an external id does not count", () => {
+    const linkedAt = new Date(0).toISOString();
+    expect(isAccountLinked({ preference: undefined })).toBe(false);
+    expect(isAccountLinked({ preference: { linkedAt, externalId: "" } })).toBe(false);
+    expect(isAccountLinked({ preference: { linkedAt, externalId: undefined } })).toBe(false);
+    expect(isAccountLinked({ preference: { linkedAt, externalId: "oid-1" } })).toBe(true);
+  });
+});
+
+describe("getStrategySettings", () => {
+  it("marks a strategy whose settings cannot be read and still reads the others", async () => {
+    const configService = createMockConfigService();
+    const registry = createMockRegistry();
+    const service = createStrategyService({
+      db: {} as never,
+      configService,
+      strategyRegistry: registry,
+    });
+    const strategies = registry.getStrategies();
+    for (const strategy of strategies) {
+      await service.setStrategyMeta(strategy.qualifiedId, { enabled: true });
+      await service.setStrategyConfig({
+        strategy,
+        config: { smtpHost: "mail", smtpPort: 25 },
+      });
+    }
+    const brokenKey = [...configService.storage.keys()].find(
+      (key) => key.includes("test-plugin.sms") && !key.endsWith(".meta"),
+    );
+    configService.storage.set(brokenKey ?? "", { data: "broken", version: 1 });
+    const settings = await service.getStrategySettings({ strategies });
+    expect(settings.get("test-plugin.sms")?.unreadable).toBe(true);
+    expect(settings.get("test-plugin.smtp")).toMatchObject({
+      unreadable: false,
+      meta: { enabled: true },
+      config: { smtpHost: "mail", smtpPort: 25 },
     });
   });
 });

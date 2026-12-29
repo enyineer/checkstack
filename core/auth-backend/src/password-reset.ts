@@ -62,6 +62,9 @@ export function createPasswordReset({
     }
     await sendTransactional({
       userId,
+      // The link takes over the account: it only goes where the person is known
+      // to read, never to an address that was merely typed in.
+      delivery: "account",
       notification: {
         title: "Password reset request",
         body: `You requested to reset your password. Click the button below to set a new password. This link will expire in 1 hour.\n\nIf you didn't request this, please ignore this message or contact support if you're concerned.`,

@@ -32,6 +32,7 @@ import {
   matchPeople,
   normalizeMatchValue,
   personMatchKey,
+  implausibleListing,
   planLegacyGuess,
   reconcileIdentities,
   type DirectoryCandidate,
@@ -55,7 +56,7 @@ import {
   type IdentitySettingsStore,
 } from "./identity-settings";
 import type { IdentityRow, IdentityStore } from "./identity-store";
-import type { StrategyService } from "./strategy-service";
+import { configOrDefaults, type StrategyService } from "./strategy-service";
 
 /** Verification purpose of a personal address confirmation code. */
 export const IDENTITY_PURPOSE = "notification.identity";
@@ -410,15 +411,15 @@ export function createIdentityService(deps: IdentityServiceDeps) {
         const config = await configOf(strategy);
         for (const userId of userIds) {
           if (contacts.has(userId) || config === undefined) continue;
-          const pref = await strategyService.getUserPreference(userId, strategy.qualifiedId);
-          if (!pref?.userConfig) continue;
           try {
+            const pref = await strategyService.getUserPreference(userId, strategy.qualifiedId);
+            if (!pref?.userConfig) continue;
             const address = fromUserConfig({ userConfig: pref.userConfig, config });
             if (address !== undefined) {
               contacts.set(userId, strategy.personal.contact({ address }));
             }
           } catch {
-            // Not an address: the person is not reached on this channel.
+            // Unreadable or not an address: only this person is not reached here.
           }
         }
       }
@@ -467,10 +468,13 @@ export function createIdentityService(deps: IdentityServiceDeps) {
     const own = await store.listForUser({ userId });
     const rows = new Map(own.map((row) => [row.strategyQualifiedId, row]));
     const result: MyChannelIdentity[] = [];
-    for (const strategy of personalStrategies()) {
-      const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
-      if (!meta.enabled) continue;
-      const config = await configOf(strategy);
+    const strategies = personalStrategies();
+    const stored = await strategyService.getStrategySettings({ strategies });
+    for (const strategy of strategies) {
+      const saved = stored.get(strategy.qualifiedId);
+      // A channel whose settings cannot be read must not hide the others.
+      if (!saved?.meta.enabled || saved.unreadable) continue;
+      const config = configOrDefaults({ schema: strategy.config, stored: saved.config });
       const current = await settings.get(strategy.qualifiedId);
       const spec = loginSpecOf(strategy, config);
       const row = rows.get(strategy.qualifiedId);
@@ -1181,10 +1185,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
     const matchField = discovery.directoryField ?? directory.emailField;
     const fields = [...new Set([matchField, directory.emailField])];
     const now = clock();
-    let entries: PersonalDirectoryEntry<unknown>[];
-    try {
-      entries = await listDirectory({ strategy, config, fields });
-    } catch (error) {
+    const failSync = async (error: unknown): Promise<never> => {
       const message = extractErrorMessage(error);
       await settings.update(strategyId, (s) => ({
         ...s,
@@ -1197,14 +1198,29 @@ export function createIdentityService(deps: IdentityServiceDeps) {
         },
       }));
       throw error;
+    };
+    let entries: PersonalDirectoryEntry<unknown>[];
+    try {
+      entries = await listDirectory({ strategy, config, fields });
+    } catch (error) {
+      return failSync(error);
     }
+    const candidates = toCandidates({ strategy, entries, field: matchField });
+    const directoryKeys = new Set(candidates.map((c) => c.addressKey));
+    let rows = await store.listForStrategy({ strategyId });
+    const active = rows.filter((row) => row.status === "active");
+    const doubt = implausibleListing({
+      entryCount: entries.length,
+      activeCount: active.length,
+      missingCount: active.filter((row) => !directoryKeys.has(row.addressKey)).length,
+    });
+    if (doubt !== undefined) return failSync(new Error(doubt));
 
     const people = await listPeople({
       ...(discovery.mode === "account" && discovery.providerId
         ? { providerId: discovery.providerId }
         : {}),
     });
-    let rows = await store.listForStrategy({ strategyId });
     const activeHoldersByKey = (all: IdentityRow[]) => {
       const map = new Map<string, Set<string>>();
       for (const row of all) {
@@ -1291,7 +1307,6 @@ export function createIdentityService(deps: IdentityServiceDeps) {
         : discovery.mode === "account"
           ? `account:${discovery.providerId ?? ""}:${matchField}`
           : undefined;
-    const candidates = toCandidates({ strategy, entries, field: matchField });
     if (discovery.mode === "off") {
       await store.removeSuggestions({ strategyId });
       rows = rows.filter((row) => row.status !== "suggested");
@@ -1310,7 +1325,6 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       }));
     }
 
-    const directoryKeys = new Set(candidates.map((c) => c.addressKey));
     const operations = reconcileIdentities({
       rows,
       matches,
@@ -1318,6 +1332,23 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       vouch: discovery.mode === "account" && discovery.vouch,
       directoryKeys,
     });
+    /** Whether the directory, asked for this one person, does not know them. */
+    const isGone = async (row: IdentityRow): Promise<boolean> => {
+      try {
+        const entry = await directory.lookup({
+          config,
+          address: strategy.personal.address.parse(row.address),
+          fields: [directory.emailField],
+          logger,
+        });
+        return entry === undefined;
+      } catch (error) {
+        logger.warn(
+          `[identity] Could not confirm that a ${labelOf(strategy)} address is gone: ${extractErrorMessage(error)}`,
+        );
+        return false;
+      }
+    };
     const rowByUser = new Map(rows.map((row) => [row.userId, row]));
     const counts = { suggested: 0, paused: 0, resumed: 0 };
     for (const operation of operations) {
@@ -1365,6 +1396,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
           break;
         }
         case "pause": {
+          if (row && operation.reason === "not-found" && !(await isGone(row))) break;
           await store.patch({
             userId: operation.userId,
             strategyId,

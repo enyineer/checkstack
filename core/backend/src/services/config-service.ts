@@ -302,8 +302,10 @@ export class ConfigServiceImpl implements ConfigService {
 
   async getMany<T>({
     entries,
+    onUnreadable,
   }: {
     entries: ReadonlyArray<{ id: string; config: Versioned<T> }>;
+    onUnreadable?: (args: { id: string; error: unknown }) => void;
   }): Promise<Map<string, T>> {
     const result = new Map<string, T>();
     const ids = [...new Set(entries.map((entry) => entry.id))];
@@ -324,16 +326,21 @@ export class ConfigServiceImpl implements ConfigService {
       ])
     );
     for (const { id: configId, config } of entries) {
-      const decryptedData = await this.loadRecord({
-        configId,
-        config,
-        storedRecord: recordOf.get(configId),
-      });
-      if (decryptedData === undefined) continue;
-      result.set(
-        configId,
-        this.parseStored({ configId, config, decryptedData })
-      );
+      try {
+        const decryptedData = await this.loadRecord({
+          configId,
+          config,
+          storedRecord: recordOf.get(configId),
+        });
+        if (decryptedData === undefined) continue;
+        result.set(
+          configId,
+          this.parseStored({ configId, config, decryptedData })
+        );
+      } catch (error) {
+        if (!onUnreadable) throw error;
+        onUnreadable({ id: configId, error });
+      }
     }
     return result;
   }

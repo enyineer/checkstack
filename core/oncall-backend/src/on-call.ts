@@ -9,6 +9,7 @@ import {
   resolveAttachment,
   segmentsToShifts,
   shiftsAt,
+  type AttachmentDefinition,
   type AttachmentTargetKind,
   type OnCallResult,
   type OnCallUser,
@@ -19,11 +20,15 @@ import {
   type TargetRef,
   type UserShift,
 } from "@checkstack/oncall-common";
+import { chunked } from "./policy-warnings";
 import type { ScheduleProviderRegistry } from "./providers";
 import type { OncallService } from "./service";
 
 /** How far ahead "next" looks for a change of who is on call. */
 export const NEXT_HORIZON_MS = 30 * 86_400_000;
+
+/** Escalation chains resolved side by side when many systems are asked about. */
+const CHAINS_AT_ONCE = 10;
 
 /** What resolution needs from outside the plugin (catalog and auth). */
 export interface OnCallDirectory {
@@ -338,16 +343,19 @@ export class OnCallResolver {
     return schedule ? { attachmentId: found.attachment.id, schedule } : null;
   }
 
-  /** Which of these systems have an escalation policy: the same rules as {@link resolveForSystem}, in a few reads for all of them. */
-  async systemsWithPolicy({
+  /**
+   * The attachment that answers for each of these systems (a system without one
+   * is left out): the same rules as {@link resolveForSystem}, in a few reads for
+   * all of them.
+   */
+  private async attachmentsFor({
     systemIds,
+    attachments,
   }: {
     systemIds: string[];
-  }): Promise<Set<string>> {
-    const { service, directory } = this.deps;
-    const attachments = await service.listAllAttachments();
-    if (systemIds.length === 0 || attachments.every((a) => !a.policyId))
-      return new Set();
+    attachments: AttachmentDefinition[];
+  }): Promise<Map<string, AttachmentDefinition>> {
+    const { directory } = this.deps;
     const uses = (kind: AttachmentTargetKind) =>
       attachments.some((a) => a.targetKind === kind);
     const [membership, owners] = await Promise.all([
@@ -363,18 +371,78 @@ export class OnCallResolver {
       for (const id of members)
         groupsOf.set(id, [...(groupsOf.get(id) ?? []), groupId]);
     }
-    return new Set(
-      systemIds.filter((systemId) => {
+    return new Map(
+      systemIds.flatMap((systemId): Array<[string, AttachmentDefinition]> => {
         const team = owners.get(systemId);
         const precedence = precedenceForSystem({
           systemId,
           groupIds: groupsOf.get(systemId) ?? [],
           teamIds: team ? [team] : [],
         });
-        return resolveAttachment({ precedence, attachments })?.attachment
-          .policyId;
+        const found = resolveAttachment({ precedence, attachments });
+        return found ? [[systemId, found.attachment]] : [];
       }),
     );
+  }
+
+  /** Which of these systems have an escalation policy. */
+  async systemsWithPolicy({
+    systemIds,
+  }: {
+    systemIds: string[];
+  }): Promise<Set<string>> {
+    const attachments = await this.deps.service.listAllAttachments();
+    if (systemIds.length === 0 || attachments.every((a) => !a.policyId))
+      return new Set();
+    const effective = await this.attachmentsFor({ systemIds, attachments });
+    return new Set(
+      systemIds.filter((systemId) => effective.get(systemId)?.policyId),
+    );
+  }
+
+  /**
+   * The Checkstack users an alert of each of these systems reaches at `at`, on
+   * any level. Systems that share a schedule and a policy are resolved once.
+   */
+  async peopleAlertedFor({
+    systemIds,
+    at,
+  }: {
+    systemIds: string[];
+    at: Date;
+  }): Promise<Map<string, string[]>> {
+    const attachments = await this.deps.service.listAllAttachments();
+    if (systemIds.length === 0 || attachments.length === 0) return new Map();
+    const effective = await this.attachmentsFor({ systemIds, attachments });
+    const sharing = Map.groupBy(
+      effective,
+      ([, { scheduleId, policyId }]) => `${scheduleId}:${policyId ?? ""}`,
+    );
+    const people = new Map<string, string[]>();
+    const alertedBy = async (systems: Array<[string, AttachmentDefinition]>) => {
+      const [first] = systems;
+      if (!first) return;
+      const [, { targetKind, targetId }] = first;
+      const { escalation } = await this.resolve({
+        at,
+        precedence: [{ kind: targetKind, id: targetId }],
+      });
+      const userIds = [
+        ...new Set(
+          escalation.flatMap((level) =>
+            level.users.flatMap(({ userId }) => userId ?? []),
+          ),
+        ),
+      ];
+      for (const [systemId] of systems) people.set(systemId, userIds);
+    };
+    for (const batch of chunked({
+      items: [...sharing.values()],
+      size: CHAINS_AT_ONCE,
+    })) {
+      await Promise.all(batch.map((systems) => alertedBy(systems)));
+    }
+    return people;
   }
 
   async resolveForGroup({

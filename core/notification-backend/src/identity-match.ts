@@ -256,6 +256,34 @@ export function reconcileIdentities<TAddress>({
   return operations;
 }
 
+/** From this many on, a directory that lost most connected people is not believed. */
+const MASS_PAUSE_MIN = 3;
+
+/**
+ * Why a listing that came back without an error still cannot be the whole
+ * directory: it is empty, or most of the connected people are missing from it.
+ * A system answers like that while it is filled again, or when it hides people
+ * from our token.
+ */
+export function implausibleListing({
+  entryCount,
+  activeCount,
+  missingCount,
+}: {
+  entryCount: number;
+  /** Active identities, and how many of them the listing does not contain. */
+  activeCount: number;
+  missingCount: number;
+}): string | undefined {
+  if (entryCount === 0) {
+    return "The directory lists nobody. Check that the token may read people. Nothing was changed.";
+  }
+  if (missingCount >= MASS_PAUSE_MIN && missingCount * 2 > activeCount) {
+    return `${missingCount} of ${activeCount} connected people are missing from the directory. Check that it is complete and that the token may read everyone. Nothing was changed.`;
+  }
+  return undefined;
+}
+
 /**
  * Upgrade from the old guess: a person who saved nothing was reached at a
  * GUESSED address. It stays active only when the directory confirms it, i.e.

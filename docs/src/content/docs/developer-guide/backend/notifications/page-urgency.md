@@ -41,9 +41,9 @@ const { notified } = await notification.notifyUsers({
 // notified[i].deliveries: [{ strategyQualifiedId, strategyLabel, success, error? }]
 ```
 
-- `idempotencyKey` is required. A recipient who already received a notification with this key gets nothing again and is not returned, so a retried job delivers once.
+- `idempotencyKey` is required. A recipient who already received a notification with this key gets nothing again, so a retried job delivers once. The repeated call finishes what an interrupted one left open and returns the same notifications with what was delivered.
 - A page is always stored as `critical`, whatever `importance` says.
-- For a page the call returns after every channel was tried. `deliveries` lists the in-app entry (`in-app`) and one row per attempted channel, read back from the delivery-attempt rows. With `urgency: "normal"` delivery is fire-and-forget and `deliveries` is empty.
+- For a page the call returns after every channel was tried. `deliveries` lists the in-app entry (`in-app`) and one row per attempted channel, read back from the delivery-attempt rows. A page that reached nobody outside the app also has a failed entry `outside-the-app`, so the caller can tell that only the inbox holds it. `listUsersWithoutAlertChannel` (service only) answers the same question before anything is sent. With `urgency: "normal"` delivery is fire-and-forget and `deliveries` is empty.
 - `acknowledge` works as in `notifyFollowers`: chat buttons and the voice channel resolve the stored handle to the registered acknowledge action.
 
 ## Guards

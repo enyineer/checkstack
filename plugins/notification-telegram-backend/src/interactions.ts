@@ -63,22 +63,47 @@ export function secretsEqual({
 /** Telegram shows `answerCallbackQuery.text` up to 200 characters. */
 const ANSWER_MAX = 200;
 
+/**
+ * What the popup says to someone whose Telegram account is not linked yet. The
+ * link and its code do not fit into a popup, so they arrive as a private message.
+ */
+const UNLINKED_ANSWER =
+  "Your Telegram account is not linked yet. The bot sent you a private message with a link. No message? Open the bot, press Start, then press this button again.";
+
+/** The private message with the whole link text; never shortened. */
+function linkMessage({
+  botToken,
+  userId,
+  text,
+}: {
+  botToken: string;
+  userId: number;
+  text: string;
+}): NonNullable<NotificationInteractionHttpResponse["followUp"]> {
+  return {
+    url: `https://api.telegram.org/bot${botToken}/sendMessage`,
+    body: { chat_id: userId, text, link_preview_options: { is_disabled: true } },
+  };
+}
+
 function answerFor({
   callbackQueryId,
+  userId,
+  botToken,
   outcome,
 }: {
   callbackQueryId: string;
+  /** Who pressed; also the id of their private chat with the bot. */
+  userId: number;
+  botToken: string | undefined;
   outcome: NotificationInteractionOutcome;
 }): NotificationInteractionHttpResponse {
   const alert =
     outcome.status === "unlinked" ||
     outcome.status === "forbidden" ||
     outcome.status === "failed";
-  const text =
-    outcome.status === "unlinked"
-      ? `${outcome.message} ${outcome.linkUrl}`
-      : outcome.message;
-  return json({
+  const text = outcome.status === "unlinked" ? UNLINKED_ANSWER : outcome.message;
+  const answer = json({
     status: 200,
     body: {
       method: "answerCallbackQuery",
@@ -87,6 +112,18 @@ function answerFor({
       show_alert: alert,
     },
   });
+  return outcome.status === "unlinked" && botToken
+    ? {
+        ...answer,
+        followUp: linkMessage({
+          botToken,
+          userId,
+          text: outcome.message.includes(outcome.linkUrl)
+            ? outcome.message
+            : `${outcome.message} ${outcome.linkUrl}`,
+        }),
+      }
+    : answer;
 }
 
 /**
@@ -137,7 +174,13 @@ export const telegramInteractions: NotificationInteractionHandler<{
         displayName: query.from.username ?? query.from.first_name,
       },
       replayKey: `telegram:${parsed.data.update_id}`,
-      reply: (outcome) => answerFor({ callbackQueryId: query.id, outcome }),
+      reply: (outcome) =>
+        answerFor({
+          callbackQueryId: query.id,
+          userId: query.from.id,
+          botToken: strategyConfig.botToken,
+          outcome,
+        }),
     };
   },
 };

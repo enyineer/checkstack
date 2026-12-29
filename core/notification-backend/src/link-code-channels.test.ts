@@ -172,14 +172,39 @@ describe("createLinkCodeChannelProvider (the auth contract)", () => {
   const providerFor = ({
     send,
     configured = true,
+    broken = [],
   }: {
+    /** Further channels whose stored settings cannot be read. */
+    broken?: string[];
     send: () => Promise<{ ok: boolean; error?: string }>;
     configured?: boolean;
   }) =>
     createLinkCodeChannelProvider({
-      strategies: () => [strategy(send)],
+      strategies: () => [
+        strategy(send),
+        ...broken.map((qualifiedId) => ({
+          ...(strategy(send) as object),
+          qualifiedId,
+        })),
+      ] as never,
       strategyService: {
-        getStrategyMeta: async () => ({ enabled: true }),
+        getStrategySettings: async () =>
+          new Map([
+            [
+              "smtp.email",
+              {
+                meta: { enabled: true },
+                config: configured ? {} : undefined,
+                layoutConfig: undefined,
+                unreadable: false,
+              },
+            ],
+            ...broken.map((id) => [
+              id,
+              { meta: { enabled: false }, unreadable: true },
+            ]),
+          ] as never),
+        getUserPreferences: async () => new Map(),
         getStrategyConfig: async () => (configured ? {} : undefined),
         getLayoutConfig: async () => undefined,
         getUserPreference: async () => undefined,
@@ -204,6 +229,18 @@ describe("createLinkCodeChannelProvider (the auth contract)", () => {
         requiresVerifiedEmail: true,
       },
     ]);
+  });
+
+  it("still lists the working channels when the settings of another cannot be read", async () => {
+    const provider = providerFor({
+      send: async () => ({ ok: true }),
+      broken: ["old.email"],
+    });
+    const channels = await provider.listChannels({
+      userId: "u",
+      verifiedEmail: "jane@acme.com",
+    });
+    expect(channels.map((channel) => channel.id)).toEqual(["email:smtp.email"]);
   });
 
   it("answers with structured failure codes, never a free-text error", async () => {

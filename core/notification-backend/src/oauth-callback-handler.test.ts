@@ -26,7 +26,7 @@ function makeConfigService() {
   return { service, writes };
 }
 
-function makeRegistry(): NotificationStrategyRegistry {
+function makeRegistry({ externalId }: { externalId: string }): NotificationStrategyRegistry {
   const strategy = {
     id: "slack",
     qualifiedId: STRATEGY,
@@ -39,7 +39,7 @@ function makeRegistry(): NotificationStrategyRegistry {
         authorizationUrl: "https://provider.example/authorize",
       }),
       scopes: ["x"],
-      parseTokenResponse: () => ({ externalId: "ext-1" }),
+      parseTokenResponse: () => ({ externalId }),
     },
   } as unknown as RegisteredNotificationStrategy;
   return {
@@ -94,12 +94,12 @@ describe("notification OAuth callback", () => {
     globalThis.fetch = originalFetch;
   });
 
-  function build(sessionUserId?: string) {
+  function build(sessionUserId?: string, externalId = "ext-1") {
     const config = makeConfigService();
     const handler = createOAuthCallbackHandler({
       db: {} as never,
       configService: config.service,
-      strategyRegistry: makeRegistry(),
+      strategyRegistry: makeRegistry({ externalId }),
       baseUrl: BASE,
       logger: createMockLogger(),
       getRequestUserId: async () => sessionUserId,
@@ -115,6 +115,13 @@ describe("notification OAuth callback", () => {
       `${BASE}/settings/notifications?linked=${STRATEGY}`,
     );
     expect(writes.some((w) => w.id.includes("u1"))).toBe(true);
+  });
+
+  it("links nothing when the provider does not say who signed in", async () => {
+    const { handler, writes } = build("u1", " ");
+    const res = await handler(callbackRequest(stateFor({ userId: "u1" })));
+    expect(res.headers.get("location")).toContain("?error=");
+    expect(writes).toHaveLength(0);
   });
 
   it("works without a session cookie (signed state alone)", async () => {

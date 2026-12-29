@@ -130,20 +130,6 @@ export function describePending(count: number): string | undefined {
   return `${countLabel({ count, singular: "alert" })} held for the next digest`;
 }
 
-/**
- * A destination picked from the strategy's list fills only the fields the
- * list knows (a Slack channel id), keeping what was typed (the webhook URL).
- */
-export function mergePickedAddress({
-  current,
-  picked,
-}: {
-  current: Record<string, unknown>;
-  picked: Record<string, unknown>;
-}): Record<string, unknown> {
-  return { ...current, ...picked };
-}
-
 /** The editable fields of a team channel (what the edit form binds to). */
 export interface TeamChannelEditDraft {
   name: string;

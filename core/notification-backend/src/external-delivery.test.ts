@@ -13,6 +13,7 @@ import {
 } from "./delivery-schedule";
 import {
   createExternalDelivery,
+  UNREADABLE_USER_CONFIG,
   type IdentityContactResolver,
   type PreparedStrategyConfig,
 } from "./external-delivery";
@@ -225,6 +226,154 @@ async function sendOne({
     fanOut,
   });
 }
+
+describe("channels side by side", () => {
+  /** Two channels whose preference read and send the test controls. */
+  function twoChannels({
+    preferenceOf,
+    sendOf,
+    userConfig,
+    enqueueRetry,
+  }: {
+    enqueueRetry?: EnqueueDeliveryRetry;
+    preferenceOf?: (id: string) => Promise<unknown>;
+    sendOf?: (id: string) => Promise<NotificationDeliveryResult>;
+    userConfig?: Versioned<unknown>;
+  }) {
+    const attempts: Array<Record<string, unknown>> = [];
+    const strategies = ["a.slow", "b.fast"].map((qualifiedId) => ({
+      qualifiedId,
+      label: qualifiedId,
+      contactResolution: { type: "auth-email" },
+      userConfig: qualifiedId === "a.slow" ? userConfig : undefined,
+      send: async () => (await sendOf?.(qualifiedId)) ?? { ok: true },
+    }));
+    const unused = {} as never;
+    const delivery = createExternalDelivery({
+      database: {
+        insert: () => ({
+          values: async (row: Record<string, unknown>) => {
+            attempts.push(row);
+          },
+        }),
+      } as never,
+      logger,
+      strategyRegistry: {
+        getStrategies: () => strategies,
+        getStrategy: () => undefined,
+      } as unknown as NotificationStrategyRegistry,
+      strategyService: {
+        getUserPreference: async (_userId: string, id: string) => preferenceOf?.(id),
+      } as unknown as StrategyService,
+      rpcApi: stubRpcClient({
+        forPlugin: () => ({
+          getUserById: async () => ({ id: "u1", email: "u1@example.com", name: "u1" }),
+        }),
+      }),
+      schedule: unused,
+      digests: unused,
+      threads: unused,
+      interactions: unused,
+      acknowledgeActions: unused,
+      getDispatchHookSink: () => undefined,
+      getBaseUrl: () => undefined,
+      ...(enqueueRetry ? { enqueueRetry } : {}),
+    });
+    const run = (skip?: ReadonlySet<string>) =>
+      delivery.sendToUserChannels({
+        userId: "u1",
+        notificationId: "n1",
+        notification: { title: "t", importance: "critical" },
+        preparedConfigs: new Map(
+          strategies.map((s) => [s.qualifiedId, { strategyConfig: {}, layoutConfig: {} }]),
+        ),
+        qualifiedAction: undefined,
+        qualifiedSubjects: undefined,
+        fanOut: {
+          schedules: new Map(),
+          roots: new Map(),
+          ackHandles: new Map(),
+          identityContacts: new Map(),
+        },
+        ...(skip ? { skip } : {}),
+      });
+    return { run, attempts };
+  }
+
+  it("a slow channel does not hold up the next one", async () => {
+    const slow = Promise.withResolvers<NotificationDeliveryResult>();
+    const order: string[] = [];
+    const { run } = twoChannels({
+      sendOf: async (id) => {
+        order.push(id);
+        return id === "a.slow" ? slow.promise : { ok: true };
+      },
+    });
+    const done = run();
+    await Bun.sleep(1);
+    expect(order).toEqual(["a.slow", "b.fast"]);
+    slow.resolve({ ok: true });
+    expect(await done).toEqual({ failed: [], sent: ["b.fast", "a.slow"] });
+  });
+
+  it("names the channel that could not be tried and leaves out the skipped one", async () => {
+    const { run, attempts } = twoChannels({
+      preferenceOf: async (id) => {
+        if (id === "a.slow") throw new Error("db blip");
+        return undefined;
+      },
+    });
+    expect(await run()).toEqual({
+      failed: [{ strategyQualifiedId: "a.slow", error: "db blip" }],
+      sent: ["b.fast"],
+    });
+    expect(attempts.map((a) => a.strategyQualifiedId)).toEqual(["b.fast"]);
+    await run(new Set(["b.fast"]));
+    expect(attempts).toHaveLength(1);
+  });
+
+  it("a failure is on record only once its retry is queued", async () => {
+    let queueDown = true;
+    let known: number | undefined;
+    const { run, attempts } = twoChannels({
+      sendOf: async (id) =>
+        id === "a.slow"
+          ? { ok: false, failure: "retryable", error: "503" }
+          : { ok: true },
+      enqueueRetry: async () => {
+        if (queueDown) throw new Error("queue down");
+        known = attempts.filter((a) => a.strategyQualifiedId === "a.slow").length;
+      },
+    });
+    // Nothing recorded: a resumed send tries the channel again.
+    expect((await run()).failed).toEqual([
+      { strategyQualifiedId: "a.slow", error: "queue down" },
+    ]);
+    expect(attempts.map((a) => a.strategyQualifiedId)).toEqual(["b.fast"]);
+    queueDown = false;
+    expect((await run()).failed).toEqual([]);
+    expect(known).toBe(0);
+    expect(attempts.at(-1)).toMatchObject({
+      strategyQualifiedId: "a.slow",
+      status: "failure",
+    });
+  });
+
+  it("reports settings that are not valid as a failed delivery", async () => {
+    const { run, attempts } = twoChannels({
+      userConfig: new Versioned<unknown>({
+        version: 1,
+        schema: z.object({ token: z.string() }),
+      }),
+      preferenceOf: async () => ({ enabled: true, userConfig: { token: 5 } }),
+    });
+    expect(await run()).toEqual({ failed: [], sent: ["b.fast"] });
+    expect(attempts.find((a) => a.strategyQualifiedId === "a.slow")).toMatchObject({
+      status: "failure",
+      errorMessage: UNREADABLE_USER_CONFIG,
+    });
+  });
+});
 
 describe("contact resolution", () => {
   it("reaches a user without saved settings when the channel falls back to their email (Backstage)", async () => {

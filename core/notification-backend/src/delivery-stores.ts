@@ -193,6 +193,11 @@ export interface DigestStore {
     leaseMs: number;
   }): Promise<HeldItem[]>;
   /**
+   * Start the lease of claimed items again, right before they are sent. Returns
+   * the ids this claim still holds; another pod took the others over.
+   */
+  renew(args: { ids: string[]; claimToken: string; now: Date }): Promise<Set<string>>;
+  /**
    * Mark items delivered (or given up on) so no one claims them again; only the
    * current claimant may.
    */
@@ -266,6 +271,18 @@ export function createDigestStore({ db }: { db: Db }): DigestStore {
         .where(inArray(t.id, due))
         .returning();
       return rows.map((row) => toHeldItem(row));
+    },
+
+    async renew({ ids, claimToken, now }) {
+      if (ids.length === 0) return new Set();
+      const kept = await db
+        .update(t)
+        .set({ claimedAt: now })
+        .where(
+          and(inArray(t.id, ids), eq(t.claimToken, claimToken), isNull(t.deliveredAt)),
+        )
+        .returning({ id: t.id });
+      return new Set(kept.map((row) => row.id));
     },
 
     async finish({ ids, claimToken, now }) {

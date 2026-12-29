@@ -65,8 +65,6 @@ export interface SystemsFanoutEvent {
    * are delivered to every page that surfaces the system.
    */
   originEnvironmentId?: string;
-  /** Optional deep link (the notification's primary action URL). */
-  link?: string;
 }
 
 type PublicMessage = { title: string; body: string };
@@ -685,6 +683,8 @@ export class SubscriberService {
         publishedEnvironmentIds: statusPages.publishedEnvironmentIds,
         visibility: statusPages.visibility,
         emailSubscriptionsEnabled: statusPages.emailSubscriptionsEnabled,
+        customDomain: statusPages.customDomain,
+        customDomainVerifiedAt: statusPages.customDomainVerifiedAt,
       })
       .from(statusPages);
 
@@ -816,14 +816,13 @@ export class SubscriberService {
         const messages = hasPublicMessage
           ? systemIds.flatMap((id) => publicMessages.get(id) ?? [])
           : [{ title: event.title, body: event.body }];
-        const link = hasPublicMessage
-          ? publicPageUrl({ baseUrl: this.deps.baseUrl, slug: page.slug })
-          : event.link;
+        // The link of the notification itself leads into the signed-in app.
+        const link = publicPageUrl({ baseUrl: this.deps.baseUrl, page });
         for (const { title, body } of messages) {
           await this.deps.mailer.sendRaw({
             to: sub.email,
             subject: title,
-            body: link ? `${body}\n\n[View details](${link})` : body,
+            body: `${body}\n\n[View the status page](${link})`,
             unsubscribeUrl,
           });
           sent += 1;

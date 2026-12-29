@@ -1,17 +1,18 @@
 import { type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
+import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
+  IN_APP_DELIVERY_ID,
+  NO_CHANNEL_DELIVERY_ID,
   qualifyNotificationUrls,
   type NotificationDetails,
 } from "@checkstack/notification-common";
 import type { FanOutAcknowledge } from "./external-delivery";
-import type {
-  ExternalDelivery,
-  PreparedStrategyConfig,
-} from "./external-delivery";
+import type { FanOutOutcome, UserFanOutSender } from "./fan-out";
+import type { FanOutStore, UserFanOut, UserFanOutRow } from "./fan-out-store";
 import * as schema from "./schema";
 
 export type NotifyUsersImportance = "info" | "warning" | "critical";
@@ -42,6 +43,8 @@ export interface NotifyUsersDelivery {
   strategyLabel: string;
   success: boolean;
   error?: string;
+  /** The outcome is not known yet. */
+  pending?: boolean;
 }
 
 export interface NotifyUsersResult {
@@ -51,9 +54,6 @@ export interface NotifyUsersResult {
     deliveries: NotifyUsersDelivery[];
   }>;
 }
-
-/** The in-app notification is reported as a delivery with this id. */
-export const IN_APP_DELIVERY_ID = "in-app";
 
 /** A page is always critical, whatever the caller asked for. */
 export function importanceOf({
@@ -71,10 +71,8 @@ export interface NotifyUsersDeps {
   database: SafeDatabase<typeof schema>;
   logger: Logger;
   strategyRegistry: NotificationStrategyRegistry;
-  delivery: Pick<ExternalDelivery, "prepareFanOut" | "sendToUserChannels">;
-  preloadStrategyConfigs: (
-    strategies: ReturnType<NotificationStrategyRegistry["getStrategies"]>,
-  ) => Promise<Map<string, PreparedStrategyConfig>>;
+  store: Pick<FanOutStore, "insertNotifications" | "existing" | "claimFor">;
+  fanOut: UserFanOutSender;
   /** True for a user that exists (unknown ids are skipped). */
   userExists: (args: { userId: string }) => Promise<boolean>;
   onInApp: (args: {
@@ -85,6 +83,7 @@ export interface NotifyUsersDeps {
     importance: NotifyUsersImportance;
   }) => Promise<void> | void;
   baseUrl?: () => string | undefined;
+  now?: () => Date;
 }
 
 /**
@@ -96,9 +95,18 @@ export interface NotifyUsersDeps {
  * before this returns, and the per-channel outcome is read back from the
  * delivery-attempt rows. A page is never written to the digest store; the
  * delivery schedule is bypassed inside `sendToUserChannels`.
+ *
+ * A call repeated with the same idempotency key sends nothing twice. It
+ * finishes what an interrupted earlier call left open and returns the stored
+ * notifications again, so the caller always learns who was notified.
  */
 export function createNotifyUsers(deps: NotifyUsersDeps) {
-  const { database, logger, strategyRegistry, delivery } = deps;
+  const { database, logger, strategyRegistry, store } = deps;
+  const labelOf = (qualifiedId: string): string =>
+    resolveText(
+      strategyRegistry.getStrategy({ qualifiedId })?.label ?? qualifiedId,
+    );
+  const clock = deps.now ?? (() => new Date());
   return async function notifyUsers(
     input: NotifyUsersInput,
   ): Promise<NotifyUsersResult> {
@@ -113,143 +121,188 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
     const known = checked.filter((id): id is string => id !== undefined);
     if (known.length === 0) return { notified: [] };
 
-    const inserted = await database
-      .insert(schema.notifications)
-      .values(
-        known.map((userId) => ({
-          id: input.notificationIds?.[userId],
-          userId,
-          title: input.title,
-          body: input.body,
-          action: input.action,
-          importance,
-          collapseKey: input.collapseKey,
-          subjects: input.subjects,
-          details: input.details,
-          idempotencyKey: input.idempotencyKey,
-        })),
-      )
-      .onConflictDoNothing()
-      .returning({
-        id: schema.notifications.id,
-        userId: schema.notifications.userId,
-      });
-    if (inserted.length === 0) return { notified: [] };
+    const { action, subjects } = qualifyNotificationUrls({
+      baseUrl: deps.baseUrl?.() ?? process.env.BASE_URL,
+      action: input.action,
+      subjects: input.subjects,
+    });
+    const claim = { token: randomUUID(), now: clock() };
+    const payload: UserFanOut = {
+      message: {
+        title: input.title,
+        body: input.body,
+        importance,
+        urgency: input.urgency,
+        type: "notification",
+        action,
+        subjects,
+        fields: input.fields,
+        callFlowId: input.callFlowId,
+        teamId: input.teamId,
+        timestamp: claim.now.toISOString(),
+      },
+      details: input.details,
+      acknowledge: input.acknowledge,
+    };
+    const inserted = await store.insertNotifications({
+      notifications: known.map((userId) => ({
+        id: input.notificationIds?.[userId],
+        userId,
+        title: input.title,
+        body: input.body,
+        action: input.action,
+        importance,
+        collapseKey: input.collapseKey,
+        subjects: input.subjects,
+        details: input.details,
+        idempotencyKey: input.idempotencyKey,
+      })),
+      payload,
+      claim,
+    });
+    const insertedIds = new Set(inserted.map((row) => row.notificationId));
+    const stored =
+      inserted.length < known.length
+        ? await store.existing({
+            idempotencyKey: input.idempotencyKey,
+            userIds: known,
+          })
+        : [];
+    const earlier = stored.filter((row) => !insertedIds.has(row.notificationId));
+    const resumed = await store.claimFor({
+      notificationIds: earlier
+        .filter((row) => row.outstanding)
+        .map((row) => row.notificationId),
+      claim,
+    });
+    const rows: UserFanOutRow[] = [...inserted, ...resumed];
 
     await Promise.all(
-      inserted.map((n) =>
-        deps.onInApp({
-          userId: n.userId,
-          notificationId: n.id,
-          title: input.title,
-          body: input.body,
-          importance,
-        }),
-      ),
+      rows.map(async (row) => {
+        try {
+          await deps.onInApp({
+            userId: row.userId,
+            notificationId: row.notificationId,
+            title: input.title,
+            body: input.body,
+            importance,
+          });
+        } catch (error) {
+          // The notification is stored; only the live update is missing.
+          logger.warn(
+            `[notify-users] Could not refresh the inbox of ${row.userId}: ${extractErrorMessage(error)}`,
+          );
+        }
+      }),
     );
 
-    const notificationIdByUser = new Map(inserted.map((n) => [n.userId, n.id]));
-    const preparedConfigs = await deps.preloadStrategyConfigs(
-      strategyRegistry.getStrategies(),
-    );
-    const deliveredAt = new Date();
-    const fanOutAll = async () => {
-      if (preparedConfigs.size === 0) return;
-      const { action: qualifiedAction, subjects: qualifiedSubjects } =
-        qualifyNotificationUrls({
-          baseUrl: deps.baseUrl?.() ?? process.env.BASE_URL,
-          action: input.action,
-          subjects: input.subjects,
-        });
-      const fanOut = await delivery.prepareFanOut({
-        recipients: inserted.map((n) => n.userId),
-        notificationIds: notificationIdByUser,
-        preparedConfigs,
-        acknowledge: input.acknowledge,
+    const send = async (): Promise<Map<string, FanOutOutcome>> => {
+      if (rows.length === 0) return new Map();
+      const { done } = await deps.fanOut.start({
+        rows,
+        token: claim.token,
+        fanOut: payload,
       });
-      const sends = inserted.map((n) =>
-        delivery
-          .sendToUserChannels({
-            userId: n.userId,
-            notificationId: n.id,
-            notification: {
-              title: input.title,
-              body: input.body,
-              details: input.details,
-              importance,
-              urgency: input.urgency,
-              ...(input.callFlowId ? { callFlowId: input.callFlowId } : {}),
-              ...(input.teamId ? { teamId: input.teamId } : {}),
-            },
-            preparedConfigs,
-            qualifiedAction,
-            qualifiedSubjects,
-            rich: {
-              fields: input.fields,
-              timestamp: deliveredAt.toISOString(),
-            },
-            fanOut,
-          })
-          .catch((error: unknown) => {
-            logger.error(
-              `[notify-users] Fan-out for user ${n.userId} failed: ${extractErrorMessage(error)}`,
-            );
-          }),
-      );
-      if (isPage) await Promise.allSettled(sends);
+      return done;
     };
-    if (isPage) await fanOutAll();
-    else
-      void fanOutAll().catch((error: unknown) => {
+    const notified = [...inserted, ...earlier];
+    if (!isPage) {
+      void send().catch((error: unknown) => {
         logger.error(
-          `[notify-users] Fan-out failed: ${extractErrorMessage(error)}`,
+          `[notify-users] Fan-out failed, trying again: ${extractErrorMessage(error)}`,
         );
       });
+      return {
+        notified: notified.map((row) => ({
+          userId: row.userId,
+          notificationId: row.notificationId,
+          deliveries: [],
+        })),
+      };
+    }
 
-    const attempts = isPage
-      ? await database
-          .select({
-            notificationId: schema.notificationDeliveryAttempts.notificationId,
-            strategyQualifiedId:
-              schema.notificationDeliveryAttempts.strategyQualifiedId,
-            status: schema.notificationDeliveryAttempts.status,
-            errorMessage: schema.notificationDeliveryAttempts.errorMessage,
-          })
-          .from(schema.notificationDeliveryAttempts)
-          .where(
-            inArray(
-              schema.notificationDeliveryAttempts.notificationId,
-              inserted.map((n) => n.id),
-            ),
-          )
-      : [];
-
+    const outcomes = await send();
+    const attempts = await database
+      .select({
+        notificationId: schema.notificationDeliveryAttempts.notificationId,
+        strategyQualifiedId:
+          schema.notificationDeliveryAttempts.strategyQualifiedId,
+        status: schema.notificationDeliveryAttempts.status,
+        errorMessage: schema.notificationDeliveryAttempts.errorMessage,
+      })
+      .from(schema.notificationDeliveryAttempts)
+      .where(
+        inArray(
+          schema.notificationDeliveryAttempts.notificationId,
+          notified.map((row) => row.notificationId),
+        ),
+      );
+    const claimedIds = new Set(rows.map((row) => row.notificationId));
+    /** Sends another pod is still working on. */
+    const elsewhere = new Set(
+      earlier
+        .filter((row) => row.outstanding && !claimedIds.has(row.notificationId))
+        .map((row) => row.notificationId),
+    );
     return {
-      notified: inserted.map((n) => ({
-        userId: n.userId,
-        notificationId: n.id,
-        deliveries: isPage
-          ? [
-              {
-                strategyQualifiedId: IN_APP_DELIVERY_ID,
-                strategyLabel: "In app",
-                success: true,
-              },
-              ...attempts
-                .filter((a) => a.notificationId === n.id)
-                .map((a): NotifyUsersDelivery => ({
-                  strategyQualifiedId: a.strategyQualifiedId,
-                  strategyLabel: resolveText(
-                    strategyRegistry.getStrategy({
-                      qualifiedId: a.strategyQualifiedId,
-                    })?.label ?? a.strategyQualifiedId,
-                  ),
-                  success: a.status === "success",
-                  ...(a.status === "failure" && a.errorMessage ? { error: a.errorMessage } : {}),
-                })),
-            ]
-          : [],
-      })),
+      notified: notified.map(({ userId, notificationId }) => {
+        const outcome = outcomes.get(notificationId);
+        const recorded = new Set(
+          attempts
+            .filter((attempt) => attempt.notificationId === notificationId)
+            .map((attempt) => attempt.strategyQualifiedId),
+        );
+        const outside: NotifyUsersDelivery[] = [
+          ...attempts
+            .filter((attempt) => attempt.notificationId === notificationId)
+            .map((attempt) => ({
+              strategyQualifiedId: attempt.strategyQualifiedId,
+              strategyLabel: labelOf(attempt.strategyQualifiedId),
+              success: attempt.status === "success",
+              ...(attempt.status === "failure" && attempt.errorMessage ? { error: attempt.errorMessage } : {}),
+            })),
+          // Took the message and reports later how it went (a phone call).
+          ...(outcome?.sent ?? [])
+            .filter((id) => !recorded.has(id))
+            .map((id) => ({
+              strategyQualifiedId: id,
+              strategyLabel: labelOf(id),
+              success: true,
+              pending: true,
+            })),
+          ...(outcome?.open ?? []).map((channel) => ({
+            strategyQualifiedId: channel.strategyQualifiedId,
+            strategyLabel: labelOf(channel.strategyQualifiedId),
+            success: false,
+            error: `Not sent yet, Checkstack tries again: ${channel.error}`.slice(0, 2000),
+            pending: true,
+          })),
+        ];
+        if (outside.length === 0) {
+          const pending = outcome?.unfinished === true || elsewhere.has(notificationId);
+          outside.push({
+            strategyQualifiedId: NO_CHANNEL_DELIVERY_ID,
+            strategyLabel: "Outside the app",
+            success: false,
+            ...(pending ? { pending } : {}),
+            error: pending
+              ? "Not sent yet, Checkstack tries again"
+              : "No notification channel outside the app reaches this person",
+          });
+        }
+        return {
+          userId,
+          notificationId,
+          deliveries: [
+            {
+              strategyQualifiedId: IN_APP_DELIVERY_ID,
+              strategyLabel: "In app",
+              success: true,
+            },
+            ...outside,
+          ],
+        };
+      }),
     };
   };
 }

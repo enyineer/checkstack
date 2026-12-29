@@ -330,6 +330,39 @@ export const notificationDeliveryAttempts = pgTable(
   }),
 );
 
+/**
+ * Outstanding sends outside the app. A row is written together with the
+ * notification it sends and deleted once every channel was tried, so a crash or
+ * a database error in between loses nothing: another pod finishes the row when
+ * its claim runs out (`next_attempt_at`).
+ */
+export const notificationFanOuts = pgTable(
+  "notification_fan_outs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").$type<"user" | "team">().notNull(),
+    /** The person's notification; null for the team channels of an alert. */
+    notificationId: uuid("notification_id").references(() => notifications.id, {
+      onDelete: "cascade",
+    }),
+    userId: text("user_id"),
+    /** The message and how to send it, parsed when a pod picks the row up. */
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    /** End of the current claim, or when to try again. */
+    nextAttemptAt: timestamp("next_attempt_at").notNull(),
+    claimToken: text("claim_token"),
+    /** Claims so far, the first one included. */
+    attempts: integer("attempts").notNull().default(1),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    dueIdx: index("notification_fan_outs_due_idx").on(t.nextAttemptAt),
+    notificationIdx: index("notification_fan_outs_notification_idx").on(
+      t.notificationId,
+    ),
+  }),
+);
+
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Delivery schedule: quiet hours and digests (per user, per channel)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -666,8 +699,16 @@ export const notificationTeamDeliveries = pgTable(
     status: notificationDeliveryStatusEnum("status").notNull(),
     errorMessage: text("error_message"),
     attemptedAt: timestamp("attempted_at").defaultNow().notNull(),
+    /** The thread the message belongs to: a newer one replaces its retry. */
+    threadKey: text("thread_key"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => ({
+    threadIdx: index("notification_team_deliveries_thread_idx").on(
+      t.teamChannelId,
+      t.threadKey,
+      t.createdAt,
+    ),
     dedupe: uniqueIndex("notification_team_deliveries_dedupe_idx")
       .on(t.teamChannelId, t.idempotencyKey)
       .where(sql`${t.idempotencyKey} IS NOT NULL`),

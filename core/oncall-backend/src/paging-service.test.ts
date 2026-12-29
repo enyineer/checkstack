@@ -4,12 +4,17 @@ import {
   type PagingChain,
 } from "@checkstack/oncall-common";
 import { CALL_NOT_NEEDED } from "@checkstack/voice-backend-api";
+import {
+  IN_APP_DELIVERY_ID,
+  NO_CHANNEL_DELIVERY_ID,
+} from "@checkstack/notification-common";
 import { FakePageStore } from "./page-store-fake";
 import {
   coversOccurrence,
   HANDOFF_MAX_ATTEMPTS,
   PagingService,
   StepStillSendingError,
+  type PageDelivery,
   type PagingDeps,
   type ResolvedOnCall,
 } from "./paging-service";
@@ -47,7 +52,7 @@ function harness({
     onlyIfUnset: boolean;
   }> = [];
   const homeAcks: Array<{ userId: string; systemId: string }> = [];
-  const state = { chain, failNotify: false, failTeam: false, namesDown: false, emitDown: false, problemOpen: true, operators: new Set(["alice", "bob"]), removedUsers: new Set<string>() };
+  const state = { chain, failNotify: false, failTeam: false, namesDown: false, deliveries: {} as Record<string, PageDelivery[]>, emitDown: false, problemOpen: true, operators: new Set(["alice", "bob"]), removedUsers: new Set<string>() };
 
   const resolveOnCall = async (): Promise<ResolvedOnCall> => ({
     attached: true,
@@ -88,7 +93,7 @@ function harness({
       return fresh.map((userId) => ({
         userId,
         notificationId: args.notificationIds?.[userId] ?? `n-${userId}`,
-        deliveries: [
+        deliveries: state.deliveries[userId] ?? [
           {
             strategyQualifiedId: "in-app",
             strategyLabel: "In app",
@@ -1343,5 +1348,106 @@ describe("answers given in a phone call", () => {
       { type: "delivery_failed", userId: "alice", detail: "The line was busy" },
       { type: "delivered", userId: "dave" },
     ]);
+  });
+});
+
+describe("a level that reached nobody outside the app", () => {
+  const inApp = {
+    strategyQualifiedId: IN_APP_DELIVERY_ID,
+    strategyLabel: "In app",
+    success: true,
+  };
+  const noChannel = {
+    strategyQualifiedId: NO_CHANNEL_DELIVERY_ID,
+    strategyLabel: "Outside the app",
+    success: false,
+    error: "No channel is set up",
+  };
+  const phone = (over: Partial<PageDelivery>): PageDelivery => ({
+    strategyQualifiedId: "x.phone",
+    strategyLabel: "Phone call",
+    success: false,
+    ...over,
+  });
+  const run = async ({
+    levels,
+    repeatCount = 0,
+    deliveries,
+  }: {
+    levels: PagingChain["levels"];
+    repeatCount?: number;
+    deliveries: Record<string, PageDelivery[]>;
+  }) => {
+    const h = harness({ chain: { levels, repeatCount } });
+    h.state.deliveries = deliveries;
+    const result = await open(h);
+    if (result.kind !== "opened") throw new Error("expected opened");
+    const page = h.store.pages.get(result.pageId)!;
+    return {
+      h,
+      waits: (page.nextEscalationAt!.getTime() - Date.parse("2026-03-01T10:00:00Z")) / 60_000,
+      types: h.store.eventTypes({ pageId: result.pageId }),
+    };
+  };
+
+  test("alerts the next level after a short wait and says why", async () => {
+    for (const failed of [noChannel, phone({ error: "no answer" })]) {
+      const { h, waits, types } = await run({
+        levels: [lvl(["alice"], 15), lvl(["carol"], 15)],
+        deliveries: { alice: [inApp, failed] },
+      });
+      expect(waits).toBe(2);
+      expect(types).toContain("note");
+      await h.advance({ minutes: 2 });
+      expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"], ["carol"]]);
+      // Carol was reached, so her level gets its full time.
+      await h.advance({ minutes: 14 });
+      expect([...h.store.pages.values()][0]!.status).toBe("open");
+    }
+  });
+
+  test("keeps the level's time while somebody was or may still be reached", async () => {
+    const cases: Array<Record<string, PageDelivery[]>> = [
+      { alice: [inApp, noChannel], dave: [inApp, phone({ success: true })] },
+      // Still being sent, or tried again.
+      { alice: [inApp, phone({ pending: true, error: "Not sent yet" })], dave: [inApp, noChannel] },
+      // Handed over, the channel reports later.
+      { alice: [inApp, phone({ success: true, pending: true })], dave: [inApp, noChannel] },
+    ];
+    for (const deliveries of cases) {
+      const { waits, types } = await run({
+        levels: [lvl(["alice", "dave"], 15), lvl(["carol"], 15)],
+        deliveries,
+      });
+      expect(waits).toBe(15);
+      expect(types).not.toContain("note");
+    }
+  });
+
+  test("a delivery that is not known yet is not shown as delivered", async () => {
+    const { types } = await run({
+      levels: [lvl(["alice"], 15)],
+      deliveries: { alice: [phone({ success: true, pending: true })] },
+    });
+    expect(types).not.toContain("delivered");
+    expect(types).not.toContain("delivery_failed");
+  });
+
+  test("never waits longer than the level itself, and the last step keeps its time", async () => {
+    const deliveries = { alice: [inApp, noChannel] };
+    expect(
+      (await run({ levels: [lvl(["alice"], 1), lvl(["carol"])], deliveries })).waits,
+    ).toBe(1);
+    expect((await run({ levels: [lvl(["alice"], 15)], deliveries })).waits).toBe(15);
+  });
+
+  test("starts the next pass early only when the people have no channel at all", async () => {
+    const levels = [lvl(["alice"], 15)];
+    expect(
+      (await run({ levels, repeatCount: 1, deliveries: { alice: [inApp, noChannel] } })).waits,
+    ).toBe(2);
+    expect(
+      (await run({ levels, repeatCount: 1, deliveries: { alice: [inApp, phone({})] } })).waits,
+    ).toBe(15);
   });
 });

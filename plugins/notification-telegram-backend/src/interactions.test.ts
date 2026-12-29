@@ -109,13 +109,24 @@ describe("telegram interactions", () => {
       text: "Acknowledged",
       show_alert: false,
     });
-    const unlinked = JSON.parse(
-      result.reply({ status: "unlinked", message: "Link your account:", linkUrl: "https://c.test/l" }).body,
-    );
-    expect(unlinked.show_alert).toBe(true);
-    expect(unlinked.text).toContain("https://c.test/l");
     const long = JSON.parse(result.reply({ status: "failed", message: "x".repeat(500) }).body);
     expect(long.text.length).toBeLessThanOrEqual(200);
+  });
+
+  it("sends the whole link text privately to the person who pressed", async () => {
+    const result = await handle(request({ body: callbackUpdate(`ack:${ACTION_ID}`), secret: SECRET }));
+    if (result.kind !== "acknowledge") throw new Error("expected ack");
+    // Longer than a popup may be, with the code at the end.
+    const linkUrl = `https://checkstack.example.com/settings/chat-links?${"x".repeat(200)}`;
+    const message = `This alert was sent to Ada. Open ${linkUrl} and enter code 1234 5678.`;
+    const reply = result.reply({ status: "unlinked", message, linkUrl });
+    const popup = JSON.parse(reply.body);
+    expect(popup.show_alert).toBe(true);
+    expect(popup.text).toContain("private message");
+    expect(popup.text.length).toBeLessThanOrEqual(200);
+    expect(popup.text).not.toContain("…");
+    expect(reply.followUp?.url).toBe(`https://api.telegram.org/bot${config.botToken}/sendMessage`);
+    expect(reply.followUp?.body).toMatchObject({ chat_id: 4242, text: message });
   });
 
   it("isEnabled follows the configured secret", () => {

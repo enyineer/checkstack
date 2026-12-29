@@ -60,6 +60,7 @@ import { randomUUID } from "node:crypto";
 import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 
 import * as schema from "./schema";
+import { fanOutResumeJob } from "./fan-out";
 import { createNotificationRouter } from "./router";
 import { createAudienceDispatchClaims } from "./audience-dispatch";
 import { createNotificationAudienceRegistry } from "./audience";
@@ -462,6 +463,7 @@ export default createBackendPlugin({
           .getExtensionPoint(aiToolExtensionPoint)
           .register(createProposeTeamChannelTool({ teamChannels }));
 
+        const fanOutResume: { current?: () => Promise<unknown> } = {};
         const audienceClaims = createAudienceDispatchClaims({ db });
         const router = createNotificationRouter({
           audienceClaims,
@@ -483,6 +485,9 @@ export default createBackendPlugin({
           interactionStore,
           acknowledgeActions,
           externalDelivery,
+          bindFanOutResume: ({ resume }) => {
+            fanOutResume.current = resume;
+          },
           verification,
           teamChannels,
           identity,
@@ -553,6 +558,15 @@ export default createBackendPlugin({
           },
         });
 
+        // A send outside the app that a crash or a database error interrupted
+        // is finished by whichever pod gets this tick. See `fan-out.ts`.
+        env.registerJob({
+          ...fanOutResumeJob,
+          run: async () => {
+            await fanOutResume.current?.();
+          },
+        });
+
         // Digest flush: every minute ONE pod (competing consumers) claims the
         // due held notifications and delivers one digest per (user, channel).
         // Claims are row locks in Postgres, so even overlapping ticks never
@@ -560,7 +574,6 @@ export default createBackendPlugin({
         env.registerJob({
           ...digestFlushJob,
           run: async ({ logger: jobLogger }) => {
-            const now = new Date();
             const flushed = await flushDueDigests({
               store: digestStore,
               deliver: routeDigestDelivery({
@@ -568,7 +581,7 @@ export default createBackendPlugin({
                 teamChannel: (args) => teamChannels.deliverDigest(args),
               }),
               logger,
-              now,
+              now: () => new Date(),
               claimToken: randomUUID(),
             });
             if (flushed.claimed > 0) {
@@ -576,6 +589,7 @@ export default createBackendPlugin({
                 `flushed ${flushed.digestsDelivered} digest(s), dropped ${flushed.digestsDropped}, failed ${flushed.digestsFailed}`,
               );
             }
+            const now = new Date();
             await pruneDeliveryState({
               digests: digestStore,
               interactions: interactionStore,

@@ -55,6 +55,7 @@ interface ConfigService {
   /** Many rows of one shape in ONE database read; an id without a row is absent. */
   getMany<T>(args: {
     entries: ReadonlyArray<{ id: string; config: Versioned<T> }>;
+    onUnreadable?: (row: { id: string; error: unknown }) => void;
   }): Promise<Map<string, T>>;
   set<T>(args: {
     id: string;
@@ -78,6 +79,8 @@ const stored = await config.getMany({
 });
 const enabled = strategies.filter((strategy) => stored.get(`strategy.${strategy.id}.meta`)?.enabled);
 ```
+
+One row that cannot be read (a value that no longer decrypts or validates) fails the whole call. Pass `onUnreadable` when the other rows are still useful: the broken row is reported there and left out of the result. Tell the reader about it, because an unreadable row is not the same as a missing one.
 
 ## Secrets
 

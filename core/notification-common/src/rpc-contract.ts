@@ -74,6 +74,10 @@ const NotificationImageUrlInput = z
   .max(2000)
   .optional()
   .describe("Optional http(s) image or chart URL shown in external channels that support images.");
+/** How a direct message treats a person's channel settings. */
+export const TransactionalDeliverySchema = z.enum(["direct", "scheduled", "account"]);
+export type TransactionalDelivery = z.infer<typeof TransactionalDeliverySchema>;
+
 const NotificationDetailsInput = NotificationDetailsSchema.optional().describe(
   "Times the notification tells about, as data. The inbox writes them in the reader's own time zone, other channels in the recipient's saved zone. Never write a formatted time into the body.",
 );
@@ -743,7 +747,7 @@ export const notificationContract = {
       ],
       notes: [
         "Recipients are chosen by the trusted caller; follows, mutes and read access are not consulted. Unknown users are skipped.",
-        "`idempotencyKey` is required: a recipient who already received a notification with this key gets nothing again and is not returned.",
+        "`idempotencyKey` is required: a recipient who already received a notification with this key gets nothing again. A repeated call finishes what an interrupted one left open and returns the same notifications.",
       ],
       idempotent: false,
     },
@@ -810,6 +814,12 @@ export const notificationContract = {
                 strategyLabel: z.string().max(200),
                 success: z.boolean(),
                 error: z.string().max(2000).optional(),
+                pending: z
+                  .boolean()
+                  .optional()
+                  .describe(
+                    "The outcome is not known yet: the channel took the message and reports later, or (with `success: false`) the message is still being sent.",
+                  ),
               }),
             ),
           }),
@@ -875,19 +885,38 @@ export const notificationContract = {
       }),
     ),
 
-  // Send transactional notification via ALL enabled strategies.
+  // Who could not be paged outside the app. SECURITY: `userType: "service"`,
+  // the answer says something about people the caller names.
+  listUsersWithoutAlertChannel: proc({
+    docs: {
+      summary: "Of these users, the ones no channel outside the app can reach (service only)",
+      description: "A user counts as reachable when at least one enabled and configured delivery channel has a contact for them and they did not switch it off. The in-app inbox does not count.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        userIds: z.array(ResourceIdSchema).max(1000).describe("Users to check."),
+      }),
+    )
+    .output(z.object({ userIds: z.array(ResourceIdSchema) })),
+
+  // Send a direct message through the channels the person has turned on.
   // userType "authenticated" + access gate: trusted services bypass checks
   // (short-circuit), while a service-account principal (e.g. an automation's
   // `runAs`) must hold `notification.send`.
   sendTransactional: proc({
     docs: {
       summary: "Send a direct message to one user on all their enabled channels",
-      description: "Transactional sends bypass subscriptions: the message goes straight to the named user through every enabled delivery channel that can resolve a contact for them (email, chat and so on), using their saved channel settings.",
+      description: "Transactional sends bypass subscriptions: the message goes straight to the named user through every delivery channel they have turned on that can resolve a contact for them (email, chat and so on), using their saved channel settings.",
       sideEffects: [
         "Calls each enabled delivery channel's send for that user; no in-app inbox entry is created.",
       ],
       notes: [
-        "Returns `deliveredCount` and a per-channel result; a channel without a contact or configuration is reported with an error, not fatal.",
+        "Returns `deliveredCount` and a per-channel result; a channel that is switched off by the person, has no contact or has no configuration is reported with an error, not fatal.",
+        "`delivery: \"scheduled\"` also keeps to the person's quiet hours and digests; a message that waits is reported with `held`.",
         "An unknown user returns zero delivered with a \"User not found\" result.",
       ],
       idempotent: false,
@@ -916,17 +945,24 @@ export const notificationContract = {
             .describe("Severity of the message; defaults to 'info'"),
           action: NotificationActionInput,
         }),
+        delivery: TransactionalDeliverySchema.optional().describe(
+          "`direct` (default): now, on every channel the person has turned on. `scheduled`: the same channels, held during their quiet hours and for their digests. `account`: Checkstack's own account mail, to the account email and the channels the person confirmed as theirs.",
+        ),
       })
     )
     .output(
       z.object({
         deliveredCount: z
           .number()
-          .describe("Number of strategies that delivered successfully"),
+          .describe("Number of strategies that delivered or hold the message"),
         results: z.array(
           z.object({
             strategyId: ResourceIdSchema,
             success: z.boolean(),
+            held: z
+              .boolean()
+              .optional()
+              .describe("The message waits for quiet hours to end or for the person's digest"),
             error: z.string().optional(),
           })
         ),

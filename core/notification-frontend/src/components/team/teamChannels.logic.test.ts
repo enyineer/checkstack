@@ -9,7 +9,6 @@ import {
   describePending,
   describeTeamSchedule,
   editPatch,
-  mergePickedAddress,
   teamChannelStatus,
   toEditDraft,
   scheduleProblem,
@@ -115,15 +114,6 @@ describe("team channel schedule text", () => {
 });
 
 describe("team channel edit", () => {
-  it("a picked destination fills its fields and keeps the typed ones", () => {
-    expect(
-      mergePickedAddress({
-        current: { webhookUrl: "https://hooks.slack.com/x", channelId: "C1" },
-        picked: { channelId: "C2" },
-      }),
-    ).toEqual({ webhookUrl: "https://hooks.slack.com/x", channelId: "C2" });
-  });
-
   it("an unchanged draft saves nothing; a rename sends only the name", () => {
     const current = channel({ address: { channelId: "C1" } });
     const draft = toEditDraft(current);

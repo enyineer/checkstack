@@ -9,7 +9,12 @@ import {
   resolveCallerReadScope,
   type ContractRouter,
 } from "@checkstack/backend-api";
-import { filterIdsByReadScope, resolveText } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  filterIdsByReadScope,
+  resolveText,
+  type Logger,
+} from "@checkstack/common";
 import { secretsAccess } from "@checkstack/secrets-common";
 import {
   computeScheduleSegments,
@@ -31,7 +36,11 @@ import {
 } from "./attach-access";
 import { changedFieldsOf, emitAttachmentsChanged } from "./lifecycle";
 import { canAcknowledgeNotified, filterReadablePages } from "./page-access";
-import { attachedSystemIdsOf, computePolicyWarnings } from "./policy-warnings";
+import {
+  attachedSystemIdsOf,
+  computePolicyWarnings,
+  unreachableWarnings,
+} from "./policy-warnings";
 import {
   decideServiceSecret,
   serviceSecretDenial,
@@ -164,6 +173,7 @@ export function createOncallRouter({
   secretNames,
   usersWithOperate,
   usersWithTeamOperate,
+  usersWithoutAlertChannel,
 }: {
   service: OncallService;
   resolver: OnCallResolver;
@@ -177,6 +187,8 @@ export function createOncallRouter({
   teamAccess: TeamAccessReader;
   /** Every secret name that exists (names only), from the secrets platform. */
   secretNames: () => Promise<string[]>;
+  /** Of these users, the ones no channel outside the app can reach. */
+  usersWithoutAlertChannel: (args: { userIds: string[] }) => Promise<string[]>;
   /** Of these users, the ones holding the page operate rule (auth plugin). */
   usersWithOperate: (args: { userIds: string[] }) => Promise<string[]>;
   /**
@@ -374,6 +386,7 @@ export function createOncallRouter({
       }),
       usersWithOperate,
       usersWithTeamOperate,
+      usersWithoutAlertChannel,
       userNames: ({ ids }) => directory.userNames({ ids }),
       nativeScheduleParticipants: async ({ scheduleIds }) => {
         const schedules = await service.listSchedulesByIds({
@@ -388,6 +401,24 @@ export function createOncallRouter({
         return layers.flat().flatMap((layer) => layer.participants);
       },
     });
+  }
+
+  /**
+   * The warnings of a policy that was just stored. A lookup that fails must not
+   * report the save as failed; the editor asks for the warnings again itself.
+   */
+  async function warningsAfterSave({
+    logger,
+    ...policy
+  }: Parameters<typeof warningsOf>[0] & { logger: Pick<Logger, "warn"> }) {
+    try {
+      return await warningsOf(policy);
+    } catch (error) {
+      logger.warn(
+        `The escalation policy is saved, but who it reaches could not be checked: ${extractErrorMessage(error)}`,
+      );
+      return [];
+    }
   }
 
   async function nativeScheduleOrFail({
@@ -1135,7 +1166,8 @@ export function createOncallRouter({
       });
       return {
         id: created.id,
-        warnings: await warningsOf({
+        warnings: await warningsAfterSave({
+          logger: context.logger,
           levels: input.levels,
           policyId: created.id,
         }),
@@ -1167,13 +1199,25 @@ export function createOncallRouter({
         id: updated.id,
         warnings:
           levels.length > 0
-            ? await warningsOf({ levels, policyId: input.id })
+            ? await warningsAfterSave({
+                logger: context.logger,
+                levels,
+                policyId: input.id,
+              })
             : [],
       };
     }),
 
     previewPolicyWarnings: os.previewPolicyWarnings.handler(async ({ input }) =>
       warningsOf({ levels: input.levels, policyId: input.policyId }),
+    ),
+
+    previewScheduleWarnings: os.previewScheduleWarnings.handler(({ input }) =>
+      unreachableWarnings({
+        userIds: input.userIds,
+        usersWithoutAlertChannel,
+        userNames: ({ ids }) => directory.userNames({ ids }),
+      }),
     ),
 
     deletePolicy: os.deletePolicy.handler(async ({ input, context }) => {

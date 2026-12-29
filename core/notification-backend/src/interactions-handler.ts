@@ -1,4 +1,4 @@
-import { createWebhookFetch, postJson, type NotificationInteractionHttpResponse, type NotificationInteractionOutcome, type NotificationStrategyRegistry, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import { createWebhookFetch, postJson, type NotificationInteractionHttpResponse, type NotificationInteractionOutcome, type NotificationStrategyRegistry, urlHostForLog, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { ORPCError } from "@orpc/server";
 import type { RpcClient, VerificationService } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
@@ -133,7 +133,9 @@ export function createInteractionsHandler(
       if (!url.startsWith("https://")) return;
       const validation = await validateWebhookUrl({ url });
       if (!validation.ok) {
-        logger.warn(`[interactions] Blocked follow-up to ${url}: ${validation.error}`);
+        logger.warn(
+          `[interactions] Blocked follow-up to ${urlHostForLog({ url })}: ${validation.error}`,
+        );
         return;
       }
       await postJson({

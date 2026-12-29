@@ -161,6 +161,31 @@ describe("OnCallResolver", () => {
     expect(await ask([attach("system", "sys-1", null)])).toEqual([]);
   });
 
+  test("names the people an alert of each system reaches", async () => {
+    const attachment = (
+      targetKind: AttachmentDefinition["targetKind"],
+      targetId: string,
+      scheduleId: string,
+    ): AttachmentDefinition => ({
+      id: `${targetKind}-${targetId}`,
+      targetKind,
+      targetId,
+      scheduleId,
+      policyId: null,
+    });
+    const people = await resolverFor({
+      ...base,
+      attachments: [
+        attachment("group", "group-1", "sched-1"),
+        attachment("system", "sys-1", "sched-2"),
+      ],
+    }).peopleAlertedFor({ systemIds: ["sys-1", "sys-2", "sys-3"], at });
+    expect(Object.fromEntries(people)).toEqual({
+      "sys-1": ["erin"],
+      "sys-2": ["bob"],
+    });
+  });
+
   test("answers who is on call on many schedules at once: a person, a gap, and unknown", async () => {
     const world: World = {
       ...base,

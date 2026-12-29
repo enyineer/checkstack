@@ -32,6 +32,7 @@ import {
   PageLayout,
   QueryErrorState,
   ResourcePicker,
+  useDebouncedValue,
   useLocalResourceSource,
   useEditorSections,
   useSaveShortcut,
@@ -47,6 +48,7 @@ import { ExternalPeopleSection } from "../components/ExternalPeopleSection";
 import { ExternalSourceSection } from "../components/ExternalSourceSection";
 import { LayerEditor } from "../components/LayerEditor";
 import { OverridesSection } from "../components/OverridesSection";
+import { UnreachablePeople } from "../components/PeopleWarnings";
 import { ScheduleOnCallNow } from "../components/ScheduleOnCallNow";
 import {
   ScheduleTimeline,
@@ -438,7 +440,23 @@ function ScheduleEditorForm({
   // Before the first save only a field that was changed and left says what is wrong.
   const nameError = touched ? errors.name : showError(errors.name);
   const zoneError = touched ? errors.timeZone : showError(errors.timeZone);
-  const peopleCount = new Set(draft.layers.flatMap((l) => l.participants)).size;
+  const participants = [
+    ...new Set(draft.layers.flatMap((l) => l.participants)),
+  ];
+  const peopleCount = participants.length;
+  // A failed or denied check shows nothing rather than a false all-clear.
+  const checkedPeople = useDebouncedValue(
+    native ? participants.toSorted().join("\n") : "",
+    400,
+  );
+  const warningsRead = client.previewScheduleWarnings.useGatedQuery(
+    { userIds: checkedPeople.split("\n") },
+    { enabled: checkedPeople !== "" },
+  );
+  const warnings =
+    checkedPeople !== "" && warningsRead.state === "ready"
+      ? warningsRead.data
+      : [];
 
   return (
     <PageLayout
@@ -619,6 +637,7 @@ function ScheduleEditorForm({
                 />
               ))}
               <FormError>{showError(errors.layers)}</FormError>
+              <UnreachablePeople warnings={warnings} />
             </div>
           </EditorSection>
         )}

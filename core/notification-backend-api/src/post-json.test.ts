@@ -5,7 +5,7 @@ import { describe, it, expect, mock, setDefaultTimeout } from "bun:test";
 // Generous ceiling; the assertions are unchanged.
 setDefaultTimeout(30_000);
 import type { Logger } from "@checkstack/common";
-import { postJson } from "./post-json";
+import { postJson, readErrorText } from "./post-json";
 
 function makeLogger(): Logger {
   return {
@@ -260,5 +260,26 @@ describe("postJson", () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+});
+
+describe("readErrorText", () => {
+  it("reads only the start of an endless answer", async () => {
+    let cancelled = false;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(new TextEncoder().encode("a".repeat(30)));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const text = await readErrorText({ response: new Response(endless), maxBytes: 50 });
+    expect(text).toBe("a".repeat(50));
+    expect(cancelled).toBe(true);
+  });
+
+  it("is empty without a body", async () => {
+    expect(await readErrorText({ response: new Response(null, { status: 500 }) })).toBe("");
   });
 });

@@ -178,6 +178,7 @@ function build({
     secretNames: async () => ["prod-key", "other-key"],
     usersWithOperate: async ({ userIds }: { userIds: string[] }) => userIds,
     usersWithTeamOperate: async () => [],
+    usersWithoutAlertChannel: async () => [],
     teamAccess: {
       managesAnyTeam: async () => false,
       membership: async () => ({

@@ -70,6 +70,18 @@ export const UserPreferenceConfigSchema = z.object({
 
 export type UserPreferenceConfig = z.infer<typeof UserPreferenceConfigSchema>;
 
+/**
+ * Whether the person linked an outside account that can be delivered to. A link
+ * stored without an external id reaches nobody and has to be made again.
+ */
+export function isAccountLinked({
+  preference,
+}: {
+  preference: Pick<UserPreferenceConfig, "externalId" | "linkedAt"> | undefined;
+}): boolean {
+  return Boolean(preference?.linkedAt && preference.externalId?.trim());
+}
+
 const USER_PREFERENCE_VERSION = 1;
 
 /**
@@ -212,6 +224,12 @@ export interface StrategySettings {
   config: unknown;
   /** The stored layout settings (decrypted); `undefined` when none are saved. */
   layoutConfig: unknown;
+  /**
+   * Something stored for this strategy cannot be read (a secret of another
+   * encryption key, a value that no longer validates): it cannot deliver until
+   * an administrator saves its settings again.
+   */
+  unreadable: boolean;
 }
 
 export interface StrategyService {
@@ -233,7 +251,8 @@ export interface StrategyService {
   /**
    * Everything stored for a list of strategies (enabled flag, admin settings,
    * layout settings) in ONE read, instead of three per strategy. Every
-   * strategy is in the result.
+   * strategy is in the result; one whose settings cannot be read is marked
+   * `unreadable` and does not stop the others.
    */
   getStrategySettings(args: {
     strategies: ReadonlyArray<StrategySettingsRef>;
@@ -326,11 +345,13 @@ export interface StrategyService {
   /**
    * A user's preferences for several strategies in ONE read (includes
    * decrypted tokens - internal use). A strategy without a saved preference is
-   * absent from the result.
+   * absent from the result. One that cannot be read fails the call, unless
+   * `onUnreadable` is there to be told about it.
    */
   getUserPreferences(args: {
     userId: string;
     strategyIds: ReadonlyArray<string>;
+    onUnreadable?: (args: { strategyId: string; error: unknown }) => void;
   }): Promise<Map<string, UserPreferenceConfig>>;
 
   /** Delete all preferences for a user (for cleanup on user deletion) */
@@ -419,6 +440,8 @@ export function createStrategyService(
           id: strategyMetaId(strategyId),
           config: strategyMetaConfig,
         })),
+        // It counts as switched off; `getStrategySettings` reports it.
+        onUnreadable: () => {},
       });
       return new Map(
         strategyIds.map((strategyId) => [
@@ -430,7 +453,11 @@ export function createStrategyService(
 
     async getStrategySettings({ strategies }) {
       if (strategies.length === 0) return new Map();
+      const unreadable = new Set<string>();
       const stored = await configService.getMany<unknown>({
+        onUnreadable: ({ id }) => {
+          unreadable.add(id);
+        },
         entries: strategies.flatMap((strategy) => [
           { id: strategyMetaId(strategy.qualifiedId), config: strategyMetaConfig },
           { id: strategyConfigId(strategy.qualifiedId), config: strategy.config },
@@ -455,6 +482,11 @@ export function createStrategyService(
               meta: meta.success ? meta.data : { enabled: false },
               config: stored.get(strategyConfigId(strategy.qualifiedId)),
               layoutConfig: stored.get(strategyLayoutConfigId(strategy.qualifiedId)),
+              unreadable: [
+                strategyMetaId(strategy.qualifiedId),
+                strategyConfigId(strategy.qualifiedId),
+                strategyLayoutConfigId(strategy.qualifiedId),
+              ].some((id) => unreadable.has(id)),
             },
           ];
         }),
@@ -576,9 +608,20 @@ export function createStrategyService(
       });
     },
 
-    async getUserPreferences({ userId, strategyIds }) {
+    async getUserPreferences({ userId, strategyIds, onUnreadable }) {
       if (strategyIds.length === 0) return new Map();
+      const strategyOf = new Map(
+        strategyIds.map((strategyId) => [userPreferenceId(userId, strategyId), strategyId]),
+      );
       const stored = await configService.getMany({
+        ...(onUnreadable
+          ? {
+              onUnreadable: ({ id, error }: { id: string; error: unknown }) => {
+                const strategyId = strategyOf.get(id);
+                if (strategyId !== undefined) onUnreadable({ strategyId, error });
+              },
+            }
+          : {}),
         entries: strategyIds.map((strategyId) => ({
           id: userPreferenceId(userId, strategyId),
           config: preferenceConfig(strategyId),

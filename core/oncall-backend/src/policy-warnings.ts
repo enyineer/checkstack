@@ -1,12 +1,44 @@
 import type { PolicyWarning } from "@checkstack/oncall-common";
 import { policyTargetsOf } from "./validation";
 
+/** The contract returns no more than this many. */
+const MAX_WARNINGS = 500;
+
+/** A warning for each of these people no channel outside the app can reach. */
+export async function unreachableWarnings({
+  userIds,
+  usersWithoutAlertChannel,
+  userNames,
+}: {
+  userIds: string[];
+  usersWithoutAlertChannel(args: { userIds: string[] }): Promise<string[]>;
+  userNames(args: { ids: string[] }): Promise<Map<string, string | null>>;
+}): Promise<PolicyWarning[]> {
+  const people = [...new Set(userIds)];
+  if (people.length === 0) return [];
+  const found = await usersWithoutAlertChannel({ userIds: people });
+  const unreachable = found.slice(0, MAX_WARNINGS);
+  if (unreachable.length === 0) return [];
+  const names = await userNames({ ids: unreachable });
+  return unreachable.map((userId) => {
+    const name = names.get(userId) ?? null;
+    return {
+      kind: "no-alert-channel",
+      userId,
+      name,
+      message: `${name ?? "This person"} has no working notification channel outside Checkstack, so an alert only appears in the app. Ask them to set up a channel in their notification settings.`,
+    };
+  });
+}
+
 /**
  * The people a policy reaches directly (a person target) or through a NATIVE
  * schedule it names (its layer participants) who do not hold the page operate
  * rule. They are still paged and may acknowledge every page they are paged on
- * (`acknowledgeNotifiedPage`), but cannot answer other pages or resolve. Reported on save and before it, so the person who
- * edits the policy learns it instead of finding out during an incident.
+ * (`acknowledgeNotifiedPage`), but cannot answer other pages or
+ * resolve. Reported on save and before it, so the person who
+ * edits the policy learns it instead of finding out during an incident. People
+ * no channel outside the app reaches are reported as well.
  *
  * Teams and external-provider schedules are not expanded: their members are
  * resolved at page time. A person is NOT warned about when they can operate
@@ -27,6 +59,7 @@ export async function computePolicyWarnings({
   attachedSystemIds,
   usersWithOperate,
   usersWithTeamOperate,
+  usersWithoutAlertChannel,
   userNames,
 }: {
   levels: Parameters<typeof policyTargetsOf>[0]["levels"];
@@ -48,6 +81,8 @@ export async function computePolicyWarnings({
     userIds: string[];
     systemIds: string[] | null;
   }): Promise<string[]>;
+  /** Of these users, the ones no channel outside the app can reach. */
+  usersWithoutAlertChannel(args: { userIds: string[] }): Promise<string[]>;
   userNames(args: { ids: string[] }): Promise<Map<string, string | null>>;
 }): Promise<PolicyWarning[]> {
   const { scheduleIds, userIds } = policyTargetsOf({ levels });
@@ -58,27 +93,35 @@ export async function computePolicyWarnings({
     ]),
   ];
   if (everyone.length === 0) return [];
+  const unreachable = await unreachableWarnings({
+    userIds: everyone,
+    usersWithoutAlertChannel,
+    userNames,
+  });
   const operators = new Set(await usersWithOperate({ userIds: everyone }));
   const withoutRule = everyone.filter((id) => !operators.has(id));
-  if (withoutRule.length === 0) return [];
   const responders = new Set(
-    await usersWithTeamOperate({
-      userIds: withoutRule,
-      systemIds: attachedSystemIds,
-    }),
+    withoutRule.length === 0
+      ? []
+      : await usersWithTeamOperate({
+          userIds: withoutRule,
+          systemIds: attachedSystemIds,
+        }),
   );
   const lacking = withoutRule.filter((id) => !responders.has(id));
-  if (lacking.length === 0) return [];
+  if (lacking.length === 0) return unreachable;
   const names = await userNames({ ids: lacking });
-  return lacking.map((userId) => {
-    const name = names.get(userId) ?? null;
-    return {
+  const nameOf = (userId: string) => names.get(userId) ?? null;
+  // Nobody hears an alert that arrives nowhere, so that comes first.
+  return [
+    ...unreachable,
+    ...lacking.map((userId) => ({
       kind: "cannot-operate-pages" as const,
       userId,
-      name,
-      message: `${name ?? "This person"} may not respond to on-call alerts (no role and no team Responder grant on a system this policy is attached to). They are still alerted and can acknowledge the alerts sent to them, but not other alerts, and they cannot resolve them.`,
-    };
-  });
+      name: nameOf(userId),
+      message: `${nameOf(userId) ?? "This person"} may not respond to on-call alerts (no role and no team Responder grant on a system this policy is attached to). They are still alerted and can acknowledge the alerts sent to them, but not other alerts, and they cannot resolve them.`,
+    })),
+  ].slice(0, MAX_WARNINGS);
 }
 
 /**

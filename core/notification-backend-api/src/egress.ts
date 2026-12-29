@@ -6,6 +6,7 @@ import {
   type GuardedLookupFn,
 } from "@checkstack/backend-api";
 import { type Logger } from "@checkstack/common";
+import type { NotificationFailureKind } from "./strategy";
 
 /**
  * SSRF denylist for USER-SUPPLIED outbound URLs (webhook channel, Discord/Slack
@@ -26,7 +27,26 @@ export const WEBHOOK_EGRESS_DENY_CIDRS: readonly string[] = [
 ];
 
 /** Outcome of {@link validateWebhookUrl}. */
-export type WebhookUrlValidation = { ok: true } | { ok: false; error: string };
+export type WebhookUrlValidation =
+  | { ok: true }
+  | {
+      ok: false;
+      error: string;
+      /**
+       * Forward it as `NotificationDeliveryResult.failure`: a name that does not
+       * resolve right now (`retryable`) may resolve in a minute, an address that
+       * is refused (`permanent`) stays refused.
+       */
+      failure: NotificationFailureKind;
+    };
+
+/**
+ * The host of a user-supplied URL, for a log line. The rest of a webhook URL
+ * (its path and query) is a credential and never belongs in a log.
+ */
+export function urlHostForLog({ url }: { url: string }): string {
+  return URL.canParse(url) ? new URL(url).host : "(invalid URL)";
+}
 
 /**
  * Validate a user-supplied outbound URL before dispatch: it must be a
@@ -56,12 +76,17 @@ export async function validateWebhookUrl({
   try {
     parsed = new URL(url);
   } catch {
-    return { ok: false, error: `Invalid URL: "${url}".` };
+    return {
+      ok: false,
+      failure: "permanent",
+      error: "This is not a valid URL.",
+    };
   }
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return {
       ok: false,
+      failure: "permanent",
       error: `URL must be http or https (got "${parsed.protocol}").`,
     };
   }
@@ -77,6 +102,7 @@ export async function validateWebhookUrl({
     if (error instanceof SsrfBlockedError) {
       return {
         ok: false,
+        failure: "permanent",
         error:
           "Addresses inside your own network are blocked for safety. " +
           "Use an address that is reachable from the internet.",
@@ -84,6 +110,7 @@ export async function validateWebhookUrl({
     }
     return {
       ok: false,
+      failure: "retryable",
       error: `Could not resolve host "${parsed.hostname}".`,
     };
   }
@@ -121,6 +148,46 @@ export class WebhookRedirectError extends Error {
   }
 }
 
+/** Largest response body read from a user-supplied URL. */
+const MAX_WEBHOOK_RESPONSE_BYTES = 1024 * 1024;
+
+/**
+ * The response with its body cut off at `maxBytes`: reading more fails. The
+ * receiver is somebody's own server, and what it answers must never decide how
+ * much memory this pod uses.
+ */
+function withBoundedBody({
+  response,
+  maxBytes,
+}: {
+  response: Response;
+  maxBytes: number;
+}): Response {
+  // A 204/205/304 cannot be rebuilt with a body.
+  if (!response.body || [204, 205, 304].includes(response.status)) return response;
+  const reader = response.body.getReader();
+  let read = 0;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) return controller.close();
+      read += value.byteLength;
+      if (read > maxBytes) {
+        await reader.cancel();
+        controller.error(new Error("The answer is too large"));
+        return;
+      }
+      controller.enqueue(value);
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 /**
  * Build the `fetch` used to deliver to a USER-SUPPLIED notification URL
  * (webhook channel, Discord / Slack incoming webhooks, a Gotify server, a
@@ -135,6 +202,7 @@ export class WebhookRedirectError extends Error {
  * - Redirects are never followed: ANY 3xx rejects with a
  *   {@link WebhookRedirectError}, matching the previous `redirect: "error"`
  *   behavior (the failure surfaces through `postJson`'s error mapping).
+ * - A response body is readable up to `maxResponseBytes` (1 MiB).
  * - When an `HTTP(S)_PROXY` env var applies to the target, the guarded fetch
  *   uses native `fetch` through the proxy (pre-flight validated), so proxied
  *   deployments keep working.
@@ -144,8 +212,11 @@ export function createWebhookFetch({
   lookupFn,
   fetchImpl,
   denyCidrs = WEBHOOK_EGRESS_DENY_CIDRS,
+  maxResponseBytes = MAX_WEBHOOK_RESPONSE_BYTES,
 }: WebhookEgressOptions & {
   logger: Logger;
+  /** Most of a response body that may be read (default 1 MiB). */
+  maxResponseBytes?: number;
   /** Override the denylist. Tests only (e.g. to reach a loopback receiver). */
   denyCidrs?: readonly string[];
 }): typeof fetch {
@@ -165,7 +236,7 @@ export function createWebhookFetch({
       await response.body?.cancel();
       throw new WebhookRedirectError(response.status);
     }
-    return response;
+    return withBoundedBody({ response, maxBytes: maxResponseBytes });
   };
   // Callers only ever invoke it; see createGuardedFetch for the same cast.
   return webhookFetch as unknown as typeof fetch;

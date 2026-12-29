@@ -51,6 +51,12 @@ describe("markdownToHtml", () => {
     expect(result).toContain("hello");
   });
 
+  it("keeps a placeholder in angle brackets as text", () => {
+    expect(markdownToHtml({ markdown: "connect to <timeout onclick=x>" })).toBe(
+      "<p>connect to &lt;timeout onclick=x&gt;</p>\n",
+    );
+  });
+
   it("strips event-handler attributes like onerror=", () => {
     const result = markdownToHtml({
       markdown: '<img src="x" onerror="alert(1)">',
@@ -122,6 +128,28 @@ describe("markdownToPlainText", () => {
     // after entity decoding, reintroducing a control character.
     const result = markdownToPlainText({ markdown: "A &amp;lt; B" });
     expect(result).toBe("A &lt; B");
+  });
+
+  it("keeps text in angle brackets", () => {
+    expect(
+      markdownToPlainText({ markdown: "`<timeout>` was 1 < 2 and `a > b`, `x: <nil>`" }),
+    ).toBe("<timeout> was 1 < 2 and a > b, x: <nil>");
+  });
+
+  it.each([
+    ["connect to <timeout>", "connect to <timeout>"],
+    ["dial tcp: <nil>", "dial tcp: <nil>"],
+    ["<service-a> is down", "<service-a> is down"],
+    ["<nil>", "<nil>"],
+    ["open <path>: no such file", "open <path>: no such file"],
+    ["<body> is empty, see <details>", "<body> is empty, see <details>"],
+    ["no <template> for <g>", "no <template> for <g>"],
+    ["jq: error (at <stdin>:3)", "jq: error (at <stdin>:3)"],
+    ["got <no value>, wanted <Address>", "got <no value>, wanted <Address>"],
+    ["**<a.b.Handler>** failed", "<a.b.Handler> failed"],
+    ["a <b>bold</b> word<br>and <!-- hidden --> text", "a bold wordand  text"],
+  ])("keeps what only looks like a tag: %s", (markdown, expected) => {
+    expect(markdownToPlainText({ markdown })).toBe(expected);
   });
 
   it("strips nested tag attempts in raw HTML", () => {

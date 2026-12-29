@@ -61,6 +61,41 @@ export interface PostJsonOptions {
   logger: Logger;
 }
 
+/** Most of an error answer that is read: enough for a reason and a retry hint. */
+const ERROR_BODY_MAX_BYTES = 8 * 1024;
+
+/**
+ * The start of an error answer, for a log line or a retry hint. Reads at most
+ * `maxBytes` and drops the rest of the connection: the receiver may be anyone's
+ * server, and an endless answer must not fill this pod's memory. Never throws.
+ */
+export async function readErrorText({
+  response,
+  maxBytes = ERROR_BODY_MAX_BYTES,
+}: {
+  response: Response;
+  maxBytes?: number;
+}): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const decoder = new TextDecoder();
+  let text = "";
+  let read = 0;
+  try {
+    while (read < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      const part = value.subarray(0, maxBytes - read);
+      read += part.byteLength;
+      text += decoder.decode(part, { stream: true });
+    }
+    await reader.cancel();
+  } catch {
+    // What arrived so far still says something.
+  }
+  return text;
+}
+
 /**
  * Shared POST helper for notification strategies. Centralizes the
  * timeout-bounded fetch, non-2xx logging, and error mapping that every
@@ -95,7 +130,7 @@ export async function postJson(
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
+      const errorText = await readErrorText({ response });
       logger.error(`Failed to send ${serviceName} message`, {
         status: response.status,
         error: errorText.slice(0, 500),

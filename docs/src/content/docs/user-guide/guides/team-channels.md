@@ -25,7 +25,7 @@ If you leave the page after the code was sent, the channel stays on the team pag
 
 For Backstage, search for the team's group in the picker (it lists the groups of the Backstage catalog) or type its name in the catalog, for example `group:default/payments`. Backstage delivers each alert, and the code, to the inbox of every member of the group.
 
-For Slack and Discord, a picker lists the workspace's or server's channels when an admin configured the bot (Slack: the bot token with `channels:read`; Discord: the bot token and the server ID). Pick the channel and you need no webhook: the bot posts there, so invite it to the channel first. Without the bot, paste the channel's webhook URL. Microsoft Teams channels use the Webhook type with a Teams Workflows webhook URL.
+For Slack and Discord, a picker lists the workspace's or server's channels when an admin configured the bot (Slack: the bot token with `channels:read`; Discord: the bot token and the server ID). Pick the channel and you need no webhook: the bot posts there, so invite it to the channel first. Without the bot, paste the channel's webhook URL. A picked channel replaces the address you had before. When a Slack address has both a webhook URL and a channel ID, the bot posts alerts and digests to the channel; the webhook is used only while no bot token is set. Microsoft Teams channels use the Webhook type with a Teams Workflows webhook URL.
 
 The channel receives nothing until it is verified. A Slack team channel needs an address like this:
 

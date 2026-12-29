@@ -51,14 +51,18 @@ function without({
 function followOf({
   ids,
   applicable,
-  minImportance,
+  direct,
 }: {
   ids: string[];
   applicable: readonly string[];
-  minImportance: FollowImportance;
+  /** The follow being edited: its importance and environments stay. */
+  direct: FollowSetting | undefined;
 }): FollowSetting {
   const coversAll = applicable.length > 0 && applicable.every((id) => ids.includes(id));
-  return { mode: "follow", alertTypeIds: coversAll ? null : ids, minImportance };
+  return {
+    ...(direct ?? { mode: "follow", minImportance: "info" }),
+    alertTypeIds: coversAll ? null : ids,
+  };
 }
 
 /**
@@ -89,7 +93,7 @@ export function toggleAlertType({
   if (on) {
     if (direct?.mode === "follow") {
       const ids = [...new Set([...(direct.alertTypeIds ?? applicable), alertTypeId])];
-      return { kind: "set", setting: followOf({ ids, applicable, minImportance: direct.minImportance }) };
+      return { kind: "set", setting: followOf({ ids, applicable, direct }) };
     }
     if (direct?.mode === "mute") {
       if (!covers({ setting: direct, alertTypeId })) {
@@ -102,7 +106,7 @@ export function toggleAlertType({
     }
     return {
       kind: "set",
-      setting: followOf({ ids: [alertTypeId], applicable, minImportance: "info" }),
+      setting: followOf({ ids: [alertTypeId], applicable, direct: undefined }),
     };
   }
 

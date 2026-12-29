@@ -126,6 +126,7 @@ const notifyUserArtifactSchema = z.object({
     z.object({
       strategyId: z.string(),
       success: z.boolean(),
+      held: z.boolean().optional(),
       error: z.string().optional(),
     }),
   ),
@@ -153,6 +154,9 @@ export const notifyUserArtifactType = defineArtifactType({
 export function planNotifyUser({ config }: { config: NotifyUserConfig }) {
   return {
     userId: config.userId,
+    // An automation is no reason to wake somebody up: their quiet hours and
+    // digests apply like for any other notification.
+    delivery: "scheduled" as const,
     notification: {
       title: config.title,
       body: config.body,
@@ -190,7 +194,7 @@ export const notifyUserAction = defineAction({
         planNotifyUser({ config }),
       );
       logger.info(
-        `notify_user → ${config.userId} (${result.deliveredCount} delivered)`,
+        `notify_user → ${config.userId} (${result.deliveredCount} delivered or held for later)`,
       );
       return {
         ok: result.deliveredCount > 0,

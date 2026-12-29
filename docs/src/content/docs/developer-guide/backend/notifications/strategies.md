@@ -154,6 +154,7 @@ What the platform does with it:
 
 - **Proof.** An address becomes active only through sign-in (`login`), a 6-digit code sent to the address through the channel itself (`coreServices.verification`, see [Verification codes](/checkstack/developer-guide/backend/verification-codes/)), or an admin mapping on a sign-in account id that the admin vouched for. An address is held by one Checkstack user at a time.
 - **Sign-in client.** `client` is either `{ type: "static", clientId, clientSecret? }` (registered in the other system) or `{ type: "metadata-document" }`: Checkstack serves an OAuth Client ID Metadata Document at `/api/notification/identity/client-metadata/<strategyId>` and uses that URL as the client id. The callback is `/api/notification/identity/callback`. The ID token is checked for `iss`, `aud` (the client id or one of `audiences`), `exp` and, the nonce (`nonce: "required"`, the default; Backstage needs `"if-present"` because its ID tokens carry none); the JWKS is cached in the shared cache. No token is stored.
+- **An incomplete list.** A list that is empty, or that misses more than half of the connected people (three or more), counts as a failed sync: nothing changes and the admin page shows why. Before an address is paused because the list does not contain it, `directory.lookup` is asked for that one person. Return `undefined` from `lookup` only when the person does not exist, and throw when you cannot tell.
 - **Suggestions.** A daily job (and **Sync now**) reads `directory.list` page by page and matches entries to people by verified email, or by the admin's field mapping against a sign-in account id. A match becomes a suggestion the person answers (Turn on, Not me, Later). Placeholder emails (for example `name@ldap.local`) never match. An unreachable directory changes nothing and the job retries.
 - **Pausing.** An active address the directory no longer lists, or now lists for someone else, is paused with a reason the person sees, until they act.
 - **Upgrade.** `legacy.fromUserConfig` turns saved settings into active identities once. `legacy.guess` (the old email-derived address) is never sent to directly: it becomes active only when the directory confirms it for that person's verified email, otherwise it is offered as a suggestion.
@@ -921,7 +922,7 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
       clientId: config.clientId ?? "",
       clientSecret: config.clientSecret ?? "",
     }),
-    scopes: ["Chat.ReadWrite", "User.Read", "offline_access"],
+    scopes: ["openid", "profile"],
     endpoints: ({ config }) => {
       const tenantId = config.tenantId ?? "common";
       return {
@@ -932,16 +933,14 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
     // The user's Microsoft object ID and name come from the ID token.
     parseTokenResponse: ({ response }) => {
       const claims = decodeIdTokenClaims({ idToken: response.id_token });
-      return {
-        externalId: claims.oid ?? String(response.sub ?? ""),
-        displayName: claims.name,
-      };
+      if (!claims.oid) throw new Error("The response does not say who signed in");
+      return { externalId: claims.oid, displayName: claims.name };
     },
   } satisfies StrategyOAuthConfig<TeamsConfig>,
 
   async send({ contact, notification, strategyConfig }) {
-    // `contact` is the linked account's external id; the stored access token
-    // is the channel's to read for its own API calls.
+    // `contact` is the linked account's external id. Send with the channel's own
+    // credentials (a bot): the platform does not hand you the person's token.
     return { ok: true };
   },
 };
@@ -1071,13 +1070,14 @@ The platform stores each person's settings for your channel encrypted in the con
 Backends send through the notification RPC client (`NotificationApi` from `@checkstack/notification-common`), declared in `registerInit({ clients: { notification: NotificationApi } })` or reached through `rpcClient.forPlugin(NotificationApi)`. Three procedures deliver through strategies:
 
 - `notifyFollowers` - the normal path: one notification of an alert type to everyone who follows the resources it is about (see [Dispatching about many systems](#dispatching-about-many-systems-notifyfollowers)).
-- `sendTransactional` - a direct message to ONE user through every enabled strategy that can resolve a contact for them. It bypasses follows and creates no in-app inbox entry.
+- `sendTransactional` - a direct message to ONE user through every enabled strategy that can resolve a contact for them, except the channels that person switched off. It bypasses follows and creates no in-app inbox entry. `delivery: "scheduled"` also keeps to their quiet hours and digests (automations use it). `delivery: "account"` is for mail of the account itself, for service callers only: it always reaches the account email, and otherwise only channels the person confirmed as theirs, never an address somebody typed in.
 - `sendRawEmail` - service-only: an email to a raw address with no account (status page subscribers), through every enabled email strategy, with a mandatory unsubscribe link.
 
 ```typescript
 // Transactional message to one user (password reset, sign-in codes, ...)
 await notificationClient.sendTransactional({
   userId: user.id,
+  delivery: "account",
   notification: {
     title: "Password reset request",
     body: "You requested to reset your password. This link expires in 1 hour.",
@@ -1110,6 +1110,7 @@ shared helpers from `@checkstack/notification-backend-api`:
 import {
   createWebhookFetch,
   postJson,
+  urlHostForLog,
   validateWebhookUrl,
 } from "@checkstack/notification-backend-api";
 
@@ -1122,8 +1123,11 @@ async send({ userConfig, notification, logger }) {
   //    sent. Internal RFC1918 hosts are ALLOWED (see policy below).
   const validation = await validateWebhookUrl({ url });
   if (!validation.ok) {
-    logger.warn(`Blocked delivery to ${url}: ${validation.error}`);
-    return { ok: false, error: validation.error };
+    // Log the host only: the rest of a webhook URL is a credential.
+    logger.warn(`Blocked delivery to ${urlHostForLog({ url })}: ${validation.error}`);
+    // `failure` is "retryable" when the name did not resolve, "permanent" when
+    // the address is refused.
+    return { ok: false, error: validation.error, failure: validation.failure };
   }
 
   // 2. Deliver through the pinned egress: it re-validates the host, connects
@@ -1142,7 +1146,9 @@ async send({ userConfig, notification, logger }) {
 
 Both steps are required together: the pre-flight blocks the original host with
 an operator-friendly error, and `createWebhookFetch` closes the DNS-rebind and
-redirect-follow bypasses. The built-in Webhook, Discord, Slack, Gotify, and
+redirect-follow bypasses. It also stops reading an answer after 1 MiB
+(`maxResponseBytes`); use `readErrorText({ response })` for an error body you read
+yourself. The built-in Webhook, Discord, Slack, Gotify, and
 Backstage channels all use this pattern. Strategies that POST to a hard-coded
 host (e.g. Pushover, Telegram, Teams, Webex) do not need it.
 

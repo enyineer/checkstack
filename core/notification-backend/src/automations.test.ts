@@ -159,9 +159,12 @@ describe("notification.send", () => {
     // sendTransactional was called with the operator-supplied fields.
     const call = rpcClient.sendMock.mock.calls[0]![0] as {
       userId: string;
+      delivery?: string;
       notification: { title: string; body: string };
     };
     expect(call.userId).toBe("user-1");
+    // Quiet hours and digests apply.
+    expect(call.delivery).toBe("scheduled");
     expect(call.notification.title).toBe("Hi");
     expect(call.notification.body).toBe("Hello");
   });
@@ -304,6 +307,7 @@ describe("notification.send dry run", () => {
     expect(result.ok).toBe(true);
     expect(result.dryRun?.payload).toEqual({
       userId: "u-1",
+      delivery: "scheduled",
       notification: {
         title: "Disk full",
         body: "db-1",

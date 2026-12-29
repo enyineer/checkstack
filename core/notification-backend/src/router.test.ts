@@ -1,6 +1,6 @@
 import { testPluginMetadata } from "@checkstack/common";
 import { type NotificationStrategy, type NotificationStrategyRegistry, principalKey, type NotificationReadPrincipal, type NotificationAudienceEvent, type NotificationAudienceSink } from "@checkstack/notification-backend-api";
-import { describe, it, expect, mock } from "bun:test";
+import { afterAll, beforeAll, describe, it, expect, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { AuthUser } from "@checkstack/backend-api";
@@ -383,6 +383,11 @@ function createTableDb({
           };
         },
       ),
+    })),
+    update: mock(() => ({
+      set: mock(() => ({
+        where: mock(() => ({ returning: mock(async () => [{ id: "claimed" }]) })),
+      })),
     })),
     delete: mock((table: unknown) => {
       const recorded: { table: unknown; where: unknown[] } = { table, where: [] };
@@ -768,6 +773,15 @@ function sharedAudienceClaims(): AudienceDispatchClaims {
 }
 
 describe("notification router · notifyFollowers (audience sink retry)", () => {
+  const baseUrl = process.env.BASE_URL;
+  beforeAll(() => {
+    process.env.BASE_URL = "https://cs.example.com";
+  });
+  afterAll(() => {
+    if (baseUrl === undefined) delete process.env.BASE_URL;
+    else process.env.BASE_URL = baseUrl;
+  });
+
   const notificationRows = (capture: TableDbCapture) =>
     insertsInto(capture, schema.notifications).flatMap((i) => i.rows);
 
@@ -816,6 +830,7 @@ describe("notification router · notifyFollowers (audience sink retry)", () => {
         body: "Something happened",
         externalBody,
         subjects: SUBJECTS_FIXTURE,
+        action: { label: "Open", url: "/incidents/1" },
         idempotencyKey,
       },
       {
@@ -852,6 +867,8 @@ describe("notification router · notifyFollowers (audience sink retry)", () => {
     expect(error.message).toContain("test.group-sink");
     // The delivered sink got the event; the failed one did not.
     expect(scenario.deliveredEvents).toHaveLength(1);
+    // Readers outside the app cannot follow a path of the app.
+    expect(scenario.deliveredEvents[0]?.link).toBe("https://cs.example.com/incidents/1");
     expect(scenario.flakyEvents).toHaveLength(0);
     // The user delivery still happened exactly once (the throw is LAST).
     expect(notificationRows(capture).map((r) => r.userId)).toEqual(["user-1"]);
@@ -1253,9 +1270,12 @@ function makeReadyStrategyService(): unknown {
 function buildRouterForSendTransactional({
   db,
   strategies,
+  unreadable,
 }: {
   db: unknown;
   strategies: FakeStrategySpec[];
+  /** The strategy whose stored settings cannot be read. */
+  unreadable?: string;
 }): ReturnType<typeof createNotificationRouter> {
   // We use a partial mock for the strategy service by replacing the
   // factory's output: the router's `createStrategyService` reads from
@@ -1276,6 +1296,7 @@ function buildRouterForSendTransactional({
   // We provide a configService mock that returns the values keyed by
   // id pattern (`strategy.<id>.meta` -> { enabled: true }, etc.).
   const read = (id: string) => {
+    if (unreadable && id.includes(unreadable)) throw new Error("cannot decrypt");
     if (id.endsWith(".meta")) return { enabled: true };
     if (id.endsWith(".layoutConfig")) return undefined;
     if (id.includes("user-pref.")) return null;
@@ -1423,6 +1444,34 @@ describe("notification router · sendTransactional (strategy fallback)", () => {
   });
 });
 
+describe("notification router · sendTransactional (account mail)", () => {
+  it("is for services only", async () => {
+    const send = mock(async () => ({ ok: true }));
+    const router = buildRouterForSendTransactional({
+      db: {},
+      strategies: [{ qualifiedId: "primary.send", send }],
+    });
+    await expectOrpcError(
+      call(
+        router.sendTransactional,
+        {
+          userId: "user-1",
+          delivery: "account",
+          notification: { title: "Hello", body: "World" },
+        },
+        {
+          context: createMockRpcContext({
+            pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
+            user: { type: "user", id: "u", accessRules: ["*"] },
+          }),
+        },
+      ),
+      "FORBIDDEN",
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
 describe("notification router · sendRawEmail (raw address)", () => {
   const serviceCaller = {
     type: "service" as const,
@@ -1480,6 +1529,35 @@ describe("notification router · sendRawEmail (raw address)", () => {
       label: "Unsubscribe",
       url: "https://status.example.com/statuspage/view/x?unsubscribe=tok",
     });
+  });
+
+  it("still sends through the other mail server when the settings of one cannot be read", async () => {
+    const send = mock(async () => ({ ok: true }));
+    const router = buildRouterForSendTransactional({
+      db: {} as unknown,
+      unreadable: "old.smtp",
+      strategies: [
+        { qualifiedId: "old.smtp", send },
+        { qualifiedId: "new.smtp", send },
+      ],
+    });
+    const result = await call(
+      router.sendRawEmail,
+      {
+        to: "anon@example.com",
+        subject: "Status update",
+        body: "Something happened.",
+        unsubscribeUrl: "https://status.example.com/unsubscribe",
+      },
+      {
+        context: createMockRpcContext({
+          pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
+          user: serviceCaller,
+        }),
+      },
+    );
+    expect(result.deliveredCount).toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 

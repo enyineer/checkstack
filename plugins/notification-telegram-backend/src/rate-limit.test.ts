@@ -59,6 +59,39 @@ describe("Telegram 429 mapping", () => {
   });
 });
 
+describe("a message Telegram cannot read", () => {
+  it("is sent once more as plain text", async () => {
+    const sent: Array<{ text: string; parseMode?: string }> = [];
+    const strategy = createTelegramStrategy({
+      createBot: () => ({
+        api: {
+          sendMessage: async (_chatId, text, options) => {
+            sent.push({ text, parseMode: options.parse_mode });
+            if (options.parse_mode) {
+              throw new Error("400: Bad Request: can't parse entities: Unmatched end tag at byte offset 9");
+            }
+            return { message_id: 5 };
+          },
+        },
+      }),
+    });
+    const result = await strategy.send({
+      user: { userId: "u1" },
+      contact: "42",
+      notification: { title: "Disk full", importance: "critical", type: "n" },
+      strategyConfig: { botToken: "1:abc" },
+      userConfig: { chatId: "42" },
+      layoutConfig: undefined,
+      logger: { debug() {}, info() {}, warn() {}, error() {} },
+    });
+    expect(result).toMatchObject({ ok: true, externalId: "5" });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.parseMode).toBeUndefined();
+    expect(sent[1]?.text).toContain("Disk full");
+    expect(sent[1]?.text).not.toContain("<b>");
+  });
+});
+
 describe("telegramFailure", () => {
   it("tells a person who blocked the bot from a refusal and an outage", () => {
     expect(telegramFailure({ error: { error_code: 403 } })).toBe("recipient-gone");

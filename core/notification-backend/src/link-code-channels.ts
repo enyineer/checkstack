@@ -6,6 +6,7 @@ import type {
   LinkCodeDeliveryResult,
 } from "@checkstack/auth-backend-api";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
+import { enabledStrategies } from "./channel-state";
 import type { ChannelIdentity } from "./interaction-stores";
 import { toUsableContact } from "./resolve-contact";
 import { resolveStrategyUserConfig } from "./resolve-user-config";
@@ -171,7 +172,11 @@ export function createLinkCodeChannelProvider({
   strategies: () => RegisteredNotificationStrategy[];
   strategyService: Pick<
     StrategyService,
-    "getStrategyMeta" | "getStrategyConfig" | "getLayoutConfig" | "getUserPreference"
+    | "getStrategySettings"
+    | "getStrategyConfig"
+    | "getLayoutConfig"
+    | "getUserPreference"
+    | "getUserPreferences"
   >;
   listIdentities: (args: { userId: string }) => Promise<ChannelIdentity[]>;
   /** The identity service's `provenContactsOf`. */
@@ -187,16 +192,21 @@ export function createLinkCodeChannelProvider({
     verifiedEmail: string | undefined;
   }): Promise<ConfirmedChannel[]> => {
     const all = strategies();
-    const enabled = new Set<string>();
-    const preferences = new Map<string, UserPreferenceConfig>();
-    for (const strategy of all) {
-      const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
-      if (!meta.enabled) continue;
-      if (!(await strategyService.getStrategyConfig({ strategy }))) continue;
-      enabled.add(strategy.qualifiedId);
-      const pref = await strategyService.getUserPreference(userId, strategy.qualifiedId);
-      if (pref) preferences.set(strategy.qualifiedId, pref);
-    }
+    const usable = await enabledStrategies({ strategies: all, strategyService });
+    const enabled = new Set(
+      usable.map(({ strategy }) => strategy.qualifiedId),
+    );
+    const preferences = await strategyService.getUserPreferences({
+      userId,
+      strategyIds: [...enabled],
+      onUnreadable: ({ strategyId }) => {
+        // A contact nobody can read is not confirmed.
+        enabled.delete(strategyId);
+        logger.warn(
+          `The settings of ${userId} for ${strategyId} cannot be read, so the channel gets no link codes`,
+        );
+      },
+    });
     return confirmedLinkCodeChannels({
       strategies: all.map((s) => ({
         qualifiedId: s.qualifiedId,

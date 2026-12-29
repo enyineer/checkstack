@@ -33,6 +33,7 @@ import {
   OnCallResultSchema,
   PolicySaveResultSchema,
   PreviewPolicyWarningsInputSchema,
+  PreviewScheduleWarningsInputSchema,
   PolicyWarningSchema,
   OverrideSchema,
   ScheduleDetailSchema,
@@ -637,17 +638,36 @@ export const oncallContract = {
     instanceAccess: { by: "type" },
     docs: {
       summary:
-        "Who a policy would reach that can only acknowledge the on-call alerts sent to them.",
+        "Who a policy would reach that can only acknowledge the on-call alerts sent to them, or that no channel outside Checkstack reaches.",
     },
     ai: {
       label: "Preview policy warnings",
       effect: "read",
       callAssistant: true,
       description:
-        "Check the levels of an escalation policy (before saving) and list the people it reaches who lack the permission to respond to on-call alerts.",
+        "Check the levels of an escalation policy (before saving) and list the people it reaches who lack the permission to respond to on-call alerts, or who have no channel outside Checkstack an alert could arrive on.",
     },
   })
     .input(PreviewPolicyWarningsInputSchema)
+    .output(z.array(PolicyWarningSchema).max(500)),
+
+  previewScheduleWarnings: proc({
+    userType: "authenticated",
+    access: [oncallAccess.schedule.manage],
+    instanceAccess: { by: "type" },
+    docs: {
+      summary:
+        "Which people of a rotation no notification channel outside Checkstack reaches.",
+    },
+    ai: {
+      label: "Preview schedule warnings",
+      effect: "read",
+      callAssistant: true,
+      description:
+        "Check the people of an on-call schedule rotation (before saving) and list those who have no channel outside Checkstack an alert could arrive on.",
+    },
+  })
+    .input(PreviewScheduleWarningsInputSchema)
     .output(z.array(PolicyWarningSchema).max(500)),
 
   deletePolicy: proc({

@@ -1,8 +1,9 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
 import { z } from "zod";
 import { Versioned, type Logger } from "@checkstack/common";
 import {
   defineNotificationStrategy,
+  NOTIFICATION_SEND_TIMEOUT_MS,
   NotificationConfigInvalidError,
 } from "./define-strategy";
 import type {
@@ -571,5 +572,52 @@ describe("defineNotificationStrategy: team destinations", () => {
       },
     };
     expect(strategy.id).toBe("rooms");
+  });
+});
+
+describe("send timeout", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("a channel that never answers fails as retryable", async () => {
+    const { strategy } = recordingStrategy();
+    const erased = defineNotificationStrategy({
+      ...strategy,
+      send: () => new Promise(() => {}),
+      sendDigest: () => new Promise(() => {}),
+    });
+    const context = {
+      user: { userId: "u1" },
+      contact: "c",
+      strategyConfig: { token: "t" },
+      userConfig: { handle: "h" },
+      layoutConfig: undefined,
+      logger,
+    };
+    const sending = erased.send({
+      ...context,
+      notification: { title: "t", importance: "info", type: "n" },
+    });
+    jest.advanceTimersByTime(NOTIFICATION_SEND_TIMEOUT_MS);
+    const sent = await sending;
+    expect(sent).toMatchObject({ ok: false, failure: "retryable" });
+    const sendingDigest = erased.sendDigest!({
+      ...context,
+      digest: {
+        reason: "daily",
+        items: [],
+        totalCount: 0,
+        importance: "info",
+        windowStart: new Date(0).toISOString(),
+        windowEnd: new Date(0).toISOString(),
+      },
+    });
+    jest.advanceTimersByTime(NOTIFICATION_SEND_TIMEOUT_MS);
+    const digest = await sendingDigest;
+    expect(digest).toMatchObject({ ok: false, failure: "retryable" });
   });
 });

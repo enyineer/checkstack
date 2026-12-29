@@ -1,7 +1,7 @@
 import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
 import { buildDigestPlainPayload, type ErasedNotificationSendContext, type NotificationDeliveryResult, type NotificationDigest, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { createHash } from "node:crypto";
-import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import {
@@ -36,6 +36,8 @@ import {
   type TeamChannelStrategy,
   type TeamDestinationOption,
 } from "@checkstack/notification-common";
+import { enabledStrategies } from "./channel-state";
+import { mapWithConcurrency } from "./concurrency";
 import * as schema from "./schema";
 import type { StrategyService } from "./strategy-service";
 import { prepareAckParams } from "./ack-params";
@@ -141,6 +143,13 @@ export function teamChannelIdOfRecipient(recipient: string): string | undefined 
     : undefined;
 }
 
+/** `error_message` of a delivery that was claimed and has no outcome yet. */
+const PENDING_DELIVERY = "pending";
+/** A claim without an outcome for this long belongs to a pod that is gone. */
+const PENDING_DELIVERY_LEASE_MS = 2 * 60_000;
+/** Channels one alert is sent to at the same time. */
+const CHANNEL_CONCURRENCY = 5;
+
 type TeamChannelRow = typeof schema.notificationTeamChannels.$inferSelect;
 
 /** A channel row's schedule as the contract shapes it. */
@@ -225,6 +234,17 @@ function redactedAddressOf(row: TeamChannelRow): Record<string, unknown> {
   const parsed = z.record(z.string(), z.unknown()).safeParse(row.address.data);
   return parsed.success ? parsed.data : {};
 }
+
+/** What is wrong with a channel's name, if anything. */
+const nameIssues = (name: string): TeamChannelIssue[] => {
+  if (name.trim().length === 0) {
+    return [{ path: "name", message: "Give the channel a name, e.g. #payments-alerts." }];
+  }
+  // The database refuses some control characters, and none belongs in a name.
+  return /\p{Cc}/u.test(name)
+    ? [{ path: "name", message: "Remove the line breaks and control characters from the name." }]
+    : [];
+};
 
 /**
  * Team channels: storage, the manager check, code verification and delivery
@@ -396,16 +416,9 @@ export function createTeamChannelService({
 
   /** Registered strategies that serve teams, enabled and configured by an admin. */
   const availableStrategies = async (): Promise<RegisteredNotificationStrategy[]> => {
-    const out: RegisteredNotificationStrategy[] = [];
-    for (const strategy of strategyRegistry.getStrategies()) {
-      if (!strategy.team) continue;
-      const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
-      if (!meta.enabled) continue;
-      const config = await strategyService.getStrategyConfig({ strategy });
-      if (config === undefined) continue;
-      out.push(strategy);
-    }
-    return out;
+    const serving = strategyRegistry.getStrategies().filter((strategy) => strategy.team);
+    const enabled = await enabledStrategies({ strategies: serving, strategyService });
+    return enabled.map(({ strategy }) => strategy);
   };
 
   const listStrategies = async (): Promise<TeamChannelStrategy[]> => {
@@ -498,10 +511,7 @@ export function createTeamChannelService({
   }): Promise<
     { ok: true; draft: ValidTeamChannelDraft } | { ok: false; issues: TeamChannelIssue[] }
   > => {
-    const issues: TeamChannelIssue[] = [];
-    if (name.trim().length === 0) {
-      issues.push({ path: "name", message: "Give the channel a name, e.g. #payments-alerts." });
-    }
+    const issues = nameIssues(name);
     const registered = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
     const strategies = await availableStrategies();
     const available = strategies.some(
@@ -594,6 +604,18 @@ export function createTeamChannelService({
     const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
     if (!strategy) return "";
     return addressFingerprint(await addressOf({ strategy, channelId: row.id }));
+  };
+
+  /**
+   * Refuse an address that was just read when the channel was given another one
+   * meanwhile. `update` withdraws the proof BEFORE it stores a new address, so
+   * a proof that still stands belongs to the address read before this check.
+   */
+  const assertStillVerified = async (row: TeamChannelRow): Promise<void> => {
+    const current = await loadChannel(row.id);
+    if (current?.verifiedAt?.getTime() !== row.verifiedAt?.getTime()) {
+      throw new Error("The address of this channel changed. Confirm the new address first.");
+    }
   };
 
   const list = async ({
@@ -712,10 +734,13 @@ export function createTeamChannelService({
     row,
     teamName,
     payload,
+    proven,
   }: {
     row: typeof schema.notificationTeamChannels.$inferSelect;
     teamName: string;
     payload: NotificationPayload;
+    /** Only to an address the team confirmed. Off for the code that proves it. */
+    proven: boolean;
   }) => {
     const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
     if (!strategy?.team) throw new Error("The channel's strategy no longer serves teams.");
@@ -725,6 +750,7 @@ export function createTeamChannelService({
     if (strategyConfig === undefined) throw new Error(`${resolveText(strategy.label)} is not configured.`);
     const layoutConfig = await strategyService.getLayoutConfig({ strategy });
     const address = await addressOf({ strategy, channelId: row.id });
+    if (proven) await assertStillVerified(row);
     const { contact, userConfig } = strategy.team.toRecipient({ address });
     const sendContext: ErasedNotificationSendContext = {
       // A team is not a user: the synthetic id never matches a real user.
@@ -772,6 +798,7 @@ export function createTeamChannelService({
     if (!issued.ok) return { status: "rate-limited", retryAfterMs: issued.retryAfterMs };
     try {
       const result = await sendToChannel({
+        proven: false,
         row,
         teamName,
         payload: {
@@ -821,11 +848,19 @@ export function createTeamChannelService({
     ) {
       return { ok: false, reason: "not-found" };
     }
-    await database
+    // Only while the channel is as it was read: an address that changed since is
+    // not the one the code proves. Postgres keeps microseconds, a Date does not.
+    const confirmed = await database
       .update(schema.notificationTeamChannels)
       .set({ verifiedAt: now(), updatedAt: now(), lastError: null })
-      .where(eq(schema.notificationTeamChannels.id, row.id));
-    return { ok: true };
+      .where(
+        and(
+          eq(schema.notificationTeamChannels.id, row.id),
+          sql`date_trunc('milliseconds', ${schema.notificationTeamChannels.updatedAt}) = ${sql.param(row.updatedAt, schema.notificationTeamChannels.updatedAt)}`,
+        ),
+      )
+      .returning({ id: schema.notificationTeamChannels.id });
+    return confirmed.length > 0 ? { ok: true } : { ok: false, reason: "not-found" };
   };
 
   // ─── Write ───────────────────────────────────────────────────────────────
@@ -913,9 +948,21 @@ export function createTeamChannelService({
     const patch: Partial<typeof schema.notificationTeamChannels.$inferInsert> = {
       updatedAt: now(),
     };
-    if (input.name !== undefined) patch.name = input.name.trim();
+    if (input.name !== undefined) {
+      const issues = nameIssues(input.name);
+      if (issues.length > 0) throw badRequest(issues);
+      patch.name = input.name.trim();
+    }
     if (input.enabled !== undefined) patch.enabled = input.enabled;
     if (input.schedule !== undefined) Object.assign(patch, scheduleColumns(input.schedule));
+    const savePatch = async () => {
+      const [saved] = await database
+        .update(schema.notificationTeamChannels)
+        .set(patch)
+        .where(eq(schema.notificationTeamChannels.id, row.id))
+        .returning();
+      return saved;
+    };
     let addressChanged = false;
     if (input.address !== undefined) {
       const validated = await validateDraft({
@@ -928,23 +975,22 @@ export function createTeamChannelService({
         }),
       });
       if (!validated.ok) throw badRequest(validated.issues);
-      const before = await fingerprintOf(row);
+      // An address that cannot be read counts as another one.
+      const before = await fingerprintOf(row).catch(() => "");
+      addressChanged = addressFingerprint(validated.draft.address.data) !== before;
+      if (addressChanged) {
+        // A new address must be proven again before it receives anything, so the
+        // proof goes first: whatever fails below leaves an unconfirmed channel.
+        patch.verifiedAt = null;
+        await savePatch();
+      }
       patch.address = await storeAddress({
         strategy: validated.draft.strategy,
         channelId: row.id,
         data: validated.draft.address.data,
       });
-      // A new address must be proven again before it receives anything.
-      if ((await fingerprintOf(row)) !== before) {
-        patch.verifiedAt = null;
-        addressChanged = true;
-      }
     }
-    const [updated] = await database
-      .update(schema.notificationTeamChannels)
-      .set(patch)
-      .where(eq(schema.notificationTeamChannels.id, row.id))
-      .returning();
+    const updated = await savePatch();
     if (!addressChanged || !updated) return {};
     return { code: await sendCode({ user, row: updated, teamName }) };
   };
@@ -1107,6 +1153,8 @@ export function createTeamChannelService({
    * notification is threaded; an Acknowledge button when the caller attached
    * one and the channel renders buttons. With an idempotency key a retried
    * dispatch sends (or holds) nothing twice: the delivery row is claimed first.
+   * `failedChannels` counts the channels that could not be tried; the caller
+   * dispatches again with the same key.
    */
   const dispatch = async ({
     alertTypeId,
@@ -1119,6 +1167,8 @@ export function createTeamChannelService({
     details,
     thread,
     acknowledge,
+    raisedAt,
+    resumed = false,
   }: {
     alertTypeId: string;
     readRuleIds: readonly string[];
@@ -1132,7 +1182,14 @@ export function createTeamChannelService({
     details?: NotificationDetails;
     thread?: { key: string; event: "start" | "update" | "resolve" };
     acknowledge?: FanOutAcknowledge;
-  }): Promise<{ deliveredChannels: number }> => {
+    /**
+     * When the alert was raised. Every run of one alert passes the same time:
+     * it decides which message of a thread is the newer one.
+     */
+    raisedAt: Date;
+    /** This dispatch finishes one that was interrupted. */
+    resumed?: boolean;
+  }): Promise<{ deliveredChannels: number; failedChannels: number }> => {
     const teamIds = await resolveTeams({
       alertTypeId,
       readRuleIds,
@@ -1140,7 +1197,7 @@ export function createTeamChannelService({
       importance,
       environmentId,
     });
-    if (teamIds.length === 0) return { deliveredChannels: 0 };
+    if (teamIds.length === 0) return { deliveredChannels: 0, failedChannels: 0 };
     const channels = await database
       .select()
       .from(schema.notificationTeamChannels)
@@ -1156,7 +1213,8 @@ export function createTeamChannelService({
         ? await createAckHandles({ channels, acknowledge })
         : undefined;
     let delivered = 0;
-    for (const row of channels) {
+    let failed = 0;
+    const deliverTo = async (row: TeamChannelRow): Promise<void> => {
       const handle = ack?.handles.get(row.id);
       const local: NotificationPayload = {
         ...payload,
@@ -1178,17 +1236,25 @@ export function createTeamChannelService({
             idempotencyKey,
             payload: withButton,
             thread,
+            raisedAt,
+            resumed,
           })
         ) {
           delivered += 1;
         }
       } catch (error) {
+        failed += 1;
         logger.error(
           `[team-channels] Delivery to channel ${row.id} failed: ${extractErrorMessage(error)}`,
         );
       }
-    }
-    return { deliveredChannels: delivered };
+    };
+    await mapWithConcurrency({
+      items: channels,
+      limit: CHANNEL_CONCURRENCY,
+      fn: deliverTo,
+    });
+    return { deliveredChannels: delivered, failedChannels: failed };
   };
 
   const deliverOne = async ({
@@ -1197,28 +1263,171 @@ export function createTeamChannelService({
     idempotencyKey,
     payload,
     thread,
+    raisedAt,
+    resumed,
   }: {
-    row: typeof schema.notificationTeamChannels.$inferSelect;
+    row: TeamChannelRow;
     alertTypeId: string;
     idempotencyKey: string | undefined;
     payload: NotificationPayload;
     thread?: { key: string; event: "start" | "update" | "resolve" };
+    raisedAt: Date;
+    resumed: boolean;
   }): Promise<boolean> => {
-    // Claim first: a retried dispatch with the same key finds the row and stops.
-    const [claim] = await database
-      .insert(schema.notificationTeamDeliveries)
+    const deliveries = schema.notificationTeamDeliveries;
+    if (
+      resumed &&
+      thread &&
+      (await hasNewerDelivery({
+        channelId: row.id,
+        threadKey: thread.key,
+        after: raisedAt,
+        exceptKey: idempotencyKey,
+      }))
+    ) {
+      // "Down" must not arrive after "recovered".
+      return false;
+    }
+    // Claim first: a retried dispatch with the same key finds the row and
+    // stops, unless whoever claimed it is long gone without an outcome.
+    const [fresh] = await database
+      .insert(deliveries)
       .values({
         teamChannelId: row.id,
         idempotencyKey: idempotencyKey ?? null,
         alertTypeId,
         title: payload.title.slice(0, 500),
         status: "failure",
-        errorMessage: "pending",
+        errorMessage: PENDING_DELIVERY,
+        threadKey: thread?.key ?? null,
+        attemptedAt: now(),
+        createdAt: raisedAt,
       })
       .onConflictDoNothing()
-      .returning({ id: schema.notificationTeamDeliveries.id });
-    if (!claim) return false;
+      .returning({ id: deliveries.id });
+    const [claim] =
+      fresh || idempotencyKey === undefined
+        ? [fresh]
+        : await database
+            .update(deliveries)
+            .set({ attemptedAt: now() })
+            .where(
+              and(
+                eq(deliveries.teamChannelId, row.id),
+                eq(deliveries.idempotencyKey, idempotencyKey),
+                eq(deliveries.status, "failure"),
+                eq(deliveries.errorMessage, PENDING_DELIVERY),
+                lt(
+                  deliveries.attemptedAt,
+                  new Date(now().getTime() - PENDING_DELIVERY_LEASE_MS),
+                ),
+              ),
+            )
+            .returning({ id: deliveries.id });
+    if (!claim) {
+      // Another run may have stopped in the middle of this very send. Until its
+      // claim runs out nobody can tell, so the caller has to come back.
+      if (await isUnsettled({ channelId: row.id, idempotencyKey })) {
+        throw new Error("an earlier send has no outcome yet");
+      }
+      return false;
+    }
+    let prepared: Awaited<ReturnType<typeof prepareSend>>;
+    try {
+      prepared = await prepareSend({ row, claimId: claim.id, payload, thread });
+    } catch (error) {
+      // Nothing was sent: free the claim for the next dispatch.
+      await database.delete(deliveries).where(eq(deliveries.id, claim.id));
+      throw error;
+    }
+    if (!prepared) return false;
+    try {
+      return await sendAndSettle({ row, ...prepared });
+    } catch (error) {
+      // It was sent; only its outcome could not be stored. Never send it twice.
+      logger.error(
+        `[team-channels] Could not store the outcome for channel ${row.id}: ${extractErrorMessage(error)}`,
+      );
+      return false;
+    }
+  };
 
+  /** Whether the delivery with this key was claimed and has no outcome. */
+  const isUnsettled = async ({
+    channelId,
+    idempotencyKey,
+  }: {
+    channelId: string;
+    idempotencyKey: string | undefined;
+  }): Promise<boolean> => {
+    if (idempotencyKey === undefined) return false;
+    const deliveries = schema.notificationTeamDeliveries;
+    const [open] = await database
+      .select({ id: deliveries.id })
+      .from(deliveries)
+      .where(
+        and(
+          eq(deliveries.teamChannelId, channelId),
+          eq(deliveries.idempotencyKey, idempotencyKey),
+          eq(deliveries.status, "failure"),
+          eq(deliveries.errorMessage, PENDING_DELIVERY),
+        ),
+      )
+      .limit(1);
+    return open !== undefined;
+  };
+
+  /**
+   * Whether the channel got another message of the thread raised after `after`.
+   * The delivery with the key `exceptKey` is the asking alert's own.
+   */
+  const hasNewerDelivery = async ({
+    channelId,
+    threadKey,
+    after,
+    exceptKey,
+  }: {
+    channelId: string;
+    threadKey: string;
+    after: Date;
+    exceptKey?: string;
+  }): Promise<boolean> => {
+    const deliveries = schema.notificationTeamDeliveries;
+    const [newer] = await database
+      .select({ id: deliveries.id })
+      .from(deliveries)
+      .where(
+        and(
+          eq(deliveries.teamChannelId, channelId),
+          eq(deliveries.threadKey, threadKey),
+          gt(deliveries.createdAt, after),
+          exceptKey === undefined
+            ? undefined
+            : or(isNull(deliveries.idempotencyKey), ne(deliveries.idempotencyKey, exceptKey)),
+        ),
+      )
+      .limit(1);
+    return newer !== undefined;
+  };
+
+  /**
+   * What to send for a claimed delivery, or `undefined` when the message was
+   * held for the channel's digest or quiet hours.
+   */
+  const prepareSend = async ({
+    row,
+    claimId,
+    payload,
+    thread,
+  }: {
+    row: TeamChannelRow;
+    claimId: string;
+    payload: NotificationPayload;
+    thread?: { key: string; event: "start" | "update" | "resolve" };
+  }): Promise<
+    | { hadRoot: boolean; retry: Extract<DeliveryRetry, { kind: "team-channel" }> }
+    | undefined
+  > => {
     // Quiet hours / digest: hold instead of sending, like a person's channel.
     const decision = decideDelivery({
       now: now(),
@@ -1240,11 +1449,18 @@ export function createTeamChannelService({
           releaseAt: decision.releaseAt,
         },
       });
-      await database
-        .update(schema.notificationTeamDeliveries)
-        .set({ status: "success", errorMessage: null, attemptedAt: now() })
-        .where(eq(schema.notificationTeamDeliveries.id, claim.id));
-      return false;
+      try {
+        await database
+          .update(schema.notificationTeamDeliveries)
+          .set({ status: "success", errorMessage: null, attemptedAt: now() })
+          .where(eq(schema.notificationTeamDeliveries.id, claimId));
+      } catch (error) {
+        // It is held; holding it a second time would repeat it in the digest.
+        logger.error(
+          `[team-channels] Could not store the outcome for channel ${row.id}: ${extractErrorMessage(error)}`,
+        );
+      }
+      return undefined;
     }
 
     const [root] = thread
@@ -1280,24 +1496,23 @@ export function createTeamChannelService({
           }
         : {}),
     };
-    return sendAndSettle({
-      row,
+    return {
       hadRoot: root !== undefined,
       retry: {
         kind: "team-channel",
         channelId: row.id,
-        deliveryId: claim.id,
+        deliveryId: claimId,
         payload: sent,
         sent: 1,
         ...(root ? { rootUpdatedAt: root.updatedAt.toISOString() } : {}),
         ...(thread ? { threadKey: thread.key } : {}),
       },
-    });
+    };
   };
 
   /**
-   * One send of a claimed team delivery: store its outcome and thread root, and
-   * queue the next send of a retryable failure. Returns whether it arrived.
+   * One send of a claimed team delivery: queue the next send of a retryable
+   * failure, then store the outcome and the thread root. Returns whether it arrived.
    */
   const sendAndSettle = async ({
     row,
@@ -1312,9 +1527,23 @@ export function createTeamChannelService({
     const { threadKey } = retry;
     let result: NotificationDeliveryResult;
     try {
-      result = await sendToChannel({ row, teamName: row.name, payload: retry.payload });
+      result = await sendToChannel({
+        row,
+        teamName: row.name,
+        payload: retry.payload,
+        proven: true,
+      });
     } catch (error) {
       result = { ok: false, error: extractErrorMessage(error) };
+    }
+    // Queued before the outcome is stored: an interrupted alert that is resumed
+    // leaves a delivery with an outcome alone.
+    const plan = planRetry({ result, sent: retry.sent });
+    if (plan && enqueueRetry) {
+      await enqueueRetry({
+        data: { ...retry, sent: retry.sent + 1 },
+        delaySeconds: plan.delaySeconds,
+      });
     }
     const errorMessage = result.ok
       ? undefined
@@ -1370,13 +1599,6 @@ export function createTeamChannelService({
           );
       }
     }
-    const plan = planRetry({ result, sent: retry.sent });
-    if (plan && enqueueRetry) {
-      await enqueueRetry({
-        data: { ...retry, sent: retry.sent + 1 },
-        delaySeconds: plan.delaySeconds,
-      });
-    }
     return errorMessage === undefined;
   };
 
@@ -1404,6 +1626,25 @@ export function createTeamChannelService({
     // A later message of the thread arrived meanwhile: "down" must not follow
     // "recovered".
     if (root && root.updatedAt.toISOString() !== data.rootUpdatedAt) return;
+    // Not every channel reports a thread root, so the deliveries decide too: a
+    // newer one of the thread, sent or still being tried, replaces this one.
+    if (data.threadKey !== undefined) {
+      const [own] = await database
+        .select({ createdAt: schema.notificationTeamDeliveries.createdAt })
+        .from(schema.notificationTeamDeliveries)
+        .where(eq(schema.notificationTeamDeliveries.id, data.deliveryId))
+        .limit(1);
+      if (
+        own &&
+        (await hasNewerDelivery({
+          channelId: row.id,
+          threadKey: data.threadKey,
+          after: own.createdAt,
+        }))
+      ) {
+        return;
+      }
+    }
     await sendAndSettle({ row, hadRoot: root !== undefined, retry: data });
   };
 
@@ -1440,6 +1681,7 @@ export function createTeamChannelService({
     let result: NotificationDeliveryResult;
     try {
       const address = await addressOf({ strategy, channelId: row.id });
+      await assertStillVerified(row);
       const { contact, userConfig } = strategy.team.toRecipient({ address });
       const user = { userId: `team:${row.teamId}`, displayName: row.name };
       result = strategy.sendDigest
