@@ -64,7 +64,14 @@ export interface AudioAnswer {
   direction: "sendrecv" | "recvonly" | "sendonly" | "inactive";
 }
 
-/** Parse the first audio stream of an SDP body. */
+/** The port of an `m=` line (`49170`, or `49170/2` with a port count), 0 for none; undefined for anything else. */
+function parseMediaPort({ text }: { text: string }): number | undefined {
+  const match = /^(\d{1,5})(?:\/\d+)?$/.exec(text);
+  const port = match ? Number(match[1]) : Number.NaN;
+  return port <= 65_535 ? port : undefined;
+}
+
+/** Parse the first audio stream of an SDP body. Undefined when it has none, or none a packet could be sent to. */
 export function parseAudioSdp({
   sdp,
 }: {
@@ -88,7 +95,9 @@ export function parseAudioSdp({
       inAudio = media === "audio";
       if (inAudio) {
         audioSeen = true;
-        port = Number.parseInt(portText, 10);
+        const parsedPort = parseMediaPort({ text: portText ?? "" });
+        if (parsedPort === undefined) return undefined;
+        port = parsedPort;
         payloads = formats
           .map((value) => Number.parseInt(value, 10))
           .filter((value) => Number.isFinite(value));

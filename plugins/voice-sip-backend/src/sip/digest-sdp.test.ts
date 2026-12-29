@@ -158,4 +158,16 @@ describe("SDP", () => {
       parseAudioSdp({ sdp: "v=0\r\nm=video 4000 RTP/AVP 96\r\n" }),
     ).toBeUndefined();
   });
+
+  it("has no usable answer when a packet could not be sent to its port", () => {
+    const withPort = (port: string) =>
+      parseAudioSdp({
+        sdp: `v=0\r\nc=IN IP4 10.0.0.1\r\nm=audio ${port} RTP/AVP 0\r\n`,
+      });
+    for (const port of ["65536", "99999", "-1", "abc", "5e3", ""])
+      expect(withPort(port)).toBeUndefined();
+    expect(withPort("65535")?.port).toBe(65_535);
+    expect(withPort("49170/2")?.port).toBe(49_170);
+    expect(withPort("0")).toMatchObject({ address: undefined, port: 0 });
+  });
 });

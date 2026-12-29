@@ -43,6 +43,11 @@ export type PlaybackResult = "completed" | "interrupted";
 export interface OpenRtpSessionArgs {
   portRange: PortRange;
   bindAddress?: string;
+  /**
+   * The address of the trunk. Media is taken from there and from the address the
+   * SDP names, from nowhere else.
+   */
+  signalingAddress?: string;
   /** Invoked for every decoded DTMF digit. */
   onDigit?: (args: { digit: string }) => void;
 }
@@ -56,6 +61,9 @@ interface ActivePlayback {
 
 export class RtpSession {
   private readonly socket: Socket;
+  private readonly signalingAddress: string | undefined;
+  /** The address the SDP named: `remote` may move to the trunk's (NAT). */
+  private mediaAddress: string | undefined;
   private remote: RtpRemote | undefined;
   private latchedSsrc: number | undefined;
   private law: G711Law = "ulaw";
@@ -88,11 +96,14 @@ export class RtpSession {
   private constructor({
     socket,
     localPort,
+    signalingAddress,
   }: {
     socket: Socket;
     localPort: number;
+    signalingAddress: string | undefined;
   }) {
     this.socket = socket;
+    this.signalingAddress = signalingAddress;
     this.localPort = localPort;
     socket.on("message", (data, info) => this.handleDatagram({ data, info }));
     // A late ICMP unreachable must not crash the process.
@@ -105,6 +116,7 @@ export class RtpSession {
   static async open({
     portRange,
     bindAddress = "0.0.0.0",
+    signalingAddress,
     onDigit,
   }: OpenRtpSessionArgs): Promise<RtpSession> {
     const slots: number[] = [];
@@ -132,7 +144,11 @@ export class RtpSession {
         socket.close();
         continue;
       }
-      const session = new RtpSession({ socket, localPort: port });
+      const session = new RtpSession({
+        socket,
+        localPort: port,
+        signalingAddress,
+      });
       if (onDigit) session.digitListeners.add(onDigit);
       return session;
     }
@@ -153,7 +169,12 @@ export class RtpSession {
     audioPayloadType: number;
     dtmfPayloadType?: number;
   }): void {
-    if (remote !== undefined) this.remote = remote;
+    if (remote !== undefined) {
+      this.remote = remote;
+      this.mediaAddress = remote.address;
+      // A new address starts a new stream (the callee after an announcement).
+      this.latchedSsrc = undefined;
+    }
     this.law = law;
     this.audioPayloadType = audioPayloadType;
     this.dtmfPayloadType = dtmfPayloadType;
@@ -290,7 +311,11 @@ export class RtpSession {
         },
       });
       this.firstPacket = false;
-      this.socket.send(packet, this.remote.port, this.remote.address, () => {});
+      try {
+        this.socket.send(packet, this.remote.port, this.remote.address, () => {});
+      } catch {
+        // A packet that cannot be sent is a lost packet, never the end of the process.
+      }
       this.stats.packetsSent++;
     }
     this.sequenceNumber = (this.sequenceNumber + 1) & 0xFF_FF;
@@ -306,21 +331,30 @@ export class RtpSession {
     info: RemoteInfo;
   }): void {
     if (this.closed) return;
+    // The port is open to anybody who can reach this server, and a key press
+    // acknowledges an alert: only the other side of this call is listened to.
+    if (
+      info.address !== this.mediaAddress &&
+      info.address !== this.signalingAddress
+    ) {
+      return;
+    }
     const packet = parseRtpPacket({ data });
     if (packet === undefined) return; // STUN, RTCP and noise are ignored
-    this.stats.packetsReceived++;
-    // Symmetric RTP: send back to wherever the media actually comes from. This
-    // is what makes the stream work when the SDP carried a private address.
     const sourceChanged =
       this.remote === undefined ||
       this.remote.address !== info.address ||
       this.remote.port !== info.port;
-    const sameStream =
-      this.latchedSsrc === undefined || this.latchedSsrc === packet.ssrc;
-    if (sourceChanged && sameStream) {
+    if (sourceChanged) {
+      // Another stream of the same trunk (a call that had this port before).
+      if (this.latchedSsrc !== undefined && this.latchedSsrc !== packet.ssrc)
+        return;
+      // Symmetric RTP: send back to wherever the media actually comes from. This
+      // is what makes the stream work when the SDP carried a private address.
       this.remote = { address: info.address, port: info.port };
     }
-    this.latchedSsrc ??= packet.ssrc;
+    this.latchedSsrc = packet.ssrc;
+    this.stats.packetsReceived++;
 
     if (
       this.dtmfPayloadType !== undefined &&
