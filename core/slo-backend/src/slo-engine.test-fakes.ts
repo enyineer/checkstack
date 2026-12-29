@@ -63,6 +63,16 @@ export function createMemoryService({
     listObjectiveIdsWithOpenDowntime: async () => [
       ...new Set(events.filter((event) => isOpen(event)).map((event) => event.objectiveId)),
     ],
+    listObjectivesWithOpenDowntimeAffectedBy: async (args: {
+      upstreamSystemId: string;
+      downstreamSystemIds: string[];
+    }) =>
+      objectives.filter(
+        (objective) =>
+          events.some((event) => event.objectiveId === objective.id && isOpen(event)) &&
+          (args.downstreamSystemIds.includes(objective.systemId) ||
+            objective.excludedDependencyIds?.includes(args.upstreamSystemId)),
+      ),
     getOpenDowntimeEventsForObjective: async (args: { objectiveId: string }) =>
       events.filter((event) => event.objectiveId === args.objectiveId && isOpen(event)),
     hasDowntimeAt: async ({ objectiveId, at }: { objectiveId: string; at: Date }) =>

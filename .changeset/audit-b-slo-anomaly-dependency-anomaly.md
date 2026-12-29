@@ -15,6 +15,8 @@ Anomaly detection keeps watching, and follows its settings
 - An exception for a system changes only what it sets. The rest follows the health check, field by field. Overrides keyed by the plain field name (as in the GitOps examples) now apply.
 - A check with several items of one type, such as two HTTP requests, learns each item on its own. Before, their values were mixed.
 - Turning detection off, unassigning or deleting a check, leaving an environment and removing a check item now end the open anomalies nothing measures anymore.
+- When a "Metric anomaly" problem cannot be closed because of a temporary error, Checkstack tries again. Before, it could stay open for good.
+- Your mute of a value now also shows as muted, and can be removed, when the check has several items of that type.
 - Recovered anomalies are deleted after 30 days, as documented.
 
 After the update, checks with several items of one type learn again for about 24 runs, and a metric that settled at a new level before the update may alert once more.

@@ -44,7 +44,11 @@ import {
   maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
 import { actualEndOf } from "./actual-end";
-import { automaticTransitionTime, isPutBackToScheduled } from "./reschedule";
+import {
+  automaticTransitionTime,
+  isPutBackToScheduled,
+  statusFromTimeline,
+} from "./reschedule";
 import { classifyWindowTransition } from "./window-transition";
 import type {
   MaintenanceWithSystems,
@@ -104,12 +108,8 @@ interface StatusFlip {
  * Derive a maintenance's header status from its timeline: the `statusChange` of
  * the MOST RECENT status-bearing update (message-only updates are ignored), so
  * the header always follows the newest update that actually declared a status.
- * Returns undefined when no update carries a status.
- *
- * Entries from before the window was put back to `scheduled` by new times belong
- * to the earlier schedule and are ignored; without a later one the window is
- * `scheduled`. So removing the entry that records the new schedule does not
- * bring back the old start or end.
+ * Which update that is after new times put the window back to `scheduled`:
+ * {@link statusFromTimeline}. Returns undefined when no update carries a status.
  *
  * Locks the window row, so the job cannot flip the status between this read and
  * the write that follows from it. Runs on the passed `tx` so an edit/delete re-derivation is atomic with the write that triggered it.
@@ -125,28 +125,35 @@ async function deriveStatusFromTimeline(
     .from(maintenances)
     .where(eq(maintenances.id, maintenanceId))
     .for("update");
-  const rescheduledAt = window?.rescheduledAt ?? undefined;
-  const [latest] = await tx
-    .select({ statusChange: maintenanceUpdates.statusChange })
+  const rows = await tx
+    .select({
+      id: maintenanceUpdates.id,
+      statusChange: maintenanceUpdates.statusChange,
+      createdAt: maintenanceUpdates.createdAt,
+      editHistory: maintenanceUpdates.editHistory,
+    })
     .from(maintenanceUpdates)
     .where(
       and(
         eq(maintenanceUpdates.maintenanceId, maintenanceId),
         isNotNull(maintenanceUpdates.statusChange),
-        rescheduledAt
-          ? gte(maintenanceUpdates.createdAt, rescheduledAt)
-          : undefined,
       ),
-    )
-    .orderBy(desc(maintenanceUpdates.createdAt), desc(maintenanceUpdates.id))
-    .limit(1);
-  return latest?.statusChange ?? (rescheduledAt ? "scheduled" : undefined);
+    );
+  return statusFromTimeline({
+    entries: rows.flatMap(({ statusChange, ...entry }) =>
+      statusChange ? [{ ...entry, statusChange }] : [],
+    ),
+    rescheduledAt: window?.rescheduledAt ?? null,
+  });
 }
 
 /** A window the status-transition job has to start or complete. */
 export type DueMaintenance = MaintenanceWithSystems & {
   /** When the transition counts as having happened. */
   transitionAt: Date;
+  /** The stored status and reschedule time it was read with. */
+  storedStatus: MaintenanceStatus;
+  rescheduledAt: Date | null;
 };
 
 /** Filters shared by the maintenance list and its id-only twin. */
@@ -1069,51 +1076,100 @@ export class MaintenanceService {
   }
 
   /**
+   * The writes of a new timeline entry, inside `tx`: the status flip and the
+   * entry that records it must commit together (status/timeline divergence
+   * otherwise).
+   */
+  private async writeUpdate({
+    tx,
+    input,
+    userId,
+  }: {
+    tx: MaintenanceTx;
+    input: AddMaintenanceUpdateInput;
+    userId?: string;
+  }) {
+    const flip = input.statusChange
+      ? await this.flipStatus({
+          tx,
+          maintenanceId: input.maintenanceId,
+          to: input.statusChange,
+        })
+      : undefined;
+
+    const [inserted] = await tx
+      .insert(maintenanceUpdates)
+      .values({
+        id: generateId(),
+        maintenanceId: input.maintenanceId,
+        message: input.message,
+        statusChange: input.statusChange,
+        visibility: input.visibility ?? "public",
+        createdBy: userId,
+        // Never in the future.
+        ...(input.occurredAt && input.occurredAt.getTime() < Date.now()
+          ? { createdAt: input.occurredAt }
+          : {}),
+      })
+      .returning();
+    await this.announceLifecycle({
+      tx,
+      event: "updated",
+      ids: [input.maintenanceId],
+      changedFields: statusFlipFields({ flip, base: ["updates"] }),
+    });
+    await this.announceWindowFlip({ tx, flip, occurredAt: input.occurredAt });
+    return inserted;
+  }
+
+  /**
+   * Post the automatic start or end of a window the job found due. Returns
+   * false, and writes nothing, when the window changed since the job read it: a
+   * person may have moved, started or closed it in between. The check runs
+   * under the row lock, so nobody can do that between the check and the flip.
+   */
+  async addAutomaticUpdate({
+    due,
+    input,
+  }: {
+    due: Pick<
+      DueMaintenance,
+      "id" | "startAt" | "endAt" | "rescheduledAt" | "storedStatus"
+    >;
+    input: AddMaintenanceUpdateInput;
+  }): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [locked] = await tx
+        .select({
+          status: maintenances.status,
+          startAt: maintenances.startAt,
+          endAt: maintenances.endAt,
+          rescheduledAt: maintenances.rescheduledAt,
+        })
+        .from(maintenances)
+        .where(eq(maintenances.id, due.id))
+        .for("update");
+      const unchanged =
+        locked?.status === due.storedStatus &&
+        locked.startAt.getTime() === due.startAt.getTime() &&
+        locked.endAt.getTime() === due.endAt.getTime() &&
+        locked.rescheduledAt?.getTime() === due.rescheduledAt?.getTime();
+      if (!unchanged) return false;
+      await this.writeUpdate({ tx, input });
+      return true;
+    });
+  }
+
+  /**
    * Add a status update to a maintenance
    */
   async addUpdate(
     input: AddMaintenanceUpdateInput,
     userId?: string,
   ): Promise<MaintenanceUpdate> {
-    const id = generateId();
-
-    // Atomic: the status flip and the timeline entry that records it must commit
-    // together (status/timeline divergence otherwise). The inserted row is
-    // returned via `.returning()`, removing the former post-commit re-select.
-    const { update } = await this.db.transaction(async (tx) => {
-      // If status change is provided, update the maintenance status
-      const flip = input.statusChange
-        ? await this.flipStatus({
-            tx,
-            maintenanceId: input.maintenanceId,
-            to: input.statusChange,
-          })
-        : undefined;
-
-      const [inserted] = await tx
-        .insert(maintenanceUpdates)
-        .values({
-          id,
-          maintenanceId: input.maintenanceId,
-          message: input.message,
-          statusChange: input.statusChange,
-          visibility: input.visibility ?? "public",
-          createdBy: userId,
-          // Never in the future.
-          ...(input.occurredAt && input.occurredAt.getTime() < Date.now()
-            ? { createdAt: input.occurredAt }
-            : {}),
-        })
-        .returning();
-      await this.announceLifecycle({
-        tx,
-        event: "updated",
-        ids: [input.maintenanceId],
-        changedFields: statusFlipFields({ flip, base: ["updates"] }),
-      });
-      await this.announceWindowFlip({ tx, flip, occurredAt: input.occurredAt });
-      return { update: inserted };
-    });
+    const update = await this.db.transaction((tx) =>
+      this.writeUpdate({ tx, input, userId }),
+    );
 
     return {
       ...update,
@@ -1802,6 +1858,7 @@ export class MaintenanceService {
     );
     return rows.map((m) => ({
       ...m,
+      storedStatus: m.status,
       description: m.description ?? undefined,
       systemIds: systemsByMaintenance.get(m.id) ?? [],
       transitionAt: automaticTransitionTime({

@@ -1,4 +1,4 @@
-import { eq, and, gt, inArray, isNull, desc, gte, lte, or } from "drizzle-orm";
+import { eq, and, exists, gt, inArray, isNull, desc, gte, lte, or, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import * as schema from "./schema";
@@ -361,6 +361,43 @@ export class SloService {
       .from(sloDowntimeEvents)
       .where(isNull(sloDowntimeEvents.endTime));
     return rows.map((row) => row.objectiveId);
+  }
+
+  /**
+   * Objectives with an open downtime that `upstreamSystemId` may explain: their
+   * system is one of `downstreamSystemIds`, or they list it as a dependency
+   * that never counts.
+   */
+  async listObjectivesWithOpenDowntimeAffectedBy({
+    upstreamSystemId,
+    downstreamSystemIds,
+  }: {
+    upstreamSystemId: string;
+    downstreamSystemIds: string[];
+  }): Promise<SloObjective[]> {
+    const rows = await this.db
+      .select()
+      .from(sloObjectives)
+      .where(
+        and(
+          exists(
+            this.db
+              .select({ id: sloDowntimeEvents.id })
+              .from(sloDowntimeEvents)
+              .where(
+                and(
+                  eq(sloDowntimeEvents.objectiveId, sloObjectives.id),
+                  isNull(sloDowntimeEvents.endTime),
+                ),
+              ),
+          ),
+          or(
+            inArray(sloObjectives.systemId, downstreamSystemIds),
+            sql`${sloObjectives.excludedDependencyIds}::jsonb @> ${JSON.stringify([upstreamSystemId])}::jsonb`,
+          ),
+        ),
+      );
+    return rows.map((row) => mapObjectiveRow(row));
   }
 
   // ===========================================================================

@@ -8,8 +8,6 @@ import {
   maintenanceContract,
   ListMaintenancesInputSchema } from "@checkstack/maintenance-common";
 import {
-  OUTWARD_STALE_AFTER_SECONDS,
-  isStale,
   readScopeOf,
   resolveActor,
   implementContract,
@@ -29,7 +27,8 @@ import {
   type InferClient,
   Logger,
 } from "@checkstack/common";
-import { createMaintenanceAftermath, timelineVerb } from "./aftermath";
+import { createMaintenanceAftermath } from "./aftermath";
+import { postMaintenanceUpdate } from "./post-update";
 import { removeMaintenanceFollowResource } from "./notifications";
 import type {
   MaintenanceUpdate,
@@ -460,63 +459,18 @@ export function createRouter({
       const userId =
         context.user && "id" in context.user ? context.user.id : undefined;
 
-      // The STORED status before the update. The status a window reads as
-      // follows the clock, so by the time the scheduled job posts "started" or
-      // "completed" it already reads that way.
-      const stored = input.statusChange
-        ? await service.getManyEntityStates([input.maintenanceId])
-        : {};
-      const previousStatus = stored[input.maintenanceId]?.status;
-
-      // Drive the update through the reactive `maintenance` entity (§10.2).
-      // `apply` posts the update row + (optionally) flips status in the
-      // plugin's own db/tx, then re-reads the post-write reactive state. The
-      // deriver fires `maintenance.updated` purely from the entity diff; when
-      // the status/window is unchanged, the diff is empty and no event fires.
       let result!: Awaited<ReturnType<typeof service.addUpdate>>;
-      let maintenance: Awaited<ReturnType<typeof service.getMaintenance>>;
-      await writeMaintenanceEntity({
-        handle: entityHandle,
-        maintenanceId: input.maintenanceId,
-        opts: { actor: resolveActor(context.user), occurredAt: input.occurredAt },
-        apply: async () => {
+      await postMaintenanceUpdate({
+        service,
+        entityHandle,
+        aftermath,
+        actor: resolveActor(context.user),
+        input,
+        write: async () => {
           result = await service.addUpdate(input, userId);
-          maintenance = await service.getMaintenance(input.maintenanceId);
-          // The maintenance must exist (the update FK-references it); guard for
-          // the type and to fail loudly if it vanished mid-write.
-          if (!maintenance) {
-            throw notFound({ what: "Maintenance" });
-          }
-          return readMaintenanceEntityState({
-            service,
-            written: maintenance,
-          });
+          return true;
         },
       });
-
-      if (maintenance) {
-        // An internal-only operator note never reaches followers, and neither
-        // does news that is no longer news.
-        const late =
-          input.occurredAt !== undefined &&
-          isStale({
-            since: input.occurredAt,
-            staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
-          });
-        await aftermath.changed({
-          maintenance,
-          action: input.statusChange === "completed" ? "closed" : "updated",
-          verb:
-            input.visibility === "internal" || late
-              ? undefined
-              : timelineVerb({
-                  previousStatus,
-                  statusChange: input.statusChange,
-                }),
-          message: input.message,
-          visibility: input.visibility === "logged_in" ? "logged_in" : "public",
-        });
-      }
       return result;
     }),
 

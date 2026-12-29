@@ -12,6 +12,7 @@ import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { Button, LoadingSkeleton, QueryErrorState } from "@checkstack/ui";
 import { Bell, BellOff } from "lucide-react";
 import { AnomalyTable } from "./AnomalyTable";
+import { mutesOfField } from "./mutedFields.logic";
 
 type Props = SlotContext<typeof SystemTabsSlot>;
 
@@ -114,13 +115,14 @@ export const SystemAnomalyWidget: React.FC<Props> = ({ system }) => {
   // The empty path is the mute of the whole system.
   const systemMuted = mutedFields.has("");
   const toggleMute = ({ fieldPath }: { fieldPath: string }) => {
-    const input = { systemId: system.id, fieldPath };
-    if (mutedFields.has(fieldPath)) unmute.mutate(input);
-    else mute.mutate(input);
+    const mutes = mutesOfField({ mutedPaths: mutedFields, fieldPath });
+    for (const path of mutes) unmute.mutate({ systemId: system.id, fieldPath: path });
+    if (mutes.length === 0) mute.mutate({ systemId: system.id, fieldPath });
   };
   const muteControl = (anomaly: AnomalyDto) => {
     if (!canMute || systemMuted) return;
-    const muted = mutedFields.has(anomaly.fieldPath);
+    const muted =
+      mutesOfField({ mutedPaths: mutedFields, fieldPath: anomaly.fieldPath }).length > 0;
     return (
       <Button
         variant="ghost"

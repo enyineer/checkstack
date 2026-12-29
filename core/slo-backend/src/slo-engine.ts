@@ -69,6 +69,19 @@ export function toMeasuredState(
  */
 export const MISSED_RECOVERY_GRACE_MS = 2 * 60 * 1000;
 
+/** Reads a system's live health. Throws when it cannot be read. */
+type SloHealthReader = (systemId: string) => Promise<SloSystemHealth>;
+
+/** The same answer for every question about one system, from one read. */
+function readOncePerSystem(read: SloHealthReader): SloHealthReader {
+  const reads = new Map<string, Promise<SloSystemHealth>>();
+  return (systemId) => {
+    const known = reads.get(systemId) ?? read(systemId);
+    reads.set(systemId, known);
+    return known;
+  };
+}
+
 /** The part of an objective that says what it measures. */
 type MeasuredObjective = Pick<
   SloObjective,
@@ -79,6 +92,21 @@ type MeasuredObjective = Pick<
 type DowntimeCause =
   | { type: "self" }
   | { type: "upstream"; upstreamSystemId: string };
+
+/** Whether a recorded downtime already names this cause. */
+function isAttributedTo({
+  event,
+  cause,
+}: {
+  event: Pick<SloDowntimeEvent, "attributionType" | "upstreamSystemId">;
+  cause: DowntimeCause;
+}): boolean {
+  return (
+    cause.type === event.attributionType &&
+    (cause.type === "upstream" ? cause.upstreamSystemId : null) ===
+      event.upstreamSystemId
+  );
+}
 
 /**
  * Whether a downtime uses up the allowed downtime. A dependency listed under
@@ -113,9 +141,7 @@ export class SloEngine {
   private signalService: SignalService;
   private logger: Logger;
   private advisoryLock: AdvisoryLockService | undefined;
-  private _readSystemHealth:
-    | ((systemId: string) => Promise<SloSystemHealth>)
-    | undefined;
+  private _readSystemHealth: SloHealthReader | undefined;
   private _listUpstreamSystemIds:
     | ((systemId: string) => Promise<string[]>)
     | undefined;
@@ -161,7 +187,7 @@ export class SloEngine {
    * cannot be read: a failed read says nothing about the system, so every
    * write below stops on it instead of taking it for "healthy" or "down".
    */
-  setHealthReader(reader: (systemId: string) => Promise<SloSystemHealth>) {
+  setHealthReader(reader: SloHealthReader) {
     this._readSystemHealth = reader;
   }
 
@@ -286,13 +312,15 @@ export class SloEngine {
    */
   private async measure({
     objective,
+    readHealth = this._readSystemHealth,
   }: {
     objective: MeasuredObjective;
+    readHealth?: SloHealthReader;
   }): Promise<SloMeasuredState> {
-    if (!this._readSystemHealth) {
+    if (!readHealth) {
       throw new Error("The SLO engine has no health reader yet");
     }
-    const health = await this._readSystemHealth(objective.systemId);
+    const health = await readHealth(objective.systemId);
     const checkId = objective.healthCheckConfigurationId;
     if (!checkId) return toMeasuredState(health.status);
     return toMeasuredState(
@@ -309,18 +337,19 @@ export class SloEngine {
   private async findCause({
     objective,
     current,
+    readHealth = this._readSystemHealth,
   }: {
     objective: SloObjective;
     current?: string | null;
+    readHealth?: SloHealthReader;
   }): Promise<DowntimeCause> {
     const listed = objective.excludedDependencyIds ?? [];
     const strict = objective.dependencyExclusion === "strict";
     // Counting everything leaves nothing to find out.
     if (strict && listed.length === 0) return { type: "self" };
-    if (!this._readSystemHealth || !this._listUpstreamSystemIds) {
+    if (!readHealth || !this._listUpstreamSystemIds) {
       throw new Error("The SLO engine has no dependency lookup yet");
     }
-    const readHealth = this._readSystemHealth;
 
     const upstreams = strict
       ? []
@@ -440,14 +469,9 @@ export class SloEngine {
         objective,
         current: event.upstreamSystemId,
       });
+      if (isAttributedTo({ event, cause })) continue;
       const upstreamSystemId =
         cause.type === "upstream" ? cause.upstreamSystemId : null;
-      if (
-        cause.type === event.attributionType &&
-        upstreamSystemId === event.upstreamSystemId
-      ) {
-        continue;
-      }
       const split = await this.lockedWrite({
         objectiveId: objective.id,
         write: () =>
@@ -534,6 +558,34 @@ export class SloEngine {
     if (changed) await this.announce({ objective });
   }
 
+  /**
+   * Whether the recorded downtime of an objective already matches the health
+   * that `readHealth` gives.
+   */
+  private async isInLine({
+    objective,
+    readHealth,
+  }: {
+    objective: SloObjective;
+    readHealth: SloHealthReader;
+  }): Promise<boolean> {
+    const state = await this.measure({ objective, readHealth });
+    const open = await this.service.getOpenDowntimeEventsForObjective({
+      objectiveId: objective.id,
+    });
+    if (state !== "down") return open.length === 0;
+    if (open.length === 0) return false;
+    for (const event of open) {
+      const cause = await this.findCause({
+        objective,
+        current: event.upstreamSystemId,
+        readHealth,
+      });
+      if (!isAttributedTo({ event, cause })) return false;
+    }
+    return true;
+  }
+
   private async closeMissedRecoveries({
     objective,
     state,
@@ -618,7 +670,7 @@ export class SloEngine {
 
   /**
    * Bring one objective in line with the live health: after it was created or
-   * edited, and from the periodic reconcile. Records a downtime that is already
+   * edited, and before the values of the day are stored. Records a downtime that is already
    * going on, closes one whose recovery was missed, and re-attributes one after
    * the rules of the objective changed. Throws, and changes nothing, when the
    * health cannot be read.
@@ -636,6 +688,40 @@ export class SloEngine {
       return;
     }
     await this.sync({ objective });
+  }
+
+  /**
+   * {@link reconcileObjective} for many objectives (the periodic reconcile). One
+   * objective's failure never stops the others.
+   *
+   * The health of a system is read once to find out which of its objectives
+   * need a repair, normally none. A repair reads the health again: the system
+   * may have changed since, and its own change event is already handled. Writing
+   * from the shared health would then record an outage that is over.
+   */
+  async reconcileObjectives({
+    objectives,
+    onError,
+  }: {
+    objectives: readonly SloObjective[];
+    onError?: (args: { objectiveId: string; error: unknown }) => void;
+  }): Promise<void> {
+    if (!this._readSystemHealth) {
+      this.logger.debug("SLO: periodic reconcile skipped, no health reader set");
+      return;
+    }
+    const bySystem = Map.groupBy(objectives, (objective) => objective.systemId);
+    for (const sameSystem of bySystem.values()) {
+      const readHealth = readOncePerSystem(this._readSystemHealth);
+      for (const objective of sameSystem) {
+        try {
+          if (await this.isInLine({ objective, readHealth })) continue;
+          await this.sync({ objective });
+        } catch (error) {
+          onError?.({ objectiveId: objective.id, error });
+        }
+      }
+    }
   }
 
   /**
@@ -736,17 +822,13 @@ export class SloEngine {
     downstreamSystemIds: string[];
     at: Date;
   }): Promise<void> {
-    const downstream = new Set(downstreamSystemIds);
-    for (const objectiveId of await this.service.listObjectiveIdsWithOpenDowntime()) {
-      const objective = await this.service.getObjective({ id: objectiveId });
-      if (!objective) continue;
-      const affected =
-        downstream.has(objective.systemId) ||
-        objective.excludedDependencyIds?.includes(upstreamSystemId);
-      if (!affected) continue;
-
+    const affected = await this.service.listObjectivesWithOpenDowntimeAffectedBy({
+      upstreamSystemId,
+      downstreamSystemIds,
+    });
+    for (const objective of affected) {
       const open = await this.service.getOpenDowntimeEventsForObjective({
-        objectiveId,
+        objectiveId: objective.id,
       });
       // The live health may be a moment ahead of this change. An event that
       // began after it is attributed as a whole.

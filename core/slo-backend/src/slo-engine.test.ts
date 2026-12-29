@@ -696,3 +696,113 @@ describe("planned maintenance that cannot be read", () => {
     ).rejects.toThrow("no maintenance data");
   });
 });
+
+describe("the periodic reconcile of many objectives", () => {
+  const objectives = [
+    createObjective({ id: "a1", systemId: "api", dependencyExclusion: "self-only" }),
+    createObjective({ id: "w1", systemId: "web" }),
+    createObjective({ id: "a2", systemId: "api", dependencyExclusion: "self-only" }),
+  ];
+
+  it("reads the health of a system once for all its objectives", async () => {
+    const { engine, world, events, readHealth } = createEngineHarness({
+      objectives,
+      dependencies: { api: ["database"] },
+    });
+    world.status = { api: "unhealthy", web: "healthy", database: "unhealthy" };
+    await engine.reconcileObjectives({ objectives });
+    expect(events.map((e) => [e.objectiveId, e.upstreamSystemId])).toEqual([
+      ["a1", "database"],
+      ["a2", "database"],
+    ]);
+
+    // Nothing left to repair, though the outage goes on.
+    readHealth.mockClear();
+    await engine.reconcileObjectives({ objectives });
+    expect(readHealth.mock.calls.map(([id]) => id)).toEqual(["api", "database", "web"]);
+
+    // The next pass asks again.
+    world.status.api = "healthy";
+    await engine.reconcileObjectives({ objectives });
+    expect(events.every((event) => event.endTime !== null)).toBe(true);
+  });
+
+  /** Let `change` happen, with its event, right after a1 was handled. */
+  const duringFirstObjective = ({
+    harness,
+    change,
+  }: {
+    harness: ReturnType<typeof createEngineHarness>;
+    change: () => Promise<void>;
+  }) => {
+    harness.broadcast.mockImplementationOnce(change);
+    return harness.engine.reconcileObjectives({ objectives });
+  };
+
+  it("opens no downtime for a system that recovers during the pass", async () => {
+    const harness = createEngineHarness({ objectives });
+    const { engine, world, events } = harness;
+    world.status = { api: "unhealthy", web: "healthy" };
+    await duringFirstObjective({
+      harness,
+      change: async () => {
+        world.status.api = "healthy";
+        await engine.handleHealthChange({
+          systemId: "api",
+          status: "healthy",
+          at: new Date(),
+        });
+      },
+    });
+    expect(events.map((event) => event.objectiveId)).toEqual(["a1"]);
+    expect(events[0]?.endTime).not.toBeNull();
+  });
+
+  it("closes no downtime of a system that fails during the pass", async () => {
+    const harness = createEngineHarness({
+      objectives,
+      events: [
+        {
+          id: "missed",
+          objectiveId: "a1",
+          systemId: "api",
+          startTime: new Date(Date.now() - 3_600_000),
+          endTime: null,
+          durationSeconds: null,
+          attributionType: "self",
+          upstreamSystemId: null,
+          upstreamSystemName: null,
+          source: "healthcheck",
+        },
+      ],
+    });
+    const { engine, world, events } = harness;
+    world.status = { api: "healthy", web: "healthy" };
+    await duringFirstObjective({
+      harness,
+      change: async () => {
+        world.status.api = "unhealthy";
+        await engine.handleHealthChange({
+          systemId: "api",
+          status: "unhealthy",
+          at: new Date(),
+        });
+      },
+    });
+    const open = events.filter((event) => event.endTime === null);
+    expect(open.map((event) => event.objectiveId).toSorted()).toEqual(["a1", "a2"]);
+  });
+
+  it("goes on after a system whose health cannot be read", async () => {
+    const { engine, world, events, readHealth } = createEngineHarness({ objectives });
+    world.status = { web: "unhealthy" };
+    readHealth.mockRejectedValueOnce(new Error("no health"));
+    const failed: string[] = [];
+    await engine.reconcileObjectives({
+      objectives,
+      onError: ({ objectiveId }) => failed.push(objectiveId),
+    });
+    expect(failed).toEqual(["a1", "a2"]);
+    expect(events.map((event) => event.objectiveId)).toEqual(["w1"]);
+  });
+});

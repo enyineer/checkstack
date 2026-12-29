@@ -3,6 +3,7 @@ import { Bell, BellOff } from "lucide-react";
 import { Button, QueryErrorState, Skeleton } from "@checkstack/ui";
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { AnomalyApi, parseFieldPath } from "@checkstack/anomaly-common";
+import { mutesOfField } from "./mutedFields.logic";
 
 /**
  * Detail panel rendered for the anomaly alert type inside a system's Follow
@@ -59,21 +60,24 @@ export const AnomalyFieldMuteList: React.FC<{
   const isPending = muteMutation.isPending || unmuteMutation.isPending;
 
   // Distinct fieldPaths from anomalies so the list reflects what the user
-  // would actually be paged about. Plus any explicitly muted fields,
+  // would actually be paged about. Plus the mutes that cover none of them,
   // because the user should still see and be able to unmute them.
   const fieldPaths = React.useMemo(() => {
     const set = new Set<string>();
     for (const a of anomalies ?? []) set.add(a.fieldPath);
-    for (const fp of mutedFields) if (fp !== "") set.add(fp);
+    const covering = new Set(
+      [...set].flatMap((fieldPath) =>
+        mutesOfField({ mutedPaths: mutedFields, fieldPath }),
+      ),
+    );
+    for (const fp of mutedFields) if (fp !== "" && !covering.has(fp)) set.add(fp);
     return [...set].toSorted();
   }, [anomalies, mutedFields]);
 
-  const handleToggle = (fieldPath: string, currentlyMuted: boolean) => {
-    if (currentlyMuted) {
-      unmuteMutation.mutate({ systemId, fieldPath });
-    } else {
-      muteMutation.mutate({ systemId, fieldPath });
-    }
+  const handleToggle = (fieldPath: string) => {
+    const mutes = mutesOfField({ mutedPaths: mutedFields, fieldPath });
+    for (const path of mutes) unmuteMutation.mutate({ systemId, fieldPath: path });
+    if (mutes.length === 0) muteMutation.mutate({ systemId, fieldPath });
   };
 
   // A failed read must never fall through to "No anomalies yet".
@@ -114,7 +118,7 @@ export const AnomalyFieldMuteList: React.FC<{
             size="sm"
             className="gap-1"
             disabled={isPending}
-            onClick={() => handleToggle("", isSystemMuted)}
+            onClick={() => handleToggle("")}
           >
             {isSystemMuted ? (
               <>
@@ -137,7 +141,9 @@ export const AnomalyFieldMuteList: React.FC<{
         <div className="flex flex-col divide-y rounded-md border bg-surface">
           {fieldPaths.map((fp) => {
             const { label, source } = parseFieldPath(fp);
-            const muted = mutedFields.has(fp) || isSystemMuted;
+            const muted =
+              isSystemMuted ||
+              mutesOfField({ mutedPaths: mutedFields, fieldPath: fp }).length > 0;
             return (
               <div
                 key={fp}
@@ -156,7 +162,7 @@ export const AnomalyFieldMuteList: React.FC<{
                     disabled={isPending || isSystemMuted}
                     title={muted ? `Unmute ${label}` : `Mute ${label}`}
                     aria-label={muted ? `Unmute ${label}` : `Mute ${label}`}
-                    onClick={() => handleToggle(fp, mutedFields.has(fp))}
+                    onClick={() => handleToggle(fp)}
                   >
                     {muted ? (
                       <BellOff className="h-3 w-3" />

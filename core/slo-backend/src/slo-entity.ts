@@ -335,18 +335,15 @@ export async function reconcileSloObjectives(deps: {
     SloService,
     "listObjectives" | "listObjectiveIdsWithOpenDowntime" | "listExhaustedObjectiveIds"
   >;
-  engine: Pick<SloEngine, "reconcileObjective">;
+  engine: Pick<SloEngine, "reconcileObjectives">;
   publish: (args: { objectiveId: string }) => Promise<void>;
   onError?: (args: { objectiveId: string; error: unknown }) => void;
 }): Promise<{ evaluated: number }> {
   const { service, engine, publish, onError } = deps;
-  for (const objective of await service.listObjectives()) {
-    try {
-      await engine.reconcileObjective({ objective });
-    } catch (error) {
-      onError?.({ objectiveId: objective.id, error });
-    }
-  }
+  await engine.reconcileObjectives({
+    objectives: await service.listObjectives(),
+    onError,
+  });
 
   const objectiveIds = new Set([
     ...(await service.listObjectiveIdsWithOpenDowntime()),

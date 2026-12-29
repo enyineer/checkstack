@@ -14,7 +14,10 @@ import {
   type TestDb,
 } from "@checkstack/test-utils-backend";
 import { impactNotificationHook } from "./impact-notification-hook";
-import { evaluateAndNotifyDownstream } from "./notifications";
+import {
+  createImpactEvaluationLock,
+  evaluateAndNotifyDownstream,
+} from "./notifications";
 import * as schema from "./schema";
 import {
   WarningEvaluationService,
@@ -27,12 +30,16 @@ const migrationsFolder = resolve(
   "drizzle",
 );
 
-const edge = (sourceSystemId: string, targetSystemId: string): Dependency => ({
+const edge = (
+  sourceSystemId: string,
+  targetSystemId: string,
+  transitive = false,
+): Dependency => ({
   id: `${sourceSystemId}-${targetSystemId}`,
   sourceSystemId,
   targetSystemId,
   impactType: "critical",
-  transitive: false,
+  transitive,
   label: null,
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -46,7 +53,9 @@ describe.skipIf(!isIntegrationEnabled())(
     let readFails: boolean;
     let emitFails: boolean;
     let emitted: Array<{ hook: string; payload: unknown }>;
-    let queue: Promise<unknown>;
+    let edges: Dependency[];
+    let readIds: string[][];
+    let advisoryLock: ReturnType<typeof createImpactEvaluationLock>;
 
     beforeAll(async () => {
       testDb = await withTestDb({ schema, migrationsFolder });
@@ -60,7 +69,11 @@ describe.skipIf(!isIntegrationEnabled())(
       readFails = false;
       emitFails = false;
       emitted = [];
-      queue = Promise.resolve();
+      edges = [edge("b", "a"), edge("b", "c")];
+      readIds = [];
+      advisoryLock = createImpactEvaluationLock({
+        advisoryLock: { withXactLock: ({ fn }) => fn() },
+      });
     });
 
     const emitHook: EmitHookFn = async ({ hook, payload }) => {
@@ -80,18 +93,11 @@ describe.skipIf(!isIntegrationEnabled())(
       evaluateAndNotifyDownstream({
         changedSystemId: changed,
         db: testDb.db,
-        advisoryLock: {
-          withXactLock: ({ fn }) => {
-            const run = queue.then(fn);
-            queue = run.catch(() => {});
-            return run;
-          },
-        },
-        dependencyService: {
-          getAllDependencies: async () => [edge("b", "a"), edge("b", "c")],
-        },
+        advisoryLock,
+        dependencyService: { getAllDependencies: async () => edges },
         warningService: new WarningEvaluationService(),
         fetchSystemStatuses: async (ids) => {
+          readIds.push(ids.toSorted());
           if (readFails) throw new Error("health read timed out");
           return new Map(
             ids.map((id) => [
@@ -164,6 +170,35 @@ describe.skipIf(!isIntegrationEnabled())(
       health.c = "down";
       await Promise.all([evaluate({ changed: "a" }), evaluate({ changed: "c" })]);
       expect(announced()).toEqual(["down"]);
+    });
+
+    it("reads the health of the systems that decide the impact, and no others", async () => {
+      edges = [
+        edge("b", "a"),
+        edge("b", "c", true),
+        edge("c", "d"),
+        edge("a", "not-transitive"),
+        edge("x", "y"),
+      ];
+      health.d = "down";
+      await evaluate({ changed: "a" });
+      expect(readIds).toEqual([["a", "b", "c", "d"]]);
+      expect(await stored()).toEqual({ b: "down" });
+    });
+
+    it("uses the dependencies of the moment it runs, not of the moment it began to wait", async () => {
+      health.a = "down";
+      let release = () => {};
+      const busy = advisoryLock.withXactLock({
+        key: "other",
+        fn: () => new Promise<void>((done) => (release = done)),
+      });
+      const waiting = evaluate({ changed: "a" });
+      await new Promise((done) => setTimeout(done, 20));
+      edges = [edge("b", "c")];
+      release();
+      await Promise.all([busy, waiting]);
+      expect(await stored()).toEqual({});
     });
 
     it("a suppressed or late change moves the state and tells no person", async () => {

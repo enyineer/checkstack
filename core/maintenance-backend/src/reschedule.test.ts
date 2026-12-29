@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import type { MaintenanceStatus } from "@checkstack/maintenance-common";
-import { automaticTransitionTime, isPutBackToScheduled } from "./reschedule";
+import {
+  automaticTransitionTime,
+  isPutBackToScheduled,
+  statusFromTimeline,
+} from "./reschedule";
 
 const at = (hour: number) => new Date(Date.UTC(2026, 5, 1, hour));
 const now = at(12);
@@ -49,6 +53,41 @@ describe("automaticTransitionTime", () => {
   for (const [name, args, expected] of cases) {
     it(name, () => {
       expect(automaticTransitionTime(args)).toEqual(expected);
+    });
+  }
+});
+
+describe("statusFromTimeline", () => {
+  const entry = (
+    statusChange: MaintenanceStatus,
+    shown: number,
+    recorded = shown,
+  ) => ({
+    id: `${statusChange}-${shown}`,
+    statusChange,
+    createdAt: at(shown),
+    editHistory:
+      recorded === shown ? [] : [{ createdAt: at(recorded).toISOString() }],
+  });
+  const cases: [string, ReturnType<typeof entry>[], number | null, MaintenanceStatus | undefined][] = [
+    ["no entry", [], null, undefined],
+    ["the latest entry", [entry("completed", 3), entry("in_progress", 1)], null, "completed"],
+    ["the corrected time decides", [entry("completed", 1, 4), entry("in_progress", 2)], null, "in_progress"],
+    ["only entries of the old schedule", [entry("in_progress", 1)], 5, "scheduled"],
+    ["an old entry with a corrected time", [entry("in_progress", 2, 1)], 5, "scheduled"],
+    ["an old entry moved after the reschedule", [entry("in_progress", 6, 1)], 5, "in_progress"],
+    ["a later start corrected to before", [entry("scheduled", 5), entry("in_progress", 4, 6)], 5, "in_progress"],
+    ["a later end after a corrected start", [entry("in_progress", 4, 6), entry("completed", 7)], 5, "completed"],
+    ["the reschedule entry dated back", [entry("in_progress", 1), entry("scheduled", 0, 5)], 5, "scheduled"],
+  ];
+  for (const [name, entries, rescheduled, expected] of cases) {
+    it(`${name}: ${expected}`, () => {
+      expect(
+        statusFromTimeline({
+          entries,
+          rescheduledAt: rescheduled === null ? null : at(rescheduled),
+        }),
+      ).toBe(expected);
     });
   }
 });
