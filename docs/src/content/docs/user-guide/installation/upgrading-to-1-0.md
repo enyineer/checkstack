@@ -26,7 +26,7 @@ Stop every 0.x replica before the first 1.0 replica starts. The new version move
 ```bash
 # Kubernetes: stop the old replicas, then start the new version
 kubectl -n checkstack scale deploy/checkstack --replicas=0
-kubectl -n checkstack rollout status deploy/checkstack
+kubectl -n checkstack wait --for=delete pod -l app=checkstack --timeout=5m
 kubectl apply -f deployment.yaml
 ```
 
