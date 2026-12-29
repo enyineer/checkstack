@@ -7,6 +7,8 @@
  * (the write runs inside `apply`); these tests assert the mutate is keyed by
  * maintenance id and `apply` returns the §10.2 entity shape.
  */
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
+import { createMaintenanceAftermath, timelineVerb, type MaintenanceChange } from "./aftermath";
 import { entityKind, toJsonSchema } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
@@ -28,6 +30,7 @@ import type { MaintenanceService } from "./service";
 const logger = createMockLogger() as Logger;
 
 const ctxBase = {
+  runAsAccess: fakeRunAsAccess(),
   runId: "run-1",
   automationId: "auto-1",
   contextKey: null,
@@ -382,38 +385,54 @@ describe("maintenance.clear_system", () => {
   });
 });
 
-describe("onChanged (signal + cache follow-ups for automation writes)", () => {
+describe("what follows an automation's write (caches, open pages, followers)", () => {
   const run = async ({
     actionIndex,
     config,
     service,
+    brokenCache = false,
   }: {
     actionIndex: number;
     config: unknown;
     service: ReturnType<typeof makeService>;
+    brokenCache?: boolean;
   }) => {
-    const changes: Array<{
-      maintenanceId: string;
-      systemIds: string[];
-      action: string;
-    }> = [];
+    const changes: MaintenanceChange[] = [];
+    const told: string[] = [];
     const actions = createMaintenanceActions({
       service,
       entityHandle: makeEntityHandle(),
-      onChanged: async (change) => {
-        changes.push(change);
-      },
+      aftermath: createMaintenanceAftermath({
+        signalService: {
+          broadcast: async ({ payload }: { payload: unknown }) => {
+            changes.push(payload as MaintenanceChange);
+          },
+        } as never,
+        cache: {
+          invalidateForMutation: async () => {
+            if (brokenCache) throw new Error("cache is down");
+          },
+        },
+        catalogClient: { getSystem: async () => null } as never,
+        notificationClient: {
+          notifyFollowers: async ({ title }: { title: string }) => {
+            told.push(title);
+          },
+          upsertNotificationResource: async () => {},
+        } as never,
+        logger,
+      }),
     });
-    await actions[actionIndex]!.execute({
+    const result = await actions[actionIndex]!.execute({
       ...ctxBase,
       consumedArtifacts: {},
       config: config as never,
     });
-    return changes;
+    return { changes, told, result };
   };
 
   it("reports a created window", async () => {
-    const changes = await run({
+    const { changes, told } = await run({
       actionIndex: 0,
       service: makeService({ rowToReturn: sampleRow }),
       config: {
@@ -425,10 +444,11 @@ describe("onChanged (signal + cache follow-ups for automation writes)", () => {
     });
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({ systemIds: ["sys-1"], action: "created" });
+    expect(told).toEqual([expect.stringContaining(sampleRow.title)]);
   });
 
   it("reports the union of old and new systems on update", async () => {
-    const changes = await run({
+    const { changes, told } = await run({
       actionIndex: 1,
       service: makeService({
         getMaintenanceReturn: sampleRow,
@@ -439,10 +459,11 @@ describe("onChanged (signal + cache follow-ups for automation writes)", () => {
     expect(changes).toHaveLength(1);
     expect(changes[0]!.action).toBe("updated");
     expect([...changes[0]!.systemIds].toSorted()).toEqual(["sys-1", "sys-2"]);
+    expect(told).toEqual([]);
   });
 
   it("reports a completing add_update as closed", async () => {
-    const changes = await run({
+    const { changes, told } = await run({
       actionIndex: 2,
       service: makeService({
         getMaintenanceReturn: { ...sampleRow, status: "completed" },
@@ -450,10 +471,11 @@ describe("onChanged (signal + cache follow-ups for automation writes)", () => {
       config: { maintenanceId: "m-1", message: "done", statusChange: "completed" },
     });
     expect(changes[0]!.action).toBe("closed");
+    expect(told).toHaveLength(1);
   });
 
   it("reports one change per closed window and none on a miss", async () => {
-    const closed = await run({
+    const { changes: closed, told } = await run({
       actionIndex: 4,
       service: makeService({
         activeForSystem: [sampleRow, { ...sampleRow, id: "m-2" }],
@@ -462,7 +484,8 @@ describe("onChanged (signal + cache follow-ups for automation writes)", () => {
       config: { systemId: "sys-1" },
     });
     expect(closed).toHaveLength(2);
-    const none = await run({
+    expect(told).toHaveLength(2);
+    const { changes: none } = await run({
       actionIndex: 4,
       service: makeService({ activeForSystem: [] }),
       config: { systemId: "sys-1" },
@@ -471,12 +494,30 @@ describe("onChanged (signal + cache follow-ups for automation writes)", () => {
   });
 
   it("does not report anything when the update target is missing", async () => {
-    const changes = await run({
+    const { changes, told } = await run({
       actionIndex: 1,
       service: makeService({ updateReturn: undefined }),
       config: { maintenanceId: "missing", title: "x" },
     });
     expect(changes).toHaveLength(0);
+    expect(told).toEqual([]);
+  });
+
+  it("does not fail (and so repeat) a saved window when the follow-up fails", async () => {
+    const { result } = await run({
+      actionIndex: 3,
+      brokenCache: true,
+      service: makeService({ rowToReturn: sampleRow }),
+      config: { systemId: "sys-1", durationMinutes: 60 },
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("names the change by the status it leaves", () => {
+    expect(timelineVerb({ previousStatus: "scheduled", statusChange: undefined })).toBe("updated");
+    expect(timelineVerb({ previousStatus: "scheduled", statusChange: "in_progress" })).toBe("started");
+    expect(timelineVerb({ previousStatus: "in_progress", statusChange: "in_progress" })).toBe("updated");
+    expect(timelineVerb({ previousStatus: "in_progress", statusChange: "completed" })).toBe("completed");
   });
 });
 
@@ -674,5 +715,119 @@ describe("maintenance actions config field help", () => {
     for (const { schema, fields } of cases) {
       expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
     }
+  });
+});
+
+describe("maintenance steps are held to the service account's access", () => {
+  const WINDOW = {
+    title: "Deploy",
+    systemIds: ["sys-1"],
+    startAt: "2026-05-29T11:00:00Z",
+    endAt: "2026-05-29T12:00:00Z",
+  };
+  const steps = [
+    { id: "create", config: WINDOW },
+    { id: "update", config: { maintenanceId: "m-1", title: "x" } },
+    { id: "add_update", config: { maintenanceId: "m-1", message: "x" } },
+    { id: "set_system", config: { systemId: "sys-1", durationMinutes: 60 } },
+    { id: "clear_system", config: { systemId: "sys-1" } },
+  ];
+  const run = async ({
+    id,
+    config,
+    runAsAccess,
+  }: {
+    id: string;
+    config: unknown;
+    runAsAccess: ReturnType<typeof fakeRunAsAccess> | undefined;
+  }) => {
+    const entityHandle = makeEntityHandle();
+    const action = createMaintenanceActions({
+      service: makeService({
+        rowToReturn: sampleRow,
+        getMaintenanceReturn: sampleRow,
+        updateReturn: sampleRow,
+        activeForSystem: [sampleRow],
+        closeReturn: sampleRow,
+      }),
+      entityHandle,
+    }).find((candidate) => candidate.id === id)!;
+    const context = {
+      ...ctxBase,
+      rpcClient: {
+        forPlugin: () => ({ getSystem: async () => ({ id: "sys-1" }) }),
+      } as never,
+      consumedArtifacts: {},
+      runAsAccess,
+      config: config as never,
+    };
+    const dryRun = await action.dryRun!(context);
+    const real = await action.execute(context);
+    expect(dryRun.ok).toBe(real.ok);
+    return { result: real, dryRun, writes: entityHandle.mutates.length };
+  };
+
+  const allowed = {
+    "the rule": fakeRunAsAccess({ accessRules: ["maintenance.maintenance.manage"] }),
+    "team roles": fakeRunAsAccess({
+      accessRules: [],
+      roles: {
+        "catalog.system:sys-1": "manage",
+        [`maintenance.maintenance:${sampleRow.id}`]: "manage",
+        "maintenance.maintenance:m-1": "manage",
+      },
+    }),
+  };
+  const refused = {
+    "read access": fakeRunAsAccess({
+      accessRules: ["maintenance.maintenance.read", "catalog.system.read"],
+    }),
+    "a role on something else": fakeRunAsAccess({
+      accessRules: [],
+      roles: { "catalog.system:sys-9": "manage", "maintenance.maintenance:m-9": "manage" },
+    }),
+    "no service account": undefined,
+  };
+  for (const { id, config } of steps) {
+    for (const [name, runAsAccess] of Object.entries(allowed)) {
+      it(`${id} runs with ${name}`, async () => {
+        const { result, writes } = await run({ id, config, runAsAccess });
+        expect(result.ok).toBe(true);
+        expect(writes).toBe(1);
+      });
+    }
+    for (const [name, runAsAccess] of Object.entries(refused)) {
+      it(`${id} writes and tells nothing with ${name}`, async () => {
+        const { result, dryRun, writes } = await run({ id, config, runAsAccess });
+        expect(result.ok).toBe(false);
+        expect(`${result.error} ${dryRun.error}`).not.toContain(sampleRow.title);
+        expect(writes).toBe(0);
+      });
+    }
+  }
+
+  it("only attaches systems the account may put into maintenance", async () => {
+    const { result, writes } = await run({
+      id: "update",
+      config: { maintenanceId: "m-1", systemIds: ["sys-1", "sys-2"] },
+      runAsAccess: allowed["team roles"],
+    });
+    expect(result.ok).toBe(false);
+    expect(String(result.error)).toContain("sys-2");
+    expect(String(result.error)).not.toContain("sys-1");
+    expect(writes).toBe(0);
+  });
+
+  it("closes no window when the account may not close all of them", async () => {
+    const { result, writes } = await run({
+      id: "clear_system",
+      config: { systemId: "sys-1" },
+      runAsAccess: fakeRunAsAccess({
+        accessRules: [],
+        roles: { "catalog.system:sys-1": "manage" },
+      }),
+    });
+    expect(result.ok).toBe(false);
+    expect(writes).toBe(0);
   });
 });

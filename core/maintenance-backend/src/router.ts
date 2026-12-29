@@ -6,7 +6,6 @@ import {
 import {
   maintenanceAccess,
   maintenanceContract,
-  MAINTENANCE_UPDATED,
   ListMaintenancesInputSchema } from "@checkstack/maintenance-common";
 import {
   OUTWARD_STALE_AFTER_SECONDS,
@@ -30,11 +29,8 @@ import {
   type InferClient,
   Logger,
 } from "@checkstack/common";
-import {
-  notifyAffectedSystems,
-  removeMaintenanceFollowResource,
-  upsertMaintenanceFollowResource,
-} from "./notifications";
+import { createMaintenanceAftermath, timelineVerb } from "./aftermath";
+import { removeMaintenanceFollowResource } from "./notifications";
 import type {
   MaintenanceUpdate,
   MaintenanceWithSystems,
@@ -86,6 +82,13 @@ export function createRouter({
   cache,
   entityHandle,
 }: MaintenanceRouterDeps) {
+  const aftermath = createMaintenanceAftermath({
+    signalService,
+    catalogClient,
+    notificationClient,
+    logger,
+    cache,
+  });
   /**
    * Resolve user IDs to profile names for a list of updates.
    * Falls back to undefined if the user cannot be found.
@@ -118,30 +121,6 @@ export function createRouter({
         ? (userMap.get(update.createdBy) ?? undefined)
         : undefined,
     }));
-  }
-
-  /**
-   * Fetch system names for a list of system IDs.
-   */
-  async function resolveSystemNames(
-    systemIds: string[],
-  ): Promise<Map<string, string>> {
-    const systemNames = new Map<string, string>();
-    if (systemIds.length === 0) return systemNames;
-
-    await Promise.all(
-      [...new Set(systemIds)].map(async (systemId) => {
-        try {
-          const system = await catalogClient.getSystem({ systemId });
-          if (system?.name) {
-            systemNames.set(systemId, system.name);
-          }
-        } catch {
-          // System not found, skip
-        }
-      }),
-    );
-    return systemNames;
   }
 
   /**
@@ -182,32 +161,11 @@ export function createRouter({
     });
     if (!closed) return { status: "notFound" };
 
-    await cache.invalidateForMutation({
-      maintenanceId: closed.id,
-      systemIds: closed.systemIds,
-    });
-    await signalService.broadcast({
-      signal: MAINTENANCE_UPDATED,
-      payload: {
-        maintenanceId: closed.id,
-        systemIds: closed.systemIds,
-        action: "closed",
-      },
-    });
-    const systemNames = await resolveSystemNames(closed.systemIds);
-    await notifyAffectedSystems({
-      catalogClient,
-      notificationClient,
-      logger,
-      maintenanceId: closed.id,
-      maintenanceTitle: closed.title,
-      description: closed.description,
-      startAt: closed.startAt,
-      endAt: closed.endAt,
-      systemIds: closed.systemIds,
-      systemNames,
-      action: "completed",
-      updateMessage: message,
+    await aftermath.changed({
+      maintenance: closed,
+      action: "closed",
+      verb: "completed",
+      message,
     });
     return { status: "completed", maintenance: closed };
   }
@@ -238,17 +196,10 @@ export function createRouter({
     });
     if (!success) return "notFound";
 
-    await cache.invalidateForMutation({
+    await aftermath.refresh({
       maintenanceId: id,
       systemIds: maintenance.systemIds,
-    });
-    await signalService.broadcast({
-      signal: MAINTENANCE_UPDATED,
-      payload: {
-        maintenanceId: id,
-        systemIds: maintenance.systemIds,
-        action: "closed", // "closed" doubles for delete (historical behavior).
-      },
+      action: "closed",
     });
     // Everyone's follows and mutes of the deleted maintenance go with it.
     await removeMaintenanceFollowResource({
@@ -433,47 +384,7 @@ export function createRouter({
           },
         });
 
-        // Invalidate before signal so any frontend that refetches in
-        // response sees fresh data. Mutation invariant in this file:
-        // db.write → cache.invalidate (await) → signals.emit.
-        await cache.invalidateForMutation({
-          maintenanceId: result.id,
-          systemIds: result.systemIds,
-        });
-
-        // Broadcast signal for realtime updates
-        await signalService.broadcast({
-          signal: MAINTENANCE_UPDATED,
-          payload: {
-            maintenanceId: result.id,
-            systemIds: result.systemIds,
-            action: "created",
-          },
-        });
-
-        // Keep the follow resource's label current (follow lists show it).
-        await upsertMaintenanceFollowResource({
-          notificationClient,
-          logger,
-          maintenanceId: result.id,
-          title: result.title,
-        });
-
-        // Notify followers of the maintenance, its systems and their groups
-        const systemNames = await resolveSystemNames(result.systemIds);
-        await notifyAffectedSystems({
-          catalogClient,
-          notificationClient,
-          logger,
-          maintenanceId: result.id,
-          maintenanceTitle: result.title,
-          description: result.description,
-          startAt: result.startAt,
-          endAt: result.endAt,
-          systemIds: result.systemIds,
-          systemNames,
-          action: "created",
-        });
+        await aftermath.created({ maintenance: result });
 
         return result;
       },
@@ -527,29 +438,7 @@ export function createRouter({
           },
         });
 
-        await cache.invalidateForMutation({
-          maintenanceId: result.id,
-          systemIds: result.systemIds,
-        });
-
-        // Broadcast signal for realtime updates
-        await signalService.broadcast({
-          signal: MAINTENANCE_UPDATED,
-          payload: {
-            maintenanceId: result.id,
-            systemIds: result.systemIds,
-            action: "updated",
-          },
-        });
-
-        if (result.title !== exists.title) {
-          await upsertMaintenanceFollowResource({
-            notificationClient,
-            logger,
-            maintenanceId: result.id,
-            title: result.title,
-          });
-        }
+        await aftermath.changed({ before: exists, maintenance: result });
 
         return result;
       },
@@ -589,70 +478,26 @@ export function createRouter({
       });
 
       if (maintenance) {
-        await cache.invalidateForMutation({
-          maintenanceId: input.maintenanceId,
-          systemIds: maintenance.systemIds,
-        });
-
-        // Determine action based on status change
-        const action =
-          input.statusChange === "completed" ? "closed" : "updated";
-
-        await signalService.broadcast({
-          signal: MAINTENANCE_UPDATED,
-          payload: {
-            maintenanceId: input.maintenanceId,
-            systemIds: maintenance.systemIds,
-            action,
-          },
-        });
-
-        // Notify followers on every update EXCEPT an internal-only operator
-        // note: an internal update (Item 3/5) must NEVER reach
-        // followers. A status change picks the matching verb
-        // (started / completed); a message-only update (no status change) still
-        // reaches followers as an "updated" notification so the latest update
-        // text is delivered rather than silently swallowed (mirrors incident).
+        // An internal-only operator note never reaches followers, and neither
+        // does news that is no longer news.
         const late =
           input.occurredAt !== undefined &&
           isStale({
             since: input.occurredAt,
             staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
           });
-        if (input.visibility !== "internal" && !late) {
-          const isStatusChange =
-            !!input.statusChange && previousStatus !== input.statusChange;
-
-          // Determine notification action based on the actual status transition
-          let notificationAction: "started" | "completed" | "updated";
-          if (
-            isStatusChange &&
-            input.statusChange === "in_progress" &&
-            previousStatus !== "in_progress"
-          ) {
-            notificationAction = "started";
-          } else if (isStatusChange && input.statusChange === "completed") {
-            notificationAction = "completed";
-          } else {
-            notificationAction = "updated";
-          }
-
-          const systemNames = await resolveSystemNames(maintenance.systemIds);
-          await notifyAffectedSystems({
-            catalogClient,
-            notificationClient,
-            logger,
-            maintenanceId: input.maintenanceId,
-            maintenanceTitle: maintenance.title,
-            description: maintenance.description,
-            startAt: maintenance.startAt,
-            endAt: maintenance.endAt,
-            systemIds: maintenance.systemIds,
-            systemNames,
-            action: notificationAction,
-            updateMessage: input.message,
-          });
-        }
+        await aftermath.changed({
+          maintenance,
+          action: input.statusChange === "completed" ? "closed" : "updated",
+          verb:
+            input.visibility === "internal" || late
+              ? undefined
+              : timelineVerb({
+                  previousStatus,
+                  statusChange: input.statusChange,
+                }),
+          message: input.message,
+        });
       }
       return result;
     }),
@@ -712,18 +557,7 @@ export function createRouter({
         throw notFound({ what: "Update" });
       }
 
-      await cache.invalidateForMutation({
-        maintenanceId: input.maintenanceId,
-        systemIds: maintenance.systemIds,
-      });
-      await signalService.broadcast({
-        signal: MAINTENANCE_UPDATED,
-        payload: {
-          maintenanceId: input.maintenanceId,
-          systemIds: maintenance.systemIds,
-          action: "updated",
-        },
-      });
+      await aftermath.changed({ maintenance });
       return updateResult;
     }),
 
@@ -755,18 +589,7 @@ export function createRouter({
         },
       });
       if (maintenance) {
-        await cache.invalidateForMutation({
-          maintenanceId: input.maintenanceId,
-          systemIds: maintenance.systemIds,
-        });
-        await signalService.broadcast({
-          signal: MAINTENANCE_UPDATED,
-          payload: {
-            maintenanceId: input.maintenanceId,
-            systemIds: maintenance.systemIds,
-            action: "updated",
-          },
-        });
+        await aftermath.changed({ maintenance });
       }
       return { success: true };
     }),

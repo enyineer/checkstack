@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { MaintenanceService } from "./service";
-import type { MaintenanceChange } from "./automations";
+import type { MaintenanceChange } from "./aftermath";
 import { createSystemDeletedCleanup } from "./system-deleted-cleanup";
 
 /** Recording fake db: `delete(table).where(pred).returning(cols)` resolves `rows`. */

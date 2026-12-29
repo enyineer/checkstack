@@ -1,5 +1,5 @@
 import type { MaintenanceService } from "./service";
-import type { MaintenanceChange } from "./automations";
+import type { MaintenanceChange } from "./aftermath";
 
 /**
  * Reaction to a catalog system being deleted: drop it from every maintenance
