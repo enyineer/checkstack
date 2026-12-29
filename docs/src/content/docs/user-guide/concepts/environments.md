@@ -113,6 +113,8 @@ You do not configure this split. It follows automatically from the per-environme
 
 ### Health automations and `environmentId`
 
+`System health degraded` fires only when a system becomes degraded or goes down. Pausing, unassigning or deleting its last check is no outage: the status becomes `unknown` and only `System health changed` fires. When a check reports again, `System health restored` fires if the system is up and `System health degraded` if it is not. To leave the first case out, filter on `trigger.payload.previousStatus != 'unknown'`.
+
 The health triggers (`System health degraded`, `System health restored`, `System health changed`) fire for **both** the per-environment changes and the system rollup change:
 
 - An automation that scopes on the system (reading `trigger.payload.systemId`, or partitioning by system) keeps firing off the rollup exactly as before. The rollup payload carries the bare `systemId` and **no** `environmentId`.

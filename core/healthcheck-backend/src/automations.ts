@@ -64,7 +64,7 @@ import {
   SystemHealthStatusSchema,
 } from "@checkstack/healthcheck-common";
 
-import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
+import { classifyHealthChange, healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import {
   healthChangeToPayload,
   healthEntity,
@@ -160,35 +160,29 @@ function systemHealthPartitionKey<
 
 type HealthChange = EntityChangeOf<HealthEntityState>;
 
-/**
- * The aggregate health transition of an already-tracked system: both statuses
- * known and different. A create (`prev === null`) or tombstone fires nothing -
- * there is no prior aggregate transition to react to.
- */
-const healthTransition = (
-  changed: HealthChange,
-): { prev: string; next: string } | null => {
-  const prev = changed.prev?.status;
-  const next = changed.next?.status;
-  return prev === undefined || next === undefined || prev === next
-    ? null
-    : { prev, next };
-};
+// The triggers share `classifyHealthChange` with the SLO and dependency
+// consumers, so all of them agree on what an outage is. A create or a tombstone
+// (one side missing) fires nothing: there is no transition to react to.
 
-/** Recovery: the status moved to `healthy`. */
+/**
+ * Recovery: the system is measured healthy again. Losing its last measurement
+ * (`unknown`) is no proof of that. Coming back from `unknown` does count: an
+ * incident opened before the checks were paused is resolved by this trigger.
+ */
 function healthBecameHealthy(changed: HealthChange): boolean {
-  return healthTransition(changed)?.next === "healthy";
+  const { recovered, newStatus } = classifyHealthChange(changed);
+  return recovered && newStatus === "healthy";
 }
 
-/** Degradation: the status moved away from `healthy`. */
+/** Degradation: the system went down. A paused or removed check is no outage. */
 function healthBecameDegraded(changed: HealthChange): boolean {
-  const transition = healthTransition(changed);
-  return transition !== null && transition.prev === "healthy";
+  return classifyHealthChange(changed).degraded;
 }
 
 /** Umbrella: any aggregate status transition. */
 function healthStatusChanged(changed: HealthChange): boolean {
-  return healthTransition(changed) !== null;
+  const { previousStatus, newStatus } = classifyHealthChange(changed);
+  return previousStatus !== null && newStatus !== null && previousStatus !== newStatus;
 }
 
 /**
@@ -258,7 +252,7 @@ export const systemDegradedTrigger = defineEntityTrigger({
   id: "system_degraded",
   label: "System health degraded",
   description:
-    "Fires when a system that was up becomes degraded or goes down",
+    "Fires when a system becomes degraded or goes down. Pausing or removing its checks does not count.",
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemDegradedPayloadSchema,
@@ -272,7 +266,7 @@ export const systemHealthyTrigger = defineEntityTrigger({
   entity: healthEntity,
   id: "system_healthy",
   label: "System health restored",
-  description: "Fires when a system that was degraded or down is up again",
+  description: "Fires when a system is up again after it was degraded, down or not checked",
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemHealthyPayloadSchema,

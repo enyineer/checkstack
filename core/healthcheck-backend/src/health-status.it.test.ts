@@ -9,10 +9,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { Versioned, secret, type InferClient } from "@checkstack/common";
+import { SYSTEM_ACTOR, Versioned, secret, type InferClient } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import type { EntityHandle } from "@checkstack/automation-backend-api";
+import { deriveEntityTriggerEvents, type EntityHandle } from "@checkstack/automation-backend-api";
 import {
+  HEALTH_ENTITY_KIND,
   healthCheckHooks,
   type CollectorRegistry,
   type HealthCheckRegistry,
@@ -25,6 +26,7 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
+import { healthEntityTriggers } from "./automations";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 import { createHealthEntityRead, type HealthEntityState } from "./health-entity";
 import { setHealthProblemHandle } from "./problem-reporter";
@@ -102,6 +104,25 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
       return next;
     },
   } as unknown as EntityHandle<HealthEntityState>;
+
+  /** The automation triggers the sent changes fire. */
+  const firedTriggers = () =>
+    events.flatMap(({ id, from, to }) =>
+      deriveEntityTriggerEvents({
+        pluginId: "healthcheck",
+        triggers: healthEntityTriggers,
+        changed: {
+          kind: HEALTH_ENTITY_KIND,
+          id,
+          prev: { status: from, healthyChecks: 0, totalChecks: 1 },
+          next: { status: to, healthyChecks: 0, totalChecks: 1 },
+          delta: { status: to },
+          changedFields: ["status"],
+          actor: SYSTEM_ACTOR,
+          occurredAt: new Date().toISOString(),
+        },
+      }),
+    );
 
   const deps = () => ({
     db: testDb.db,
@@ -246,6 +267,26 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
       await query("UPDATE health_check_configurations SET paused = true");
       await recompute();
       expect(events).toEqual([{ id: "shop", from: "unhealthy", to: "unknown" }]);
+    });
+
+    it("pausing the only check of a healthy system starts no outage automation", async () => {
+      await assign();
+      await run();
+      await recompute();
+      events = [];
+      await query("UPDATE health_check_configurations SET paused = true");
+      await recompute();
+      expect(events).toEqual([{ id: "shop", from: "healthy", to: "unknown" }]);
+      expect(firedTriggers()).toEqual(["healthcheck.system_health_changed"]);
+
+      // Down at its first run after the resume: that is an outage.
+      events = [];
+      await query("UPDATE health_check_configurations SET paused = false");
+      await run({ status: "unhealthy" });
+      expect(firedTriggers()).toEqual([
+        "healthcheck.system_degraded",
+        "healthcheck.system_health_changed",
+      ]);
     });
   });
 
