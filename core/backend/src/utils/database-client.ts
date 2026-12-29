@@ -1,4 +1,6 @@
 import { defaults, type ClientBase, type PoolConfig } from "pg";
+import { DrizzleQueryError } from "drizzle-orm";
+import { NodePgPreparedQuery } from "drizzle-orm/node-postgres";
 import { extractErrorMessage, type Logger } from "@checkstack/common";
 import { z } from "zod";
 
@@ -69,4 +71,37 @@ export async function checkSessionTimeZone({
     `The database session uses the time zone ${zone} instead of UTC, so stored times are wrong. Checkstack sets UTC on every connection: check that a connection pooler in between keeps session settings.`,
   );
   return false;
+}
+
+let valuesKeptOut = false;
+
+/**
+ * Keep the values of a failed statement out of its error.
+ *
+ * Drizzle puts every bound value into the message of the error it throws, and
+ * messages end up in logs, also in those of libraries that log for themselves
+ * (sign-in sessions, reset links and message texts are bound values). This runs
+ * where every statement of the platform and its plugins passes, so no place that
+ * logs has to know about it. The SQL text and the reason stay.
+ */
+export function keepQueryValuesOutOfErrors(): void {
+  if (valuesKeptOut) return;
+  valuesKeptOut = true;
+  const { execute } = NodePgPreparedQuery.prototype;
+  NodePgPreparedQuery.prototype.execute = async function (placeholderValues) {
+    try {
+      return await execute.call(this, placeholderValues);
+    } catch (error) {
+      if (error instanceof DrizzleQueryError) removeValues(error);
+      throw error;
+    }
+  };
+}
+
+function removeValues(error: DrizzleQueryError): void {
+  const { message } = error;
+  error.message = `Failed query: ${error.query}`;
+  // The stack starts with the message.
+  error.stack = error.stack?.replace(message, () => error.message);
+  error.params = [];
 }

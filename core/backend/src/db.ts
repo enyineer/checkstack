@@ -2,7 +2,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool, type PoolConfig } from "pg";
 import * as schema from "./schema";
 import { rootLogger } from "./logger";
-import { databaseClientOptions, sendDatesInUtc } from "./utils/database-client";
+import {
+  databaseClientOptions,
+  keepQueryValuesOutOfErrors,
+  sendDatesInUtc,
+} from "./utils/database-client";
 
 // Basic connection string sometimes fails with Bun + pg + docker SASL
 // parsing manually or relying on pg to pick up ENV variables if we don't pass anything
@@ -18,6 +22,7 @@ if (!connectionString) {
 }
 
 sendDatesInUtc();
+keepQueryValuesOutOfErrors();
 
 /** Parse a positive-integer env var, falling back to `fallback` when unset/invalid. */
 function intFromEnv(name: string, fallback: number): number {
