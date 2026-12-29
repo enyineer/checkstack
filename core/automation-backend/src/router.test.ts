@@ -18,7 +18,7 @@ import { call } from "@orpc/server";
 import { AuthApi } from "@checkstack/auth-common";
 import { resolveProcedureEmissions } from "@checkstack/backend-api";
 import { type RpcClient, type RpcContext } from "@checkstack/backend-api";
-import { createMockRpcContext, createMockSignalService, type MockSignalService, mockClient } from "@checkstack/test-utils-backend";
+import { createMockRpcContext, createMockSignalService, type MockSignalService, mockClient, useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import {
   AUTOMATION_DEFINITION_CHANGED,
   automationContract,
@@ -63,6 +63,8 @@ import { fakeReader, lookupOf, sampleCatalog } from "./outcomes/fake-target-prov
 import type { TargetProviderLookup } from "./outcomes/target-resolver";
 import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
+
+useTestScriptSandbox();
 
 // ─── Test plugin metadata ────────────────────────────────────────────────
 

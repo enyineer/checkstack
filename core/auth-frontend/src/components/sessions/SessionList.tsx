@@ -63,7 +63,8 @@ const SessionRow: React.FC<{
               <Badge variant="outline">Stays connected</Badge>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>
+          {/* An IPv6 address is one long word. */}
+          <p className="break-words text-xs text-muted-foreground">{details.join(" · ")}</p>
           {session.kind === "oauth-client" && session.scopes.length > 0 && (
             <p className="break-words text-xs text-muted-foreground">
               {describeScopes({ scopes: session.scopes })}

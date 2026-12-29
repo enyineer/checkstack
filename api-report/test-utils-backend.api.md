@@ -480,6 +480,11 @@ function teamPrincipal({ id, teamId, grants, creates, rules, }?: { id?: string; 
 function teamRole({ teamId, role, }: { teamId: string; role: "viewer" | "responder" | "editor" | "owner"; }): ObjectTuple
 ```
 
+### useTestScriptSandbox
+```ts
+function useTestScriptSandbox(): void
+```
+
 ### userPrincipal
 ```ts
 function userPrincipal({ id, rules, teamIds, }?: { id?: string; rules?: readonly TestRule[]; teamIds?: string[]; }): Principal

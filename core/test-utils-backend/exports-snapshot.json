@@ -98,6 +98,7 @@
       "stubRpcClient": "function",
       "teamPrincipal": "function",
       "teamRole": "function",
+      "useTestScriptSandbox": "function",
       "userPrincipal": "function",
       "waitFor": "function",
       "withTestDb": "function",

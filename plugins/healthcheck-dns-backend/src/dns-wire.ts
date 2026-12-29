@@ -171,7 +171,19 @@ function timeoutError({ server }: { server: DnsServerAddress }): Error {
 /** Resolves a name server given by name, through the system resolver. */
 export type LookupHost = (host: string) => Promise<{ address: string }>;
 
-const systemLookup: LookupHost = (host) => lookup(host);
+/**
+ * The address to ask: an IPv4 one when the name has any. Many hosts, containers
+ * above all, resolve IPv6 addresses without having a route to them.
+ */
+export function preferIpv4<T extends { address: string }>(addresses: readonly T[]): T | undefined {
+  return addresses.find(({ address }) => net.isIPv4(address)) ?? addresses[0];
+}
+
+const systemLookup: LookupHost = async (host) => {
+  const found = preferIpv4(await lookup(host, { all: true }));
+  if (!found) throw new Error("it has no address");
+  return found;
+};
 
 /**
  * The server with an IP address: a name is looked up first, within the time the

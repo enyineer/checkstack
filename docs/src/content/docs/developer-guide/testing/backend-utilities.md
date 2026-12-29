@@ -538,6 +538,16 @@ it("tells the user about the new item", async () => {
 });
 ```
 
+## Tests that run real scripts
+
+A script is refused while no sandbox policy is registered, which the platform does at startup. Call `useTestScriptSandbox()` once in a test file (or a `describe`) that runs one. It registers the shipped policy for the tests in it, and lets a machine without the sandbox tools run the scripts with the protection it has.
+
+```ts
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
+
+useTestScriptSandbox();
+```
+
 ## Common Usage Patterns
 
 ### Pattern 1: Testing Services with Database Dependencies

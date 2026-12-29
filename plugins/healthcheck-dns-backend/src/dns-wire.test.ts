@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import * as dgram from "node:dgram";
 import path from "node:path";
-import { formatServerAddress, parseServerAddress, queryDns, resolveServer } from "./dns-wire";
+import { formatServerAddress, parseServerAddress, preferIpv4, queryDns, resolveServer } from "./dns-wire";
 import { DnsHealthCheckStrategy } from "./strategy";
 import { LookupCollector } from "./lookup-collector";
 import { startStubDnsServer } from "./stub-dns-server";
@@ -41,6 +41,17 @@ describe("resolveServer", () => {
     }).catch((error_: unknown) => error_);
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toHaveProperty("code");
+  });
+});
+
+describe("preferIpv4", () => {
+  it("takes an IPv4 address whatever the order, else the first one", () => {
+    const v6 = { address: "::1" };
+    const v4 = { address: "127.0.0.1" };
+    expect(preferIpv4([v6, v4])).toBe(v4);
+    expect(preferIpv4([v4, v6])).toBe(v4);
+    expect(preferIpv4([v6])).toBe(v6);
+    expect(preferIpv4([])).toBeUndefined();
   });
 });
 

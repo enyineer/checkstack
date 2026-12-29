@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import { ScriptHealthCheckStrategy } from "./strategy";
+
+useTestScriptSandbox();
 
 describe("ScriptHealthCheckStrategy Security", () => {
   it("should not leak sensitive environment variables to child process", async () => {
