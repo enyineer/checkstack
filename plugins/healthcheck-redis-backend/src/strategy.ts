@@ -202,6 +202,8 @@ export interface RedisConnection {
   info(section: string): Promise<string>;
   get(key: string): Promise<string | undefined>;
   quit(): Promise<string>;
+  /** Drop the connection without a goodbye. */
+  disconnect(): void;
 }
 
 export interface RedisClient {
@@ -214,6 +216,8 @@ export interface RedisClient {
     /** Trusted CA list (system roots + Trusted certificates) for TLS. */
     ca?: string[];
     connectTimeout: number;
+    /** Aborted when the run is over: a pending connect must drop its socket. */
+    signal?: AbortSignal;
   }): Promise<RedisConnection>;
 }
 
@@ -231,33 +235,49 @@ export function buildRedisTlsOptions({
 
 // Default client using ioredis
 const defaultRedisClient: RedisClient = {
-  connect(config) {
-    return new Promise((resolve, reject) => {
-      const redis = new Redis({
-        host: config.host,
-        port: config.port,
-        password: config.password,
-        db: config.db,
-        tls: buildRedisTlsOptions({ tls: config.tls, ca: config.ca }),
-        connectTimeout: config.connectTimeout,
-        lazyConnect: true,
-        maxRetriesPerRequest: 0,
-      });
-
-      redis.on("error", reject);
-
-      redis
-        .connect()
-        .then(() => {
-          resolve({
-            ping: () => redis.ping(),
-            info: (section: string) => redis.info(section),
-            get: (key: string) => redis.get(key).then((v) => v ?? undefined),
-            quit: () => redis.quit(),
-          });
-        })
-        .catch(reject);
+  async connect(config) {
+    const redis = new Redis({
+      host: config.host,
+      port: config.port,
+      password: config.password,
+      db: config.db,
+      tls: buildRedisTlsOptions({ tls: config.tls, ca: config.ca }),
+      connectTimeout: config.connectTimeout,
+      // Covers what connectTimeout does not: a server that accepts the
+      // connection and then never answers.
+      commandTimeout: config.connectTimeout,
+      lazyConnect: true,
+      maxRetriesPerRequest: 0,
+      // One connection per run. A client that reconnects on its own would
+      // outlive the run, and pile up while the server is down.
+      retryStrategy: () => null,
     });
+    // Kept for the client's lifetime: a late error must not go unhandled.
+    redis.on("error", () => {});
+    const onAbort = () => redis.disconnect();
+    config.signal?.addEventListener("abort", onAbort, { once: true });
+    try {
+      if (config.signal?.aborted) {
+        throw new Error("Redis connection aborted (run timed out)");
+      }
+      await new Promise<void>((resolve, reject) => {
+        // The event carries the cause; connect() may only say "closed".
+        redis.once("error", reject);
+        redis.connect().then(resolve, reject);
+      });
+    } catch (error) {
+      redis.disconnect();
+      throw error;
+    } finally {
+      config.signal?.removeEventListener("abort", onAbort);
+    }
+    return {
+      ping: () => redis.ping(),
+      info: (section: string) => redis.info(section),
+      get: (key: string) => redis.get(key).then((v) => v ?? undefined),
+      quit: () => redis.quit(),
+      disconnect: () => redis.disconnect(),
+    };
   },
 };
 
@@ -356,7 +376,7 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
   }
 
   protected async connect(
-    { config: validatedConfig }: { config: RedisConfig },
+    { config: validatedConfig, signal }: { config: RedisConfig; signal?: AbortSignal },
   ): Promise<ConnectedClient<RedisTransportClient>> {
     // Post-render guard: `host` is a templatable string, so its presence cannot
     // be checked at store time. The executor has already rendered
@@ -388,7 +408,15 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
           })()
         : {}),
       connectTimeout: validatedConfig.timeout,
+      ...(signal ? { signal } : {}),
     });
+    // The executor aborts the signal when the run's hard timeout fires.
+    const onAbort = () => connection.disconnect();
+    if (signal?.aborted) {
+      onAbort();
+      throw new Error("Redis connection aborted (run timed out)");
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
     // Connect + auth + db select all happen inside the single connect call.
     const timings: TransportTimings = {
       connectMs: Math.max(0, Math.round(performance.now() - connectStart)),
@@ -439,9 +467,14 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
       client,
       timings,
       close: async () => {
-        connection.quit().catch(() => {
-          // Ignore quit errors
-        });
+        signal?.removeEventListener("abort", onAbort);
+        void connection
+          .quit()
+          .catch(() => {
+            // Ignore quit errors
+          })
+          // A server that does not answer QUIT keeps the socket open.
+          .finally(() => connection.disconnect());
       },
     };
   }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import RCON from "rcon-srcds";
+import { createSerialQueue } from "@checkstack/net-probe-utils";
 import {
   MAX_HOSTNAME_CHARS,
   MAX_CREDENTIAL_CHARS,
@@ -40,6 +40,7 @@ import {
   rconTransportPlugin,
   type RconTransportClient,
 } from "@checkstack/healthcheck-rcon-common";
+import { openRconConnection } from "./rcon-connection";
 
 // ============================================================================
 // SCHEMAS
@@ -179,35 +180,15 @@ export interface RconClient {
     port: number;
     password: string;
     timeout: number;
+    /** Aborted when the run is over: a pending login must close its socket. */
+    signal?: AbortSignal;
   }): Promise<RconConnection>;
 }
 
-// Default client using rcon-srcds
-const defaultRconClient: RconClient = {
-  async connect(config) {
-    const rcon = new RCON({
-      host: config.host,
-      port: config.port,
-      timeout: config.timeout,
-    });
-
-    await rcon.authenticate(config.password);
-
-    return {
-      async command(cmd: string): Promise<string> {
-        const result = await rcon.execute(cmd);
-        // rcon.execute can return boolean for some commands, coerce to string
-        return typeof result === "string" ? result : String(result);
-      },
-      disconnect() {
-        rcon.disconnect();
-      },
-    };
-  },
-};
+const defaultRconClient: RconClient = { connect: openRconConnection };
 
 /**
- * `rcon-srcds` has no per-command timeout, so a silent server would stall
+ * RCON has no way to say "still working", so a silent server would stall
  * `exec` until the executor's hard timeout. Reject after `timeoutMs` (the
  * strategy's `timeout` config) and close the socket. A timeout is a transport
  * failure (healthcheck-collectors rule).
@@ -331,8 +312,10 @@ export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
    */
   protected async connect({
     config: validatedConfig,
+    signal,
   }: {
     config: RconConfig;
+    signal?: AbortSignal;
   }): Promise<ConnectedClient<RconTransportClient>> {
     // Post-render guard: `host` is a templatable string, so its presence cannot
     // be checked at store time. The executor has already rendered
@@ -352,29 +335,33 @@ export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
       port: validatedConfig.port,
       password: validatedConfig.password,
       timeout: validatedConfig.timeout,
+      ...(signal ? { signal } : {}),
     });
     // connect() establishes the socket and authenticates in one step.
     const timings: TransportTimings = {
       connectMs: Math.max(0, Math.round(performance.now() - connectStart)),
     };
 
+    // The items of a check run in parallel and many servers handle one command
+    // at a time, so each command (and its timeout) starts after the one before.
+    const enqueue = createSerialQueue();
+    const run = async (command: string) => {
+      const cmdStart = performance.now();
+      const response = await withCommandTimeout({
+        promise: connection.command(command),
+        timeoutMs: validatedConfig.timeout,
+        onTimeout: () => connection.disconnect(),
+      });
+      // Same timings reference returned below; last command wins.
+      timings.processingMs = Math.max(
+        0,
+        Math.round(performance.now() - cmdStart),
+      );
+      return { response };
+    };
+
     return {
-      client: {
-        exec: async (command: string) => {
-          const cmdStart = performance.now();
-          const response = await withCommandTimeout({
-            promise: connection.command(command),
-            timeoutMs: validatedConfig.timeout,
-            onTimeout: () => connection.disconnect(),
-          });
-          // Same timings reference returned below; last command wins.
-          timings.processingMs = Math.max(
-            0,
-            Math.round(performance.now() - cmdStart),
-          );
-          return { response };
-        },
-      },
+      client: { exec: (command: string) => enqueue(() => run(command)) },
       timings,
       close: async () => connection.disconnect(),
     };

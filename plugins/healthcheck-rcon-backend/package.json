@@ -23,7 +23,7 @@
     "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/healthcheck-rcon-common": "workspace:*",
-    "rcon-srcds": "^2.0.1",
+    "@checkstack/net-probe-utils": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

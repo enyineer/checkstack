@@ -25,6 +25,12 @@ import {
 // CONFIGURATION SCHEMA
 // ============================================================================
 
+/**
+ * Builds in progress are newest, so they come first in the list. Asking for a
+ * few more keeps the number of FINISHED builds at `buildCount`.
+ */
+const RUNNING_BUILDS_ALLOWANCE = 10;
+
 const buildHistoryConfigSchema = z.object({
   // Templatable: supports `{{ environment.jobName }}` so one config covers N
   // environments. Presence is enforced POST-RENDER in `execute` (an empty
@@ -41,7 +47,7 @@ const buildHistoryConfigSchema = z.object({
     .min(1)
     .max(100)
     .default(10)
-    .describe("Number of recent builds to analyze"),
+    .describe("Number of recent completed builds to analyze"),
 });
 
 export type BuildHistoryConfig = z.infer<typeof buildHistoryConfigSchema>;
@@ -283,7 +289,7 @@ export class BuildHistoryCollector implements CollectorStrategy<
     const response = await client.exec({
       path: `/${jobPath}/api/json`,
       query: {
-        tree: `builds[number,result,duration,timestamp]{0,${config.buildCount}}`,
+        tree: `builds[number,result,duration,timestamp]{0,${config.buildCount + RUNNING_BUILDS_ALLOWANCE}}`,
       },
     });
 
@@ -307,13 +313,17 @@ export class BuildHistoryCollector implements CollectorStrategy<
     const data = response.data as {
       builds?: Array<{
         number?: number;
-        result?: string;
+        result?: string | null;
         duration?: number;
         timestamp?: number;
       }>;
     };
 
-    const builds = data.builds || [];
+    // A running build has no result yet: neither its outcome nor its duration
+    // can be counted.
+    const builds = (data.builds ?? [])
+      .filter((build) => Boolean(build.result))
+      .slice(0, config.buildCount);
 
     // Count results
     let successCount = 0;

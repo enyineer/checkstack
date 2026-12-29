@@ -1,5 +1,6 @@
+import net from "node:net";
 import { z } from "zod";
-import mysql from "mysql2/promise";
+import mysql from "mysql2";
 import {
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
@@ -265,6 +266,8 @@ export function buildMysqlSslOptions({
 interface DbConnection {
   query(sql: string): Promise<DbQueryResult>;
   end(): Promise<void>;
+  /** Drop the connection at once, also while a statement is still running. */
+  destroy(): void;
 }
 
 export interface DbClient {
@@ -286,7 +289,11 @@ export interface DbClient {
 // Default client using mysql2
 const defaultDbClient: DbClient = {
   async connect(config) {
-    const connection = await mysql.createConnection({
+    // The driver can only close politely, behind the running statement, so the
+    // socket is ours: destroying it is what frees the server session.
+    const socket = net.connect({ host: config.host, port: config.port });
+    socket.setNoDelay(true);
+    const connection = mysql.createConnection({
       host: config.host,
       port: config.port,
       database: config.database,
@@ -295,20 +302,55 @@ const defaultDbClient: DbClient = {
       connectTimeout: config.connectTimeout,
       allowPublicKeyRetrieval: config.allowPublicKeyRetrieval,
       ...(config.ssl ? { ssl: config.ssl } : {}),
+      stream: () => socket,
     });
+    // Kept for the connection's lifetime: the driver also emits a lost
+    // connection as an event, which must not go unhandled.
+    connection.on("error", () => {});
+    try {
+      await new Promise<void>((resolve, reject) => {
+        connection.connect((error) => (error ? reject(error) : resolve()));
+      });
+    } catch (error) {
+      socket.destroy();
+      throw error;
+    }
+    const db = connection.promise();
+    // The driver does not settle every statement of a connection that broke.
+    const lost = new Promise<never>((_, reject) => {
+      socket.once("close", () =>
+        // After the driver had its say: its error names the cause.
+        setImmediate(() => reject(new Error("The connection to the MySQL server was lost"))),
+      );
+    });
+    lost.catch(() => {});
 
     return {
       async query(sql: string): Promise<DbQueryResult> {
-        const [rows] =
-          config.queryTimeout === undefined
-            ? await connection.execute(sql)
-            : await connection.execute({ sql, timeout: config.queryTimeout });
-        return Array.isArray(rows)
-          ? { rowCount: rows.length, rows }
-          : { rowCount: 0 };
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timedOut = new Promise<never>((_, reject) => {
+          if (config.queryTimeout === undefined) return;
+          timer = setTimeout(() => {
+            reject(new Error(`Query timeout after ${config.queryTimeout}ms`));
+            // The statement still runs: closing the connection releases it
+            // instead of blocking everything behind it.
+            socket.destroy();
+          }, config.queryTimeout);
+        });
+        try {
+          const [rows] = await Promise.race([db.execute(sql), lost, timedOut]);
+          return Array.isArray(rows)
+            ? { rowCount: rows.length, rows }
+            : { rowCount: 0 };
+        } finally {
+          clearTimeout(timer);
+        }
       },
       async end() {
-        await connection.end();
+        if (!socket.destroyed) await db.end();
+      },
+      destroy() {
+        socket.destroy();
       },
     };
   },
@@ -461,22 +503,27 @@ export class MysqlHealthCheckStrategy extends HealthCheckStrategyBase<
       ...(ssl ? { ssl } : {}),
     });
 
-    // The executor aborts the signal when the run's hard timeout fires: close
-    // the connection so the server session is released immediately.
+    // The executor aborts the signal when the run's hard timeout fires: drop
+    // the connection so the server session is released immediately. A polite
+    // end() would wait behind the statement that is still running.
     let closed = false;
+    const abortConnection = () => {
+      closed = true;
+      connection.destroy();
+    };
     const closeConnection = () => {
       if (closed) return;
       closed = true;
-      signal?.removeEventListener("abort", closeConnection);
+      signal?.removeEventListener("abort", abortConnection);
       connection.end().catch(() => {
         // Ignore close errors
       });
     };
     if (signal?.aborted) {
-      closeConnection();
+      abortConnection();
       throw new Error("MySQL connection aborted (run timed out)");
     }
-    signal?.addEventListener("abort", closeConnection, {
+    signal?.addEventListener("abort", abortConnection, {
       once: true,
     });
     const timings: TransportTimings = {

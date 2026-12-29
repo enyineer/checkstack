@@ -87,7 +87,7 @@ export const k8sEventsConfigSchema = z.object({
     .min(K8S_EVENTS_MAX_PER_PULL_MIN)
     .max(K8S_EVENTS_MAX_PER_PULL_MAX)
     .default(K8S_EVENTS_MAX_PER_PULL_DEFAULT)
-    .describe("Maximum events fetched (across pages) in one pull."),
+    .describe("Most recent events kept from one pull. When more fall in the lookback, the newest are kept and a warning is logged."),
   // Stored in seconds (unchanged); edited as a duration.
   lookbackSeconds: field
     .duration({

@@ -1,4 +1,5 @@
 import snmp, { type V3User, type Varbind } from "net-snmp";
+import "./ber-guard";
 import type { RawSnmpVarbind } from "./snmp-varbind";
 import type { SnmpConfig } from "./schemas";
 

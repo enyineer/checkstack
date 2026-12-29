@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
 import { JobStatusCollector } from "./job-status";
 import type {
   JenkinsTransportClient,
@@ -22,7 +23,8 @@ describe("JobStatusCollector", () => {
         buildable: true,
         color: "blue",
         inQueue: false,
-        lastBuild: {
+        lastBuild: { building: false },
+        lastCompletedBuild: {
           number: 42,
           result: "SUCCESS",
           duration: 60000,
@@ -55,7 +57,8 @@ describe("JobStatusCollector", () => {
         buildable: true,
         color: "red",
         inQueue: false,
-        lastBuild: {
+        lastBuild: { building: false },
+        lastCompletedBuild: {
           number: 10,
           result: "FAILURE",
           duration: 30000,
@@ -73,6 +76,53 @@ describe("JobStatusCollector", () => {
     // Failed builds are reported in result metrics, not as collector errors
     expect(result.error).toBeUndefined();
     expect(result.result.lastBuildResult).toBe("FAILURE");
+  });
+
+  it("reports the last completed build while another one is running", async () => {
+    const collected = await collector.execute({
+      config: { jobName: "my-job", checkLastBuild: true },
+      client: createMockClient({
+        statusCode: 200,
+        data: {
+          name: "my-job",
+          buildable: true,
+          color: "blue_anime",
+          lastBuild: { building: true },
+          lastCompletedBuild: { number: 41, result: "SUCCESS", duration: 60_000, timestamp: Date.now() - 1000 },
+        },
+      }),
+      pluginId: "healthcheck-jenkins",
+    });
+    expect(collected.result).toMatchObject({
+      building: true,
+      lastBuildNumber: 41,
+      lastBuildResult: "SUCCESS",
+      lastBuildDurationMs: 60_000,
+    });
+    expect(
+      evaluateAssertionSet({
+        set: normalizeAssertionSet(collector.resultContract.defaults),
+        result: collected.result,
+      }).verdict,
+    ).toBe("healthy");
+  });
+
+  it("names a job that has never finished a build, and leaves it out of the success rate", async () => {
+    const collected = await collector.execute({
+      config: { jobName: "new-job", checkLastBuild: true },
+      client: createMockClient({
+        statusCode: 200,
+        data: { name: "new-job", buildable: true, color: "notbuilt", lastBuild: null, lastCompletedBuild: null },
+      }),
+      pluginId: "healthcheck-jenkins",
+    });
+    expect(collected.result).toMatchObject({ building: false, lastBuildResult: "NOT_BUILT" });
+    expect(collected.result.lastBuildNumber).toBeUndefined();
+    const run = (metadata: typeof collected.result) => ({ status: "healthy" as const, metadata });
+    const success = { ...collected.result, lastBuildResult: "SUCCESS" };
+    const first = collector.mergeResult({ existing: undefined, run: run(success) });
+    const second = collector.mergeResult({ existing: first, run: run(collected.result) });
+    expect(second.successRate.rate).toBe(100);
   });
 
   it("should handle folder paths correctly", async () => {

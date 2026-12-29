@@ -102,21 +102,25 @@ function snapshot({
   outOctets,
   inErrors = 0,
   outErrors = 0,
+  readAt = {},
 }: {
   inOctets: number;
   outOctets: number;
   inErrors?: number;
   outErrors?: number;
+  readAt?: { in?: number; out?: number; errors?: number };
 }): InterfaceSnapshot {
-  const column = (oid: string, value: number) =>
-    new Map([["1", vb(`${oid}.1`, value, "Counter32")]]);
+  const column = (oid: string, value: number, at = 0) => ({
+    rows: new Map([["1", vb(`${oid}.1`, value, "Counter32")]]),
+    readAt: at,
+  });
   return {
     names: new Map([["1", "eth0"]]),
     operStatus: new Map([["1", vb(`${IF_COLUMNS.operStatus}.1`, 1)]]),
-    inOctets: column(IF_COLUMNS.inOctets, inOctets),
-    outOctets: column(IF_COLUMNS.outOctets, outOctets),
-    inErrors: column(IF_COLUMNS.inErrors, inErrors),
-    outErrors: column(IF_COLUMNS.outErrors, outErrors),
+    inOctets: column(IF_COLUMNS.inOctets, inOctets, readAt.in),
+    outOctets: column(IF_COLUMNS.outOctets, outOctets, readAt.out),
+    inErrors: column(IF_COLUMNS.inErrors, inErrors, readAt.errors),
+    outErrors: column(IF_COLUMNS.outErrors, outErrors, readAt.errors),
   };
 }
 
@@ -124,7 +128,6 @@ describe("buildInterfaceEntries", () => {
   it("reports status and counters with one sample", () => {
     const entries = buildInterfaceEntries({
       first: snapshot({ inOctets: 1000, outOctets: 500 }),
-      seconds: 0,
     });
     expect(entries["eth0"]).toMatchObject({
       operStatus: "up",
@@ -134,11 +137,16 @@ describe("buildInterfaceEntries", () => {
     expect(entries["eth0"]?.inBitsPerSecond).toBeUndefined();
   });
 
-  it("derives rates and an error rate from two samples", () => {
+  it("derives each rate from the time between the reads of its own column", () => {
     const entries = buildInterfaceEntries({
       first: snapshot({ inOctets: 1000, outOctets: 0, inErrors: 1, outErrors: 0 }),
-      second: snapshot({ inOctets: 3000, outOctets: 500, inErrors: 5, outErrors: 2 }),
-      seconds: 2,
+      second: snapshot({
+        inOctets: 3000,
+        outOctets: 1000,
+        inErrors: 5,
+        outErrors: 2,
+        readAt: { in: 2000, out: 4000, errors: 2000 },
+      }),
     });
     expect(entries["eth0"]?.inBitsPerSecond).toBe(8000);
     expect(entries["eth0"]?.outBitsPerSecond).toBe(2000);
@@ -158,15 +166,15 @@ describe("buildInterfaceEntries", () => {
     const first = snapshot({ inOctets: 1, outOctets: 1 });
     first.names.set("2", "lo");
     expect(
-      Object.keys(buildInterfaceEntries({ first, seconds: 0, only: ["ETH0"] })),
+      Object.keys(buildInterfaceEntries({ first, only: ["ETH0"] })),
     ).toEqual(["eth0"]);
   });
 
   it("prefers 64-bit octet counters when the device has them", () => {
-    const hc = new Map([["1", vb("x.1", "5", "Counter64")]]);
-    const legacy = new Map([["1", vb("y.1", 5, "Counter32")]]);
+    const hc = { rows: new Map([["1", vb("x.1", "5", "Counter64")]]), readAt: 0 };
+    const legacy = { rows: new Map([["1", vb("y.1", 5, "Counter32")]]), readAt: 0 };
     expect(pickOctets({ hc, legacy })).toBe(hc);
-    expect(pickOctets({ hc: new Map(), legacy })).toBe(legacy);
+    expect(pickOctets({ hc: { rows: new Map(), readAt: 0 }, legacy })).toBe(legacy);
   });
 
   it("indexColumn keys a column's rows by ifIndex", () => {
@@ -231,6 +239,40 @@ describe("SnmpInterfacesCollector", () => {
     });
     expect(outcome.error).toBeUndefined();
     expect(outcome.result.totalInBitsPerSecond).toBeGreaterThan(0);
+  });
+
+  it("reports the real traffic of a slow device", async () => {
+    // 100 kB/s on every counter; each walk takes 150 ms, the sample 50 ms, and
+    // the device answers one walk at a time.
+    const startedAt = performance.now();
+    let queue: Promise<unknown> = Promise.resolve();
+    const client: SnmpTransportClient = {
+      exec: (request) => {
+        const next = queue.then(async (): Promise<SnmpResult> => {
+          if (request.operation !== "walk") throw new Error("only walks expected");
+          const counters: string[] = [IFX_COLUMNS.hcInOctets, IFX_COLUMNS.hcOutOctets];
+          if (request.oid === IF_COLUMNS.descr) {
+            return { valueType: "Walk", responseTimeMs: 1, varbinds: [vb(`${request.oid}.1`, "eth0", "OctetString")] };
+          }
+          if (!counters.includes(request.oid)) return { valueType: "Walk", responseTimeMs: 1, varbinds: [] };
+          await Bun.sleep(75);
+          const octets = Math.round((performance.now() - startedAt) * 100);
+          await Bun.sleep(75);
+          return { valueType: "Walk", responseTimeMs: 150, varbinds: [vb(`${request.oid}.1`, String(octets), "Counter64")] };
+        });
+        queue = next;
+        return next;
+      },
+    };
+    const { result } = await new SnmpInterfacesCollector().execute({
+      config: { sampleMs: 50 },
+      client,
+      pluginId: "healthcheck-snmp",
+    });
+    for (const rate of [result.totalInBitsPerSecond, result.totalOutBitsPerSecond]) {
+      expect(rate).toBeGreaterThan(800_000 * 0.8);
+      expect(rate).toBeLessThan(800_000 * 1.2);
+    }
   });
 
   it("a device without IF-MIB is zero interfaces, not an error", async () => {

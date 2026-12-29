@@ -3,6 +3,7 @@ import { secret, Versioned } from "@checkstack/common";
 import {
   K8S_EVENTS_TYPE_ID,
   k8sEventsConfigSchema,
+  K8S_EVENTS_TRUNCATED_MESSAGE,
   runK8sEventsPull,
   type K8sEventsConfig,
 } from "@checkstack/k8s-events-common";
@@ -52,9 +53,7 @@ export const k8sEventsSourceType = defineTelemetrySourceType<K8sEventsConfig>({
         abortSignal,
       });
       if (truncated) {
-        logger.warn(
-          "kubernetes events pull hit the page-scan budget before reaching the end of the cluster's event backlog; emitted records are a partial view of the window. Narrow the stream with a namespace or fieldSelector to keep every recent event in budget.",
-        );
+        logger.warn(K8S_EVENTS_TRUNCATED_MESSAGE);
       }
       if (records.length > 0) {
         await sink.emit({ signal: "logs", records });

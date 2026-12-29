@@ -10,7 +10,7 @@ import { MinecraftPlayersCollector, SourceStatusCollector } from "./collectors";
 import { CommandCollector, commandResultContract } from "./command-collector";
 import { RconHealthCheckStrategy } from "./strategy";
 
-// The REAL strategy (rcon-srcds client, real Source RCON packets over TCP)
+// The REAL strategy (real Source RCON packets over TCP)
 // against the in-process Source RCON server from test-utils-backend, with the
 // REAL command / Minecraft / Source collectors.
 //

@@ -222,6 +222,10 @@ function ageSeconds({ date }: { date: Date | string | undefined }): number | und
   return Number.isNaN(time) ? undefined : Math.max(0, Math.round((Date.now() - time) / 1000));
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Messages per FETCH: keeps the command line within what servers accept. */
+const FETCH_CHUNK_SIZE = 500;
+
 /** Read a mailbox's counts and (optionally) the messages matching a filter. */
 export async function readMailbox({
   client,
@@ -273,28 +277,32 @@ export async function readMailbox({
         ...(filter.from === undefined ? {} : { from: filter.from }),
         ...(filter.subject === undefined ? {} : { subject: filter.subject }),
         ...(filter.unseenOnly ? { seen: false } : {}),
-        ...(since === undefined ? {} : { since }),
+        // SINCE compares the date the server stored, in ITS time zone, so one
+        // day more is asked for. The exact limit is applied below.
+        ...(since === undefined ? {} : { since: new Date(since.getTime() - DAY_MS) }),
       },
       { uid: true },
     );
-    const matched = Array.isArray(uids) ? uids.toSorted((a, b) => a - b) : [];
-    // IMAP SINCE has day precision: refine by the message arrival time.
-    const inspected = matched.slice(-500);
+    const newestFirst = Array.isArray(uids) ? uids.toSorted((a, b) => b - a) : [];
+    // Only an age limit needs the arrival time of every match. Otherwise the
+    // latest messages are enough to find the newest one.
+    const inspected =
+      since === undefined ? newestFirst.slice(0, FETCH_CHUNK_SIZE) : newestFirst;
     let newest: Date | undefined;
-    let count = 0;
-    if (inspected.length > 0) {
+    let tooOld = 0;
+    for (let index = 0; index < inspected.length; index += FETCH_CHUNK_SIZE) {
       for await (const message of client.fetch(
-        inspected.join(","),
+        inspected.slice(index, index + FETCH_CHUNK_SIZE).join(","),
         { internalDate: true },
         { uid: true },
       )) {
         const arrived = message.internalDate ? new Date(message.internalDate) : undefined;
-        if (since !== undefined && arrived !== undefined && arrived < since) continue;
-        count += 1;
-        if (arrived !== undefined && (newest === undefined || arrived > newest)) newest = arrived;
+        if (arrived === undefined) continue;
+        if (since !== undefined && arrived < since) tooOld += 1;
+        else if (newest === undefined || arrived > newest) newest = arrived;
       }
     }
-    outcome.matchingCount = count;
+    outcome.matchingCount = newestFirst.length - tooOld;
     outcome.newestMatchAgeSeconds = ageSeconds({ date: newest });
     return outcome;
   } finally {

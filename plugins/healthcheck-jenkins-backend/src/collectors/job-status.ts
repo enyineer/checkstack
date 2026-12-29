@@ -44,7 +44,9 @@ const jobStatusConfigSchema = z.object({
   checkLastBuild: z
     .boolean()
     .default(true)
-    .describe("Check the last build status"),
+    .describe(
+      "Read the last completed build. When off, rules on the last build have nothing to check.",
+    ),
 });
 
 export type JobStatusConfig = z.infer<typeof jobStatusConfigSchema>;
@@ -109,6 +111,14 @@ const jobStatusResultSchema = z.object({
     "x-chart-type": "line",
     "x-chart-label": "Time since last build",
     "x-chart-unit": "ms",
+    "x-anomaly-enabled": false,
+  }).optional(),
+  // Momentary, like `inQueue` below: a normal part of the schedule.
+  building: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Building",
+    "x-chart-true-label": "building",
+    "x-chart-false-label": "idle",
     "x-anomaly-enabled": false,
   }).optional(),
   // Momentary "is this job queued right now" flag. It flips between runs as
@@ -189,6 +199,7 @@ export const jobStatusResultContract = defineCollectorResult({
     lastBuildDurationMs: { label: "Build duration", symptom: "had a slow last build", kind: "duration", unit: "ms" },
     lastBuildTimestamp: { label: "Last build time", symptom: "has an unexpected last build time", kind: "number" },
     timeSinceLastBuildMs: { label: "Time since last build", symptom: "has not built recently", kind: "duration", unit: "ms" },
+    building: { label: "Building", symptom: "has an unexpected build in progress", kind: "boolean" },
     inQueue: { label: "In queue", symptom: "is stuck in the queue", kind: "boolean" },
     color: { label: "Status color", symptom: "has an unexpected status color", kind: "string" },
   },
@@ -268,7 +279,9 @@ export class JobStatusCollector implements CollectorStrategy<
     const response = await client.exec({
       path: `/${jobPath}/api/json`,
       query: {
-        tree: "name,buildable,color,inQueue,lastBuild[number,result,duration,timestamp]",
+        // `lastBuild` is the RUNNING build while there is one, and that has no
+        // result yet, so the outcome comes from the last completed build.
+        tree: "name,buildable,color,inQueue,lastBuild[building],lastCompletedBuild[number,result,duration,timestamp]",
       },
     });
 
@@ -289,12 +302,13 @@ export class JobStatusCollector implements CollectorStrategy<
       buildable?: boolean;
       color?: string;
       inQueue?: boolean;
-      lastBuild?: {
+      lastBuild?: { building?: boolean } | null;
+      lastCompletedBuild?: {
         number?: number;
         result?: string;
         duration?: number;
         timestamp?: number;
-      };
+      } | null;
     };
 
     const result: JobStatusResult = {
@@ -302,16 +316,21 @@ export class JobStatusCollector implements CollectorStrategy<
       buildable: data.buildable ?? true,
       color: data.color || "notbuilt",
       inQueue: data.inQueue ?? false,
+      building: data.lastBuild?.building ?? false,
     };
 
-    if (config.checkLastBuild && data.lastBuild) {
-      result.lastBuildNumber = data.lastBuild.number;
-      result.lastBuildResult = data.lastBuild.result || "UNKNOWN";
-      result.lastBuildDurationMs = data.lastBuild.duration;
-      result.lastBuildTimestamp = data.lastBuild.timestamp;
-
-      if (data.lastBuild.timestamp) {
-        result.timeSinceLastBuildMs = Date.now() - data.lastBuild.timestamp;
+    if (config.checkLastBuild) {
+      const build = data.lastCompletedBuild;
+      // A job that never finished a build has no outcome yet. Jenkins' own word
+      // for that keeps a rule on the result readable instead of "not found".
+      result.lastBuildResult = build ? build.result || "UNKNOWN" : "NOT_BUILT";
+      if (build) {
+        result.lastBuildNumber = build.number;
+        result.lastBuildDurationMs = build.duration;
+        result.lastBuildTimestamp = build.timestamp;
+        if (build.timestamp) {
+          result.timeSinceLastBuildMs = Date.now() - build.timestamp;
+        }
       }
     }
 
@@ -324,13 +343,16 @@ export class JobStatusCollector implements CollectorStrategy<
     { existing, run }: { existing: JobStatusAggregatedResult | undefined; run: HealthCheckRunForAggregation<JobStatusResult> },
   ): JobStatusAggregatedResult {
     const metadata = run.metadata;
+    const outcome = metadata?.lastBuildResult;
+    const hasOutcome =
+      outcome !== undefined && outcome !== "UNKNOWN" && outcome !== "NOT_BUILT";
 
     return {
       avgBuildDurationMs: mergeAverage(
         { existing: existing?.avgBuildDurationMs, value: metadata?.lastBuildDurationMs },
       ),
       successRate: mergeRate(
-        { existing: existing?.successRate, success: metadata?.lastBuildResult === "SUCCESS" },
+        { existing: existing?.successRate, success: hasOutcome ? outcome === "SUCCESS" : undefined },
       ),
       buildableRate: mergeRate({ existing: existing?.buildableRate, success: metadata?.buildable }),
     };

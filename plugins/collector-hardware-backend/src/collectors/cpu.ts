@@ -16,6 +16,7 @@ import {
   sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
+import { noMeasurementError } from "./no-measurement";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -184,11 +185,20 @@ export class CpuCollector implements CollectorStrategy<
     pluginId: string;
   }): Promise<CollectorResult<CpuResult>> {
     // Get CPU usage from /proc/stat (two samples to calculate delta)
-    const stat1 = await client.exec("cat /proc/stat | head -1");
+    // Without a pipe, which would hide why the file cannot be read.
+    const command = "head -n 1 /proc/stat";
+    const stat1 = await client.exec(command);
     await new Promise((resolve) => setTimeout(resolve, 100)); // 100ms sample
-    const stat2 = await client.exec("cat /proc/stat | head -1");
+    const stat2 = await client.exec(command);
 
     const usagePercent = this.calculateCpuUsage(stat1.stdout, stat2.stdout);
+
+    if (usagePercent === undefined) {
+      return {
+        result: { usagePercent: 0 },
+        error: noMeasurementError({ what: "CPU usage", command, result: stat2 }),
+      };
+    }
 
     const result: CpuResult = { usagePercent };
 
@@ -230,22 +240,33 @@ export class CpuCollector implements CollectorStrategy<
   // PARSING HELPERS
   // ============================================================================
 
-  private parseCpuStat(line: string): { idle: number; total: number } {
+  private parseCpuStat(
+    output: string,
+  ): { idle: number; total: number } | undefined {
     // Format: cpu user nice system idle iowait irq softirq steal guest guest_nice
-    const parts = line.trim().split(/\s+/).slice(1).map(Number);
-    const idle = parts[3] + parts[4]; // idle + iowait
+    // The first line sums up all cores.
+    const [label, ...columns] = (output.trim().split("\n")[0] ?? "").split(/\s+/);
+    const parts = columns.map(Number);
+    if (label !== "cpu" || parts.length < 4 || parts.some((part) => Number.isNaN(part))) {
+      return undefined;
+    }
+    const idle = (parts[3] ?? 0) + (parts[4] ?? 0); // idle + iowait
     const total = parts.reduce((a, b) => a + b, 0);
     return { idle, total };
   }
 
-  private calculateCpuUsage(stat1: string, stat2: string): number {
+  /** Undefined when the two samples hold no measurement. */
+  private calculateCpuUsage(stat1: string, stat2: string): number | undefined {
     const s1 = this.parseCpuStat(stat1);
     const s2 = this.parseCpuStat(stat2);
+    if (!s1 || !s2) return undefined;
 
     const idleDelta = s2.idle - s1.idle;
     const totalDelta = s2.total - s1.total;
 
-    if (totalDelta === 0) return 0;
+    // The counters of an idle host move too (idle time counts), so counters
+    // that stand still are not kept by this system.
+    if (totalDelta <= 0) return undefined;
 
     return Math.round(((totalDelta - idleDelta) / totalDelta) * 100 * 10) / 10;
   }

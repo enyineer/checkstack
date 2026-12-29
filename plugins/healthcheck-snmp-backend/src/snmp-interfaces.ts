@@ -133,14 +133,21 @@ export interface InterfaceEntry {
   errorsPerSecond?: number;
 }
 
+/** One counter column of all interfaces, and when it was read. */
+export interface CounterColumn {
+  rows: Map<string, SnmpVarbindResult>;
+  /** Milliseconds on the monotonic clock, halfway through the walk. */
+  readAt: number;
+}
+
 export interface InterfaceSnapshot {
   /** Interface name by ifIndex (ifName, else ifDescr, else the index). */
   names: Map<string, string>;
   operStatus: Map<string, SnmpVarbindResult>;
-  inOctets: Map<string, SnmpVarbindResult>;
-  outOctets: Map<string, SnmpVarbindResult>;
-  inErrors: Map<string, SnmpVarbindResult>;
-  outErrors: Map<string, SnmpVarbindResult>;
+  inOctets: CounterColumn;
+  outOctets: CounterColumn;
+  inErrors: CounterColumn;
+  outErrors: CounterColumn;
 }
 
 /** The counters of one octet direction: 64-bit when the device has them. */
@@ -148,10 +155,10 @@ export function pickOctets({
   hc,
   legacy,
 }: {
-  hc: Map<string, SnmpVarbindResult>;
-  legacy: Map<string, SnmpVarbindResult>;
-}): Map<string, SnmpVarbindResult> {
-  return hc.size > 0 ? hc : legacy;
+  hc: CounterColumn;
+  legacy: CounterColumn;
+}): CounterColumn {
+  return hc.rows.size > 0 ? hc : legacy;
 }
 
 /** Unique, readable keys: a duplicated name gets `#<ifIndex>` appended. */
@@ -171,17 +178,17 @@ export function uniqueNames({
 
 /**
  * Assemble per-interface entries from a first snapshot and (optionally) a
- * second octet/error sample taken `seconds` later.
+ * second octet/error sample. Each rate is over the time between the two reads
+ * of ITS column: the walks of a slow device take longer than the sample itself,
+ * so one common duration would be wrong for every column.
  */
 export function buildInterfaceEntries({
   first,
   second,
-  seconds,
   only,
 }: {
   first: InterfaceSnapshot;
   second?: InterfaceSnapshot;
-  seconds: number;
   /** Interface names to keep (case-insensitive); empty/undefined keeps all. */
   only?: string[];
 }): Record<string, InterfaceEntry> {
@@ -197,37 +204,33 @@ export function buildInterfaceEntries({
       operStatus: operStatusName({ code: status?.value }),
       ...(status?.value === undefined ? {} : { operStatusCode: status.value }),
     };
-    const inOctets = first.inOctets.get(index);
-    const outOctets = first.outOctets.get(index);
+    const inOctets = first.inOctets.rows.get(index);
+    const outOctets = first.outOctets.rows.get(index);
     if (inOctets) entry.inOctets = inOctets.valueString;
     if (outOctets) entry.outOctets = outOctets.valueString;
-    const inErrors = first.inErrors.get(index);
-    const outErrors = first.outErrors.get(index);
+    const inErrors = first.inErrors.rows.get(index);
+    const outErrors = first.outErrors.rows.get(index);
     if (inErrors) entry.inErrors = inErrors.valueString;
     if (outErrors) entry.outErrors = outErrors.valueString;
 
     if (second) {
-      const rate = (
-        column: "inOctets" | "outOctets",
-      ): number | undefined => {
-        const previous = toCounterReading({ varbind: first[column].get(index) });
-        const current = toCounterReading({ varbind: second[column].get(index) });
-        return previous && current
-          ? bitsPerSecond({ previous, current, seconds })
-          : undefined;
+      const readings = (
+        column: "inOctets" | "outOctets" | "inErrors" | "outErrors",
+      ) => {
+        const previous = toCounterReading({ varbind: first[column].rows.get(index) });
+        const current = toCounterReading({ varbind: second[column].rows.get(index) });
+        const seconds = (second[column].readAt - first[column].readAt) / 1000;
+        return previous && current ? { previous, current, seconds } : undefined;
       };
-      const inBps = rate("inOctets");
-      const outBps = rate("outOctets");
-      if (inBps !== undefined) entry.inBitsPerSecond = inBps;
-      if (outBps !== undefined) entry.outBitsPerSecond = outBps;
+      const inReadings = readings("inOctets");
+      const outReadings = readings("outOctets");
+      if (inReadings) entry.inBitsPerSecond = bitsPerSecond(inReadings);
+      if (outReadings) entry.outBitsPerSecond = bitsPerSecond(outReadings);
 
       let errors: number | undefined;
       for (const column of ["inErrors", "outErrors"] as const) {
-        const previous = toCounterReading({ varbind: first[column].get(index) });
-        const current = toCounterReading({ varbind: second[column].get(index) });
-        if (previous && current) {
-          errors = (errors ?? 0) + perSecond({ previous, current, seconds });
-        }
+        const errorReadings = readings(column);
+        if (errorReadings) errors = (errors ?? 0) + perSecond(errorReadings);
       }
       if (errors !== undefined) entry.errorsPerSecond = errors;
     }

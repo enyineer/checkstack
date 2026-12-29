@@ -18,9 +18,13 @@ The sending server refusing the message (`550`) or the login (`535`), the mailbo
 | `smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUsername`, `smtpPassword` | The sending server (default port 587 with STARTTLS). |
 | `from`, `to` | Sender and recipient of the probe. The recipient must land in the mailbox below. |
 | `imapHost`, `imapPort`, `imapSecurity`, `imapUsername`, `imapPassword`, `mailbox` | The receiving mailbox (default port 993, `INBOX`). |
+| `timeout` | How long the whole run may take: sending, signing in and waiting (default 120000). |
 | `allowInsecureAuth` | Off by default: passwords are not sent over an unencrypted connection. |
 
 Item settings: `subjectPrefix` (a unique token is added per run), `maxWaitMs` (default 60000), `pollIntervalMs` and `deleteProbe` (removes the probe from the mailbox).
+
+> [!IMPORTANT]
+> Keep `timeout` above `maxWaitMs` plus the time to send and sign in. A shorter `timeout` ends the wait early: a mail that arrives before it is still measured, but a mail that has not arrived by then fails the run with an error instead of `delivered: false`, because the configured wait was not over.
 
 ```yaml
 strategy: healthcheck-mail-roundtrip.mail-roundtrip

@@ -39,7 +39,7 @@ const deliveryConfigSchema = z.object({
   maxWaitMs: field
     .duration({
       label: "Wait for delivery",
-      description: "How long to wait for the mail to arrive",
+      description: "How long to wait for the mail to arrive. Keep it below the check timeout, which also covers sending and signing in.",
       storedAs: "ms",
       presets: ["30s", "1m", "5m", "10m"],
       min: "1s",
