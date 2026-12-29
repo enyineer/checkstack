@@ -42,6 +42,15 @@ export interface ConnectionStore {
     connectionId: string;
   }): Promise<TypedProviderConnection<TConnection> | undefined>;
 
+  /**
+   * The secret values in the credentials of a connection that
+   * `getConnectionWithCredentials` returned: what must never be stored or
+   * shown. The rest of the config (a base URL, an account name) is not secret.
+   */
+  getSecretValues(
+    connection: Pick<ProviderConnection, "providerId" | "config">
+  ): string[];
+
   /** Create a new connection */
   createConnection(params: {
     providerId: string;

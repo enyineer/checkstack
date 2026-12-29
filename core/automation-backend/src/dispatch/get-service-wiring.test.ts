@@ -50,8 +50,15 @@ function makeRegistryBackedGetService(registry: ServiceRegistry) {
 interface FakeConnectionStore {
   getConnectionWithCredentials(
     connectionId: string,
-  ): Promise<{ config: Record<string, unknown> } | undefined>;
+  ): Promise<
+    { providerId: string; config: Record<string, unknown> } | undefined
+  >;
+  getSecretValues(connection: { config: Record<string, unknown> }): string[];
 }
+
+const getSecretValues: FakeConnectionStore["getSecretValues"] = ({ config }) => [
+  String(config.token),
+];
 
 function automation(actions: unknown[]): LoadedAutomation {
   const definition = AutomationDefinitionSchema.parse({
@@ -117,8 +124,9 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
   it("resolves a registered connection store through the real ServiceRegistry-backed getService", async () => {
     const registry = new ServiceRegistry();
     const fakeStore: FakeConnectionStore = {
+      getSecretValues,
       async getConnectionWithCredentials() {
-        return { config: { token: "live-token-123", baseUrl: "https://x" } };
+        return { providerId: "jira.jira", config: { token: "live-token-123", baseUrl: "https://x" } };
       },
     };
     // Register under the REAL connection-store ref (typed `ConnectionStore`);
@@ -169,8 +177,9 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
   it("captures a credential resolved through the real getService into the run mask set (5c end-to-end)", async () => {
     const registry = new ServiceRegistry();
     const fakeStore: FakeConnectionStore = {
+      getSecretValues,
       async getConnectionWithCredentials() {
-        return { config: { token: "secret-cred-XYZ" } };
+        return { providerId: "jira.jira", config: { token: "secret-cred-XYZ" } };
       },
     };
     registry.register(

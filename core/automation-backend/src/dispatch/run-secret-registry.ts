@@ -150,7 +150,13 @@ interface ResolverLike {
 interface ConnectionStoreLike {
   getConnectionWithCredentials(
     connectionId: string,
-  ): Promise<{ config: Record<string, unknown> } | undefined>;
+  ): Promise<ConnectionLike | undefined>;
+  getSecretValues(connection: ConnectionLike): string[];
+}
+
+interface ConnectionLike {
+  providerId: string;
+  config: Record<string, unknown>;
 }
 
 function hasResolverShape(s: unknown): s is ResolverLike {
@@ -171,15 +177,26 @@ function hasConnectionStoreShape(s: unknown): s is ConnectionStoreLike {
   );
 }
 
-/** Collect every string leaf in a JSON-like value (resolved cred values). */
-function collectStrings(value: unknown, out: string[]): void {
-  if (typeof value === "string") {
-    out.push(value);
-  } else if (Array.isArray(value)) {
-    for (const v of value) collectStrings(v, out);
-  } else if (value !== null && typeof value === "object") {
-    for (const v of Object.values(value)) collectStrings(v, out);
-  }
+/**
+ * The strings of `resolved` that are not in `value` at the same place: what the
+ * resolver put in. The rest is ordinary config, and masking it would damage
+ * every stored text that contains it.
+ */
+function resolvedStrings({
+  value,
+  resolved,
+}: {
+  value: unknown;
+  resolved: unknown;
+}): string[] {
+  if (typeof resolved === "string") return resolved === value ? [] : [resolved];
+  if (resolved === null || typeof resolved !== "object") return [];
+  const before = new Map(
+    value !== null && typeof value === "object" ? Object.entries(value) : [],
+  );
+  return Object.entries(resolved).flatMap(([key, entry]) =>
+    resolvedStrings({ value: before.get(key), resolved: entry }),
+  );
 }
 
 /**
@@ -230,9 +247,10 @@ function wrapResolverMethods<T>(service: T, runId: string, registry: RunSecretRe
       if (prop === "resolveBySchema") {
         return async (input: { value: unknown; schema: unknown }) => {
           const result = await inner.resolveBySchema(input);
-          const strings: string[] = [];
-          collectStrings(result.resolved, strings);
-          registry.register(runId, strings);
+          registry.register(
+            runId,
+            resolvedStrings({ value: input.value, resolved: result.resolved }),
+          );
           return result;
         };
       }
@@ -255,11 +273,7 @@ function wrapConnectionStore<T>(
       if (prop === "getConnectionWithCredentials") {
         return async (connectionId: string) => {
           const conn = await inner.getConnectionWithCredentials(connectionId);
-          if (conn) {
-            const strings: string[] = [];
-            collectStrings(conn.config, strings);
-            registry.register(runId, strings);
-          }
+          if (conn) registry.register(runId, inner.getSecretValues(conn));
           return conn;
         };
       }
