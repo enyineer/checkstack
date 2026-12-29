@@ -60,6 +60,10 @@ A server that does not answer is counted in `unreachableCount` and left out of t
 
 ## TLS certificate
 
+**Minimum days before expiry** (default 30) decides when a certificate that is still valid counts as a problem: with fewer days left the check is unhealthy. The certificate item shows it as a rule of its own, next to the rules you write. Set it below the point where your certificates are renewed, for example to `14` for certificates that renew 30 days before they end.
+
+To check a server by IP address, enter the address as the host. No server name is sent then, and the certificate has to list the address. Set **Server name (SNI)** when it lists a DNS name instead.
+
 Besides validity and days until expiry, the certificate item now exposes:
 
 | Result field | Meaning |

@@ -84,6 +84,14 @@ export interface ConnectedClient<
    * `connectionTimeMs` + processing split.
    */
   timings?: TransportTimings;
+  /**
+   * What the strategy's OWN settings find wrong with a connection that was
+   * established (a certificate closer to its end than the check allows), as one
+   * sentence. It makes a check WITHOUT check items unhealthy; with items the
+   * matching item reports it as a rule. Never a transport failure: throw for
+   * those.
+   */
+  connectionProblem?: string;
 }
 
 /**

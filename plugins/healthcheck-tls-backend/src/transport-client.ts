@@ -21,6 +21,8 @@ export interface TlsCertificateInfo {
   validTo: string;
   daysUntilExpiry: number;
   daysRemaining: number; // Alias for daysUntilExpiry
+  /** The check's own minimum ("Minimum days before expiry"). */
+  minDaysUntilExpiry?: number;
   /** Negotiated protocol, e.g. `TLSv1.3`. */
   protocol?: string;
   /** Negotiated cipher suite name, e.g. `TLS_AES_128_GCM_SHA256`. */

@@ -108,6 +108,22 @@ const DERIVED_SAMPLES: Record<string, Sample[]> = {
       expected: "healthy",
     },
   ],
+  "healthcheck-tls.certificate": [
+    {
+      name: "the certificate has fewer days left than the check needs",
+      config: {},
+      result: { valid: true, daysRemaining: 20, minDaysRemaining: 30 },
+      rules: [],
+      expected: "unhealthy",
+    },
+    {
+      name: "the certificate has enough days left",
+      config: {},
+      result: { valid: true, daysRemaining: 60, minDaysRemaining: 30 },
+      rules: [],
+      expected: "healthy",
+    },
+  ],
 };
 
 function valueOf(field: AssertableFieldDto): unknown {

@@ -29,7 +29,7 @@ Do not override `createClient()`: that is how a strategy skips config validation
 
 The platform executor handles:
 - Calling `createClient()` and measuring connection latency
-- Passing the transport client to registered collectors (in parallel)
+- Passing the transport client to registered collectors (in parallel, started in the order of the check once every config is prepared). A transport that can only do one exchange at a time queues them itself in `exec`
 - Ensuring `close()` is called in a `finally` block and awaiting it inside a bounded teardown window (5 s, `CLIENT_CLOSE_TIMEOUT_MS`); a hung `close()` never stalls the run and never counts towards latency
 - Enforcing a hard timeout around the entire execution (the timer is cleared as soon as the run settles)
 - Aborting an optional `AbortSignal` when that hard timeout fires, and closing a client whose `createClient()` only resolves after the timeout
@@ -321,6 +321,22 @@ describeTarget({ config }: { config: Record<string, unknown> }) {
 > a zero-row query) is **not** a transport failure - return it as a normal
 > result so the collector can expose it as an assertable metric. See
 > [Transport failure vs assertable metric](/checkstack/developer-guide/backend/healthchecks/collectors/#transport-failure-vs-assertable-metric-must-follow).
+
+## Settings that judge the connection (optional)
+
+A strategy setting can decide health on its own, such as the TLS check's **Minimum days before expiry**. The connection worked, so do not throw. Return one sentence in `connectionProblem` when the setting is not met:
+
+```typescript
+return {
+  client,
+  close: async () => connection.end(),
+  ...(daysRemaining < config.minDaysUntilExpiry
+    ? { connectionProblem: `The certificate expires in ${countLabel({ count: daysRemaining, singular: "day" })}` }
+    : {}),
+};
+```
+
+It makes a check without check items unhealthy. A check with items is judged by its items, so the matching collector also reports the setting as a rule of its own through `compileAssertions`.
 
 ## Transport timings (optional)
 
