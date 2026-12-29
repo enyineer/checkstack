@@ -1,4 +1,5 @@
 import {
+  envReferencesIn,
   generateStepId,
   importChromeRecording,
   type BrowserStep,
@@ -55,7 +56,10 @@ export function suggestEnvName({
   need: NeedsSecret;
   taken: ReadonlySet<string>;
 }): string {
-  const base = need.reason === "token-like-value" ? "API_TOKEN" : "PASSWORD";
+  return freeEnvName({ base: need.reason === "token-like-value" ? "API_TOKEN" : "PASSWORD", taken });
+}
+
+function freeEnvName({ base, taken }: { base: string; taken: ReadonlySet<string> }): string {
   let name = base;
   let counter = 2;
   while (taken.has(name)) {
@@ -83,42 +87,80 @@ export function defaultBindings({
   return bindings;
 }
 
-/** Whether every secret-needing step is bound to a valid env name and a secret name. */
-export function allBound({
-  needs,
-  bindings,
-}: {
+interface BindingContext {
   needs: readonly NeedsSecret[];
   bindings: Readonly<Record<string, SecretBinding>>;
-}): boolean {
-  return needs.every((need) => {
-    const binding = bindings[need.stepId];
-    return (
-      binding !== undefined &&
-      isValidEnvName({ name: binding.envName }) &&
-      binding.secretName.trim().length > 0
-    );
-  });
+  /** The steps that stay next to the imported ones, and the mapping they read. */
+  existingSteps?: readonly BrowserStep[];
+  secretEnv?: Readonly<Record<string, string>>;
 }
+
+/** Whether every secret-needing step is bound to a usable env name and a secret name. */
+export function allBound(context: BindingContext): boolean {
+  return Object.keys(bindingProblems(context)).length === 0;
+}
+
+const INVALID_ENV_NAME = "Use letters, digits and underscores, starting with a letter.";
 
 /** Problems with the bindings, for inline messages (empty when all fine). */
 export function bindingProblems({
   needs,
   bindings,
-}: {
-  needs: readonly NeedsSecret[];
-  bindings: Readonly<Record<string, SecretBinding>>;
-}): Record<string, string> {
+  existingSteps = [],
+  secretEnv = {},
+}: BindingContext): Record<string, string> {
   const problems: Record<string, string> = {};
   for (const need of needs) {
     const binding = bindings[need.stepId];
     if (!binding || binding.secretName.trim().length === 0) {
       problems[need.stepId] = "Choose the secret that holds this value.";
-    } else if (!isValidEnvName({ name: binding.envName })) {
-      problems[need.stepId] = "Use letters, digits and underscores, starting with a letter.";
+      continue;
     }
+    if (!isValidEnvName({ name: binding.envName })) {
+      problems[need.stepId] = INVALID_ENV_NAME;
+      continue;
+    }
+    const clash =
+      clashingSecret({ steps: existingSteps, binding, secretEnv }) ??
+      needs
+        .map((other) => bindings[other.stepId])
+        .find(
+          (other) =>
+            other !== undefined &&
+            other.envName === binding.envName &&
+            other.secretName.trim().length > 0 &&
+            other.secretName.trim() !== binding.secretName.trim(),
+        )?.secretName;
+    if (clash !== undefined) problems[need.stepId] = nameTaken({ envName: binding.envName, secretName: clash });
   }
   return problems;
+}
+
+function nameTaken({ envName, secretName }: { envName: string; secretName: string }): string {
+  return `Another step reads ${envName} as the secret ${secretName}. Choose another name.`;
+}
+
+/** The env names a step reads. Exact: `PASS` is not read by a step that reads `PASSWORD`. */
+function readsEnvName({ step, envName }: { step: BrowserStep; envName: string }): boolean {
+  return envReferencesIn({ text: JSON.stringify(step) }).includes(envName);
+}
+
+/** The OTHER secret `steps` read under the binding's name, when there is one. */
+function clashingSecret({
+  steps,
+  binding,
+  secretEnv,
+}: {
+  steps: readonly BrowserStep[];
+  binding: SecretBinding;
+  secretEnv: Readonly<Record<string, string>>;
+}): string | undefined {
+  const mapped = secretEnv[binding.envName];
+  if (mapped === undefined || !steps.some((step) => readsEnvName({ step, envName: binding.envName }))) {
+    return undefined;
+  }
+  const secretName = parseSecretReference({ text: mapped }) ?? mapped;
+  return secretName === binding.secretName.trim() ? undefined : secretName;
 }
 
 /** The `${{ secrets.NAME }}` template stored in `secretEnv`. */
@@ -231,8 +273,32 @@ export function bindingOfFill({
 }
 
 /**
+ * Why a step cannot read its secret under this name, or `undefined`. A step
+ * without a secret yet may take a name others use: it then shares their secret.
+ */
+export function envNameProblem({
+  steps,
+  stepId,
+  binding,
+  secretEnv,
+}: {
+  steps: readonly BrowserStep[];
+  stepId: string;
+  binding: SecretBinding;
+  secretEnv: Readonly<Record<string, string>>;
+}): string | undefined {
+  if (!isValidEnvName({ name: binding.envName })) return INVALID_ENV_NAME;
+  if (binding.secretName.trim().length === 0) return undefined;
+  const others = steps.filter((step) => step.id !== stepId);
+  const clash = clashingSecret({ steps: others, binding, secretEnv });
+  return clash === undefined ? undefined : nameTaken({ envName: binding.envName, secretName: clash });
+}
+
+/**
  * Change the binding of a step: the step reads the new env name and the
- * mapping follows. The previous env name is dropped from the mapping when no
+ * mapping follows. What other steps read never changes: when the name is still
+ * empty, or other steps read it as a different secret, this step gets a free
+ * name of its own. The previous env name is dropped from the mapping when no
  * other step still reads it.
  */
 export function rebind({
@@ -246,23 +312,35 @@ export function rebind({
   binding: SecretBinding;
   secretEnv: Readonly<Record<string, string>>;
 }): { steps: BrowserStep[]; secretEnv: Record<string, string> } {
+  const others = steps.filter((step) => step.id !== stepId);
+  const envName =
+    envNameProblem({ steps, stepId, binding, secretEnv }) === undefined
+      ? binding.envName
+      : freeEnvName({
+          base: isValidEnvName({ name: binding.envName }) ? binding.envName : "PASSWORD",
+          taken: new Set([
+            ...Object.keys(secretEnv),
+            ...others.flatMap((step) => envReferencesIn({ text: JSON.stringify(step) })),
+          ]),
+        });
   const current = steps.find((step) => step.id === stepId);
   const previousEnv =
     current?.type === "fill" ? bindingOfFill({ value: current.value, secretEnv }).envName : "";
   const nextSteps = steps.map((step): BrowserStep =>
     step.id === stepId && step.type === "fill"
-      ? { ...step, value: envReference({ envName: binding.envName }), sensitive: true }
+      ? { ...step, value: envReference({ envName }), sensitive: true }
       : step,
   );
   const nextEnv: Record<string, string> = { ...secretEnv };
-  if (previousEnv && previousEnv !== binding.envName) {
-    const stillUsed = nextSteps.some(
-      (step) => step.id !== stepId && JSON.stringify(step).includes(`env.${previousEnv}`),
-    );
-    if (!stillUsed) delete nextEnv[previousEnv];
+  if (
+    previousEnv &&
+    previousEnv !== envName &&
+    !others.some((step) => readsEnvName({ step, envName: previousEnv }))
+  ) {
+    delete nextEnv[previousEnv];
   }
-  if (isValidEnvName({ name: binding.envName })) {
-    nextEnv[binding.envName] = secretReference({ secretName: binding.secretName });
+  if (binding.secretName.trim().length > 0) {
+    nextEnv[envName] = secretReference({ secretName: binding.secretName });
   }
   return { steps: nextSteps, secretEnv: nextEnv };
 }

@@ -96,7 +96,7 @@ describe("suggested checks and merging", () => {
   });
 });
 
-import { bindingOfFill, parseSecretReference, rebind } from "./import-review.logic";
+import { bindingOfFill, envNameProblem, parseSecretReference, rebind } from "./import-review.logic";
 
 describe("rebind", () => {
   const steps = SAMPLE_STEPS;
@@ -119,6 +119,62 @@ describe("rebind", () => {
     const withTwo = [...steps, { ...steps[2]!, id: "fill_again" }];
     const result = rebind({ steps: withTwo, stepId: "fill_password", binding: { envName: "OTHER", secretName: "x" }, secretEnv });
     expect(Object.keys(result.secretEnv).toSorted()).toEqual(["OTHER", "PASSWORD"]);
+  });
+});
+
+describe("env names other steps read", () => {
+  const fill = (id: string, envName: string) => ({ ...SAMPLE_STEPS[2]!, id, value: `\${{ env.${envName} }}` }) as (typeof SAMPLE_STEPS)[number];
+  const steps = [fill("a", "PASSWORD"), fill("b", "PASS")];
+  const secretEnv = { PASSWORD: "${{ secrets.prod_login }}", PASS: "${{ secrets.otp }}" };
+  const valueOf = (result: ReturnType<typeof rebind>, id: string) =>
+    result.steps.flatMap((step) => (step.id === id && step.type === "fill" ? [step.value] : []))[0];
+
+  it("refuses a name another step reads as a different secret, and allows it for the same one", () => {
+    const check = (envName: string, secretName: string) =>
+      envNameProblem({ steps, stepId: "b", binding: { envName, secretName }, secretEnv });
+    expect(check("PASSWORD", "otp")).toBe("Another step reads PASSWORD as the secret prod_login. Choose another name.");
+    expect(check("PASSWORD", "prod_login")).toBeUndefined();
+    expect(check("PASSWORD", "")).toBeUndefined();
+    expect(check("PASSWORD_2", "otp")).toBeUndefined();
+    expect(check("", "otp")).toContain("letters");
+  });
+
+  it("never changes what another step reads, also when a shared secret is replaced", () => {
+    const clash = rebind({ steps, stepId: "b", binding: { envName: "PASSWORD", secretName: "otp" }, secretEnv });
+    expect(clash.secretEnv).toEqual({ PASSWORD: "${{ secrets.prod_login }}", PASSWORD_2: "${{ secrets.otp }}" });
+    expect(valueOf(clash, "b")).toBe("${{ env.PASSWORD_2 }}");
+    const shared = [fill("a", "PASSWORD"), fill("b", "PASSWORD")];
+    const replaced = rebind({ steps: shared, stepId: "b", binding: { envName: "PASSWORD", secretName: "new" }, secretEnv });
+    expect(replaced.secretEnv.PASSWORD).toBe("${{ secrets.prod_login }}");
+    expect(replaced.secretEnv.PASSWORD_2).toBe("${{ secrets.new }}");
+  });
+
+  it("drops the old name although another step reads a longer one", () => {
+    const result = rebind({ steps, stepId: "b", binding: { envName: "OTP", secretName: "otp" }, secretEnv });
+    expect(Object.keys(result.secretEnv)).toEqual(["PASSWORD", "OTP"]);
+  });
+
+  it("keeps the chosen secret when no name was typed, and adds no mapping without a secret", () => {
+    const unbound = [{ ...fill("a", "X"), value: "" } as (typeof SAMPLE_STEPS)[number]];
+    const picked = rebind({ steps: unbound, stepId: "a", binding: { envName: "", secretName: "otp" }, secretEnv: {} });
+    expect(picked.secretEnv).toEqual({ PASSWORD: "${{ secrets.otp }}" });
+    expect(valueOf(picked, "a")).toBe("${{ env.PASSWORD }}");
+    const named = rebind({ steps: unbound, stepId: "a", binding: { envName: "OTP", secretName: "" }, secretEnv: {} });
+    expect(named.secretEnv).toEqual({});
+    expect(valueOf(named, "a")).toBe("${{ env.OTP }}");
+  });
+
+  it("the import review reports a clash with a step that stays, and between two imported ones", () => {
+    const needs = [
+      { stepId: "x", reason: "password-field", valueLength: 8 },
+      { stepId: "y", reason: "password-field", valueLength: 8 },
+    ] as const;
+    const bindings = { x: { envName: "PASSWORD", secretName: "one" }, y: { envName: "OTHER", secretName: "two" } };
+    expect(bindingProblems({ needs, bindings })).toEqual({});
+    expect(Object.keys(bindingProblems({ needs, bindings, existingSteps: steps, secretEnv }))).toEqual(["x"]);
+    const same = { x: { envName: "P", secretName: "one" }, y: { envName: "P", secretName: "two" } };
+    expect(Object.keys(bindingProblems({ needs, bindings: same }))).toEqual(["x", "y"]);
+    expect(allBound({ needs, bindings: { ...same, y: same.x } })).toBe(true);
   });
 });
 
