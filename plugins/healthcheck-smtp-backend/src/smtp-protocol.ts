@@ -27,18 +27,20 @@ export class SmtpConnection {
     this.reader = new SocketLineReader(socket);
   }
 
-  /** Read one reply; rejects on timeout, close or a malformed line. */
+  /** Read one reply; rejects on timeout, close, a malformed line or a reply without an end. */
   async readReply(): Promise<SmtpReply> {
     const lines: string[] = [];
     let code = 0;
-    for (;;) {
-      const raw = await this.reader.readLine({ timeoutMs: this.timeoutMs });
-      const match = REPLY_LINE.exec(raw);
-      if (!match) throw new Error(`Malformed SMTP reply: ${raw.slice(0, 80)}`);
-      code = Number(match[1]);
-      lines.push(match[3] ?? "");
-      if (match[2] === " ") break;
-    }
+    await this.reader.readReply({
+      timeoutMs: this.timeoutMs,
+      isLast: (raw) => {
+        const match = REPLY_LINE.exec(raw);
+        if (!match) throw new Error(`Malformed SMTP reply: ${raw.slice(0, 80)}`);
+        code = Number(match[1]);
+        lines.push(match[3] ?? "");
+        return match[2] === " ";
+      },
+    });
     return { code, lines, text: lines.join(" ") };
   }
 
