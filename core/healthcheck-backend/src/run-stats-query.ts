@@ -102,7 +102,7 @@ export async function readRunStats({
   startDate: Date;
   endDate: Date;
   maxBuckets: number;
-  /** `false` skips the one part that reads every latency. */
+  /** `false` skips what reads every latency: the percentile and an exact average. */
   percentiles?: boolean | undefined;
   now?: Date;
 }): Promise<Record<string, RunStats>> {
@@ -191,6 +191,19 @@ export async function readRunStats({
   // The latency of a summary is that of all its runs, whatever their status.
   const latency = (value: SQL) => (statuses ? sql<null>`null` : value);
   const latencySum = sql`coalesce(${summaries.latencySumMs}, ${summaries.avgLatencyMs} * ${summaries.runCount})`;
+  // The distribution counts only the runs that have a latency. Unpacking it is
+  // slow for many systems, so it is left out together with the percentile.
+  // Without it (also in a daily summary) all runs are counted, so those without
+  // a latency lower the average a little.
+  const latencyRuns = percentiles
+    ? sql`
+      coalesce((
+        select sum(entry::float8)
+        from jsonb_array_elements_text(${summaries.tdigestState}) with ordinality as pair(entry, position)
+        where position % 2 = 0
+      ), ${summaries.runCount})
+    `
+    : sql`${summaries.runCount}`;
   const summaryQuery = db
     .select({
       key: keyOf(summaries),
@@ -201,7 +214,7 @@ export async function readRunStats({
       unhealthy: sql<number>`${counted("unhealthy")}`,
       latencySumMs: number(sql`coalesce(${latency(sql`sum(${latencySum}::float8)`)}, 0)`),
       latencyCount: number(
-        sql`coalesce(${latency(sql`sum(${summaries.runCount}) filter (where ${latencySum} is not null)`)}, 0)`,
+        sql`coalesce(${latency(sql`sum(${latencyRuns}) filter (where ${latencySum} is not null)`)}, 0)`,
       ),
       minLatencyMs: sql<number | null>`${latency(sql`min(${summaries.minLatencyMs})`)}`,
       maxLatencyMs: sql<number | null>`${latency(sql`max(${summaries.maxLatencyMs})`)}`,

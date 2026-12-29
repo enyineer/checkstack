@@ -25,7 +25,7 @@ The platform automatically calculates these metrics for each bucket:
 - **Success rate**: Calculated as `healthyCount / runCount`
 - **Latency Statistics**: `avgLatencyMs`, `minLatencyMs`, `maxLatencyMs`, `p95LatencyMs`
 
-The run statistics (`getRunStats`, `getBulkRunStats`) compute `p95LatencyMs` for the asked window from the raw runs, and for older hours from the latency distribution stored in each hourly summary. Daily summaries have no distribution, so `p95LatencyMs` is absent for a window or bucket that reaches into them. Pass `percentiles: false` to `getBulkRunStats` when you only need counts and uptime.
+The run statistics (`getRunStats`, `getBulkRunStats`) compute `p95LatencyMs` for the asked window from the raw runs, and for older hours from the latency distribution stored in each hourly summary. Daily summaries have no distribution, so `p95LatencyMs` is absent for a window or bucket that reaches into them. Runs without a latency (for example a missed push call) do not count for `avgLatencyMs`, except in daily summaries, which do not know how many there were. Pass `percentiles: false` to `getBulkRunStats` when you only need counts and uptime; the average is then approximate too.
 
 ### Your own metrics
 

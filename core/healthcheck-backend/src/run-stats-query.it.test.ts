@@ -187,6 +187,18 @@ describe.skipIf(!isIntegrationEnabled())("run statistics over the retention tier
     expect(countsOf(await stats())).toEqual(countsOf(before));
   });
 
+  it("runs without a latency do not lower the average of an hourly summary", async () => {
+    await assign("shop");
+    // Ten runs in one hour, four of them ended before a latency was measured.
+    await testDb.pool.query(
+      `INSERT INTO health_check_aggregates (configuration_id, system_id, environment_id, bucket_start, bucket_size,
+         run_count, healthy_count, degraded_count, unhealthy_count, latency_sum_ms, avg_latency_ms, min_latency_ms, max_latency_ms, p95_latency_ms, tdigest_state)
+       VALUES ($1, 'shop', 'prod', $2, 'hourly', 10, 6, 0, 4, 900, 90, 100, 200, 200, '[100, 3, 200, 3]')`,
+      [CHECK, daysAgo(10).toISOString()],
+    );
+    expect((await stats()).shop?.total).toMatchObject({ runCount: 10, avgLatencyMs: 150 });
+  });
+
   it("the 95th percentile weighs every run, also where only hourly summaries are left", async () => {
     await assign("shop");
     // 100 ms, except for two hours of one old and one hour of one recent day.
