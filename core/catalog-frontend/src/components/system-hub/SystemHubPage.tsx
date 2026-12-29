@@ -526,7 +526,8 @@ export const SystemHubPage: React.FC = () => {
   // failed queries.
   const systemRead = catalogClient.getSystem.useGatedQuery(
     { systemId: systemId ?? "" },
-    { enabled: !!systemId },
+    // The Settings tab holds what is being typed: a failed refresh keeps the page.
+    { enabled: !!systemId, keepOnError: true },
   );
   const system = readyData(systemRead) ?? undefined;
   // Both route ids label their crumb with the system's name.

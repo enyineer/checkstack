@@ -179,6 +179,8 @@ describe("IncidentEditorPage (edit)", () => {
     backendDown = true;
     await act(async () => {
       await view.refetchAll();
+      // The page hears of the failure a moment later.
+      await new Promise((resolve) => setTimeout(resolve, 20));
     });
     expect((view.getByLabelText(/^Title/) as HTMLInputElement).value).toBe("Typed for a long time");
 
@@ -233,5 +235,36 @@ describe("IncidentEditorPage (edit)", () => {
       apis: [incidentApi({ recorded: fresh(), getIncident: async () => null })],
     });
     expect(await view.findByText("Incident not found")).toBeTruthy();
+  });
+});
+
+describe("the incident page", () => {
+  it("keeps a half-written update when a refresh of the incident fails", async () => {
+    let backendDown = false;
+    const view = await renderPlugin({
+      plugin: incidentPlugin,
+      route: incidentRoutes.routes.detail,
+      routeParams: { incidentId: "inc-1" },
+      apis: [
+        incidentApi({
+          recorded: fresh(),
+          getIncident: async () => {
+            if (backendDown) throw new Error("backend down");
+            return incident;
+          },
+        }),
+      ],
+    });
+    fireEvent.click(await view.findByRole("button", { name: "Add update" }));
+    expect(view.getByRole("button", { name: "Post update" })).toBeTruthy();
+
+    backendDown = true;
+    await act(async () => {
+      await view.refetchAll();
+      // The page hears of the failure a moment later.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(view.getByRole("button", { name: "Post update" })).toBeTruthy();
+    expect(view.queryByText("Could not load the incident.")).toBeNull();
   });
 });

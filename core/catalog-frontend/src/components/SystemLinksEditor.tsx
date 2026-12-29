@@ -34,7 +34,7 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
   });
   const canManage = canAccess(systemId);
 
-  const linksRead = catalogClient.listSystemLinks.useGatedQuery({ systemId });
+  const linksRead = catalogClient.listSystemLinks.useGatedQuery({ systemId }, { keepOnError: true });
 
   const addMutation = catalogClient.addSystemLink.useMutation({
     toast: { fail: "Could not add the link" },

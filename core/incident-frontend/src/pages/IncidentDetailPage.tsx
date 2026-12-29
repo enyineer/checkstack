@@ -80,7 +80,8 @@ const IncidentDetailPageContent: React.FC = () => {
 
   const incidentRead = incidentClient.getIncident.useGatedQuery(
     { id: incidentId ?? "" },
-    { enabled: !!incidentId },
+    // An update may be half written: a failed refresh keeps the page.
+    { enabled: !!incidentId, keepOnError: true },
   );
   const incident = readyData(incidentRead) ?? undefined;
   const refetchIncident = incidentRead.refetch;

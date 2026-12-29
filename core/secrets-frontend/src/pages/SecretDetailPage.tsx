@@ -74,7 +74,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
   const accessApi = useApi(accessApiRef);
   const navigate = useNavigate();
 
-  const secretsQuery = client.listSecrets.useGatedQuery();
+  const secretsQuery = client.listSecrets.useGatedQuery(undefined, { keepOnError: true });
   // One call for this secret's usage (the same read the list batches).
   const usageQuery = client.getSecretUsage.useGatedQuery({ secretNames: [name] });
   const backendQuery = client.getBackendConfig.useGatedQuery();
