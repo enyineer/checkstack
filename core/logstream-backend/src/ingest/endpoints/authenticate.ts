@@ -16,7 +16,7 @@ import {
 import { extractIngestToken } from "@checkstack/logstream-common";
 import type { IngestAuthenticator } from "../auth";
 import { PreAuthRateLimiter } from "../rate-limit";
-import { refuseUnauthenticated } from "@checkstack/ingest-utils";
+import { rateLimited, refuseUnauthenticated, TooManyLookupsError } from "@checkstack/ingest-utils";
 
 export type AuthenticatedSource = { streamId: string; tokenId: string };
 
@@ -55,7 +55,14 @@ export async function authenticateRequest({
   });
   if (!token) return refuse("missing ckls_ source token");
 
-  const verdict = await auth.verify(token);
+  let verdict;
+  try {
+    verdict = await auth.verify(token);
+  } catch (error) {
+    // The token was not checked: the sender comes again, nothing counts as wrong.
+    if (error instanceof TooManyLookupsError) return rateLimited(1);
+    throw error;
+  }
   if (!verdict.ok) return refuse(unauthorizedMessage(verdict.reason));
   return { streamId: verdict.streamId, tokenId: verdict.tokenId };
 }

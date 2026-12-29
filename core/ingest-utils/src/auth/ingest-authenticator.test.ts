@@ -3,6 +3,9 @@ import type { CachedScope } from "@checkstack/cache-utils";
 import { createSourceTokenKit } from "../token/source-token-kit";
 import {
   MAX_CONCURRENT_LOOKUPS,
+  MAX_WAITING_LOOKUPS,
+  TOKEN_CACHE_TTL_MS,
+  TooManyLookupsError,
   createIngestAuthenticator,
   ingestTokenCacheKey,
   ingestTokenMissKey,
@@ -252,5 +255,56 @@ describe("createIngestAuthenticator lookups", () => {
     expect(most).toBe(MAX_CONCURRENT_LOOKUPS);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(86);
     expect(results.filter((r) => r.status === "rejected")).toHaveLength(14);
+  });
+
+  it("answers a token accepted before without waiting behind unknown ones", async () => {
+    let t = 0;
+    let lookups = 0;
+    const auth = createIngestAuthenticator({
+      lookup: async (tokenHash) => {
+        lookups += 1;
+        await Bun.sleep(1);
+        return tokenHash === "good"
+          ? { tokenId: "t1", resourceId: "res-1", tokenHash, revokedAt: null }
+          : null;
+      },
+      cache: memoryCache(() => t),
+      hashToken: (token) => token,
+      now: () => t,
+    });
+    await auth.verify("good");
+    t += TOKEN_CACHE_TTL_MS + 1; // its cached verdict is gone
+
+    const flood = Array.from({ length: 500 }, (_, i) => auth.verify(`random-${i}`));
+    await Bun.sleep(0);
+    lookups = 0;
+    expect((await auth.verify("good")).ok).toBe(true);
+    // Those that ran already, and at most one that took a slot before it.
+    expect(lookups).toBeLessThanOrEqual(3 * MAX_CONCURRENT_LOOKUPS);
+    await Promise.all(flood);
+  });
+
+  it("lets a bounded number of unknown tokens wait, and works again after", async () => {
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const auth = createIngestAuthenticator({
+      lookup: async () => {
+        await gate;
+        return null;
+      },
+      cache: memoryCache(),
+      hashToken: (token) => token,
+    });
+    const fitting = MAX_CONCURRENT_LOOKUPS + MAX_WAITING_LOOKUPS;
+    const results = Promise.allSettled(
+      Array.from({ length: fitting + 25 }, (_, i) => auth.verify(`random-${i}`)),
+    );
+    await Bun.sleep(5);
+    open();
+    const refused = (await results).filter((r) => r.status === "rejected");
+    expect(refused).toHaveLength(25);
+    expect(refused.every((r) => r.reason instanceof TooManyLookupsError)).toBe(true);
+    // Not remembered as unknown: the token was never checked.
+    expect(await auth.verify(`random-${fitting + 1}`)).toEqual({ ok: false, reason: "unknown" });
   });
 });

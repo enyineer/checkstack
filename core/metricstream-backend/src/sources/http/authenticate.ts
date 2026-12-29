@@ -16,7 +16,9 @@ import {
 import { extractIngestToken } from "@checkstack/metricstream-common";
 import {
   PreAuthRateLimiter,
+  rateLimited,
   refuseUnauthenticated,
+  TooManyLookupsError,
   type IngestAuthenticator,
 } from "@checkstack/ingest-utils";
 
@@ -68,7 +70,14 @@ export async function authenticateRequest({
   });
   if (!token) return refuse("missing ckms_ source token");
 
-  const verdict = await auth.verify(token);
+  let verdict;
+  try {
+    verdict = await auth.verify(token);
+  } catch (error) {
+    // The token was not checked: the sender comes again, nothing counts as wrong.
+    if (error instanceof TooManyLookupsError) return rateLimited(1);
+    throw error;
+  }
   if (!verdict.ok) return refuse(unauthorizedMessage(verdict.reason));
   // `resourceId` is the stream id, `tokenId` the push source instance id.
   recordPushSeen?.(verdict.tokenId);

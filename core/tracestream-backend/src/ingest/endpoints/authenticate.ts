@@ -16,7 +16,9 @@ import {
 import { extractIngestToken } from "@checkstack/tracestream-common";
 import {
   PreAuthRateLimiter,
+  rateLimited,
   refuseUnauthenticated,
+  TooManyLookupsError,
   type IngestAuthenticator,
 } from "@checkstack/ingest-utils";
 
@@ -57,7 +59,14 @@ export async function authenticateRequest({
   });
   if (!token) return refuse("missing cktr_ source token");
 
-  const verdict = await auth.verify(token);
+  let verdict;
+  try {
+    verdict = await auth.verify(token);
+  } catch (error) {
+    // The token was not checked: the sender comes again, nothing counts as wrong.
+    if (error instanceof TooManyLookupsError) return rateLimited(1);
+    throw error;
+  }
   if (!verdict.ok) return refuse(unauthorizedMessage(verdict.reason));
   return { streamId: verdict.resourceId, tokenId: verdict.tokenId };
 }
