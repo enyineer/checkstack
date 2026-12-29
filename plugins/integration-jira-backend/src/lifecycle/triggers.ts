@@ -57,7 +57,9 @@ export const issueChangedPayloadSchema = z.object({
   connectionId: z.string().describe("Jira connection the issue was observed on"),
   contextKey: z
     .string()
-    .describe("Per-issue key (`<connectionId>:<issueKey>`) scoping artifacts and waits to this issue"),
+    .describe(
+      "Per-issue key (`<connectionId>:<issueKey>`) scoping artifacts and waits to this issue. When a move to another project made the issue stop matching, it still names the key the issue had while it matched",
+    ),
   issueKey: z.string().describe("Issue key, e.g. OPS-123"),
   issueUrl: z.string().describe("Browser URL of the issue"),
   projectKey: z.string().describe("Project key"),
@@ -189,6 +191,19 @@ const matchedBefore = (payload: IssueChangedPayload, filter: IssueFilter) =>
   payload.previous !== null &&
   matchesIssueFilter({ issue: payload.previous, filter });
 
+/**
+ * Whether this event is scoped to the issue's current key. A move to another
+ * project arrives twice (see `emitChange` in the poller): under the old key,
+ * which only "stopped matching" may take, and under the new one, which is for
+ * everything else.
+ */
+const scopedToCurrentKey = ({ contextKey, connectionId, issueKey }: IssueChangedPayload) =>
+  contextKey === buildIssueContextKey({ connectionId, issueKey });
+
+const scopedToPreviousKey = ({ contextKey, connectionId, previous }: IssueChangedPayload) =>
+  previous !== null &&
+  contextKey === buildIssueContextKey({ connectionId, issueKey: previous.issueKey });
+
 export function isIssueCreated(payload: IssueChangedPayload, config: unknown): boolean {
   const filter = parseFor({ schema: issueFilterConfigSchema, config, payload });
   return !!filter && payload.event === "created" && matchesNow(payload, filter);
@@ -196,7 +211,7 @@ export function isIssueCreated(payload: IssueChangedPayload, config: unknown): b
 
 export function isIssueUpdated(payload: IssueChangedPayload, config: unknown): boolean {
   const filter = parseFor({ schema: updatedConfigSchema, config, payload });
-  if (!filter || payload.event !== "updated") return false;
+  if (!filter || payload.event !== "updated" || !scopedToCurrentKey(payload)) return false;
   // Only changes WHILE matching: a change that makes the issue start or stop
   // matching is reported by issue_matched / issue_unmatched, so a lifecycle
   // automation never sees "opened" and "updated" for the same edit.
@@ -209,7 +224,7 @@ export function isIssueUpdated(payload: IssueChangedPayload, config: unknown): b
 
 export function isIssueMatched(payload: IssueChangedPayload, config: unknown): boolean {
   const filter = parseFor({ schema: issueFilterConfigSchema, config, payload });
-  if (!filter || payload.event === "deleted") return false;
+  if (!filter || payload.event === "deleted" || !scopedToCurrentKey(payload)) return false;
   if (!matchesNow(payload, filter)) return false;
   if (payload.event === "created") return true;
   // A previously-unseen (pre-baseline) issue has no previous snapshot: we
@@ -219,7 +234,7 @@ export function isIssueMatched(payload: IssueChangedPayload, config: unknown): b
 
 export function isIssueUnmatched(payload: IssueChangedPayload, config: unknown): boolean {
   const filter = parseFor({ schema: issueFilterConfigSchema, config, payload });
-  if (!filter || !matchedBefore(payload, filter)) return false;
+  if (!filter || !scopedToPreviousKey(payload) || !matchedBefore(payload, filter)) return false;
   // A deleted issue stops matching by definition (its last state is in both
   // `issue` and `previous`).
   return payload.event === "deleted" || !matchesNow(payload, filter);
@@ -235,7 +250,7 @@ export function isIssueStatusChanged(
   config: unknown,
 ): boolean {
   const filter = parseFor({ schema: statusChangedConfigSchema, config, payload });
-  if (!filter || payload.event !== "updated") return false;
+  if (!filter || payload.event !== "updated" || !scopedToCurrentKey(payload)) return false;
   if (!payload.changes.statusChanged && !payload.changes.statusCategoryChanged) {
     return false;
   }

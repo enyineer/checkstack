@@ -368,6 +368,19 @@ describe("simulation: mirror Jira issues as incidents", () => {
     expect([...runs.runs.values()].filter((r) => r.status !== "success")).toEqual([]);
   });
 
+  it("resolves the incident when the issue is moved to another project", async () => {
+    const { jira, tick, incidents, runs } = await setupWorld();
+    await tick(T0);
+    jira.upsert(at(1), { issueId: "2", issueKey: "OPS-42", summary: "Checkout", labels: ["checkstack"] });
+    await tick(at(2));
+    expect(incidents.map((i) => i.status)).toEqual(["investigating"]);
+
+    jira.upsert(at(3), { issueId: "2", issueKey: "NEW-7", projectKey: "NEW" });
+    await tick(new Date(at(2).getTime() + SWEEP_INTERVAL_MS));
+    expect(incidents.map((i) => i.status)).toEqual(["resolved"]);
+    expect([...runs.runs.values()].filter((r) => r.status !== "success")).toEqual([]);
+  });
+
   it("does nothing on update / close for an issue that never got an incident", async () => {
     const { jira, tick, incidents, runs } = await setupWorld();
     // OPS-9 already carried the label BEFORE the automation started watching.
