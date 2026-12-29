@@ -4,7 +4,7 @@
  * Two distinct actions, intentionally kept apart because the editor,
  * runtime, security boundary, and result shape all differ:
  *
- *   - `run_shell` — bash via `defaultShellScriptRunner` (`sh -c`).
+ *   - `run_shell` — POSIX sh via `defaultShellScriptRunner` (`sh -c`).
  *     Operator authors a shell script in the Monaco shell editor.
  *     Produces `shell.result` (`{ exitCode, stdout, stderr, ... }`).
  *
@@ -241,7 +241,7 @@ export function createShellRunAction(
     // These steps have their own sandboxed test panel (`testScript`), which
     // runs the code against a fake context and shows its output.
     label: "Run shell script",
-    description: "Execute a bash script and capture its output",
+    description: "Run a shell script (POSIX sh) and capture its output",
     category: "Script",
     icon: "Terminal",
     config: new Versioned({

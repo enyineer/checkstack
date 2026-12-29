@@ -106,8 +106,8 @@ export const Shell: Story = {
     <Demo
       language="shell"
       minHeight="120px"
-      initial={`#!/usr/bin/env bash
-set -euo pipefail
+      initial={`#!/bin/sh
+set -eu
 
 curl -fsS "$TARGET_URL" > /dev/null && echo "up" || echo "down"`}
     />

@@ -60,6 +60,10 @@ describe("automation script contexts (contributed to the AI platform)", () => {
     expect(result.stdout).toContain("event incident.created");
   }, 30_000);
 
+  test("the shell starter needs nothing but a POSIX sh", () => {
+    expect(byId("automation-action-shell").starterExample).not.toMatch(/bash|pipefail/);
+  });
+
   test("the shell starter prints the event", async () => {
     const result = await defaultShellScriptRunner.run({
       script: byId("automation-action-shell").starterExample,

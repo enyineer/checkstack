@@ -75,8 +75,8 @@ export const AUTOMATION_SCRIPT_CONTEXTS: readonly ScriptContextDefinition[] = [
     allowsManagedPackages: false,
     shellEnv: AUTOMATION_SHELL_ENV,
     starterExample: [
-      "#!/usr/bin/env bash",
-      "set -euo pipefail",
+      "#!/bin/sh",
+      "set -eu",
       'echo "handling event $CHECKSTACK_TRIGGER_EVENT"',
     ].join("\n"),
   },
@@ -152,7 +152,7 @@ export function createAutomationGetScriptContextTool(): RegisteredAiTool<
     id: "automation.getScriptContext",
     label: "Get the automation script context",
     description:
-      "Return the SDK symbols, imports and type signatures available to an automation action script in a given context (automation-action-script for TypeScript, automation-action-shell for shell). This is the automation counterpart of {{tool:healthcheck.getScriptContext}}. Use it before drafting or testing a script so you import the correct module and helper and match the runtime context shape.",
+      "Return the SDK symbols, imports and type signatures available to an automation action script in a given context (automation-action-script for TypeScript, automation-action-shell for shell). This is the automation counterpart of {{tool:healthcheck.getScriptContext}}. Use it before drafting or testing a script so you import the correct module and helper and match the runtime context shape. A shell script runs under plain `sh`, not bash: use `set -eu` without `-o pipefail`, and no arrays, `[[ ]]` or `<<<`.",
     effect: "read",
     input: AutomationGetScriptContextInputSchema,
     output: GetScriptContextOutputSchema,
