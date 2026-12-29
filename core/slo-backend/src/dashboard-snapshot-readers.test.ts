@@ -1,12 +1,45 @@
 import { describe, expect, it } from "bun:test";
+import { filterReadableObjectIds } from "@checkstack/backend-api";
 import type { DashboardSnapshotReadArgs } from "@checkstack/dashboards-backend-api";
-import type { SloObjectivesQuery } from "@checkstack/slo-common";
+import { sloAccess, sloResourceTypes, type SloObjectivesQuery } from "@checkstack/slo-common";
+import { createInheritanceWorld, PRIVATE_MARKER, teamRole } from "@checkstack/test-utils-backend";
 import { sloObjectivesSnapshotReader } from "./dashboard-snapshot-readers";
 
 const item = {
   objective: { id: "obj-1", name: "Availability", target: 99.9, windowDays: 30 },
   status: { healthCheckConfigurationName: null },
 };
+
+/**
+ * The platform's real decision for a creator who holds the global SLO rule.
+ * Every objective outside `allowed` is private to a team the creator is not in.
+ */
+function gateFor(allowed: string[]): DashboardSnapshotReadArgs<SloObjectivesQuery>["gate"] {
+  const rule = sloAccess.slo.read;
+  const objectType = sloResourceTypes.slo;
+  const world = createInheritanceWorld({ childType: objectType, kind: "operational" });
+  world.setTeams({ userId: "creator", teamIds: [] });
+  if (!allowed.includes("obj-1")) {
+    world.setChildTuples({
+      childId: "obj-1",
+      tuples: [PRIVATE_MARKER, teamRole({ teamId: "red", role: "viewer" })],
+    });
+  }
+  return async ({ accessRule, resourceType, ids }) => {
+    const readable = await filterReadableObjectIds({
+      user: {
+        type: "user",
+        id: "creator",
+        accessRules: [rule.qualifiedId],
+      },
+      auth: world.auth,
+      objectType: resourceType ?? objectType,
+      rule: accessRule,
+      ids,
+    });
+    return ids.filter((id) => readable.has(id));
+  };
+}
 
 function args({
   mode,
@@ -36,7 +69,7 @@ function args({
     },
     maxDataPoints: 300,
     readIssues: async () => [],
-    gate: async ({ ids }) => ids.filter((id) => allowed.includes(id)),
+    gate: gateFor(allowed),
     rpcClient: {
       forPlugin: () => client,
     } as unknown as DashboardSnapshotReadArgs<SloObjectivesQuery>["rpcClient"],
