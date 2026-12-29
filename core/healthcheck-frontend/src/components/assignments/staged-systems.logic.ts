@@ -294,6 +294,40 @@ export function setInherited({
   }
 }
 
+/**
+ * The staged changes after a save: what was written is gone from the list, and
+ * what the person changed while it ran stays staged. `server` is the baseline
+ * the save started from.
+ */
+export function unstageSaved({
+  current,
+  sent,
+  server,
+  savedSystemIds,
+}: {
+  current: StagedSystems;
+  sent: StagedSystems;
+  server: ReadonlyArray<AssignmentRow>;
+  savedSystemIds: ReadonlySet<string>;
+}): StagedSystems {
+  /** What a set of staged changes makes of one system; `undefined` = not assigned. */
+  const wanted = (staged: StagedSystems, id: string): AssignmentRow | undefined =>
+    staged.removed.includes(id)
+      ? undefined
+      : (staged.rows[id] ?? server.find((row) => row.systemId === id));
+  const rows = Object.fromEntries(
+    Object.entries(current.rows).filter(([id]) => !savedSystemIds.has(id)),
+  );
+  const removed = current.removed.filter((id) => !savedSystemIds.has(id));
+  for (const id of savedSystemIds) {
+    const now = wanted(current, id);
+    if (isDeepEqual(now, wanted(sent, id))) continue;
+    if (now) rows[id] = now;
+    else removed.push(id);
+  }
+  return { rows, removed };
+}
+
 // --- Writes -----------------------------------------------------------------------
 
 /** One system write of the Save, in order. */

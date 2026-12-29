@@ -97,6 +97,7 @@ import { evaluateHealthStatus } from "./state-evaluator";
 import { computeHealthState, type HealthState } from "./health-state";
 import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
 import { stateThresholds } from "./state-thresholds-migrations";
+import { assertReachableThresholds } from "./threshold-reach";
 import { deleteHealthCheckProblems } from "./problem-reporter";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
@@ -403,6 +404,7 @@ export class HealthCheckService {
     input: CreateHealthCheckConfiguration,
     options?: WriteTransactionOptions<{ id: string }>,
   ): Promise<HealthCheckConfiguration> {
+    assertReachableThresholds({ thresholds: input.assignmentDefaults?.stateThresholds });
     // Rules are validated against each collector's result contract (invalid
     // regex / path / field rejected at save) and stored with stable ids.
     const data = {
@@ -670,6 +672,7 @@ export class HealthCheckService {
     | { configuration: HealthCheckConfiguration; propagation: AssignmentDefaultsPropagation }
     | undefined
   > {
+    assertReachableThresholds({ thresholds: requested.assignmentDefaults?.stateThresholds });
     const mergeSecrets = options?.mergeSecrets ?? true;
     const stored = requested.collectors ? await this.getConfiguration(id) : undefined;
     const input: UpdateHealthCheckConfiguration = requested.collectors
@@ -1107,6 +1110,7 @@ export class HealthCheckService {
       satelliteEnvironmentIds,
       inherit,
     } = props;
+    assertReachableThresholds({ thresholds: props.stateThresholds });
 
     const enabled = await this.db.transaction(async (tx) => {
       // Lock the configuration row: a concurrent defaults change rewrites the
@@ -1284,6 +1288,8 @@ export class HealthCheckService {
       inherit,
     } = props;
     // The same rule checks as createConfiguration.
+    assertReachableThresholds({ thresholds: props.stateThresholds });
+    assertReachableThresholds({ thresholds: configuration.assignmentDefaults?.stateThresholds });
     const collectors = newCollectorEntries({
       collectors: configuration.collectors,
       collectorRegistry: this.collectorRegistry,

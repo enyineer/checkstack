@@ -8,6 +8,7 @@ import {
   type StateThresholds,
 } from "@checkstack/healthcheck-common";
 import { countLabel } from "@checkstack/common";
+import { unreachableLevels } from "../threshold-reach";
 
 /** One model-actionable validation issue: where it is and how to fix it. */
 export interface AssignmentOptionIssue {
@@ -130,16 +131,11 @@ function validateStateThresholds({
     });
   }
 
-  if (thresholds.mode === "window") {
-    for (const level of ["degraded", "unhealthy"] as const) {
-      const count = thresholds[level].minFailureCount;
-      if (count > thresholds.windowSize) {
-        issues.push({
-          path: ["stateThresholds", level, "minFailureCount"],
-          message: `${level}.minFailureCount (${count}) is above windowSize (${thresholds.windowSize}), so it can never be reached. Fix: lower it to at most ${thresholds.windowSize} or raise windowSize.`,
-        });
-      }
-    }
+  for (const { level, count, windowSize } of unreachableLevels({ thresholds })) {
+    issues.push({
+      path: ["stateThresholds", level, "minFailureCount"],
+      message: `${level}.minFailureCount (${count}) is above windowSize (${windowSize}), so it can never be reached. Fix: lower it to at most ${windowSize} or raise windowSize.`,
+    });
   }
 
   return issues;

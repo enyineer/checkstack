@@ -5,6 +5,7 @@
  */
 import { countLabel, issueText, requiredMessage } from "@checkstack/common";
 import { thresholdCountsValid } from "../assignments/assignment-editor.logic";
+import type { SystemWrite } from "../assignments/staged-systems.logic";
 import type { AssignmentDefaults, HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
 import { healthCheckEditorSectionAnchor } from "@checkstack/healthcheck-common";
 import type { EditorIssue as KitEditorIssue, FieldProblem } from "@checkstack/ui";
@@ -96,6 +97,8 @@ export interface EditorIssueInput {
   strategyProblems?: ReadonlyArray<FieldProblem>;
   /** entry id -> what that check item's form reports, in the order of its fields. */
   itemProblems?: Readonly<Record<string, ReadonlyArray<FieldProblem>>>;
+  /** What Save would write for the assigned systems. */
+  systemWrites?: ReadonlyArray<SystemWrite>;
   /** Why the check would test nothing (`checkItemsNote`), if saving is blocked for it. */
   missingItems?: string;
 }
@@ -207,6 +210,7 @@ export function editorIssues({
   strategyProblems,
   itemProblems,
   missingItems,
+  systemWrites = [],
 }: EditorIssueInput): EditorIssue[] {
   const issues: EditorIssue[] = [];
   const what = sectionAnchor("what");
@@ -270,6 +274,15 @@ export function editorIssues({
       section: "alerting",
       anchor: "hc-defaults-thresholds-degraded",
       message: "Fix the failed-run counts.",
+    });
+  }
+  for (const write of systemWrites) {
+    if (write.kind !== "associate" || !write.body.stateThresholds) continue;
+    if (thresholdCountsValid({ thresholds: write.body.stateThresholds })) continue;
+    issues.push({
+      section: "where",
+      anchor: "hc-systems",
+      message: `Fix the failed-run counts of ${write.systemName || "the new system"}.`,
     });
   }
   if (needsManagedSystem) {
