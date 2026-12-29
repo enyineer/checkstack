@@ -167,6 +167,10 @@ describe("findMissingAllowedHosts", () => {
       "https://api.example.com:{{ environment.port }}/x",
       "{{ environment.scheme }}://api.example.com/x",
       "${{ env.BASE }}{{ environment.path }}",
+      "https://${{ environment.host }}/x",
+      "https://${{ system.metadata.host }}/x",
+      "https://${{ env.A || environment.host }}/x",
+      "https://${{ steps.login }}/x",
     ]) {
       expect([url, templated(url)]).toEqual([url, true]);
     }
@@ -174,6 +178,9 @@ describe("findMissingAllowedHosts", () => {
       "https://api.example.com/{{ environment.path }}",
       "https://api.example.com?x={{ environment.id }}",
       "${{ env.BASE_URL }}/login",
+      "https://${{env.HOST}}/{{ environment.path }}",
+      "https://${{ steps.login.host }}/x",
+      "https://${{ secrets.api-host }}/x",
     ]) {
       expect([url, templated(url)]).toEqual([url, false]);
     }
