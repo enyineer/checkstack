@@ -21,8 +21,11 @@ export interface PrefetchDatabase {
   close(): Promise<void>;
 }
 
+/** Like the app: stored times are UTC, whatever zone the server is set to. */
+const UTC = "-c TimeZone=UTC";
+
 const searchPath = ({ pluginId }: { pluginId: string }) =>
-  `-c search_path=${getPluginSchemaName(pluginId)},public`;
+  `${UTC} -c search_path=${getPluginSchemaName(pluginId)},public`;
 
 export function openDatabase({
   connectionString,
@@ -30,11 +33,11 @@ export function openDatabase({
   connectionString: string;
 }): PrefetchDatabase {
   const pools: Pool[] = [];
-  const open = (options?: string) => {
+  const open = (options: string = UTC) => {
     const pool = new Pool({
       connectionString,
       max: 2,
-      ...(options ? { options } : {}),
+      options,
     });
     // A pool emits 'error' for an idle client that died; without a listener it would crash the process.
     pool.on("error", () => {});
