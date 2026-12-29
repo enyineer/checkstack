@@ -1,4 +1,4 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, whenInput } from "@checkstack/common";
 import { z } from "zod";
 import {
   projectFindTraceByIdForModel,
@@ -32,6 +32,7 @@ import {
   TraceStreamSchema,
   CreateTraceStreamSchema,
   UpdateTraceStreamSchema,
+  TraceStreamConfigInputSchema,
   SearchTracesSchema,
   SearchTracesResultSchema,
   GetTraceSchema,
@@ -51,6 +52,21 @@ import {
   StreamForPickerSchema,
   ListStreamSummariesResultSchema,
 } from "./schemas";
+
+/** Whether an update of a stream says how long its data is kept. */
+const changesRetention = whenInput({
+  schema: z.object({
+    body: z.object({ config: TraceStreamConfigInputSchema.optional() }),
+  }),
+  is: ({ body: { config } }) =>
+    [
+      config?.hotRetentionHours,
+      config?.retainedTraceRetentionDays,
+      config?.summaryRetentionDays,
+      config?.minuteRetentionHours,
+      config?.hourlyRetentionDays,
+    ].some((value) => value !== undefined),
+});
 
 /**
  * Trace stream RPC contract (oRPC contract-first). Every write proc declares
@@ -88,6 +104,8 @@ export const tracestreamContract = {
     ai: {
       label: "Update trace stream",
       effect: "mutate",
+      // Shorter retention deletes stored data at the next cleanup.
+      destructiveWhen: changesRetention,
       description:
         "Update a trace stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:tracestream.listStreams}}.",
     },

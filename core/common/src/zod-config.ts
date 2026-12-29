@@ -237,6 +237,13 @@ export interface RegistryConfigHint {
    * secret field the config omits, so a missing secret is not an issue.
    */
   secretsKept?: boolean;
+  /**
+   * The owner checks the config itself (it needs the stored object, or the
+   * config may hold templates), so the generated dry run does not. The marker
+   * then only says whose schema applies, which is how the assistant knows the
+   * secrets in it.
+   */
+  validatedByOwner?: boolean;
 }
 
 /**

@@ -227,7 +227,10 @@ describe("registryConfig markers", () => {
     );
     expect([...registries].toSorted()).toEqual([
       "auth.strategies",
+      "automation.actions",
       "gitops.providerType",
+      "healthcheck.collectors",
+      "healthcheck.strategies",
       "integration.providers",
       "notification.strategies",
       "secrets.backends",
@@ -245,9 +248,27 @@ describe("registryConfig markers", () => {
     expect(missing).toEqual([]);
   });
 
+  // Their owners check the whole draft themselves; the marker tells the
+  // assistant which fields of a config are secrets. The automation actions of
+  // a definition sit in a recursive union, so they are only seen in testStep.
+  test("only the registries whose owner checks the draft skip the dry run", () => {
+    const skipped = new Set(
+      marked.flatMap(({ fields }) =>
+        fields.filter(({ hint }) => hint.validatedByOwner).map(({ hint }) => hint.registry),
+      ),
+    );
+    expect([...skipped].toSorted()).toEqual([
+      "automation.actions",
+      "healthcheck.collectors",
+      "healthcheck.strategies",
+    ]);
+  });
+
   test("the generated dry run reports every issue of an invalid config", async () => {
     const problems: string[] = [];
-    for (const { spec, fields } of marked) {
+    for (const { spec, fields: allFields } of marked) {
+      const fields = allFields.filter(({ hint }) => !hint.validatedByOwner);
+      if (fields.length === 0) continue;
       const registryIds = new Set(fields.map(({ hint }) => hint.registry));
       const validators = new Map<string, ConfigRegistryValidator>(
         [...registryIds].map((id) => [

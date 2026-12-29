@@ -18,7 +18,7 @@ export function buildCompositeTools(): RegisteredAiTool[] {
   return [
     // Docs grounding (effect: "read"; composes the bundled docs index).
     ...createDocsTools(),
-    // URL introspection (effect: "read"): probe a public URL to see what it
+    // URL introspection (effect: "mutate"): probe a public URL to see what it
     // returns before drafting check assertions. SSRF-guarded (no internal hosts).
     createProbeUrlTool(),
     // Operator elicitation (effect: "read"): ask a question with clickable

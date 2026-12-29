@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, whenInput } from "@checkstack/common";
 import { storageAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -90,6 +90,11 @@ export const storageContract = {
     ai: {
       label: "Choose where new files go",
       effect: "mutate",
+      // Turning files off deletes the ones nobody uses.
+      destructiveWhen: whenInput({
+        schema: z.object({ adapterId: z.unknown() }),
+        is: ({ adapterId }) => adapterId === null,
+      }),
       description:
         "Choose the storage option (adapterId) for NEW small or large files. Existing files stay readable where they are; use {{tool:storage.startMove}} to move them. Pass null for large files to turn them off: files nobody uses anymore are deleted first, and it is refused while a feature still uses one. The option must be set up and tested first in Settings > Platform > Storage.",
       preview: {

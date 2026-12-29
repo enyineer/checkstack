@@ -5,6 +5,8 @@ import {
   createUIMessageStreamResponse,
   type ModelMessage,
   type LanguageModelUsage,
+  type StepResult,
+  type ToolSet,
 } from "ai";
 import { toRecord } from "@checkstack/common";
 import { formatAlwaysInjectPreamble } from "./memory-preamble";
@@ -56,6 +58,13 @@ import {
 import { planCompaction } from "./compaction.logic";
 import { renderRowsForSummary, summarizeTurns } from "./summarize-turns";
 import { executeTool } from "../tool-executor";
+import {
+  createToolInputRedactor,
+  maskSecretValues,
+  redactToolCallInputs,
+  type ToolInputRedactor,
+} from "../redact-input";
+import type { ActiveChatStreams } from "./active-streams";
 import type { GuidanceRegistry } from "../guidance";
 import { renderGuidanceSections } from "../guidance";
 import {
@@ -175,12 +184,25 @@ export function toModelMessages(row: {
   return [];
 }
 
+/** The token counts of a model call that the ledger is billed by. */
+type BilledUsage = Pick<LanguageModelUsage, "inputTokens" | "outputTokens">;
+
+function sumUsage(parts: readonly BilledUsage[]): BilledUsage {
+  let inputTokens = 0;
+  let outputTokens = 0;
+  for (const part of parts) {
+    inputTokens += part.inputTokens ?? 0;
+    outputTokens += part.outputTokens ?? 0;
+  }
+  return { inputTokens, outputTokens };
+}
+
 /**
  * Normalize the AI-SDK `LanguageModelUsage` (token fields are `number |
  * undefined`) into the spend ledger's input/output token counts. A provider
  * that omits a count contributes 0 — the cap never crashes on missing usage.
  */
-function usageTokens(usage: LanguageModelUsage): {
+function usageTokens(usage: BilledUsage): {
   inputTokens: number;
   outputTokens: number;
 } {
@@ -420,6 +442,9 @@ export function buildChatToolCallbacks({
         };
         return duplicate;
       }
+      // Reserved before the first `await`: a model can send the same call twice
+      // in one step, and both run at the same time.
+      handledThisTurn.add(key);
       let proposal;
       try {
         proposal = await proposeApply.propose({
@@ -431,22 +456,22 @@ export function buildChatToolCallbacks({
           rpcClient,
         });
       } catch (error) {
+        // Nothing was proposed, so a retry is allowed.
+        handledThisTurn.delete(key);
         // Semantic validation failure: feed the issues back to the model to
-        // self-correct rather than surfacing a raw error to the operator. The
-        // turn-key is NOT recorded, so the corrected retry is allowed.
+        // self-correct rather than surfacing a raw error to the operator.
         if (error instanceof ToolValidationError) {
           return toValidationFeedback({ toolName: tool.id, error });
         }
         throw error;
       }
-      handledThisTurn.add(key);
       const card: ConfirmCardResult = {
         __confirm: true,
         // Structured "proposal succeeded, now awaiting the operator" marker so
         // the model keys on state, not the `note` prose, and stops re-proposing.
         status: "awaiting_operator",
         toolName: tool.id,
-        effect: tool.effect === "destructive" ? "destructive" : "mutate",
+        effect: proposal.effect,
         summary: proposal.summary,
         token: proposal.token,
         payload: proposal.payload,
@@ -484,6 +509,9 @@ export function buildChatToolCallbacks({
         };
         return duplicate;
       }
+      // Reserved before the first `await`: a model can send the same call twice
+      // in one step, and both run at the same time.
+      handledThisTurn.add(key);
       let proposal;
       try {
         proposal = await proposeApply.propose({
@@ -495,6 +523,7 @@ export function buildChatToolCallbacks({
           rpcClient,
         });
       } catch (error) {
+        handledThisTurn.delete(key);
         // Same self-correction loop as the propose path: a validation failure
         // becomes model-facing feedback, never a silent auto-apply of a broken
         // draft or a raw error to the operator.
@@ -503,13 +532,18 @@ export function buildChatToolCallbacks({
         }
         throw error;
       }
-      const applied = await proposeApply.apply({
-        principal: applyPrincipal,
-        token: proposal.token,
-        transport: "chat",
-        rpcClient,
-      });
-      handledThisTurn.add(key);
+      let applied;
+      try {
+        applied = await proposeApply.apply({
+          principal: applyPrincipal,
+          token: proposal.token,
+          transport: "chat",
+          rpcClient,
+        });
+      } catch (error) {
+        handledThisTurn.delete(key);
+        throw error;
+      }
       const result: AutoAppliedResult = {
         __applied: true,
         toolName: tool.id,
@@ -550,6 +584,8 @@ export function createChatService({
   internalUrl,
   budgetMax,
   classifierGenerate,
+  redactInput = createToolInputRedactor(),
+  turns,
 }: {
   resolver: AiToolResolver;
   proposeApply: ProposeApplyService;
@@ -578,6 +614,13 @@ export function createChatService({
    * fake). Defaults to a `generateText` against the turn's resolved model.
    */
   classifierGenerate?: ClassifierTextGenerator;
+  /** Finds the secrets in a call's arguments. Default: by schema and field name only. */
+  redactInput?: ToolInputRedactor;
+  /**
+   * The turns running on this server: `signal` stops them on a graceful
+   * shutdown, and `trackTurn` makes the shutdown wait until they are written down.
+   */
+  turns?: Pick<ActiveChatStreams, "signal" | "trackTurn">;
 }) {
   /**
    * Resolve the per-turn model context shared by every model call in a turn:
@@ -606,7 +649,7 @@ export function createChatService({
       requested: model ?? conversation.model ?? undefined,
     });
     const languageModel = buildLanguageModel({ connection, model: resolvedModel });
-    const recordUsage = async (usage: LanguageModelUsage): Promise<void> => {
+    const recordUsage = async (usage: BilledUsage): Promise<void> => {
       try {
         await recordSpend({
           db,
@@ -657,7 +700,7 @@ export function createChatService({
     rows: AiMessageRow[];
     connection: OpenAiCompatibleConnection;
     languageModel: ReturnType<typeof buildLanguageModel>;
-    recordUsage: (usage: LanguageModelUsage) => Promise<void>;
+    recordUsage: (usage: BilledUsage) => Promise<void>;
     memoryPreamble: string;
     skillPreamble: string;
   }): Promise<{ modelMessages: ModelMessage[]; summaryPreamble: string }> => {
@@ -817,7 +860,7 @@ export function createChatService({
     forwardHeaders: Record<string, string>;
     resolvedModel: string;
     languageModel: ReturnType<typeof buildLanguageModel>;
-    recordUsage: (usage: LanguageModelUsage) => Promise<void>;
+    recordUsage: (usage: BilledUsage) => Promise<void>;
     modelMessages: ModelMessage[];
     /** The operator's IANA timezone (from the browser), folded into the prompt. */
     timeZone?: string;
@@ -883,6 +926,76 @@ export function createChatService({
       }),
     });
 
+    let persisted: Promise<void> | undefined;
+    const persistTurn = async ({
+      text,
+      steps,
+      usage,
+    }: {
+      text: string;
+      steps: ReadonlyArray<StepResult<ToolSet>>;
+      usage: BilledUsage;
+    }): Promise<void> => {
+      // Collect the canonical AI-SDK ResponseMessage[] across EVERY step
+      // (assistant tool-call parts + tool-result parts) so a resumed
+      // conversation replays the full tool-call history, not just text.
+      // Scrubbing happens on the write path (appendMessage).
+      const replayMessages: Array<Record<string, unknown>> = [];
+      for (const step of steps) {
+        for (const m of step.response.messages) {
+          replayMessages.push(toRecord(m));
+        }
+      }
+      // Persist the assistant turn. Tool RESULTS are redacted by the source
+      // procedures and the integration credential is never seen by the model,
+      // but a call that SETS a secret carries it in its arguments: those are
+      // masked here, along with every place the turn repeats them.
+      if (text.length > 0 || replayMessages.length > 0) {
+        try {
+          const { messages, secrets } = await redactToolCallInputs({
+            messages: replayMessages,
+            schemaOf: (toolName) =>
+              allowed.find((tool) => tool.id === toolName)?.input,
+            redactInput,
+          });
+          await conversations.appendMessage({
+            conversationId,
+            role: "assistant",
+            content: { text: maskSecretValues({ value: text, secrets }) },
+            modelMessages: messages.length > 0 ? messages : undefined,
+          });
+        } catch {
+          // Best-effort persistence; a write failure must not crash the stream.
+        }
+      }
+      // Persist the tools this turn activated (found via `ai.findTools` or
+      // used) so later turns - on any pod - keep offering them.
+      try {
+        const activated = mergeActivatedToolNames({
+          coreNames,
+          persistedNames,
+          steps,
+          availableNames,
+        });
+        const changed =
+          activated.length !== persistedNames.length ||
+          activated.some((name) => !persistedNames.includes(name));
+        if (changed) {
+          await conversations.setActivatedTools({
+            id: conversationId,
+            userId: principal.type === "user" ? principal.id : "",
+            tools: activated,
+          });
+        }
+      } catch {
+        // Best-effort: a write failure only costs a re-discovery next turn.
+      }
+      // Record the turn's token usage into the shared spend ledger so the
+      // per-integration cap is counted cross-pod (best-effort; see
+      // recordUsage). Fail-open on recording, never on enforcement.
+      await recordUsage(usage);
+    };
+
     const result = streamText({
       model: languageModel,
       // PROMPT-CACHE FRIENDLY ORDERING (Phase 3): the STABLE base prompt comes
@@ -928,60 +1041,34 @@ export function createChatService({
       messages: normalizeModelMessages(modelMessages),
       tools: sdkTools,
       stopWhen: stepCountIs(MAX_STEPS),
-      onFinish: async ({ text, steps, totalUsage }) => {
-        // Collect the canonical AI-SDK ResponseMessage[] across EVERY step
-        // (assistant tool-call parts + tool-result parts) so a resumed
-        // conversation replays the full tool-call history, not just text.
-        // Scrubbing happens on the write path (appendMessage).
-        const replayMessages: Array<Record<string, unknown>> = [];
-        for (const step of steps) {
-          for (const m of step.response.messages) {
-            replayMessages.push(toRecord(m));
-          }
-        }
-        // Persist the assistant turn. Secrets never appear here: the model only
-        // ever sees tool RESULTS (which the source procedures already redact)
-        // and never the integration credential — and the write path scrubs any
-        // credential-shaped key/value regardless.
-        try {
-          await conversations.appendMessage({
-            conversationId,
-            role: "assistant",
-            content: { text },
-            modelMessages:
-              replayMessages.length > 0 ? replayMessages : undefined,
-          });
-        } catch {
-          // Best-effort persistence; a write failure must not crash the stream.
-        }
-        // Persist the tools this turn activated (found via `ai.findTools` or
-        // used) so later turns - on any pod - keep offering them.
-        try {
-          const activated = mergeActivatedToolNames({
-            coreNames,
-            persistedNames,
-            steps,
-            availableNames,
-          });
-          const changed =
-            activated.length !== persistedNames.length ||
-            activated.some((name) => !persistedNames.includes(name));
-          if (changed) {
-            await conversations.setActivatedTools({
-              id: conversationId,
-              userId: principal.type === "user" ? principal.id : "",
-              tools: activated,
-            });
-          }
-        } catch {
-          // Best-effort: a write failure only costs a re-discovery next turn.
-        }
-        // Record the turn's token usage into the shared spend ledger so the
-        // per-integration cap is counted cross-pod (best-effort; see
-        // recordUsage). Fail-open on recording, never on enforcement.
-        await recordUsage(totalUsage);
+      // The server is shutting down: the finished steps are kept, the unfinished
+      // one never reported its usage.
+      abortSignal: turns?.signal,
+      onAbort: ({ steps }) => {
+        persisted ??= persistTurn({
+          text: steps.map((step) => step.text).filter(Boolean).join("\n\n"),
+          steps,
+          usage: sumUsage(steps.map((step) => step.usage)),
+        });
+      },
+      onFinish: ({ text, steps, totalUsage }) => {
+        // The SDK also reports an aborted turn as finished.
+        persisted ??= persistTurn({ text, steps, usage: totalUsage });
+        return persisted;
       },
     });
+
+    // The turn runs to its end whether or not anyone still listens. The response
+    // body alone would stop the model at the next chunk when a reader closes the
+    // tab, and then nothing of the turn - not its answer, not the tools it ran,
+    // not the tokens it used - would be written down.
+    const settled = Promise.resolve(
+      // The response reports a stream error to the reader; here it only ends it.
+      result.consumeStream({ onError: () => {} }),
+    )
+      .catch(() => {})
+      .then(() => persisted);
+    turns?.trackTurn(settled);
 
     // Surface the REAL provider/stream error instead of the AI SDK's masked
     // generic "An error occurred". The provider's HTTP body (e.g. a 400
@@ -1338,6 +1425,7 @@ export function createChatService({
           decision,
           toolName: proposal.toolName,
           summary: proposal.summary,
+          result: proposal.result,
         }),
       });
 

@@ -16,7 +16,7 @@ function exposureOf(key: string) {
 
 describe("telemetry-common AI exposure completeness", () => {
   const keys = Object.keys(telemetryContract);
-  const EFFECTS: Record<string, string> = { createSource: "mutate", deleteSource: "destructive", listSources: "read", testSourceConfig: "read", testExistingSource: "read" };
+  const EFFECTS: Record<string, string> = { createSource: "mutate", deleteSource: "destructive", listSources: "read", testSourceConfig: "mutate", testExistingSource: "mutate" };
 
   it("declares ai on every procedure", () => {
     for (const key of keys) {

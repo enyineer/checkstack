@@ -1,7 +1,7 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
 import { defineResource } from "@checkstack/common";
-import { createMemoryTools, requiredSystemAction } from "./memory-tools";
+import { accessibleSystems, createMemoryTools, requiredSystemAction } from "./memory-tools";
 import type { AiMemoryStore } from "../memory-store";
 import type { AiMemoryRow } from "../schema";
 import type { ScopedSystemAccessResolver } from "../system-access-resolver";
@@ -324,5 +324,81 @@ describe("system memories over a connected app", () => {
     await expect(save(["ai.memory.manage"])).rejects.toThrow(/do not have access/);
     const store = await save(["ai.memory.manage", "catalog.system.manage"]);
     expect(store.saveOrUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("accessibleSystems", () => {
+  const all = Array.from({ length: 1200 }, (_, index) => `sys-${index}`);
+
+  test("a platform-wide rule still asks the resolver, which knows the private systems", async () => {
+    const resolver = fakeResolver(["open"]);
+    const allowed = await accessibleSystems({
+      principal: user(["*"]),
+      resolver,
+      candidateSystemIds: ["open", "private"],
+      action: "read",
+    });
+    expect([...allowed]).toEqual(["open"]);
+    expect(resolver.accessibleSystemIds).toHaveBeenCalledWith(
+      expect.objectContaining({ hasGlobalAccess: true }),
+    );
+  });
+
+  test("asks in parts the auth contract accepts", async () => {
+    const resolver = fakeResolver(all);
+    const allowed = await accessibleSystems({
+      principal: user(),
+      resolver,
+      candidateSystemIds: all,
+      action: "read",
+    });
+    expect(allowed.size).toBe(1200);
+    expect(resolver.accessibleSystemIds).toHaveBeenCalledTimes(3);
+  });
+
+  test("a trusted service gets everything without a question", async () => {
+    const resolver = fakeResolver([]);
+    const allowed = await accessibleSystems({
+      principal: { type: "service", pluginId: "ai" },
+      resolver,
+      candidateSystemIds: ["a"],
+      action: "read",
+    });
+    expect([...allowed]).toEqual(["a"]);
+    expect(resolver.accessibleSystemIds).not.toHaveBeenCalled();
+  });
+});
+
+describe("the preview of an update", () => {
+  test("shows what the memory says now and keeps what the call leaves out", async () => {
+    const store = fakeStore({
+      findDuplicate: mock(async () =>
+        row({ content: "old", alwaysInject: true, tags: ["ops"] }),
+      ),
+    });
+    const { save } = tools(store, fakeResolver([]));
+    const preview = await save.dryRun?.({
+      input: { scope: "user", recallHint: "hint", content: "new" },
+      principal: user(),
+      rpcClient: {} as never,
+      transport: "chat",
+    });
+    expect(preview?.diff).toEqual([
+      expect.objectContaining({ path: "content", before: "old", after: "new" }),
+    ]);
+  });
+
+  test("tells the store what the caller may take over", async () => {
+    const store = fakeStore();
+    const { save } = tools(store, fakeResolver(["sysX"]));
+    await save.execute({
+      input: { scope: "system", systemId: "sysX", recallHint: "h", content: "c" },
+      principal: user(),
+      rpcClient: {} as never,
+      transport: "automation",
+    });
+    expect(store.saveOrUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ author: { managesSystem: true, unattended: true } }),
+    );
   });
 });

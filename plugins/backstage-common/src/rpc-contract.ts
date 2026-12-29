@@ -310,7 +310,7 @@ export const backstageContract = {
     },
     ai: {
       label: "Apply team sync",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Apply the Backstage team sync for a provider: create the teams and add/remove the members a sync would. It never removes a manually added member. Preview the plan first with {{tool:backstage.previewTeamSync}}, confirm it, and pass its previewId. When the plan has changed since, nothing is applied: preview again.",
       preview: {

@@ -3,6 +3,7 @@ import {
   recallHintSimilarity,
   scoreMemory,
   isMemoryVisibleTo,
+  mayReplaceMemory,
   DEDUP_THRESHOLD,
 } from "./memory-store";
 
@@ -64,6 +65,26 @@ describe("isMemoryVisibleTo (the authoritative visibility rule)", () => {
       ),
     ).toBe(false);
   });
+});
+
+describe("mayReplaceMemory", () => {
+  const reader = { managesSystem: false, unattended: false };
+  const manager = { managesSystem: true, unattended: false };
+  const system = { scope: "system", ownerId: "me", alwaysInject: false } as const;
+  const cases = [
+    ["a reader updates their own note", system, reader, true],
+    ["a reader leaves somebody else's note alone", { ...system, ownerId: "x" }, reader, false],
+    ["a reader leaves an always-applied note alone, also their own", { ...system, alwaysInject: true }, reader, false],
+    ["a manager updates any note", { ...system, ownerId: "x", alwaysInject: true }, manager, true],
+    ["an unattended run never touches an always-applied one", { ...system, alwaysInject: true }, { ...manager, unattended: true }, false],
+    ["people update their own always-applied preference", { scope: "user", ownerId: "me", alwaysInject: true }, reader, true],
+    ["nobody updates another person's preference", { scope: "user", ownerId: "x", alwaysInject: false }, manager, false],
+  ] as const;
+  for (const [name, memory, author, expected] of cases) {
+    test(name, () => {
+      expect(mayReplaceMemory({ memory, ownerId: "me", author })).toBe(expected);
+    });
+  }
 });
 
 describe("recallHintSimilarity (dedup signal)", () => {

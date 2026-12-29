@@ -86,7 +86,9 @@ async function readCappedText(
 /**
  * `ai.probeUrl` - issue ONE outbound HTTP GET/HEAD so the assistant can see what
  * a URL actually returns (status, content type, a body sample) before drafting a
- * health check's assertions. `effect: "read"` (auto-runs).
+ * health check's assertions. `effect: "mutate"`: it stores nothing, but the
+ * model picks the address and what the URL carries, so the operator sees it
+ * first. An unattended run has nobody to look, so it is not offered there.
  *
  * SSRF DEFENSE (the request leaves the CORE BACKEND): the URL shape is validated
  * (`parseSafeProbeUrl` - http(s) only, no loopback/internal host, no private IP
@@ -114,11 +116,18 @@ export function createProbeUrlTool({
     label: "Probe a URL",
     description:
       "Make one outbound HTTP GET or HEAD request to a public URL and return its status code, content type, response headers, and a sample of the body. Use this to inspect what an endpoint returns (e.g. what GET https://foo.bar/status responds with) before drafting a health check's assertions, so you assert on the real response. Redirects are not followed (a 3xx returns its Location). Cannot reach private/internal addresses.",
-    effect: "read",
+    effect: "mutate",
+    transports: ["chat", "mcp"],
     input: ProbeUrlInputSchema,
     output: ProbeUrlOutputSchema,
     // Same broad chat-read surface as the docs/capability read tools.
     requiredAccessRules: [aiAccess.chatUse.qualifiedId],
+    async dryRun({ input }) {
+      return {
+        summary: `Send one ${input.method} request to ${input.url}.`,
+        payload: input,
+      };
+    },
     async execute({ input }: { input: ProbeUrlInput; principal: AuthUser }) {
       const { url, hostname } = parseSafeProbeUrl(input.url);
 

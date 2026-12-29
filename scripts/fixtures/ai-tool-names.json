@@ -28,7 +28,7 @@
       "effect": "read"
     },
     "ai_probeUrl": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "ai_saveMemory": {
       "effect": "mutate"
@@ -139,7 +139,7 @@
       "effect": "mutate"
     },
     "auth_decideAccountLinkRequests": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "auth_deleteApplication": {
       "effect": "destructive"
@@ -246,6 +246,9 @@
     "auth_myManageableTypes": {
       "effect": "read"
     },
+    "auth_myTeamGrantTypes": {
+      "effect": "read"
+    },
     "auth_pickResources": {
       "effect": "read"
     },
@@ -292,7 +295,7 @@
       "effect": "mutate"
     },
     "auth_testStrategy": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "auth_updateApplication": {
       "effect": "mutate"
@@ -301,16 +304,16 @@
       "effect": "mutate"
     },
     "auth_updateCustomRole": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "auth_updateStrategy": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "auth_updateTeam": {
       "effect": "mutate"
     },
     "auth_updateUserRoles": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "auth_writeRelation": {
       "effect": "mutate"
@@ -403,10 +406,10 @@
       "effect": "read"
     },
     "automation_setRunRetentionSettings": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "automation_testScript": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "automation_testStep": {
       "effect": "mutate"
@@ -424,7 +427,7 @@
       "effect": "mutate"
     },
     "backstage_applyTeamSync": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "backstage_confirmIdentityMapping": {
       "effect": "mutate"
@@ -465,6 +468,9 @@
     "cache_listEntries": {
       "effect": "read"
     },
+    "cache_testConnection": {
+      "effect": "mutate"
+    },
     "cache_updateConfiguration": {
       "effect": "mutate"
     },
@@ -476,6 +482,15 @@
     },
     "catalog_addSystemToGroup": {
       "effect": "mutate"
+    },
+    "catalog_bulkDeleteEnvironments": {
+      "effect": "destructive"
+    },
+    "catalog_bulkDeleteGroups": {
+      "effect": "destructive"
+    },
+    "catalog_bulkDeleteSystems": {
+      "effect": "destructive"
     },
     "catalog_createEnvironment": {
       "effect": "mutate"
@@ -682,7 +697,7 @@
       "effect": "read"
     },
     "gitops_triggerSync": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "gitops_updateProvider": {
       "effect": "mutate"
@@ -796,16 +811,16 @@
       "effect": "read"
     },
     "healthcheck_testNow": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "healthcheck_testScript": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "healthcheck_update": {
       "effect": "mutate"
     },
     "healthcheck_updateRetentionConfig": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "healthcheck_validateConfiguration": {
       "effect": "read"
@@ -879,6 +894,9 @@
     "integration_getConnectionOptions": {
       "effect": "read"
     },
+    "integration_getConnectionUsage": {
+      "effect": "read"
+    },
     "integration_listConnections": {
       "effect": "read"
     },
@@ -892,10 +910,10 @@
       "effect": "read"
     },
     "integration_testConnection": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "integration_testProviderConnection": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "integration_updateConnection": {
       "effect": "mutate"
@@ -1047,6 +1065,9 @@
     "maintenance_updateLink": {
       "effect": "mutate"
     },
+    "metricstream_countMetricsAcrossStreams": {
+      "effect": "read"
+    },
     "metricstream_countSeriesAcrossStreams": {
       "effect": "read"
     },
@@ -1101,6 +1122,9 @@
     "metricstream_metricBuckets": {
       "effect": "read"
     },
+    "metricstream_metricBucketsByLabel": {
+      "effect": "read"
+    },
     "metricstream_setSystemLinks": {
       "effect": "mutate"
     },
@@ -1129,7 +1153,7 @@
       "effect": "mutate"
     },
     "navigation_setFindabilitySettings": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "navigation_setPreferences": {
       "effect": "mutate"
@@ -1249,7 +1273,7 @@
       "effect": "mutate"
     },
     "notification_setRetentionSettings": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "notification_setTeamFollow": {
       "effect": "mutate"
@@ -1293,11 +1317,17 @@
     "oncall_addOverride": {
       "effect": "mutate"
     },
+    "oncall_createPagingSyncTarget": {
+      "effect": "mutate"
+    },
     "oncall_createPolicy": {
       "effect": "mutate"
     },
     "oncall_createSchedule": {
       "effect": "mutate"
+    },
+    "oncall_deletePagingSyncTarget": {
+      "effect": "destructive"
     },
     "oncall_deletePolicy": {
       "effect": "destructive"
@@ -1321,6 +1351,18 @@
       "effect": "read"
     },
     "oncall_listPages": {
+      "effect": "read"
+    },
+    "oncall_listPagingSyncConnections": {
+      "effect": "read"
+    },
+    "oncall_listPagingSyncProviders": {
+      "effect": "read"
+    },
+    "oncall_listPagingSyncServices": {
+      "effect": "read"
+    },
+    "oncall_listPagingSyncTargets": {
       "effect": "read"
     },
     "oncall_listPolicies": {
@@ -1380,6 +1422,15 @@
     "oncall_setTeamAttachment": {
       "effect": "mutate"
     },
+    "oncall_testPagingSyncConnection": {
+      "effect": "mutate"
+    },
+    "oncall_testScheduleProvider": {
+      "effect": "mutate"
+    },
+    "oncall_updatePagingSyncTarget": {
+      "effect": "mutate"
+    },
     "oncall_updatePolicy": {
       "effect": "mutate"
     },
@@ -1420,21 +1471,27 @@
       "effect": "read"
     },
     "outbound-proxy_testDownload": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "outbound-proxy_testMirrorRule": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "outbound-proxy_testTlsHost": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "outbound-proxy_updateOutboundProxySettings": {
       "effect": "mutate"
     },
+    "pluginmanager_getPluginTitles": {
+      "effect": "read"
+    },
     "pluginmanager_install": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "pluginmanager_list": {
+      "effect": "read"
+    },
+    "pluginmanager_listDataConflicts": {
       "effect": "read"
     },
     "pluginmanager_listEvents": {
@@ -1443,11 +1500,17 @@
     "pluginmanager_listExtensionPoints": {
       "effect": "read"
     },
-    "pluginmanager_previewInstall": {
+    "pluginmanager_listInstallSources": {
       "effect": "read"
+    },
+    "pluginmanager_previewInstall": {
+      "effect": "mutate"
     },
     "pluginmanager_previewUninstall": {
       "effect": "read"
+    },
+    "pluginmanager_resolveDataConflict": {
+      "effect": "mutate"
     },
     "pluginmanager_uninstall": {
       "effect": "destructive"
@@ -1477,7 +1540,7 @@
       "effect": "mutate"
     },
     "problems_setRetentionSettings": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "queue_getConfiguration": {
       "effect": "read"
@@ -1494,6 +1557,9 @@
     "queue_listJobs": {
       "effect": "read"
     },
+    "queue_testConnection": {
+      "effect": "mutate"
+    },
     "queue_updateConfiguration": {
       "effect": "mutate"
     },
@@ -1507,6 +1573,9 @@
       "effect": "destructive"
     },
     "satellite_getSatellite": {
+      "effect": "read"
+    },
+    "satellite_listCapabilityDescriptions": {
       "effect": "read"
     },
     "satellite_listSatellites": {
@@ -1543,7 +1612,7 @@
       "effect": "read"
     },
     "script-packages_installNow": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "script-packages_listPackages": {
       "effect": "read"
@@ -1564,7 +1633,7 @@
       "effect": "mutate"
     },
     "script-packages_setSandboxPolicy": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "script-packages_setSizeCapConfig": {
       "effect": "mutate"
@@ -1594,10 +1663,10 @@
       "effect": "mutate"
     },
     "secrets_setSecret": {
-      "effect": "mutate"
+      "effect": "destructive"
     },
     "secrets_testBackend": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "secrets_updateSecretPolicy": {
       "effect": "mutate"
@@ -1723,10 +1792,10 @@
       "effect": "read"
     },
     "telemetry_testExistingSource": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "telemetry_testSourceConfig": {
-      "effect": "read"
+      "effect": "mutate"
     },
     "telemetry_updateSource": {
       "effect": "mutate"
@@ -1869,6 +1938,9 @@
     "updates_getUpdatesSettings": {
       "effect": "read"
     },
+    "updates_getUpgradeSummary": {
+      "effect": "read"
+    },
     "updates_updateUpdatesSettings": {
       "effect": "mutate"
     },
@@ -1881,10 +1953,19 @@
     "usage-reporting_previewReport": {
       "effect": "read"
     },
+    "voice_addPronunciation": {
+      "effect": "mutate"
+    },
+    "voice_configureSpeechServer": {
+      "effect": "mutate"
+    },
     "voice_createCallFlow": {
       "effect": "mutate"
     },
     "voice_deleteCallFlow": {
+      "effect": "destructive"
+    },
+    "voice_deletePronunciation": {
       "effect": "destructive"
     },
     "voice_getAssistantSettings": {
@@ -1899,16 +1980,34 @@
     "voice_getProviderConfig": {
       "effect": "read"
     },
+    "voice_getSpeechLibrary": {
+      "effect": "read"
+    },
     "voice_getVoiceStatus": {
       "effect": "read"
     },
+    "voice_installSpeechEntry": {
+      "effect": "destructive"
+    },
     "voice_listCallFlows": {
+      "effect": "read"
+    },
+    "voice_listFlowNodeTypes": {
+      "effect": "read"
+    },
+    "voice_listPronunciations": {
       "effect": "read"
     },
     "voice_listProviders": {
       "effect": "read"
     },
     "voice_previewAssistantText": {
+      "effect": "read"
+    },
+    "voice_previewFlow": {
+      "effect": "read"
+    },
+    "voice_previewSpeech": {
       "effect": "read"
     },
     "voice_setActiveProvider": {
@@ -1920,11 +2019,32 @@
     "voice_setProviderConfig": {
       "effect": "mutate"
     },
+    "voice_setSpeechDefaults": {
+      "effect": "mutate"
+    },
+    "voice_setSpeechVoice": {
+      "effect": "mutate"
+    },
     "voice_testCall": {
       "effect": "mutate"
     },
+    "voice_testProviderConnection": {
+      "effect": "mutate"
+    },
+    "voice_testSpeechServer": {
+      "effect": "mutate"
+    },
+    "voice_uninstallSpeechEntry": {
+      "effect": "destructive"
+    },
     "voice_updateCallFlow": {
       "effect": "mutate"
+    },
+    "voice_updatePronunciation": {
+      "effect": "mutate"
+    },
+    "voice_validateFlow": {
+      "effect": "read"
     }
   },
   "aliases": {
@@ -2001,6 +2121,7 @@
     "auth.markEmailVerified": "auth_markEmailVerified",
     "auth.myAccessibleTypes": "auth_myAccessibleTypes",
     "auth.myManageableTypes": "auth_myManageableTypes",
+    "auth.myTeamGrantTypes": "auth_myTeamGrantTypes",
     "auth.pickResources": "auth_pickResources",
     "auth.previewRoleChange": "auth_previewRoleChange",
     "auth.removeRelation": "auth_removeRelation",
@@ -2070,10 +2191,14 @@
     "cache.getPlugins": "cache_getPlugins",
     "cache.getRuntimeStats": "cache_getRuntimeStats",
     "cache.listEntries": "cache_listEntries",
+    "cache.testConnection": "cache_testConnection",
     "cache.updateConfiguration": "cache_updateConfiguration",
     "catalog.addSystemContact": "catalog_addSystemContact",
     "catalog.addSystemLink": "catalog_addSystemLink",
     "catalog.addSystemToGroup": "catalog_addSystemToGroup",
+    "catalog.bulkDeleteEnvironments": "catalog_bulkDeleteEnvironments",
+    "catalog.bulkDeleteGroups": "catalog_bulkDeleteGroups",
+    "catalog.bulkDeleteSystems": "catalog_bulkDeleteSystems",
     "catalog.createEnvironment": "catalog_createEnvironment",
     "catalog.createGroup": "catalog_createGroup",
     "catalog.createSystem": "catalog_createSystem",
@@ -2205,6 +2330,7 @@
     "integration.deleteConnection": "integration_deleteConnection",
     "integration.getConnection": "integration_getConnection",
     "integration.getConnectionOptions": "integration_getConnectionOptions",
+    "integration.getConnectionUsage": "integration_getConnectionUsage",
     "integration.listConnections": "integration_listConnections",
     "integration.listConnectionSummaries": "integration_listConnectionSummaries",
     "integration.listProviders": "integration_listProviders",
@@ -2260,10 +2386,12 @@
     "maintenance.removeLink": "maintenance_removeLink",
     "maintenance.updateLink": "maintenance_updateLink",
     "maintenance.updateMaintenance": "maintenance_update",
+    "metricstream.countMetricsAcrossStreams": "metricstream_countMetricsAcrossStreams",
     "metricstream.countSeriesAcrossStreams": "metricstream_countSeriesAcrossStreams",
     "metricstream.createStream": "metricstream_createStream",
     "metricstream.deleteStream": "metricstream_deleteStream",
     "metricstream.getMetricBuckets": "metricstream_metricBuckets",
+    "metricstream.getMetricBucketsByLabel": "metricstream_metricBucketsByLabel",
     "metricstream.getStream": "metricstream_getStream",
     "metricstream.getStreamOverview": "metricstream_getStreamOverview",
     "metricstream.listImportantEvents": "metricstream_listImportantEvents",
@@ -2342,8 +2470,10 @@
     "oncall.acknowledgeNotifiedPage": "oncall_acknowledgeNotifiedPage",
     "oncall.acknowledgePage": "oncall_acknowledgePage",
     "oncall.addOverride": "oncall_addOverride",
+    "oncall.createPagingSyncTarget": "oncall_createPagingSyncTarget",
     "oncall.createPolicy": "oncall_createPolicy",
     "oncall.createSchedule": "oncall_createSchedule",
+    "oncall.deletePagingSyncTarget": "oncall_deletePagingSyncTarget",
     "oncall.deletePolicy": "oncall_deletePolicy",
     "oncall.deleteSchedule": "oncall_deleteSchedule",
     "oncall.getPage": "oncall_getPage",
@@ -2352,6 +2482,10 @@
     "oncall.listAttachmentsForSchedule": "oncall_listAttachmentsForSchedule",
     "oncall.listExternalPeople": "oncall_listExternalPeople",
     "oncall.listPages": "oncall_listPages",
+    "oncall.listPagingSyncConnections": "oncall_listPagingSyncConnections",
+    "oncall.listPagingSyncProviders": "oncall_listPagingSyncProviders",
+    "oncall.listPagingSyncServices": "oncall_listPagingSyncServices",
+    "oncall.listPagingSyncTargets": "oncall_listPagingSyncTargets",
     "oncall.listPolicies": "oncall_listPolicies",
     "oncall.listProviderConnections": "oncall_listProviderConnections",
     "oncall.listProviderSchedules": "oncall_listProviderSchedules",
@@ -2371,6 +2505,9 @@
     "oncall.setGroupAttachment": "oncall_setGroupAttachment",
     "oncall.setSystemAttachment": "oncall_setSystemAttachment",
     "oncall.setTeamAttachment": "oncall_setTeamAttachment",
+    "oncall.testPagingSyncConnection": "oncall_testPagingSyncConnection",
+    "oncall.testScheduleProvider": "oncall_testScheduleProvider",
+    "oncall.updatePagingSyncTarget": "oncall_updatePagingSyncTarget",
     "oncall.updatePolicy": "oncall_updatePolicy",
     "oncall.updateSchedule": "oncall_updateSchedule",
     "oncall.whoIsOnCallForGroup": "oncall_whoIsOnCallForGroup",
@@ -2388,12 +2525,16 @@
     "outbound-proxy.testMirrorRule": "outbound-proxy_testMirrorRule",
     "outbound-proxy.testTlsHost": "outbound-proxy_testTlsHost",
     "outbound-proxy.updateOutboundProxySettings": "outbound-proxy_updateOutboundProxySettings",
+    "pluginmanager.getPluginTitles": "pluginmanager_getPluginTitles",
     "pluginmanager.install": "pluginmanager_install",
     "pluginmanager.list": "pluginmanager_list",
+    "pluginmanager.listDataConflicts": "pluginmanager_listDataConflicts",
     "pluginmanager.listEvents": "pluginmanager_listEvents",
     "pluginmanager.listExtensionPoints": "pluginmanager_listExtensionPoints",
+    "pluginmanager.listInstallSources": "pluginmanager_listInstallSources",
     "pluginmanager.previewInstall": "pluginmanager_previewInstall",
     "pluginmanager.previewUninstall": "pluginmanager_previewUninstall",
+    "pluginmanager.resolveDataConflict": "pluginmanager_resolveDataConflict",
     "pluginmanager.uninstall": "pluginmanager_uninstall",
     "problems.getProblem": "problems_getProblem",
     "problems.getProblemCounts": "problems_getProblemCounts",
@@ -2409,11 +2550,13 @@
     "queue.getPlugins": "queue_getPlugins",
     "queue.getStats": "queue_getStats",
     "queue.listJobs": "queue_listJobs",
+    "queue.testConnection": "queue_testConnection",
     "queue.updateConfiguration": "queue_updateConfiguration",
     "queue.updateLagThresholds": "queue_updateLagThresholds",
     "satellite.createSatellite": "satellite_createSatellite",
     "satellite.deleteSatellite": "satellite_deleteSatellite",
     "satellite.getSatellite": "satellite_getSatellite",
+    "satellite.listCapabilityDescriptions": "satellite_listCapabilityDescriptions",
     "satellite.listSatellites": "satellite_listSatellites",
     "satellite.updateSatellite": "satellite_updateSatellite",
     "script-packages.addPackage": "script-packages_addPackage",
@@ -2535,24 +2678,41 @@
     "updates.checkNow": "updates_checkNow",
     "updates.getStatus": "updates_getStatus",
     "updates.getUpdatesSettings": "updates_getUpdatesSettings",
+    "updates.getUpgradeSummary": "updates_getUpgradeSummary",
     "updates.updateUpdatesSettings": "updates_updateUpdatesSettings",
     "usage-reporting.getLastReport": "usage-reporting_getLastReport",
     "usage-reporting.getStatus": "usage-reporting_getStatus",
     "usage-reporting.previewReport": "usage-reporting_previewReport",
+    "voice.addPronunciation": "voice_addPronunciation",
+    "voice.configureSpeechServer": "voice_configureSpeechServer",
     "voice.createCallFlow": "voice_createCallFlow",
     "voice.deleteCallFlow": "voice_deleteCallFlow",
+    "voice.deletePronunciation": "voice_deletePronunciation",
     "voice.getAssistantSettings": "voice_getAssistantSettings",
     "voice.getCall": "voice_getCall",
     "voice.getCallFlow": "voice_getCallFlow",
     "voice.getProviderConfig": "voice_getProviderConfig",
+    "voice.getSpeechLibrary": "voice_getSpeechLibrary",
     "voice.getVoiceStatus": "voice_getVoiceStatus",
+    "voice.installSpeechEntry": "voice_installSpeechEntry",
     "voice.listCallFlows": "voice_listCallFlows",
+    "voice.listFlowNodeTypes": "voice_listFlowNodeTypes",
+    "voice.listPronunciations": "voice_listPronunciations",
     "voice.listProviders": "voice_listProviders",
     "voice.previewAssistantText": "voice_previewAssistantText",
+    "voice.previewFlow": "voice_previewFlow",
+    "voice.previewSpeech": "voice_previewSpeech",
     "voice.setActiveProvider": "voice_setActiveProvider",
     "voice.setAssistantSettings": "voice_setAssistantSettings",
     "voice.setProviderConfig": "voice_setProviderConfig",
+    "voice.setSpeechDefaults": "voice_setSpeechDefaults",
+    "voice.setSpeechVoice": "voice_setSpeechVoice",
     "voice.testCall": "voice_testCall",
-    "voice.updateCallFlow": "voice_updateCallFlow"
+    "voice.testProviderConnection": "voice_testProviderConnection",
+    "voice.testSpeechServer": "voice_testSpeechServer",
+    "voice.uninstallSpeechEntry": "voice_uninstallSpeechEntry",
+    "voice.updateCallFlow": "voice_updateCallFlow",
+    "voice.updatePronunciation": "voice_updatePronunciation",
+    "voice.validateFlow": "voice_validateFlow"
   }
 }

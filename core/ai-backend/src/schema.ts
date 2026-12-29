@@ -224,10 +224,20 @@ export const aiToolCalls = pgTable(
      */
     appliedByKind: text("applied_by_kind"),
     appliedById: text("applied_by_id"),
-    /** dryRun preview / execute result snapshot (masked). */
+    /**
+     * What a proposal does (`summary`) and, for a short while after it was
+     * applied, what the call returned as the model may see it (`result`).
+     */
     resultSnapshot: jsonb("result_snapshot").$type<Record<string, unknown>>(),
-    /** The validated, ready-to-apply payload captured at propose time. */
-    proposedPayload: jsonb("proposed_payload").$type<Record<string, unknown>>(),
+    /**
+     * The validated, ready-to-apply payload captured at propose time, sealed
+     * (see `propose-apply/payload-seal.ts`). Only an open proposal has one: it
+     * is cleared once the proposal was applied or expired. An object is a row
+     * a server of an older version wrote.
+     */
+    proposedPayload: jsonb("proposed_payload").$type<
+      string | Record<string, unknown>
+    >(),
     error: text("error"),
     proposedAt: timestamp("proposed_at"),
     appliedAt: timestamp("applied_at"),

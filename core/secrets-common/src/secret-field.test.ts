@@ -3,6 +3,7 @@ import {
   secretNameSchema,
   secretTemplateSchema,
   collectSecretNames,
+  maskAroundSecretReferences,
 } from "./secret-field";
 import { secretEnvMappingSchema } from "./env-mapping";
 
@@ -85,5 +86,28 @@ describe("secretEnvMappingSchema", () => {
     expect(
       secretEnvMappingSchema.safeParse({ TOKEN: "1bad" }).success,
     ).toBe(false);
+  });
+});
+
+describe("maskAroundSecretReferences", () => {
+  const mask = (value: string) => maskAroundSecretReferences({ value, mask: "***" });
+
+  it("hides the literal text and keeps every reference", () => {
+    expect(mask("postgres://u:${{ secrets.PASS }}@${{secrets.HOST}}/db")).toEqual({
+      text: "***${{ secrets.PASS }}***${{secrets.HOST}}***",
+      literals: ["postgres://u:", "@", "/db"],
+    });
+    expect(mask("plain")).toEqual({ text: "***", literals: ["plain"] });
+  });
+
+  it("leaves a plain reference alone, also behind an auth scheme", () => {
+    for (const value of ["", "${{ secrets.A }}", "Bearer ${{ secrets.A }}"]) {
+      expect(mask(value)).toEqual({ text: value, literals: [] });
+    }
+  });
+
+  it("hides a scheme word that is the value itself", () => {
+    expect(mask("token").text).toBe("***");
+    expect(mask("${{ secrets.A }}token").text).toBe("${{ secrets.A }}***");
   });
 });

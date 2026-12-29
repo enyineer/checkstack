@@ -103,7 +103,7 @@ const res = await fetch(url, {
 return { ok: res.ok, status: res.status };
 ```
 
-The model validates any script with `automation.testScript` (which fans the draft out to the same fail-closed sandbox without persisting anything) before it proposes the automation.
+The model validates any script with `automation.testScript` (which fans the draft out to the same fail-closed sandbox without persisting anything) before it proposes the automation. Running code is not a read, so in approve mode the operator confirms the test on a card first.
 
 ## Gate with a side-effect-free condition
 

@@ -24,7 +24,7 @@ The loop offers the model exactly the tools the resolver allows for the logged-i
 - `destructive` tools, and `mutate` tools in the `approve` permission mode, never run inline. Their executor runs the `propose` dry-run and returns a confirm card carrying the single-use proposal token and the validated payload. Nothing is committed until the operator clicks Apply, which calls `applyTool` with the token. In the `auto` mode a `mutate` tool is proposed and applied server-side in one step; a `destructive` tool always needs the click.
 
 ```ts
-// Disposition of an offered tool, from its effect and the conversation's
+// Disposition of one call, from its effect and the conversation's
 // permission mode (the single source of truth for the gating tiers):
 decideToolDisposition({ effect, mode });
 // -> "auto-run" | "auto-apply" | "propose"
@@ -63,11 +63,11 @@ type ChatRequest = { conversationId: string; connectionId: string; model?: strin
 );
 ```
 
-The decision note handed to the model is derived SERVER-SIDE from the stored proposal (its tool name and the one-line summary captured at propose time), so no client-supplied text ever reaches the model. The note is EPHEMERAL: it is appended to that turn's history only and never persisted; the assistant's streamed reply is what gets saved, and it carries the outcome forward so later turns know the change is live. `streamDecision` re-checks ownership, that the proposal belongs to THIS conversation, and - for an `apply` - that the proposal is actually in the `applied` state (the apply ran first), refusing with a 409 otherwise so the model can never falsely claim a change took effect.
+The decision note handed to the model is derived SERVER-SIDE from the stored proposal (its tool name, the one-line summary captured at propose time and, for an applied call, its result as untrusted data), so no client-supplied text ever reaches the model. The result is what makes a confirmed test useful: the model reads the outcome and continues. The note is EPHEMERAL: it is appended to that turn's history only and never persisted; the assistant's streamed reply is what gets saved, and it carries the outcome forward so later turns know the change is live. `streamDecision` re-checks ownership, that the proposal belongs to THIS conversation, and - for an `apply` - that the proposal is actually in the `applied` state (the apply ran first), refusing with a 409 otherwise so the model can never falsely claim a change took effect.
 
 ```ts
 proposeApply.describeProposal({ token }); // read-only: tool name, summary, status, conversation (no consume)
-buildDecisionNote({ decision, toolName, summary }); // the ephemeral, server-derived note
+buildDecisionNote({ decision, toolName, summary, result }); // the ephemeral, server-derived note
 ```
 
 ## The Assistant panel sends the current page
@@ -99,9 +99,11 @@ The backend adds the page to the system prompt as a `## Current page` section af
 
 ## A restarting server ends the stream cleanly
 
-A chat turn is a long-lived SSE response. When the backend shuts down (a rolling deploy), the chat plugin ends every active stream from a `quiesce` shutdown hook instead of letting the request drain cut it mid-event. Each stream receives one final custom data part, `{ "type": "data-server-shutdown", "data": { "resume": true } }`, followed by `data: [DONE]`, and the model call behind it is canceled.
+A chat turn is a long-lived SSE response. When the backend shuts down (a rolling deploy), the chat plugin ends every active stream from a `quiesce` shutdown hook instead of letting the request drain cut it mid-event. Each stream receives one final custom data part, `{ "type": "data-server-shutdown", "data": { "resume": true } }`, followed by `data: [DONE]`, and the model call behind it is aborted. The hook then waits until the steps the turn already finished, and the tokens they used, are stored.
 
-The frontend stream parser maps that part to a `server-restarting` event (not an error). The partial answer already streamed stays on screen and the assistant panel shows a "The server restarted" notice with a **Resume** button. Resume sends a normal follow-up turn ("Please continue where you left off.") that a surviving pod answers. Nothing is lost: the user message was persisted before streaming began, and the partial reply is not persisted because the turn never finished. Clients that do not know the part ignore it and see the stream end normally.
+A reader who leaves does not stop a turn: closing the tab ends the response, the model call runs to its end, and the answer is in the conversation when the user comes back. Its tokens count toward the spend cap.
+
+The frontend stream parser maps that part to a `server-restarting` event (not an error). The partial answer already streamed stays on screen and the assistant panel shows a "The server restarted" notice with a **Resume** button. Resume sends a normal follow-up turn ("Please continue where you left off.") that a surviving pod answers. The user message was persisted before streaming began, and the finished steps are part of the conversation; only the step that was cut off is not. Clients that do not know the part ignore it and see the stream end normally.
 
 ## Conversations are durable and pod-independent
 

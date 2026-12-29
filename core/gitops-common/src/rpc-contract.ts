@@ -6,6 +6,7 @@ import {
   proc,
   registryConfig,
   pluginIconSchema,
+  whenInput,
 } from "@checkstack/common";
 import { gitopsProviderTypeRegistry, providerTypeInfoSchema } from "./provider-types";
 import { pluginMetadata } from "./plugin-metadata";
@@ -286,6 +287,11 @@ export const gitopsContract = {
     ai: {
       label: "Update GitOps provider",
       effect: "mutate",
+      // Without orphaning, a sync deletes what the repository no longer describes.
+      destructiveWhen: whenInput({
+        schema: z.object({ config: z.record(z.string(), z.unknown()) }),
+        is: ({ config }) => config.deletionPolicy === "auto",
+      }),
       description:
         "Replace a repository sync provider's config (target, path pattern, base URL, interval, deletion policy). Send the whole config: an omitted optional field is cleared, except authToken, which is kept when omitted. Find ids with {{tool:gitops.listProviders}} and the fields with {{tool:gitops.listProviderTypes}}.",
       preview: {
@@ -342,7 +348,7 @@ export const gitopsContract = {
   triggerSync: proc({
     ai: {
       label: "Trigger GitOps sync",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Trigger an immediate sync for a provider instead of waiting for its interval. Find provider ids with {{tool:gitops.listProviders}}.",
     },

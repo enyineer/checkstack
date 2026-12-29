@@ -1,4 +1,4 @@
-import { and, eq, lt, gt } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { AiToolEffect } from "@checkstack/ai-common";
 import * as schema from "../schema";
@@ -9,6 +9,12 @@ type AiDatabase = SafeDatabase<typeof schema>;
 
 /** Default proposal-token TTL — 10 minutes (LOCKED, §13.4). */
 export const PROPOSAL_TTL_MS = 10 * 60 * 1000;
+
+/** How long the assistant can still read what an applied proposal returned. */
+export const PROPOSAL_RESULT_TTL_MS = 60 * 60 * 1000;
+
+/** How far back the sweep looks for leftovers of a server of an older version. */
+const SWEEP_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface AuditPrincipal {
   kind: "user" | "application";
@@ -54,7 +60,8 @@ export interface AiToolCallStore {
     toolName: string;
     effect: AiToolEffect;
     argsHash: string;
-    proposedPayload: Record<string, unknown>;
+    /** Sealed payload (`sealPayload`). */
+    proposedPayload: string;
     resultSnapshot?: Record<string, unknown>;
     now?: Date;
   }): Promise<{ row: AiToolCallRow; nonce: string }>;
@@ -65,6 +72,7 @@ export interface AiToolCallStore {
    * RETURNS the row. A second apply finds `status != 'proposed'` and gets
    * `undefined` (single-use even under concurrent calls). Returns `undefined`
    * when the row is missing, already consumed, or the conditions don't hold.
+   * Clears the stored payload, so read it (`getProposal`) before consuming.
    *
    * `applier` is the principal that actually called `apply` — stamped into
    * `appliedByKind`/`appliedById` so the audit log records WHO applied, not just
@@ -76,12 +84,21 @@ export interface AiToolCallStore {
     now?: Date;
   }): Promise<AiToolCallRow | undefined>;
 
+  /** Record how a consumed proposal ended: what it returned, or why it failed. */
+  finishProposal(args: {
+    rowId: string;
+    outcome:
+      | { ok: true; resultSnapshot: Record<string, unknown> }
+      | { ok: false; error: string };
+  }): Promise<void>;
+
   /** Fetch a proposal row by id without consuming it (for nonce/TTL checks). */
   getProposal(rowId: string): Promise<AiToolCallRow | undefined>;
 
   /**
    * Sweep: flip expired `proposed` rows to `expired`, retaining them as audit
-   * history. Returns the number of rows expired.
+   * history without their payload, and drop the results of proposals applied a
+   * while ago. Returns the number of rows expired.
    */
   expireStaleProposals(now?: Date): Promise<number>;
 }
@@ -186,6 +203,7 @@ export function createAiToolCallStore({
           appliedAt: now,
           appliedByKind: applier.kind,
           appliedById: applier.id,
+          proposedPayload: null,
         })
         .where(
           and(
@@ -196,6 +214,17 @@ export function createAiToolCallStore({
         )
         .returning();
       return row;
+    },
+
+    async finishProposal({ rowId, outcome }) {
+      await db
+        .update(schema.aiToolCalls)
+        .set(
+          outcome.ok
+            ? { resultSnapshot: outcome.resultSnapshot }
+            : { status: "failed", error: outcome.error },
+        )
+        .where(eq(schema.aiToolCalls.id, rowId));
     },
 
     async getProposal(rowId) {
@@ -210,7 +239,7 @@ export function createAiToolCallStore({
     async expireStaleProposals(now = new Date()) {
       const expired = await db
         .update(schema.aiToolCalls)
-        .set({ status: "expired" })
+        .set({ status: "expired", proposedPayload: null })
         .where(
           and(
             eq(schema.aiToolCalls.status, "proposed"),
@@ -218,6 +247,32 @@ export function createAiToolCallStore({
           ),
         )
         .returning({ id: schema.aiToolCalls.id });
+      // A server of an older version closes a proposal without clearing its
+      // payload, so closed rows are checked too. The expiry window keeps the
+      // statement on the (status, expiry) index.
+      await db
+        .update(schema.aiToolCalls)
+        .set({
+          proposedPayload: null,
+          resultSnapshot: sql`${schema.aiToolCalls.resultSnapshot} - 'result'`,
+        })
+        .where(
+          and(
+            inArray(schema.aiToolCalls.status, ["applied", "failed", "expired"]),
+            lt(
+              schema.aiToolCalls.proposalExpiresAt,
+              new Date(now.getTime() - PROPOSAL_RESULT_TTL_MS),
+            ),
+            gt(
+              schema.aiToolCalls.proposalExpiresAt,
+              new Date(now.getTime() - SWEEP_LOOKBACK_MS),
+            ),
+            or(
+              isNotNull(schema.aiToolCalls.proposedPayload),
+              sql`${schema.aiToolCalls.resultSnapshot} ? 'result'`,
+            ),
+          ),
+        );
       return expired.length;
     },
   };

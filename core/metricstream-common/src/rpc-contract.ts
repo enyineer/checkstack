@@ -1,4 +1,4 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, whenInput } from "@checkstack/common";
 import { z } from "zod";
 import { projectStreamListForModel } from "./ai-projections";
 import {
@@ -26,6 +26,7 @@ import {
   MetricStreamSchema,
   CreateMetricStreamSchema,
   UpdateMetricStreamSchema,
+  MetricStreamConfigInputSchema,
   ListMetricNamesSchema,
   ListMetricNamesResultSchema,
   ListLabelKeysSchema,
@@ -44,6 +45,18 @@ import {
   StreamForPickerSchema,
   ListStreamSummariesResultSchema,
 } from "./schemas";
+
+/** Whether an update of a stream says how long its data is kept. */
+const changesRetention = whenInput({
+  schema: z.object({
+    body: z.object({ config: MetricStreamConfigInputSchema.optional() }),
+  }),
+  is: ({ body: { config } }) =>
+    [
+      config?.minuteRetentionHours,
+      config?.hourlyRetentionDays,
+    ].some((value) => value !== undefined),
+});
 
 /**
  * Metric stream RPC contract (oRPC contract-first). Every write proc declares
@@ -81,6 +94,8 @@ export const metricstreamContract = {
     ai: {
       label: "Update metric stream",
       effect: "mutate",
+      // Shorter retention deletes stored data at the next cleanup.
+      destructiveWhen: changesRetention,
       description:
         "Update a metric stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:metricstream.listStreams}}.",
     },

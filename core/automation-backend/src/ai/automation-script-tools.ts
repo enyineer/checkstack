@@ -188,9 +188,10 @@ export function createAutomationGetScriptContextTool(): RegisteredAiTool<
  * scope) is enforced exactly as a direct UI/RPC call. No model call is made and
  * the spend ledger is untouched.
  *
- * `effect: "read"` - it persists NOTHING about platform config (no automation,
- * no row). It still counts toward the per-principal tool budget (enforced by
- * the chat loop around every tool call).
+ * `effect: "mutate"` - it persists nothing about platform config, but it runs code
+ * the model wrote, which may reach other machines, so the operator sees the
+ * script first. It counts toward the per-principal tool budget (enforced around
+ * every tool call).
  *
  * Safety inherited from the RPC test path:
  *   - The fail-closed global sandbox enforces no egress / scratch FS / privilege
@@ -208,10 +209,16 @@ export function createAutomationTestScriptTool(): RegisteredAiTool<
     label: "Test an automation script",
     description:
       "Run a drafted automation action script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error without creating any automation. This is the automation counterpart of {{tool:healthcheck.testScript}}. Use it to validate a draft before proposing it with {{tool:automation.propose}}. Never pass real secret values; the sandbox injects placeholders only.",
-    effect: "read",
+    effect: "mutate",
     input: AutomationTestScriptInputSchema,
     output: TestScriptOutputSchema,
     requiredAccessRules: [AUTOMATION_MANAGE_RULE],
+    async dryRun({ input }) {
+      return {
+        summary: `Run a drafted ${input.context.endsWith("shell") ? "shell script" : "script"} in the sandbox. No automation is saved.`,
+        payload: input,
+      };
+    },
     async execute({
       input,
       rpcClient,

@@ -6,7 +6,8 @@
  * A turn is a long-lived Server-Sent Events response (the AI SDK UI message
  * stream). On shutdown each active stream gets one final event telling the
  * client the server is going away, then `[DONE]`, and the model call is
- * cancelled. The client keeps the partial answer it already received and offers
+ * aborted. A turn keeps running when its reader leaves, so the shutdown also
+ * waits until every turn has stored the steps it finished. The client keeps the partial answer it already received and offers
  * to resume (it sends a follow-up turn, which a surviving pod serves). The
  * operator's message was persisted before the stream started, so nothing is
  * lost.
@@ -41,12 +42,18 @@ export interface ActiveChatStreams {
   track: (response: Response) => Response;
   /** Ends every active stream with the shutdown notice. Returns how many. */
   endAll: () => Promise<number>;
+  /** Aborts when the shutdown begins: the model calls behind the streams stop. */
+  signal: AbortSignal;
+  /** Makes `endAll` wait for a turn's work, which outlives its response. */
+  trackTurn: (turn: Promise<unknown>) => void;
   /** Number of streams currently being served (for tests and logs). */
   size: () => number;
 }
 
 export function createActiveChatStreams(): ActiveChatStreams {
   const active = new Set<ActiveStream>();
+  const turns = new Set<Promise<unknown>>();
+  const shutdown = new AbortController();
   let closing = false;
 
   const track = (response: Response): Response => {
@@ -67,7 +74,7 @@ export function createActiveChatStreams(): ActiveChatStreams {
         } catch {
           // The client already went away.
         }
-        // Stops the model call and releases the upstream response.
+        // Releases the upstream response; `signal` stops the model call.
         await reader.cancel("server shutting down").catch(() => {});
       },
     };
@@ -112,11 +119,21 @@ export function createActiveChatStreams(): ActiveChatStreams {
 
   return {
     track,
+    signal: shutdown.signal,
+    trackTurn: (turn) => {
+      turns.add(turn);
+      void turn.finally(() => turns.delete(turn)).catch(() => {});
+    },
     size: () => active.size,
     endAll: async () => {
       closing = true;
       const streams = [...active];
+      // The streams end first, so a reader gets the notice, not the abort.
       await Promise.all(streams.map((stream) => stream.end()));
+      // No reason of our own: the AI SDK only treats the standard AbortError as
+      // a stop, and any other reason as a failed step.
+      shutdown.abort();
+      await Promise.allSettled(turns);
       return streams.length;
     },
   };

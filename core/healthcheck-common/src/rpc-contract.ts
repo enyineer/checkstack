@@ -9,6 +9,7 @@ import {
 import { RunCapturesSchema } from "./run-envelope";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
+import { testNowNeedsConfirmation } from "./test-now-confirmation";
 import { projectRunHistoryForModel } from "./ai-projections";
 import { healthCheckAccess, healthCheckResourceTypes } from "./access";
 import { notificationDefaultsSettings } from "./notification-defaults-settings";
@@ -368,11 +369,11 @@ export const healthCheckContract = {
     },
     ai: {
       label: "Run a health check now",
-      effect: "read",
+      effect: "mutate",
+      destructiveWhen: testNowNeedsConfirmation,
       description:
         "Test a drafted health check now: run it once against its target and return the verdict, which rules passed or failed and the raw response. Nothing is saved. Use it to check a draft from {{tool:healthcheck.propose}} before proposing, or to debug a failing check.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Editor utility with no saved instance to scope on (a draft): MANAGE on
@@ -1101,7 +1102,7 @@ export const healthCheckContract = {
     },
     ai: {
       label: "Update health check retention",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Set or clear the run-data retention settings for one check on one system. Shorter retention lets older run data be pruned; pass null to return to the defaults.",
     },

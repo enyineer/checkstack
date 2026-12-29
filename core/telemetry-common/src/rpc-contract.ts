@@ -270,13 +270,16 @@ export const telemetryContract = {
    * stored secrets is the separate `testExistingSource` (a real id → `idParam` mode).
    */
   testSourceConfig: proc({
+    docs: {
+      summary: "Test the settings of a new telemetry source without saving them",
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
+    },
     ai: {
       label: "Test source config",
-      effect: "read",
+      effect: "mutate",
       description:
         "Test a candidate source type and config by trying to reach the source, without saving anything. Use it before {{tool:telemetry.createSource}} to validate credentials and endpoints.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.operate],
     // An `operate` rule is satisfied by a team Responder-or-higher role, so this
@@ -296,13 +299,16 @@ export const telemetryContract = {
    * the authorization is contract-declared and self-documenting.
    */
   testExistingSource: proc({
+    docs: {
+      summary: "Test a saved telemetry source with its stored settings",
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
+    },
     ai: {
       label: "Test existing source",
-      effect: "read",
+      effect: "mutate",
       description:
         "Test an existing telemetry source's saved config (stored secrets included) without changing it. Find source ids with {{tool:telemetry.listSources}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.operate],
     instanceAccess: { by: "id", idParam: "sourceId" },

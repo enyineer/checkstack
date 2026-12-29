@@ -232,7 +232,7 @@ updateSystem: proc({
 
 `{input.<path>}` and `{current.<path>}` fill from the call and the loaded object, `[...]` is dropped when a placeholder inside it is empty, and `{input.flag? text}` prints `text` only when the flag is set. `current.procedure` must be a read procedure of the same contract; `check:ai-surface` and the registration audit reject a preview that points at a missing procedure or argument.
 
-Choose `effect` by what the call does: queries are `read`, creates, updates and toggles are `mutate`, and deletes, revokes, uninstalls and bulk deletes are `destructive`. Write calm prose descriptions that say what the tool returns, when to use it and where required ids come from. Keep `projectResult` in the `*-common` package when it is pure.
+Choose `effect` by what the call does: queries are `read`, creates, updates and toggles are `mutate`, and deletes, revokes, installs, uninstalls and bulk deletes are `destructive`. A test of a draft, a preview that fetches an address the caller names and a script run are `mutate`, not `read`. When only some inputs are harmful, keep `mutate` and add [`destructiveWhen`](/checkstack/developer-guide/ai/permission-mode/). A setting that deletes data once saved sets `effect: "destructive"` on `ai.update` of `defineSettings`. Write calm prose descriptions that say what the tool returns, when to use it and where required ids come from. Keep `projectResult` in the `*-common` package when it is pure.
 
 The CI guard `bun run check:ai-exposure` imports every `*-common` contract and fails for a procedure that lacks `ai`, has an empty `exclude` or `description`, or uses an unknown `effect`.
 

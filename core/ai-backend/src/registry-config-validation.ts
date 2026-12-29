@@ -99,6 +99,56 @@ export function collectRegistryConfigFields({
   return fields;
 }
 
+/**
+ * Every opaque config `input` really carries, found by walking the value and
+ * its schema together. Unlike {@link collectRegistryConfigFields} this also
+ * reaches what no fixed path can name: the steps of a recursive definition and
+ * the variants of a union. Those variants overlap in a few fields, so a config
+ * can be found through more than one of them; it is reported once.
+ */
+export function findRegistryConfigs({
+  schema,
+  input,
+}: {
+  schema: z.ZodType;
+  input: unknown;
+}): RegistryConfigField[] {
+  const found = new Map<string, RegistryConfigField>();
+  const visit = (node: z.ZodType, value: unknown, path: string[]): void => {
+    if (typeof value !== "object" || value === null) return;
+    const hint = getRegistryConfigHint(node);
+    if (hint) {
+      found.set(JSON.stringify([path, hint]), { path, hint });
+      return;
+    }
+    const inner = unwrap(node);
+    if (inner instanceof z.ZodLazy) {
+      visit(inner.unwrap() as z.ZodType, value, path);
+    } else if (inner instanceof z.ZodUnion) {
+      for (const option of inner.options) visit(option as z.ZodType, value, path);
+    } else if (inner instanceof z.ZodIntersection) {
+      visit(inner.def.left as z.ZodType, value, path);
+      visit(inner.def.right as z.ZodType, value, path);
+    } else if (inner instanceof z.ZodArray && Array.isArray(value)) {
+      for (const [index, item] of value.entries()) {
+        visit(inner.element as z.ZodType, item, [...path, String(index)]);
+      }
+    } else if (inner instanceof z.ZodRecord && isRecord(value)) {
+      for (const [key, item] of Object.entries(value)) {
+        visit(inner.valueType as z.ZodType, item, [...path, key]);
+      }
+    } else if (inner instanceof z.ZodObject && isRecord(value)) {
+      for (const [key, child] of Object.entries(inner.shape)) {
+        if (Object.hasOwn(value, key)) {
+          visit(child as z.ZodType, value[key], [...path, key]);
+        }
+      }
+    }
+  };
+  visit(schema, input, []);
+  return [...found.values()];
+}
+
 function readPath(root: unknown, path: readonly string[]): unknown {
   let current = root;
   for (const segment of path) {
@@ -222,6 +272,83 @@ async function acceptsOlderShape({
   }
 }
 
+/** Which registered part an opaque config belongs to, and where the input says so. */
+async function resolveConfigType({
+  hint,
+  path,
+  input,
+  validator,
+}: {
+  hint: RegistryConfigHint;
+  path: string[];
+  input: unknown;
+  validator: ConfigRegistryValidator;
+}): Promise<{ typeId?: string; typePath: string[]; missingObjectId?: string }> {
+  const textAt = (at: string[]): string | undefined => {
+    const raw = readPath(input, at);
+    return typeof raw === "string" && raw.length > 0 ? raw : undefined;
+  };
+  if (hint.typeKey !== undefined) {
+    const typePath = [...path.slice(0, -1), hint.typeKey];
+    const typeId = textAt(typePath);
+    // Without the sibling, an update may still name the existing object.
+    if (typeId !== undefined || hint.objectIdField === undefined) {
+      return { typePath, typeId };
+    }
+  }
+  if (hint.typeField !== undefined) {
+    const typePath = hint.typeField.split(".");
+    return { typePath, typeId: textAt(typePath) };
+  }
+  if (hint.objectIdField !== undefined && validator.typeOfObject) {
+    const typePath = hint.objectIdField.split(".");
+    const objectId = textAt(typePath);
+    if (objectId === undefined) return { typePath };
+    const typeId = await validator.typeOfObject({ objectId });
+    return typeId === undefined
+      ? { typePath, missingObjectId: objectId }
+      : { typePath, typeId };
+  }
+  return { typePath: path };
+}
+
+/** One opaque config of an input, with the schema of the part it configures. */
+export interface LocatedRegistryConfig {
+  path: string[];
+  value: unknown;
+  /** Undefined when the part is unknown here: nothing says which fields are secret. */
+  schema: z.ZodType | undefined;
+}
+
+/** Every opaque config an input carries, each with its part's schema. */
+export async function locateRegistryConfigs({
+  schema,
+  input,
+  validators,
+}: {
+  schema: z.ZodType;
+  input: unknown;
+  validators: RegistryConfigValidators | undefined;
+}): Promise<LocatedRegistryConfig[]> {
+  const located: LocatedRegistryConfig[] = [];
+  for (const { path, hint } of findRegistryConfigs({ schema, input })) {
+    const validator = validators?.get(hint.registry);
+    const resolved = validator
+      ? await resolveConfigType({ hint, path, input, validator })
+      : undefined;
+    const typeId = resolved?.typeId;
+    located.push({
+      path,
+      value: readPath(input, path),
+      schema:
+        validator && typeId !== undefined
+          ? validator.schemaOf({ typeId })
+          : undefined,
+    });
+  }
+  return located;
+}
+
 /**
  * Validate every `registryConfig` field of a (base-validated) procedure input
  * against the part schema its validator resolves. Returns every issue; an
@@ -238,9 +365,11 @@ export async function validateRegistryConfigs({
   validators: RegistryConfigValidators;
 }): Promise<ToolValidationIssue[]> {
   const issues: ToolValidationIssue[] = [];
-  const concrete = fields.flatMap(({ path, hint }) =>
-    expandConfigPaths({ input, path }).map((expanded) => ({ path: expanded, hint })),
-  );
+  const concrete = fields
+    .filter(({ hint }) => !hint.validatedByOwner)
+    .flatMap(({ path, hint }) =>
+      expandConfigPaths({ input, path }).map((expanded) => ({ path: expanded, hint })),
+    );
   for (const { path, hint } of concrete) {
     const value = readPath(input, path);
     if (value === undefined) continue;
@@ -255,29 +384,18 @@ export async function validateRegistryConfigs({
       continue;
     }
 
-    let typeId: string | undefined;
-    let typePath: string[] = path;
-    if (hint.typeKey !== undefined) {
-      typePath = [...path.slice(0, -1), hint.typeKey];
-      const raw = readPath(input, typePath);
-      typeId = typeof raw === "string" && raw.length > 0 ? raw : undefined;
-    } else if (hint.typeField !== undefined) {
-      typePath = hint.typeField.split(".");
-      const raw = readPath(input, typePath);
-      typeId = typeof raw === "string" && raw.length > 0 ? raw : undefined;
-    } else if (hint.objectIdField !== undefined && validator.typeOfObject) {
-      const idPath = hint.objectIdField.split(".");
-      const objectId = readPath(input, idPath);
-      if (typeof objectId === "string" && objectId.length > 0) {
-        typeId = await validator.typeOfObject({ objectId });
-        if (typeId === undefined) {
-          issues.push({
-            path: idPath,
-            message: `No ${label.toLowerCase()} has the id "${objectId}". Look the id up with the matching list tool and retry.`,
-          });
-          continue;
-        }
-      }
+    const { typeId, typePath, missingObjectId } = await resolveConfigType({
+      hint,
+      path,
+      input,
+      validator,
+    });
+    if (missingObjectId !== undefined) {
+      issues.push({
+        path: typePath,
+        message: `No ${label.toLowerCase()} has the id "${missingObjectId}". Look the id up with the matching list tool and retry.`,
+      });
+      continue;
     }
     if (typeId === undefined) continue;
 

@@ -137,9 +137,19 @@ function memStore(): AiToolCallStore {
     async consumeProposal({ rowId }) {
       const row = rows.get(rowId);
       if (!row || row.status !== "proposed") return undefined;
-      const applied = { ...row, status: "applied" as const, appliedAt: new Date() };
+      const applied = { ...row, status: "applied" as const, proposedPayload: null, appliedAt: new Date() };
       rows.set(rowId, applied);
       return applied;
+    },
+    async finishProposal({ rowId, outcome }) {
+      const row = rows.get(rowId);
+      if (!row) return;
+      rows.set(
+        rowId,
+        outcome.ok
+          ? { ...row, resultSnapshot: outcome.resultSnapshot }
+          : { ...row, status: "failed", error: outcome.error },
+      );
     },
     async expireStaleProposals() {
       return 0;
@@ -152,6 +162,8 @@ const limited: AuthUser = {
   id: "u1",
   accessRules: ["incident.incident.read"],
 };
+
+process.env.ENCRYPTION_MASTER_KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
 describe("HARDENING: a misbehaving model cannot escape the resolver gate", () => {
   test("isAllowed refuses a tool whose rule the principal lacks", () => {

@@ -141,11 +141,11 @@ export const oncallPagingSyncProcedures = {
     .output(z.array(PagingSyncServiceOptionSchema).max(5000)),
 
   testPagingSyncConnection: proc({
-    operationType: "mutation",
     userType: "authenticated",
     access: [oncallAccess.policy.manage],
     instanceAccess: { by: "global" },
     docs: {
+      sideEffects: ["Contacts the configured or given address; nothing is stored."],
       summary:
         "Check that the connection to a synced tool can be reached and signed in to.",
       description:
@@ -153,7 +153,7 @@ export const oncallPagingSyncProcedures = {
     },
     ai: {
       label: "Test connection to a synced tool",
-      effect: "read",
+      effect: "mutate",
       description:
         "Test the connection to a tool on-call alerts sync with and report why it fails. Find connections with {{tool:oncall.listPagingSyncConnections}}.",
     },

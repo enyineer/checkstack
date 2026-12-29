@@ -76,6 +76,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/integration-backend-api": "workspace:*",
+        "@checkstack/secrets-common": "workspace:*",
         "@checkstack/usage-reporting-backend-api": "workspace:*",
         "@checkstack/voice-backend-api": "workspace:*",
         "@orpc/client": "1.15.0",
@@ -119,6 +120,7 @@
       "version": "0.8.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "@checkstack/secrets-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
         "zod": "^4.2.1",
       },

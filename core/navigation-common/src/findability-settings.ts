@@ -25,6 +25,7 @@ export const findabilitySettings = defineSettings({
     },
     update: {
       title: "Update search statistics settings",
+      effect: "destructive",
       description:
         "Turn the search statistics (counts of searches, dead ends and time to reach pages, kept in this Checkstack only) on or off, choose whether normalized search terms are kept, and set the retention in days. Only the fields you pass change.",
     },

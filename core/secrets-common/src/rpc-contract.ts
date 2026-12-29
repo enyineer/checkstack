@@ -1,5 +1,9 @@
-import { connectionTestResultSchema, createClientDefinition, proc,
+import {
+  connectionTestResultSchema,
+  createClientDefinition,
+  proc,
   ResourceIdSchema,
+  secret,
 } from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
@@ -124,8 +128,7 @@ export const secretsContract = {
     .input(
       z.object({
         name: secretNameSchema.describe("Secret name used in ${{ secrets.NAME }} references."),
-        value: z
-          .string()
+        value: secret()
           .min(1)
           .max(SECRET_VALUE_MAX_LENGTH)
           .describe("The secret value. Stored encrypted, never returned."),
@@ -163,7 +166,7 @@ export const secretsContract = {
     },
     ai: {
       label: "Replace secret value",
-      effect: "mutate",
+      effect: "destructive",
       description:
         "Replace a secret's value (or, with global secret management, create it if the name does not exist). Check {{tool:secrets.getSecretUsage}} first to know what the new value affects. The value is stored encrypted and is never returned by any tool.",
     },
@@ -174,8 +177,7 @@ export const secretsContract = {
     .input(
       z.object({
         name: secretNameSchema.describe("Name of the secret to create or replace."),
-        value: z
-          .string()
+        value: secret()
           .min(1)
           .max(SECRET_VALUE_MAX_LENGTH)
           .describe("The new secret value. Stored encrypted, never returned."),
@@ -364,11 +366,10 @@ export const secretsContract = {
     },
     ai: {
       label: "Test the store for secrets",
-      effect: "read",
+      effect: "mutate",
       description:
         "Check connectivity and authentication for a secrets backend (the active one by default). Returns status only and records it as the last check. Pass a draft `config` to validate and test it before saving with {{tool:secrets.setBackendConfig}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
     instanceAccess: { by: "global" },

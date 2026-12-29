@@ -1,4 +1,5 @@
 import {
+  aiCallEffect,
   extractErrorMessage,
   trimTrailingSlashes,
   toInputJsonSchema,
@@ -744,6 +745,19 @@ export function createMcpRequestHandler({
               text: formatIssues({ toolName: name, issues: validated.issues }),
             }),
           ),
+        );
+      }
+      // The write level is about the call, not only the tool: some inputs of a
+      // non-destructive tool are handled like a destructive one.
+      const callEffect = aiCallEffect({ tool, input: validated.data });
+      if (!isEffectPermittedByPolicy({ effect: callEffect, policy })) {
+        return jsonResponse(
+          rpcError(
+            id,
+            RPC_FORBIDDEN,
+            describePolicyRefusal({ toolName: name, effect: callEffect, policy }),
+          ),
+          { status: 403 },
         );
       }
       const applied = await mutator.apply({

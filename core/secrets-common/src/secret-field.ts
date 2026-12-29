@@ -56,6 +56,49 @@ export function isSecretReference(value: string): boolean {
   return SECRET_TEMPLATE_REGEX.test(value);
 }
 
+/**
+ * The parts of a text: every `${{ secrets.NAME }}` on its own, and what stands
+ * between them. Joined again they are the text.
+ */
+export function splitSecretReferences(
+  value: string,
+): Array<{ text: string; isReference: boolean }> {
+  // With a capture group around it, the separator is every second item.
+  return value
+    .split(/(\$\{\{\s*secrets\.[a-zA-Z0-9_-]+\s*\}\})/)
+    .map((text, index) => ({ text, isReference: index % 2 === 1 }));
+}
+
+/** An auth scheme in front of a value; it says how a secret is sent, not what it is. */
+const AUTH_SCHEME = /^(?:bearer|basic|token)$/i;
+
+/**
+ * Hide the literal text of a secret value and keep every `${{ secrets.NAME }}`
+ * in it readable, so whoever reads it sees WHICH stored secret is used. Text next
+ * to a reference may be a secret itself, so all of it is hidden except white
+ * space and an auth scheme in front. `literals` are the texts that were hidden.
+ */
+export function maskAroundSecretReferences({
+  value,
+  mask,
+}: {
+  value: string;
+  mask: string;
+}): { text: string; literals: string[] } {
+  const literals: string[] = [];
+  const parts = splitSecretReferences(value);
+  const text = parts
+    .map((part, index) => {
+      const literal = part.text.trim();
+      if (part.isReference || literal === "" || literal === mask) return part.text;
+      if (index === 0 && parts.length > 1 && AUTH_SCHEME.test(literal)) return part.text;
+      literals.push(literal);
+      return mask;
+    })
+    .join("");
+  return { text, literals };
+}
+
 // ── Config-secret extraction markers ────────────────────────────────────────
 // A config-secret EXTRACTION channel (health-check strategy/collector configs,
 // integration connection configs) replaces an operator-typed INLINE secret with

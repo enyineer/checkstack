@@ -6,8 +6,9 @@ import {
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend-api";
 import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
+import { createActionConfigValidator } from "./config-registry-validator";
 import { createAutomationConnectionUsage } from "./connection-usage";
-import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS, createBackendPlugin, coreHooks, coreServices, runOnce, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
+import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS, configRegistryValidatorExtensionPoint, createBackendPlugin, coreHooks, coreServices, runOnce, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
   automationResource,
@@ -760,6 +761,9 @@ export default createBackendPlugin({
         actionRegistry.register(
           createCloseProblemAction({ handle: automationProblems, loadAutomationName }),
           pluginMetadata,
+        );
+        env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(
+          createActionConfigValidator({ actionRegistry }),
         );
         // Register this plugin's AI tools (propose/update/delete) into the AI
         // registry via the extension point - owned here, not in ai-backend.
