@@ -210,6 +210,7 @@ describe("createIngestPipeline", () => {
     const { pipeline, storage } = harness({ logger });
     const config = {
       ...DEFAULT_LOG_STREAM_CONFIG,
+      infoSampleRate: 1, // only stored lines are searched, and sampling is random
       traceExtraction: { traceId: { bodyRegex: "(.{0,100}.{0,100}.{0,100}.{0,100})\\u0001" } },
     };
     for (let round = 0; round < 2; round++) {
