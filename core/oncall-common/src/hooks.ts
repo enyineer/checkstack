@@ -34,6 +34,7 @@ export const pageOpenedPayloadSchema = z.object({
 });
 export const pageOpenedHook = defineHook({
   plugin: pluginMetadata,
+  outbox: true,
   id: "page.opened",
   version: 1,
   description: "An on-call alert was raised by a problem, a person or an automation.",
@@ -50,6 +51,7 @@ export const pageAcknowledgedPayloadSchema = z.object({
 });
 export const pageAcknowledgedHook = defineHook({
   plugin: pluginMetadata,
+  outbox: true,
   id: "page.acknowledged",
   version: 1,
   description: "Somebody acknowledged an on-call alert (fires once per alert).",
@@ -71,6 +73,7 @@ export const pageEscalatedPayloadSchema = z.object({
 });
 export const pageEscalatedHook = defineHook({
   plugin: pluginMetadata,
+  outbox: true,
   id: "page.escalated",
   version: 1,
   description: "An on-call alert moved on to a later step or the next pass because nobody answered in time or somebody asked for it in a phone call.",
@@ -87,6 +90,7 @@ export const pageDeclinedPayloadSchema = z.object({
 });
 export const pageDeclinedHook = defineHook({
   plugin: pluginMetadata,
+  outbox: true,
   id: "page.declined",
   version: 1,
   description:
@@ -98,6 +102,7 @@ export const pageDeclinedHook = defineHook({
 export const pageExpiredPayloadSchema = z.object(PageRefPayload);
 export const pageExpiredHook = defineHook({
   plugin: pluginMetadata,
+  outbox: true,
   id: "page.expired",
   version: 1,
   description: "Nobody answered an on-call alert after the last step of the last pass.",
@@ -118,6 +123,7 @@ export const onCallChangedPayloadSchema = z.object({
 });
 export const onCallChangedHook = defineHook({
   plugin: pluginMetadata,
+  outbox: true,
   id: "on-call.changed",
   legacyIds: ["oncall.on-call-changed"],
   version: 1,

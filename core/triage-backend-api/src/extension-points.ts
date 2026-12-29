@@ -542,7 +542,8 @@ export const triageCoverageGapExtensionPoint =
  * Acknowledge a system's problems on Home on behalf of a user (the on-call
  * engineer who acknowledged a page). Triage runs the SAME authorization as the
  * Acknowledge button: the call executes as `userId`, so a user who may not read
- * the system is refused (the call throws), and the acknowledgement hook fires.
+ * the system is refused (the call throws), and the acknowledgement hook fires
+ * with `source: "alert"`.
  */
 export interface TriageAcknowledgeExtensionPoint {
   acknowledgeAs(args: {

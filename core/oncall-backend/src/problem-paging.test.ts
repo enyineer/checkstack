@@ -1,14 +1,24 @@
 import { describe, expect, test } from "bun:test";
-import { ORPCError } from "@orpc/server";
-import { loadProblemFacts, onProblemOpened } from "./problem-paging";
+import type { ActiveProblem } from "@checkstack/problems-common";
+import { matchPagesWithProblems, onProblemOpened } from "./problem-paging";
+import { FakePageStore } from "./page-store-fake";
 import type { ResolvedOnCall } from "./paging-service";
 
-const payload = {
-  problemId: "p1",
+const NOW = Date.parse("2026-03-01T10:00:00Z");
+const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000);
+
+const aProblem = (extra: Partial<ActiveProblem> = {}): ActiveProblem => ({
+  id: "p1",
   systemId: "sys-1",
   title: "Check failing",
-  severity: "critical" as const,
-};
+  severity: "critical",
+  muted: false,
+  episode: 1,
+  noticedAt: minutesAgo(5),
+  lastBadAt: minutesAgo(1),
+  recovering: false,
+  ...extra,
+});
 const resolved = (userIds: string[]): ResolvedOnCall => ({
   attached: true,
   policyId: null,
@@ -22,16 +32,14 @@ const resolved = (userIds: string[]): ResolvedOnCall => ({
 
 function run({
   open,
-  facts = { muted: false, closed: false },
+  problem = aProblem(),
   chain = resolved(["alice"]),
-  systemId = "sys-1" as string | null,
 }: {
   open: Awaited<
     ReturnType<Parameters<typeof onProblemOpened>[0]["paging"]["openPage"]>
   >;
-  facts?: { muted: boolean; closed: boolean } | null;
+  problem?: ActiveProblem | null;
   chain?: ResolvedOnCall;
-  systemId?: string | null;
 }) {
   const opened: unknown[] = [];
   const responders: unknown[] = [];
@@ -39,8 +47,7 @@ function run({
     opened,
     responders,
     result: onProblemOpened({
-      payload: { ...payload, systemId },
-      facts,
+      problem: problem ?? undefined,
       paging: {
         openPage: async (args) => {
           opened.push(args);
@@ -56,13 +63,14 @@ function run({
 }
 
 describe("a problem opened", () => {
-  test("on a system with a policy it pages, linked to the problem, from a problem source", async () => {
+  test("on a system with a policy it pages, linked to this time the problem started", async () => {
     const t = run({ open: { kind: "opened", pageId: "pg" } });
     expect(await t.result).toBe("paged");
     expect(t.opened).toMatchObject([
       {
         systemId: "sys-1",
         problemId: "p1",
+        occurrence: { episode: 1, since: minutesAgo(5) },
         source: "problem",
         requirePolicy: true,
         title: "Check failing",
@@ -100,47 +108,149 @@ describe("a problem opened", () => {
   });
 
   test("a problem without a system is never paged", async () => {
-    const t = run({ open: { kind: "opened", pageId: "x" }, systemId: null });
+    const t = run({
+      open: { kind: "opened", pageId: "x" },
+      problem: aProblem({ systemId: null }),
+    });
     expect(await t.result).toBe("skipped-no-system");
     expect(t.opened).toEqual([]);
   });
 
-  test("a muted or closed problem, or one that cannot be read, is never paged", async () => {
-    for (const facts of [
-      { muted: true, closed: false },
-      { muted: false, closed: true },
-      null,
-    ]) {
-      const t = run({ open: { kind: "opened", pageId: "x" }, facts });
+  test("a muted problem, or one that is over, is never paged", async () => {
+    for (const problem of [aProblem({ muted: true }), null]) {
+      const t = run({ open: { kind: "opened", pageId: "x" }, problem });
       expect(await t.result).toBe("skipped-silenced");
       expect(t.opened).toEqual([]);
     }
   });
+
+  test("when it is not known who is on call, the event is tried again", async () => {
+    await expect(
+      run({ open: { kind: "unknown", reason: "GoAlert is down" } }).result,
+    ).rejects.toThrow("GoAlert is down");
+  });
 });
 
-describe("loadProblemFacts", () => {
-  test("reads the problem, and treats a deleted one as nothing to page for", async () => {
-    expect(
-      await loadProblemFacts({
-        getProblem: async () => ({ mutedBy: null, closedAt: new Date() }),
-      }),
-    ).toEqual({ muted: false, closed: true });
-    expect(
-      await loadProblemFacts({
-        getProblem: async () => {
-          throw new ORPCError("NOT_FOUND");
-        },
-      }),
-    ).toBeNull();
+describe("matching pages with problems", () => {
+  function match({
+    problems,
+    withPolicy = ["sys-1"],
+    pageSize = 500,
+  }: {
+    problems: ActiveProblem[];
+    withPolicy?: string[];
+    pageSize?: number;
+  }) {
+    const store = new FakePageStore();
+    const opened: string[] = [];
+    const state = { problems, down: false };
+    return {
+      store,
+      opened,
+      state,
+      addPage: async (
+        extra: Partial<Parameters<FakePageStore["openPage"]>[0]["page"]> = {},
+      ) => {
+        const { page } = await store.openPage({
+          page: {
+            id: crypto.randomUUID(),
+            systemId: "sys-1",
+            problemId: "p1",
+            problemEpisode: 1,
+            incidentId: null,
+            title: "t",
+            severity: null,
+            source: "problem",
+            policyId: null,
+            scheduleId: null,
+            openedByUserId: null,
+            openedAt: minutesAgo(5),
+            handoffDueAt: null,
+            ...extra,
+          },
+        });
+        return page.id;
+      },
+      run: () =>
+        matchPagesWithProblems({
+          store: store as never,
+          paging: {
+            resolve: async ({ pageId }) => {
+              await store.resolve({ id: pageId, at: new Date(NOW) });
+              return "done";
+            },
+          },
+          listActiveProblems: async ({ problemIds, afterId = "" }) => {
+            if (state.down) throw new Error("unreachable");
+            return state.problems
+              .filter((p) =>
+                problemIds ? problemIds.includes(p.id) : p.id > afterId,
+              )
+              .slice(0, pageSize);
+          },
+          pageSize,
+          systemsWithPolicy: async ({ systemIds }) =>
+            new Set(systemIds.filter((id) => withPolicy.includes(id))),
+          openFor: async ({ problem }) => {
+            opened.push(problem.id);
+          },
+          now: () => new Date(NOW),
+        }),
+    };
+  }
+
+  test("a page whose problem is over ends, although no event said so", async () => {
+    const m = match({ problems: [] });
+    const id = await m.addPage();
+    expect(await m.run()).toEqual({ resolved: 1, opened: 0 });
+    expect(m.store.pages.get(id)!.status).toBe("resolved");
   });
 
-  test("a failed lookup is thrown, so the event is delivered again", async () => {
-    await expect(
-      loadProblemFacts({
-        getProblem: async () => {
-          throw new Error("connection reset");
-        },
-      }),
-    ).rejects.toThrow("connection reset");
+  test("a page of an earlier time ends, and this time gets its own", async () => {
+    const m = match({ problems: [aProblem({ episode: 2 })] });
+    await m.addPage();
+    expect(await m.run()).toEqual({ resolved: 1, opened: 1 });
+  });
+
+  test("a failed read ends nothing", async () => {
+    const m = match({ problems: [] });
+    const id = await m.addPage();
+    m.state.down = true;
+    await expect(m.run()).rejects.toThrow("unreachable");
+    expect(m.store.pages.get(id)!.status).toBe("open");
+  });
+
+  test("a problem nobody was paged for is paged, every problem is looked at", async () => {
+    const m = match({
+      problems: ["a", "b", "c", "d", "e"].map((id) => aProblem({ id })),
+      pageSize: 2,
+    });
+    expect((await m.run()).opened).toBe(5);
+    expect(m.opened).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  test("a problem that has its page, answered or not, is not paged again", async () => {
+    const m = match({ problems: [aProblem()] });
+    const id = await m.addPage();
+    expect((await m.run()).opened).toBe(0);
+    await m.store.resolve({ id, at: new Date(NOW) });
+    expect((await m.run()).opened).toBe(0);
+  });
+
+  test("leaves problems alone that must not page", async () => {
+    for (const problem of [
+      aProblem({ muted: true }),
+      aProblem({ recovering: true }),
+      aProblem({ systemId: null }),
+      aProblem({ systemId: "no-policy" }),
+      // Its event opens the page itself.
+      aProblem({ noticedAt: minutesAgo(0.5) }),
+      // Older than an alert is worth.
+      aProblem({ noticedAt: minutesAgo(25 * 60) }),
+      // Nothing was heard of it for hours.
+      aProblem({ noticedAt: minutesAgo(180), lastBadAt: minutesAgo(120) }),
+    ]) {
+      expect((await match({ problems: [problem] }).run()).opened).toBe(0);
+    }
   });
 });

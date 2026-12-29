@@ -242,11 +242,11 @@ Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes
 
 ### Acknowledge on behalf of a user
 
-`triageAcknowledgeExtensionPoint` hands a domain plugin `acknowledgeAs({ userId, systemId, note? })`. Triage runs it AS that user through its own `acknowledgeSystem` procedure, so the same authorization applies (a user who may not read the system is refused) and the acknowledge hook fires. The on-call plugin uses it when a page is acknowledged; it needs no host-level impersonation service. Call it from a handler or `afterPluginsReady`, never from `register`.
+`triageAcknowledgeExtensionPoint` hands a domain plugin `acknowledgeAs({ userId, systemId, note? })`. Triage runs it AS that user through its own `acknowledgeSystem` procedure, so the same authorization applies (a user who may not read the system is refused) and the acknowledge hook fires with `source: "alert"`. The on-call plugin uses it when a page is acknowledged; it needs no host-level impersonation service. Call it from a handler or `afterPluginsReady`, never from `register`.
 
 ### Acknowledge hook
 
-After an acknowledge is stored, `acknowledgeSystem` emits `triageHooks.systemAcknowledged` (id `triage.system.acknowledged`, from `@checkstack/triage-common`) once with `{ systemId, userId, userName, acknowledgedAt }` (ISO 8601). A domain plugin reacts by subscribing; triage knows none of them. An emit that fails is logged and never fails the acknowledge.
+After an acknowledge is stored, `acknowledgeSystem` emits `triageHooks.systemAcknowledged` (id `triage.system.acknowledged`, from `@checkstack/triage-common`) once with `{ systemId, userId, userName, acknowledgedAt, source }` (ISO 8601). `source` is `home` for the Acknowledge button and `alert` when a plugin called `acknowledgeAs` because one of its own alerts was answered: react to `home` only when you treat the hook as an answer to everything on the system. A domain plugin reacts by subscribing; triage knows none of them. An emit that fails is logged and never fails the acknowledge.
 
 ```ts
 afterPluginsReady: async ({ onHook }) => {

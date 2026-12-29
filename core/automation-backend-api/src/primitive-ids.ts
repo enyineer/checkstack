@@ -48,4 +48,9 @@ export const automationPrimitiveIds = {
     pluginMetadata,
     id: "problem_escalated",
   }),
+  /** `automation.problem_unmuted`: the silence of an open problem ended. */
+  problemUnmuted: qualifiedCapabilityId({
+    pluginMetadata,
+    id: "problem_unmuted",
+  }),
 } as const;

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { AlertTriangle, Plus, X } from "lucide-react";
 import {
@@ -163,7 +163,8 @@ function PolicyEditorForm({
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
 
-  const [baseline] = useState<PolicyDraft>(() =>
+  // What is stored: the form is clean when it equals this, and Discard returns to it.
+  const [baseline, setBaseline] = useState<PolicyDraft>(() =>
     policy ? draftFromPolicy({ policy }) : newPolicyDraft(),
   );
   const [draft, setDraft] = useState<PolicyDraft>(baseline);
@@ -233,9 +234,15 @@ function PolicyEditorForm({
     gateInput: { id: policy?.id ?? "" },
     onSuccess: (saved) => {
       setSavedWarnings(saved.warnings);
-      guard.markSaved();
+      if (!submitted.current) return;
+      // Edits made while it was being saved are still unsaved.
+      if (!isPolicyDraftDirty({ draft, baseline: submitted.current }))
+        guard.markSaved();
+      setBaseline(submitted.current);
     },
   });
+  /** What the running save sent: the form may change again before it answers. */
+  const submitted = useRef<PolicyDraft | null>(null);
   const gate = mode === "create" ? createMutation : updateMutation;
   const saving = createMutation.isPending || updateMutation.isPending;
 
@@ -299,6 +306,7 @@ function PolicyEditorForm({
     }
     const levels = levelInputsFromDraft({ draft });
     if (policy) {
+      submitted.current = draft;
       updateMutation.mutate({
         id: policy.id,
         name: draft.name.trim(),

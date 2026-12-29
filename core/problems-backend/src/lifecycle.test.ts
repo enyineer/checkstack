@@ -4,6 +4,7 @@ import {
   applyReport,
   applyTimer,
   applyUnmute,
+  endUnobserved,
   type LifecycleDecision,
   type MuteRef,
   type ProblemRecord,
@@ -85,6 +86,10 @@ function createSim({
     unmute: (at: number) => {
       const open = current();
       if (open) apply(applyUnmute({ current: open, now: new Date(at), stillMuted: mute }), at);
+    },
+    end: (at: number) => {
+      const open = current();
+      if (open) apply(endUnobserved({ current: open, now: new Date(at), note: "Paused" }), at);
     },
     messages: () => sent.map((s) => s.message),
   };
@@ -245,6 +250,31 @@ describe("lifecycle: mutes (you hear the end of what you heard the start of)", (
     expect(sim.messages()).toEqual(["still-open", "recovered"]);
   });
 
+  it("(d) a problem that got worse during the mute says so once when the mute ends", () => {
+    const sim = createSim();
+    sim.report(T0, "bad", "warning");
+    sim.setMute(maintenance);
+    sim.report(T0 + MIN, "bad", "critical");
+    sim.report(T0 + 2 * MIN, "bad", "critical");
+    expect(sim.messages()).toEqual(["opened"]);
+    sim.setMute(null);
+    sim.unmute(T0 + 30 * MIN);
+    sim.unmute(T0 + 31 * MIN);
+    expect(sim.messages()).toEqual(["opened", "escalated"]);
+    expect(sim.rows[0]).toMatchObject({ mutedBy: null, announcedSeverity: null });
+  });
+
+  it("(e) a problem that got worse and better again during the mute says nothing", () => {
+    const sim = createSim();
+    sim.report(T0, "bad", "warning");
+    sim.setMute(maintenance);
+    sim.report(T0 + MIN, "bad", "critical");
+    sim.report(T0 + 2 * MIN, "bad", "warning");
+    sim.setMute(null);
+    sim.unmute(T0 + 30 * MIN);
+    expect(sim.messages()).toEqual(["opened"]);
+  });
+
   it("a muted problem that closed during the mute sends nothing at all", () => {
     const sim = createSim();
     sim.setMute(maintenance);
@@ -254,5 +284,47 @@ describe("lifecycle: mutes (you hear the end of what you heard the start of)", (
     sim.setMute(null);
     sim.unmute(T0 + 20 * MIN);
     expect(sim.messages()).toEqual([]);
+  });
+});
+
+describe("a source whose clock ran ahead", () => {
+  it("does not make correct reports look old", () => {
+    const ahead = new Date(T0 + 30 * MIN);
+    const now = new Date(T0 + MIN);
+    const report = (observedAt: Date) => ({
+      condition: "clear" as const,
+      title: "API failing",
+      summary: null,
+      evidence: {},
+      observedAt,
+      recoveryMs: 2 * MIN,
+      flapLookbackMs: undefined,
+    });
+    const kind = { clear: "edge", notifyOnDeescalate: false } as const;
+    const opened = applyReport({
+      current: null,
+      latest: null,
+      report: { ...report(ahead), condition: "bad", severity: "error" },
+      kind,
+      mutedNow: null,
+    });
+    if (opened.action !== "create") throw new Error("expected a new problem");
+    const current: ProblemRecord = { id: "p", ...opened.record };
+    const decision = applyReport({ current, latest: current, report: report(now), kind, mutedNow: null, now });
+    expect(decision).toMatchObject({ action: "update", record: { state: "recovering", observedAt: now } });
+  });
+});
+
+describe("a subject nobody looks at anymore", () => {
+  it("ends the problem without a recovered, and the next failure is a new problem", () => {
+    const sim = createSim();
+    sim.report(T0, "bad");
+    sim.end(T0 + MIN);
+    expect(sim.rows[0]).toMatchObject({ state: "closed", closedAt: new Date(T0 + MIN) });
+    expect(sim.messages()).toEqual(["opened"]);
+    sim.report(T0 + 10 * MIN, "bad");
+    expect(sim.rows).toHaveLength(2);
+    expect(sim.rows[1]).toMatchObject({ state: "open", flapCount: 0, occurrence: 2 });
+    expect(sim.messages()).toEqual(["opened", "opened"]);
   });
 });

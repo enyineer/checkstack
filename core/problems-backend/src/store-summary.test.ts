@@ -42,6 +42,7 @@ const row: ProblemRow = {
   mutedByKind: null,
   mutedById: null,
   openNotified: true,
+  announcedSeverity: null,
   seq: 1,
   createdAt: at,
   updatedAt: at,

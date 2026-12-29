@@ -102,7 +102,7 @@ function harness({
     notifyUsers: async (args) =>
       args.userIds.map((userId) => ({
         userId,
-        notificationId: `n-${userId}`,
+        notificationId: args.notificationIds?.[userId] ?? "",
         deliveries: [
           {
             strategyQualifiedId: "in-app",
@@ -113,7 +113,8 @@ function harness({
       })),
     problemIsOpen: async () => true,
     setResponder: async () => {},
-    acknowledgeOnHome: async () => {},
+    mayOperatePages: async () => true,
+        acknowledgeOnHome: async () => {},
     emit: async () => {},
     schedule: { step: async () => {} },
     logger: { warn: () => {}, debug: () => {} },
@@ -500,19 +501,24 @@ describe("a provider that throws", () => {
     expect(h.fixture.calls).toHaveLength(1);
   });
 
-  test("a page whose queueing failed is surfaced on the timeline, never swallowed", async () => {
+  test("a change that cannot be recorded for the other tools does not happen either", async () => {
     const h = harness();
     const pageId = await h.open();
     const broken = asPagingSyncStore(h.syncFake);
+    const enqueue = broken.enqueue.bind(broken);
     broken.enqueue = async () => {
       throw new Error("database is down");
     };
-    await h.sync.record({ pageId, type: "resolved", payload: {} });
-    expect(h.pageStore.events.at(-1)).toMatchObject({
-      type: "sync_failed",
-      detail: expect.stringContaining("could not be queued"),
-    });
-    expect(h.logs.join("\n")).toContain("database is down");
+    await expect(h.paging.resolve({ pageId })).rejects.toThrow(
+      "database is down",
+    );
+    expect(h.pageStore.pages.get(pageId)!.status).toBe("open");
+    expect(h.pageEventTypes(pageId)).not.toContain("resolved");
+    // The caller tries again, and both happen.
+    broken.enqueue = enqueue;
+    expect(await h.paging.resolve({ pageId })).toBe("done");
+    await h.runJobs();
+    expect(h.fixture.calls.map((c) => c.event.type)).toContain("resolved");
   });
 });
 

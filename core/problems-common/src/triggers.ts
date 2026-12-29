@@ -18,6 +18,8 @@ import {
  * - `resolved`: the problem stayed healthy for its recovery (or stable) time
  *   and is over ("it is resolved"; the timeline event is still `closed`).
  * - `escalated`: the severity rose (e.g. warning to critical).
+ * - `unmuted`: what silenced the problem (a maintenance window, an incident)
+ *   ended while the problem is still there.
  */
 export const PROBLEM_TRIGGER_EVENTS = [
   "opened",
@@ -25,6 +27,7 @@ export const PROBLEM_TRIGGER_EVENTS = [
   "flapping",
   "resolved",
   "escalated",
+  "unmuted",
 ] as const;
 
 export const ProblemTriggerEventSchema = z.enum(PROBLEM_TRIGGER_EVENTS);
@@ -68,6 +71,7 @@ const HOOK_EVENT_SEGMENT: Record<ProblemTriggerEvent, string> = {
   flapping: "flapped",
   resolved: "resolved",
   escalated: "escalated",
+  unmuted: "unmuted",
 };
 
 function problemHook(event: ProblemTriggerEvent): Hook<ProblemTriggerPayload> {
@@ -79,6 +83,8 @@ function problemHook(event: ProblemTriggerEvent): Hook<ProblemTriggerPayload> {
     // and the delivery queue stays pinned to the oldest id.
     ...(event === "flapping" ? { legacyIds: ["problems.problem.flapping"] } : {}),
     ...(event === "resolved" ? { legacyIds: ["problems.problem.closed"] } : {}),
+    // Recorded in the outbox row's own transaction: each moment is announced once.
+    outbox: true,
     description: `A problem's \`${event}\` lifecycle moment (delivered at least once). Subscribers ignore event values they do not know.`,
     payload: ProblemTriggerPayloadSchema,
   });
@@ -86,8 +92,8 @@ function problemHook(event: ProblemTriggerEvent): Hook<ProblemTriggerPayload> {
 
 /**
  * One hook per {@link ProblemTriggerEvent}, emitted by the problems outbox
- * once per lifecycle event (at least once; the outbox retries until the row
- * is delivered). Automation triggers ride them.
+ * once per lifecycle event, independently of the notifications of that event.
+ * Automation triggers and on-call paging ride them.
  */
 export const problemHooks: Readonly<Record<ProblemTriggerEvent, Hook<ProblemTriggerPayload>>> = {
   opened: problemHook("opened"),
@@ -95,6 +101,7 @@ export const problemHooks: Readonly<Record<ProblemTriggerEvent, Hook<ProblemTrig
   flapping: problemHook("flapping"),
   resolved: problemHook("resolved"),
   escalated: problemHook("escalated"),
+  unmuted: problemHook("unmuted"),
 };
 
 /**
@@ -122,6 +129,9 @@ export function problemTriggerEventOf({
     }
     case "escalated": {
       return "escalated";
+    }
+    case "unmuted": {
+      return "unmuted";
     }
     default: {
       return null;

@@ -1,6 +1,7 @@
 import { createOwnedRegistry } from "@checkstack/backend-api";
 import {
   eraseProblemKind,
+  type ProblemGate,
   type ErasedProblemKind,
   type ProblemEvidence,
   type ProblemKey,
@@ -170,6 +171,16 @@ export function createProblemsRegistry() {
     },
     muteSources(): readonly RegisteredMuteSource[] {
       return muteSources.list();
+    },
+    /** Who may read one mute object of this kind; undefined: nobody is told its name. */
+    muteGate(muteKind: string): ProblemGate | undefined {
+      const source = muteSources.get(muteKind)?.source;
+      return source?.gate ?? source?.linkType?.gate;
+    },
+    muteGates(): Array<{ id: string; gate: ProblemGate }> {
+      return muteSources
+        .list()
+        .flatMap(({ muteKind, source }) => (source.gate ? [{ id: muteKind, gate: source.gate }] : []));
     },
   };
 }

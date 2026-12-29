@@ -69,6 +69,7 @@ describe("automation guidance", () => {
       "automation.problem_escalated",
       "automation.problem_flapping",
       "automation.problem_recovered",
+      "automation.problem_unmuted",
       "automation.problem_resolved",
     ]) {
       expect(body).toContain(id);

@@ -69,6 +69,8 @@ function setup({ now }: { now: { value: Date } }) {
     },
   });
 
+  const links = service.linkHandle(fakeIncidentLink, {});
+
   // Two incident-like mute sources keyed by system: `incidents` maps a system
   // to the suppressing incident id; `failing` makes the source throw.
   const incidents = new Map<string, string>();
@@ -91,6 +93,7 @@ function setup({ now }: { now: { value: Date } }) {
   const outbox = createOutboxStore({ db });
   service.attachRuntime({
     store,
+    announceRemoved: async () => {},
     auth: { resolveReadScope: async () => EMPTY_READ_SCOPE },
     now: () => now.value,
     logger: { warn: () => {}, debug: () => {} },
@@ -117,7 +120,7 @@ function setup({ now }: { now: { value: Date } }) {
       evidence: { failingChecks: ["http"] },
       observedAt: now.value,
     });
-  return { service, store, sent, linkEvents, incidents, state, mute, drain, openBad };
+  return { service, store, sent, links, linkEvents, incidents, state, mute, drain, openBad };
 }
 
 describe.skipIf(!isIntegrationEnabled())("problem mutes (Postgres)", () => {
@@ -146,6 +149,45 @@ describe.skipIf(!isIntegrationEnabled())("problem mutes (Postgres)", () => {
     expect(env.sent).toEqual([]);
     expect(env.linkEvents).toEqual([{ objectId: "inc-1", eventType: "opened" }]);
     expect(opened.state).toBe("open");
+  });
+
+  it("GUARD: names an incident on the timeline only to a reader of that incident", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    env.incidents.set("sys-1", "inc-1");
+    const { problemId = "" } = await env.openBad();
+    const id = problemId ?? "";
+    await env.links.link({ problemId: id, objectId: "inc-2", label: "Incident two" });
+    // What an older release stored: the names inside the text.
+    await pool.query(
+      `INSERT INTO problem_events (problem_id, seq, at, type, note) VALUES
+        ($1, 90, now(), 'linked', 'Incident two'),
+        ($1, 91, now(), 'muted', 'Opened while silenced by the incident "Acme"; nothing is sent')`,
+      [id],
+    );
+    const read = (ids: string[]) =>
+      env.service.getProblem({
+        user: { type: "user", id: "u", accessRules: [] },
+        auth: { resolveReadScope: async () => ({ kind: "ids", ids }) },
+        id,
+      });
+    const blind = await read(["sys-1"]);
+    expect(blind.events.map((event) => event.note)).toEqual([
+      "Checkout failing",
+      "Opened while silenced; nothing is sent for this problem until that ends",
+      null,
+      null,
+      "Opened while silenced; nothing is sent",
+    ]);
+    expect(blind.mutedBy).toEqual({ kind: "fakeincident.suppression", id: null });
+    expect(JSON.stringify(blind)).not.toContain("inc-");
+    const sighted = await read(["sys-1", "inc-1", "inc-2"]);
+    expect(sighted.events.map((event) => event.note).slice(1, 4)).toEqual([
+      'Opened while silenced by the incident "Incident inc-1"; nothing is sent for this problem until that ends',
+      "Incident two",
+      "Incident two",
+    ]);
+    expect(sighted.mutedBy).toEqual({ kind: "fakeincident.suppression", id: "inc-1" });
   });
 
   it("ended() for a mute that still covers the problem changes nothing", async () => {

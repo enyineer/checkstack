@@ -1,7 +1,7 @@
 import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { ProblemMuteHandle, ProblemMuteSourceExtensionPoint } from "@checkstack/problems-backend-api";
-import { MAINTENANCE_UPDATED } from "@checkstack/maintenance-common";
+import { MAINTENANCE_UPDATED, maintenanceResource } from "@checkstack/maintenance-common";
 import type { MaintenanceService } from "./service";
 
 /**
@@ -23,6 +23,11 @@ export function wireMaintenanceProblems({
   return muteSources.register({
       id: "window",
       noun: "maintenance window",
+      gate: {
+        by: "resource",
+        resourceType: maintenanceResource.type,
+        rule: maintenanceResource.rules.read,
+      },
       mutedFor: async ({ systemId }) => {
         // Maintenance is per system: problems without a system are never muted by it.
         if (!systemId) return null;

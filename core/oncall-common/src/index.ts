@@ -44,6 +44,9 @@ export {
 } from "./page-schemas";
 export {
   ESCALATION_REASON_REQUESTED,
+  EXPIRY_REASON_UNREACHED,
+  SKIP_REASON_UNREADABLE,
+  planCatchUp,
   PAGE_STATUSES,
   type PageEvent,
   type PagePlan,
@@ -89,6 +92,8 @@ export {
   buildEscalationChain,
   computeScheduleSegments,
   nextShifts,
+  keepsWallTime,
+  participantsWithout,
   precedenceForGroup,
   precedenceForSystem,
   resolveAttachment,

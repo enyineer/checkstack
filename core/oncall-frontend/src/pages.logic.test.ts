@@ -232,6 +232,12 @@ describe("describeEvent", () => {
       "Escalated to step 2",
     );
     expect(text("skipped_level", { level: 0 })).toContain("nobody is on call");
+    expect(text("skipped_level", { level: 0, detail: "schedule-unreadable" })).toBe(
+      "Step 1 passed over for now: its schedule could not be read",
+    );
+    expect(text("expired", { detail: "nobody-reached" })).toBe(
+      "Nobody could be alerted: the alert ended",
+    );
     expect(
       text("acknowledged", { user: alice, detail: "notification" }),
     ).toBe("Alice acknowledged from a notification");

@@ -187,6 +187,29 @@ describe.skipIf(!isIntegrationEnabled())(
       ).toBe(true);
     });
 
+    it("a caller that chose the ids gets them, the others are generated", async () => {
+      const { notifyUsers } = build();
+      const chosen = crypto.randomUUID();
+      const send = () =>
+        notifyUsers({
+          ...page,
+          userIds: ["alice", "bob"],
+          idempotencyKey: "page-ids",
+          notificationIds: { alice: chosen },
+        });
+      const { notified } = await send();
+      const idOf = (userId: string) =>
+        notified.find((n) => n.userId === userId)?.notificationId;
+      expect(idOf("alice")).toBe(chosen);
+      expect(idOf("bob")).toMatch(/^[0-9a-f-]{36}$/);
+      expect(idOf("bob")).not.toBe(chosen);
+      // The same again answers with the stored notifications.
+      const again = await send();
+      expect(again.notified.map((n) => n.notificationId).toSorted()).toEqual(
+        notified.map((n) => n.notificationId).toSorted(),
+      );
+    });
+
     it("a retried page (same key) sends nothing again and returns the stored notification", async () => {
       const { notifyUsers } = build();
       const before = sends.length;

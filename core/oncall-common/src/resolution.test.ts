@@ -6,6 +6,7 @@ import {
   layerSegments,
   mergeIntervals,
   nextShifts,
+  participantsWithout,
   overlaySegments,
   precedenceForGroup,
   precedenceForSystem,
@@ -225,6 +226,96 @@ describe("layerSegments: time zones and DST", () => {
       "2026-01-05T14:00:00.000Z..2026-01-12T14:00:00.000Z a",
       "2026-01-12T14:00:00.000Z..2026-01-13T00:00:00.000Z b",
     ]);
+  });
+});
+
+describe("layerSegments: rotations in hours", () => {
+  const starts = (rotationLength: number, day: string, startDate = "2026-01-05") =>
+    layerSegments({
+      layer: layer({ rotationUnit: "hours", rotationLength, startDate, participants: ["day", "night"] }),
+      timeZone: "Europe/Berlin",
+      from: d(`${day}T00:00:00Z`),
+      to: d(`${day}T23:00:00Z`),
+    });
+
+  test("12 hour shifts hand over at the same local times in winter and summer", () => {
+    expect(show(starts(12, "2026-02-02"))).toEqual([
+      "2026-02-02T00:00:00.000Z..2026-02-02T08:00:00.000Z night",
+      "2026-02-02T08:00:00.000Z..2026-02-02T20:00:00.000Z day",
+      "2026-02-02T20:00:00.000Z..2026-02-02T23:00:00.000Z night",
+    ]);
+    expect(show(starts(12, "2026-07-06"))).toEqual([
+      "2026-07-06T00:00:00.000Z..2026-07-06T07:00:00.000Z night",
+      "2026-07-06T07:00:00.000Z..2026-07-06T19:00:00.000Z day",
+      "2026-07-06T19:00:00.000Z..2026-07-06T23:00:00.000Z night",
+    ]);
+  });
+
+  test("48 hours are two local days", () => {
+    const summer = starts(48, "2026-07-06").map((s) => s.start.toISOString());
+    expect(summer).toContain("2026-07-06T07:00:00.000Z");
+  });
+
+  test("hourly shifts cover both days of a clock change without a gap or an overlap", () => {
+    for (const day of ["2026-03-29", "2026-10-25"]) {
+      const out = starts(1, day, "2026-03-20");
+      expect(out[0]?.start.toISOString()).toBe(`${day}T00:00:00.000Z`);
+      for (const [index, segment] of out.entries()) {
+        expect(segment.end > segment.start).toBe(true);
+        const next = out[index + 1];
+        if (next) expect(segment.end).toEqual(next.start);
+      }
+      expect(out.at(-1)?.end.toISOString()).toBe(`${day}T23:00:00.000Z`);
+    }
+  });
+
+  test("a length without fixed times of day counts elapsed hours", () => {
+    const out = starts(5, "2026-07-06");
+    for (const segment of out.slice(1, -1)) {
+      expect(segment.end.getTime() - segment.start.getTime()).toBe(5 * 3_600_000);
+    }
+  });
+});
+
+describe("participantsWithout", () => {
+  const onCall = (participants: string[], at: string, extra: Partial<LayerDefinition> = {}) =>
+    layerSegments({
+      layer: layer({ participants, ...extra }),
+      timeZone: "UTC",
+      from: d(at),
+      to: new Date(d(at).getTime() + 60_000),
+    })[0]?.userIds;
+  // Week 5 of a weekly rotation: B is on call.
+  const at = "2026-02-11T12:00:00Z";
+  const remove = (userId: string, extra: Partial<LayerDefinition> = {}, when = at) =>
+    participantsWithout({
+      layer: layer({ participants: ["a", "b", "c", "d"], ...extra }),
+      timeZone: "UTC",
+      userId,
+      at: d(when),
+    });
+
+  test("the person on call keeps the shift and the others follow in order", () => {
+    expect(onCall(["a", "b", "c", "d"], at)).toEqual(["b"]);
+    for (const [gone, next] of [["d", "c"], ["a", "c"], ["c", "d"]] as const) {
+      const rest = remove(gone);
+      expect(rest.toSorted()).toEqual(["a", "b", "c", "d"].filter((id) => id !== gone));
+      expect(onCall(rest, at)).toEqual(["b"]);
+      expect(onCall(rest, "2026-02-18T12:00:00Z")).toEqual([next]);
+    }
+  });
+
+  test("the next person takes over from the person who left", () => {
+    expect(onCall(remove("b"), at)).toEqual(["c"]);
+  });
+
+  test("a rotation that has not started keeps its order", () => {
+    expect(remove("b", {}, "2025-12-01T00:00:00Z")).toEqual(["a", "c", "d"]);
+  });
+
+  test("the last person, and a layer without a rotation", () => {
+    expect(remove("a", { participants: ["a"] })).toEqual([]);
+    expect(remove("b", { simultaneous: true })).toEqual(["a", "c", "d"]);
   });
 });
 

@@ -31,10 +31,10 @@ export interface NotifyUsersInput {
   fields?: Array<{ name: string; value: string; inline?: boolean }>;
   collapseKey?: string;
   idempotencyKey: string;
-  acknowledge?: FanOutAcknowledge;
-  callFlowId?: string;
   /** Ids the caller chose, by user id; the others are generated. */
   notificationIds?: Record<string, string>;
+  acknowledge?: FanOutAcknowledge;
+  callFlowId?: string;
 }
 
 export interface NotifyUsersDelivery {

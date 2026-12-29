@@ -24,6 +24,7 @@ import {
   ROTATION_UNIT_LABELS,
   type Restriction,
   type RotationUnit,
+  keepsWallTime,
 } from "@checkstack/oncall-common";
 import {
   describeDays,
@@ -212,6 +213,15 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
           </FormRow>
         </FormGrid>
       )}
+      {!layer.simultaneous &&
+        layer.rotationUnit === "hours" &&
+        !keepsWallTime({ hours: layer.rotationLength }) && (
+          <p className="text-xs text-muted-foreground">
+            Shifts of this length have no fixed times of day, so they also move
+            by an hour when the clocks change. Lengths that divide a day evenly,
+            such as 8 or 12 hours, always hand over at the same times.
+          </p>
+        )}
 
       <div className="grid grid-cols-1 gap-2">
         <Label>

@@ -1,6 +1,6 @@
-import { and, asc, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import type { SafeDatabase, ScopedTransaction } from "@checkstack/backend-api";
-import { NATIVE_SCHEDULE_PROVIDER_ID } from "@checkstack/oncall-common";
+import { NATIVE_SCHEDULE_PROVIDER_ID, participantsWithout } from "@checkstack/oncall-common";
 import type {
   AttachmentDefinition,
   LayerDefinition,
@@ -45,6 +45,30 @@ const newId = (): string => crypto.randomUUID();
 export interface AttachmentLink {
   scheduleId: string;
   policyId: string | null;
+}
+
+/** A rotation a deleted person was part of. */
+export interface ChangedRotation {
+  scheduleId: string;
+  scheduleName: string;
+  layerName: string;
+  /** Nobody is left in it, so it covers nothing anymore. */
+  empty: boolean;
+}
+
+/** A policy that lost a target, with the steps (1-based) that alert nobody now. */
+export interface ChangedPolicy {
+  policyId: string;
+  policyName: string;
+  emptySteps: number[];
+}
+
+/** What the removal of a user or a team left behind, for the people who manage it. */
+export interface RemovalResult {
+  scheduleIds: string[];
+  policyIds: string[];
+  rotations: ChangedRotation[];
+  policies: ChangedPolicy[];
 }
 
 /** A schedule's native definition: everything resolution needs. */
@@ -148,7 +172,7 @@ export class OncallService {
     const rows = await this.db
       .select()
       .from(schema.schedules)
-      .where(sql`${schema.schedules.providerId} <> 'native'`);
+      .where(ne(schema.schedules.providerId, NATIVE_SCHEDULE_PROVIDER_ID));
     return rows.map((row) => scheduleFromRow(row));
   }
 
@@ -233,8 +257,9 @@ export class OncallService {
           and(
             inArray(schema.scheduleOverrides.scheduleId, ids),
             gt(schema.scheduleOverrides.endsAt, from),
-            // starts before the window ends
-            sql`${schema.scheduleOverrides.startsAt} < ${to}`,
+            // Through the column, so the time is sent as UTC whatever the
+            // time zone of the server is.
+            lt(schema.scheduleOverrides.startsAt, to),
           ),
         ),
     ]);
@@ -564,17 +589,17 @@ export class OncallService {
   /** A deleted user leaves no layer slot, override or escalation target behind. */
   async removeUserEverywhere({
     userId,
+    at = new Date(),
     onWritten,
   }: {
     userId: string;
+    /** Whoever is on call at this moment keeps the shift. */
+    at?: Date;
     /** Runs in the transaction, after the deletes (even when nothing matched: ids are then empty). */
-    onWritten?: OncallWriteHook<{ scheduleIds: string[]; policyIds: string[] }>;
-  }): Promise<{ scheduleIds: string[]; policyIds: string[] }> {
+    onWritten?: OncallWriteHook<RemovalResult>;
+  }): Promise<RemovalResult> {
     return this.db.transaction(async (tx) => {
-      const layerRows = await tx
-        .delete(schema.layerParticipants)
-        .where(eq(schema.layerParticipants.userId, userId))
-        .returning({ layerId: schema.layerParticipants.layerId });
+      const rotations = await this.removeParticipant({ tx, userId, at });
       const overrideRows = await tx
         .delete(schema.scheduleOverrides)
         .where(eq(schema.scheduleOverrides.userId, userId))
@@ -586,24 +611,161 @@ export class OncallService {
           eq(schema.escalationLevelTargets.targetId, userId),
         ),
       });
-      const layerIds = layerRows.map((r) => r.layerId);
-      const layerSchedules =
-        layerIds.length === 0
-          ? []
-          : await tx
-              .selectDistinct({ id: schema.scheduleLayers.scheduleId })
-              .from(schema.scheduleLayers)
-              .where(inArray(schema.scheduleLayers.id, layerIds));
       const result = {
         scheduleIds: [
           ...new Set([
-            ...layerSchedules.map((r) => r.id),
+            ...rotations.map((r) => r.scheduleId),
             ...overrideRows.map((r) => r.scheduleId),
           ]),
         ],
         policyIds,
+        rotations,
+        policies: await this.changedPolicies({ tx, policyIds }),
       };
       await onWritten?.({ tx, result });
+      return result;
+    });
+  }
+
+  /** Take a person out of every rotation without moving anybody's running shift. */
+  private async removeParticipant({
+    tx,
+    userId,
+    at,
+  }: {
+    tx: OncallTransaction;
+    userId: string;
+    at: Date;
+  }): Promise<ChangedRotation[]> {
+    const layers = await tx
+      .selectDistinct({
+        layer: schema.scheduleLayers,
+        scheduleName: schema.schedules.name,
+        timeZone: schema.schedules.timeZone,
+      })
+      .from(schema.scheduleLayers)
+      .innerJoin(
+        schema.schedules,
+        eq(schema.schedules.id, schema.scheduleLayers.scheduleId),
+      )
+      .innerJoin(
+        schema.layerParticipants,
+        eq(schema.layerParticipants.layerId, schema.scheduleLayers.id),
+      )
+      .where(eq(schema.layerParticipants.userId, userId));
+    const changed: ChangedRotation[] = [];
+    for (const { layer, scheduleName, timeZone } of layers) {
+      const rows = await tx
+        .select({ userId: schema.layerParticipants.userId })
+        .from(schema.layerParticipants)
+        .where(eq(schema.layerParticipants.layerId, layer.id))
+        .orderBy(asc(schema.layerParticipants.position));
+      const participants = participantsWithout({
+        layer: {
+          ...layer,
+          rotationUnit: layer.rotationUnit as RotationUnit,
+          participants: rows.map((row) => row.userId),
+        },
+        timeZone,
+        userId,
+        at,
+      });
+      await tx
+        .delete(schema.layerParticipants)
+        .where(eq(schema.layerParticipants.layerId, layer.id));
+      if (participants.length > 0) {
+        await tx.insert(schema.layerParticipants).values(
+          participants.map((id, position) => ({
+            layerId: layer.id,
+            position,
+            userId: id,
+          })),
+        );
+      }
+      changed.push({
+        scheduleId: layer.scheduleId,
+        scheduleName,
+        layerName: layer.name,
+        empty: participants.length === 0,
+      });
+    }
+    return changed;
+  }
+
+  private async changedPolicies({
+    tx,
+    policyIds,
+  }: {
+    tx: OncallTransaction;
+    policyIds: string[];
+  }): Promise<ChangedPolicy[]> {
+    if (policyIds.length === 0) return [];
+    const levels = await tx
+      .select({
+        policyId: schema.escalationPolicies.id,
+        policyName: schema.escalationPolicies.name,
+        position: schema.escalationLevels.position,
+        targets: count(schema.escalationLevelTargets.id),
+      })
+      .from(schema.escalationPolicies)
+      .innerJoin(
+        schema.escalationLevels,
+        eq(schema.escalationLevels.policyId, schema.escalationPolicies.id),
+      )
+      .leftJoin(
+        schema.escalationLevelTargets,
+        eq(schema.escalationLevelTargets.levelId, schema.escalationLevels.id),
+      )
+      .where(inArray(schema.escalationPolicies.id, policyIds))
+      .groupBy(
+        schema.escalationPolicies.id,
+        schema.escalationPolicies.name,
+        schema.escalationLevels.position,
+      )
+      .orderBy(
+        asc(schema.escalationPolicies.name),
+        asc(schema.escalationLevels.position),
+      );
+    const byPolicy = new Map<string, ChangedPolicy>();
+    for (const level of levels) {
+      const policy = byPolicy.get(level.policyId) ?? {
+        policyId: level.policyId,
+        policyName: level.policyName,
+        emptySteps: [],
+      };
+      byPolicy.set(level.policyId, policy);
+      if (level.targets === 0) policy.emptySteps.push(level.position + 1);
+    }
+    return [...byPolicy.values()];
+  }
+
+  /**
+   * A deleted team is on no escalation step anymore. Its attachments are
+   * separate, see {@link removeAttachmentsOfTarget}.
+   */
+  async removeTeamFromPolicies({
+    teamId,
+    onWritten,
+  }: {
+    teamId: string;
+    /** Runs in the transaction when a policy named the team. */
+    onWritten?: OncallWriteHook<RemovalResult>;
+  }): Promise<RemovalResult> {
+    return this.db.transaction(async (tx) => {
+      const policyIds = await this.deleteLevelTargets({
+        tx,
+        where: and(
+          eq(schema.escalationLevelTargets.kind, "team"),
+          eq(schema.escalationLevelTargets.targetId, teamId),
+        ),
+      });
+      const result = {
+        scheduleIds: [],
+        policyIds,
+        rotations: [],
+        policies: await this.changedPolicies({ tx, policyIds }),
+      };
+      if (policyIds.length > 0) await onWritten?.({ tx, result });
       return result;
     });
   }

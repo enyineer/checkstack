@@ -138,7 +138,8 @@ describe("createOnCallTaskSource", () => {
   const user = userWith([globalRule]);
   // The team-scoped user may read no system: the resolver admits none.
   const accessResolver: SystemAccessResolver = {
-    accessibleSystemIds: async () => [],
+    accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) =>
+      hasGlobalAccess ? systemIds : [],
   };
 
   const schedule: Schedule = {

@@ -17,6 +17,7 @@ The rule is "you hear the end of what you heard the start of":
 | A problem opens while a suppressing record covers its system, closes during it | none, ever |
 | It opens while muted, flaps for hours, and is still open when the record ends | one `still-open` |
 | It was announced before the record, gets worse and recovers during it | the escalation is silent, `recovered` is sent |
+| It was announced before the record, gets worse during it and is still worse when the record ends | one `escalated`, when the record ends |
 | It closes while muted | none; it still shows on the incident it was silenced by |
 | Another suppressing record still covers it when the first ends | none until the last one ends |
 

@@ -1,67 +1,109 @@
-import type { PageEventRow, PageRow, NewPageEvent } from "./page-store";
+import type {
+  NewPageEvent,
+  PageChange,
+  PageEventRow,
+  PageRow,
+  PageStore,
+} from "./page-store";
 import { pageDedupeKey } from "./page-store";
 
 /**
  * In-memory stand-in for {@link PageStore} with the same conditional-update
  * semantics (open page per dedupe key, status-guarded transitions, ordered
- * `enterPosition`). For engine tests only; the SQL itself is covered by
- * `paging.it.test.ts`.
+ * `enterPosition`, and a change that is undone when `onWritten` throws). For
+ * engine tests only; the SQL itself is covered by `paging.it.test.ts`.
  */
 export class FakePageStore {
   pages = new Map<string, PageRow>();
   events: PageEventRow[] = [];
   private seq = 0;
 
-  async openPage(input: {
-    id: string;
-    systemId: string;
-    problemId: string | null;
-    incidentId: string | null;
-    title: string;
-    severity: string | null;
-    source: string;
-    policyId: string | null;
-    scheduleId: string | null;
-    openedByUserId: string | null;
-  }): Promise<{ page: PageRow; created: boolean }> {
+  /** What a transaction does: undo the change when storing what belongs to it fails. */
+  private async change({
+    page,
+    set,
+    events = [],
+    onWritten,
+  }: PageChange & { page: PageRow; set: Partial<PageRow> }): Promise<PageRow> {
+    const before = { ...page };
+    const eventCount = this.events.length;
+    Object.assign(page, set);
+    try {
+      await this.addEvents({ pageId: page.id, events });
+      await onWritten?.({ tx: {} as never, page: { ...page } });
+    } catch (error) {
+      Object.assign(page, before);
+      this.events.length = eventCount;
+      throw error;
+    }
+    return { ...page };
+  }
+
+  async openPage({
+    page: input,
+    ...change
+  }: Parameters<PageStore["openPage"]>[0]): Promise<{
+    page: PageRow;
+    created: boolean;
+  }> {
     const dedupeKey = pageDedupeKey(input);
     const existing = [...this.pages.values()].find(
       (p) =>
         p.dedupeKey === dedupeKey &&
-        (p.status === "open" || p.status === "acknowledged"),
+        (p.status === "open" ||
+          p.status === "acknowledged" ||
+          (input.problemEpisode !== null &&
+            p.problemEpisode === input.problemEpisode)),
     );
-    if (existing) return { page: existing, created: false };
+    if (existing) return { page: { ...existing }, created: false };
     const row: PageRow = {
-      id: input.id,
-      systemId: input.systemId,
-      problemId: input.problemId,
-      incidentId: input.incidentId,
+      ...input,
       dedupeKey,
-      title: input.title,
-      severity: input.severity,
       status: "open",
-      source: input.source,
-      policyId: input.policyId,
-      scheduleId: input.scheduleId,
       currentLevel: 0,
       cycle: 0,
       nextEscalationAt: null,
-      openedByUserId: input.openedByUserId,
-      openedAt: new Date(),
       acknowledgedAt: null,
       acknowledgedByUserId: null,
       acknowledgedVia: null,
       resolvedAt: null,
       expiredAt: null,
       externalAlertId: null,
+      handoffTarget: null,
+      handoffAttempts: 0,
+      externalClosedAt: null,
+      systemDeletedAt: null,
       updatedAt: new Date(),
     };
     this.pages.set(row.id, row);
-    return { page: row, created: true };
+    try {
+      return {
+        page: await this.change({ ...change, page: row, set: {} }),
+        created: true,
+      };
+    } catch (error) {
+      this.pages.delete(row.id);
+      throw error;
+    }
+  }
+
+  async pagesOfProblems({ problemIds }: { problemIds: string[] }) {
+    return [...this.pages.values()].filter(
+      (p) => p.problemId !== null && problemIds.includes(p.problemId),
+    );
+  }
+
+  async activeProblemPages() {
+    return [...this.pages.values()].filter(
+      (p) =>
+        p.problemId !== null &&
+        (p.status === "open" || p.status === "acknowledged"),
+    );
   }
 
   async getPage({ id }: { id: string }) {
-    return this.pages.get(id);
+    const page = this.pages.get(id);
+    return page && { ...page };
   }
 
   async activePagesOfProblem({ problemId }: { problemId: string }) {
@@ -121,8 +163,8 @@ export class FakePageStore {
       .filter(
         (p) =>
           p.status === "open" &&
-          p.nextEscalationAt !== null &&
-          p.nextEscalationAt.getTime() <= now.getTime() - graceMs,
+          (p.nextEscalationAt ?? p.openedAt).getTime() <=
+            now.getTime() - graceMs,
       )
       .slice(0, limit);
   }
@@ -132,22 +174,43 @@ export class FakePageStore {
     level,
     cycle,
     nextEscalationAt,
-  }: {
-    id: string;
-    level: number;
-    cycle: number;
-    nextEscalationAt: Date;
-  }) {
+    ...change
+  }: Parameters<PageStore["enterPosition"]>[0]) {
     const page = this.pages.get(id);
     if (!page || page.status !== "open") return;
     const behind =
       page.cycle < cycle ||
-      (page.cycle === cycle && page.currentLevel <= level);
+      (page.cycle === cycle && page.currentLevel < level) ||
+      (page.cycle === cycle &&
+        page.currentLevel === level &&
+        page.nextEscalationAt === null);
     if (!behind) return;
-    page.currentLevel = level;
-    page.cycle = cycle;
-    page.nextEscalationAt = nextEscalationAt;
-    return page;
+    return this.change({
+      ...change,
+      page,
+      set: { currentLevel: level, cycle, nextEscalationAt },
+    });
+  }
+
+  async rearm({
+    id,
+    level,
+    cycle,
+    now,
+    nextEscalationAt,
+    ...change
+  }: Parameters<PageStore["rearm"]>[0]) {
+    const page = this.pages.get(id);
+    if (
+      !page ||
+      page.status !== "open" ||
+      page.currentLevel !== level ||
+      page.cycle !== cycle ||
+      !page.nextEscalationAt ||
+      page.nextEscalationAt > now
+    )
+      return;
+    return this.change({ ...change, page, set: { nextEscalationAt } });
   }
 
   async acknowledge({
@@ -155,50 +218,162 @@ export class FakePageStore {
     userId,
     via,
     at,
-  }: {
+    ...change
+  }: Parameters<PageStore["acknowledge"]>[0]) {
+    return this.end({
+      ...change,
+      id,
+      from: ["open"],
+      at,
+      set: {
+        status: "acknowledged",
+        acknowledgedAt: at,
+        acknowledgedByUserId: userId,
+        acknowledgedVia: via,
+      },
+    });
+  }
+
+  async resolve({ id, at, ...change }: Parameters<PageStore["resolve"]>[0]) {
+    return this.end({
+      ...change,
+      id,
+      from: ["open", "acknowledged"],
+      at,
+      set: { status: "resolved", resolvedAt: at },
+    });
+  }
+
+  async expire({ id, at, ...change }: Parameters<PageStore["expire"]>[0]) {
+    return this.end({
+      ...change,
+      id,
+      from: ["open"],
+      at,
+      set: { status: "expired", expiredAt: at },
+    });
+  }
+
+  private async end({
+    id,
+    from,
+    at,
+    set,
+    ...change
+  }: PageChange & {
     id: string;
-    userId: string;
-    via: string;
+    from: string[];
     at: Date;
+    set: Partial<PageRow>;
   }) {
     const page = this.pages.get(id);
-    if (!page || page.status !== "open") return;
-    page.status = "acknowledged";
-    page.acknowledgedAt = at;
-    page.acknowledgedByUserId = userId;
-    page.acknowledgedVia = via;
-    page.nextEscalationAt = null;
-    return page;
+    if (!page || !from.includes(page.status)) return;
+    const toClose =
+      page.externalClosedAt === null &&
+      (page.externalAlertId !== null || page.handoffDueAt !== null);
+    return this.change({
+      ...change,
+      page,
+      set: {
+        ...set,
+        nextEscalationAt: null,
+        handoffDueAt: toClose ? at : null,
+        handoffAttempts: 0,
+      },
+    });
   }
 
-  async resolve({ id, at }: { id: string; at: Date }) {
+  async claimHandoff({
+    id,
+    now,
+    leaseUntil,
+  }: Parameters<PageStore["claimHandoff"]>[0]) {
     const page = this.pages.get(id);
-    if (!page || (page.status !== "open" && page.status !== "acknowledged"))
-      return;
-    page.status = "resolved";
-    page.resolvedAt = at;
-    page.nextEscalationAt = null;
-    return page;
+    if (!page?.handoffDueAt || page.handoffDueAt > now) return;
+    return this.change({
+      page,
+      set: {
+        handoffDueAt: leaseUntil,
+        handoffAttempts: page.handoffAttempts + 1,
+      },
+    });
   }
 
-  async expire({ id, at }: { id: string; at: Date }) {
+  async setHandoffTarget({
+    id,
+    target,
+  }: Parameters<PageStore["setHandoffTarget"]>[0]) {
     const page = this.pages.get(id);
-    if (!page || page.status !== "open") return;
-    page.status = "expired";
-    page.expiredAt = at;
-    page.nextEscalationAt = null;
-    return page;
+    if (page) page.handoffTarget = target;
   }
 
-  async setExternalAlert({
+  async finishRaise({
     id,
     externalAlertId,
-  }: {
-    id: string;
-    externalAlertId: string | null;
-  }) {
+    now,
+    ...change
+  }: Parameters<PageStore["finishRaise"]>[0]) {
     const page = this.pages.get(id);
-    if (page) page.externalAlertId = externalAlertId;
+    if (!page) return;
+    return this.change({
+      ...change,
+      page,
+      set: {
+        externalAlertId,
+        externalClosedAt: null,
+        handoffAttempts: 0,
+        handoffDueAt: externalAlertId && page.status !== "open" ? now : null,
+      },
+    });
+  }
+
+  async finishHandoff({
+    id,
+    leaseUntil,
+    closedAt = null,
+    dueAt = null,
+    ...change
+  }: Parameters<PageStore["finishHandoff"]>[0]) {
+    const page = this.pages.get(id);
+    if (page?.handoffDueAt?.getTime() !== leaseUntil.getTime()) return;
+    return this.change({
+      ...change,
+      page,
+      set: { externalClosedAt: closedAt, handoffDueAt: dueAt },
+    });
+  }
+
+  async dueHandoffs({ before }: Parameters<PageStore["dueHandoffs"]>[0]) {
+    return [...this.pages.values()].filter(
+      (p) => p.handoffDueAt !== null && p.handoffDueAt <= before,
+    );
+  }
+
+  async hideForDeletedSystem({
+    systemId,
+    at,
+  }: Parameters<PageStore["hideForDeletedSystem"]>[0]) {
+    const pages = [...this.pages.values()].filter(
+      (p) => p.systemId === systemId,
+    );
+    for (const page of pages) page.systemDeletedAt = at;
+    return pages;
+  }
+
+  async purgeDeletedSystems({
+    giveUpBefore,
+  }: Parameters<PageStore["purgeDeletedSystems"]>[0]) {
+    let purged = 0;
+    for (const page of this.pages.values()) {
+      if (
+        page.systemDeletedAt &&
+        (page.handoffDueAt === null || page.systemDeletedAt <= giveUpBefore)
+      ) {
+        this.pages.delete(page.id);
+        purged += 1;
+      }
+    }
+    return purged;
   }
 
   async addEvents({
@@ -209,6 +384,13 @@ export class FakePageStore {
     events: NewPageEvent[];
   }) {
     for (const e of events) {
+      const known = this.events.some(
+        (other) =>
+          e.notificationId &&
+          other.notificationId === e.notificationId &&
+          other.type === e.type,
+      );
+      if (known) continue;
       this.seq += 1;
       this.events.push({
         id: `e${this.seq}`,
@@ -239,18 +421,21 @@ export class FakePageStore {
   }
 
   async recordCallEvent({
-    pageId,
+    page,
     event,
-  }: {
-    pageId: string;
-    event: NewPageEvent & { notificationId: string };
-  }): Promise<boolean> {
+    onWritten,
+  }: Parameters<PageStore["recordCallEvent"]>[0]): Promise<boolean> {
     const duplicate = this.events.some(
       (e) =>
         e.notificationId === event.notificationId && e.type === event.type,
     );
     if (duplicate) return false;
-    await this.addEvents({ pageId, events: [event] });
+    await this.change({
+      page: this.pages.get(page.id) ?? page,
+      set: {},
+      events: [event],
+      onWritten,
+    });
     return true;
   }
 

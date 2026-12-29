@@ -116,6 +116,10 @@ export function deferProblemKind<
       const ready = await resolveHandle();
       return ready.deleteForSubject(match);
     },
+    closeForSubject: async (args) => {
+      const ready = await resolveHandle();
+      return ready.closeForSubject(args);
+    },
     findActive: async (key) => {
       const ready = await resolveHandle();
       return ready.findActive(key);

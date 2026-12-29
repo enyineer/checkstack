@@ -39,6 +39,7 @@ function fakeHandle({ active = false }: { active?: boolean } = {}) {
     findActiveMany: mock(async () => new Map()),
     dedupeKeyOf: () => "k",
     deleteForSubject: mock(async () => 0),
+    closeForSubject: mock(async () => 0),
   };
   return { handle, reports };
 }
@@ -316,6 +317,7 @@ describe("reportHealthCheckProblem", () => {
       findActiveMany: async () => new Map(),
       dedupeKeyOf: () => "k",
       deleteForSubject: async () => 0,
+      closeForSubject: async () => 0,
     };
     const warn = mock(() => {});
     await reportHealthCheckProblem({

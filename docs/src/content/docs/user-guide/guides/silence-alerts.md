@@ -14,6 +14,7 @@ Alerts about things going wrong are [problems](/checkstack/user-guide/concepts/p
 | A problem starts while the system is silenced, and is over before the silence ends | Nothing, ever. |
 | A problem starts while silenced, flaps for hours, and is still going when the silence ends | One "still open" message. Its recovery is announced later as usual. |
 | A problem was announced before the silence, gets worse and recovers during it | The "got worse" message is skipped; the "recovered" message is sent. |
+| A problem gets worse during the silence and is still that bad when it ends | The "got worse" message, when the silence ends. |
 | Two silencing records cover the system | Silent until the last one ends. |
 
 So you are never left with an "opened" that never recovers, and a check flapping during an incident no longer wakes anyone.

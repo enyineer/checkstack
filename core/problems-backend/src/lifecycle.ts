@@ -10,6 +10,7 @@ import {
   type ProblemStory,
 } from "@checkstack/problems-common";
 import { countLabel } from "@checkstack/common";
+import type { ProblemEventRef } from "./schema";
 
 /**
  * The problem lifecycle as a PURE state machine. The store loads the current
@@ -26,7 +27,8 @@ import { countLabel } from "@checkstack/common";
  *
  * Mutes ("you hear the end of what you heard the start of"):
  * - opening (or reopening) while muted: silent for the problem's whole life;
- * - escalations while muted are silent;
+ * - an escalation while muted is held back: it is sent when the mute ends, if
+ *   the problem is still worse than what people last heard;
  * - "recovered" is sent exactly when the opening was sent;
  * - the mute ending while it is still open sends one "still-open".
  */
@@ -36,14 +38,21 @@ export interface MuteRef {
   id: string;
   /**
    * How the timeline names the mute, e.g. `the maintenance window "DB upgrade"`.
-   * Display only: never stored, never compared.
+   * Display only, never compared.
    */
   label?: string;
 }
 
-/** "silenced by <the mute>" for a timeline note; never the internal mute kind id. */
-export function silencedBy({ mute }: { mute: MuteRef }): string {
-  return mute.label ? `silenced by ${mute.label}` : "silenced";
+/**
+ * The timeline note of a mute as one reader sees it: the stored text says only
+ * "silenced", and `label` (what the reader may know about the mute) completes it.
+ */
+export function mutedNote({ note, label }: { note: string; label: string | null }): string {
+  return label ? note.replace("silenced", () => `silenced by ${label}`) : note;
+}
+
+function muteEventRef({ mute }: { mute: MuteRef }): ProblemEventRef {
+  return { type: "mute", muteKind: mute.kind, muteId: mute.id, label: mute.label ?? null };
 }
 
 /**
@@ -80,6 +89,8 @@ export interface ProblemRecord {
   observedAt: Date;
   mutedBy: MuteRef | null;
   openNotified: boolean;
+  /** The severity people last heard of, while a mute holds back a rise. */
+  announcedSeverity: ProblemSeverity | null;
   seq: number;
   evidenceAtOpen: Record<string, unknown>;
   evidenceAtClose: Record<string, unknown> | null;
@@ -135,6 +146,7 @@ export interface TimelineEvent {
   type: ProblemEventType;
   severity: ProblemSeverity | null;
   note: string | null;
+  ref?: ProblemEventRef;
 }
 
 export interface OutboxMessage {
@@ -265,7 +277,8 @@ function closeRecord({
  * Apply one report. `current` is the problem of this key that is not closed
  * (if any); `latest` is the newest problem of this key (closed or not), used
  * for the flap lookback and the stale check. `mutedNow` is the mute that
- * covers the problem right now (only asked for bad reports).
+ * covers the problem right now (only asked for bad reports). `now` is the
+ * clock of the platform.
  */
 export function applyReport({
   current,
@@ -273,15 +286,21 @@ export function applyReport({
   report,
   kind,
   mutedNow,
+  now,
 }: {
   current: ProblemRecord | null;
   latest: ProblemRecord | null;
   report: LifecycleReport;
   kind: Kind;
   mutedNow: MuteRef | null;
+  now?: Date;
 }): LifecycleDecision {
   const newest = current ?? latest;
-  if (newest && report.observedAt.getTime() < newest.observedAt.getTime()) {
+  // An observation from the future (written by a source whose clock ran ahead)
+  // says nothing about what is older than it.
+  const newestIsReal =
+    newest !== null && (now === undefined || newest.observedAt.getTime() <= now.getTime());
+  if (newestIsReal && report.observedAt.getTime() < newest.observedAt.getTime()) {
     return { action: "ignore", reason: "stale report (an older observation than the last applied one)" };
   }
   if (current) return applyToActive({ current, report, kind, mutedNow });
@@ -320,7 +339,8 @@ function createProblem({
       at,
       type: "muted",
       severity: null,
-      note: `Opened while ${silencedBy({ mute: mutedNow })}; nothing is sent for this problem until that ends`,
+      note: "Opened while silenced; nothing is sent for this problem until that ends",
+      ref: muteEventRef({ mute: mutedNow }),
     });
   } else {
     rec.message(opened, "opened");
@@ -350,6 +370,7 @@ function createProblem({
       observedAt: at,
       mutedBy: mutedNow,
       openNotified: mutedNow === null,
+      announcedSeverity: null,
       seq: rec.lastSeq,
       evidenceAtOpen: report.evidence,
       evidenceAtClose: null,
@@ -391,7 +412,8 @@ function reopenAsFlapping({
       at,
       type: "muted",
       severity: null,
-      note: `Reopened while ${silencedBy({ mute: mutedNow })}`,
+      note: "Reopened while silenced",
+      ref: muteEventRef({ mute: mutedNow }),
     });
   } else {
     rec.message(seq, "flapping");
@@ -417,6 +439,7 @@ function reopenAsFlapping({
       observedAt: at,
       mutedBy: mutedNow,
       openNotified: mutedNow === null,
+      announcedSeverity: null,
       seq: rec.lastSeq,
       evidenceAtClose: null,
       evidenceLatest: report.evidence,
@@ -535,6 +558,17 @@ function applyToActive({
     const wanted = escalated || kind.notifyOnDeescalate;
     if (wanted && !silenced && current.openNotified) {
       rec.message(seq, escalated ? "escalated" : "deescalated");
+    } else if (escalated && mutedNow && current.mutedBy === null) {
+      // People know the problem, but not that it got worse: the mute is noted
+      // on the row, so its end tells them.
+      rec.event({
+        at,
+        type: "muted",
+        severity: null,
+        note: "Got worse while silenced; it is sent when that ends, if it is still so",
+        ref: muteEventRef({ mute: mutedNow }),
+      });
+      next = { ...next, mutedBy: mutedNow, announcedSeverity: current.severity };
     }
   }
 
@@ -572,7 +606,42 @@ export function applyTimer({
 }
 
 /**
- * A mute that silenced the opening ended. `stillMuted` is another mute that
+ * Nobody looks at the subject anymore (a paused check): the problem ends
+ * without a "recovered", and a later report starts a new one.
+ */
+export function endUnobserved({
+  current,
+  now,
+  note,
+}: {
+  current: ProblemRecord;
+  now: Date;
+  note: string;
+}): LifecycleDecision {
+  if (current.state === "closed") return { action: "ignore", reason: "already closed" };
+  const rec = new Recorder(current.seq);
+  rec.event({ at: now, type: "closed", severity: null, note });
+  return {
+    action: "update",
+    record: {
+      ...current,
+      state: "closed",
+      closedAt: now,
+      closeAt: null,
+      observedAt: now,
+      // Whatever is reported after this is a new problem, not this one flapping.
+      flapLookbackMs: 1,
+      evidenceAtClose: current.evidenceLatest,
+      storyAtClose: current.storyLatest,
+      seq: rec.lastSeq,
+    },
+    events: rec.events,
+    messages: [],
+  };
+}
+
+/**
+ * A mute that silenced the problem ended. `stillMuted` is another mute that
  * covers the problem now (then it stays silent under that one).
  */
 export function applyUnmute({
@@ -593,7 +662,8 @@ export function applyUnmute({
       at: now,
       type: "muted",
       severity: null,
-      note: `Still ${silencedBy({ mute: stillMuted })}`,
+      note: "Still silenced",
+      ref: muteEventRef({ mute: stillMuted }),
     });
     return {
       action: "update",
@@ -608,10 +678,23 @@ export function applyUnmute({
     severity: null,
     note: "No longer silenced while still open",
   });
-  rec.message(seq, "still-open");
+  if (!current.openNotified) {
+    rec.message(seq, "still-open");
+  } else if (
+    current.announcedSeverity !== null &&
+    compareSeverity({ a: current.severity, b: current.announcedSeverity }) > 0
+  ) {
+    rec.message(seq, "escalated");
+  }
   return {
     action: "update",
-    record: { ...current, mutedBy: null, openNotified: true, seq: rec.lastSeq },
+    record: {
+      ...current,
+      mutedBy: null,
+      openNotified: true,
+      announcedSeverity: null,
+      seq: rec.lastSeq,
+    },
     events: rec.events,
     messages: rec.messages,
   };

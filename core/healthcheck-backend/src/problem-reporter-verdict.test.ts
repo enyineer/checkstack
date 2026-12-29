@@ -49,6 +49,7 @@ function fakeHandle() {
     findActiveMany: mock(async () => new Map()),
     dedupeKeyOf: () => "k",
     deleteForSubject: mock(async () => 0),
+    closeForSubject: mock(async () => 0),
   };
   return { handle, reports };
 }

@@ -1,8 +1,8 @@
 /**
  * Automation triggers on the problem lifecycle: opened, recovered, flapping,
- * closed and escalated. The problems platform emits one `problemHooks` hook
- * per lifecycle event from its outbox (at least once, after the problem's
- * notifications and link hooks), and these triggers ride them.
+ * closed, escalated and no longer silenced. The problems platform emits one
+ * `problemHooks` hook per lifecycle event from its outbox, and these triggers
+ * ride them.
  *
  * automation-backend owns them because the problems platform cannot import
  * automation-backend (automation already depends on problems for its own
@@ -35,6 +35,7 @@ export const PROBLEM_TRIGGER_IDS: Readonly<Record<ProblemTriggerEvent, string>> 
   flapping: "problem_flapping",
   resolved: "problem_resolved",
   escalated: "problem_escalated",
+  unmuted: "problem_unmuted",
 };
 
 /**
@@ -72,6 +73,11 @@ const LABELS: Readonly<Record<ProblemTriggerEvent, { label: string; description:
   escalated: {
     label: "Problem escalated",
     description: "Fires when an open problem's severity rises, e.g. from warning to critical.",
+  },
+  unmuted: {
+    label: "Problem no longer silenced",
+    description:
+      "Fires when a maintenance window or an incident that silenced a problem ends while the problem is still there.",
   },
 };
 

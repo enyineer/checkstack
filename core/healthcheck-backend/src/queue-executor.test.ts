@@ -381,6 +381,7 @@ describe("Queue-Based Health Check Executor", () => {
         findActiveMany: async () => new Map(),
       dedupeKeyOf: () => "k",
         deleteForSubject: async () => 0,
+        closeForSubject: async () => 0,
       });
 
       await setupHealthCheckWorker({

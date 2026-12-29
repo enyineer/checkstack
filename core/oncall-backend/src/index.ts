@@ -13,7 +13,12 @@ import {
   automationTriggerExtensionPoint,
 } from "@checkstack/automation-backend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import { ProblemsApi, problemHooks } from "@checkstack/problems-common";
+import {
+  ACTIVE_PROBLEMS_PAGE,
+  type ActiveProblem,
+  ProblemsApi,
+  problemHooks,
+} from "@checkstack/problems-common";
 import { incidentHooks } from "@checkstack/incident-common";
 import { triageHooks } from "@checkstack/triage-common";
 import { voiceHooks } from "@checkstack/voice-backend-api";
@@ -83,6 +88,10 @@ import {
   pageStepWorker,
   pageSweepJob,
   PageSyncPayloadSchema,
+  PageHandoffPayloadSchema,
+  pageHandoffJobId,
+  pageHandoffWorker,
+  pageProblemCheckJob,
   pageSyncJobId,
   pageSyncSweepJob,
   pageSyncWorker,
@@ -93,14 +102,26 @@ import { backfillMigratedOwners } from "./ownership-backfill";
 import { PageStore } from "./page-store";
 import { PageViews } from "./page-views";
 import { chainOfResult, PagingService } from "./paging-service";
-import { loadProblemFacts, onProblemOpened } from "./problem-paging";
+import { matchPagesWithProblems, onProblemOpened } from "./problem-paging";
+import { sendRemovalNotices } from "./removal-notices";
 import { createOncallRouter } from "./router";
 import { ACCESS_CHECK_BATCH, chunked } from "./policy-warnings";
 import * as schema from "./schema";
 import { SecretsApi } from "@checkstack/secrets-common";
-import { OncallService } from "./service";
+import { OncallService, type OncallTransaction } from "./service";
 import { createOncallConnectionUsages } from "./connection-usage";
 import { createOnCallTaskSource } from "./triage-source";
+
+/**
+ * How often an event that opens, ends or answers a page is tried again: about
+ * half an hour, longer than a restart or a database failover takes.
+ */
+const LISTENER_RETRIES = 10;
+/**
+ * An answer from a phone call waits until the step has reached everybody, which
+ * a slow channel can delay by minutes.
+ */
+const CALL_ANSWER_RETRIES = 8;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -247,15 +268,12 @@ export default createBackendPlugin({
         const emitLifecycleHook: EmitHookFn = async (args) => {
           await emitHookFn?.(args);
         };
-        const emit = async <T>(hook: Hook<T>, payload: T): Promise<void> => {
-          if (!emitHookFn) return;
-          try {
-            await emitHookFn({ hook, payload });
-          } catch (error) {
-            logger.warn(
-              `Emitting ${hook.id} failed: ${extractErrorMessage(error)}`,
-            );
-          }
+        const emit = async <T>(
+          hook: Hook<T>,
+          payload: T,
+          tx: OncallTransaction,
+        ): Promise<void> => {
+          await emitHookFn?.({ hook, payload, tx });
         };
 
         const resolveOnCall = async ({
@@ -276,6 +294,14 @@ export default createBackendPlugin({
             await (kind === "notify"
               ? paging.runNotifyStep({ pageId, level, cycle })
               : paging.runTimeoutStep({ pageId, level, cycle }));
+          },
+        });
+
+        const handoffWorker = env.registerWorker({
+          ...pageHandoffWorker,
+          payload: PageHandoffPayloadSchema,
+          handler: async ({ data: { pageId } }) => {
+            await paging.runHandoffStep({ pageId });
           },
         });
 
@@ -314,6 +340,13 @@ export default createBackendPlugin({
           logger,
         });
 
+        /** Of these users, the ones holding the operate rule through their roles. */
+        const usersWithOperate = ({ userIds }: { userIds: string[] }) =>
+          auth.filterUsersByAccessRule({
+            userIds,
+            accessRule: oncallAccess.page.operate.qualifiedId,
+          });
+
         const paging: PagingService = new PagingService({
           store: pageStore,
           sync: pagingSync,
@@ -336,10 +369,10 @@ export default createBackendPlugin({
             return notified;
           },
           problemIsOpen: async ({ problemId }) => {
-            const facts = await loadProblemFacts({
-              getProblem: () => problems.getProblem({ id: problemId }),
+            const active = await problems.listActiveProblems({
+              problemIds: [problemId],
             });
-            return facts !== null && !facts.closed;
+            return active.length > 0;
           },
           setResponder: async ({ problemId, userId, onlyIfUnset }) => {
             await problems.setProblemResponder({
@@ -347,6 +380,18 @@ export default createBackendPlugin({
               userId,
               onlyIfUnset,
             });
+          },
+          mayOperatePages: async ({ userId, systemId }) => {
+            const operators = await usersWithOperate({ userIds: [userId] });
+            const reachable = await auth.listAccessibleObjectIds({
+              userId,
+              userType: "user",
+              objectType: catalogResourceTypes.system,
+              objectIds: [systemId],
+              action: "operate",
+              hasGlobalAccess: operators.includes(userId),
+            });
+            return reachable.includes(systemId);
           },
           // Triage owns the acknowledge capability: it runs the same
           // authorization as the Acknowledge button, as this user.
@@ -369,9 +414,35 @@ export default createBackendPlugin({
                 startDelay: delaySeconds,
               });
             },
+            handoff: async ({ pageId, attempt, delaySeconds }) => {
+              await handoffWorker.enqueue({
+                data: { pageId },
+                jobId: pageHandoffJobId({ pageId, attempt }),
+                startDelay: delaySeconds,
+              });
+            },
           },
           logger,
         });
+
+        /** Page for a problem as it is now (or assign the responder). */
+        const openForProblem = ({
+          problem,
+        }: {
+          problem: ActiveProblem | undefined;
+        }) =>
+          onProblemOpened({
+            problem,
+            paging,
+            resolveOnCall,
+            setResponder: async ({ problemId, userId, onlyIfUnset }) => {
+              await problems.setProblemResponder({
+                id: problemId,
+                userId,
+                onlyIfUnset,
+              });
+            },
+          });
 
         inboundDeps = {
           store: syncStore,
@@ -420,6 +491,8 @@ export default createBackendPlugin({
               jobLogger.debug(
                 `[oncall] re-armed ${rearmed} overdue page timer(s)`,
               );
+            await paging.sweepHandoffs({ graceMs: SWEEP_GRACE_MS, limit: 200 });
+            await paging.purgeDeletedSystems();
           },
         });
         env.registerJob({
@@ -429,6 +502,25 @@ export default createBackendPlugin({
             if (requeued > 0) {
               jobLogger.debug(
                 `[oncall] re-enqueued ${requeued} stalled page sync delivery(ies)`,
+              );
+            }
+          },
+        });
+        env.registerJob({
+          ...pageProblemCheckJob,
+          run: async ({ logger: jobLogger }) => {
+            const { opened, resolved } = await matchPagesWithProblems({
+              store: pageStore,
+              paging,
+              listActiveProblems: (input) =>
+                problems.listActiveProblems(input),
+              pageSize: ACTIVE_PROBLEMS_PAGE,
+              systemsWithPolicy: (args) => resolver.systemsWithPolicy(args),
+              openFor: openForProblem,
+            });
+            if (opened + resolved > 0) {
+              jobLogger.info(
+                `[oncall] matched on-call alerts with open problems: opened ${opened}, resolved ${resolved}`,
               );
             }
           },
@@ -488,11 +580,7 @@ export default createBackendPlugin({
               );
               return found.flatMap((batch) => batch.userIds);
             },
-            usersWithOperate: ({ userIds }) =>
-              auth.filterUsersByAccessRule({
-                userIds,
-                accessRule: oncallAccess.page.operate.qualifiedId,
-              }),
+            usersWithOperate,
             usersWithTeamOperate: async ({ userIds, systemIds }) => {
               const holdsGrant = async (userId: string): Promise<boolean> => {
                 if (systemIds === null) {
@@ -639,6 +727,10 @@ export default createBackendPlugin({
             kind,
             handler: async (change) => {
               if (change.next !== null) return; // tombstone only
+              // First, while the attachment still says where its alerts went.
+              if (targetKind === "system") {
+                await paging.endForDeletedSystem({ systemId: change.id });
+              }
               await service.removeAttachmentsOfTarget({
                 targetKind,
                 targetId: change.id,
@@ -649,10 +741,6 @@ export default createBackendPlugin({
                     tx,
                   }),
               });
-              // Pages of a deleted system go with it.
-              if (targetKind === "system") {
-                await pageStore.deleteForSystem({ systemId: change.id });
-              }
             },
             delivery: {
               mode: "work-queue",
@@ -662,10 +750,45 @@ export default createBackendPlugin({
           });
         }
 
+        // The change is stored: a message that cannot be sent never undoes it.
+        const tellManagers = async (
+          args: Pick<
+            Parameters<typeof sendRemovalNotices>[0],
+            "result" | "removed" | "removedId"
+          >,
+        ): Promise<void> => {
+          try {
+            await sendRemovalNotices({
+              ...args,
+              ownerTeam: async ({ objectType, id }) => {
+                const { owners } = await auth.getObjectOwners({
+                  objectType,
+                  objectIds: [id],
+                  fallbackToEditors: true,
+                });
+                return owners[0]?.teamId;
+              },
+              teamMembers: async ({ teamId }) => {
+                const members = await directory.teamMembers({
+                  teamIds: [teamId],
+                });
+                return members.get(teamId) ?? [];
+              },
+              usersWithRule: ({ accessRule }) =>
+                auth.listUsersWithAccessRule({ accessRule }),
+              notifyUsers: (input) => notification.notifyUsers(input),
+            });
+          } catch (error) {
+            logger.warn(
+              `Could not tell the managers about a changed schedule or policy: ${extractErrorMessage(error)}`,
+            );
+          }
+        };
+
         // A deleted user leaves no rotation slot, override or escalation target.
         env.onUserDeleted({
           handler: async ({ userId }) => {
-            await service.removeUserEverywhere({
+            const removed = await service.removeUserEverywhere({
               userId,
               onWritten: ({ tx, result }) =>
                 emitUserRemoved({
@@ -676,6 +799,7 @@ export default createBackendPlugin({
             });
             await pageStore.forgetUser({ userId });
             await mappings.removeUser({ userId });
+            await tellManagers({ result: removed, removed: "person", removedId: userId });
             logger.debug(`Removed on-call entries of deleted user ${userId}`);
           },
         });
@@ -708,12 +832,13 @@ export default createBackendPlugin({
           service,
           directory,
           paging,
-          resolveOnCall,
+          openForProblem,
           setEmitHook: (fn: typeof emitHookFn) => {
             emitHookFn = fn;
           },
           problems,
           auth,
+          tellManagers,
         };
       },
       afterPluginsReady: async ({ onHook, emitHook, initResult, logger }) => {
@@ -721,44 +846,60 @@ export default createBackendPlugin({
           service,
           directory,
           paging,
-          resolveOnCall,
+          openForProblem,
           setEmitHook,
           problems,
           auth,
+          tellManagers,
         } = initResult;
         setEmitHook(emitHook);
 
-        // A problem opened on a system with on-call: page (policy) or assign
-        // the responder (schedule alone). Once per cluster.
-        onHook({
-          hook: problemHooks.opened,
-          listener: async (payload) => {
-            const facts = await loadProblemFacts({
-              getProblem: () => problems.getProblem({ id: payload.problemId }),
-            });
-            await onProblemOpened({
-              payload,
-              facts,
-              paging,
-              resolveOnCall,
-              setResponder: async ({ problemId, userId, onlyIfUnset }) => {
-                await problems.setProblemResponder({
-                  id: problemId,
-                  userId,
-                  onlyIfUnset,
-                });
-              },
-            });
-          },
-          options: { mode: "work-queue", workerGroup: "oncall-problem-opened", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
-        });
-        // Resolving the problem resolves its pages.
+        const activeProblem = async ({ problemId }: { problemId: string }) => {
+          const [problem] = await problems.listActiveProblems({
+            problemIds: [problemId],
+          });
+          return problem;
+        };
+        // A problem on a system with on-call started, came back after it closed,
+        // or is still there when its mute ends: page (policy) or assign the
+        // responder (schedule alone). Once per cluster.
+        for (const [event, hook] of [
+          ["opened", problemHooks.opened],
+          ["returned", problemHooks.flapping],
+          ["unmuted", problemHooks.unmuted],
+        ] as const) {
+          onHook({
+            hook,
+            listener: async ({ problemId }) => {
+              await openForProblem({
+                problem: await activeProblem({ problemId }),
+              });
+            },
+            options: {
+              mode: "work-queue",
+              workerGroup: `oncall-problem-${event}`,
+              maxRetries: LISTENER_RETRIES,
+              staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+            },
+          });
+        }
+        // Resolving the problem resolves its pages. When it is back already, the
+        // page of this time stays.
         onHook({
           hook: problemHooks.resolved,
           listener: async ({ problemId }) => {
-            await paging.resolveForProblem({ problemId });
+            const problem = await activeProblem({ problemId });
+            await paging.resolveForProblem({
+              problemId,
+              episode: problem?.episode,
+            });
           },
-          options: { mode: "work-queue", workerGroup: "oncall-problem-closed", staleAfterSeconds: "never" },
+          options: {
+            mode: "work-queue",
+            workerGroup: "oncall-problem-closed",
+            maxRetries: LISTENER_RETRIES,
+            staleAfterSeconds: "never",
+          },
         });
         // An incident resolving (or being deleted) resolves the pages raised
         // for it. Domain to domain, in the allowed direction: oncall imports
@@ -775,6 +916,7 @@ export default createBackendPlugin({
             options: {
               mode: "work-queue",
               workerGroup: `oncall-incident-${event}`,
+              maxRetries: LISTENER_RETRIES,
               // Ends pages: an open page must not outlive its incident.
               staleAfterSeconds: "never",
             },
@@ -783,10 +925,15 @@ export default createBackendPlugin({
         // Home triage "Acknowledge" for a system acknowledges its open pages.
         onHook({
           hook: triageHooks.systemAcknowledged,
-          listener: async ({ systemId, userId }) => {
-            await paging.acknowledgeForSystem({ systemId, userId });
+          listener: async ({ systemId, userId, acknowledgedAt, source }) => {
+            await paging.acknowledgeForSystem({
+              systemId,
+              userId,
+              acknowledgedAt: new Date(acknowledgedAt),
+              source,
+            });
           },
-          options: { mode: "work-queue", workerGroup: "oncall-triage-ack", staleAfterSeconds: "never" },
+          options: { mode: "work-queue", workerGroup: "oncall-triage-ack", maxRetries: LISTENER_RETRIES, staleAfterSeconds: "never" },
         });
 
         // A phone call of a page notification ended on a Decline or an Escalate
@@ -801,7 +948,7 @@ export default createBackendPlugin({
               call: { notificationId, outcome },
             });
           },
-          options: { mode: "work-queue", workerGroup: "oncall-call-finished", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
+          options: { mode: "work-queue", workerGroup: "oncall-call-finished", maxRetries: CALL_ANSWER_RETRIES, staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
         });
 
         // Schedules and policies the first migration created from "on call"
@@ -821,7 +968,7 @@ export default createBackendPlugin({
         });
 
         // A deleted team drops every grant ("objectType" absent): its
-        // attachments go with it.
+        // attachments and its places in escalation policies go with it.
         onHook({
           hook: authGrantHooks.teamGrantsChanged,
           listener: async (change) => {
@@ -832,6 +979,16 @@ export default createBackendPlugin({
                 targetId: teamId,
                 onWritten: ({ tx, result }) =>
                   emitAttachmentsChanged({ emitHook, links: result, tx }),
+              });
+              const removed = await service.removeTeamFromPolicies({
+                teamId,
+                onWritten: ({ tx, result }) =>
+                  emitUserRemoved({ emitHook, ...result, tx }),
+              });
+              await tellManagers({
+                result: removed,
+                removed: "team",
+                removedId: teamId,
               });
             }
           },

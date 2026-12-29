@@ -8,8 +8,8 @@ const MAX_WARNINGS = 500;
  * The people a policy reaches directly (a person target) or through a NATIVE
  * schedule it names (its layer participants) who do not hold the page operate
  * rule. They are still paged and may acknowledge every page they are paged on
- * (`acknowledgeNotifiedPage`), but cannot acknowledge from Home triage, answer
- * other pages or resolve. Reported on save and before it, so the person who
+ * (`acknowledgeNotifiedPage`), but cannot answer other pages or
+ * resolve. Reported on save and before it, so the person who
  * edits the policy learns it instead of finding out during an incident. People
  * no channel outside the app reaches are reported as well.
  *

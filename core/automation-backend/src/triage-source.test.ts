@@ -141,12 +141,16 @@ describe("createAutomationTaskSource (handler-enforced authz)", () => {
         userId,
         systemIds,
         action,
+        hasGlobalAccess,
       }: {
         userId: string;
         systemIds: string[];
         action: "read" | "operate" | "manage";
+        hasGlobalAccess: boolean;
       }) =>
-        userId === "u" && action === "manage"
+        hasGlobalAccess
+          ? systemIds
+          : userId === "u" && action === "manage"
           ? systemIds.filter((id) => id === "a2")
           : [],
     ),

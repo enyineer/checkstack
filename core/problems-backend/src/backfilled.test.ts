@@ -111,6 +111,7 @@ describe("backfilled problems (the condition predates tracking)", () => {
       mutedByKind: null,
       mutedById: null,
       openNotified: true,
+      announcedSeverity: null,
       seq: 1,
       createdAt: T0,
       updatedAt: T0,
