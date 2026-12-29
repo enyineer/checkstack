@@ -1,6 +1,7 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Pool, PoolClient } from "pg";
 import { rootLogger } from "../logger";
+import { readCommitTogether, type CommitTogetherRange } from "./commit-together";
 import { migrateOneByOne } from "./migrate-one-by-one";
 import { buildPendingIndexesOnline } from "./online-index-builds";
 import { inspectMigrations, type MigrationDrift } from "./migration-drift";
@@ -49,7 +50,11 @@ export interface RunPluginMigrationsArgs {
   /** Runs the pending migrations. Injectable for tests. */
   migrate?: (
     db: MigrationDb,
-    config: { migrationsFolder: string; migrationsSchema: string },
+    config: {
+      migrationsFolder: string;
+      migrationsSchema: string;
+      commitTogether: readonly CommitTogetherRange[];
+    },
   ) => Promise<void>;
   /**
    * The plugin was installed by an administrator. Its tables were never in
@@ -207,7 +212,7 @@ const defaultRelocateLegacyObjects = async ({
  * The `search_path` must be set on the exact connection the migration
  * statements run on. Setting it at the *session* level on the shared pool does
  * NOT guarantee that, for the same reason session-level advisory locks don't
- * (see `advisory-lock.ts`): each migration runs in a transaction, and with a
+ * (see `advisory-lock.ts`): migrations run in transactions, and with a
  * `pg.Pool` that transaction can check out a
  * *different* physical connection than the one the `SET` ran on. Binding the
  * migrator (and the relocation) to ONE pinned client guarantees every statement
@@ -226,6 +231,8 @@ export async function runPluginMigrations({
   settleOwnership,
   inspect = inspectMigrations,
 }: RunPluginMigrationsArgs): Promise<MigrationDrift> {
+  // First, so a wrong declaration stops the start before anything is changed.
+  const commitTogether = readCommitTogether({ migrationsFolder });
   const client = await pool.connect();
   let lockHeld = false;
   let discardClient = false;
@@ -273,6 +280,7 @@ export async function runPluginMigrations({
     await migrate(createMigrationDb(client), {
       migrationsFolder,
       migrationsSchema,
+      commitTogether,
     });
     await record();
     return drift;
