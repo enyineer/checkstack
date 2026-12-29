@@ -2593,6 +2593,39 @@ describe("Teams and Resource Access Control", () => {
       expect(result.results).toEqual([]);
     });
 
+    it("looks past the first matches when the caller may not share them", async () => {
+      const limits: number[] = [];
+      const many = Array.from({ length: 120 }, (_, index) => ({
+        id: `sys-${index}`,
+        name: `Checkout ${index}`,
+      }));
+      const router = createAuthRouter(
+        createMockDb(),
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined,
+        undefined,
+        {
+          get: () =>
+            ({
+              search: async ({ limit }: { limit: number }) => {
+                limits.push(limit);
+                return { items: many.slice(0, limit) };
+              },
+            }) as never,
+        },
+      );
+      const result = await call(
+        router.searchShareableResources,
+        { resourceType: "catalog.system", query: "check" },
+        { context: createMockRpcContext({ user: mockRegularUser }) },
+      );
+      expect(result.results).toEqual([]);
+      expect(limits).toEqual([50, 500]);
+    });
+
     it("gives a holder of the type's global manage rule the non-private matches", async () => {
       const manager = {
         ...mockRegularUser,
