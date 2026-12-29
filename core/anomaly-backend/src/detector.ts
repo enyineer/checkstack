@@ -1,8 +1,20 @@
-import type { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { CacheProvider } from "@checkstack/cache-api";
 import * as schema from "./schema";
 import { eq, and, isNull } from "drizzle-orm";
+import {
+  instancesByType,
+  lookupSchemaInfo,
+  readCollectorFields,
+  watchedDirection,
+  type FieldValue,
+} from "./collector-fields";
+import {
+  closeUnwatchedAnomaly,
+  forgetSettledLevel,
+  groupDetectorRows,
+  isDetectorRow,
+} from "./open-anomalies";
 import {
   computeThresholds,
   isAnomalous,
@@ -11,13 +23,15 @@ import {
   appendRecentSample,
   hasSettledAtNewLevel,
   hasChangedSinceSuppression,
+  settledLevelOf,
+  collectorFieldPath,
   type AnomalyMetadata,
   type FieldBaseline,
 } from "@checkstack/anomaly-common";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type { InferClient, Logger } from "@checkstack/common";
 import { AnomalyService } from "./service";
-import type { AnomalySettings, AnomalyDirection } from "@checkstack/anomaly-common";
+import type { AnomalySettings } from "@checkstack/anomaly-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { ANOMALY_STATE_CHANGED } from "@checkstack/anomaly-common";
 import { reportAnomalyProblem, type AnomalyProblems } from "./problems";
@@ -32,7 +46,6 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
-import { getHealthResultMeta } from "@checkstack/healthcheck-common";
 
 export async function processCheckCompleted({
   systemId,
@@ -90,35 +103,29 @@ export async function processCheckCompleted({
 
   const fieldsToCheck: {
     path: string;
-    value: number | string | boolean;
+    value: FieldValue;
     collectorId: string;
     fieldName: string;
   }[] = [];
 
-  // `result` here is specifically the `collectors` dictionary where keys are UUIDs
+  // `result` here is specifically the `collectors` dictionary where keys are the check item ids
   // e.g. { "uuid-1234": { "_collectorId": "healthcheck-http.request", "responseTimeMs": 50 } }
-  for (const collectorData of Object.values(result)) {
-    if (typeof collectorData === "object" && collectorData !== null) {
-      const data = collectorData as Record<string, unknown>;
-      const realCollectorId = data._collectorId;
-
-      if (typeof realCollectorId === "string") {
-        for (const [fieldName, value] of Object.entries(data)) {
-          if (fieldName.startsWith("_")) continue;
-          if (
-            typeof value === "number" ||
-            typeof value === "string" ||
-            typeof value === "boolean"
-          ) {
-            fieldsToCheck.push({
-              path: `collectors.${realCollectorId}.${fieldName}`,
-              value,
-              collectorId: realCollectorId,
-              fieldName,
-            });
-          }
-        }
-      }
+  const items = readCollectorFields(result);
+  const instances = instancesByType(items);
+  for (const { instanceId, collectorId, values } of items) {
+    // Several items of one type measure different things: each has its own path.
+    const several = (instances.get(collectorId)?.size ?? 0) > 1;
+    for (const { fieldName, value } of values) {
+      fieldsToCheck.push({
+        path: collectorFieldPath({
+          collectorId,
+          instanceId: several ? instanceId : undefined,
+          fieldName,
+        }),
+        value,
+        collectorId,
+        fieldName,
+      });
     }
   }
 
@@ -138,14 +145,17 @@ export async function processCheckCompleted({
     );
     assignmentConfig = assignmentRecord?.data ?? undefined;
   } catch (error) {
+    // Without the settings a field that is switched off would raise an anomaly;
+    // the next run looks again.
     logger.warn(
-      `Failed to fetch anomaly configuration for ${configurationId}`,
+      `Failed to fetch anomaly configuration for ${configurationId}, skipping this run`,
       error,
     );
+    return;
   }
 
-  // Batch fix: pre-load ALL existing 'spike' anomaly rows for this
-  // (system, config, env) slice in ONE set-based SELECT and index by fieldPath,
+  // Batch fix: pre-load the 'spike' rows that matter now (see `isDetectorRow`)
+  // for this (system, config, env) slice in ONE set-based SELECT and index by fieldPath,
   // instead of issuing one SELECT per field inside the loop (an N+1 on the
   // hottest anomaly path — this runs on every `checkCompleted`). Each field
   // appears once in `fieldsToCheck`, so a per-path map lookup is behaviorally
@@ -165,18 +175,51 @@ export async function processCheckCompleted({
         eq(schema.anomalies.configurationId, configurationId),
         anomalyEnvPredicate,
         eq(schema.anomalies.kind, "spike"),
+        isDetectorRow(),
       ),
     );
-  const existingSpikeByPath = new Map<
-    string,
-    (typeof existingSpikeRows)[number]
-  >();
-  for (const row of existingSpikeRows) {
-    existingSpikeByPath.set(row.fieldPath, row);
-  }
+  const { open: openByPath, settled: settledByPath } =
+    groupDetectorRows(existingSpikeRows);
 
   // Check each field
   for (const { path, value, collectorId, fieldName } of fieldsToCheck) {
+    // Resolve the per-env anomaly row from the batch-preloaded map (keyed by
+    // fieldPath). Behaviorally identical to the prior per-field SELECT: an
+    // anomaly for this check in env A is a distinct row from env B - a healthy
+    // value in one env never merges with (or masks) an anomaly in another.
+    const existingAnomaly = openByPath.get(path);
+
+    const { direction: schemaDirection, ...schemaDefaults } = lookupSchemaInfo({
+      collectorRegistry,
+      collectorId,
+      fieldName,
+    });
+    const effective = resolveEffectiveConfig(
+      path,
+      templateConfig,
+      assignmentConfig,
+      schemaDefaults,
+    );
+    const direction = watchedDirection({ kind: "spike", config: effective, schemaDirection });
+
+    if (!direction) {
+      // Nobody watches the value (anymore), so no later run ends its anomaly.
+      // An unknown collector says nothing about the settings: leave it alone.
+      if (existingAnomaly && collectorRegistry.getCollector(collectorId)) {
+        await closeUnwatchedAnomaly({
+          row: existingAnomaly,
+          db,
+          entityWriter,
+          routerCache,
+          signalService,
+          problems,
+          catalogClient,
+          logger,
+        });
+      }
+      continue;
+    }
+
     // Cache key mirrors the analyzer's, including the env slice, so a per-env
     // baseline never shadows another env's cached entry. The env-less slice
     // uses "<none>" (matches the analyzer's cache key).
@@ -223,58 +266,6 @@ export async function processCheckCompleted({
       continue; // Learning phase (no baseline yet)
     }
 
-    let schemaDirection: AnomalyDirection | undefined;
-    let schemaSensitivity: number | undefined;
-    let schemaConfirmationWindow: number | undefined;
-    let schemaDriftEnabled: boolean | undefined;
-    let schemaDriftThreshold: number | undefined;
-    let schemaMinAbsoluteDelta: number | undefined;
-    let schemaMinRelativeDelta: number | undefined;
-    const collector = collectorRegistry.getCollector(collectorId);
-    if (collector) {
-      const collectorSchema = collector.collector.result.schema;
-      if ("shape" in collectorSchema) {
-        const shape = collectorSchema.shape as Record<string, z.ZodTypeAny>;
-        const fieldSchema = shape[fieldName];
-        if (fieldSchema) {
-          const meta = getHealthResultMeta(fieldSchema);
-          schemaDirection = meta?.["x-anomaly-direction"];
-          schemaSensitivity = meta?.["x-anomaly-sensitivity"];
-          schemaConfirmationWindow = meta?.["x-anomaly-confirmation-window"];
-          schemaDriftEnabled = meta?.["x-anomaly-drift-enabled"];
-          schemaDriftThreshold = meta?.["x-anomaly-drift-threshold"];
-          schemaMinAbsoluteDelta = meta?.["x-anomaly-min-absolute-delta"];
-          schemaMinRelativeDelta = meta?.["x-anomaly-min-relative-delta"];
-        }
-      }
-    }
-
-    const {
-      enabled: effectiveEnabled,
-      sensitivity: effectiveSensitivity,
-      confirmationWindow: effectiveConfirmation,
-      direction: effectiveDirection,
-      minAbsoluteDelta: effectiveMinAbsolute,
-      minRelativeDelta: effectiveMinRelative,
-    } = resolveEffectiveConfig(path, templateConfig, assignmentConfig, {
-      sensitivity: schemaSensitivity,
-      confirmationWindow: schemaConfirmationWindow,
-      driftEnabled: schemaDriftEnabled,
-      driftThreshold: schemaDriftThreshold,
-      minAbsoluteDelta: schemaMinAbsoluteDelta,
-      minRelativeDelta: schemaMinRelativeDelta,
-    });
-
-    if (!effectiveEnabled) {
-      continue;
-    }
-
-    const direction = effectiveDirection ?? schemaDirection;
-
-    if (!direction) {
-      continue; // No direction configured (e.g. explicitly disabled in schema)
-    }
-
     let anomalous = false;
     let deviation = 0;
 
@@ -283,7 +274,7 @@ export async function processCheckCompleted({
         value,
         baseline.dominantValue,
         baseline.dominantRatio,
-        effectiveSensitivity,
+        effective.sensitivity,
       );
       deviation = 0; // Categorical shifts do not have a standard deviation
     } else if (typeof value === "number") {
@@ -291,14 +282,14 @@ export async function processCheckCompleted({
         baseline.mean,
         baseline.stdDev,
         direction,
-        effectiveSensitivity,
+        effective.sensitivity,
       );
       anomalous = isAnomalous({
         value,
         mean: baseline.mean,
         thresholds,
-        minAbsoluteDelta: effectiveMinAbsolute,
-        minRelativeDelta: effectiveMinRelative,
+        minAbsoluteDelta: effective.minAbsoluteDelta,
+        minRelativeDelta: effective.minRelativeDelta,
       });
       deviation =
         baseline.stdDev > 0
@@ -306,11 +297,22 @@ export async function processCheckCompleted({
           : 0;
     }
 
-    // Resolve the per-env anomaly row from the batch-preloaded map (keyed by
-    // fieldPath). Behaviorally identical to the prior per-field SELECT: an
-    // anomaly for this check in env A is a distinct row from env B - a healthy
-    // value in one env never merges with (or masks) an anomaly in another.
-    const existingAnomaly = existingSpikeByPath.get(path);
+    // The metric settled at a new level before the baseline followed. As long as
+    // the value stays there it is the new normal; once the baseline agrees, the
+    // level is forgotten, so coming back to it later is unusual again.
+    const settled = settledByPath.get(path);
+    if (settled && !anomalous) {
+      await forgetSettledLevel({ db, ids: settled.ids });
+    } else if (
+      settled?.metadata.settledLevel !== undefined &&
+      typeof value === "number" &&
+      !hasChangedSinceSuppression({
+        observedValue: value,
+        suppressedValue: settled.metadata.settledLevel,
+      })
+    ) {
+      anomalous = false;
+    }
 
     if (anomalous) {
       if (!existingAnomaly) {
@@ -340,7 +342,7 @@ export async function processCheckCompleted({
                 observedValue: String(value),
                 deviation,
                 suspiciousRunCount: 1,
-                confirmationThreshold: effectiveConfirmation,
+                confirmationThreshold: effective.confirmationWindow,
               })
               .returning({ id: schema.anomalies.id });
           },
@@ -507,11 +509,17 @@ export async function processCheckCompleted({
                     recoveredAt: new Date(),
                     observedValue: String(value),
                     deviation,
-                    metadata: { ...metadata, recentSamples: [] },
+                    metadata: {
+                      ...metadata,
+                      recentSamples: [],
+                      settledLevel: settledLevelOf(recentSamples),
+                    },
                   })
                   .where(eq(schema.anomalies.id, existingAnomaly.id));
               },
             });
+            // The newest level counts, an earlier one is over.
+            await forgetSettledLevel({ db, ids: settled?.ids ?? [] });
             logger.debug(
               `Anomaly self-resolved (settled at new level) for ${systemId} on ${path}`,
             );

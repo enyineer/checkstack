@@ -1,15 +1,21 @@
 import { describe, test, expect } from "bun:test";
-import { resolveEffectiveConfig } from "./config";
+import {
+  baselineWindowMs,
+  fieldOverrideFor,
+  resolveAssignmentSettings,
+  resolveEffectiveConfig,
+} from "./config";
+import { collectorFieldPath } from "../field-path";
 import type { AnomalySettings } from "../schema";
 
-describe("Anomaly Engine - Config Override Mechanism", () => {
-  const defaultTemplate: AnomalySettings = {
-    enabled: true,
-    baselineWindow: "7d",
-    notify: true,
-    fieldOverrides: {},
-  };
+const defaultTemplate: AnomalySettings = {
+  enabled: true,
+  baselineWindow: "7d",
+  notify: true,
+  fieldOverrides: {},
+};
 
+describe("Anomaly Engine - Config Override Mechanism", () => {
   test("uses engine defaults when nothing is provided", () => {
     const result = resolveEffectiveConfig("some.field");
     expect(result.enabled).toBe(true);
@@ -158,5 +164,106 @@ describe("Anomaly Engine - Config Override Mechanism", () => {
     expect(result.confirmationWindow).toBe(3);
     expect(result.driftEnabled).toBe(true);
     expect(result.driftThreshold).toBe(2);
+  });
+});
+
+describe("field overrides are inherited key by key", () => {
+  const path = "collectors.healthcheck-http.request.queue";
+  const template: AnomalySettings = {
+    ...defaultTemplate,
+    fieldOverrides: {
+      [path]: {
+        direction: "lower-is-better",
+        sensitivity: "low",
+        confirmationWindow: 6,
+        minAbsoluteDelta: 200,
+      },
+    },
+  };
+
+  test("a system that changes one key keeps the check's values for the others", () => {
+    expect(
+      resolveEffectiveConfig(path, template, {
+        fieldOverrides: { [path]: { minRelativeDelta: 0.5 } },
+      }),
+    ).toMatchObject({
+      direction: "lower-is-better",
+      sensitivity: 2,
+      confirmationWindow: 6,
+      minAbsoluteDelta: 200,
+      minRelativeDelta: 0.5,
+    });
+  });
+
+  test("a field the check switched off stays off when a system changes another key", () => {
+    const off: AnomalySettings = {
+      ...defaultTemplate,
+      fieldOverrides: { [path]: { enabled: false } },
+    };
+    expect(
+      resolveEffectiveConfig(path, off, { fieldOverrides: { [path]: { confirmationWindow: 4 } } })
+        .enabled,
+    ).toBe(false);
+  });
+
+  test("turning detection off for a system also stops fields the check switches on", () => {
+    const on: AnomalySettings = {
+      ...defaultTemplate,
+      fieldOverrides: { [path]: { enabled: true } },
+    };
+    expect(resolveEffectiveConfig(path, on, { enabled: false }).enabled).toBe(false);
+    expect(
+      resolveEffectiveConfig(path, on, {
+        enabled: false,
+        fieldOverrides: { [path]: { enabled: true } },
+      }).enabled,
+    ).toBe(true);
+  });
+
+  test("an override of the field reaches every check item of the type, the item itself wins", () => {
+    const item = collectorFieldPath({
+      collectorId: "healthcheck-http.request",
+      instanceId: "a1",
+      fieldName: "queue",
+    });
+    const settings: AnomalySettings = {
+      ...defaultTemplate,
+      fieldOverrides: {
+        queue: { confirmationWindow: 9, driftEnabled: false },
+        [path]: { confirmationWindow: 6, minAbsoluteDelta: 5 },
+        [item]: { minAbsoluteDelta: 7 },
+      },
+    };
+    expect(resolveEffectiveConfig(item, settings)).toMatchObject({
+      confirmationWindow: 6,
+      minAbsoluteDelta: 7,
+      driftEnabled: false,
+    });
+    expect(resolveEffectiveConfig(path, settings).minAbsoluteDelta).toBe(5);
+    expect(fieldOverrideFor({ fieldOverrides: settings.fieldOverrides, path: "x.other" })).toBe(
+      undefined,
+    );
+  });
+});
+
+describe("settings of the whole assignment", () => {
+  test("the system's own value wins over the check's", () => {
+    expect(
+      resolveAssignmentSettings({
+        templateConfig: { ...defaultTemplate, notify: false, baselineWindow: "30d" },
+        assignmentConfig: { notify: true },
+      }),
+    ).toEqual({ notify: true, baselineWindowMs: 30 * 86_400_000 });
+    expect(
+      resolveAssignmentSettings({ templateConfig: undefined, assignmentConfig: undefined }),
+    ).toEqual({ notify: true, baselineWindowMs: 7 * 86_400_000 });
+  });
+
+  test("reads hours, days and weeks; an unreadable period is the default", () => {
+    expect(baselineWindowMs({ window: "12h" })).toBe(12 * 3_600_000);
+    expect(baselineWindowMs({ window: "2w" })).toBe(14 * 86_400_000);
+    for (const window of ["", "0d", "soon", undefined]) {
+      expect(baselineWindowMs({ window })).toBe(7 * 86_400_000);
+    }
   });
 });

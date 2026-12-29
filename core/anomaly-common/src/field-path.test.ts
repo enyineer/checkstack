@@ -2,10 +2,13 @@ import { describe, expect, it } from "bun:test";
 import {
   anomalyDirectionWord,
   anomalyHeadline,
+  collectorFieldPath,
+  collectorPathOwner,
   describeAnomalyReading,
   fieldUnitOf,
   formatAnomalyValue,
   parseFieldPath,
+  sharedFieldPath,
 } from "./field-path";
 
 describe("parseFieldPath", () => {
@@ -107,5 +110,33 @@ describe("anomaly wording", () => {
         ],
       }),
     ).toBe("3 metrics unusual");
+  });
+});
+
+describe("paths of checks with several items of one type", () => {
+  const shared = collectorFieldPath({
+    collectorId: "healthcheck-http.request",
+    fieldName: "responseTimeMs",
+  });
+  const item = collectorFieldPath({
+    collectorId: "healthcheck-http.request",
+    instanceId: "8f.14#x",
+    fieldName: "responseTimeMs",
+  });
+
+  it("reads the same to a person and shares the settings of its type", () => {
+    expect(shared).toBe("collectors.healthcheck-http.request.responseTimeMs");
+    expect(item).not.toBe(shared);
+    expect(parseFieldPath(item)).toEqual(parseFieldPath(shared));
+    expect(sharedFieldPath({ fieldPath: item })).toBe(shared);
+    expect(sharedFieldPath({ fieldPath: shared })).toBe(shared);
+  });
+
+  it("names the check item a field belongs to", () => {
+    expect(collectorPathOwner({ fieldPath: shared })).toBe("collectors.healthcheck-http.request");
+    expect(collectorPathOwner({ fieldPath: item })).toBe(
+      "collectors.healthcheck-http.request#8f.14#x",
+    );
+    expect(collectorPathOwner({ fieldPath: "latencyMs" })).toBe("");
   });
 });

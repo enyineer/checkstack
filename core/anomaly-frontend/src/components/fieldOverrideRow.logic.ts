@@ -3,6 +3,7 @@ import {
   ANOMALY_ENGINE_DEFAULTS,
   ANOMALY_SENSITIVITY_LABELS,
   ANOMALY_DIRECTION_LABELS,
+  fieldOverrideFor,
   sensitivityLevelOf,
   type AnomalyDirection,
   type AnomalyFieldConfig,
@@ -74,7 +75,7 @@ export function withTemplateDefaults({
   templateOverrides: Readonly<Record<string, AnomalyFieldConfig>> | undefined;
 }): AnomalyFieldMeta[] {
   return fields.map((meta) => {
-    const template = templateOverrides?.[meta.path];
+    const template = fieldOverrideFor({ fieldOverrides: templateOverrides, path: meta.path });
     if (!template) return meta;
     return {
       ...meta,

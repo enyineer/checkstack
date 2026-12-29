@@ -24,10 +24,12 @@ const messages = defineMessages({
     driftUnusual: "{metric} on {system} is drifting away from normal (now {observed})",
     recovered: "{metric} on {system} is back to normal",
     accepted: "The new level of {metric} on {system} was accepted as normal",
+    unwatched: "Anomaly detection was turned off for {metric} on {system}",
     symptomSpike: "Outside its normal range",
     symptomDrift: "Trending away from normal",
     symptomRecovered: "Back in its normal range",
     symptomAccepted: "New level accepted as normal",
+    symptomUnwatched: "Not watched anymore",
     metric: "{metric}",
     onSystem: "on {system}",
     factNow: "Now",
@@ -46,8 +48,8 @@ export interface AnomalyStoryInput {
   observedValue: string | boolean | number;
   baselineMean: number;
   projectedChange: number | null;
-  /** `bad`: the anomaly is present; `recovered`: it ended; `accepted`: a person accepted the new level. */
-  outcome: "bad" | "recovered" | "accepted";
+  /** `bad`: the anomaly is present; `recovered`: it ended; `accepted`: a person accepted the new level; `unwatched`: detection was turned off. */
+  outcome: "bad" | "recovered" | "accepted" | "unwatched";
 }
 
 /** An anomaly's value with its unit; a value that is no number stays text. */
@@ -88,6 +90,8 @@ export function anomalyProblemStory({
       ? messages.recovered
       : outcome === "accepted"
         ? messages.accepted
+        : outcome === "unwatched"
+          ? messages.unwatched
         : drift
           ? direction === "above"
             ? messages.driftUp
@@ -106,6 +110,8 @@ export function anomalyProblemStory({
       ? messages.symptomRecovered
       : outcome === "accepted"
         ? messages.symptomAccepted
+        : outcome === "unwatched"
+          ? messages.symptomUnwatched
         : drift
           ? messages.symptomDrift
           : messages.symptomSpike;

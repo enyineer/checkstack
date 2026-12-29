@@ -24,6 +24,11 @@ export interface AnomalyConfigWriterDeps {
    * Optional: the anomaly config procedures declare none today.
    */
   signalService?: Pick<SignalService, "broadcast">;
+  /**
+   * End the open anomalies of values the new settings do not watch anymore.
+   * Best effort: the settings are saved, and the hourly analyzer does it again.
+   */
+  settleOpenAnomalies?: (args: { configurationId: string; systemId?: string }) => Promise<unknown>;
 }
 
 /**
@@ -36,6 +41,14 @@ export interface AnomalyConfigWriterDeps {
  */
 export function createAnomalyConfigWriter(deps: AnomalyConfigWriterDeps) {
   const { service, cache, logger, signalService } = deps;
+
+  const settle = async (args: { configurationId: string; systemId?: string }): Promise<void> => {
+    try {
+      await deps.settleOpenAnomalies?.(args);
+    } catch (error) {
+      logger.warn("Anomaly settings saved, but closing anomalies nobody watches failed", error);
+    }
+  };
 
   const afterWrite = async ({
     caller,
@@ -77,6 +90,7 @@ export function createAnomalyConfigWriter(deps: AnomalyConfigWriterDeps) {
       caller: WriteCaller;
     }) {
       const result = await service.updateAnomalyConfig(configurationId, config);
+      await settle({ configurationId });
       await afterWrite({
         caller,
         procedure: anomalyContract.updateAnomalyConfig,
@@ -103,6 +117,7 @@ export function createAnomalyConfigWriter(deps: AnomalyConfigWriterDeps) {
         configurationId,
         config,
       );
+      await settle({ configurationId, systemId });
       await afterWrite({
         caller,
         procedure: anomalyContract.updateAnomalyAssignmentConfig,

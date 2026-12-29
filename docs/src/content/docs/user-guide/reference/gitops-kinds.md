@@ -284,9 +284,11 @@ spec:
     enabled: true
     baselineWindow: "7d"
     notify: true
-    fieldOverrides: # keyed by result field path
+    fieldOverrides: # keyed by the result field
       latencyMs: { sensitivity: low, driftThreshold: 4 }
 ```
+
+`baselineWindow` is a number of hours, days or weeks: `24h`, `7d`, `2w`. A key of `fieldOverrides` is the plain field name, which applies to that field of every check item, or a field path such as `collectors.healthcheck-http.request.latencyMs` for one item type.
 
 A field's `sensitivity` is a level, from most to fewest alerts: `very-high`, `high`, `normal`, `reduced`, `low`, `very-low`, `minimal`. Older files that still use a number (the band multiplier, 0.5 to 3) keep working: the number is read as the nearest level.
 
@@ -386,7 +388,7 @@ The Dependency Map UI disables Add/Edit/Delete for the source system's upstream 
 
 ### `System.anomaly` (anomaly)
 
-Per-assignment anomaly overrides ("exceptions"), keyed by `healthcheckRef`. Each entry maps to one System to Healthcheck assignment and its `AnomalySettings` partial.
+Per-assignment anomaly overrides ("exceptions"), keyed by `healthcheckRef`. Each entry maps to one System to Healthcheck assignment and its `AnomalySettings` partial. What an entry leaves out follows the health check, also inside a field override.
 
 ```yaml
 apiVersion: checkstack.io/v1

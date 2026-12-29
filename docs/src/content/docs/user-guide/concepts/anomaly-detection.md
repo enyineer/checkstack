@@ -28,6 +28,8 @@ Anomalies surface on the system page's **Anomalies** tab, on [Home](/checkstack/
 
 When a check runs in several [environments](/checkstack/user-guide/concepts/health-checks/) (for example staging and production), each environment learns its own baseline and its anomalies are tracked separately. An unusual reading in production opens a production anomaly that does not affect staging, and vice versa. On the system page an environment label appears next to any anomaly that belongs to a specific environment, so two environments of the same metric read as two distinct entries. Checks that do not fan out into environments behave exactly as before.
 
+A check with several items of the same type, such as two HTTP requests, learns what is usual for each of them.
+
 ## How a reading becomes an alert
 
 Detection is debounced so a single odd sample does not page anyone:
@@ -35,7 +37,9 @@ Detection is debounced so a single odd sample does not page anyone:
 1. **Learning.** When a metric is new, Checkstack first collects enough samples to form a baseline. Until then the field shows as "Learning" and nothing fires.
 2. **Possible.** An unusual value is a possible anomaly first (`suspicious` in the API). Home counts the systems that have one but does not list it as a problem, and nobody is notified.
 3. **Confirmed.** Only after the deviation persists for a confirmation window (a few consecutive readings) does it become a confirmed anomaly and notify.
-4. **Recovered.** When the metric returns to normal, or settles at a new stable level, the anomaly recovers and emits a recovery notification.
+4. **Recovered.** When the metric returns to normal, or settles at a new stable level, the anomaly recovers and emits a recovery notification. Leaving that level later counts as unusual again.
+
+Turning detection off, unassigning the check or removing the check item also ends the open anomalies of the values it measured. Recovered anomalies stay in the history for 30 days.
 
 ## Tuning and muting
 
@@ -44,7 +48,8 @@ Anomaly detection is configured per health-check field, with template-level defa
 - **Sensitivity** sets how far a reading may stray from normal before it counts, as a level from **Very high** (narrowest band, most alerts) through **Normal** to **Minimal** (widest band, fewest alerts). Pick a lower level to quiet a noisy field.
 - **Smallest change** and **Smallest change in percent** (advanced) ignore deviations smaller than a fixed amount in the unit of the field or a percentage of the usual value.
 - **Confirm after** sets how many unusual runs in a row are required before alerting.
-- **Learn from the last** sets how much history decides what is usual.
+- **Learn from the last** sets how much history decides what is usual. Checkstack learns from runs spread over that whole period.
+- **Notify** decides whether confirmed anomalies send messages at all. A change counts at once, also for anomalies that are open already.
 - **Watch for slow changes** can be turned on or off, and its limit tuned, independently of sudden changes.
 
 When an anomaly is noisy or expected, you can quiet it without retuning:

@@ -56,6 +56,8 @@ describe("healthcheck history inputs are bounded", () => {
     expect(
       schema.safeParse({ startDate, limitPerAssignment: 1001 }).success,
     ).toBe(false);
+    // A caller that names neither a sample nor periods gets what it always got.
+    expect(schema.parse({ startDate })).toMatchObject({ sample: "latest", periods: [] });
   });
 });
 

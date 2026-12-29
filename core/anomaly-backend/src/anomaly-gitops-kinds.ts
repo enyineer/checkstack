@@ -46,7 +46,7 @@ const healthcheckAnomalyExtensionSchema = AnomalySettingsSchema.extend({
     "Turn anomaly detection for this check on or off (default true).",
   ),
   baselineWindow: AnomalySettingsSchema.shape.baselineWindow.describe(
-    "How far back the baseline of normal behavior looks, for example 7d (default 7d).",
+    "How far back the baseline of normal behavior looks, in hours, days or weeks: 24h, 7d or 2w (default 7d).",
   ),
   notify: AnomalySettingsSchema.shape.notify.describe(
     "Notify the system's followers when an anomaly is confirmed (default true).",
@@ -105,7 +105,7 @@ const systemAnomalyEntrySchema = z.object({
   baselineWindow: z
     .string()
     .optional()
-    .describe("Override: baseline window for this system, for example 7d."),
+    .describe("Override: baseline window for this system, in hours, days or weeks: 24h, 7d or 2w."),
   notify: z.boolean().optional().describe("Override: notify on confirmed anomalies for this system."),
   fieldOverrides: z
     .record(z.string(), AnomalyFieldConfigSchema)

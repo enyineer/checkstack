@@ -3,6 +3,10 @@ import {
   AnomalySettingsSchema,
   PartialAnomalySettingsSchema,
   anomalyFieldConfigForm,
+  resolveEffectiveConfig,
+  sensitivityMultiplier,
+  type AnomalyFieldConfig,
+  type AnomalySettings,
 } from "@checkstack/anomaly-common";
 import {
   effectiveFieldConfig,
@@ -104,6 +108,48 @@ describe("field override rows", () => {
     expect(row.defaultMinRelativeDelta).toBe(0.25);
     expect(row.defaultMinAbsoluteDelta).toBe(50);
     expect(withTemplateDefaults({ fields: [status], templateOverrides: undefined })).toEqual([status]);
+  });
+
+  it("shows a system's row exactly as the engine evaluates it", () => {
+    const template: AnomalyFieldConfig = {
+      enabled: true,
+      direction: "deviation",
+      sensitivity: "minimal",
+      confirmationWindow: 6,
+      minAbsoluteDelta: 200,
+    };
+    const settings: AnomalySettings = {
+      enabled: true,
+      baselineWindow: "7d",
+      notify: true,
+      fieldOverrides: { [latency.path]: template },
+    };
+    const [meta] = withTemplateDefaults({
+      fields: [latency],
+      templateOverrides: settings.fieldOverrides,
+    });
+    const previous = effectiveFieldConfig({ meta, override: undefined });
+    // The person changes one key; only that key is stored.
+    const override = nextFieldOverride({
+      override: undefined,
+      previous,
+      next: { ...previous, minRelativeDelta: 0.5 },
+    });
+    expect(override).toEqual({ minRelativeDelta: 0.5 });
+
+    const shown = effectiveFieldConfig({ meta, override });
+    const evaluated = resolveEffectiveConfig(
+      latency.path,
+      settings,
+      { fieldOverrides: { [latency.path]: override ?? {} } },
+      { sensitivity: sensitivityMultiplier("low"), minAbsoluteDelta: 50 },
+    );
+    expect(evaluated).toEqual({
+      ...evaluated,
+      ...shown,
+      sensitivity: sensitivityMultiplier(shown.sensitivity ?? "normal"),
+    });
+    expect(evaluated.confirmationWindow).toBe(6);
   });
 
   it("summarizes the effective settings in plain language", () => {

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   eq,
   and,
@@ -5,7 +6,6 @@ import {
   inArray,
   isNull,
   isNotNull,
-  or,
   gte,
   lte,
   ne,
@@ -24,6 +24,13 @@ import {
   toVersionedRecord,
 } from "./config";
 import type { VersionedRecord } from "@checkstack/common";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
+import {
+  resolveAssignmentSettings,
+  sharedFieldPath,
+  type AnomalyKind,
+} from "@checkstack/anomaly-common";
+import { isStoredFieldWatched } from "./collector-fields";
 import type {
   AnomalyCounts,
   AnomalyDto,
@@ -41,6 +48,15 @@ import {
   foldAnomalyCounts,
 } from "./rules.logic";
 
+/** The stored anomaly settings, by check and by check and system. */
+export interface LoadedAnomalySettings {
+  templates: Map<string, AnomalySettings>;
+  /** Keyed with {@link anomalyAssignmentKey}. */
+  assignments: Map<string, PartialAnomalySettings>;
+  /** Checks with a record that cannot be read: their settings are not known. */
+  unreadable: Set<string>;
+}
+
 type AnomalyRow = typeof schema.anomalies.$inferSelect;
 
 /** Project a stored anomaly row to its DTO (ISO timestamps). */
@@ -57,14 +73,22 @@ function toAnomalyDto(row: AnomalyRow): AnomalyDto {
 /**
  * Composite map key for an assignment's (systemId, configurationId) pair.
  * `JSON.stringify` keeps the two ids unambiguously separated so no id value can
- * collide with the join. Shared by the batch assignment-config loader and its
- * callers.
+ * collide with the join.
  */
 export function anomalyAssignmentKey(
   systemId: string,
   configurationId: string,
 ): string {
   return JSON.stringify([systemId, configurationId]);
+}
+
+/** The pair behind an {@link anomalyAssignmentKey}. */
+export function parseAnomalyAssignmentKey(key: string): {
+  systemId: string;
+  configurationId: string;
+} {
+  const [systemId, configurationId] = z.tuple([z.string(), z.string()]).parse(JSON.parse(key));
+  return { systemId, configurationId };
 }
 
 /** One active anomaly as the triage source words it. */
@@ -696,48 +720,62 @@ export class AnomalyService {
   }
 
   /**
-   * Batch counterpart to {@link getAnomalyConfig}: resolve template configs for
-   * MANY configuration ids in ONE set-based `inArray` read instead of one
-   * SELECT per id (an N+1 in the hourly baseline analyzer). Returns a map keyed
-   * by configurationId; ids with no stored row resolve to the same default
-   * wrapper `getAnomalyConfig` returns, so callers see identical values.
-   *
-   * `runner` lets the caller compose this read onto an existing
-   * `withScopedTransaction` (defaults to the service db).
+   * The stored settings in one read per table: of every check, or of one check
+   * (and one system). What is not stored is absent and means the defaults. A
+   * record that cannot be read names its check in `unreadable` instead of
+   * passing for "no settings".
    */
-  async getAnomalyConfigsByIds({
-    configurationIds,
+  async loadAnomalySettings({
+    configurationId,
+    systemId,
     runner = this.db,
   }: {
-    configurationIds: string[];
+    configurationId?: string;
+    systemId?: string;
     runner?: ScopedQueryRunner<typeof schema>;
-  }): Promise<Map<string, VersionedRecord<AnomalySettings>>> {
-    const uniqueIds = [...new Set(configurationIds)];
-    const map = new Map<string, VersionedRecord<AnomalySettings>>();
-    if (uniqueIds.length === 0) return map;
-
-    const rows = await runner
+  } = {}): Promise<LoadedAnomalySettings> {
+    const { anomalyConfigurations, anomalyAssignments } = schema;
+    const templateRows = await runner
       .select()
-      .from(schema.anomalyConfigurations)
-      .where(inArray(schema.anomalyConfigurations.configurationId, uniqueIds));
-    const byId = new Map(rows.map((r) => [r.configurationId, r]));
-
-    for (const id of uniqueIds) {
-      const row = byId.get(id);
-      map.set(
-        id,
-        row
-          ? await anomalySettingsConfig.parseRecord(
-              toVersionedRecord(row.config),
-            )
-          : anomalySettingsConfig.create({
-              enabled: true,
-              baselineWindow: "7d",
-              notify: true,
-            }),
+      .from(anomalyConfigurations)
+      .where(
+        configurationId === undefined
+          ? undefined
+          : eq(anomalyConfigurations.configurationId, configurationId),
       );
+    const assignmentRows = await runner
+      .select()
+      .from(anomalyAssignments)
+      .where(
+        and(
+          configurationId === undefined
+            ? undefined
+            : eq(anomalyAssignments.configurationId, configurationId),
+          systemId === undefined ? undefined : eq(anomalyAssignments.systemId, systemId),
+        ),
+      );
+    const loaded: LoadedAnomalySettings = {
+      templates: new Map(),
+      assignments: new Map(),
+      unreadable: new Set(),
+    };
+    for (const row of templateRows) {
+      try {
+        const { data } = await anomalySettingsConfig.parseRecord(toVersionedRecord(row.config));
+        loaded.templates.set(row.configurationId, data);
+      } catch {
+        loaded.unreadable.add(row.configurationId);
+      }
     }
-    return map;
+    for (const row of assignmentRows) {
+      try {
+        const { data } = await anomalyAssignmentConfig.parseRecord(toVersionedRecord(row.config));
+        loaded.assignments.set(anomalyAssignmentKey(row.systemId, row.configurationId), data);
+      } catch {
+        loaded.unreadable.add(row.configurationId);
+      }
+    }
+    return loaded;
   }
 
   async updateAnomalyConfig(
@@ -780,59 +818,6 @@ export class AnomalyService {
     return anomalyAssignmentConfig.parseRecord(
       toVersionedRecord(result.config),
     );
-  }
-
-  /**
-   * Batch counterpart to {@link getAnomalyAssignmentConfig}: resolve
-   * assignment-level overrides for MANY (systemId, configurationId) pairs in ONE
-   * read instead of one SELECT per assignment (an N+1 in the hourly baseline
-   * analyzer). Returns a map keyed by {@link anomalyAssignmentKey}; pairs with
-   * no stored override are simply absent (mirroring the single method returning
-   * `undefined`).
-   *
-   * `runner` lets the caller compose this read onto an existing
-   * `withScopedTransaction` (defaults to the service db).
-   */
-  async getAnomalyAssignmentConfigsByKeys({
-    keys,
-    runner = this.db,
-  }: {
-    keys: Array<{ systemId: string; configurationId: string }>;
-    runner?: ScopedQueryRunner<typeof schema>;
-  }): Promise<Map<string, VersionedRecord<PartialAnomalySettings>>> {
-    const map = new Map<string, VersionedRecord<PartialAnomalySettings>>();
-    if (keys.length === 0) return map;
-
-    // Dedupe pairs and build one OR-of-ANDs predicate so exactly the requested
-    // assignments are returned (no cross-product over-fetch).
-    const seen = new Set<string>();
-    const conditions = [];
-    for (const { systemId, configurationId } of keys) {
-      const key = anomalyAssignmentKey(systemId, configurationId);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      conditions.push(
-        and(
-          eq(schema.anomalyAssignments.systemId, systemId),
-          eq(schema.anomalyAssignments.configurationId, configurationId),
-        ),
-      );
-    }
-
-    const rows = await runner
-      .select()
-      .from(schema.anomalyAssignments)
-      .where(or(...conditions));
-
-    for (const row of rows) {
-      map.set(
-        anomalyAssignmentKey(row.systemId, row.configurationId),
-        await anomalyAssignmentConfig.parseRecord(
-          toVersionedRecord(row.config),
-        ),
-      );
-    }
-    return map;
   }
 
   async updateAnomalyAssignmentConfig(
@@ -935,6 +920,55 @@ export class AnomalyService {
    * intersects against actual followers anyway, so a broader exclude
    * set is harmless.
    */
+  /**
+   * Whether the message about an anomaly goes out under the settings of this
+   * moment, and whether the value is watched at all by now.
+   */
+  async resolveDelivery({
+    problem: { systemId, configurationId, fieldPath, anomalyKind },
+    collectorRegistry,
+  }: {
+    problem: {
+      systemId: string;
+      configurationId: string;
+      fieldPath: string;
+      anomalyKind: AnomalyKind;
+    };
+    collectorRegistry: CollectorRegistry;
+  }): Promise<{ notify: boolean; watched: boolean }> {
+    const settings = await this.loadAnomalySettings({ configurationId, systemId });
+    if (settings.unreadable.has(configurationId)) {
+      throw new Error(`The anomaly settings of health check ${configurationId} cannot be read`);
+    }
+    const templateConfig = settings.templates.get(configurationId);
+    const assignmentConfig = settings.assignments.get(
+      anomalyAssignmentKey(systemId, configurationId),
+    );
+    return {
+      notify: resolveAssignmentSettings({ templateConfig, assignmentConfig }).notify,
+      watched: isStoredFieldWatched({
+        fieldPath,
+        kind: anomalyKind,
+        collectorRegistry,
+        templateConfig,
+        assignmentConfig,
+      }),
+    };
+  }
+
+  /** Forget the settings and baselines of a check that was deleted. */
+  async removeCheckData({ configurationId }: { configurationId: string }): Promise<void> {
+    await this.db
+      .delete(schema.anomalyBaselines)
+      .where(eq(schema.anomalyBaselines.configurationId, configurationId));
+    await this.db
+      .delete(schema.anomalyAssignments)
+      .where(eq(schema.anomalyAssignments.configurationId, configurationId));
+    await this.db
+      .delete(schema.anomalyConfigurations)
+      .where(eq(schema.anomalyConfigurations.configurationId, configurationId));
+  }
+
   /** One anomaly row by id (the problem report of a suppression change). */
   async getAnomalyRow({
     anomalyId,
@@ -960,7 +994,12 @@ export class AnomalyService {
   }): Promise<Set<string>> {
     const conditions = [
       eq(schema.anomalyNotificationMutes.systemId, systemId),
-      inArray(schema.anomalyNotificationMutes.fieldPath, [fieldPath, ""]),
+      // "" mutes the system, the shared path the field on every item of its type.
+      inArray(schema.anomalyNotificationMutes.fieldPath, [
+        fieldPath,
+        sharedFieldPath({ fieldPath }),
+        "",
+      ]),
     ];
     if (candidateUserIds !== undefined) {
       if (candidateUserIds.length === 0) return new Set();

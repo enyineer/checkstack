@@ -62,6 +62,18 @@ describe("matchBaseline", () => {
     ).toBe("exact");
   });
 
+  test("an item with a baseline of its own uses it, others use the one of their type", () => {
+    const own = [
+      baseline({ id: "shared", fieldPath: "collectors.abc.responseTime" }),
+      baseline({ id: "own", fieldPath: "collectors.abc#item-1.responseTime" }),
+    ];
+    const idFor = (instanceId: string) =>
+      matchBaseline({ baselines: own, fieldName: "avgResponseTime", collectorId: "abc", instanceId })
+        ?.id;
+    expect(idFor("item-1")).toBe("own");
+    expect(idFor("item-2")).toBe("shared");
+  });
+
   test("successRate maps back to success", () => {
     expect(
       matchBaseline({

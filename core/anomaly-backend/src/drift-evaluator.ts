@@ -17,6 +17,14 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import * as schema from "./schema";
 import { reportAnomalyProblem, type AnomalyProblems } from "./problems";
+import {
+  closeUnwatchedAnomaly,
+  forgetSettledLevel,
+  groupDetectorRows,
+  isDetectorRow,
+  type DetectorRows,
+} from "./open-anomalies";
+import { watchedDirection } from "./collector-fields";
 import type { AnomalyCacheInvalidator } from "./router-cache";
 import {
   createDirectAnomalyEntityWriter,
@@ -28,12 +36,9 @@ const DRIFT_CONFIRMATION_THRESHOLD = 2;
 /** Minimum sample count before drift detection runs (matches spike cold-start). */
 const DRIFT_MIN_SAMPLES = 24;
 
-/** A row from the `anomalies` table. */
-export type AnomalyRow = typeof schema.anomalies.$inferSelect;
-
 /**
- * Load ALL existing 'drift' anomaly rows for a (system, config, env) slice in
- * ONE set-based SELECT, keyed by fieldPath. The baseline analyzer calls this
+ * Load the 'drift' anomaly rows that matter now (see `isDetectorRow`) for a
+ * (system, config, env) slice in ONE set-based SELECT, keyed by fieldPath. The baseline analyzer calls this
  * once per env before its field loop and threads the map into
  * {@link evaluateDrift} as `existingDriftRows`, so the per-field drift lookup is
  * an in-memory map read instead of an N+1 SELECT per field. Each field maps to a
@@ -45,12 +50,15 @@ export async function loadExistingDriftRows({
   systemId,
   configurationId,
   environmentId,
+  fieldPath,
 }: {
   db: SafeDatabase<typeof schema>;
   systemId: string;
   configurationId: string;
   environmentId: string | null;
-}): Promise<Map<string, AnomalyRow>> {
+  /** Only this field; every field when omitted. */
+  fieldPath?: string;
+}): Promise<DetectorRows> {
   const envPredicate =
     environmentId === null
       ? isNull(schema.anomalies.environmentId)
@@ -63,14 +71,12 @@ export async function loadExistingDriftRows({
         eq(schema.anomalies.systemId, systemId),
         eq(schema.anomalies.configurationId, configurationId),
         envPredicate,
+        fieldPath === undefined ? undefined : eq(schema.anomalies.fieldPath, fieldPath),
         eq(schema.anomalies.kind, "drift"),
+        isDetectorRow(),
       ),
     );
-  const map = new Map<string, AnomalyRow>();
-  for (const row of rows) {
-    map.set(row.fieldPath, row);
-  }
-  return map;
+  return groupDetectorRows(rows);
 }
 
 export interface EvaluateDriftInput {
@@ -123,7 +129,7 @@ export interface EvaluateDriftInput {
    * avoid an N+1. When omitted (standalone use), evaluateDrift resolves the row
    * itself.
    */
-  existingDriftRows?: Map<string, AnomalyRow>;
+  existingDriftRows?: DetectorRows;
   /**
    * Routes the writes that change the reactive `anomaly` entity (create,
    * confirm, recover, clear) through `handle.mutate` / `handle.remove`.
@@ -166,15 +172,7 @@ export async function evaluateDrift({
   existingDriftRows,
   entityWriter = createDirectAnomalyEntityWriter({ db }),
 }: EvaluateDriftInput): Promise<void> {
-  const {
-    enabled,
-    sensitivity,
-    direction: configDirection,
-    driftEnabled,
-    driftThreshold,
-    minAbsoluteDelta,
-    minRelativeDelta,
-  } = resolveEffectiveConfig(fieldPath, templateConfig, assignmentConfig, {
+  const config = resolveEffectiveConfig(fieldPath, templateConfig, assignmentConfig, {
     sensitivity: schemaSensitivity,
     confirmationWindow: schemaConfirmationWindow,
     driftEnabled: schemaDriftEnabled,
@@ -182,12 +180,33 @@ export async function evaluateDrift({
     minAbsoluteDelta: schemaMinAbsoluteDelta,
     minRelativeDelta: schemaMinRelativeDelta,
   });
+  const direction = watchedDirection({ kind: "drift", config, schemaDirection });
 
-  const direction = configDirection ?? schemaDirection;
+  // The per-env drift row: from the caller's batch preload (analyzer path), else
+  // read here. The env predicate mirrors the per-env baseline lookup so a drift
+  // for this check in env A is a distinct row from env B.
+  const rows =
+    existingDriftRows ??
+    (await loadExistingDriftRows({ db, systemId, configurationId, environmentId, fieldPath }));
+  const existing = rows.open.get(fieldPath);
+  const settled = rows.settled.get(fieldPath);
 
-  // Skip when feature is off, direction unsupported, or in cold start.
-  if (!enabled || !driftEnabled) return;
-  if (!direction || direction === "dominance") return;
+  if (!direction) {
+    // Nobody watches the trend (anymore), so no later run ends its anomaly.
+    if (existing) {
+      await closeUnwatchedAnomaly({
+        row: existing,
+        db,
+        entityWriter,
+        routerCache,
+        signalService,
+        problems,
+        catalogClient,
+        logger,
+      });
+    }
+    return;
+  }
   if (baseline.sampleCount < DRIFT_MIN_SAMPLES) return;
 
   const driftResult = detectDrift({
@@ -195,41 +214,26 @@ export async function evaluateDrift({
     stdDev: baseline.stdDev,
     sampleCount: baseline.sampleCount,
     direction,
-    sensitivity,
-    threshold: driftThreshold,
+    sensitivity: config.sensitivity,
+    threshold: config.driftThreshold,
     mean: baseline.mean,
-    minAbsoluteDelta,
-    minRelativeDelta,
+    minAbsoluteDelta: config.minAbsoluteDelta,
+    minRelativeDelta: config.minRelativeDelta,
+  });
+  const flat = isDriftFlatRelative({
+    projectedChange: driftResult.projectedChange,
+    mean: baseline.mean,
   });
 
-  // Resolve the per-env drift row. When the caller batch-preloaded the drift
-  // rows (analyzer path), read the row from that map in memory; otherwise issue
-  // the per-field SELECT. The env predicate mirrors the per-env baseline lookup
-  // so a drift for this check in env A is a distinct row from env B.
-  let existing: AnomalyRow | undefined;
-  if (existingDriftRows) {
-    existing = existingDriftRows.get(fieldPath);
-  } else {
-    const envPredicate =
-      environmentId === null
-        ? isNull(schema.anomalies.environmentId)
-        : eq(schema.anomalies.environmentId, environmentId);
-    [existing] = await db
-      .select()
-      .from(schema.anomalies)
-      .where(
-        and(
-          eq(schema.anomalies.systemId, systemId),
-          eq(schema.anomalies.configurationId, configurationId),
-          envPredicate,
-          eq(schema.anomalies.fieldPath, fieldPath),
-          eq(schema.anomalies.kind, "drift"),
-        ),
-      )
-      .limit(1);
+  // The trend went flat at a new level before the learned period moved past the
+  // change. While it stays flat it is no new drift; once the period agrees, the
+  // level is forgotten.
+  if (settled && !driftResult.drifting) {
+    await forgetSettledLevel({ db, ids: settled.ids });
   }
+  const drifting = driftResult.drifting && !(settled?.metadata.settledDrift && flat);
 
-  if (driftResult.drifting) {
+  if (drifting) {
     if (!existing) {
       const anomalyId = crypto.randomUUID();
       let inserted: { id: string } | undefined;
@@ -352,10 +356,6 @@ export async function evaluateDrift({
       // run-count lives on the row's metadata (shared Postgres) so it survives
       // across whichever pod claims the analyzer job.
       const metadata = (existing.metadata ?? {}) as AnomalyMetadata;
-      const flat = isDriftFlatRelative({
-        projectedChange: driftResult.projectedChange,
-        mean: baseline.mean,
-      });
       const stableDriftRunCount = flat
         ? (metadata.stableDriftRunCount ?? 0) + 1
         : 0;
@@ -371,11 +371,12 @@ export async function evaluateDrift({
                 recoveredAt: new Date(),
                 observedValue: baseline.mean.toString(),
                 deviation: driftResult.deviationSigmas,
-                metadata: { ...metadata, stableDriftRunCount: 0 },
+                metadata: { ...metadata, stableDriftRunCount: 0, settledDrift: true },
               })
               .where(eq(schema.anomalies.id, existing.id));
           },
         });
+        await forgetSettledLevel({ db, ids: settled?.ids ?? [] });
         logger.debug(
           `Drift self-resolved (settled at new level) for ${systemId} on ${fieldPath}`,
         );
@@ -421,8 +422,6 @@ export async function evaluateDrift({
       return;
     }
 
-    // For 'recovered' rows: leave the historical record alone — a fresh drift
-    // would create a new row on the next cycle.
     return;
   }
 

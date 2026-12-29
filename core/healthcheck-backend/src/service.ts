@@ -90,6 +90,8 @@ import {
   inArray,
   max,
   count,
+  countDistinct,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
@@ -131,6 +133,16 @@ import {
   type GetCollectorSchema,
   type HealthCheckSecretsDeps,
 } from "./config-secrets";
+
+/** Key of a learning period: of a check, or of a check on one system. */
+const periodKey = (args: { configurationId: string; systemId?: string }) =>
+  `${args.configurationId}|${args.systemId ?? ""}`;
+
+/**
+ * How many runs an evenly spread sample keeps of each environment at least,
+ * however many there are: fewer say little about what is usual.
+ */
+const MIN_SAMPLED_RUNS_PER_ENVIRONMENT = 50;
 
 /**
  * SQL for the caller's status-run visibility clauses (OR of ANDs), applied
@@ -3808,8 +3820,23 @@ export class HealthCheckService {
   async getRunsForAnalysis(props: {
     startDate: Date;
     limitPerAssignment?: number;
+    sample?: "latest" | "even";
+    periods?: ReadonlyArray<{
+      configurationId: string;
+      systemId?: string;
+      startDate: Date;
+    }>;
   }) {
-    const { startDate, limitPerAssignment = 200 } = props;
+    const {
+      startDate,
+      limitPerAssignment = 200,
+      sample = "latest",
+      periods = [],
+    } = props;
+
+    const startDates = new Map(
+      periods.map((period) => [periodKey(period), period.startDate]),
+    );
 
     // Fetch all active associations
     const activeAssignments = await this.db
@@ -3824,26 +3851,33 @@ export class HealthCheckService {
 
     // For each assignment, fetch the recent runs
     // This endpoint is used specifically for cross-plugin background jobs
-    for (const assignment of activeAssignments) {
-      const runs = await this.db
-        .select({
-          result: healthCheckRuns.result,
-          environmentId: healthCheckRuns.environmentId,
-        })
-        .from(healthCheckRuns)
-        .where(
-          and(
-            eq(healthCheckRuns.systemId, assignment.systemId),
-            eq(healthCheckRuns.configurationId, assignment.configurationId),
-            gte(healthCheckRuns.timestamp, startDate),
-          ),
-        )
-        .orderBy(desc(healthCheckRuns.timestamp))
-        .limit(limitPerAssignment);
+    for (const { systemId, configurationId } of activeAssignments) {
+      const inPeriod = and(
+        eq(healthCheckRuns.systemId, systemId),
+        eq(healthCheckRuns.configurationId, configurationId),
+        gte(
+          healthCheckRuns.timestamp,
+          startDates.get(periodKey({ configurationId, systemId })) ??
+            startDates.get(periodKey({ configurationId })) ??
+            startDate,
+        ),
+      );
+      const runs =
+        sample === "even"
+          ? await this.readRunsSpreadEvenly({ inPeriod, limit: limitPerAssignment })
+          : await this.db
+              .select({
+                result: healthCheckRuns.result,
+                environmentId: healthCheckRuns.environmentId,
+              })
+              .from(healthCheckRuns)
+              .where(inPeriod)
+              .orderBy(desc(healthCheckRuns.timestamp))
+              .limit(limitPerAssignment);
 
       results.push({
-        systemId: assignment.systemId,
-        configurationId: assignment.configurationId,
+        systemId,
+        configurationId,
         runs: runs.map((r) => ({
           result: r.result,
           environmentId: r.environmentId,
@@ -3852,6 +3886,64 @@ export class HealthCheckService {
     }
 
     return results;
+  }
+
+  /**
+   * About `limit` runs, newest first, spread evenly over everything `inPeriod`
+   * matches. Each environment is thinned out on its own and gets an equal
+   * share: environments run in turns, so taking every second run of the whole
+   * list could leave one of them out. The newest run of each environment is
+   * always part of the result.
+   */
+  private async readRunsSpreadEvenly({
+    inPeriod,
+    limit,
+  }: {
+    inPeriod: SQL | undefined;
+    limit: number;
+  }) {
+    const [counted] = await this.db
+      .select({
+        environments: countDistinct(
+          sql`coalesce(${healthCheckRuns.environmentId}, '')`,
+        ),
+      })
+      .from(healthCheckRuns)
+      .where(inPeriod);
+    const environments = counted?.environments ?? 0;
+    if (environments === 0) return [];
+    const share = Math.max(
+      MIN_SAMPLED_RUNS_PER_ENVIRONMENT,
+      Math.floor(limit / environments),
+    );
+
+    // Ranks ids only, so the (large) results of the skipped runs are not read.
+    const ranked = this.db
+      .select({
+        id: healthCheckRuns.id,
+        position:
+          sql<string>`row_number() over (partition by ${healthCheckRuns.environmentId} order by ${healthCheckRuns.timestamp} desc, ${healthCheckRuns.id})`.as(
+            "position",
+          ),
+        total:
+          sql<string>`count(*) over (partition by ${healthCheckRuns.environmentId})`.as(
+            "total",
+          ),
+      })
+      .from(healthCheckRuns)
+      .where(inPeriod)
+      .as("ranked");
+    return this.db
+      .select({
+        result: healthCheckRuns.result,
+        environmentId: healthCheckRuns.environmentId,
+      })
+      .from(ranked)
+      .innerJoin(healthCheckRuns, eq(healthCheckRuns.id, ranked.id))
+      .where(
+        sql`(${ranked.position} - 1) % ceil(${ranked.total}::numeric / ${share}) = 0`,
+      )
+      .orderBy(desc(healthCheckRuns.timestamp));
   }
 
   /**

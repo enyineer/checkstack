@@ -5,6 +5,7 @@ import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import { OUTWARD_STALE_AFTER_SECONDS,
   createBackendPlugin,
+  coreHooks,
   coreServices,
   type SafeDatabase,
 } from "@checkstack/backend-api";
@@ -20,6 +21,7 @@ import {
   systemHubExtensionPoint,
   withSystemSituationRelay,
 } from "@checkstack/catalog-backend-api";
+import { createCheckDeletedListener } from "./check-deleted-listener";
 import { removeSystemAnomalyData } from "./system-deleted-cleanup";
 import { ANOMALY_HUB_SOURCE_ID, createAnomalyHubContributor } from "./system-hub";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
@@ -30,6 +32,11 @@ import {
   healthCheckHooks,
   healthcheckServices,
 } from "@checkstack/healthcheck-backend-api";
+import {
+  followAssignmentChange,
+  removeCheckAnomalies,
+  settleOpenAnomalies,
+} from "./open-anomalies";
 import { createBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
 import { automationOutcomeExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
@@ -139,12 +146,22 @@ export const plugin = createBackendPlugin({
           .getExtensionPoint(problemKindExtensionPoint)
           .register({ kind: metricAnomalyProblem,
             notify: async (context) => {
-              const mutedUserIds = await new AnomalyService(typedDb).getMutedUserIds({
-                systemId: context.problem.key.systemId,
-                fieldPath: context.problem.key.fieldPath,
+              // Read when the message is due, so a change made since the anomaly
+              // opened counts. A failed read throws and the outbox retries.
+              const { systemId, fieldPath } = context.problem.key;
+              const service = new AnomalyService(typedDb);
+              const delivery = await service.resolveDelivery({
+                problem: context.problem.key,
+                collectorRegistry,
               });
+              if (!delivery.notify) return;
+              const mutedUserIds = await service.getMutedUserIds({ systemId, fieldPath });
               await notificationClient.notifyFollowers(
-                buildAnomalyProblemDispatch({ context, mutedUserIds: [...mutedUserIds] }),
+                buildAnomalyProblemDispatch({
+                  context,
+                  mutedUserIds: [...mutedUserIds],
+                  watched: delivery.watched,
+                }),
               );
             },
           });
@@ -203,6 +220,20 @@ export const plugin = createBackendPlugin({
           cache: cacheForRouter,
           logger,
           signalService,
+          settleOpenAnomalies: ({ configurationId, systemId }) =>
+            settleOpenAnomalies({
+              configurationId,
+              systemId,
+              db: typedDb,
+              entityWriter,
+              routerCache: cacheForRouter,
+              signalService,
+              problems: anomalyProblems,
+              catalogClient,
+              logger,
+              collectorRegistry,
+              loadSettings: () => service.loadAnomalySettings({ configurationId, systemId }),
+            }),
         });
 
         // Outcome trigger / condition over the `anomaly` entity ("Anomaly
@@ -291,7 +322,7 @@ export const plugin = createBackendPlugin({
         logger.debug("Anomaly Detection Backend initialized.");
         return { routerCache: cacheForRouter, entityWriter, anomalyProblems };
       },
-      afterPluginsReady: async ({ clients: { catalog: catalogClient }, onHook, emitHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
+      afterPluginsReady: async ({ clients: { catalog: catalogClient, healthCheck: healthCheckClient }, onHook, emitHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
         const { routerCache, entityWriter, anomalyProblems } = initResult;
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
@@ -324,6 +355,52 @@ export const plugin = createBackendPlugin({
             });
           },
           delivery: { mode: "work-queue", workerGroup: "anomaly-system-cleanup", staleAfterSeconds: "never" },
+        });
+
+        const lifecycle = {
+          db: typedDb,
+          entityWriter,
+          routerCache,
+          signalService,
+          problems: anomalyProblems,
+          catalogClient,
+          logger,
+        };
+
+        // An unassigned or switched off check, or one that left an environment,
+        // takes its open anomalies with it. Never stale: it follows the current
+        // assignment, whatever the event was about.
+        onHook({
+          hook: healthCheckHooks.assignmentChanged,
+          listener: async ({ systemId, configurationId }) => {
+            await followAssignmentChange({
+              ...lifecycle,
+              systemId,
+              configurationId,
+              loadAssignments: () => healthCheckClient.getSystemAssociations({ systemId }),
+            });
+          },
+          options: {
+            mode: "work-queue",
+            workerGroup: "anomaly-assignment-cleanup",
+            staleAfterSeconds: "never",
+          },
+        });
+
+        // A deleted check takes its anomalies, baselines and settings with it.
+        onHook({
+          hook: coreHooks.resourceDeleted,
+          listener: createCheckDeletedListener({
+            removeAnomalies: ({ configurationId }) =>
+              removeCheckAnomalies({ ...lifecycle, configurationId }),
+            removeCheckData: (args) => new AnomalyService(typedDb).removeCheckData(args),
+            invalidateBaselines: () => routerCache.invalidateBaselines(),
+          }),
+          options: {
+            mode: "work-queue",
+            workerGroup: "anomaly-check-cleanup",
+            staleAfterSeconds: "never",
+          },
         });
 
         // `anomaly.anomaly.detected|cleared` are recorded by the entity writer
