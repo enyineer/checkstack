@@ -159,11 +159,17 @@ export type HealthCheckStrategyCapabilities = RegistryCapabilities & {
   egress?: boolean;
   /**
    * Every run is expensive (a browser: hundreds of MB, several cores). The
-   * executor admits each run of such a strategy through the single-flight lane,
-   * so one slice never stacks runs and a pod runs at most the lane's capacity at
-   * once. Absent means `false`.
+   * executor admits each run of such a strategy through a single-flight lane of
+   * its own, so one slice never stacks runs and a pod runs at most the lane's
+   * capacity at once; the others wait their turn. Absent means `false`.
    */
   heavy?: boolean;
+  /**
+   * How many runs of a heavy strategy this process can do at once, when it has
+   * a limit of its own. The lane never lets more in than that, so no run uses up
+   * its timeout waiting for the strategy.
+   */
+  maxConcurrent?: number;
   /**
    * How runs come into being (see {@link HealthCheckExecution}). Absent means
    * `"pull"`; a `"push"` strategy is skipped by the executor, the schedule

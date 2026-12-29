@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, it, expect, beforeEach } from "bun:test";
 import {
   setupHealthCheckWorker,
@@ -9,7 +11,7 @@ import {
 import { createStubHealthCheckCache } from "./cache-test-stub";
 import { setHealthProblemHandle } from "./problem-reporter";
 import { SuspectLane } from "./suspect-lane";
-import type { SlowCheckRuntime } from "./slow-check-config";
+import { createHeavyLanes, type SlowCheckRuntime } from "./slow-check-config";
 
 const passthroughCache = createStubHealthCheckCache();
 
@@ -380,6 +382,8 @@ describe("Queue-Based Health Check Executor", () => {
         findActive: async () => null,
         findActiveMany: async () => new Map(),
       dedupeKeyOf: () => "k",
+        listActiveKeys: async () => [],
+        closeActive: async () => false,
         deleteForSubject: async () => 0,
       });
 
@@ -1288,6 +1292,15 @@ describe("Queue-Based Health Check Executor", () => {
       expect(captured[0]?.environment).toBeUndefined();
     });
 
+    it("does not run env-less when every selected environment is gone", async () => {
+      const { runs: captured } = await runSingleEnv({
+        payloadEnvironmentId: null,
+        environmentIds: ["gone"],
+        membership: [],
+      });
+      expect(captured).toHaveLength(0);
+    });
+
     it("skips a stale env-less job once the system has environments", async () => {
       const { runs: captured } = await runSingleEnv({
         payloadEnvironmentId: null,
@@ -1753,6 +1766,7 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
   function makeRuntime(lane: SuspectLane): SlowCheckRuntime {
     return {
       lane,
+      heavyLane: createHeavyLanes({ capacity: 3 }),
       recentRunsLimit: 20,
       classifierParams: {
         consecutiveFailures: 3,
@@ -1773,6 +1787,21 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     timestamp: new Date(),
   });
 
+  interface RecentRunRow {
+    environmentId: string | null;
+    status: "healthy" | "unhealthy";
+    latencyMs: number | null;
+    timestamp: Date;
+    /** Set for a run a satellite reported. */
+    sourceId?: string;
+  }
+
+  /** What the database returns: satellite runs too, unless the query excludes them. */
+  const selectRuns = ({ rows, where }: { rows: RecentRunRow[]; where: SQL }) =>
+    new PgDialect().sqlToQuery(where).sql.includes('"source_id" is null')
+      ? rows.filter((row) => row.sourceId === undefined)
+      : rows;
+
   /**
    * Drive ONE env-less job with the slow-check bulkhead enabled and a
    * configurable recent-run history + lane. Captures whether the collector
@@ -1781,10 +1810,23 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
   async function runWithBulkhead({
     recentRuns,
     slowCheckRuntime,
+    recentRunsLater = recentRuns,
+    afterFirstTick,
+    collectorError,
   }: {
-    recentRuns: Array<{ environmentId: string | null; status: "healthy" | "unhealthy"; latencyMs: number | null; timestamp: Date }>;
+    /** What the slice's history is when a deferred run gets its turn. */
+    recentRunsLater?: RecentRunRow[];
+    /** Runs after the tick; the deferred run it starts is awaited. */
+    afterFirstTick?: () => void;
+    collectorError?: string;
+    recentRuns: RecentRunRow[];
     slowCheckRuntime: SlowCheckRuntime;
-  }): Promise<{ collectorRan: boolean; runInserted: boolean }> {
+  }): Promise<{
+    collectorRan: boolean;
+    runInserted: boolean;
+    ranAfterFirstTick: boolean;
+    results: { metadata?: { shortenedTimeoutMs?: number } }[];
+  }> {
     const mockDb = createMockDb();
     const mockRegistry = createMockRegistry();
     const mockLogger = createMockLogger();
@@ -1800,6 +1842,7 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     // is now computed lazily only on the catastrophic-failure path.)
     const defaultSelect = mockDb.select;
     let selectCallCount = 0;
+    let tick = 1;
     (mockDb.select as any) = mock((...args: unknown[]) => {
       selectCallCount++;
       if (selectCallCount === 1) {
@@ -1832,9 +1875,13 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
       if (selectCallCount === 2) {
         return {
           from: mock(() => ({
-            where: mock(() => ({
+            where: mock((where: SQL) => ({
               orderBy: mock(() => ({
-                limit: mock(() => Promise.resolve(recentRuns)),
+                limit: mock(() =>
+                  Promise.resolve(
+                    selectRuns({ rows: tick === 1 ? recentRuns : recentRunsLater, where }),
+                  ),
+                ),
               })),
             })),
           })),
@@ -1844,9 +1891,13 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     });
 
     let runInserted = false;
+    const results: { metadata?: { shortenedTimeoutMs?: number } }[] = [];
     (mockDb.insert as any) = mock(() => ({
       values: mock((vals: Record<string, unknown>) => {
-        if (vals && "status" in vals) runInserted = true;
+        if (vals && "status" in vals) {
+          runInserted = true;
+          results.push(vals.result as (typeof results)[number]);
+        }
         return Promise.resolve();
       }),
     }));
@@ -1854,7 +1905,7 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     let collectorRan = false;
     const collectorExecute = mock(async () => {
       collectorRan = true;
-      return { result: {} };
+      return { result: {}, ...(collectorError ? { error: collectorError } : {}) };
     });
     const mockCollectorRegistry = {
       getCollector: mock(() => ({
@@ -1911,7 +1962,20 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
       }).catch(() => {});
     }
 
-    return { collectorRan, runInserted };
+    const ranInFirstTick = collectorRan;
+    if (afterFirstTick) {
+      tick = 2;
+      selectCallCount = 0;
+      afterFirstTick();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    return {
+      collectorRan: ranInFirstTick,
+      ranAfterFirstTick: collectorRan && !ranInFirstTick,
+      runInserted,
+      results,
+    };
   }
 
   it("DEFERS a suspect slice when the lane is full — records nothing, never probes", async () => {
@@ -1925,6 +1989,77 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     // Deferred BEFORE the probe: no collector execution, no durable run row.
     expect(collectorRan).toBe(false);
     expect(runInserted).toBe(false);
+  });
+
+  it("starts the deferred run when it is its turn, and frees the slot after", async () => {
+    const lane = new SuspectLane(1);
+    lane.tryAdmit("other:slice:_");
+    const { collectorRan, ranAfterFirstTick, runInserted } = await runWithBulkhead({
+      recentRuns: [slowFail(), slowFail(), slowFail()],
+      slowCheckRuntime: makeRuntime(lane),
+      afterFirstTick: () => lane.release("other:slice:_"),
+    });
+    expect(collectorRan).toBe(false);
+    expect(ranAfterFirstTick).toBe(true);
+    expect(runInserted).toBe(true);
+    expect(lane.active).toBe(0);
+  });
+
+  it("still starts the deferred run when a satellite reported the slice meanwhile", async () => {
+    const lane = new SuspectLane(1);
+    lane.tryAdmit("other:slice:_");
+    const { ranAfterFirstTick } = await runWithBulkhead({
+      recentRuns: [slowFail(), slowFail(), slowFail()],
+      recentRunsLater: [
+        { ...slowFail(), timestamp: new Date(Date.now() + 60_000), sourceId: "satellite-1" },
+        slowFail(),
+        slowFail(),
+        slowFail(),
+      ],
+      slowCheckRuntime: makeRuntime(lane),
+      afterFirstTick: () => lane.release("other:slice:_"),
+    });
+    expect(ranAfterFirstTick).toBe(true);
+    expect(lane.active).toBe(0);
+  });
+
+  it("skips the deferred run when another pod ran the slice meanwhile", async () => {
+    const lane = new SuspectLane(1);
+    lane.tryAdmit("other:slice:_");
+    const { ranAfterFirstTick } = await runWithBulkhead({
+      recentRuns: [slowFail(), slowFail(), slowFail()],
+      recentRunsLater: [
+        { ...slowFail(), timestamp: new Date(Date.now() + 60_000) },
+        slowFail(),
+        slowFail(),
+      ],
+      slowCheckRuntime: makeRuntime(lane),
+      afterFirstTick: () => lane.release("other:slice:_"),
+    });
+    expect(ranAfterFirstTick).toBe(false);
+    expect(lane.active).toBe(0);
+  });
+
+  it("notes the shortened timeout on a failed probe, and only there", async () => {
+    const shortened = await runWithBulkhead({
+      recentRuns: [
+        slowFail(),
+        slowFail(),
+        slowFail(),
+        { environmentId: null, status: "healthy", latencyMs: 40, timestamp: new Date() },
+      ],
+      slowCheckRuntime: makeRuntime(new SuspectLane(1)),
+      collectorError: "timed out",
+    });
+    expect(shortened.results[0]?.metadata?.shortenedTimeoutMs).toBe(1000);
+
+    const full = await runWithBulkhead({
+      recentRuns: [],
+      slowCheckRuntime: makeRuntime(new SuspectLane(1)),
+      collectorError: "timed out",
+    });
+    expect(full.results).toHaveLength(1);
+    expect(full.results[0]?.metadata).not.toHaveProperty("shortenedTimeoutMs");
   });
 
   it("runs a suspect slice when the lane has room, and frees the slot after", async () => {

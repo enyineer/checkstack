@@ -101,7 +101,7 @@ export function isSourceSliceEffective({
  * The environment selector in force for ONE source: the assignment's own
  * selector, narrowed (never widened) by that satellite's per-satellite scope.
  *
- * Mirrors the backend's `resolveSatelliteEnvironments`, but at the SELECTOR
+ * Mirrors the backend's `resolveSatelliteRunSlices`, but at the SELECTOR
  * level so it stays catalog-free.
  */
 export function selectorForSource({
@@ -127,6 +127,28 @@ export function selectorForSource({
 }
 
 /**
+ * Whether a source's OWN narrowing leaves it this environment. The core has
+ * none, so it always does. Says nothing about the assignment's selection or
+ * whether the source is still assigned.
+ */
+export function sourceCoversEnvironment({
+  sourceId,
+  environmentId,
+  environmentIds,
+  satelliteEnvironmentIds,
+}: RunSliceKey &
+  Pick<SourceSelector, "satelliteEnvironmentIds"> & {
+    environmentIds: EnvironmentSelector;
+  }): boolean {
+  if (sourceId === null) return true;
+  const narrow = satelliteEnvironmentIds?.[sourceId];
+  if (narrow === undefined || narrow === null) return true;
+  // Without an environment: the satellite or the whole assignment opted out.
+  if (environmentId === null) return narrow.length === 0 || environmentIds?.length === 0;
+  return narrow.includes(environmentId);
+}
+
+/**
  * Given an assignment's selectors and the DISTINCT (environment, source) keys
  * that actually have runs, return the subset of slices that are currently
  * EFFECTIVE (contribute to the rollup).
@@ -141,7 +163,8 @@ export function selectorForSource({
  * When `environmentScope` is provided the caller has already pinned one
  * environment (the per-environment view); only the source dimension is filtered,
  * because the pinned environment is the user's explicit choice rather than
- * something to re-derive.
+ * something to re-derive. A satellite narrowed away from that environment is
+ * dropped with it: its last runs there would fail the check forever.
  */
 export function selectEffectiveRunSlices({
   environmentIds,
@@ -169,6 +192,15 @@ export function selectEffectiveRunSlices({
   const out: RunSliceKey[] = [];
   for (const [sourceId, presentEnvKeys] of bySource) {
     if (environmentScope !== undefined) {
+      if (
+        !sourceCoversEnvironment({
+          sourceId,
+          environmentId: environmentScope,
+          environmentIds,
+          satelliteEnvironmentIds,
+        })
+      )
+        continue;
       out.push({ environmentId: environmentScope, sourceId });
       continue;
     }

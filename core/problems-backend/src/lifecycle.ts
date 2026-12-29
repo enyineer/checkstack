@@ -232,22 +232,27 @@ class Recorder {
   }
 }
 
-/** Close a problem now-ish (at `at`), appending the close event and message. */
+/**
+ * Close a problem now-ish (at `at`), appending the close event and message.
+ * `note` names why it closed when it did not recover.
+ */
 function closeRecord({
   record,
   at,
   rec,
+  note,
 }: {
   record: ProblemRecord;
   at: Date;
   rec: Recorder;
+  note?: string;
 }): ProblemRecord {
   const summary = flapSummary({ record, until: at });
   const seq = rec.event({
     at,
     type: "closed",
     severity: null,
-    note: summary ? `Recovered, ${summary}` : "Recovered",
+    note: note ?? (summary ? `Recovered, ${summary}` : "Recovered"),
   });
   if (record.openNotified) rec.message(seq, "recovered");
   return {
@@ -568,6 +573,26 @@ export function applyTimer({
   }
   const rec = new Recorder(current.seq);
   const record = closeRecord({ record: current, at: current.closeAt, rec });
+  return { action: "update", record, events: rec.events, messages: rec.messages };
+}
+
+/**
+ * Close a problem whose source no longer watches it (a paused check): nothing
+ * will report on it again, so it could never close by itself. Whoever heard it
+ * open hears that it is over, like for a recovery.
+ */
+export function applyClose({
+  current,
+  now,
+  reason,
+}: {
+  current: ProblemRecord;
+  now: Date;
+  reason: string;
+}): LifecycleDecision {
+  if (current.state === "closed") return { action: "ignore", reason: "already closed" };
+  const rec = new Recorder(current.seq);
+  const record = closeRecord({ record: current, at: now, rec, note: reason });
   return { action: "update", record, events: rec.events, messages: rec.messages };
 }
 

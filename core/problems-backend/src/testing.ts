@@ -157,6 +157,7 @@ import type {
 } from "@checkstack/problems-backend-api";
 import { resolveText } from "@checkstack/common";
 import {
+  applyClose,
   applyReport,
   applyTimer,
   flapSummary,
@@ -353,6 +354,20 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
       );
       rows.splice(0, rows.length, ...keep);
       return before - rows.length;
+    },
+    listActiveKeys: async () =>
+      rows.filter((row) => row.record.state !== "closed").map((row) => row.key),
+    closeActive: async ({ key, reason }) => {
+      const dedupeKey = kind.dedupeKey(kind.key.validate(key));
+      const current = activeOf(dedupeKey);
+      if (!current) return false;
+      apply({
+        decision: applyClose({ current: current.record, now: new Date(clock), reason }),
+        key: current.key,
+        dedupeKey,
+      });
+      await Promise.all(pending.splice(0));
+      return true;
     },
     findActive: async (rawKey) => {
       const row = activeOf(kind.dedupeKey(kind.key.validate(rawKey)));

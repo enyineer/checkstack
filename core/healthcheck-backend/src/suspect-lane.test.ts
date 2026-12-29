@@ -43,6 +43,28 @@ describe("SuspectLane", () => {
     expect(lane.tryAdmit("a")).toEqual({ admitted: true });
   });
 
+  test("hands a freed slot to the waiting slices in order, one place each", () => {
+    const lane = new SuspectLane(1);
+    const turns: string[] = [];
+    lane.tryAdmit("a");
+    for (const key of ["b", "c", "b"]) {
+      expect(lane.tryAdmit(key, () => turns.push(key))).toEqual({
+        admitted: false,
+        reason: "lane_full",
+      });
+    }
+    lane.release("a");
+    expect(turns).toEqual(["b"]);
+    // The slot is b's now: nobody can take it, and b's next tick is in flight.
+    expect(lane.active).toBe(1);
+    expect(lane.tryAdmit("d")).toEqual({ admitted: false, reason: "lane_full" });
+    expect(lane.tryAdmit("b")).toEqual({ admitted: false, reason: "in_flight" });
+    lane.release("b");
+    expect(turns).toEqual(["b", "c"]);
+    lane.release("c");
+    expect(lane.active).toBe(0);
+  });
+
   test("rejects a non-positive capacity", () => {
     expect(() => new SuspectLane(0)).toThrow();
     expect(() => new SuspectLane(-1)).toThrow();

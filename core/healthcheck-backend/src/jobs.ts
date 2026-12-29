@@ -20,6 +20,19 @@ export const retentionJob = {
 } satisfies JobSpec;
 
 /**
+ * Brings the recurring health check jobs and the open problems in line with the
+ * checks, their assignments and the systems' environments. Changes are applied
+ * right away; this catches what was missed. No retries: the next run is the
+ * retry.
+ */
+export const reconcileJob = {
+  id: "schedule-reconcile",
+  label: "Update the health check schedule",
+  intervalSeconds: 60,
+  retries: 0,
+} satisfies JobSpec;
+
+/**
  * Runs one health check per queued job. The per-assignment recurring schedules
  * are dynamic (one per configuration and system) and stay on `queueManager`;
  * this worker is the single consumer of their queue. No retries: the next

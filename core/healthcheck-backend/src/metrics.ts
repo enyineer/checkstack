@@ -34,10 +34,10 @@ export function healthcheckPhaseHistogram(): Histogram {
 
 let deferred: Counter | undefined;
 /**
- * Suspect (slot-hogging) health-check env-runs deferred by the slow-check
- * bulkhead instead of executed this tick. Attribute: `reason` -
- * `lane_full` (the pod's suspect lane was at capacity) or `in_flight` (a prior
- * run of the same (config, system, env) was still executing). A climbing
+ * Suspect (slot-hogging) and heavy health-check env-runs the slow-check
+ * bulkhead did not start right away. Attribute: `reason` - `lane_full` (the
+ * pod's lane was at capacity; the run waits for its turn) or `in_flight` (a
+ * prior run of the same (config, system, env) was still executing). A climbing
  * `lane_full` under a correlated outage is the bulkhead protecting healthy
  * checks from slot starvation; it is expected, not an error.
  */
@@ -45,7 +45,7 @@ export function healthcheckDeferredCounter(): Counter {
   deferred ??= getPlatformMeter().createCounter({
     name: "checkstack.healthcheck.deferred",
     description:
-        "Suspect health-check env-runs deferred by the slow-check bulkhead (reason=lane_full|in_flight).",
+        "Suspect or heavy health-check env-runs deferred by the slow-check bulkhead (reason=lane_full|in_flight).",
       unit: "{run}",
   });
   return deferred;

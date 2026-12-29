@@ -21,6 +21,7 @@ import {
   type HealthCheckConnectParams,
   type HealthCheckRunForAggregation,
   type InferAggregatedResult,
+  type HealthCheckStrategyCapabilities,
   type StrategyReadiness,
   type StrategyTemplate,
 } from "@checkstack/healthcheck-backend-api";
@@ -128,7 +129,7 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
    * the single-flight lane so a slice never stacks runs, and each node caps how
    * many browsers run at once.
    */
-  capabilities = { satellite: true, egress: true, heavy: true };
+  capabilities: HealthCheckStrategyCapabilities;
   setupInstructions =
     "Browser checks run in Chromium inside Checkstack's script sandbox. Run Checkstack from the `checkstack-browser` image (and satellites from `checkstack-satellite-browser`); a node without a browser reports why instead of failing silently. See the browser checks guide for the container settings.";
   templates: ReadonlyArray<StrategyTemplate> = [
@@ -170,6 +171,12 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
   constructor(deps: BrowserStrategyDeps = {}) {
     super();
     this.semaphore = deps.semaphore ?? new Semaphore(resolveBrowserConcurrency());
+    this.capabilities = {
+      satellite: true,
+      egress: true,
+      heavy: true,
+      maxConcurrent: this.semaphore.limit,
+    };
     this.assess =
       deps.assess ??
       (() => assessBrowserAvailability({ caps: detectSandboxCapabilities() }));

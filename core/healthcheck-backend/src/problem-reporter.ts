@@ -21,6 +21,7 @@ import {
 } from "@checkstack/healthcheck-common";
 import * as schema from "./schema";
 import { healthCheckConfigurations, systemHealthChecks } from "./schema";
+import { anySourceMayRunSlice, type AssignmentSelection } from "./effective-environments";
 import { summarizeRunFailure } from "./run-failure-summary";
 import { checkTarget, envelopeCollectorsFor } from "./run-explanation";
 import { buildHealthProblemStory, collectContributedLinks } from "./problem-story";
@@ -216,6 +217,17 @@ export function checkStatusIn({
   return state?.checkStatuses.find((check) => check.configurationId === configurationId)?.status;
 }
 
+/** Whether some location still runs the check for this slice, going by its settings. */
+function mayReportTrouble({
+  assignment: { enabled, paused, ...selection },
+  key: { environmentId },
+}: {
+  assignment: AssignmentSelection & { enabled: boolean; paused: boolean };
+  key: HealthCheckProblemKey;
+}): boolean {
+  return enabled && !paused && anySourceMayRunSlice({ ...selection, environmentId });
+}
+
 /**
  * Report one run's slice condition. Best-effort: a failure here is logged and
  * never fails the run (the next run reports again, and a healthy run clears
@@ -274,6 +286,12 @@ export async function reportHealthCheckProblem({
         collectors: healthCheckConfigurations.collectors,
         strategyId: healthCheckConfigurations.strategyId,
         strategyConfig: healthCheckConfigurations.config,
+        paused: healthCheckConfigurations.paused,
+        enabled: systemHealthChecks.enabled,
+        environmentIds: systemHealthChecks.environmentIds,
+        includeLocal: systemHealthChecks.includeLocal,
+        satelliteIds: systemHealthChecks.satelliteIds,
+        satelliteEnvironmentIds: systemHealthChecks.satelliteEnvironmentIds,
       })
       .from(systemHealthChecks)
       .innerJoin(
@@ -286,6 +304,11 @@ export async function reportHealthCheckProblem({
           eq(systemHealthChecks.configurationId, key.configurationId),
         ),
       );
+
+    // A run that was already on its way (or a late satellite result) when the
+    // check was paused, turned off or moved must not open a problem again: no
+    // later run would clear it.
+    if (plan === "bad" && assignment && !mayReportTrouble({ assignment, key })) return;
 
     const target =
       plan === "bad" && assignment

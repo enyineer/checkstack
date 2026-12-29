@@ -31,7 +31,7 @@ import {
   healthCheckRuns,
 } from "./schema";
 import * as schema from "./schema";
-import { eq, and, desc, isNull } from "drizzle-orm";
+import { eq, and, desc, isNull, sql } from "drizzle-orm";
 import { type SignalService } from "@checkstack/signal-common";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { statusVectorChanged } from "./status-fingerprint";
@@ -55,7 +55,8 @@ export {
 } from "@checkstack/healthcheck-common";
 import { CatalogApi, type Environment } from "@checkstack/catalog-common";
 import {
-  resolveEffectiveEnvironments,
+  resolveRunSlices,
+  selectionAllowsSlice,
   type EffectiveEnvironment,
 } from "./effective-environments";
 import {
@@ -81,7 +82,7 @@ import {
   type SlowCheckRuntime,
 } from "./slow-check-config";
 import type { RecentRun } from "./slow-check-classifier";
-import { evaluateSlowCheckAdmission } from "./slow-check-admission";
+import { evaluateSlowCheckAdmission, type LaneSlot } from "./slow-check-admission";
 import { checkStatusIn, reportHealthCheckProblem } from "./problem-reporter";
 import { recordStateTransition } from "./state-transitions";
 import {
@@ -123,13 +124,16 @@ function toHealthEntityView(state: AggregatedHealth): HealthEntityState {
 }
 
 /**
- * Read the most recent runs for ONE (config, system, environment) slice,
- * newest-first, projected to the fields the slow-check classifier needs. Used
+ * Read the most recent runs the CORE did for ONE (config, system, environment)
+ * slice, newest-first, projected to the fields the slow-check classifier needs.
+ * Runs reported by satellites are left out: they measure the target from another
+ * place and with another clock, so they say nothing about how long a probe holds
+ * a core slot, nor whether the core already ran the slice. Used
  * only when the slow-check bulkhead is enabled; keyed on the SAME
  * `environmentId` the job runs (an env-less job reads the `environment_id IS
  * NULL` slice), so the classification reflects exactly this slice's streak.
  */
-async function fetchRecentRunsForSlice(props: {
+export async function fetchRecentRunsForSlice(props: {
   db: Db;
   configId: string;
   systemId: string;
@@ -143,6 +147,8 @@ async function fetchRecentRunsForSlice(props: {
       status: healthCheckRuns.status,
       latencyMs: healthCheckRuns.latencyMs,
       timestamp: healthCheckRuns.timestamp,
+      // Only failed runs carry it, so healthy results are not even read.
+      shortenedTimeoutMs: sql<unknown>`CASE WHEN ${healthCheckRuns.status} <> 'healthy' THEN ${healthCheckRuns.result} #> ${SHORTENED_TIMEOUT_PATH}::text[] END`,
     })
     .from(healthCheckRuns)
     .where(
@@ -152,6 +158,7 @@ async function fetchRecentRunsForSlice(props: {
         environmentId === null
           ? isNull(healthCheckRuns.environmentId)
           : eq(healthCheckRuns.environmentId, environmentId),
+        isNull(healthCheckRuns.sourceId),
       ),
     )
     .orderBy(desc(healthCheckRuns.timestamp))
@@ -161,7 +168,35 @@ async function fetchRecentRunsForSlice(props: {
     status: r.status,
     latencyMs: r.latencyMs,
     timestamp: r.timestamp,
+    ...(typeof r.shortenedTimeoutMs === "number"
+      ? { shortenedTimeoutMs: r.shortenedTimeoutMs }
+      : {}),
   }));
+}
+
+/** Where a run result keeps the timeout of a shortened probe. */
+const SHORTENED_TIMEOUT_PATH = "{metadata,shortenedTimeoutMs}";
+
+/**
+ * Note a shortened timeout on a failed run's result: the slow-check classifier
+ * must know that the run used up all the time it had.
+ */
+export function withShortenedTimeout<
+  TResult extends { status: HealthCheckStatus; metadata: Record<string, unknown> },
+>({
+  result,
+  effectiveTimeoutMs,
+  configuredTimeoutMs,
+}: {
+  result: TResult;
+  effectiveTimeoutMs: number;
+  configuredTimeoutMs: number;
+}): TResult {
+  if (result.status === "healthy" || effectiveTimeoutMs >= configuredTimeoutMs) return result;
+  return {
+    ...result,
+    metadata: { ...result.metadata, shortenedTimeoutMs: effectiveTimeoutMs },
+  };
 }
 
 /**
@@ -824,6 +859,11 @@ async function executeHealthCheckJob(props: {
    */
   slowCheckRuntime?: SlowCheckRuntime | null;
   /**
+   * Set when a deferred run is started because a lane slot is now its own. This
+   * run releases it.
+   */
+  turn?: { slot: LaneSlot; deferredAt: Date };
+  /**
    * Resolves the ids of every currently-online satellite.
    *
    * Injected rather than imported so this module keeps no dependency on the
@@ -848,6 +888,7 @@ async function executeHealthCheckJob(props: {
     secretResolver,
     internalSecrets,
     slowCheckRuntime,
+    turn,
     getOnlineSatelliteIds,
   } = props;
   const { configId, systemId } = payload;
@@ -873,9 +914,9 @@ async function executeHealthCheckJob(props: {
   // pre-state. Deferring it to the rare error path removes that whole recompute
   // from the hot path of every check tick.
 
-  // Slow-check lane admission (set when this run was admitted to the suspect
-  // lane); released in the outer finally so the slot frees on any exit path.
-  let laneKey: string | undefined;
+  // The slow-check lane slot this run holds, if any; released in the outer
+  // finally so it frees on any exit path.
+  let laneSlot = turn?.slot;
 
   // Every secret VALUE resolved for this run (inflated strategy/collector
   // config secrets + resolved `secretEnv`), so nothing persisted or logged
@@ -1110,9 +1151,9 @@ async function executeHealthCheckJob(props: {
     // ── Per-environment fan-out (§7) ────────────────────────────────────────
     // Resolve the effective environment set from the assignment + the
     // system's current catalog membership, then run ONCE PER environment.
-    // An empty effective set (opt-out `[]`, or `null` with no membership)
-    // collapses to a single env-less run with `environment` unset — exactly
-    // the pre-feature behavior. Membership lives ONLY in the catalog Postgres
+    // An opt-out (`[]`), or `null` with no membership, is a single env-less run
+    // with `environment` unset. A selection that matches none of the system's
+    // environments is no run at all. Membership lives ONLY in the catalog Postgres
     // tables and is re-read every tick via the cross-plugin RPC, so every pod
     // resolves the same set (state-and-scale: no pod-local env state).
     let membership: Environment[] = [];
@@ -1147,10 +1188,9 @@ async function executeHealthCheckJob(props: {
         );
       }
     }
-    const effectiveEnvs = resolveEffectiveEnvironments({
-      environmentIds: configRow.environmentIds,
-      membership,
-    });
+    const slices = catalogResolutionFailed
+      ? []
+      : resolveRunSlices({ environmentIds: configRow.environmentIds, membership });
 
     // Select THE single environment this job runs (payload.environmentId). The
     // reconciler owns which (config, system, env) jobs exist; here we only
@@ -1159,44 +1199,40 @@ async function executeHealthCheckJob(props: {
     // envs) is skipped and the reconciler converges the set.
     const targetEnvironmentId = payload.environmentId;
     let singleEnvironment: EffectiveEnvironment | null;
-    if (targetEnvironmentId === null) {
-      // Env-less job: valid only while the system has no effective envs.
-      if (!catalogResolutionFailed && effectiveEnvs.length > 0) {
-        logger.debug(
-          `Env-less job for ${configId}/${systemId} is stale (system now has ${effectiveEnvs.length} env(s)); skipping`,
-        );
+    if (catalogResolutionFailed) {
+      if (
+        !selectionAllowsSlice({
+          environmentIds: configRow.environmentIds,
+          environmentId: targetEnvironmentId,
+        })
+      ) {
         return;
       }
-      singleEnvironment = null;
+      // Transient catalog failure: still run the probe, with degraded (empty)
+      // env fields rather than skipping the tick. The next tick recovers.
+      singleEnvironment =
+        targetEnvironmentId === null
+          ? null
+          : { id: targetEnvironmentId, name: targetEnvironmentId, fields: {} };
     } else {
-      const found =
-        effectiveEnvs.find((env) => env.id === targetEnvironmentId) ?? null;
-      if (found) {
-        singleEnvironment = found;
-      } else if (catalogResolutionFailed) {
-        // Transient catalog failure: still run the probe, with degraded (empty)
-        // env fields rather than skipping the tick. The next tick recovers.
-        singleEnvironment = {
-          id: targetEnvironmentId,
-          name: targetEnvironmentId,
-          fields: {},
-        };
-      } else {
+      const slice = slices.find((env) => (env?.id ?? null) === targetEnvironmentId);
+      if (slice === undefined) {
         logger.debug(
-          `Env ${targetEnvironmentId} no longer effective for ${configId}/${systemId}; skipping`,
+          `${targetEnvironmentId === null ? "Env-less job" : `Env ${targetEnvironmentId}`} for ${configId}/${systemId} is stale (the check now runs for ${slices.length} other slice(s)); skipping`,
         );
         return;
       }
+      singleEnvironment = slice;
     }
 
     // ── Slow-check bulkhead + adaptive timeout ──────────────────────────────
     // Classify THIS slice's recent runs. A slice whose last K runs were SLOW
-    // transport failures (held its slot ~the full timeout) is "suspect": it is
-    // admitted to a capped, pod-local lane (or DEFERRED this tick when the lane
-    // is full or a prior run of the same slice is still in flight — recording
-    // nothing so it can't pile up) and probed with a timeout shrunk toward its
-    // OWN healthy-latency baseline, so a stuck target frees its slot fast
-    // instead of pinning it for the full timeout. A healthy slice is untouched.
+    // transport failures (held its slot ~the full timeout) is "suspect": it
+    // needs a slot of a capped, pod-local lane and is probed with a timeout
+    // shrunk toward its OWN healthy-latency baseline, so a stuck target frees
+    // its slot fast instead of pinning it for the full timeout. A run that finds
+    // the lane full is DEFERRED: it frees its worker slot and starts again when
+    // it is its turn. A healthy slice is untouched.
     let effectiveTimeout = executionTimeout;
     const sliceEnvironmentId = singleEnvironment?.id ?? null;
     if (slowCheckRuntime) {
@@ -1208,6 +1244,10 @@ async function executeHealthCheckJob(props: {
           environmentId: sliceEnvironmentId,
           limit: slowCheckRuntime.recentRunsLimit,
         });
+        // Another core pod ran the slice while this run was waiting: nothing to add.
+        const lastRunAt = recentRuns[0]?.timestamp;
+        if (turn && lastRunAt && lastRunAt > turn.deferredAt) return;
+        const deferredAt = new Date();
         const decision = evaluateSlowCheckAdmission({
           runtime: slowCheckRuntime,
           recentRuns,
@@ -1215,21 +1255,34 @@ async function executeHealthCheckJob(props: {
           systemId,
           environmentId: sliceEnvironmentId,
           executionTimeoutMs: executionTimeout,
-          heavy: strategy.capabilities?.heavy === true,
+          ...(strategy.capabilities?.heavy === true
+            ? {
+                heavy: {
+                  strategyId: configRow.strategyId,
+                  maxConcurrent: strategy.capabilities.maxConcurrent,
+                },
+              }
+            : {}),
+          ...(turn ? { heldSlot: turn.slot } : {}),
+          onTurn: (slot) => {
+            executeHealthCheckJob({ ...props, turn: { slot, deferredAt } }).catch((error) =>
+              logger.error(`Deferred health check ${configId}/${systemId} failed`, error),
+            );
+          },
         });
         if (decision.kind === "defer") {
           healthcheckDeferredCounter().add({ value: 1, attributes: { reason: decision.reason } });
           logger.debug(
-            `Deferred suspect health check ${configId}/${systemId}` +
+            `Deferred health check ${configId}/${systemId}` +
               (sliceEnvironmentId ? ` [${sliceEnvironmentId}]` : "") +
-              ` (${decision.reason}); recording nothing this tick`,
+              ` (${decision.reason})`,
           );
-          // Record nothing: the recurring job stays scheduled, so the next tick
-          // retries once the lane drains / the in-flight run finishes.
+          // Record nothing. `lane_full`: the lane starts this run when it is its
+          // turn. `in_flight`: the run in progress is this tick's result.
           return;
         }
         effectiveTimeout = decision.effectiveTimeoutMs;
-        laneKey = decision.laneKey;
+        laneSlot = decision.slot;
       } catch (error) {
         // Classification is best-effort: a read failure must never wedge the
         // check. Fall back to the full timeout with no lane admission.
@@ -1343,7 +1396,11 @@ async function executeHealthCheckJob(props: {
           // result shape and (deliberately, matching prior behavior) skips the
           // checkCompleted hook + SYSTEM_STATUS_CHANGED signal the success path
           // emits.
-          const result = abortedRunResult({ outcome, maskText: maskRunText });
+          const result = withShortenedTimeout({
+            result: abortedRunResult({ outcome, maskText: maskRunText }),
+            effectiveTimeoutMs: effectiveTimeout,
+            configuredTimeoutMs: executionTimeout,
+          });
           // Persist the run + aggregate THROUGH the reactive `health` entity:
           // `apply` does the durable write and returns the freshly-computed view.
           // The framework snapshots `prev` via `read` BEFORE this insert, so a real
@@ -1520,7 +1577,11 @@ async function executeHealthCheckJob(props: {
 
         // Masked: a collector error / result may echo an inflated config
         // secret (e.g. a URL with an inline token in an error message).
-        const result = maskRunValue(completedRunResult({ outcome }));
+        const result = withShortenedTimeout({
+          result: maskRunValue(completedRunResult({ outcome })),
+          effectiveTimeoutMs: effectiveTimeout,
+          configuredTimeoutMs: executionTimeout,
+        });
 
         // Persist this run and drive everything that reacts to it - the reactive
         // entity write, cache reconcile, realtime signal, automation hooks,
@@ -1767,7 +1828,7 @@ async function executeHealthCheckJob(props: {
     // Release the suspect-lane slot (single-flight + capacity) on EVERY exit
     // path — success, timeout, or a catastrophic throw — so a slow run frees
     // its slot for the next tick. A no-op when this run was not admitted.
-    if (laneKey && slowCheckRuntime) slowCheckRuntime.lane.release(laneKey);
+    laneSlot?.lane.release(laneSlot.key);
   }
 }
 

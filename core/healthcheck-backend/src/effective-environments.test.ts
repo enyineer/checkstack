@@ -1,7 +1,9 @@
 import { describe, it, test, expect } from "bun:test";
 import {
   resolveEffectiveEnvironments,
-  resolveSatelliteEnvironments,
+  resolveRunSlices,
+  resolveSatelliteRunSlices,
+  selectionAllowsSlice,
 } from "./effective-environments";
 import type { Environment } from "@checkstack/catalog-common";
 
@@ -96,60 +98,91 @@ describe("resolveEffectiveEnvironments", () => {
   });
 });
 
-describe("resolveSatelliteEnvironments", () => {
-  const effective = [
-    { id: "env-prod", name: "Production", fields: {} },
-    { id: "env-stage", name: "Staging", fields: {} },
-  ];
+describe("resolveRunSlices", () => {
+  const membership = [env("prod", "Production"), env("staging", "Staging")];
+  const idsOf = (args: Parameters<typeof resolveRunSlices>[0]) =>
+    resolveRunSlices(args).map((slice) => slice?.id ?? null);
+
+  it("runs once per effective environment", () => {
+    expect(idsOf({ environmentIds: null, membership })).toEqual(["prod", "staging"]);
+    expect(idsOf({ environmentIds: ["staging", "gone"], membership })).toEqual(["staging"]);
+  });
+
+  it("runs once without an environment when none applies", () => {
+    expect(idsOf({ environmentIds: [], membership })).toEqual([null]);
+    expect(idsOf({ environmentIds: null, membership: [] })).toEqual([null]);
+  });
+
+  it("does not run at all when every selected environment is gone", () => {
+    expect(idsOf({ environmentIds: ["gone"], membership })).toEqual([]);
+    expect(idsOf({ environmentIds: ["gone"], membership: [] })).toEqual([]);
+  });
+});
+
+describe("selectionAllowsSlice", () => {
+  it("goes by the selection alone", () => {
+    expect(selectionAllowsSlice({ environmentIds: null, environmentId: "prod" })).toBe(true);
+    expect(selectionAllowsSlice({ environmentIds: null, environmentId: null })).toBe(true);
+    expect(selectionAllowsSlice({ environmentIds: ["prod"], environmentId: "prod" })).toBe(true);
+    expect(selectionAllowsSlice({ environmentIds: ["prod"], environmentId: "staging" })).toBe(false);
+    expect(selectionAllowsSlice({ environmentIds: ["prod"], environmentId: null })).toBe(false);
+    expect(selectionAllowsSlice({ environmentIds: [], environmentId: null })).toBe(true);
+    expect(selectionAllowsSlice({ environmentIds: [], environmentId: "prod" })).toBe(false);
+  });
+});
+
+describe("resolveSatelliteRunSlices", () => {
+  const membership = [env("env-prod", "Production"), env("env-stage", "Staging")];
+  const idsFor = ({
+    environmentIds = null,
+    members = membership,
+    satelliteEnvironmentIds,
+  }: {
+    environmentIds?: string[] | null;
+    members?: Environment[];
+    satelliteEnvironmentIds: string[] | null | undefined;
+  }) =>
+    resolveSatelliteRunSlices({
+      environmentIds,
+      membership: members,
+      satelliteEnvironmentIds,
+    }).map((slice) => slice?.id ?? null);
 
   test("an unscoped satellite runs every environment the assignment resolved to", () => {
     // The backfill-free default: a NULL column means no scoping, so existing
     // assignments keep behaving exactly as they did.
-    expect(
-      resolveSatelliteEnvironments({
-        effective,
-        satelliteEnvironmentIds: undefined,
-      }),
-    ).toEqual(effective);
-    expect(
-      resolveSatelliteEnvironments({ effective, satelliteEnvironmentIds: null }),
-    ).toEqual(effective);
+    for (const satelliteEnvironmentIds of [undefined, null]) {
+      expect(idsFor({ satelliteEnvironmentIds })).toEqual(["env-prod", "env-stage"]);
+    }
   });
 
-  test("a scoped satellite runs only its own environments", () => {
+  test("a scoped satellite runs only its own environments, in the assignment's order", () => {
     // The point of the feature: the prod satellite probes prod, and never
     // reaches for a staging endpoint it may have no route to.
-    expect(
-      resolveSatelliteEnvironments({
-        effective,
-        satelliteEnvironmentIds: ["env-prod"],
-      }).map((e) => e.id),
-    ).toEqual(["env-prod"]);
+    expect(idsFor({ satelliteEnvironmentIds: ["env-prod"] })).toEqual(["env-prod"]);
+    expect(idsFor({ satelliteEnvironmentIds: ["env-stage", "env-prod"] })).toEqual([
+      "env-prod",
+      "env-stage",
+    ]);
   });
 
   test("a satellite can NARROW but never widen the assignment's scope", () => {
-    // An id the assignment does not cover silently drops - a satellite must not
-    // be able to probe an environment the assignment itself excluded.
     expect(
-      resolveSatelliteEnvironments({
-        effective,
-        satelliteEnvironmentIds: ["env-prod", "env-secret"],
-      }).map((e) => e.id),
+      idsFor({ environmentIds: ["env-prod"], satelliteEnvironmentIds: ["env-prod", "env-stage"] }),
     ).toEqual(["env-prod"]);
   });
 
   test("an empty selector opts the satellite out into a single env-less run", () => {
-    expect(
-      resolveSatelliteEnvironments({ effective, satelliteEnvironmentIds: [] }),
-    ).toEqual([]);
+    expect(idsFor({ satelliteEnvironmentIds: [] })).toEqual([null]);
   });
 
-  test("preserves the assignment's order, so fan-out stays deterministic", () => {
-    expect(
-      resolveSatelliteEnvironments({
-        effective,
-        satelliteEnvironmentIds: ["env-stage", "env-prod"],
-      }).map((e) => e.id),
-    ).toEqual(["env-prod", "env-stage"]);
+  test("an assignment that opted out runs env-less on a scoped satellite too", () => {
+    expect(idsFor({ environmentIds: [], satelliteEnvironmentIds: ["env-prod"] })).toEqual([null]);
+  });
+
+  test("nothing runs when the selected environments are gone", () => {
+    expect(idsFor({ satelliteEnvironmentIds: ["gone"] })).toEqual([]);
+    expect(idsFor({ members: [], satelliteEnvironmentIds: ["env-prod"] })).toEqual([]);
+    expect(idsFor({ environmentIds: ["gone"], satelliteEnvironmentIds: [] })).toEqual([]);
   });
 });

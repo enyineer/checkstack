@@ -24,7 +24,12 @@ import type {
 } from "@checkstack/healthcheck-common";
 import { runHealthCheckCollection } from "@checkstack/healthcheck-execution";
 import { abortedRunResult, buildCoreCollectionHooks, completedRunResult } from "./core-collection-hooks";
-import { resolveEffectiveEnvironments, type EffectiveEnvironment } from "./effective-environments";
+import {
+  resolveRunSlices,
+  selectionAllowsSlice,
+  type EffectiveEnvironment,
+  type RunSlice,
+} from "./effective-environments";
 import { observationStrategy } from "./push-observation";
 import { persistRunAndReact } from "./queue-executor";
 import type { HealthCheckService } from "./service";
@@ -68,8 +73,12 @@ interface LoadedAssignment {
   collectors: CollectorConfigEntry[];
   systemName: string;
   systemMetadata: Record<string, unknown>;
-  /** Environments the assignment fans out to now (empty = one env-less run). */
-  effective: EffectiveEnvironment[];
+  environmentIds: string[] | null;
+  /**
+   * The runs the assignment fans out to now, or `undefined` when the system's
+   * environments could not be read.
+   */
+  slices: RunSlice[] | undefined;
 }
 
 interface LoadedSlice {
@@ -136,11 +145,13 @@ async function loadAssignment({
   } catch {
     logger.debug(`Could not fetch system name for ${systemId}, using the id`);
   }
-  let membership: Awaited<ReturnType<CatalogClient["resolveSystemEnvironments"]>> = [];
+  let slices: RunSlice[] | undefined;
   try {
-    membership = await catalogClient.resolveSystemEnvironments({ systemId });
+    slices = resolveRunSlices({
+      environmentIds: row.environmentIds,
+      membership: await catalogClient.resolveSystemEnvironments({ systemId }),
+    });
   } catch (error) {
-    // Fail open to no environments: a catalog outage must not 404 pings.
     logger.warn(`Push: could not resolve environments for system ${systemId}`, error);
   }
   return {
@@ -152,10 +163,8 @@ async function loadAssignment({
     collectors: (row.collectors ?? []) as CollectorConfigEntry[],
     systemName,
     systemMetadata,
-    effective: resolveEffectiveEnvironments({
-      environmentIds: row.environmentIds,
-      membership,
-    }),
+    environmentIds: row.environmentIds,
+    slices,
   };
 }
 
@@ -180,13 +189,16 @@ async function loadSlice({
   // The slice must be one the check fans out to NOW: an environment that left
   // the system, or an env-less slice of a system that gained environments, is
   // gone.
-  const environment = assignment.effective.find(
-    (env) => env.id === slice.environmentId,
-  );
-  const sliceStillExists =
-    slice.environmentId === null
-      ? assignment.effective.length === 0
-      : environment !== undefined;
+  // While the system's environments cannot be read only the assignment's own
+  // selection can rule a slice out: an outage must not turn pings away.
+  const environment =
+    assignment.slices?.find((env) => env?.id === slice.environmentId) ?? undefined;
+  const sliceStillExists = assignment.slices
+    ? assignment.slices.some((env) => (env?.id ?? null) === slice.environmentId)
+    : selectionAllowsSlice({
+        environmentIds: assignment.environmentIds,
+        environmentId: slice.environmentId,
+      });
   if (!sliceStillExists) return;
 
   const state: PushSliceState = assignment.paused
@@ -356,13 +368,14 @@ export function createPushRunRecorder(): {
       if (!assignment) return;
       const common = { configurationId, systemId };
       const config = assignment.rawConfig;
-      return assignment.effective.length === 0
-        ? [{ slice: { ...common, environmentId: null }, environmentName: null, config }]
-        : assignment.effective.map((env) => ({
-            slice: { ...common, environmentId: env.id },
-            environmentName: env.name,
-            config,
-          }));
+      if (!assignment.slices) {
+        throw new Error("The environments of the system could not be read. Try again.");
+      }
+      return assignment.slices.map((env) => ({
+        slice: { ...common, environmentId: env?.id ?? null },
+        environmentName: env?.name ?? null,
+        config,
+      }));
     },
 
     async recordObservedRun({ slice, observation, observedAt, idempotencyKey }) {

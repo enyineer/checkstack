@@ -101,8 +101,8 @@ import { stateThresholds } from "./state-thresholds-migrations";
 import { deleteHealthCheckProblems } from "./problem-reporter";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
-  resolveEffectiveEnvironments,
-  resolveSatelliteEnvironments,
+  resolveRunSlices,
+  resolveSatelliteRunSlices,
 } from "./effective-environments";
 import { incrementHourlyAggregate } from "./realtime-aggregation";
 import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
@@ -543,19 +543,18 @@ export class HealthCheckService {
   /**
    * Resolve the per-environment slices a (system, config) assignment should
    * enqueue for a ONE-OFF run (the `run_now` automation). Returns the list of
-   * environment ids to run, or `[null]` (a single env-less run) when the
-   * assignment has no effective environments. Mirrors the executor's fan-out
-   * resolution so a manual run covers exactly the same slices the recurring
-   * schedule does. Fail-open: a catalog resolution failure collapses to a
-   * single env-less run rather than enqueuing nothing.
+   * environment ids to run, `[null]` for a single env-less run, or `[]` when
+   * the assignment names only environments the system is not in. The same
+   * resolution as the recurring schedule, so a manual run covers exactly its
+   * slices. Throws when the system's environments cannot be read: a guess would
+   * run the check against a target nobody chose.
    */
   async resolveEnqueueEnvironmentIds(props: {
     systemId: string;
     configurationId: string;
     catalogClient: CatalogClient;
-    logger: Logger;
   }): Promise<(string | null)[]> {
-    const { systemId, configurationId, catalogClient, logger } = props;
+    const { systemId, configurationId, catalogClient } = props;
     const [assignment] = await this.db
       .select({ environmentIds: systemHealthChecks.environmentIds })
       .from(systemHealthChecks)
@@ -566,25 +565,10 @@ export class HealthCheckService {
         ),
       );
 
-    let membership: Awaited<
-      ReturnType<CatalogClient["resolveSystemEnvironments"]>
-    > = [];
-    try {
-      membership = await catalogClient.resolveSystemEnvironments({ systemId });
-    } catch (error) {
-      logger.warn(
-        `run_now: could not resolve environments for system ${systemId}`,
-        error,
-      );
-    }
-
-    const effectiveEnvs = resolveEffectiveEnvironments({
+    return resolveRunSlices({
       environmentIds: assignment?.environmentIds,
-      membership,
-    });
-    return effectiveEnvs.length > 0
-      ? effectiveEnvs.map((env) => env.id)
-      : [null];
+      membership: await catalogClient.resolveSystemEnvironments({ systemId }),
+    }).map((slice) => slice?.id ?? null);
   }
 
   /**
@@ -3741,24 +3725,17 @@ export class HealthCheckService {
     // The system's current environment membership, resolved once per distinct
     // system. A satellite must fan out exactly as the local executor does, or
     // its results land env-less and every per-environment surface loses them.
-    // A catalog failure degrades to "no environments" - a single env-less run,
-    // which is the pre-fan-out behavior - rather than dropping the check.
+    // A failed read throws: the satellite keeps the assignments it has, which
+    // beats running its checks against no environment.
     const membershipCache = new Map<string, Environment[]>();
     const resolveMembership = async (
       systemId: string,
     ): Promise<Environment[]> => {
       const cached = membershipCache.get(systemId);
       if (cached !== undefined) return cached;
-      let membership: Environment[] = [];
-      if (this.catalogClient) {
-        try {
-          membership = await this.catalogClient.resolveSystemEnvironments({
-            systemId,
-          });
-        } catch {
-          // Degrade to env-less rather than withholding the assignment.
-        }
-      }
+      const membership = this.catalogClient
+        ? await this.catalogClient.resolveSystemEnvironments({ systemId })
+        : [];
       membershipCache.set(systemId, membership);
       return membership;
     };
@@ -3773,18 +3750,20 @@ export class HealthCheckService {
 
       if (!config || config.paused) continue;
 
-      const system = await resolveSystem(assoc.systemId);
       // The assignment decides which environments exist for this check; the
       // satellite decides which of those IT is responsible for. Narrowing in
       // that order is what lets a prod satellite run only prod, and stops any
       // satellite widening its own scope.
-      const environments = resolveSatelliteEnvironments({
-        effective: resolveEffectiveEnvironments({
-          environmentIds: assoc.environmentIds,
-          membership: await resolveMembership(assoc.systemId),
-        }),
+      const slices = resolveSatelliteRunSlices({
+        environmentIds: assoc.environmentIds,
+        membership: await resolveMembership(assoc.systemId),
         satelliteEnvironmentIds: assoc.satelliteEnvironmentIds?.[satelliteId],
       });
+      // The selected environments are gone: there is nothing to run here. An
+      // empty list would mean "run once without an environment".
+      if (slices.length === 0) continue;
+      const environments = slices.filter((slice) => slice !== null);
+      const system = await resolveSystem(assoc.systemId);
       assignments.push({
         configId: config.id,
         systemId: assoc.systemId,

@@ -26,7 +26,15 @@ import {
 } from "@checkstack/healthcheck-backend-api";
 import { registerHealthCheckRegistries } from "./registries";
 import { createPushRunRecorder } from "./push-run-recorder";
-import { reconcileHealthCheckJobs } from "./schedule-reconciler";
+import {
+  createEnvironmentDeletedListener,
+  createSystemEnvironmentsChangedListener,
+} from "./catalog-changes";
+import {
+  createReconcileJob,
+  reconcileAfterChange,
+  reconcileHealthCheckJobs,
+} from "./schedule-reconciler";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { createRetentionJob } from "./retention-job";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
@@ -80,6 +88,7 @@ import {
   configRegistryValidatorExtensionPoint,
   runUpgradeStep,
   createBackendPlugin,
+  coreHooks,
   coreServices,
   type EmitHookFn,
   type SafeDatabase,
@@ -849,6 +858,7 @@ export default createBackendPlugin({
           cache,
           kindRegistry,
           wiredService,
+          recomputeRollup,
         };
       },
       afterPluginsReady: async ({ clients: { catalog: reconcileCatalogClient },
@@ -869,6 +879,7 @@ export default createBackendPlugin({
           cache,
           kindRegistry,
           wiredService,
+          recomputeRollup,
         } = initResult;
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const satelliteCheckBridge = env.getExtensionPoint(
@@ -904,17 +915,40 @@ export default createBackendPlugin({
         // eviction visible to all pods through the shared store. The prior
         // per-pod-cache + broadcast layer was removed in favor of that.
 
-        // Converge the per-environment recurring job set at boot (schedule
-        // desired (config, system, env) jobs, cancel orphans incl. old-format
-        // ones). The periodic reconcile below keeps it converged as catalog
-        // membership changes.
-        await reconcileHealthCheckJobs({
+        // Converge the per-environment recurring job set (schedule desired
+        // (config, system, env) jobs, cancel orphans incl. old-format ones):
+        // once now, then every minute, and right after a change that affects
+        // it. Registered HERE because only now every plugin's strategies are
+        // in the registry (a push check must not be scheduled).
+        const reconcileDeps = {
           db: database,
           queueManager,
           catalogClient: reconcileCatalogClient,
-          logger,
           registry: healthCheckRegistry,
           advisoryLock,
+        };
+        const reconcile = ({ systemIds }: { systemIds?: readonly string[] }) =>
+          reconcileHealthCheckJobs({ ...reconcileDeps, logger, ...(systemIds ? { systemIds } : {}) });
+        env.registerJob(createReconcileJob(reconcileDeps));
+        try {
+          await reconcile({});
+        } catch (error) {
+          // The queue keeps the jobs it has; the periodic run converges them.
+          logger.warn("Could not update the health check schedule at startup; retrying every minute", error);
+        }
+        const catalogChangeDeps = {
+          reconcile,
+          invalidateSystem: (systemId: string) => cache.invalidateSystem(systemId),
+        };
+        onHook({
+          hook: coreHooks.resourceUpdated,
+          listener: createSystemEnvironmentsChangedListener(catalogChangeDeps),
+          options: { mode: "work-queue", workerGroup: "schedule-system-environments", staleAfterSeconds: "never" },
+        });
+        onHook({
+          hook: coreHooks.resourceDeleted,
+          listener: createEnvironmentDeletedListener(catalogChangeDeps),
+          options: { mode: "work-queue", workerGroup: "schedule-environment-deleted", staleAfterSeconds: "never" },
         });
 
         // Register GitOps documentation now that registries are populated
@@ -942,6 +976,15 @@ export default createBackendPlugin({
           queueManager,
           catalogClient: reconcileCatalogClient,
           emitHook,
+          afterAssignmentToggle: async ({ systemId }) => {
+            await cache.invalidateSystem(systemId);
+            await reconcileAfterChange({ ...reconcileDeps, logger, systemIds: [systemId] });
+            try {
+              await recomputeRollup(systemId);
+            } catch (error) {
+              logger.warn(`Could not update the health of system ${systemId}`, error);
+            }
+          },
         })) {
           automationActions.register(action);
         }

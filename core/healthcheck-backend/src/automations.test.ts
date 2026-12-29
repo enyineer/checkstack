@@ -40,6 +40,8 @@ const ctxBase = {
   rpcClient: createMockRpcClient(),
 };
 
+const afterAssignmentToggle = mock(async (_args: { systemId: string }) => {});
+
 describe("healthcheck triggers", () => {
   it("exposes the three entity triggers and the hook-backed one in a stable order", () => {
     expect(healthEntityTriggers).toEqual([
@@ -211,6 +213,7 @@ describe("healthcheck.run_now", () => {
       queueManager,
       catalogClient: catalogClientStub,
       emitHook: emitHook as never,
+      afterAssignmentToggle,
     });
 
     const result = await runNow!.execute({
@@ -243,6 +246,7 @@ describe("healthcheck.run_now", () => {
       queueManager,
       catalogClient: catalogClientStub,
       emitHook: emitHook as never,
+      afterAssignmentToggle,
     });
 
     const result = await runNow!.execute({
@@ -270,6 +274,27 @@ describe("healthcheck.run_now", () => {
   });
 });
 
+describe("healthcheck.run_now with nothing to run", () => {
+  it("fails with a reason instead of starting a run without an environment", async () => {
+    const service = makeService({ enqueueEnvironmentIds: [] });
+    const { queueManager, enqueueMock } = makeQueueManager();
+    const [runNow] = createHealthCheckActions({
+      service,
+      queueManager,
+      catalogClient: catalogClientStub,
+      emitHook: (async () => {}) as never,
+      afterAssignmentToggle,
+    });
+    const result = await runNow!.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { systemId: "sys-1", configurationId: "cfg-1" } as never,
+    });
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("nothing to run") });
+    expect(enqueueMock).not.toHaveBeenCalled();
+  });
+});
+
 describe("healthcheck.enable_assignment", () => {
   it("flips enabled=true on the existing row, fires assignmentChanged, and emits the artifact", async () => {
     const service = makeService({ setAssignmentEnabledReturn: true });
@@ -280,6 +305,7 @@ describe("healthcheck.enable_assignment", () => {
       queueManager,
       catalogClient: catalogClientStub,
       emitHook: emitHook as never,
+      afterAssignmentToggle,
     });
 
     const result = await enable!.execute({
@@ -307,6 +333,8 @@ describe("healthcheck.enable_assignment", () => {
       changedFields: ["assignments"],
     });
     expect(emitHook.mock.calls[1]![0].hook).toBe(healthCheckHooks.assignmentChanged);
+    // Without this the check would not be scheduled until something else did it.
+    expect(afterAssignmentToggle).toHaveBeenLastCalledWith({ systemId: "sys-1" });
   });
 
   it("returns failure when the assignment row does not exist", async () => {
@@ -318,6 +346,7 @@ describe("healthcheck.enable_assignment", () => {
       queueManager,
       catalogClient: catalogClientStub,
       emitHook: emitHook as never,
+      afterAssignmentToggle,
     });
 
     const result = await enable!.execute({
@@ -343,6 +372,7 @@ describe("healthcheck.disable_assignment", () => {
       queueManager,
       catalogClient: catalogClientStub,
       emitHook: emitHook as never,
+      afterAssignmentToggle,
     });
 
     const result = await disable!.execute({
@@ -388,6 +418,7 @@ function dryRunSetup(args: { assigned: boolean; enabled?: boolean }) {
     queueManager,
     catalogClient: catalogClientStub,
     emitHook: emitHook as never,
+    afterAssignmentToggle,
   });
   return { actions, setAssignmentEnabled, enqueueMock, emitHook };
 }

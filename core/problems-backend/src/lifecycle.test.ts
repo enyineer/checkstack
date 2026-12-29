@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { ProblemMessage, ProblemSeverity } from "@checkstack/problems-common";
 import {
+  applyClose,
   applyReport,
   applyTimer,
   applyUnmute,
@@ -86,9 +87,42 @@ function createSim({
       const open = current();
       if (open) apply(applyUnmute({ current: open, now: new Date(at), stillMuted: mute }), at);
     },
+    close: (at: number, reason: string) => {
+      const open = current();
+      if (open) apply(applyClose({ current: open, now: new Date(at), reason }), at);
+    },
     messages: () => sent.map((s) => s.message),
   };
 }
+
+describe("lifecycle: closing a problem nothing watches anymore", () => {
+  it("closes at once, says why, and tells whoever heard it open", () => {
+    const sim = createSim();
+    sim.report(T0, "bad");
+    sim.close(T0 + MIN, "No longer checked: the health check is paused");
+    expect(sim.rows[0]).toMatchObject({ state: "closed", closedAt: new Date(T0 + MIN), closeAt: null });
+    expect(sim.notes.at(-1)).toBe("No longer checked: the health check is paused");
+    expect(sim.messages()).toEqual(["opened", "recovered"]);
+  });
+
+  it("stays silent when the opening was silenced", () => {
+    const sim = createSim();
+    sim.setMute({ kind: "maintenance", id: "m1" });
+    sim.report(T0, "bad");
+    sim.close(T0 + MIN, "Paused");
+    expect(sim.rows[0]?.state).toBe("closed");
+    expect(sim.messages()).toEqual([]);
+  });
+
+  it("continues as the same problem when the trouble shows up again soon after", () => {
+    const sim = createSim();
+    sim.report(T0, "bad");
+    sim.close(T0 + MIN, "Paused");
+    sim.report(T0 + 5 * MIN, "bad");
+    expect(sim.rows).toHaveLength(1);
+    expect(sim.rows[0]?.state).not.toBe("closed");
+  });
+});
 
 describe("timeline notes", () => {
   it("use words that fit every kind of problem, not those of a health check", () => {

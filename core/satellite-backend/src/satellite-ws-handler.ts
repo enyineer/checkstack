@@ -390,8 +390,20 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
         // `authenticated` payload below AND seeds the per-connection result
         // authorization cache (a satellite may only report for what it is
         // assigned). One read, used twice.
-        const assignments =
-          await this.configRelay.getAssignmentsForSatellite(satellite.id);
+        let assignments: Awaited<ReturnType<ConfigRelay["getAssignmentsForSatellite"]>>;
+        try {
+          assignments = await this.configRelay.getAssignmentsForSatellite(satellite.id);
+        } catch (error) {
+          // Not `auth_failed`: the agent gives up on that. A plain close makes
+          // it connect again, and it keeps the checks it has until then.
+          this.logger.warn(
+            `Could not read the checks of satellite ${satellite.name}; it will connect again: ${extractErrorMessage(error)}`,
+          );
+          authenticatedSatellite = undefined;
+          rejected = true;
+          ws.close();
+          return;
+        }
 
         // Track connection (with the seeded result-authorization cache and
         // fresh telemetry dedupe/budget state).

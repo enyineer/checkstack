@@ -15,6 +15,7 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
     configurationId: string;
     satelliteIds: string[] | null;
     enabled: boolean;
+    environmentIds?: string[] | null;
   };
 
   type Config = {
@@ -89,7 +90,7 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
     const getSystem = mock(() =>
       Promise.resolve({ id: "system-1", name: "Production API" }),
     );
-    const catalogClient = { getSystem } as never;
+    const catalogClient = { getSystem, resolveSystemEnvironments: async () => [] } as never;
 
     const mockDb = createMockDb();
     const service = new HealthCheckService(
@@ -165,7 +166,7 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
     ];
 
     const getSystem = mock(() => Promise.reject(new Error("catalog down")));
-    const catalogClient = { getSystem } as never;
+    const catalogClient = { getSystem, resolveSystemEnvironments: async () => [] } as never;
 
     const mockDb = createMockDb();
     const service = new HealthCheckService(
@@ -180,5 +181,61 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].systemName).toBe("system-1");
+  });
+
+  describe("where the check runs", () => {
+    const serviceWith = (resolveSystemEnvironments: () => Promise<unknown[]>) =>
+      new HealthCheckService(
+        createMockDb() as never,
+        {} as never,
+        {} as never,
+        undefined,
+        {
+          getSystem: async () => ({ id: "system-1", name: "Production API" }),
+          resolveSystemEnvironments,
+        } as never,
+      );
+    const assign = (environmentIds: string[] | null) => {
+      associations = [
+        {
+          systemId: "system-1",
+          configurationId: "config-1",
+          satelliteIds: [SATELLITE_ID],
+          enabled: true,
+          environmentIds,
+        },
+      ];
+      configs = [
+        {
+          id: "config-1",
+          name: "API health",
+          strategyId: "http",
+          config: {},
+          collectors: null,
+          intervalSeconds: 60,
+          paused: false,
+        },
+      ];
+    };
+    const PROD = { id: "prod", name: "Production", metadata: {} };
+
+    it("sends no assignment when its selected environments are gone", async () => {
+      assign(["gone"]);
+      expect(await serviceWith(async () => [PROD]).getAssignmentsForSatellite(SATELLITE_ID)).toEqual([]);
+    });
+
+    it("sends one env-less run for an assignment without environments", async () => {
+      assign([]);
+      const [assignment] = await serviceWith(async () => [PROD]).getAssignmentsForSatellite(SATELLITE_ID);
+      expect(assignment?.environments).toEqual([]);
+    });
+
+    it("throws when the environments cannot be read, so the satellite keeps what it has", async () => {
+      assign(null);
+      const service = serviceWith(async () => {
+        throw new Error("catalog down");
+      });
+      await expect(service.getAssignmentsForSatellite(SATELLITE_ID)).rejects.toThrow("catalog down");
+    });
   });
 });

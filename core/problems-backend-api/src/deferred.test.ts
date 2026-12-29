@@ -51,6 +51,8 @@ function fakeHandle(): ProblemKindHandle<Key, Evidence> {
       return { problemId: "p1", href: "/problems/p1", state: "open" };
     },
     deleteForSubject: async () => 0,
+    listActiveKeys: async () => [],
+    closeActive: async ({ key }) => open.delete(kind.dedupeKey(key)),
     findActive: async (key) => open.get(kind.dedupeKey(key)) ?? null,
     findActiveMany: async (keys) =>
       new Map(

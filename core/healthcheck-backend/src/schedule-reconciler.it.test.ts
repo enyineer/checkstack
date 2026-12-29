@@ -79,9 +79,15 @@ function makeDb(props: {
   const from = () => ({
     innerJoin: () => ({
       where: () =>
-        Promise.resolve(props.checks.map((check) => ({ strategyId: "http", ...check }))),
+        Promise.resolve(props.checks.map((check) => ({
+                    strategyId: "http",
+                    enabled: true,
+                    paused: false,
+                    satelliteEnvironmentIds: null,
+                    ...check,
+                  }))),
     }),
-    groupBy: () => Promise.resolve(props.lastRuns ?? []),
+    where: () => ({ groupBy: () => Promise.resolve(props.lastRuns ?? []) }),
   });
   return { select: () => ({ from }) } as unknown as ReconcileProps["db"];
 }
@@ -90,15 +96,18 @@ function makeCatalogClient(
   membershipBySystem: Record<string, Array<{ id: string; name: string }>>,
 ): ReconcileProps["catalogClient"] {
   return {
-    resolveSystemEnvironments: async ({ systemId }: { systemId: string }) =>
-      (membershipBySystem[systemId] ?? []).map((m) => ({
-        ...m,
-        description: null,
-        metadata: {},
-        systemIds: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })),
+    listEnvironments: async () =>
+      Object.entries(membershipBySystem).flatMap(([systemId, environments]) =>
+        environments.map((environment) => ({
+          metadata: null,
+          ...environment,
+          description: null,
+          isDefault: false,
+          systemIds: [systemId],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })),
+      ),
   } as unknown as ReconcileProps["catalogClient"];
 }
 
@@ -391,7 +400,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         queueManager,
         logger: silentLogger,
         registry,
-        systemId: "s1",
+        systemIds: ["s1"],
         now: 1_000_000,
       });
 

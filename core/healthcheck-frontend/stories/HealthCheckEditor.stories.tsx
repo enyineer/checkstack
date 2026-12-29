@@ -171,8 +171,11 @@ export const SystemsTableStory: Story = {
   render: () => (
     <SystemsTable
       rows={rows}
-      environmentName={(id) => id}
-      systemEnvironmentIds={() => ["production", "staging"]}
+      environments={["production", "staging"].map((id) => ({
+        id,
+        name: id,
+        systemIds: rows.map(({ row }) => row.systemId),
+      }))}
       satelliteName={(id) => (id === "sat-eu" ? "EU West" : id)}
       readOnlyReason={(systemId) =>
         systemId === "s3" ? "This system is managed in Git, so its settings are read-only here." : undefined

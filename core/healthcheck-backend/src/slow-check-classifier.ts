@@ -25,6 +25,8 @@ export interface RecentRun {
   status: HealthCheckStatus;
   latencyMs: number | null;
   timestamp: Date;
+  /** The timeout (ms) the run had when it was probed with a shortened one. */
+  shortenedTimeoutMs?: number;
 }
 
 export interface SlowCheckParams {
@@ -65,11 +67,22 @@ function p95(values: number[]): number {
   return sorted[Math.max(0, idx)]!;
 }
 
-/** True when a run held its slot ~for the timeout (a slow failure), not a fast
- *  fail. Both connect-timeout and post-connect-timeout land here; a fast
- *  connection-refused (low latency) does not. */
-function isSlotHogFailure(run: RecentRun, slowLatencyMs: number): boolean {
-  return run.status !== "healthy" && (run.latencyMs ?? 0) >= slowLatencyMs;
+/** True when a run held its slot ~for the timeout IT had (a slow failure), not a
+ *  fast fail. Both connect-timeout and post-connect-timeout land here; a fast
+ *  connection-refused (low latency) does not. A probe that ran into its
+ *  shortened timeout is as slow as one that ran into the full one: measured
+ *  against the full timeout it would end the streak and lift the protection. */
+function isSlotHogFailure({
+  run,
+  configuredTimeoutMs,
+  slowFraction,
+}: {
+  run: RecentRun;
+  configuredTimeoutMs: number;
+  slowFraction: number;
+}): boolean {
+  const timeoutMs = run.shortenedTimeoutMs ?? configuredTimeoutMs;
+  return run.status !== "healthy" && (run.latencyMs ?? 0) >= timeoutMs * slowFraction;
 }
 
 function classifyEnv(
@@ -78,12 +91,11 @@ function classifyEnv(
 ): EnvClassification {
   const { configuredTimeoutMs, consecutiveFailures, slowFraction, recoveryProbeEvery } =
     params;
-  const slowLatencyMs = configuredTimeoutMs * slowFraction;
 
   // Count leading consecutive slot-hog failures from the most recent run.
   let leadingSlowFailures = 0;
   for (const run of runsNewestFirst) {
-    if (isSlotHogFailure(run, slowLatencyMs)) leadingSlowFailures++;
+    if (isSlotHogFailure({ run, configuredTimeoutMs, slowFraction })) leadingSlowFailures++;
     else break;
   }
 

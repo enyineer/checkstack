@@ -33,7 +33,9 @@ function fakeDb() {
   const chain = {
     from: () => chain,
     innerJoin: () => chain,
-    where: () => Promise.resolve([{ intervalSeconds: 60, recoverySeconds: null }]),
+    where: () => Promise.resolve([
+      { intervalSeconds: 60, recoverySeconds: null, enabled: true, paused: false, environmentIds: null },
+    ]),
   };
   return { select: () => chain } as never;
 }
@@ -48,6 +50,8 @@ function fakeHandle() {
     findActive: mock(async () => null),
     findActiveMany: mock(async () => new Map()),
     dedupeKeyOf: () => "k",
+    listActiveKeys: async () => [],
+    closeActive: async () => false,
     deleteForSubject: mock(async () => 0),
   };
   return { handle, reports };
