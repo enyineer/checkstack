@@ -192,8 +192,6 @@ export function createSatelliteLifecycle(deps: SatelliteLifecycleDeps) {
         payload: {
           satelliteId: id,
           status: "offline",
-          name: satellite.name,
-          region: satellite.region,
         },
       });
       await runDeclared({

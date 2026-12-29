@@ -353,11 +353,6 @@ export {
   type ConfigSecretChannel,
 } from "./config-secret-channel";
 export {
-  scanDestinationSecretScope,
-  dedupeDestinationSecretConflicts,
-  type DestinationSecretConflicts,
-} from "@checkstack/secrets-common";
-export {
   createSecretResolverService,
   type SecretResolverService,
 } from "./resolver-service";

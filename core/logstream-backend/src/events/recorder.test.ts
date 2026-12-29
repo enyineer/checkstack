@@ -61,10 +61,9 @@ describe("createImportantEventRecorder", () => {
       LOGSTREAM_IMPORTANT_EVENT.id,
     );
     expect(broadcasts).toHaveLength(1);
-    expect(broadcasts[0].payload).toMatchObject({
+    expect(broadcasts[0].payload).toEqual({
       streamId: "s1",
       type: "spike",
-      title: "Error spike",
       patternId: "p1",
     });
   });

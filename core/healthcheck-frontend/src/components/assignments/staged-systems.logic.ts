@@ -305,12 +305,18 @@ export type SystemWrite =
   | { kind: "retention"; systemId: string; systemName: string; retention: RetentionConfig | null }
   | { kind: "disassociate"; systemId: string; systemName: string };
 
-/** The full `associateSystem` body of a row: overrides as values, the rest by `inherit`. */
+/**
+ * The `associateSystem` body of a row: overrides as values, the rest by
+ * `inherit`. An unchanged satellite scope is left out, so the stored one stays.
+ */
 export function associateBody({
   row,
+  base,
   configurationId,
 }: {
   row: AssignmentRow;
+  /** The row as stored; omitted for a new assignment. */
+  base?: AssignmentRow;
   configurationId: string;
 }): AssociateHealthCheck {
   const inherited = new Set(row.inherited);
@@ -318,7 +324,9 @@ export function associateBody({
     configurationId,
     enabled: row.enabled,
     includeLocal: row.includeLocal,
-    satelliteEnvironmentIds: row.satelliteEnvironmentIds,
+    ...(base && isDeepEqual(base.satelliteEnvironmentIds, row.satelliteEnvironmentIds)
+      ? {}
+      : { satelliteEnvironmentIds: row.satelliteEnvironmentIds }),
     inherit: [...row.inherited],
   };
   if (!inherited.has("thresholds") && row.stateThresholds) body.stateThresholds = row.stateThresholds;
@@ -365,7 +373,7 @@ export function systemWrites({
       kind: "associate",
       systemId: row.systemId,
       systemName: row.systemName,
-      body: associateBody({ row, configurationId }),
+      body: associateBody({ row, base, configurationId }),
       ...(retentionChanged ? { retention: row.retentionConfig } : {}),
     });
   }

@@ -43,6 +43,7 @@ function world() {
   const effects: Effect[] = [];
   const service = {
     getAnomalyConfig: async () => undefined,
+    listOverriddenConfigurationIds: async () => [CONFIG_ID],
     updateAnomalyConfig: async (configurationId: string, config: unknown) => {
       effects.push({ kind: "write.template", configurationId, config });
       return { version: 1, data: config };

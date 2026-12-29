@@ -28,6 +28,5 @@ export const AUTOMATION_RUN_COMPLETED = createSignal({
     runId: z.string(),
     automationId: z.string(),
     status: RunStatusSchema,
-    errorMessage: z.string().optional(),
   }),
 });

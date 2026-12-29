@@ -63,6 +63,7 @@ describe("buildHealthcheckSituation", () => {
   const base = {
     systemId: "sys-1",
     environmentId: null,
+    visibleIds: new Set(["cfg-1"]),
     transitions: [],
     failingRuns: [],
   };
@@ -240,6 +241,7 @@ describe("buildHealthcheckActivity", () => {
         },
       ],
       deletedConfigurationIds: new Set(["cfg-old"]),
+      showDeletedNames: false,
       limit: 10,
     });
     expect(items).toEqual([
@@ -248,7 +250,7 @@ describe("buildHealthcheckActivity", () => {
         sourceId: "healthcheck",
         kind: "config-change",
         at: t(6),
-        title: "Health check unassigned: Old",
+        title: "Health check unassigned: a check that no longer exists",
         status: null,
         actor: "GitOps",
         href: null,

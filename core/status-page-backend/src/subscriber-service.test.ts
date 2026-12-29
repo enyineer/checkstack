@@ -425,9 +425,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
       widgets,
       mailer,
     });
-    // An uncategorized source (anomaly -> category null) falls back to every
-    // scoping widget for the page gate, but reaches only legacy (NULL-categories)
-    // subscribers - never a category-scoped one.
+    // No widget shows anomalies, so no page has subscribers for them.
     const n = await svc.notifyForSystems({
       title: "Anomaly",
       body: "spike",
@@ -604,11 +602,10 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
     expect(sent).toEqual(["a@x.com"]);
   });
 
-  test("a legacy subscriber (NULL categories AND NULL systemIds) still gets everything", async () => {
+  test("a legacy subscriber (NULL categories AND NULL systemIds) gets every category, and nothing without one", async () => {
     const { mailer, sent } = recordingMailer();
     // The page surfaces sys-A for every category, so a legacy "everything"
-    // subscriber receives each source (and an uncategorized one via the null
-    // category fallback).
+    // subscriber receives each source a widget has a category for.
     const widgets = [
       scopedWidget(["sys-A"], "incident"),
       scopedWidget(["sys-A"], "maintenance"),
@@ -640,10 +637,9 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
           systemIds: ["sys-A"],
           sourcePluginId,
         }),
-      ).toBe(1);
+      ).toBe(sourcePluginId === "anomaly" ? 0 : 1);
     }
     expect(sent).toEqual([
-      "legacy@x.com",
       "legacy@x.com",
       "legacy@x.com",
       "legacy@x.com",
@@ -833,5 +829,85 @@ describe("SubscriberService.notifyForSystems (origin-environment gate)", () => {
     });
     expect(n).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
+  });
+});
+
+describe("SubscriberService.notifyForSystems (public wording)", () => {
+  const send = async ({
+    systemStatuses,
+    subscriber = {},
+    systemIds = ["sys-1"],
+  }: {
+    systemStatuses?: Record<string, string>;
+    subscriber?: Partial<SubRow>;
+    systemIds?: string[];
+  }) => {
+    const mails: Array<{ subject: string; body: string }> = [];
+    const base = scopedWidget(["sys-1", "sys-2"], "health");
+    const widgets: RegisteredWidgetType[] = [
+      {
+        ...base,
+        subscriptionCategory: {
+          id: "health",
+          label: "Status changes",
+          publicMessage: ({ systemName, status }) => ({
+            title: `${systemName}: ${status}`,
+            body: `Changed: ${systemName}`,
+          }),
+        },
+        publicSystemLabels: () => ({ "sys-1": "Payments", "sys-2": "Search" }),
+        // The names a widget resolves use the page's labels.
+        resolveScopedSystemsDetailed: async ({ ctx }) =>
+          ["sys-1", "sys-2"].map((id) => ({
+            id,
+            name: ctx.publicSystemLabels?.[id] ?? "pay-svc.internal",
+          })),
+      },
+    ];
+    const service = makeService({
+      pages: [publishedPage(widgets)],
+      subsByPage: new Map([
+        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", ...subscriber }]],
+      ]),
+      widgets,
+      mailer: {
+        sendRaw: async ({ subject, body }) => {
+          mails.push({ subject, body });
+        },
+      },
+    });
+    const sent = await service.notifyForSystems({
+      title: "orders-db-probe is down on pay-svc.internal",
+      body: "GET https://10.0.0.4 refused",
+      link: "https://checkstack.internal/problems/1",
+      systemIds,
+      systemStatuses,
+      sourcePluginId: "healthcheck",
+    });
+    expect(sent).toBe(mails.length);
+    return mails;
+  };
+
+  test("the mail is built from the public name and status, and links to the page", async () => {
+    expect(await send({ systemStatuses: { "sys-1": "unhealthy" } })).toEqual([
+      {
+        subject: "Payments: unhealthy",
+        body: "Changed: Payments\n\n[View details](https://status.example.com/statuspage/view/acme)",
+      },
+    ]);
+  });
+
+  test("without a status there is nothing to tell, never the operators' text", async () => {
+    expect(await send({})).toEqual([]);
+    expect(await send({ systemStatuses: { "sys-1": "unknown" } })).toEqual([]);
+  });
+
+  test("a subscriber of one system hears only about that one", async () => {
+    const mails = await send({
+      systemIds: ["sys-1", "sys-2"],
+      systemStatuses: { "sys-1": "healthy", "sys-2": "degraded" },
+      subscriber: { systemIds: ["sys-2"] },
+    });
+    expect(mails.map((mail) => mail.subject)).toEqual(["Search: degraded"]);
   });
 });

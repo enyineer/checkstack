@@ -472,7 +472,7 @@ The anomaly plugin broadcasts three signals on the platform signal bus ([core/an
 | Signal | Payload | When |
 |---|---|---|
 | `ANOMALY_STATE_CHANGED` | `{ systemId, anomalyId, newState }` | Any anomaly row transitions state. `newState` is `suspicious` / `anomaly` / `recovered` / `cleared` - the last means an unconfirmed suspicious row was deleted, so it has no persisted state (see [states](#states-of-a-spike-or-drift)). |
-| `ANOMALY_BASELINE_UPDATED` | `{ systemId, configurationId, fieldPath, mean, stdDev, sampleCount }` | The hourly analyzer has recomputed a baseline. |
+| `ANOMALY_BASELINE_UPDATED` | `{ systemId, configurationId, environmentId, fieldPath }` | The hourly analyzer has recomputed a baseline. |
 | `ANOMALY_TREND_DETECTED` | `{ systemId, anomalyId, fieldPath }` | A drift row transitioned to confirmed `anomaly`. |
 
 The dashboard feed and chart range bands subscribe to these to update without a page reload.

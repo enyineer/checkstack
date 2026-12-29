@@ -111,8 +111,6 @@ describe("HeartbeatMonitor", () => {
     expect(recorded[0].payload).toEqual({
       satelliteId: "sat-1",
       status: "offline",
-      name: "eu-west",
-      region: "eu-west-1",
     });
   });
 

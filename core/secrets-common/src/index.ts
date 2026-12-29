@@ -87,7 +87,6 @@ export {
   SECRET_USE_ACCESS_RULE_ID,
   collectSecretReferenceNames,
   findAddedSecretReferences,
-  holdsSecretUseRule,
   authorizeSecretReferences,
   type SecretReferencePrincipal,
   type SecretReferenceAuthorization,
@@ -95,12 +94,9 @@ export {
 export { secretUseHint } from "./secret-use-denial";
 export {
   authorizeStoredSecretUse,
-  dedupeDestinationSecretConflicts,
   findStoredSecretRedirects,
   formatStoredSecretRedirects,
-  scanDestinationSecretScope,
   withStoredSecrets,
-  type DestinationSecretConflicts,
   type StoredSecretAuthorization,
   type StoredSecretRedirect,
   type StoredSecretScope,

@@ -1176,22 +1176,37 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
     expect(mockService.associations[0]?.notificationPolicy).toBeUndefined();
   });
 
-  it("skips when extensionSpec is empty", async () => {
-    const ext = buildExtension();
-
-    await ext.reconcile({
-      entity: {
-        apiVersion: CHECKSTACK_API_VERSION,
-        kind: "System",
-        metadata: { name: "my-system" },
-        spec: {},
-      },
-      extensionSpec: [],
-      entityId: "sys-123",
-      context: mockContext,
+  it("an empty list unassigns every check, an omitted one changes nothing", async () => {
+    mockService.configs.push({
+      id: "hc-config-1",
+      name: "DB Check",
+      strategyId: "test.strategy",
+      config: {},
+      intervalSeconds: 60,
+      paused: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     });
+    const ext = buildExtension();
+    const sync = (extensionSpec: Parameters<typeof ext.reconcile>[0]["extensionSpec"]) =>
+      ext.reconcile({
+        entity: {
+          apiVersion: CHECKSTACK_API_VERSION,
+          kind: "System",
+          metadata: { name: "my-system" },
+          spec: {},
+        },
+        extensionSpec,
+        entityId: "sys-123",
+        context: { ...mockContext, resolveEntityRef: async () => "hc-config-1" },
+      });
 
-    expect(mockService.associateSystem).not.toHaveBeenCalled();
+    await sync([{ ref: { kind: "Healthcheck", name: "db-check" } }]);
+    await sync(undefined);
+    expect(mockService.associations).toHaveLength(1);
+
+    await sync([]);
+    expect(mockService.associations).toEqual([]);
   });
 });
 
@@ -1432,7 +1447,7 @@ describe("GitOps: check-level assignment defaults", () => {
     });
   });
 
-  it("an update without defaults clears them (declarative)", async () => {
+  it("an update without collectors or defaults clears them (declarative)", async () => {
     const service = createMockService();
     service.configs.push({
       id: "hc-existing",
@@ -1455,5 +1470,6 @@ describe("GitOps: check-level assignment defaults", () => {
       context: mockContext,
     });
     expect(service.updateConfiguration.mock.calls[0]?.[1].assignmentDefaults).toEqual({});
+    expect(service.updateConfiguration.mock.calls[0]?.[1].collectors).toEqual([]);
   });
 });

@@ -285,10 +285,7 @@ describe("SloEngine", () => {
 
       expect(mockSignalService.broadcast).toHaveBeenCalledWith({
         signal: expect.objectContaining({ id: "slo.status.changed" }),
-        payload: expect.objectContaining({
-          systemId: "sys-1",
-          objectiveId: "obj-1",
-        }),
+        payload: { systemId: "sys-1", objectiveId: "obj-1" },
       });
     });
 

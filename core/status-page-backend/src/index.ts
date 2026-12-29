@@ -199,7 +199,8 @@ export default createBackendPlugin({
         // through notification-backend's `notifyFollowers` (incident /
         // maintenance / health) also reaches this page's email subscribers -
         // scoped AT SEND TIME to the systems each page currently surfaces
-        // (the privacy boundary). The domain plugins stay unchanged; the
+        // (the privacy boundary), in the words of the owning widget's
+        // `publicMessage` where it has one. The domain plugins stay unchanged; the
         // dependency flows status-page -> notification-backend (both platform).
         env.getExtensionPoint(notificationAudienceExtensionPoint).register({
           id: "subscribers",
@@ -209,6 +210,7 @@ export default createBackendPlugin({
               title: audienceEvent.title,
               body: audienceEvent.body,
               systemIds: audienceEvent.resourceIds,
+              systemStatuses: audienceEvent.resourceStatuses,
               sourcePluginId: audienceEvent.sourcePluginId,
               ...(audienceEvent.originEnvironmentId
                 ? { originEnvironmentId: audienceEvent.originEnvironmentId }

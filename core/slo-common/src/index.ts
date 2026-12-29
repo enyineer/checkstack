@@ -57,7 +57,8 @@ import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * Broadcast when an SLO's status changes (budget consumed, breach started/ended).
- * Frontend components can refetch SLO data for the affected system.
+ * It says only which objective changed: every signed-in browser receives it, so
+ * the budget and the breach are read through the API.
  */
 export const SLO_STATUS_CHANGED = createSignal({
   plugin: pluginMetadata,
@@ -68,8 +69,6 @@ export const SLO_STATUS_CHANGED = createSignal({
   payloadSchema: z.object({
     systemId: z.string(),
     objectiveId: z.string(),
-    budgetRemainingPercent: z.number(),
-    isBreaching: z.boolean(),
   }),
 });
 

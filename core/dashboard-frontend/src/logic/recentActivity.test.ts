@@ -1,5 +1,79 @@
 import { describe, expect, it } from "bun:test";
-import { buildRunActivityContent } from "./recentActivity";
+import {
+  addCompletedRuns,
+  buildRecentActivity,
+  buildRunActivityContent,
+  type CompletedRun,
+} from "./recentActivity";
+
+const run = (over: Partial<CompletedRun> = {}): CompletedRun => ({
+  systemId: "s1",
+  configurationId: "c1",
+  receivedAt: new Date(1000),
+  ...over,
+});
+
+describe("addCompletedRuns", () => {
+  it("puts the newest run first and keeps one line per check and environment", () => {
+    const previous = [run(), run({ configurationId: "c2" })];
+    const again = run({ configurationId: "c2", receivedAt: new Date(2000) });
+    const prod = run({ environmentId: "prod", receivedAt: new Date(3000) });
+    expect(addCompletedRuns({ previous, added: [again, prod], limit: 5 })).toEqual([
+      prod,
+      again,
+      run(),
+    ]);
+    expect(addCompletedRuns({ previous, added: [prod], limit: 1 })).toEqual([prod]);
+  });
+});
+
+describe("buildRecentActivity", () => {
+  const slice = { sourceId: null, runsConsidered: 1 };
+  const input: Parameters<typeof buildRecentActivity>[0] = {
+    runs: [
+      run({ environmentId: "prod" }),
+      run({ configurationId: "private" }),
+      run({ systemId: "other-team" }),
+      run(),
+    ],
+    systemNames: new Map([["s1", "Checkout"]]),
+    environmentNames: new Map([["prod", "Production"]]),
+    statuses: {
+      s1: {
+        status: "unhealthy",
+        evaluatedAt: new Date(0),
+        checkStatuses: [
+          {
+            configurationId: "c1",
+            configurationName: "HTTP ping",
+            status: "unhealthy",
+            runsConsidered: 2,
+            sliceCount: 2,
+            failingSliceCount: 1,
+            slices: [
+              { ...slice, environmentId: null, status: "healthy" },
+              { ...slice, environmentId: "prod", status: "unhealthy" },
+            ],
+          },
+        ],
+      },
+    },
+    limit: 8,
+  };
+
+  it("shows the status where the check ran, and no run the reads do not explain", () => {
+    expect(
+      buildRecentActivity(input).map(({ content, tone }) => [content, tone]),
+    ).toEqual([
+      ["Checkout (HTTP ping) @ Production → unhealthy", "danger"],
+      ["Checkout (HTTP ping) → healthy", "success"],
+    ]);
+  });
+
+  it("shows at most the limit", () => {
+    expect(buildRecentActivity({ ...input, limit: 1 })).toHaveLength(1);
+  });
+});
 
 describe("buildRunActivityContent", () => {
   it("includes the environment name when the run was fanned out to one", () => {

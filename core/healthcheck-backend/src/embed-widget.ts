@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ORPCError } from "@orpc/server";
 import type { RpcClient } from "@checkstack/backend-api";
 import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
 import {
@@ -10,7 +11,13 @@ import {
   type StatusKind,
 } from "@checkstack/common";
 import { HealthCheckApi, MAX_BULK_SYSTEM_IDS, pluginMetadata } from "@checkstack/healthcheck-common";
-import { resolveSystemStatus } from "@checkstack/triage-common";
+import {
+  resolveSystemStatus,
+  TriageApi,
+  verdictReason,
+  verdictsFromGroups,
+  type TriageGroup,
+} from "@checkstack/triage-common";
 import {
   chunkIds,
   defineEmbedWidget,
@@ -126,29 +133,12 @@ async function resolveHealthSummary({
       ],
     };
   }
-  const { statuses } = await rpcClient
-    .forPlugin(HealthCheckApi)
-    .getBulkSystemHealthStatus({ systemIds: [...systemIds] });
+  const statuses = await systemStatusKinds({ rpcClient, systemIds });
+  const [worst] = [...statuses.values()].toSorted(
+    (a, b) => STATUS_RANK[b.kind] - STATUS_RANK[a.kind],
+  );
 
-  let worst:
-    | {
-        kind: StatusKind;
-        entry: (typeof statuses)[string];
-      }
-    | undefined;
-  for (const id of systemIds) {
-    const entry = statuses[id];
-    if (!entry) continue;
-    const kind = resolveSystemStatus({
-      issueStatus: null,
-      healthStatus: statusKindFromHealth(entry.status),
-    });
-    if (!worst || STATUS_RANK[kind] > STATUS_RANK[worst.kind]) {
-      worst = { kind, entry };
-    }
-  }
-
-  if (!worst) {
+  if (!worst || (worst.kind === "nodata" && worst.total === 0)) {
     return {
       items: [
         {
@@ -160,11 +150,12 @@ async function resolveHealthSummary({
     };
   }
 
-  const checks = worst.entry.checkStatuses;
-  const total = checks.length;
-  const passing = checks.filter((check) => check.status === "healthy").length;
-  const title =
-    total === 0 ? "No checks configured" : `${passing} of ${total} checks passing`;
+  const checks =
+    worst.total === 0
+      ? "No checks configured"
+      : `${worst.passing} of ${worst.total} checks passing`;
+  // "Down" next to "3 of 3 checks passing" needs its reason.
+  const title = worst.reason ? `${worst.reason}. ${checks}` : checks;
 
   return {
     items: [
@@ -385,10 +376,60 @@ const overviewStatusSchema = z.enum(OVERVIEW_STATUSES);
 /** The most systems the systems list carries (the rest are counted). */
 export const SYSTEMS_OVERVIEW_CAP = 200;
 
+/** `triage.getIssues` takes at most this many system ids per call. */
+const TRIAGE_SYSTEM_IDS_PER_CALL = 500;
+
 /**
- * Each system's rolled-up status over `systemIds`, read set-based: one
- * `getBulkSystemHealthStatus` per chunk of `MAX_BULK_SYSTEM_IDS`, never one per
- * system. A system no health source answered for counts as `nodata`.
+ * The open issues of `systemIds`, read AS the viewer. A viewer who may not read
+ * issues at all gets the checks' health alone, as in the app; any other failure
+ * is an error, because "no issue" would show a system that is down as up. That
+ * includes an answer in which one source (e.g. incidents) could not be read.
+ */
+async function readIssueGroups({
+  rpcClient,
+  systemIds,
+  environmentId,
+}: {
+  rpcClient: RpcClient;
+  systemIds: readonly string[];
+  environmentId: string | undefined;
+}): Promise<TriageGroup[]> {
+  const client = rpcClient.forPlugin(TriageApi);
+  try {
+    const pages = await Promise.all(
+      chunkIds({ ids: systemIds, size: TRIAGE_SYSTEM_IDS_PER_CALL }).map((chunk) =>
+        client.getIssues({
+          systemIds: chunk,
+          environmentId: environmentId ?? null,
+          includeAcknowledged: true,
+          includeSnoozed: true,
+        }),
+      ),
+    );
+    const failed = new Set(pages.flatMap((page) => page.failedSources));
+    if (failed.size > 0) {
+      throw new Error(`Open issues could not be read from: ${[...failed].join(", ")}`);
+    }
+    return pages.flatMap((page) => page.groups);
+  } catch (error) {
+    if (error instanceof ORPCError && error.code === "FORBIDDEN") return [];
+    throw error;
+  }
+}
+
+interface SystemStatusSummary {
+  kind: StatusKind;
+  /** The kind of issue that decides the status, when the checks alone do not. */
+  reason: string | null;
+  passing: number;
+  total: number;
+}
+
+/**
+ * Each system's rolled-up status over `systemIds`: its open issues (incidents,
+ * maintenances, ...) and its checks' health, by the one status rule of the app.
+ * Read set-based, one call per chunk of ids, never one per system. A system no
+ * source answered for counts as `nodata`.
  */
 async function systemStatusKinds({
   rpcClient,
@@ -403,8 +444,15 @@ async function systemStatusKinds({
    * has no slice for (no check runs there) reads as `nodata`.
    */
   environmentId?: string;
-}): Promise<Map<string, { kind: StatusKind; passing: number; total: number }>> {
-  const out = new Map<string, { kind: StatusKind; passing: number; total: number }>();
+}): Promise<Map<string, SystemStatusSummary>> {
+  const out = new Map<string, SystemStatusSummary>();
+  const groups = await readIssueGroups({ rpcClient, systemIds, environmentId });
+  const verdicts = verdictsFromGroups({ groups });
+  const groupById = new Map(groups.map((group) => [group.systemId, group]));
+  // A system whose only problem is one it depends on has no group of its own.
+  const affectedByOther = new Set(
+    groups.flatMap((group) => group.downstream.map((system) => system.systemId)),
+  );
   const client = rpcClient.forPlugin(HealthCheckApi);
   for (const chunk of chunkIds({ ids: systemIds, size: MAX_BULK_SYSTEM_IDS })) {
     let statuses: Record<
@@ -422,17 +470,21 @@ async function systemStatusKinds({
     }
     for (const id of chunk) {
       const entry = statuses[id];
-      if (!entry) {
-        out.set(id, { kind: "nodata", passing: 0, total: 0 });
-        continue;
-      }
+      const healthStatus = entry && statusKindFromHealth(entry.status);
+      const kind = resolveSystemStatus({
+        issueStatus: verdicts.get(id) ?? null,
+        healthStatus,
+      });
+      const checks = entry?.checkStatuses ?? [];
       out.set(id, {
-        kind: resolveSystemStatus({
-          issueStatus: null,
-          healthStatus: statusKindFromHealth(entry.status),
-        }),
-        passing: entry.checkStatuses.filter((check) => check.status === "healthy").length,
-        total: entry.checkStatuses.length,
+        kind,
+        reason:
+          kind === (healthStatus ?? "nodata")
+            ? null
+            : (verdictReason({ group: groupById.get(id), includeTitle: false }) ??
+              (affectedByOther.has(id) ? "Affected by another system" : null)),
+        passing: checks.filter((check) => check.status === "healthy").length,
+        total: checks.length,
       });
     }
   }
@@ -541,7 +593,7 @@ export async function resolveSystemsOverview({
     systemNames({ rpcClient, systemIds }),
   ]);
   const rows = systemIds.map((id) => {
-    const status = kinds.get(id) ?? { kind: "nodata" as const, passing: 0, total: 0 };
+    const status = kinds.get(id) ?? { kind: "nodata" as const, reason: null, passing: 0, total: 0 };
     return {
       id,
       name: names.get(id) ?? "A system",

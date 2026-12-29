@@ -377,6 +377,7 @@ export {
   configString,
   getConfigMeta,
   isDestinationSchema,
+  isStepDestinationSchema,
   isSecretSchema,
   secret,
   validateSecretIds,

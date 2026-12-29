@@ -88,9 +88,6 @@ export const ANOMALY_BASELINE_UPDATED = createSignal({
      */
     environmentId: z.string().nullable(),
     fieldPath: z.string(),
-    mean: z.number(),
-    stdDev: z.number(),
-    sampleCount: z.number(),
   }),
 });
 

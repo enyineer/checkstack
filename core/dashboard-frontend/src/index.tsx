@@ -60,12 +60,12 @@ export const dashboardPlugin = createFrontendPlugin({
       description: "Live feed of health-check runs as they complete",
       icon: Terminal,
       defaultSize: { w: 24, h: 11 },
-      // The feed shows health-check results; the systems read only decides
-      // whether there is anything to watch.
+      // The feed shows health-check results and names the systems they are for.
       reads: [
         HealthCheckApi.contract.getBulkSystemHealthStatus,
         CatalogApi.contract.getEntities,
       ],
+      optionalReads: [CatalogApi.contract.listEnvironments],
       load: () =>
         import("./components/DashboardRecentActivitySection").then((m) => ({
           default: m.DashboardRecentActivitySection,

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
-import { healthStatusSnapshotReader } from "./dashboard-snapshot-readers";
+import {
+  healthMetricsSnapshotReader,
+  healthStatusSnapshotReader,
+} from "./dashboard-snapshot-readers";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const checkStatus = {
@@ -61,13 +64,35 @@ function creatorReader({
   };
 }
 
-async function systemRow(readIssues: TriageCreatorIssueReader) {
-  const result = await healthStatusSnapshotReader.read({
-    query: { includeSystemRow: true },
+type ReadArgs = Parameters<typeof healthStatusSnapshotReader.read>[0];
+
+/** The platform's gate for a creator who may see every check but the private ones. */
+const gateHiding =
+  (...privateIds: string[]): ReadArgs["gate"] =>
+  async ({ resourceType, ids }) =>
+    resourceType === "healthcheck.healthcheck"
+      ? ids.filter((id) => !privateIds.includes(id))
+      : [];
+
+const statusPanel = ({
+  readIssues = async () => [],
+  includeSystemRow = true,
+  gate = gateHiding(),
+}: {
+  readIssues?: TriageCreatorIssueReader;
+  includeSystemRow?: boolean;
+  gate?: ReadArgs["gate"];
+}) =>
+  healthStatusSnapshotReader.read({
+    query: { includeSystemRow },
     systemId: "s1",
     readIssues,
+    gate,
     rpcClient: fakeRpc(),
-  } as unknown as Parameters<typeof healthStatusSnapshotReader.read>[0]);
+  } as unknown as ReadArgs);
+
+async function systemRow(readIssues: TriageCreatorIssueReader) {
+  const result = await statusPanel({ readIssues });
   if (result.status !== "ok") throw new Error("restricted");
   const frame = result.frames[0];
   if (frame?.kind !== "table") throw new Error("no table");
@@ -137,5 +162,36 @@ describe("healthStatusSnapshotReader is narrowed to the link creator", () => {
       { check: "Checkout API (overall)", status: "healthy", detail: null },
       { check: expect.any(String), status: "healthy", detail: null },
     ]);
+  });
+});
+
+describe("a check the link's creator cannot see", () => {
+  it("is not on the status panel; the system row stays", async () => {
+    const result = await statusPanel({ gate: gateHiding("c") });
+    if (result.status !== "ok") throw new Error("restricted");
+    expect(JSON.stringify(result.frames)).toContain("Checkout API (overall)");
+    expect(JSON.stringify(result.frames)).not.toContain('"API"');
+  });
+
+  it("leaves a panel of only such checks restricted, not empty", async () => {
+    expect(
+      await statusPanel({ gate: gateHiding("c"), includeSystemRow: false }),
+    ).toEqual({ status: "restricted" });
+  });
+
+  it("is not on the metrics panel", async () => {
+    const result = await healthMetricsSnapshotReader.read({
+      query: { metric: "latency", configurationId: "c" },
+      systemId: "s1",
+      timeRange: { from: new Date(0), to: new Date(1) },
+      maxDataPoints: 10,
+      gate: gateHiding("c"),
+      rpcClient: stubRpcClient({
+        forPlugin: () => ({
+          getSystemConfigurations: async () => [{ id: "c", name: "API" }],
+        }),
+      }),
+    } as unknown as Parameters<typeof healthMetricsSnapshotReader.read>[0]);
+    expect(result).toEqual({ status: "restricted" });
   });
 });

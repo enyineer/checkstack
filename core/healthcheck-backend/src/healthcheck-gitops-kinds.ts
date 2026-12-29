@@ -531,10 +531,13 @@ export function buildHealthcheckKind(
             strategyId: spec.strategy,
             config: migratedConfig,
             intervalSeconds: spec.intervalSeconds,
-            collectors: toCollectorEntries({
-              collectors: validatedCollectors,
-              stored: stored?.collectors,
-            }),
+            // Declarative: no collectors in the manifest means none, while an
+            // omitted field would keep the stored ones.
+            collectors:
+              toCollectorEntries({
+                collectors: validatedCollectors,
+                stored: stored?.collectors,
+              }) ?? [],
             // Declarative: omitted defaults mean the platform defaults
             // (an empty object is stored as none).
             assignmentDefaults: AssignmentDefaultsSchema.parse(
@@ -628,7 +631,9 @@ export function buildSystemHealthcheckExtension(
       entityId: string;
       context: ReconcileContext;
     }) => {
-      if (!extensionSpec || extensionSpec.length === 0) return;
+      // Omitted: this manifest does not manage the assignments. An empty list
+      // is a desired set like any other and unassigns every check.
+      if (!extensionSpec) return;
 
       const mutations = gitOpsMutations({ deps, logger: context.logger });
       const service = mutations.service;

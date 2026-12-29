@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { ORPCError } from "@orpc/server";
 
 import type { RpcClient } from "@checkstack/backend-api";
 
@@ -32,11 +33,14 @@ function widget(id: string): EmbedWidgetRegistration {
 function fakeRpc({
   statuses,
   systems = [],
+  getIssues = async () => ({ groups: [], failedSources: [] }),
 }: {
   statuses: Record<string, unknown>;
   systems?: Array<{ id: string; name: string }>;
+  getIssues?: () => Promise<{ groups: unknown[]; failedSources: string[] }>;
 }): RpcClient {
   const clients: Record<string, unknown> = {
+    triage: { getIssues },
     "healthcheck": {
       getBulkSystemHealthStatus: async () => ({ statuses }),
       getHistory: async () => ({ runs: [], total: 0 }),
@@ -171,6 +175,147 @@ describe("healthcheck embed widgets", () => {
   });
 });
 
+describe("open issues count for the status", () => {
+  const healthy = {
+    status: "healthy",
+    checkStatuses: [{ configurationName: "c", status: "healthy" }],
+  };
+  const group = ({
+    systemId,
+    status,
+    kindReason,
+    downstream = [],
+  }: {
+    systemId: string;
+    status: string | null;
+    kindReason: string;
+    downstream?: Array<{ systemId: string; status: string }>;
+  }) => ({
+    systemId,
+    status,
+    downstream,
+    issues: [{ kindReason, title: "Secret title", status }],
+  });
+  const resolveWith = ({
+    id,
+    getIssues,
+    systemIds = ["a"],
+    statuses = { a: healthy },
+  }: {
+    id: string;
+    getIssues: () => Promise<{ groups: unknown[]; failedSources: string[] }>;
+    systemIds?: string[];
+    statuses?: Record<string, unknown>;
+  }) => {
+    const rpc = fakeRpc({ statuses, getIssues });
+    return widget(id).resolve({
+      context: { systemIds, rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
+    });
+  };
+  const incident = group({ systemId: "a", status: "down", kindReason: "Open incident" });
+
+  it("a system with green checks and an open incident is Down, with the reason", async () => {
+    const dto = await resolveWith({
+      id: "healthcheck.health",
+      getIssues: async () => ({ groups: [incident], failedSources: [] }),
+    });
+    expect(dto).toEqual({
+      items: [
+        { badge: "Down", title: "Open incident. 1 of 1 checks passing", tone: "danger" },
+      ],
+    });
+  });
+
+  it("so is one without any check, and a minor issue changes nothing", async () => {
+    expect(
+      await resolveWith({
+        id: "healthcheck.healthSection",
+        getIssues: async () => ({ groups: [incident], failedSources: [] }),
+        statuses: {},
+      }),
+    ).toMatchObject({ items: [{ badge: "Down" }] });
+    expect(
+      await resolveWith({
+        id: "healthcheck.healthSection",
+        getIssues: async () => ({
+          groups: [group({ systemId: "a", status: null, kindReason: "Open incident" })],
+          failedSources: [],
+        }),
+      }),
+    ).toMatchObject({ items: [{ badge: "Up", title: "1 of 1 checks passing" }] });
+  });
+
+  it("the fleet counts maintenances and systems affected through another one", async () => {
+    const dto = await resolveWith({
+      id: "healthcheck.fleetHealth",
+      systemIds: ["a", "b", "c"],
+      statuses: { a: healthy, b: healthy, c: healthy },
+      getIssues: async () => ({
+        groups: [
+          group({
+            systemId: "a",
+            status: "maintenance",
+            kindReason: "Active maintenance",
+            downstream: [{ systemId: "b", status: "degraded" }],
+          }),
+        ],
+        failedSources: [],
+      }),
+    });
+    expect(dto).toMatchObject({ counts: { up: 1, maintenance: 1, degraded: 1 } });
+  });
+
+  it("a viewer who may not read issues sees the checks' health; an error is not all clear", async () => {
+    expect(
+      await resolveWith({
+        id: "healthcheck.health",
+        getIssues: async () => {
+          throw new ORPCError("FORBIDDEN");
+        },
+      }),
+    ).toMatchObject({ items: [{ badge: "Up" }] });
+    await expect(
+      resolveWith({
+        id: "healthcheck.health",
+        getIssues: async () => {
+          throw new Error("triage unavailable");
+        },
+      }),
+    ).rejects.toThrow("triage unavailable");
+  });
+
+  it("no widget says Up when one source of issues could not be read", async () => {
+    for (const id of ["health", "healthSection", "fleetHealth", "systemsOverview"]) {
+      await expect(
+        resolveWith({
+          id: `healthcheck.${id}`,
+          getIssues: async () => ({ groups: [], failedSources: ["incident"] }),
+        }),
+      ).rejects.toThrow("incident");
+    }
+  });
+
+  it("a system affected only through another one says so", async () => {
+    const dto = await resolveWith({
+      id: "healthcheck.health",
+      getIssues: async () => ({
+        groups: [
+          group({
+            systemId: "other",
+            status: "down",
+            kindReason: "Open incident",
+            downstream: [{ systemId: "a", status: "down" }],
+          }),
+        ],
+        failedSources: [],
+      }),
+    });
+    expect(dto).toMatchObject({
+      items: [{ badge: "Down", title: "Affected by another system. 1 of 1 checks passing" }],
+    });
+  });
+});
+
 describe("healthcheck instance overview widgets", () => {
   /** A client recording which system ids each bulk call asked for. */
   function recording({ statuses, systems }: { statuses: Record<string, unknown>; systems: Array<{ id: string; name: string }> }) {
@@ -184,7 +329,7 @@ describe("healthcheck instance overview widgets", () => {
                 return { statuses: Object.fromEntries(systemIds.filter((id) => id in statuses).map((id) => [id, statuses[id]])) };
               },
             }
-          : { listSystems: async () => ({ systems }) },
+          : { listSystems: async () => ({ systems }), getIssues: async () => ({ groups: [], failedSources: [] }) },
     } as unknown as RpcClient;
     return { rpc, calls };
   }
@@ -292,7 +437,10 @@ describe("healthcheck widgets: environment", () => {
                 };
               },
             }
-          : { listSystems: async () => ({ systems: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }) },
+          : {
+              listSystems: async () => ({ systems: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }),
+              getIssues: async () => ({ groups: [], failedSources: [] }),
+            },
     } as unknown as RpcClient;
     return { rpc, calls };
   }

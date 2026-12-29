@@ -315,9 +315,6 @@ export function createBaselineAnalyzerJob({
                   configurationId: assignment.configurationId,
                   environmentId,
                   fieldPath: f.path,
-                  mean: f.baseline.mean,
-                  stdDev: f.baseline.stdDev,
-                  sampleCount: f.baseline.sampleCount,
                 },
               });
             }

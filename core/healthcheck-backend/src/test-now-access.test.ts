@@ -35,17 +35,21 @@ describe("resolveTestNowAccess", () => {
     expect(auth.check).not.toHaveBeenCalled();
   });
 
-  it("the global rule holder may test any check against any system", async () => {
-    const auth = authWith({});
-    expect(
-      await resolveTestNowAccess({
-        auth,
-        user: globalManager,
-        existingConfigurationId: "cfg-1",
-        systemId: "sys-1",
-      }),
-    ).toEqual({ allowed: true });
-    expect(auth.check).not.toHaveBeenCalled();
+  it("a global rule is handed to the platform's decision, which knows private objects", async () => {
+    const verdictFor = async (hasPrivate: boolean) => {
+      const auth = {
+        check: mock(async ({ hasGlobalAccess }: { hasGlobalAccess: boolean }) => ({
+          hasAccess: hasGlobalAccess && !hasPrivate,
+        })),
+      };
+      const checks = await Promise.all([
+        resolveTestNowAccess({ auth, user: globalManager, existingConfigurationId: "cfg-1" }),
+        resolveTestNowAccess({ auth, user: globalManager, systemId: "sys-1" }),
+      ]);
+      return checks.map((verdict) => verdict.allowed);
+    };
+    expect(await verdictFor(false)).toEqual([true, true]);
+    expect(await verdictFor(true)).toEqual([false, false]);
   });
 
   it("a team grant on the check and the system allows the test", async () => {

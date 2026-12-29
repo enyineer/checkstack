@@ -4,6 +4,7 @@ import {
   isDestinationSchema,
   isSecretClearSentinel,
   isSecretSchema,
+  isStepDestinationSchema,
   isStoredSecretMarker,
   schemaAlternatives,
 } from "@checkstack/common";
@@ -57,7 +58,7 @@ export interface StoredSecretScope {
 /** Why a stored secret would reach somewhere new. */
 export interface StoredSecretRedirect {
   /**
-   * - `destination`: an `x-destination` field changed and a stored secret is kept.
+   * - `destination`: an `x-destination` (or `x-step-destination`) field changed and a stored secret is kept.
    * - `moved`: a reference or marker sits in a field that did not hold it before.
    * - `code`: text that can use a mapped secret (a script, a step) changed.
    */
@@ -136,9 +137,12 @@ const isInertLeaf = (schema: z.ZodTypeAny): boolean =>
 const isSecretEnvSchema = (schema: z.ZodTypeAny): boolean =>
   getConfigMeta(schema)?.["x-secret-env"] === true;
 
+const isAddress = (schema: z.ZodTypeAny): boolean =>
+  isDestinationSchema(schema) || isStepDestinationSchema(schema);
+
 const isAnnotated = (schema: z.ZodTypeAny): boolean =>
   isSecretSchema(schema) ||
-  isDestinationSchema(schema) ||
+  isAddress(schema) ||
   isSecretEnvSchema(schema);
 
 const secretNamesOf = (mapped: unknown): string[] =>
@@ -219,7 +223,7 @@ function scanScope({
       visitSecretEnv(incoming, stored, path);
       return;
     }
-    if (isDestinationSchema(schema)) {
+    if (isAddress(schema)) {
       if (!sameValue(comparable(schema, stored), comparable(schema, incoming))) {
         scan.changedDestinations.push(path);
       }
@@ -451,59 +455,5 @@ export function authorizeStoredSecretUse({
     message: `${formatStoredSecretRedirects({ redirects })} ${secretUseHint({
       orElse: "or to make the change for you",
     })}`,
-  };
-}
-
-// ─── Per-scope walk of the first two consumers ─────────────────────────────
-
-/** Both sides of the "kept secret + changed destination" rule. */
-export interface DestinationSecretConflicts {
-  /** Paths of destination fields whose raw value changed. */
-  changedDestinations: string[];
-  /** Paths of fields whose stored secret is used again by this update. */
-  keptSecrets: string[];
-}
-
-/**
- * PURE: append ONE scope's changed destinations and reused secrets to `result`.
- * It sees neither scripts nor a secret moved at an unchanged address: use
- * {@link authorizeStoredSecretUse} / {@link findStoredSecretRedirects} in new
- * code.
- */
-export function scanDestinationSecretScope({
-  schema,
-  incoming,
-  stored,
-  prefix,
-  result,
-  isStoredHandle = () => false,
-}: {
-  schema: z.ZodTypeAny;
-  incoming: unknown;
-  stored: unknown;
-  prefix: string;
-  result: DestinationSecretConflicts;
-  isStoredHandle?: (value: string) => boolean;
-}): void {
-  const scan = scanScope({
-    scope: { path: prefix, schema, stored, incoming },
-    isStoredHandle,
-  });
-  result.changedDestinations.push(...scan.changedDestinations);
-  result.keptSecrets.push(
-    ...scan.keptSecrets,
-    ...scan.movedSecrets,
-    ...scan.keptEnvSecrets,
-    ...scan.movedEnvSecrets,
-  );
-}
-
-/** Dedupe both path lists (union branches can report a field twice). */
-export function dedupeDestinationSecretConflicts(
-  conflicts: DestinationSecretConflicts,
-): DestinationSecretConflicts {
-  return {
-    changedDestinations: unique(conflicts.changedDestinations),
-    keptSecrets: unique(conflicts.keptSecrets),
   };
 }

@@ -66,7 +66,6 @@ import {
 } from "./effective-environments";
 import {
   type InferClient,
-  extractErrorMessage,
   Logger,
 } from "@checkstack/common";
 import {
@@ -882,15 +881,8 @@ export async function persistRunAndReact(params: {
       signal: HEALTH_CHECK_RUN_COMPLETED,
       payload: {
         systemId,
-        systemName,
         configurationId: configId,
-        // The realtime signal names the check; fall back to its id when the name
-        // could not be resolved (best-effort, as elsewhere).
-        configurationName: configName ?? configId,
-        status,
-        latencyMs,
         environmentId: environmentId ?? undefined,
-        environmentName,
       },
     }),
   );
@@ -1425,7 +1417,6 @@ async function runHealthCheckJob(props: HealthCheckJobProps): Promise<HealthRunR
           payload: {
             systemId,
             configurationId: configId,
-            error: extractErrorMessage(error),
           },
         });
       } catch (signalError) {

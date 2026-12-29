@@ -136,10 +136,13 @@ export function buildSystemAnomalyExtension(
       entityId: string;
       context: ReconcileContext;
     }) => {
-      if (!extensionSpec || extensionSpec.length === 0) return;
+      // Omitted: this manifest does not manage the exceptions. A list is the
+      // desired set, so an empty one removes them all.
+      if (!extensionSpec) return;
 
       const writer = deps.getConfigWriter();
       const systemId = entityId;
+      const listedIds = new Set<string>();
 
       for (const entry of extensionSpec) {
         const configurationId = await context.resolveEntityRef({
@@ -152,6 +155,7 @@ export function buildSystemAnomalyExtension(
           );
         }
 
+        listedIds.add(configurationId);
         const { healthcheckRef: _ref, ...overrides } = entry;
         void _ref;
 
@@ -164,6 +168,20 @@ export function buildSystemAnomalyExtension(
 
         context.logger.info(
           `GitOps: applied anomaly overrides for Healthcheck "${entry.healthcheckRef.name}" on System (id: ${systemId})`,
+        );
+      }
+
+      const stored = await writer.listOverriddenConfigurationIds({ systemId });
+      for (const configurationId of stored) {
+        if (listedIds.has(configurationId)) continue;
+        await writer.updateAssignmentConfig({
+          systemId,
+          configurationId,
+          config: {},
+          caller: "internal",
+        });
+        context.logger.info(
+          `GitOps: removed anomaly overrides no longer listed (check ${configurationId}) on System (id: ${systemId})`,
         );
       }
     },

@@ -8,6 +8,7 @@ import { healthCheckAccess, type RunExplanation } from "@checkstack/healthcheck-
 import { summarizeRunFailure } from "../run-failure-summary";
 import * as schema from "../schema";
 import { listConfigChangesForSystem } from "../config-change-log";
+import { statusVisibleCheckIds } from "../system-read-filter";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import {
   buildHealthcheckActivity,
@@ -23,7 +24,9 @@ import { HEALTHCHECK_HUB_SOURCE_ID } from "./source-id";
  * log).
  *
  * Access follows the system's own readability, like
- * `healthcheck.getSystemHealthOverview` (parent on `catalog.system`).
+ * `healthcheck.getSystemHealthOverview` (parent on `catalog.system`), and like
+ * there every entry that names a check is narrowed to the checks the caller may
+ * see (`statusVisibleCheckIds`). The status of the system counts all of them.
  * Everything reads the shared Postgres tables: the overview is the same
  * single-transaction read the system page uses; the extra reads are indexed
  * per-system queries (`health_check_state_transitions_system_recent_idx`,
@@ -46,7 +49,7 @@ export function createHealthcheckHubContributor({
   return {
     id: HEALTHCHECK_HUB_SOURCE_ID,
     access: { kind: "system", rule: healthCheckAccess.status },
-    readSituation: async ({ systemId, environmentId }) => {
+    readSituation: async ({ systemId, environmentId, user, auth }) => {
       const transitions = schema.healthCheckStateTransitions;
       const runs = schema.healthCheckRuns;
       const [{ checks }, latestTransitions] = await Promise.all([
@@ -62,10 +65,18 @@ export function createHealthcheckHubContributor({
           .orderBy(transitions.environmentId, desc(transitions.transitionedAt)),
       ]);
 
+      const visibleIds = await statusVisibleCheckIds({
+        user,
+        auth,
+        ids: checks.map((check) => check.configurationId),
+      });
       const failingIds = checks
         .filter(
           (check) =>
-            check.enabled && !check.paused && check.status !== "healthy",
+            check.enabled &&
+            !check.paused &&
+            check.status !== "healthy" &&
+            visibleIds.has(check.configurationId),
         )
         .map((check) => check.configurationId);
       const failingRuns =
@@ -97,6 +108,7 @@ export function createHealthcheckHubContributor({
           systemId,
           environmentId,
           checks,
+          visibleIds,
           transitions: latestTransitions,
           failingRuns: explained.map(({ configurationId, timestamp, result, explanation }) => ({
             configurationId,
@@ -106,14 +118,34 @@ export function createHealthcheckHubContributor({
         }),
       };
     },
-    readActivity: async ({ systemId, before, limit }) => {
+    readActivity: async ({ systemId, before, limit, user, auth }) => {
       const transitions = schema.healthCheckStateTransitions;
       const configurations = schema.healthCheckConfigurations;
-      const assignments = await db
-        .select({ configurationId: schema.systemHealthChecks.configurationId })
-        .from(schema.systemHealthChecks)
-        .where(eq(schema.systemHealthChecks.systemId, systemId));
-      const assignedIds = assignments.map((row) => row.configurationId);
+      const changeLog = schema.healthCheckConfigChanges;
+      const [assigned, withTransitions, withChanges] = await Promise.all([
+        db
+          .select({ id: schema.systemHealthChecks.configurationId })
+          .from(schema.systemHealthChecks)
+          .where(eq(schema.systemHealthChecks.systemId, systemId)),
+        db
+          .selectDistinct({ id: transitions.configurationId })
+          .from(transitions)
+          .where(eq(transitions.systemId, systemId)),
+        db
+          .selectDistinct({ id: changeLog.configurationId })
+          .from(changeLog)
+          .where(eq(changeLog.systemId, systemId)),
+      ]);
+      // Narrow the checks first: filtering the rows after the limit would
+      // return a short page although older visible entries exist.
+      const visibleIds = await statusVisibleCheckIds({
+        user,
+        auth,
+        ids: new Set(
+          [...assigned, ...withTransitions, ...withChanges].map((row) => row.id),
+        ),
+      });
+      if (visibleIds.size === 0) return { accessible: true, value: [] };
 
       const [transitionRows, changes] = await Promise.all([
         db
@@ -134,6 +166,7 @@ export function createHealthcheckHubContributor({
           .where(
             and(
               eq(transitions.systemId, systemId),
+              inArray(transitions.configurationId, [...visibleIds]),
               lt(transitions.transitionedAt, before),
             ),
           )
@@ -142,7 +175,10 @@ export function createHealthcheckHubContributor({
         listConfigChangesForSystem({
           db,
           systemId,
-          configurationIds: assignedIds,
+          assignedIds: assigned
+            .map((row) => row.id)
+            .filter((id) => visibleIds.has(id)),
+          visibleIds: [...visibleIds],
           before,
           limit,
         }),
@@ -170,6 +206,7 @@ export function createHealthcheckHubContributor({
           deletedConfigurationIds: new Set(
             changedIds.filter((id) => !existingIds.has(id)),
           ),
+          showDeletedNames: user?.type === "service",
           limit,
         }),
       };

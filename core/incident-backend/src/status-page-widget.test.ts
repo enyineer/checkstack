@@ -462,6 +462,14 @@ describe("incidents widget - public system name fallback", () => {
     ]);
   });
 
+  test("the block's labels are the page's names for the other blocks", () => {
+    expect(
+      capture().publicSystemLabels?.({
+        config: { systemIds: ["s1"], systemLabels: { s1: "Block label" } },
+      }),
+    ).toEqual({ s1: "Block label" });
+  });
+
   test("with no label the catalog display name is shown", async () => {
     expect(await names({})).toEqual(["Checkout"]);
   });

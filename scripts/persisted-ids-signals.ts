@@ -8,11 +8,14 @@
  * `bun run scripts/persisted-ids-signals.ts`.
  */
 import { Glob } from "bun";
+import { z } from "zod";
 
 const SIGNAL_GLOBS = [
   "core/*-common/src/*.ts",
   "plugins/*-common/src/*.ts",
 ];
+
+type DeclaredSignal = { id: string; pluginId: string; payloadSchema: z.ZodType };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -20,16 +23,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isSignal(
   value: Record<string, unknown>,
-): value is { id: string; pluginId: string; payloadSchema: unknown } {
+): value is DeclaredSignal {
   return (
     typeof value["id"] === "string" &&
     typeof value["pluginId"] === "string" &&
     "payloadSchema" in value &&
-    typeof value["payloadSchema"] === "object"
+    value["payloadSchema"] instanceof z.ZodType
   );
 }
 
-export async function snapshotSignalIds(): Promise<string[]> {
+/** Every signal the `*-common` packages declare, once per id. */
+export async function loadSignals(): Promise<DeclaredSignal[]> {
   const files: string[] = [];
   for (const pattern of SIGNAL_GLOBS) {
     for await (const file of new Glob(pattern).scan(".")) {
@@ -39,7 +43,7 @@ export async function snapshotSignalIds(): Promise<string[]> {
     }
   }
   files.sort();
-  const ids = new Set<string>();
+  const signals = new Map<string, DeclaredSignal>();
   for (const file of files) {
     let mod: Record<string, unknown>;
     try {
@@ -50,10 +54,15 @@ export async function snapshotSignalIds(): Promise<string[]> {
       continue;
     }
     for (const value of Object.values(mod)) {
-      if (isRecord(value) && isSignal(value)) ids.add(value.id);
+      if (isRecord(value) && isSignal(value)) signals.set(value.id, value);
     }
   }
-  return [...ids].toSorted();
+  return [...signals.values()];
+}
+
+export async function snapshotSignalIds(): Promise<string[]> {
+  const signals = await loadSignals();
+  return signals.map(({ id }) => id).toSorted();
 }
 
 if (import.meta.main) {

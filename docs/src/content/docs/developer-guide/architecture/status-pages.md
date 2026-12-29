@@ -170,7 +170,7 @@ The contract is in `@checkstack/status-page-backend-api` (`defineWidgetType`, th
 | --- | --- |
 | `binding` | What the widget binds: `"none"` or any kind your plugin defines. The platform never interprets it; it only echoes it to the builder. |
 | `dtoVersion` | Version of the public DTO shape. Every resolved block carries it as `dtoVersion`, so other frontends and custom-domain bundles can branch when the shape changes. Defaults to 1. |
-| `subscriptionCategory` | The email-subscriber category the widget feeds (see [subscriptions](#send-time-scoping-is-the-privacy-boundary)). `{ id, label: Text, defaultEnabled? }`; the stored id is `<pluginId>.<id>`. |
+| `subscriptionCategory` | The email-subscriber category the widget feeds (see [subscriptions](#send-time-scoping-is-the-privacy-boundary)). `{ id, label: Text, defaultEnabled?, publicMessage? }`; the stored id is `<pluginId>.<id>`. |
 | `mentionType` + `detailKind` | The cross-entity mention type the widget surfaces and the public detail-page kind a resolved mention links to. Declared by the owning plugin, echoed to the public renderer. |
 | `rendererRemote` | The npm package of the frontend plugin that ships a third-party renderer; validated as a package name. |
 
@@ -488,8 +488,26 @@ Fan-out (`SubscriberService.notifyForSystems`) is driven by the notification pla
 
 Two further gates make delivery reflect exactly what the author placed on the page:
 
-- **Per-category.** Only widgets whose `subscriptionCategory` matches the notification contribute to the surfaced set. A category is declared by the plugin that owns the notifications and stored qualified (`incident.incident`, `maintenance.maintenance`, `healthcheck.health`); a notification belongs to the category its source plugin (`sourcePluginId`) declared, so the platform keeps no source-to-category table. A health status change reaches a page only through a HEALTH widget that shows the affected system, an incident only through an incident widget, and so on - so a page that lists a system's incidents but never its health does NOT email health subscribers about it. An uncategorized source (no widget of its plugin declares a category) falls back to every scoping widget (reaching only legacy NULL-categories subscribers). The public page offers exactly the categories its own blocks feed (`subscriptionCategories` on the published page).
+- **Per-category.** Only widgets whose `subscriptionCategory` matches the notification contribute to the surfaced set. A category is declared by the plugin that owns the notifications and stored qualified (`incident.incident`, `maintenance.maintenance`, `healthcheck.health`); a notification belongs to the category its source plugin (`sourcePluginId`) declared, so the platform keeps no source-to-category table. A health status change reaches a page only through a HEALTH widget that shows the affected system, an incident only through an incident widget, and so on - so a page that lists a system's incidents but never its health does NOT email health subscribers about it. A source without a category (no widget of its plugin declares one, such as anomalies or SLOs) emails nobody. The public page offers exactly the categories its own blocks feed (`subscriptionCategories` on the published page).
 - **Per-environment origin.** When the notification carries an `originEnvironmentId`, a page publishing a SPECIFIC environment set is skipped unless it publishes that environment - so a `development` failure never reaches a prod-only page's subscribers, even for a system also shown in prod. A page publishing ALL environments, and any env-less source (incident, maintenance, whole-system health rollup), skip this gate. This is stricter than the display-time [multi-environment caveat](#environment-scoping): a system in several environments is SHOWN on a page publishing any of them, but its per-environment health only EMAILS the pages that publish the environment the change occurred in.
+
+### What an email says
+
+A notification is written for signed-in people. An incident update is meant for the public as it is, but a health notification names the check, the environment and the failure, which the page never shows. A plugin whose texts are not public declares `publicMessage` on its `subscriptionCategory`:
+
+```ts
+subscriptionCategory: {
+  id: "health",
+  label: "Status changes",
+  defaultEnabled: false,
+  publicMessage: ({ systemName, status }) => ({
+    title: `${systemName} is ${status}`,
+    body: `**${systemName}** is ${status}.`,
+  }),
+},
+```
+
+`systemName` is the system's public name on that page and `status` is what the notification reports for it (`healthy`, `degraded` or `unhealthy`). The title, body and link of the notification are then not used: the link goes to the public page. A system without a reported status sends nothing. Each affected system the subscriber follows is one email.
 
 ### Granular subscriptions: categories + systems
 

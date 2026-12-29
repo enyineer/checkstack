@@ -56,6 +56,17 @@ export function createNotificationSubscriberMailer({
   };
 }
 
+/** The address of a public page. */
+export function publicPageUrl({
+  baseUrl,
+  slug,
+}: {
+  baseUrl: string;
+  slug: string;
+}): string {
+  return `${baseUrl.replace(/\/$/, "")}/statuspage/view/${encodeURIComponent(slug)}`;
+}
+
 /** Build the public verification / unsubscribe URLs for a page's base origin. */
 export function subscriberUrls({
   baseUrl,
@@ -68,8 +79,7 @@ export function subscriberUrls({
   verificationToken: string;
   unsubscribeToken: string;
 }): { verifyUrl: string; unsubscribeUrl: string } {
-  const base = baseUrl.replace(/\/$/, "");
-  const view = `${base}/statuspage/view/${encodeURIComponent(slug)}`;
+  const view = publicPageUrl({ baseUrl, slug });
   return {
     verifyUrl: `${view}?verify=${encodeURIComponent(verificationToken)}`,
     unsubscribeUrl: `${view}?unsubscribe=${encodeURIComponent(unsubscribeToken)}`,

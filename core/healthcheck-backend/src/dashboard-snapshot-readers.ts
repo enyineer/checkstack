@@ -10,6 +10,7 @@ import {
   buildMetricsFrame,
   clampTargetPoints,
   healthCheckAccess,
+  healthCheckResourceTypes,
   resolveTargetChecks,
   type HealthMetricsQuery,
   type HealthStatusQuery,
@@ -22,11 +23,30 @@ import {
  * signed-in panel draw the same thing.
  *
  * Access: the dashboards plugin has already checked that the link's creator can
- * read the query's system, which is exactly what `getSystemHealthStatus` and
- * `getSystemConfigurations` require. `getAggregatedHistory` is gated per check
- * configuration, so `gate` narrows the configurations to those the creator may
- * read before any history is requested.
+ * read the query's system. That says nothing about a check a team marked
+ * private, so every check a panel names goes through {@link visibleCheckIds}.
  */
+
+/**
+ * The checks the link's creator may see, by the rule of `statusVisibleCheckIds`:
+ * the status rule, decided on the CHECK. The rule's own noun is no resource, so
+ * without the explicit type a private check would not be recognized as one.
+ */
+async function visibleCheckIds({
+  gate,
+  ids,
+}: {
+  gate: Parameters<DashboardSnapshotReader["read"]>[0]["gate"];
+  ids: readonly string[];
+}): Promise<Set<string>> {
+  return new Set(
+    await gate({
+      accessRule: healthCheckAccess.status,
+      resourceType: healthCheckResourceTypes.configuration,
+      ids,
+    }),
+  );
+}
 
 /**
  * The system's triage verdict and its reason, read AS the link's creator
@@ -76,7 +96,7 @@ async function readSystemName({
 /** `healthcheck.status`: the current status of the system and each check. */
 export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQuery> =
   {
-    async read({ query, systemId, readIssues, rpcClient }) {
+    async read({ query, systemId, gate, readIssues, rpcClient }) {
       const client = rpcClient.forPlugin(HealthCheckApi);
       // The bulk read goes through the system-health status cache.
       const { statuses } = await client.getBulkSystemHealthStatus({
@@ -84,6 +104,22 @@ export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQue
       });
       const response = statuses[systemId];
       if (!response) return { status: "ok", frames: [] };
+      const visible = await visibleCheckIds({
+        gate,
+        ids: response.checkStatuses.map((check) => check.configurationId),
+      });
+      const checkStatuses = response.checkStatuses.filter((check) =>
+        visible.has(check.configurationId),
+      );
+      // The "System" row stays: its status is a fact about a system the creator
+      // may read. Without it, a panel of only hidden checks has nothing to show.
+      if (
+        !query.includeSystemRow &&
+        response.checkStatuses.length > 0 &&
+        checkStatuses.length === 0
+      ) {
+        return { status: "restricted" };
+      }
       // The "System" row is the ONE system status: the triage verdict (open
       // major incident, breaching SLO, ...) combined with the checks' health,
       // like the Systems list and the wall tiles. The verdict is read AS the
@@ -101,7 +137,7 @@ export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQue
         status: "ok",
         frames: [
           buildHealthStatusFrame({
-            response,
+            response: { ...response, checkStatuses },
             includeSystemRow: query.includeSystemRow,
             verdict,
             verdictReason: reason,
@@ -122,12 +158,10 @@ export const healthMetricsSnapshotReader: DashboardSnapshotReader<HealthMetricsQ
         configurationId: query.configurationId,
         configurations,
       });
-      const allowedIds = new Set(
-        await gate({
-          accessRule: healthCheckAccess.status,
-          ids: targets.map((check) => check.id),
-        }),
-      );
+      const allowedIds = await visibleCheckIds({
+        gate,
+        ids: targets.map((check) => check.id),
+      });
       const checks = targets.filter((check) => allowedIds.has(check.id));
       if (targets.length > 0 && checks.length === 0) {
         return { status: "restricted" };

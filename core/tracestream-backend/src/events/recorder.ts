@@ -37,7 +37,6 @@ export function createImportantEventRecorder({
           payload: {
             streamId: input.streamId,
             type: input.type,
-            title: input.title,
           },
         });
       } catch (error) {

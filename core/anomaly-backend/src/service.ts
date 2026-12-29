@@ -835,6 +835,27 @@ export class AnomalyService {
     return map;
   }
 
+  /** The checks with at least one overridden setting on this system. */
+  async listOverriddenConfigurationIds({
+    systemId,
+  }: {
+    systemId: string;
+  }): Promise<string[]> {
+    const rows = await this.db
+      .select()
+      .from(schema.anomalyAssignments)
+      .where(eq(schema.anomalyAssignments.systemId, systemId));
+    const overridden = await Promise.all(
+      rows.map(async (row) => {
+        const { data } = await anomalyAssignmentConfig.parseRecord(
+          toVersionedRecord(row.config),
+        );
+        return Object.keys(data).length > 0 ? [row.configurationId] : [];
+      }),
+    );
+    return overridden.flat();
+  }
+
   async updateAnomalyAssignmentConfig(
     systemId: string,
     configurationId: string,

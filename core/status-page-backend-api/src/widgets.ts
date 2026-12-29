@@ -47,8 +47,8 @@ export interface WidgetResolveContext {
   /**
    * The PUBLIC name of each system the PAGE names anywhere (system id -> label),
    * gathered from every block whose widget declares
-   * {@link StatusWidgetType.publicSystemLabels} (the system-health widget's
-   * per-system label). A widget that prints a system name (incident and
+   * {@link StatusWidgetType.publicSystemLabels} (every built-in block with a
+   * label for a system does). A widget that prints a system name (incident and
    * maintenance feeds) uses it BEFORE the catalog name, so one system never
    * reads "Checkout" in one block and its internal slug in another. Undefined
    * when the context was built without the page layout.
@@ -81,6 +81,22 @@ export interface WidgetSubscriptionCategory {
   label: Text;
   /** Whether a new subscription opts into the category by default. Defaults to `true`. */
   defaultEnabled?: boolean;
+  /**
+   * The message public subscribers get when the plugin's own notification is
+   * written for signed-in people (it names checks, hosts or failures). It is
+   * built from what the page shows anyway, and the notification's own title,
+   * body and link are not used. Omit it only when every text the plugin sends
+   * is written for the public, like an incident update.
+   */
+  publicMessage?(args: WidgetPublicMessageArgs): { title: string; body: string };
+}
+
+/** What a {@link WidgetSubscriptionCategory.publicMessage} is built from. */
+export interface WidgetPublicMessageArgs {
+  /** The system's public name on this page. */
+  systemName: string;
+  /** What changed for the system. */
+  status: "healthy" | "degraded" | "unhealthy";
 }
 
 /** A resource a widget binds to, for edit-time access checks + publish audit. */

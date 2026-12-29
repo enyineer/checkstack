@@ -157,7 +157,7 @@ spec:
 export const systemHealthchecksExtensionDocs: KindExtensionDocs = {
   summary: "Assign health checks to the system, with optional thresholds and satellites.",
   description: [
-    "Each entry assigns one `Healthcheck` to the system, so the check starts running for it. The list is the desired set: checks that are no longer listed are unassigned. An empty or omitted list leaves the assignments untouched.",
+    "Each entry assigns one `Healthcheck` to the system, so the check starts running for it. The list is the desired set: checks that are no longer listed are unassigned. An empty list (`healthchecks: []`) unassigns every check; leaving `healthchecks` out keeps the assignments as they are.",
     "`degradedThreshold` and `unhealthyThreshold` set how many consecutive failures turn the system degraded or down (defaults 2 and 5 when only one is given). `satelliteIds` runs the check from those remote satellites, and `includeLocal` controls whether it also runs from the Checkstack server. `recoverySeconds` is how long the check must keep passing before its problem closes (60 to 86400 seconds, or null for Automatic, about two runs between 2 and 30 minutes). `notificationPolicy` tunes notifications for this assignment only.",
     "Every setting an entry omits follows the check's `assignmentDefaults` (the platform default when the check sets none), and keeps following it when the defaults change. A setting the entry names is an override for this system only. Environments always follow the defaults (the entry has no environment field); retention set on the system page is kept across syncs.",
   ].join("\n\n"),

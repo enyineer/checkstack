@@ -34,7 +34,6 @@ export const TRACESTREAM_IMPORTANT_EVENT = createSignal({
   payloadSchema: z.object({
     streamId: z.string(),
     type: ImportantEventTypeSchema,
-    title: z.string(),
   }),
   // Same per-stream scoping as TRACESTREAM_ACTIVITY.
   scope: { resourceKey: (payload) => payload.streamId },

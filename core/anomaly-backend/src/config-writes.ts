@@ -15,7 +15,9 @@ import type { AnomalyRouterCache } from "./router-cache";
 export interface AnomalyConfigWriterDeps {
   service: Pick<
     AnomalyService,
-    "updateAnomalyConfig" | "updateAnomalyAssignmentConfig"
+    | "updateAnomalyConfig"
+    | "updateAnomalyAssignmentConfig"
+    | "listOverriddenConfigurationIds"
   >;
   cache: Pick<AnomalyRouterCache, "invalidateAnomalies" | "invalidateBaselines">;
   logger: Logger;
@@ -85,6 +87,10 @@ export function createAnomalyConfigWriter(deps: AnomalyConfigWriterDeps) {
       });
       return result;
     },
+
+    /** The checks whose settings are overridden for this system. */
+    listOverriddenConfigurationIds: (args: { systemId: string }) =>
+      service.listOverriddenConfigurationIds(args),
 
     /** Replace the per-assignment (system + health check) overrides. */
     async updateAssignmentConfig({

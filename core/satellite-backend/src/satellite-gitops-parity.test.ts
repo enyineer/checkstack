@@ -228,8 +228,6 @@ describe("Satellite: GitOps and RPC writes have the same side effects", () => {
         payload: {
           satelliteId: seeded.satellite.id,
           status: "offline",
-          name: "eu-west-1",
-          region: "eu-west-1",
         },
       },
     ]);

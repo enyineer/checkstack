@@ -14,6 +14,7 @@ import {
   defineWidgetType,
   type WidgetResolveContext,
   type StatusWidgetTypeExtensionPoint,
+  type WidgetSubscriptionCategory,
 } from "@checkstack/status-page-backend-api";
 import {
   HealthCheckApi,
@@ -24,7 +25,7 @@ import {
 } from "@checkstack/healthcheck-common";
 import type { RpcClient } from "@checkstack/backend-api";
 import { TriageApi, type ScopedIssueStatus } from "@checkstack/triage-common";
-import { worstStatus, type StatusKind, Versioned } from "@checkstack/common";
+import { STATUS_WORD, worstStatus, type StatusKind, Versioned } from "@checkstack/common";
 import {
   healthToStatusKind,
   resolvePublicSystemStatus,
@@ -155,12 +156,12 @@ async function namedSystems({
 }: {
   ctx: WidgetResolveContext;
   ids: string[];
-  /** The page author's own name for a system, which wins. */
+  /** The name this block gives a system, which wins. */
   labelOf?: (id: string) => string | undefined;
 }): Promise<Array<{ id: string; name: string }>> {
   const names = await labelsFor(ctx, ids);
   return ids.flatMap((id) => {
-    const name = labelOf?.(id) ?? names.get(id);
+    const name = labelOf?.(id) ?? ctx.publicSystemLabels?.[id] ?? names.get(id);
     return name === undefined ? [] : [{ id, name }];
   });
 }
@@ -357,6 +358,32 @@ const assertSystems =
     });
   };
 
+/**
+ * What a visitor who subscribed to status changes is told. The notification for
+ * signed-in people names the check, the environment and the failure; the page
+ * shows none of that, so neither does the email.
+ */
+export const HEALTH_SUBSCRIPTION: WidgetSubscriptionCategory = {
+  id: "health",
+  label: "Status changes",
+  defaultEnabled: false,
+  publicMessage: ({ systemName, status }) => {
+    if (status === "healthy") {
+      // One problem is over. Another one can still be open, so this does not
+      // say that the system works again.
+      return {
+        title: `A problem with ${systemName} is resolved`,
+        body: `A problem with **${systemName}** is resolved.`,
+      };
+    }
+    const word = STATUS_WORD[healthToStatusKind(status)].toLowerCase();
+    return {
+      title: `${systemName} is ${word}`,
+      body: `**${systemName}** is ${word}.`,
+    };
+  },
+};
+
 const banner = defineWidgetType({
   // Persisted page configs reference `statuspage.<id>`.
   idNamespace: statusPagePluginMetadata.pluginId,
@@ -378,11 +405,7 @@ const banner = defineWidgetType({
   assertBindingsReadable: assertSystems((c: BannerConfig) => ({
     systemIds: c.systemIds,
   })),
-  subscriptionCategory: {
-    id: "health",
-    label: "Status changes",
-    defaultEnabled: false,
-  },
+  subscriptionCategory: HEALTH_SUBSCRIPTION,
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await bannerScopedIds(config, ctx)),
   async resolveScopedSystemsDetailed({ config, ctx }) {
@@ -446,11 +469,7 @@ const systemHealth = defineWidgetType({
   assertBindingsReadable: assertSystems((c: SystemHealthConfig) => ({
     systemIds: c.items.map((i) => i.systemId),
   })),
-  subscriptionCategory: {
-    id: "health",
-    label: "Status changes",
-    defaultEnabled: false,
-  },
+  subscriptionCategory: HEALTH_SUBSCRIPTION,
   publicSystemLabels: ({ config }) => systemHealthPublicLabels({ config }),
   async resolveScopedSystems({ config, ctx }) {
     const items = await systemHealthScopedItems(config, ctx);
@@ -539,11 +558,7 @@ const groupStatus = defineWidgetType({
   assertBindingsReadable: assertSystems((c: GroupStatusConfig) => ({
     groupIds: [c.groupId],
   })),
-  subscriptionCategory: {
-    id: "health",
-    label: "Status changes",
-    defaultEnabled: false,
-  },
+  subscriptionCategory: HEALTH_SUBSCRIPTION,
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await groupStatusScopedIds(config, ctx)),
   async resolveScopedSystemsDetailed({ config, ctx }) {
@@ -589,11 +604,9 @@ const uptime = defineWidgetType({
   assertBindingsReadable: assertSystems((c: UptimeConfig) => ({
     systemIds: [c.systemId],
   })),
-  subscriptionCategory: {
-    id: "health",
-    label: "Status changes",
-    defaultEnabled: false,
-  },
+  subscriptionCategory: HEALTH_SUBSCRIPTION,
+  publicSystemLabels: ({ config }) =>
+    config.label ? { [config.systemId]: config.label } : {},
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await uptimeScopedIds(config, ctx)),
   async resolveScopedSystemsDetailed({ config: c, ctx }) {
@@ -606,7 +619,10 @@ const uptime = defineWidgetType({
   async resolvePublic({ config: c, ctx }) {
     const names = await labelsFor(ctx, [c.systemId]);
     // A deleted system has no name: the block then says what it shows, never the id.
-    const label = c.label ?? names.get(c.systemId) ?? "Uptime";
+    const label = c.label ??
+      ctx.publicSystemLabels?.[c.systemId] ??
+      names.get(c.systemId) ??
+      "Uptime";
     // Omit this system's uptime when it is outside the page's published
     // environments: emit the blank empty-state DTO (empty bars) the sibling
     // health widgets use for out-of-scope systems, so the single-system uptime
