@@ -7,13 +7,125 @@
  * @module
  */
 
-import { marked } from "marked";
+import { Marked } from "marked";
 import sanitizeHtml from "sanitize-html";
 
-// Configure marked for email-safe HTML
-marked.setOptions({
-  gfm: true, // GitHub Flavored Markdown
-  breaks: true, // Convert \n to <br>
+/** Formatting that may stay in the HTML of a mail. */
+const FORMATTING_TAGS = [
+  "p",
+  "br",
+  "hr",
+  "blockquote",
+  "pre",
+  "code",
+  "span",
+  "div",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "strong",
+  "b",
+  "em",
+  "i",
+  "u",
+  "s",
+  "del",
+  "ins",
+  "sub",
+  "sup",
+  "mark",
+  "ul",
+  "ol",
+  "li",
+  "a",
+  "img",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "caption",
+];
+
+/**
+ * Other HTML that is removed from a message. Left out on purpose: names people
+ * also write as a placeholder (`<address>`, `<input>`, `<source>`). Those stay
+ * in the message as text, like every name that is no HTML at all.
+ */
+const REMOVED_TAGS = [
+  "script",
+  "style",
+  "iframe",
+  "frame",
+  "frameset",
+  "noscript",
+  "template",
+  "embed",
+  "applet",
+  "svg",
+  "g",
+  "path",
+  "math",
+  "html",
+  "head",
+  "body",
+  "meta",
+  "textarea",
+  "canvas",
+  "audio",
+  "video",
+  "picture",
+  "small",
+  "big",
+  "font",
+  "center",
+  "wbr",
+  "kbd",
+  "samp",
+  "abbr",
+  "cite",
+  "dfn",
+  "dl",
+  "dt",
+  "dd",
+  "colgroup",
+  "col",
+  "figure",
+  "figcaption",
+  "article",
+  "aside",
+  "nav",
+  "details",
+];
+
+const MARKUP_TAGS: ReadonlySet<string> = new Set([
+  ...FORMATTING_TAGS,
+  ...REMOVED_TAGS,
+]);
+
+/**
+ * `<timeout>`, `<nil>` or `<service-a>` looks like a tag to a markdown parser,
+ * but it is what the message says. Escaped it stays; the sanitizer would drop it.
+ */
+const keepPlaceholders = (html: string): string =>
+  html.replaceAll(/<\/?([a-z][^\s/<>]*)(?:[\s/][^<>]*)?>/gi, (tag, name: string) =>
+    MARKUP_TAGS.has(name.toLowerCase())
+      ? tag
+      : tag.replace("<", "&lt;").replace(">", "&gt;"),
+  );
+
+// GitHub Flavored Markdown, with \n as <br>.
+const markdownParser = new Marked({
+  gfm: true,
+  breaks: true,
+  renderer: {
+    html: ({ text }) => keepPlaceholders(text),
+  },
 });
 
 /**
@@ -33,46 +145,7 @@ marked.setOptions({
  *   attributes are in the allow-list, so they are removed.
  */
 const EMAIL_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
-  allowedTags: [
-    "p",
-    "br",
-    "hr",
-    "blockquote",
-    "pre",
-    "code",
-    "span",
-    "div",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "strong",
-    "b",
-    "em",
-    "i",
-    "u",
-    "s",
-    "del",
-    "ins",
-    "sub",
-    "sup",
-    "mark",
-    "ul",
-    "ol",
-    "li",
-    "a",
-    "img",
-    "table",
-    "thead",
-    "tbody",
-    "tfoot",
-    "tr",
-    "th",
-    "td",
-    "caption",
-  ],
+  allowedTags: FORMATTING_TAGS,
   allowedAttributes: {
     a: ["href", "name", "title", "target", "rel"],
     img: ["src", "alt", "title", "width", "height"],
@@ -109,11 +182,11 @@ export function sanitizeEmailHtml({ html }: { html: string }): string {
  * ```
  */
 export function markdownToHtml({ markdown }: { markdown: string }): string {
-  // marked.parse can return string | Promise<string>, but with sync config it's
+  // parse can return string | Promise<string>, but with sync config it's
   // always string. `marked` does NOT sanitize, so the rendered HTML is passed
   // through an email-safe sanitizer before it can reach an email body: any
   // `<script>`, `on*=` handler, or `javascript:`/`data:` URL is removed.
-  const rawHtml = marked.parse(markdown) as string;
+  const rawHtml = markdownParser.parse(markdown) as string;
   return sanitizeEmailHtml({ html: rawHtml });
 }
 
