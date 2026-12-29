@@ -165,7 +165,6 @@ export async function executeAssignment(
       hooks: {
         getCollector: (entry) =>
           collectorRegistry.getCollector(entry.collectorId),
-        storageKeyOf: (entry) => entry.id,
         // JIT run-secret (secretEnv) fetch, only for collectors that declare
         // one. Held in memory for this run; never persisted.
         resolveSecretEnv: async (entry) =>
