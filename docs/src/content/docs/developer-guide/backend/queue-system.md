@@ -273,12 +273,12 @@ Start from the scaffold: `bun run create` (or `bunx create-checkstack-plugin`) h
 A backend is a `QueuePlugin`: metadata, a versioned config, declared capabilities and a factory for `Queue` objects.
 
 ```ts
-import { secret, Versioned } from "@checkstack/common";
+import { field, secret, Versioned } from "@checkstack/common";
 import type { CreateQueueArgs, Queue, QueuePlugin } from "@checkstack/queue-api";
 import { z } from "zod";
 
 const configSchema = z.object({
-  servers: z.string().min(1).max(1000).describe("NATS server addresses"),
+  servers: field.text({ destination: true }).min(1).max(1000).describe("NATS server addresses"),
   password: secret().max(4096).optional().describe("Password"),
   concurrency: z
     .number()
@@ -316,7 +316,7 @@ export class NatsQueuePlugin implements QueuePlugin<NatsConfig> {
 }
 ```
 
-A secret needs `secret()`: a plain string is stored unencrypted. Every string and number needs bounds and a description, or the platform refuses the backend.
+A secret needs `secret()`: a plain string is stored unencrypted. Mark each field that says where the backend connects with `destination: true` (`field.text`) or `"x-destination": true` (`configString`, `configNumber`): the platform then asks for the secret again when that field changes, instead of sending the stored one to another server. Every string and number needs bounds and a description, or the platform refuses the backend.
 
 Register it from an `init` that declares the contribution, so it exists before the first plugin asks for a queue, and fold the [instance namespace](/checkstack/developer-guide/architecture/parallel-instances/) into every name on the server:
 

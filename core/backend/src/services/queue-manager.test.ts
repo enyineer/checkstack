@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   SECRET_CLEAR_SENTINEL,
   Versioned,
+  field,
   secret,
   type ConnectionTestOutcome,
   type Logger,
@@ -610,7 +611,8 @@ describe("QueueManagerImpl — setActiveBackend (provider selection + lifecycle)
     const used: unknown[] = [];
     const redis = fakePlugin("redis", {
       configSchema: z.object({
-        host: z.string().max(200).describe("Host"),
+        host: field.text({ destination: true }).max(200).describe("Host"),
+        size: z.number().min(1).max(9).default(1).describe("Size"),
         password: secret().max(200).optional().describe("Password"),
       }),
       queueFactory: () => new FakeQueue({}),
@@ -627,17 +629,47 @@ describe("QueueManagerImpl — setActiveBackend (provider selection + lifecycle)
     });
     used.length = 0;
 
-    await manager.testBackend({ pluginId: "redis", config: { host: "b" } });
-    await manager.setActiveBackend({ pluginId: "redis", config: { host: "b", password: "" } });
-    for (const value of used) expect(value).toEqual({ host: "b", password: "stored-pw" });
-    expect(manager.getActiveConfig()).toEqual({ host: "b", password: "stored-pw" });
+    await manager.testBackend({ pluginId: "redis", config: { host: "a", size: 2 } });
+    await manager.setActiveBackend({
+      pluginId: "redis",
+      config: { host: "a", size: 2, password: "" },
+    });
+    expect(used.length).toBeGreaterThan(1);
+    const complete = { host: "a", size: 2, password: "stored-pw" };
+    for (const value of used) expect(value).toEqual(complete);
+    expect(manager.getActiveConfig()).toEqual(complete);
+
+    // Another server does not get the stored password, by a test or by a save.
+    used.length = 0;
+    for (const config of [{ host: "b" }, { host: "b", password: "" }]) {
+      for (const send of [
+        () => manager.testBackend({ pluginId: "redis", config }),
+        () => manager.setActiveBackend({ pluginId: "redis", config }),
+      ]) {
+        const error = await send().then(
+          () => undefined,
+          (error_: unknown) => error_,
+        );
+        expect(error).toMatchObject({
+          code: "BAD_REQUEST",
+          data: { code: "CONFIG_VALIDATION", issues: [{ path: ["password"] }] },
+        });
+      }
+    }
+    expect(used).toEqual([]);
+    // Typed again it may go there, also when it is the same one.
+    await manager.testBackend({
+      pluginId: "redis",
+      config: { host: "b", password: "stored-pw" },
+    });
+    expect(used.at(-1)).toMatchObject({ host: "b", password: "stored-pw" });
 
     await manager.setActiveBackend({
       pluginId: "redis",
       config: { host: "b", password: SECRET_CLEAR_SENTINEL },
     });
-    expect(used.at(-1)).toEqual({ host: "b" });
-    expect(config.store.get("redis")).toEqual({ host: "b" });
+    expect(used.at(-1)).toEqual({ host: "b", size: 1 });
+    expect(config.store.get("redis")).toEqual({ host: "b", size: 1 });
   });
 });
 

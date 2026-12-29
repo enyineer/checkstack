@@ -4,7 +4,7 @@ import type {
   QueueCapabilities,
   QueuePlugin,
 } from "@checkstack/queue-api";
-import { field, secret, Versioned } from "@checkstack/common";
+import { configNumber, field, secret, Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { BullMQQueue } from "./bullmq-queue";
 import { QueueHousekeeping } from "./housekeeping";
@@ -14,13 +14,19 @@ import { composeEffectiveKeyPrefix } from "./key-prefix";
 
 const configSchema = z.object({
   host: field
-    .ui(z.string().min(1).max(253), {
+    .text({
       label: "Host",
       description: "The name or address of the Redis server.",
+      destination: true,
     })
+    .min(1)
+    .max(253)
     .default("localhost"),
   port: field
-    .ui(z.number().int().min(1).max(65_535), { label: "Port", description: "Usually 6379." })
+    .ui(configNumber({ "x-destination": true }).int().min(1).max(65_535), {
+      label: "Port",
+      description: "Usually 6379.",
+    })
     .default(6379),
   password: secret()
     .max(4096)

@@ -24,6 +24,7 @@
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/pluginmanager-common": "workspace:*",
     "@checkstack/queue-api": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
     "@checkstack/signal-backend": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/updates-backend-api": "workspace:*",

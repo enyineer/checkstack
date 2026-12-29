@@ -159,6 +159,9 @@ export class CacheManagerImpl implements CacheManager {
       delete: (args) => this.activeProvider.delete(args),
       deleteByPrefix: (args) => this.activeProvider.deleteByPrefix(args),
       has: (args) => this.activeProvider.has(args),
+      isShared: () =>
+        this.registry.getPlugin(this.resolveActiveId())?.capabilities
+          .distributed ?? false,
       getStats: async (): Promise<CacheStats> => {
         const provider = this.activeProvider;
         if (provider.getStats) {
@@ -537,12 +540,15 @@ export class CacheManagerImpl implements CacheManager {
         `🔄 Cache configuration changed (v${this.configVersion} → v${pointer.version}), reloading...`,
       );
       const plugin = this.registry.getPlugin(pointer.activePluginId);
+      // Read before anything changes: when it fails, this pod keeps its cache
+      // and its version, and the next poll tries again.
+      const config = plugin ? await this.loadConfigOf({ plugin }) : undefined;
       const previous = this.activeProvider;
       this.pointerId = pointer.activePluginId;
       this.configVersion = pointer.version;
       this.activeProvider = nullProvider;
       if (plugin) {
-        this.activeConfig = await this.loadConfigOf({ plugin });
+        this.activeConfig = config;
         this.initializeProvider();
       } else {
         this.markUnavailable({

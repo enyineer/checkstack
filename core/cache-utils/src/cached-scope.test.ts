@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { CacheManager, CacheProvider } from "@checkstack/cache-api";
-import { createCachedScope } from "./cached-scope";
+import { createCachedScope, type CachedScope } from "./cached-scope";
 
 function createMemoryProvider(): CacheProvider {
   const store = new Map<string, unknown>();
@@ -413,6 +413,94 @@ describe("createCachedScope", () => {
 
       await scopeA.invalidatePrefix({ prefix: "" });
       expect(await scopeB.provider.get<string>({ key: "x" })).toBe("2");
+    });
+
+    // One instance, and the invalidation on another one that shares the cache.
+    for (const distributed of [false, true]) {
+      const where = distributed ? "on another instance" : "here";
+      const setup = () => {
+        const provider: CacheProvider = {
+          ...createMemoryProvider(),
+          isShared: () => distributed,
+        };
+        const cacheManager = createManager(provider);
+        const reader = createCachedScope({ cacheManager, pluginId: "p" });
+        const writer = distributed
+          ? createCachedScope({ cacheManager, pluginId: "p" })
+          : reader;
+        return { provider, reader, writer };
+      };
+
+      for (const invalidate of ["key", "prefix"] as const) {
+        const run = (scope: CachedScope) =>
+          invalidate === "key"
+            ? scope.invalidate({ key: "team:1" })
+            : scope.invalidatePrefix({ prefix: "team:" });
+
+        it(`an invalidation by ${invalidate} ${where} keeps a running load from caching`, async () => {
+          const { provider, reader, writer } = setup();
+          let database = "old";
+          const gate = deferred<void>();
+          const started = deferred<void>();
+          const loader = async () => {
+            const value = database;
+            started.resolve();
+            await gate.promise;
+            return value;
+          };
+          const reading = reader.wrap({ key: "team:1", loader });
+          await started.promise;
+          database = "new";
+          await run(writer);
+          gate.resolve();
+          expect(await reading).toBe("old");
+          expect(await provider.has({ key: "p:team:1" })).toBe(false);
+          expect(
+            await reader.wrap({ key: "team:1", loader: async () => database }),
+          ).toBe("new");
+        });
+
+        it(`the same for a batched load (${invalidate}, ${where})`, async () => {
+          const { provider, reader, writer } = setup();
+          const gate = deferred<string[]>();
+          const started = deferred<void>();
+          const reading = reader.wrapManyBatched({
+            ids: ["1", "2"],
+            keyFor: (id) => `team:${id}`,
+            load: () => {
+              started.resolve();
+              return gate.promise;
+            },
+          });
+          await started.promise;
+          await run(writer);
+          gate.resolve(["old", "old"]);
+          expect(await reading).toEqual(["old", "old"]);
+          expect(await provider.has({ key: "p:team:1" })).toBe(false);
+          expect(await provider.has({ key: "p:team:2" })).toBe(invalidate === "key");
+        });
+      }
+    }
+
+    it("a load that lost its place does not end the single flight of the next one", async () => {
+      const scope = createCachedScope({
+        cacheManager: createManager(createMemoryProvider()),
+        pluginId: "p",
+      });
+      const [first, second] = [deferred<string>(), deferred<string>()];
+      const a = scope.wrap({ key: "k", loader: () => first.promise });
+      await Bun.sleep(1);
+      await scope.invalidate({ key: "k" });
+      const loader = mock(() => second.promise);
+      const b = scope.wrap({ key: "k", loader });
+      await Bun.sleep(1);
+      first.resolve("old");
+      await a;
+      const c = scope.wrap({ key: "k", loader });
+      await Bun.sleep(1);
+      second.resolve("new");
+      expect(await Promise.all([b, c])).toEqual(["new", "new"]);
+      expect(loader).toHaveBeenCalledTimes(1);
     });
 
     it("epoch check prevents an in-flight loader from writing stale data after invalidation", async () => {

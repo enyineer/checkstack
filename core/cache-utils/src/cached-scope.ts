@@ -58,9 +58,8 @@ export interface CachedScope {
    * SAME ORDER as the miss array.
    *
    * Unlike a hand-rolled `provider.get` + batched query + `provider.set`, this
-   * carries the SAME epoch guard as {@link wrap}: the epoch of each miss key is
-   * captured before {@link load} runs, and a value is only written back if the
-   * key was not invalidated during the load. So a mutation that invalidates a
+   * carries the SAME guard as {@link wrap}: a value is only written back if its
+   * key was not invalidated while {@link load} ran. So a mutation that invalidates a
    * key mid-load truly wins the race and cannot be clobbered by an in-flight
    * loader's stale write - matching {@link wrap}'s guarantee for a batched read.
    */
@@ -88,6 +87,18 @@ export interface CachedScope {
   /** The underlying scoped {@link CacheProvider}, exposed for advanced cases. */
   readonly provider: CacheProvider;
 }
+
+interface RunningLoad {
+  key: string;
+  /** Its key was invalidated since it started. */
+  stale: boolean;
+}
+
+/** Longer than any load; a marker that expires during one counts as changed. */
+const MARKER_TTL_MS = 5 * 60_000;
+/** Control characters, so no key or prefix of a plugin meets them. */
+const PREFIX_MARKER = "\u0001invalidated";
+const keyMarker = (key: string): string => `${PREFIX_MARKER}:${key}`;
 
 /**
  * Create a {@link CachedScope} for a plugin. All keys are automatically
@@ -121,23 +132,85 @@ export function createCachedScope({
 
   const inflight = new Map<string, Promise<unknown>>();
   /**
-   * Per-key epoch counter. Incremented on every invalidate so that an
-   * in-flight loader started before invalidation cannot write stale data
-   * to the cache after invalidation completes. The mutation path therefore
-   * truly wins the race even if a reader had already begun a DB query
-   * against pre-mutation state.
+   * The loads running in this process, by key. An invalidation marks the ones
+   * it covers, and a marked load does not write its value: it may have read the
+   * data from before the mutation. The mutation path therefore truly wins the
+   * race even if a reader had already begun a DB query.
    */
-  const epochs = new Map<string, number>();
+  const loads = new Set<RunningLoad>();
+
+  /**
+   * On a cache several instances share, a load of ANOTHER instance has to
+   * notice the invalidation too. It leaves a marker in the cache, which a load
+   * compares before it reads the data and before it writes the value.
+   */
+  const isShared = (): boolean => provider.isShared?.() ?? false;
+
+  async function readMarker(name: string): Promise<string | undefined> {
+    try {
+      return await provider.get<string>({ key: name });
+    } catch (error) {
+      reportError("get", error);
+      return undefined;
+    }
+  }
+
+  async function writeMarker(name: string): Promise<void> {
+    if (!isShared()) return;
+    try {
+      await provider.set({
+        key: name,
+        value: crypto.randomUUID(),
+        ttlMs: MARKER_TTL_MS,
+      });
+    } catch (error) {
+      reportError("set", error);
+    }
+  }
+
+  /** Start loads of `keys`; `write` stores a value unless its key changed. */
+  async function beginLoads({ keys }: { keys: readonly string[] }) {
+    const started = keys.map((key): RunningLoad => ({ key, stale: false }));
+    for (const load of started) loads.add(load);
+    const shared = isShared();
+    const readMarkers = () =>
+      Promise.all([
+        readMarker(PREFIX_MARKER),
+        ...keys.map((key) => readMarker(keyMarker(key))),
+      ]);
+    const before = shared ? await readMarkers() : undefined;
+    return {
+      write: async ({
+        values,
+        ttlMs,
+      }: {
+        values: readonly unknown[];
+        ttlMs: number | undefined;
+      }): Promise<void> => {
+        const after = before ? await readMarkers() : undefined;
+        if (before?.[0] !== after?.[0]) return;
+        await Promise.all(
+          started.map(async (load, index) => {
+            if (load.stale || before?.[index + 1] !== after?.[index + 1]) return;
+            try {
+              await provider.set({ key: load.key, value: values[index], ttlMs });
+            } catch (error) {
+              reportError("set", error);
+            }
+          }),
+        );
+      },
+      end: () => {
+        for (const load of started) loads.delete(load);
+      },
+    };
+  }
 
   const reportError = (op: CacheOperation, error: unknown) => {
     if (onError) {
       onError({ op, error });
     }
   };
-
-  function bumpEpoch(key: string): void {
-    epochs.set(key, (epochs.get(key) ?? 0) + 1);
-  }
 
   async function wrap<T>({
     key,
@@ -164,28 +237,26 @@ export function createCachedScope({
     }
 
     const ttlMs = ttlOverride ?? defaultTtlMs;
-    const startEpoch = epochs.get(key) ?? 0;
     const loading = (async () => {
+      const load = await beginLoads({ keys: [key] });
       try {
         const value = await loader();
-        if ((epochs.get(key) ?? 0) === startEpoch) {
-          try {
-            await provider.set({ key, value, ttlMs });
-          } catch (error) {
-            reportError("set", error);
-          }
-        }
-        // If epoch changed, an invalidation happened during the load —
-        // do NOT write the (now stale) value. The caller still receives
-        // it (their read began before the mutation), but the next reader
-        // will go to the DB and see the post-mutation state.
+        // After an invalidation during the load this writes nothing. The caller
+        // still receives the value (their read began before the mutation), but
+        // the next reader goes to the DB and sees the post-mutation state.
+        await load.write({ values: [value], ttlMs });
         return value;
       } finally {
-        inflight.delete(key);
+        load.end();
       }
     })();
     inflight.set(key, loading);
-    return loading;
+    try {
+      return await loading;
+    } finally {
+      // An invalidation may have let a newer load take the place.
+      if (inflight.get(key) === loading) inflight.delete(key);
+    }
   }
 
   async function wrapMany<Id, T>({
@@ -246,30 +317,26 @@ export function createCachedScope({
     }
 
     if (missIndices.length > 0) {
-      // Capture each miss key's epoch BEFORE loading, so a concurrent
-      // invalidate during the load prevents its stale write (same guard as wrap).
-      const startEpochs = missIndices.map((i) => epochs.get(keys[i]!) ?? 0);
-      const loaded = await load(missIndices.map((i) => ids[i]!));
-      await Promise.all(
-        missIndices.map(async (i, j) => {
-          const value = loaded[j]!;
-          result[i] = value;
-          if ((epochs.get(keys[i]!) ?? 0) === startEpochs[j]) {
-            try {
-              await provider.set({ key: keys[i]!, value, ttlMs });
-            } catch (error) {
-              reportError("set", error);
-            }
-          }
-        }),
-      );
+      // The same guard as in wrap.
+      const running = await beginLoads({
+        keys: missIndices.map((i) => keys[i]!),
+      });
+      try {
+        const loaded = await load(missIndices.map((i) => ids[i]!));
+        for (const [j, i] of missIndices.entries()) result[i] = loaded[j]!;
+        await running.write({ values: loaded, ttlMs });
+      } finally {
+        running.end();
+      }
     }
     return result;
   }
 
   async function invalidate({ key }: { key: string }): Promise<void> {
-    bumpEpoch(key);
+    for (const load of loads) if (load.key === key) load.stale = true;
     inflight.delete(key);
+    // Before the delete: a load that misses the marker is deleted with the rest.
+    await writeMarker(keyMarker(key));
     try {
       await provider.delete({ key });
     } catch (error) {
@@ -287,16 +354,18 @@ export function createCachedScope({
         inflight.delete(key);
       }
     }
-    for (const key of epochs.keys()) {
-      if (key.startsWith(prefix)) {
-        bumpEpoch(key);
-      }
-    }
+    for (const load of loads) if (load.key.startsWith(prefix)) load.stale = true;
+    // One marker for every prefix: a load of another prefix is then not cached
+    // once, which costs one more read.
+    await writeMarker(PREFIX_MARKER);
     try {
       return await provider.deleteByPrefix({ prefix });
     } catch (error) {
       reportError("deleteByPrefix", error);
       return 0;
+    } finally {
+      // Deleting everything also deleted the marker.
+      if (prefix === "") await writeMarker(PREFIX_MARKER);
     }
   }
 
