@@ -375,7 +375,7 @@ A check can hold several items of the same type, for example two HTTP requests. 
 |---|---|---|
 | `normal → suspicious` | Silent | Transient noise is absorbed without alerting operators. |
 | `suspicious → anomaly` | **Confirmed** notification | Fires after the confirmation window is met (default 3 for spikes, 2 for drifts). |
-| `suspicious → normal` | Silent | The row is deleted - transient spike absorbed. Emits `ANOMALY_STATE_CHANGED` with `newState: "cleared"` (see below). |
+| `suspicious → normal` | Silent | The row is deleted - transient spike absorbed. Emits `ANOMALY_STATE_CHANGED` (see below). |
 | `anomaly → recovered` | **Recovered** notification | Importance: `info` ("Good news"). Fires on either the baseline-relative path or the self-resolution path (see [self-resolution](#self-resolution-new-normal)). |
 | `anomaly → recovered`, detection turned off | **Closed** notification | See [when nothing measures the value](#when-nothing-measures-the-value). |
 | `recovered → deleted` | None | Recovered rows stay in the history for 30 days. A row that holds a settled level stays until the level is forgotten. |
@@ -387,14 +387,9 @@ A recovered row is history: a new deviation of the same field opens a new row ne
 broadcasts `ANOMALY_STATE_CHANGED`, because a suspicious row is rendered on the
 dashboard (the "Suspicious behavior" badge and system signal) and must
 disappear the moment it clears. A suspicious row is DELETED rather than moved to
-`recovered`, so it has no persisted state left to report; the signal carries the
-dedicated `newState: "cleared"` for that case.
-
-> [!IMPORTANT]
-> Do not treat `cleared` as `recovered` when deciding whether to alert. A
-> `suspicious` row never produced a "confirmed" notification, so clearing it must
-> not produce a "recovered" one. The two values are distinct precisely so an
-> automation subscribed to `recovered` does not fire for a transient suspicion.
+`recovered`: it never produced a "confirmed" notification, so clearing it does
+not produce a "recovered" one either. The signal carries ids only, because every
+signed-in browser receives it. Read the state through the API.
 
 ### Confirmation windows
 
@@ -494,7 +489,7 @@ The anomaly plugin broadcasts three signals on the platform signal bus ([core/an
 
 | Signal | Payload | When |
 |---|---|---|
-| `ANOMALY_STATE_CHANGED` | `{ systemId, anomalyId, newState }` | Any anomaly row transitions state. `newState` is `suspicious` / `anomaly` / `recovered` / `cleared` - the last means an unconfirmed suspicious row was deleted, so it has no persisted state (see [states](#states-of-a-spike-or-drift)). |
+| `ANOMALY_STATE_CHANGED` | `{ systemId, anomalyId }` | Any anomaly row transitions state, or an unconfirmed suspicious row is deleted (see [states](#states-of-a-spike-or-drift)). |
 | `ANOMALY_BASELINE_UPDATED` | `{ systemId, configurationId, environmentId, fieldPath }` | The hourly analyzer has recomputed a baseline. |
 | `ANOMALY_TREND_DETECTED` | `{ systemId, anomalyId, fieldPath }` | A drift row transitioned to confirmed `anomaly`. |
 

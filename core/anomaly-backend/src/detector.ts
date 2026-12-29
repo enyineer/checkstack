@@ -361,7 +361,6 @@ export async function processCheckCompleted({
             payload: {
               systemId,
               anomalyId: inserted.id,
-              newState: "suspicious",
             },
           });
         }
@@ -393,7 +392,6 @@ export async function processCheckCompleted({
               payload: {
                 systemId,
                 anomalyId: existingAnomaly.id,
-                newState: "anomaly",
               },
             });
           }
@@ -461,7 +459,6 @@ export async function processCheckCompleted({
               payload: {
                 systemId,
                 anomalyId: existingAnomaly.id,
-                newState: "anomaly",
               },
             });
           }
@@ -532,7 +529,6 @@ export async function processCheckCompleted({
                 payload: {
                   systemId,
                   anomalyId: existingAnomaly.id,
-                  newState: "recovered",
                 },
               });
             }
@@ -596,7 +592,6 @@ export async function processCheckCompleted({
               payload: {
                 systemId,
                 anomalyId: existingAnomaly.id,
-                newState: "cleared",
               },
             });
           }
@@ -631,7 +626,6 @@ export async function processCheckCompleted({
               payload: {
                 systemId,
                 anomalyId: existingAnomaly.id,
-                newState: "recovered",
               },
             });
           }

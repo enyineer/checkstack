@@ -544,11 +544,7 @@ export async function recomputeSystemRollupHealth(args: {
       if (newState.status !== previousState.status) {
         await signalService?.broadcast({
           signal: SYSTEM_STATUS_CHANGED,
-          payload: {
-            systemId,
-            previousStatus: previousState.status,
-            newStatus: newState.status,
-          },
+          payload: { systemId },
         });
       }
       // System hub: the failing-check list moves with the per-check vector,
@@ -943,7 +939,7 @@ export async function persistRunAndReact(params: {
       await react("telling the open pages about the status change", async () => {
         await signalService.broadcast({
           signal: SYSTEM_STATUS_CHANGED,
-          payload: { systemId, previousStatus, newStatus },
+          payload: { systemId },
         });
         await signalService.broadcast({
           signal: SYSTEM_SITUATION_CHANGED,

@@ -225,10 +225,7 @@ describe("Satellite: GitOps and RPC writes have the same side effects", () => {
       {
         kind: "signal",
         id: SATELLITE_STATUS_CHANGED.id,
-        payload: {
-          satelliteId: seeded.satellite.id,
-          status: "offline",
-        },
+        payload: { satelliteId: seeded.satellite.id },
       },
     ]);
     expect(gitops.store.rows.size).toBe(0);

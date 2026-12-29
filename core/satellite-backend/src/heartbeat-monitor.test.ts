@@ -108,10 +108,7 @@ describe("HeartbeatMonitor", () => {
       SATELLITE_STATUS_CHANGED.id,
     );
     expect(recorded).toHaveLength(1);
-    expect(recorded[0].payload).toEqual({
-      satelliteId: "sat-1",
-      status: "offline",
-    });
+    expect(recorded[0].payload).toEqual({ satelliteId: "sat-1" });
   });
 
   it("is idempotent: re-running after the durable flip is a no-op (any pod, redelivery)", async () => {

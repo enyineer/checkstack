@@ -419,7 +419,6 @@ describe("evaluateDrift", () => {
       expect((args[0] as { payload: Record<string, unknown> }).payload).toMatchObject({
         systemId: baseProps.systemId,
         anomalyId: "drift-1",
-        newState: "cleared",
       });
       // A never-confirmed suspicion never notified, so clearing must not either.
       expect(notificationClient.notifyFollowers).not.toHaveBeenCalled();

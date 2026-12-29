@@ -43,25 +43,13 @@ export * from "./notifications";
 import { createSignal } from "@checkstack/signal-common";
 import { anomalyAccess as anomalySignalAccess } from "./access";
 import { z } from "zod";
-import { AnomalyStateSchema } from "./schema";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * States a broadcast anomaly transition can carry. A superset of the persisted
- * {@link AnomalyStateSchema}: a `suspicious` row that never reaches its
- * confirmation threshold is DELETED rather than moved to `recovered`, so it has
- * no persisted state left to report. `cleared` is that transition. Consumers
- * must treat it exactly like `recovered` for the purpose of dropping the row
- * from any active feed, but it is deliberately a distinct value so an
- * automation that fires on `recovered` ("the anomaly we alerted about is over")
- * does not also fire for a transient suspicion that was never confirmed and
- * therefore never notified about.
+ * Broadcast on every state change of an anomaly, and when an unconfirmed one is
+ * deleted. It says which anomaly, not its state: every signed-in browser
+ * receives it.
  */
-export const AnomalyStateChangeSchema = z.enum([
-  ...AnomalyStateSchema.options,
-  "cleared",
-]);
-
 export const ANOMALY_STATE_CHANGED = createSignal({
   plugin: pluginMetadata,
   // Anonymous sockets get it only when the Anonymous role holds this rule.
@@ -71,7 +59,6 @@ export const ANOMALY_STATE_CHANGED = createSignal({
   payloadSchema: z.object({
     systemId: z.string(),
     anomalyId: z.string(),
-    newState: AnomalyStateChangeSchema,
   }),
 });
 
