@@ -296,6 +296,7 @@ function createMockDbForRouter() {
 
 function makeRouter({
   appAccessRules = [],
+  appTeamIds = [],
   targets,
   attention,
 }: {
@@ -303,6 +304,7 @@ function makeRouter({
   attention?: { findActiveMany: (keys: Array<{ automationId: string }>) => Promise<Map<string, { summary: string | null }>> };
   /** Access rules every bindable service account holds. */
   appAccessRules?: string[];
+  appTeamIds?: string[];
   /**
    * Outcome + target registries (outcomes are compiled into the trigger
    * registry), as `index.ts` wires them.
@@ -367,7 +369,7 @@ function makeRouter({
       id: applicationId,
       name: applicationId,
       roles: [],
-      teamIds: [],
+      teamIds: appTeamIds,
       accessRules: appAccessRules,
     }),
   });
@@ -1423,6 +1425,28 @@ describe("updateAutomation runAs re-check (confused deputy)", () => {
         { context: teamManager },
       ),
     ).rejects.toThrow(/not allowed to run an automation as/);
+  });
+
+  it("rejects a service account in a team the caller is not in", async () => {
+    const h = makeRouter({ appTeamIds: ["payments"] });
+    const created = await seed(h);
+    const edit = (teamIds: string[]) =>
+      call(
+        h.router.updateAutomation,
+        { id: created.id, definition: { ...sampleDefinition, max_runs: 20 } },
+        {
+          context: createMockRpcContext({
+            user: {
+              type: "user",
+              id: "team-manager",
+              accessRules: ["automation.automation.manage"],
+              teamIds,
+            },
+          }),
+        },
+      );
+    await expect(edit([])).rejects.toThrow(/in a team you are not in/);
+    await edit(["payments"]);
   });
 
   it("still allows a name-only edit by that caller", async () => {

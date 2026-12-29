@@ -262,7 +262,7 @@ triggers:
 Every automation runs as a **service account**: an application identity with its own permissions, not your account. This is the platform's main safety boundary for automations.
 
 - Every action authenticates as that service account, so an automation can never do more than its account is allowed.
-- You can only choose a service account whose permissions are a **subset of your own**. You can never grant an automation more authority than you hold.
+- You can only choose a service account whose permissions are a **subset of your own**, and that is only in teams you are in. You can never grant an automation more authority than you hold.
 - The same check applies when you change the **actions or triggers** of an automation that already runs as a service account: you can only rewrite what it does if you could have chosen that account yourself. Renaming, regrouping, or enabling and disabling it does not need this.
 - Referencing a secret (`${{ secrets.NAME }}`, or a script action's secret-to-env mapping) that the automation did not already use requires a role that lets you manage all automations, or the **Use secrets in configuration** permission.
 - Credential fields of a step (such as the bearer token, Basic password or auth header value of **Send webhook**) accept either a typed value or a `${{ secrets.NAME }}` reference. A typed value is moved into encrypted storage when you save and is never shown again: the editor, the API and the assistant only see an opaque placeholder, and saving without touching the field keeps it. A reference is resolved right before the step runs. Neither appears in run output, dry runs or **Test this step** results, and a reference that cannot be resolved fails the step instead of sending the reference text.

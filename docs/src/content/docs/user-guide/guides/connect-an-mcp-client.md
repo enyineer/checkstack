@@ -17,6 +17,9 @@ You need an account that can manage authentication strategies (`auth.strategies.
 
 Saving applies to every replica of a multi-pod deployment, no restart needed.
 
+> [!IMPORTANT]
+> AI tools can only sign in when `BASE_URL` starts with `https://` or names this machine (`http://localhost:3000`). With another plain `http://` address the switch cannot be turned on, and the message names the address to change. If it is already on, Checkstack starts without the AI tools endpoint and logs an error.
+
 > [!WARNING]
 > While dynamic client registration is on, any client that can reach your instance can register itself, limited per IP by the rate limit. A registered client still needs a Checkstack user to sign in and approve it, and it only gets that user's access. You can turn registration off again once your clients have registered: they keep working, and new clients can no longer register.
 
@@ -27,8 +30,8 @@ You do not need to be an admin to connect your own agent. Once the server is ena
 Every client signs in the same way. When it first connects, it opens a browser window:
 
 1. Sign in to Checkstack, if you are not signed in already.
-2. Review the consent screen. It names the client and the requested access (`checkstack:read` and `checkstack:write`).
-3. Choose **What may this connection change?**: **None (read-only)** (the default), **Non-destructive (create and update)**, or **All (including delete and revoke)**. The choices stop at the admin ceiling, so an option an admin turned off is not offered. This choice is stored with the connection and applies only to it; reconnect to change it.
+2. Review the consent screen. It names the client and the access it gets.
+3. Choose **What may this connection change?**: **None (read-only)** (the default), **Non-destructive (create and update)**, or **All (including delete and revoke)**. The choices stop at the admin ceiling, so an option an admin turned off is not offered. With **None (read-only)**, permissions to change things are left out and not shown. This choice is stored with the connection and applies only to it; reconnect to change it.
 4. Click **Allow**. The browser hands the authorization back to the client and you can close the tab.
 
 ### Claude Code

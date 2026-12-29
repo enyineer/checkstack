@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { useLocation } from "react-router";
 import {
   act,
+  adminPersona,
   cleanup,
   fireEvent,
   guestPersona,
@@ -11,6 +12,7 @@ import {
   provideApi,
   renderPlugin,
   waitFor,
+  type Persona,
 } from "@checkstack/test-utils-frontend";
 import {
   AuthApi,
@@ -29,7 +31,10 @@ import * as realAuthClient from "../lib/auth-client";
 type Answer = { data?: unknown; error?: { code?: string; message?: string; status: number } };
 const answers: Record<string, () => Promise<Answer>> = {};
 const requests: { call: string; body: unknown }[] = [];
-const call = (name: string) => async (body: unknown) => {
+/** What the pages posted with the raw `$fetch(path, { body })`. */
+const sentBodies: unknown[] = [];
+const call = (name: string) => async (body: unknown, options?: { body?: unknown }) => {
+  if (options?.body) sentBodies.push(options.body);
   requests.push({ call: name, body });
   const answer = answers[name];
   if (!answer) throw new Error(`Unexpected request: ${name}`);
@@ -68,6 +73,7 @@ beforeEach(() => {
   opened = [];
   browserSearch = "";
   requests.length = 0;
+  sentBodies.length = 0;
   cookies = new Map();
   Object.defineProperty(document, "cookie", {
     configurable: true,
@@ -139,10 +145,12 @@ const mount = ({
   ui,
   procedures = {},
   search,
+  as = guestPersona(),
 }: {
   ui: ReactElement;
   procedures?: Procedures;
   search?: string;
+  as?: Persona;
 }) =>
   renderPlugin({
     ui: (
@@ -151,7 +159,7 @@ const mount = ({
         <Address />
       </>
     ),
-    as: guestPersona(),
+    as,
     ...(search ? { search } : {}),
     apis: [
       mockApi(AuthApi, {
@@ -263,6 +271,28 @@ describe("sign in", () => {
       expect(view.getByRole("button", { name: "Signing in..." }).hasAttribute("disabled")).toBe(true);
       cleanup();
     }
+  });
+
+  it("a redirect method (SAML) leaves the app: the server starts the sign-in", async () => {
+    const view = await mount({
+      ui: <LoginPage />,
+      procedures: {
+        getEnabledStrategies: async () => [
+          {
+            id: "saml",
+            label: "SAML",
+            kind: "external" as const,
+            requiresManualRegistration: false,
+            supportsConnect: false,
+            clientFlow: { type: "redirect" as const, target: "/api/auth-saml/saml/login" },
+          },
+        ],
+      },
+    });
+    const before = view.getByTestId("address").textContent;
+    fireEvent.click(await view.findByRole("button", { name: /SAML/ }));
+    await waitFor(() => expect(opened).toEqual(["/api/auth-saml/saml/login"]));
+    expect(view.getByTestId("address").textContent).toBe(before);
   });
 
   it("methods cannot be read: says it and asks again on the button (GH-13)", async () => {
@@ -666,5 +696,64 @@ describe("cards that explain a failure", () => {
     });
     expect(view.getByText("Go back to the app you came from and connect again.")).toBeTruthy();
     expect(waysOn(view)).toEqual(["Go to Checkstack"]);
+  });
+});
+
+describe("connecting an app", () => {
+  const MARKERS = "checkstack:write:none checkstack:write:safe checkstack:write";
+  const connect = async ({
+    scope,
+    writeTools,
+  }: {
+    scope: string;
+    writeTools: () => Promise<"none" | "non-destructive" | "all">;
+  }) => {
+    const search = `?${new URLSearchParams({ client_id: "abc", scope, sig: "x" })}`;
+    answers.$fetch = async () => ({ data: { client_name: "Claude" } });
+    return mount({
+      ui: <OAuthConsentPage />,
+      search,
+      as: adminPersona(),
+      procedures: {
+        getMcpConnectionInfo: async () => ({
+          enabled: true,
+          mcpUrl: "https://cs.example.com/api/ai/mcp",
+          writeToolsCeiling: await writeTools(),
+        }),
+      },
+    });
+  };
+  const allow = (view: View) => view.getByRole("button", { name: "Allow" });
+  const granted = () =>
+    requests
+      .map(({ body }) => body)
+      .filter((body) => typeof body === "string" && body.startsWith("/oauth2/consent"));
+
+  it("cannot be allowed before the page knows what may be changed", async () => {
+    const view = await connect({ scope: `checkstack:read ${MARKERS}`, writeTools: down });
+    expect(allow(view).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(allow(view));
+    expect(granted()).toEqual([]);
+  });
+
+  it("read-only drops, and does not list, the rules that change things", async () => {
+    const view = await connect({
+      scope: "checkstack:read incident.incident.manage",
+      writeTools: async () => "none",
+    });
+    await waitFor(() => expect(allow(view).hasAttribute("disabled")).toBe(false));
+    expect(view.queryByText("incident.incident.manage")).toBeNull();
+    fireEvent.click(allow(view));
+    await waitFor(() => expect(granted()).toHaveLength(1));
+    expect(sentBodies).toEqual([{ accept: true, scope: "checkstack:read" }]);
+  });
+
+  it("offers nothing to allow when nothing is left", async () => {
+    const view = await connect({
+      scope: "incident.incident.manage",
+      writeTools: async () => "none",
+    });
+    expect(await view.findByText(/this connection may not/)).toBeTruthy();
+    expect(allow(view).hasAttribute("disabled")).toBe(true);
   });
 });

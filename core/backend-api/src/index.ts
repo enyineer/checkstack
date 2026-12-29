@@ -241,3 +241,4 @@ export {
   type PluginInstallerExtensionPoint,
 } from "./plugin-source";
 export * from "./staleness";
+export * from "./peer-ip";

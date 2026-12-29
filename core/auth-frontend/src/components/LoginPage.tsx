@@ -83,7 +83,6 @@ export const LoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const navigate = useNavigate();
   const authApi = useApi(authApiRef);
   const authClient = usePluginClient(AuthApi);
   const {
@@ -142,7 +141,8 @@ export const LoginPage = () => {
         return;
       }
       case "redirect": {
-        navigate(action.target);
+        // A backend address, not a page of the app: only a full load reaches it.
+        openPage(action.target);
         return;
       }
       case "form":

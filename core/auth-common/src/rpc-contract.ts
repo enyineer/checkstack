@@ -823,7 +823,8 @@ export const authContract = {
     docs: {
       summary: "Delete a user account and its sessions",
       sideEffects: [
-        "Deletes the user, their role memberships, sessions and sign-in accounts in one transaction.",
+        "Deletes the user, their role memberships, sessions, sign-in accounts, personal access tokens, connected AI tools and the OAuth clients they registered in one transaction. Open browsers are signed out at once.",
+        "API applications the user created keep working and are now listed as created by the caller.",
         "Emits the user-deleted hook so other plugins clean up their per-user data (notification preferences, theme, and so on).",
       ],
       notes: [
@@ -1987,6 +1988,7 @@ export const authContract = {
       ],
       notes: [
         "The full secret is returned once and cannot be read again; use `regenerateApplicationSecret` to replace it.",
+        "Refused when the default Applications role holds an access rule the caller does not hold.",
       ],
       idempotent: false,
     },
@@ -2184,7 +2186,7 @@ export const authContract = {
       label: "List bindable applications",
       effect: "read",
       description:
-        "List the applications the caller may bind as an automation service account (those whose access is a subset of the caller's). Set includeAccessRules to also return each application's effective rules.",
+        "List the applications the caller may bind as an automation service account (those whose access rules and teams are a subset of the caller's). Set includeAccessRules to also return each application's effective rules.",
     },
     userType: "user",
     access: [],
@@ -2258,7 +2260,7 @@ export const authContract = {
       label: "Get team",
       effect: "read",
       description:
-        "Get one team with its members and managers. Find the team id with {{tool:auth.getTeams}}.",
+        "Get one team with its members, managers and applications. Find the team id with {{tool:auth.getTeams}}.",
     },
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
@@ -2281,6 +2283,10 @@ export const authContract = {
           ),
           managers: z.array(
             z.object({ id: ResourceIdSchema, name: z.string(), email: z.string() }),
+          ),
+          /** API applications in the team; they hold its roles like a member. */
+          applications: z.array(
+            z.object({ id: ResourceIdSchema, name: z.string() }),
           ),
         })
         .optional(),
@@ -2436,6 +2442,72 @@ export const authContract = {
     .route({ method: "DELETE" })
     .input(z.object({ teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."), userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
+    .output(z.void()),
+
+  addApplicationToTeam: proc({
+    docs: {
+      summary: "Add an application to a team",
+      sideEffects: [
+        "The application holds the team's roles from its next request on, on private resources too.",
+        "Automations that run as the application get the same access.",
+      ],
+      notes: [
+        "Also needs the global team manage rule or being a manager of this team.",
+        "Refused when the application holds access rules, or is in a team, that the caller does not have.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      label: "Add application to team",
+      effect: "mutate",
+      description:
+        "Add an API application (service account) to a team, so it can use what the team can, for example a CI key for one team's systems. Find the application id with {{tool:auth.getApplications}} and the team id with {{tool:auth.getTeams}}.",
+    },
+    userType: "user",
+    access: [authAccess.applications],
+    accessNote: {
+      summary:
+        "besides the rule, the caller must be a global `auth.teams.manage` holder " +
+        "or a MANAGER of the team in `teamId`, and must hold every access rule and " +
+        "team the application already has (a `*` administrator may add any).",
+    },
+  })
+    .input(z.object({
+      teamId: ResourceIdSchema.describe("Team id, from auth.getTeams."),
+      applicationId: ResourceIdSchema.describe("Application id, from auth.getApplications."),
+    }))
+    .output(z.void()),
+
+  removeApplicationFromTeam: proc({
+    docs: {
+      summary: "Remove an application from a team",
+      sideEffects: [
+        "The application, and automations that run as it, lose the team's access.",
+      ],
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      label: "Remove application from team",
+      effect: "destructive",
+      description:
+        "Remove an API application (service account) from a team, revoking the access the team gives it. Find the applications of a team with {{tool:auth.getTeam}}.",
+    },
+    userType: "authenticated",
+    access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
+    accessNote: {
+      summary:
+        "a service, a global `auth.teams.manage` holder, or a MANAGER of the team " +
+        "in `teamId`. Enforced by `assertTeamManagementAccess`.",
+    },
+  })
+    .route({ method: "DELETE" })
+    .input(z.object({
+      teamId: ResourceIdSchema.describe("Team id, from auth.getTeams."),
+      applicationId: ResourceIdSchema.describe("Application id, from auth.getTeam."),
+    }))
     .output(z.void()),
 
   addTeamManager: proc({

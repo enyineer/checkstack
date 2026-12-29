@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
 import {
-  PICK_FETCH_CAP,
   describeSelected,
   excludeFromPickScope,
   linkedChildIds,
@@ -114,20 +113,29 @@ describe("pickPage", () => {
     expect(second).toEqual({ items: [{ id: "p", name: "Private" }], hasMore: false });
   });
 
-  it("matches an ids scope by name and never asks for more than the cap", async () => {
-    const limits: number[] = [];
-    await pickPage({
-      scope: { kind: "all", except: new Set() },
-      query: "",
-      limit: 50,
-      offset: 1000,
-      search: async ({ query, limit }) => {
-        limits.push(limit);
-        return search({ query, limit });
-      },
-      resolveNames,
+  it("shows every resource exactly once over all pages, in whatever order they are stored", async () => {
+    const stored = Array.from({ length: 1200 }, (_, i) => {
+      const n = (i * 7919) % 1200;
+      return { id: `id-${n}`, name: `System ${Math.floor(n / 2)}` };
     });
-    expect(limits).toEqual([PICK_FETCH_CAP]);
+    const seen: string[] = [];
+    for (let more = true; more; ) {
+      const page = await pickPage({
+        scope: { kind: "all", except: new Set(["id-7"]) },
+        query: "",
+        limit: 20,
+        offset: seen.length,
+        search: async ({ limit }) => stored.slice(0, limit),
+        resolveNames,
+      });
+      seen.push(...page.items.map((item) => item.id));
+      more = page.hasMore;
+    }
+    expect(seen).toHaveLength(1199);
+    expect(new Set(seen).size).toBe(1199);
+  });
+
+  it("matches an ids scope by name", async () => {
     const page = await pickPage({
       scope: { kind: "ids", ids: new Set(["b", "c"]) },
       query: "char",

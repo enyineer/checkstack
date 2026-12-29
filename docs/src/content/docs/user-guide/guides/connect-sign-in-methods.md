@@ -38,7 +38,7 @@ The account is taken over when:
 - a link request onto the account is approved, by an administrator or by the owner with a code,
 - a directory sign-in adds roles to the account.
 
-At the takeover Checkstack revokes all of it: the password and any other sign-in method except the one taking over, every session, every personal access token, every OAuth grant, and it disables the OAuth clients the account registered. It records `admin-set-password-removed` in the identity audit log with what was revoked. Changing the password does not end this state, because the session that changes it came from the administrator's password. After the takeover you can set your own password again with **Forgot password**.
+At the takeover Checkstack revokes all of it: the password and any other sign-in method except the one taking over, every session, every personal access token, every OAuth grant, and it disables the OAuth clients the account registered. It records `admin-set-password-removed` in the identity audit log with what was revoked. Changing the password does not end this state, because the session that changes it came from the administrator's password. After the takeover you can set your own password with **Forgot password** only if an administrator turned on **Allow password for provider users** (see [Password reset and registration](/checkstack/user-guide/reference/authentication-strategies/#password-reset-and-registration)).
 
 While the account still runs on the administrator's password, **Connect** is refused: sign in with the new method from the sign-in page instead, and an administrator (or you, with a code) approves the link, which is the takeover.
 

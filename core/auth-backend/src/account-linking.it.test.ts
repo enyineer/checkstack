@@ -204,6 +204,7 @@ function buildAuth(db: Db) {
     db,
     logger: silentLogger,
     baseUrl: "https://checkstack.example",
+    mayAddPassword: async () => true,
     readLinkUserId: async () => socialConnect.userId,
     onSessionsRevoked: noRevokedSessions,
   });

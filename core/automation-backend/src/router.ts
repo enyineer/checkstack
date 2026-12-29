@@ -304,8 +304,8 @@ async function rpcWrite<T>(write: () => Promise<T>): Promise<T> {
 
 /**
  * Enforce bind authority: the caller may only set an automation's `runAs`
- * to an application whose access rules are a SUBSET of the caller's, so a
- * user can never grant an automation more authority than they hold.
+ * to an application whose access rules and teams are a SUBSET of the caller's,
+ * so a user can never grant an automation more authority than they hold.
  */
 function assertBindable({
   application,
@@ -318,14 +318,18 @@ function assertBindable({
     context.user && "accessRules" in context.user
       ? (context.user.accessRules ?? [])
       : [];
+  const callerTeamIds =
+    context.user && "teamIds" in context.user ? (context.user.teamIds ?? []) : [];
   if (
     !isApplicationBindable({
       appAccessRules: application.accessRules,
       callerAccessRules: callerRules,
+      appTeamIds: application.teamIds,
+      callerTeamIds,
     })
   ) {
     throw new ORPCError("FORBIDDEN", {
-      message: `You are not allowed to run an automation as "${application.name}": it holds access rules you do not have.`,
+      message: `You are not allowed to run an automation as "${application.name}": it holds access rules you do not have, or is in a team you are not in.`,
     });
   }
 }

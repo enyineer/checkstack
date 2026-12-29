@@ -25,14 +25,14 @@ Save the dialog. The team appears in the list with zero members.
 ## 3. Add members
 
 1. Find the team in the list and click the **Open team** action (the people icon) in its row. The team's page opens.
-2. In the **Members and managers** card, use the search box to find a user or application by name or email. Only users who have signed in at least once can be found, and current members are hidden from the results.
+2. In the **Members and managers** card, use the search box to find a user by name or email. Only users who have signed in at least once can be found, and current members are hidden from the results.
 3. Pick the person, then click **Add member**.
 4. Optionally promote a member to **Manager** with the crown button next to them; Checkstack asks first. Managers can edit the team itself (add/remove members, promote managers) without holding a global team-management role.
 
 Repeat for each user you want in the team. The member count updates immediately.
 
 > [!TIP]
-> You can add external applications to teams too. Useful for scoping a CI pipeline's API key to a single set of systems instead of granting it a global role.
+> You can add external applications to teams too, in the **Applications** card below. Useful for scoping a CI pipeline's API key to a single set of systems instead of granting it a global role.
 
 ## 4. Give the team access
 
@@ -52,7 +52,7 @@ Only an Owner of the resource or an administrator can change this editor; everyo
 
 ### From the team's page (per-team)
 
-Open **Settings > Organization > Teams and access > Teams** and open a team. Its page leads with **Systems this team looks after** (with the team's role on each, and **Add a system**), then **Also covers** (what is attached to those systems), **Members and managers**, and **Beyond its systems**. Use **Give this team access to something else** in the last card to search for something that is not attached to a system, and change a role or remove it there. Every change asks first and says how many members lose access. This is the best place for review, offboarding, or wiring one team across many resources.
+Open **Settings > Organization > Teams and access > Teams** and open a team. Its page leads with **Systems this team looks after** (with the team's role on each, and **Add a system**), then **Also covers** (what is attached to those systems), **Members and managers**, **Applications**, and **Beyond its systems**. Use **Give this team access to something else** in the last card to search for something that is not attached to a system, and change a role or remove it there. Every change asks first and says how many members lose access. This is the best place for review, offboarding, or wiring one team across many resources.
 
 ### Choose an owning team when you create something
 

@@ -87,6 +87,7 @@ function buildAuth(db: Db) {
     db,
     logger: silentLogger,
     baseUrl: BASE,
+    mayAddPassword: async () => true,
     onSessionsRevoked: noRevokedSessions,
   });
   return betterAuth({

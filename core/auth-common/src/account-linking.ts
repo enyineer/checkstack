@@ -148,6 +148,8 @@ export const IdentityAuditActionSchema = z.enum([
    * user's address (a later case variant of an existing one).
    */
   "email-deduplicated",
+  /** Somebody who signs in through a provider also set a password. */
+  "password-added",
   /**
    * An administrator vouched a personal-channel identity (for example a
    * Backstage user mapped to a Checkstack account by a directory key): the

@@ -105,12 +105,11 @@ describe.skipIf(!isIntegrationEnabled())("what visitors can open (real Postgres)
   });
 
   let testDb: TestDb<typeof schema>;
-  const start = ({ accessRules = ACCESS_RULES, fullSync = true }: { accessRules?: { id: string; description?: string; isPublic?: boolean }[]; fullSync?: boolean } = {}) =>
+  const start = ({ accessRules = ACCESS_RULES }: { accessRules?: { id: string; description?: string; isPublic?: boolean }[] } = {}) =>
     syncAccessRulesToDb({
       database: testDb.db,
       logger,
       accessRules,
-      fullSync,
       getCapabilities: () => registry,
     });
   const open = async () =>
@@ -154,7 +153,7 @@ describe.skipIf(!isIntegrationEnabled())("what visitors can open (real Postgres)
       expect(await open()).toEqual([]);
       await start();
       await start({ accessRules: [...ACCESS_RULES, NEW_PLUGIN] });
-      await start({ accessRules: [NEW_PLUGIN], fullSync: false });
+      await start({ accessRules: [NEW_PLUGIN] });
       expect(await open()).toEqual([]);
     });
 
@@ -186,11 +185,19 @@ describe.skipIf(!isIntegrationEnabled())("what visitors can open (real Postgres)
     });
 
     it("opens the default of a plugin installed later at once while nobody chose", async () => {
-      await start({ accessRules: [NEW_PLUGIN], fullSync: false });
+      await start({ accessRules: [NEW_PLUGIN] });
       const now = await open();
       expect(now).toEqual([...DEFAULTS, NEW_PLUGIN.id].toSorted());
       await start({ accessRules: [...ACCESS_RULES, NEW_PLUGIN] });
       expect(await open()).toEqual(now);
+    });
+
+    it("keeps what a role was given of a plugin that is not loaded at a start", async () => {
+      await start({ accessRules: [...ACCESS_RULES, NEW_PLUGIN] });
+      await choose({ added: [], extraRules: [NEW_PLUGIN.id] });
+      await start();
+      await start({ accessRules: [...ACCESS_RULES, NEW_PLUGIN] });
+      expect(await open()).toEqual([NEW_PLUGIN.id]);
     });
 
     it("lets the administrator win who saves while a pod starts", async () => {

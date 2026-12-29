@@ -25,6 +25,9 @@ export function safeReturnPath({ search }: { search: string }): string {
     return "/";
   }
   if (url.origin !== "http://checkstack.invalid") return "/";
+  // Resolving `.` and `..` can leave a path that starts with `//`, which a
+  // browser reads as another site.
+  if (url.pathname.startsWith("//")) return "/";
   if (url.pathname.startsWith("/auth/")) return "/";
   return `${url.pathname}${url.search}${url.hash}`;
 }

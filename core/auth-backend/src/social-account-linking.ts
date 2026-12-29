@@ -60,6 +60,9 @@ import {
 
 type Db = SafeDatabase<typeof schema>;
 
+/** Body code of a refused password for somebody who signs in through a provider. */
+export const PASSWORD_NOT_ALLOWED_CODE = "PASSWORD_NOT_ALLOWED";
+
 /** The parts of better-auth's hook arguments we read. */
 interface AccountDraft {
   providerId: string;
@@ -91,6 +94,7 @@ export function createSocialLinkingHooks({
   logger,
   baseUrl,
   readLinkUserId = readOAuthLinkUserId,
+  mayAddPassword,
   onSessionsRevoked,
 }: {
   db: Db;
@@ -99,6 +103,8 @@ export function createSocialLinkingHooks({
   baseUrl: string | undefined;
   /** Reads `link.userId` from the current callback's OAuth state (injectable for tests). */
   readLinkUserId?: () => Promise<string | undefined>;
+  /** Whether an existing user without a password may add one (read live). */
+  mayAddPassword: () => Promise<boolean>;
   /** Marks ended sessions revoked in the shared auth cache. */
   onSessionsRevoked: (sessionIds: readonly string[]) => Promise<void>;
 }): SocialLinkingHooks {
@@ -131,14 +137,37 @@ export function createSocialLinkingHooks({
         .from(schema.user)
         .where(eq(schema.user.id, account.userId))
         .limit(1);
+      const createdHere =
+        !!context &&
+        (createdInRequest.get(context)?.has(account.userId) ?? false);
+      // A password for somebody who signs in through a provider keeps working
+      // after the provider removes them, so the administrator decides it.
+      if (
+        isPasswordAccountProvider({ providerId: account.providerId }) &&
+        !createdHere
+      ) {
+        if (!(await mayAddPassword())) {
+          throw new APIError("FORBIDDEN", {
+            code: PASSWORD_NOT_ALLOWED_CODE,
+            message:
+              "You sign in through a provider. Ask an administrator if you need a password.",
+          });
+        }
+        await recordIdentityAudit({
+          runner: db,
+          actorId: account.userId,
+          action: "password-added",
+          targetUserId: account.userId,
+          details: {},
+        });
+        return;
+      }
       const linkIntentUserId = await readLinkUserId();
       const decision = decideSocialAccountCreate({
         isPasswordAccount: isPasswordAccountProvider({
           providerId: account.providerId,
         }),
-        userCreatedInThisRequest:
-          !!context &&
-          (createdInRequest.get(context)?.has(account.userId) ?? false),
+        userCreatedInThisRequest: createdHere,
         linkIntentUserId,
         accountUserId: account.userId,
         targetInvitedPending: target?.invitedPending ?? false,

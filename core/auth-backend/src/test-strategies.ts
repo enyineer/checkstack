@@ -18,7 +18,9 @@ export function fixtureStrategy({
     label: id,
     config: new Versioned({
       version: 1,
-      schema: z.object({ enabled: z.boolean().default(false) }),
+      schema: z.object({
+        enabled: z.boolean().default(false).describe("Whether it is on."),
+      }),
     }),
     clientFlow: { type: "redirect", target: `/login/${id}` },
     ...overrides,

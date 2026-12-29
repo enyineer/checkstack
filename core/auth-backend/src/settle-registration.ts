@@ -21,6 +21,9 @@ export async function settleRegistration({
   if ((await settings.find(registrationSettings)) !== undefined) return;
   await settings.set({
     def: registrationSettings,
-    value: { allowRegistration: await hasUsers() },
+    value: {
+      ...registrationSettings.default,
+      allowRegistration: await hasUsers(),
+    },
   });
 }

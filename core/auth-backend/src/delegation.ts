@@ -1,7 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import type { AuthUser } from "@checkstack/backend-api";
 import { isRuleGranted } from "@checkstack/common";
-import { isApplicationBindable } from "@checkstack/auth-common";
 import { ADMIN_ROLE_ID } from "./role-ids";
 
 /**
@@ -12,8 +11,8 @@ import { ADMIN_ROLE_ID } from "./role-ids";
  * re-key API applications. Without this guard such a caller could escalate to
  * full admin (assign themselves - via a second account - the `admin` role, add
  * `*`-level rules to a role, or regenerate an admin application's secret and use
- * it). The subset rule is the SAME one used for binding automation service
- * accounts (`isApplicationBindable`), so the two can never disagree:
+ * it). It is the rule half of what binding an automation service account asks
+ * for (`isApplicationBindable`):
  *
  * - a `*` caller may do anything;
  * - a `*` grant (the admin role) can only be handed out by a `*` caller;
@@ -29,9 +28,6 @@ export function rulesNotHeldByCaller({
   rules: readonly string[];
 }): string[] {
   if (callerRules.includes("*")) return [];
-  if (isApplicationBindable({ appAccessRules: rules, callerAccessRules: callerRules })) {
-    return [];
-  }
   return [
     ...new Set(
       rules.filter((rule) => !isRuleGranted({ granted: callerRules, rule })),
@@ -62,6 +58,25 @@ export function assertCallerHoldsRules({
         `yourself (${missing.join(", ")}).`,
     });
   }
+}
+
+/** Throw FORBIDDEN unless the caller is in every team the application is in. */
+export function assertCallerInTeamsOf({
+  caller,
+  applicationTeamIds,
+  action,
+}: {
+  caller: AuthUser | undefined;
+  applicationTeamIds: readonly string[];
+  /** Human-readable action for the error, e.g. "modify this application". */
+  action: string;
+}): void {
+  if (isWildcardOrService(caller)) return;
+  const callerTeamIds = caller && caller.type !== "service" ? (caller.teamIds ?? []) : [];
+  if (applicationTeamIds.every((teamId) => callerTeamIds.includes(teamId))) return;
+  throw new ORPCError("FORBIDDEN", {
+    message: `You cannot ${action}: it is in a team you are not a member of.`,
+  });
 }
 
 /**

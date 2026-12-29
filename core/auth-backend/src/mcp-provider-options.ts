@@ -1,4 +1,5 @@
-import type { McpOptions } from "@better-auth/mcp";
+import { mcp, type McpOptions } from "@better-auth/mcp";
+import { extractErrorMessage } from "@checkstack/common";
 import {
   MCP_WRITE_TOOLS_LEVEL_SCOPES,
   OAUTH_TOKEN_TTL_BOUNDS,
@@ -55,6 +56,31 @@ export function buildMcpProviderOptions({
     scopes: [...ADVERTISED_SCOPES, ...accessRuleIds],
     advertisedMetadata: { scopes_supported: [...ADVERTISED_SCOPES] },
   };
+}
+
+/**
+ * Why AI tools cannot connect to an instance at this address, or `undefined`
+ * when they can. The provider itself is asked, so the check and the build never
+ * disagree: MCP requires https, except for this computer.
+ */
+export function mcpUnavailableReason({
+  baseUrl,
+}: {
+  baseUrl: string;
+}): string | undefined {
+  try {
+    mcp(
+      buildMcpProviderOptions({
+        baseUrl,
+        allowDynamicClientRegistration: false,
+        accessRuleIds: [],
+        hashToken: (token) => token,
+      }),
+    );
+    return undefined;
+  } catch (error) {
+    return extractErrorMessage(error);
+  }
 }
 
 /** Scopes published in the OAuth / protected-resource discovery documents. */

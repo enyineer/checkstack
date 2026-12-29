@@ -505,18 +505,24 @@ export async function revokeAllAccountSessions({
  * browser sessions (and their session-bound OAuth tokens), every OAuth / MCP
  * grant of every client, every personal access token, and every OAuth client
  * the user registered (disabled, with the grants of all users). Used when an
- * account changes hands (`takeOverBootstrapAccount`): nothing minted before
- * may survive. Returns what was revoked; the browser session ids feed the
- * cookie-cache revocation marker.
+ * account changes hands (`takeOverBootstrapAccount`), is deleted, or gets a new
+ * password through a reset: nothing minted before may survive. Returns what was
+ * revoked; the browser session ids feed the cookie-cache revocation marker.
+ *
+ * `keepOwnedOAuthClients` leaves the clients the user registered (and other
+ * people's grants for them) alone: a password reset ends the user's own access,
+ * it does not break an AI tool a colleague connected.
  */
 export async function revokeEveryCredentialOfUser({
   tx,
   userId,
   now,
+  keepOwnedOAuthClients = false,
 }: {
   tx: Runner;
   userId: string;
   now: Date;
+  keepOwnedOAuthClients?: boolean;
 }): Promise<{
   browserSessionIds: string[];
   oauthClientIds: string[];
@@ -536,10 +542,12 @@ export async function revokeEveryCredentialOfUser({
   const oauthClientIds = await grantedClientIds({ tx, userId });
   await deleteClientGrants({ tx, clientIds: oauthClientIds, userId });
 
-  const owned = await tx
-    .select({ clientId: schema.oauthClient.clientId })
-    .from(schema.oauthClient)
-    .where(eq(schema.oauthClient.userId, userId));
+  const owned = keepOwnedOAuthClients
+    ? []
+    : await tx
+        .select({ clientId: schema.oauthClient.clientId })
+        .from(schema.oauthClient)
+        .where(eq(schema.oauthClient.userId, userId));
   const ownedOAuthClientIds = owned.map((c) => c.clientId);
   if (ownedOAuthClientIds.length > 0) {
     await deleteClientGrants({ tx, clientIds: ownedOAuthClientIds });

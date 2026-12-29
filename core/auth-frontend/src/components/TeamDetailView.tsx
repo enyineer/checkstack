@@ -18,6 +18,7 @@ import {
   buildSystemRows,
   splitTeamGrants,
 } from "../lib/team-page.logic";
+import { TeamApplicationsSection } from "./TeamApplicationsSection";
 import { TeamCoverageSection } from "./TeamCoverageSection";
 import { TeamCreateGrantsEditor } from "./TeamCreateGrantsEditor";
 import { TeamMembersSection } from "./TeamMembersSection";
@@ -39,7 +40,7 @@ export interface TeamDetailViewProps {
 /**
  * One team's page, led by what it owns: the systems it looks after with its
  * role on each (Viewer, Responder, Editor, Owner), then what it also covers
- * through them, then its members and managers, then the other things it can
+ * through them, then its members, managers and applications, then the other things it can
  * change, then what its members may create.
  */
 export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
@@ -187,6 +188,13 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
             teamName={detail.name}
             members={detail.members}
             managers={detail.managers}
+            canManageThisTeam={canManageThisTeam}
+          />
+
+          <TeamApplicationsSection
+            teamId={teamId}
+            teamName={detail.name}
+            applications={detail.applications}
             canManageThisTeam={canManageThisTeam}
           />
 

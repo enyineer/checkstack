@@ -54,6 +54,7 @@ export function accountHistorySentence({
     "linked-invited-user": `${target} signed in for the first time`,
     "password-login-re-enabled": `${actor} turned signing in with a password back on in an emergency`,
     "admin-set-password-removed": `${target} took over the account, so the password set by an administrator no longer works`,
+    "password-added": `${target} added a password to their account`,
     "email-deduplicated": `Checkstack renamed a duplicate email address of ${target}`,
     "channel-identity-vouched": `${actor} confirmed a chat account of ${target}`,
     "channel-identity-disconnected": `${actor} disconnected a chat account of ${target}`,

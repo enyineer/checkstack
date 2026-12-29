@@ -92,7 +92,7 @@ function api({ canManage = true, list = [], confirmOk = true }: {
 
 const teamApi = () =>
   mockApi(AuthApi, {
-    getTeam: async () => ({ id: TEAM, name: "Payments", members: [], managers: [] }),
+    getTeam: async () => ({ id: TEAM, name: "Payments", members: [], managers: [], applications: [] }),
   });
 
 const addPage = ({ apis }: { apis: ReturnType<typeof api>[] }) =>

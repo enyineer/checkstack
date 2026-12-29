@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { parseTrustedProxyHops, resolveClientIp } from "./client-ip";
+import { PEER_IP_HEADER } from "@checkstack/backend-api";
+import { clientIpForLimits, parseTrustedProxyHops, resolveClientIp } from "./client-ip";
 
 const headersOf = (init: Record<string, string>) => new Headers(init);
 
@@ -78,5 +79,24 @@ describe("resolveClientIp", () => {
         trustedProxyHops: 1,
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("clientIpForLimits", () => {
+  const PEER = { [PEER_IP_HEADER]: "198.51.100.7" };
+  const limitsIp = (init: Record<string, string>, trustedProxyHops?: number) =>
+    clientIpForLimits({ headers: headersOf(init), trustedProxyHops });
+
+  it("falls back to the connection's own address", () => {
+    expect(limitsIp(PEER)).toBe("198.51.100.7");
+    expect(limitsIp(PEER, 1)).toBe("198.51.100.7");
+    expect(limitsIp({ ...PEER, "x-forwarded-for": "unknown" })).toBe("198.51.100.7");
+    expect(limitsIp({})).toBeUndefined();
+  });
+
+  it("uses the forwarded address, without a port", () => {
+    expect(limitsIp({ ...PEER, "x-forwarded-for": "203.0.113.5:4711" })).toBe("203.0.113.5");
+    expect(limitsIp({ ...PEER, "x-forwarded-for": "[2001:db8::1]:443" })).toBe("2001:db8::1");
+    expect(limitsIp({ ...PEER, "x-forwarded-for": "6.6.6.6, 203.0.113.5" }, 1)).toBe("203.0.113.5");
   });
 });

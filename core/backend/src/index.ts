@@ -100,7 +100,7 @@ import { authenticationUnavailableResponse } from "./plugin-manager/request-auth
 import { createPluginInstanceStates } from "./services/plugin-instance-states";
 import { createPluginJobs } from "./plugin-manager/plugin-jobs";
 import { verificationSweepJob } from "./services/verification";
-import { legacyRename } from "@checkstack/backend-api";
+import { legacyRename, stampPeerIp } from "@checkstack/backend-api";
 import { setPluginLegacyApi } from "./plugin-manager/legacy-api-dispatch";
 import { incompatiblePluginsNotice } from "./plugin-manager/upgrade-notice";
 import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
@@ -1567,6 +1567,7 @@ const fetch = async (
   server: Server<ServerWsData>
 ): Promise<Response | undefined> => {
   const url = new URL(req.url);
+  stampPeerIp({ headers: req.headers, peerIp: server.requestIP(req)?.address });
 
   // Platform endpoints (/.checkstack/*) bypass the boot gate so orchestrators
   // can poll a booting process. Everything else waits until plugin routes

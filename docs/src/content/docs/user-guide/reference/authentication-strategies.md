@@ -72,7 +72,14 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
 
 #### Password reset and registration
 
-- A successful password reset signs the user out of every existing session.
+- A successful password reset ends every other access to the account: browser
+  sessions, personal access tokens and connected AI tools.
+- **Forgot password** always gives the same answer. Somebody who signs in only
+  through a provider (LDAP, SAML, GitHub) gets no message, because a password
+  would keep working after the provider removes them. To allow it, turn on
+  **Allow password for provider users** under
+  **Settings > Organization > Sign-in > Registration**. Each password added this
+  way is recorded in the identity audit log.
 - Changing your email address in your profile marks the new address as
   unverified. It becomes verified again when you sign in through a company
   identity provider (LDAP, SAML, GitHub) that asserts exactly that address, or
@@ -277,10 +284,9 @@ If a mapping contains a role ID that no longer exists in Checkstack:
 
 ## Client IP behind reverse proxies
 
-By default, IP-based rate limits use the first entry of `X-Forwarded-For`. That
-entry is written by the client, so behind a proxy chain a client can choose the
-IP its requests are counted against. If you know how many reverse proxies sit in
-front of Checkstack, set `CHECKSTACK_TRUSTED_PROXY_HOPS`:
+IP-based rate limits need the address of the person, not of your proxy. Without
+a proxy, Checkstack uses the address the connection comes from. Behind reverse
+proxies, set `CHECKSTACK_TRUSTED_PROXY_HOPS` to how many there are:
 
 ```env
 # One reverse proxy (e.g. nginx or a cloud load balancer) in front of Checkstack
@@ -290,9 +296,10 @@ CHECKSTACK_TRUSTED_PROXY_HOPS=1
 With `N` trusted hops, Checkstack uses the `N`-th `X-Forwarded-For` entry counted
 from the right (the address your outermost trusted proxy saw) for the sign-in
 rate limiter, the dynamic client registration limiter, and the IP recorded on
-sessions. Leave it unset to keep the previous behavior. Set it too high and
-clients can again pick their IP; set it too low and all clients share the IP of
-one of your proxies.
+sessions. While it is unset, Checkstack uses the first `X-Forwarded-For` entry,
+which the client writes itself, and logs a warning at startup in production. Set
+it too high and clients can again pick their IP; set it too low and all clients
+share the IP of one of your proxies.
 
 ## API tokens (External applications)
 

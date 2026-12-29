@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { MCP_WRITE_TOOLS_LABELS } from "@checkstack/auth-common";
 import {
-  consentGrantedScopes,
   consentWriteLevelOptions,
   displayScopes,
   hasSignedOAuthQuery,
@@ -122,49 +121,6 @@ describe("consentWriteLevelOptions", () => {
         requestedScopes: ["checkstack:read", "checkstack:write"],
       }).map((option) => option.level),
     ).toEqual(["all"]);
-  });
-});
-
-describe("consentGrantedScopes", () => {
-  test("grants exactly one write-level marker, the chosen one", () => {
-    for (const level of ["none", "non-destructive", "all"] as const) {
-      const granted = consentGrantedScopes({
-        requestedScopes: allScopes,
-        level,
-      });
-      const markers = granted.filter((scope) =>
-        ["checkstack:write:none", "checkstack:write:safe", "checkstack:write"].includes(
-          scope,
-        ),
-      );
-      expect(markers).toEqual([
-        level === "none"
-          ? "checkstack:write:none"
-          : level === "non-destructive"
-            ? "checkstack:write:safe"
-            : "checkstack:write",
-      ]);
-      expect(granted).toContain("checkstack:read");
-      expect(granted).toContain("openid");
-    }
-  });
-
-  test("never grants a marker the client did not request", () => {
-    // A client that only requested the read scope cannot be granted a level:
-    // it stays read-only.
-    expect(
-      consentGrantedScopes({
-        requestedScopes: ["checkstack:read"],
-        level: "none",
-      }),
-    ).toEqual(["checkstack:read"]);
-    // A client that requested only the write bundle can be granted `all`.
-    expect(
-      consentGrantedScopes({
-        requestedScopes: ["checkstack:read", "checkstack:write"],
-        level: "all",
-      }),
-    ).toEqual(["checkstack:read", "checkstack:write"]);
   });
 });
 

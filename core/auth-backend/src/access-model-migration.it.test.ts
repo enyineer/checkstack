@@ -90,12 +90,13 @@ describe.skipIf(!isIntegrationEnabled())("several pods seed the roles at once (r
       await Promise.all(pods.map(() => seedSystemRoles({ database, logger })));
       const accessRules = [{ id: "blog.post.read", description: "Read", isPublic: true }];
       await Promise.all(
-        pods.map(() => syncAccessRulesToDb({ database, logger, accessRules, fullSync: true })),
+        pods.map(() => syncAccessRulesToDb({ database, logger, accessRules })),
       );
       const roles = await database.select().from(schema.role);
       expect(new Set(roles.map((role) => role.id)).size).toBe(roles.length);
       expect(roles.map((role) => role.id)).toContain("editor");
-      expect(await database.select().from(schema.accessRule)).toHaveLength(1);
+      const ruleIds = (await database.select().from(schema.accessRule)).map((rule) => rule.id);
+      expect(ruleIds).toEqual(expect.arrayContaining(accessRules.map((rule) => rule.id)));
 
       // A pod of the old release registers somebody after "users" became Viewer.
       await pool.query(`INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at)
