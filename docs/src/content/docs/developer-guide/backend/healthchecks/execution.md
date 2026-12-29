@@ -134,10 +134,22 @@ For each slice the admission logic classifies the recent runs:
   the slot ~the full timeout) is admitted to a capped, **pod-local lane**
   (single-flight per slice), and probed with an **adaptive timeout** shrunk
   toward its own healthy-latency baseline.
-- When the lane is at capacity (`lane_full`) or a prior run of the same slice is
-  still in flight (`in_flight`), the run is **deferred**: it records nothing and
-  frees the slot immediately, incrementing
-  `checkstack.healthcheck.deferred{reason}`.
+- A **heavy** slice (its strategy declares `capabilities.heavy`, such as a
+  browser) takes a slot for every run, in a lane of its own strategy, so hanging
+  checks cannot keep browser checks from running. The lane is no larger than the
+  strategy's `capabilities.maxConcurrent`.
+- When the lane is at capacity (`lane_full`), the run is **deferred**: it frees
+  its worker slot and starts when it is its turn, first come, first served. A
+  slice waits at most once, so later ticks do not pile up and no slice starves.
+- When a prior run of the same slice is still in flight (`in_flight`), the tick
+  is skipped.
+
+Both cases increment `checkstack.healthcheck.deferred{reason}`.
+
+A failed run that had a shortened timeout stores it as
+`metadata.shortenedTimeoutMs`. The classifier compares a run's latency with the
+timeout that run had, so a shortened probe that timed out still counts as slow
+and the slice stays in the lane.
 
 The adaptive timeout has four deadlock guardrails so a check whose legitimate
 runs are slow can never have its timeout shrunk below what it needs:
@@ -151,8 +163,7 @@ runs are slow can never have its timeout shrunk below what it needs:
 4. **Absolute floor** - the timeout never shrinks below a hard floor.
 
 Deferral records *nothing* (no synthetic unhealthy run) so the bulkhead never
-manufactures a health signal; it only decides *whether* a suspect probe runs
-this tick.
+manufactures a health signal; it only decides *when* a probe runs.
 
 ## Scale correctness
 

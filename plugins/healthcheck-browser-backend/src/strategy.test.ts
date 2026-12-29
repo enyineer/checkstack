@@ -5,6 +5,7 @@ import { BrowserFlowCollector } from "./flow-collector";
 import { pluginMetadata } from "./plugin-metadata";
 import { BrowserUnavailableError } from "./execute";
 import { BrowserHealthCheckStrategy, resolveBrowserConcurrency } from "./strategy";
+import { Semaphore } from "./semaphore";
 import { browserStrategyConfigSchema, workerOptionsFor, DEVICE_PROFILES } from "./config";
 import { passingFinal, scriptedRunner } from "./testing/fakes";
 import { TRACKER_BLOCKLIST } from "./worker/domain-block";
@@ -59,6 +60,13 @@ describe("browser strategy config", () => {
     expect(options.blockedDomains).toContain("google-analytics.com");
     expect(options.blockedDomains).toContain("ads.example.com");
     expect(options.blockedDomains).toContain("cdn.example.net");
+  });
+});
+
+describe("browser strategy capabilities", () => {
+  it("declares how many browsers it runs at once, so no run waits inside its own timeout", () => {
+    const strategy = new BrowserHealthCheckStrategy({ semaphore: new Semaphore(5) });
+    expect(strategy.capabilities).toMatchObject({ heavy: true, maxConcurrent: 5 });
   });
 });
 

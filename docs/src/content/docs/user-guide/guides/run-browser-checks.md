@@ -127,7 +127,7 @@ In the editor, **Test steps** runs the whole flow with a screenshot per step, an
 
 ## Memory and processor
 
-A running browser uses roughly 300 to 700 MB and one to two cores. Each node runs at most `CHECKSTACK_BROWSER_MAX_CONCURRENCY` browsers at once (default 2); further runs wait up to a third of their timeout for a slot, then fail with a message naming the limit. Size the container memory for `limit x 700 MB` and keep the browser checks' intervals sensible. Every run of a browser check also takes a slot in the slow-check lane, so a check never overlaps with itself on a node; when the lane (`CHECKSTACK_HEALTHCHECK_SLOW_LANE_CAPACITY`, default 3) is full, a run is skipped for that tick.
+A running browser uses roughly 300 to 700 MB and one to two cores. Each node runs at most `CHECKSTACK_BROWSER_MAX_CONCURRENCY` browsers at once (default 2). On the core, scheduled checks take turns: a check that finds all browsers busy starts when it is its turn. A run on a satellite and a **Test now** run wait up to a third of its timeout for a slot, then fail with a message naming the limit. Size the container memory for `limit x 700 MB` and keep the browser checks' intervals sensible. A check never overlaps with itself on a node: while a run is waiting or running, its next tick is skipped. If all browser checks together need more time than their intervals leave, each runs less often; raise the limit or add a node. `CHECKSTACK_HEALTHCHECK_SLOW_LANE_CAPACITY` (default 3) is an upper limit for scheduled browser checks as well.
 
 Per run the sandbox allows up to 4096 processes and threads, 16384 open files and 1 GiB of disk in the private profile directory.
 

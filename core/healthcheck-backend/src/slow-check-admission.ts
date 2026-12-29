@@ -4,9 +4,11 @@
  * admission side effect (a semaphore acquire), so it is directly unit-testable
  * without the executor's DB/queue machinery. The executor supplies the slice's
  * recent runs (read from durable `health_check_runs`) and acts on the verdict:
- * a `defer` records nothing this tick, a `run` uses the (possibly shrunk)
- * `effectiveTimeoutMs` and releases `laneKey` when set.
+ * a `defer` records nothing now (a `lane_full` one runs when its turn comes), a
+ * `run` uses the (possibly shrunk) `effectiveTimeoutMs` and releases `slot` when
+ * set.
  */
+import type { SuspectLane } from "./suspect-lane";
 import type { SlowCheckRuntime } from "./slow-check-config";
 import {
   classifySlowCheck,
@@ -15,13 +17,19 @@ import {
 } from "./slow-check-classifier";
 import { adaptiveTimeout } from "./adaptive-timeout";
 
+/** A lane slot held by one slice. */
+export interface LaneSlot {
+  lane: SuspectLane;
+  key: string;
+}
+
 export type SlowCheckDecision =
   | {
       kind: "run";
       /** Timeout to probe with (shrunk toward the healthy baseline when suspect). */
       effectiveTimeoutMs: number;
-      /** Set when a suspect run was admitted to the lane; release it after the run. */
-      laneKey?: string;
+      /** Set when the run holds a lane slot; release it after the run. */
+      slot?: LaneSlot;
     }
   | {
       kind: "defer";
@@ -44,11 +52,12 @@ export function slowCheckLaneKey(props: {
 }
 
 /**
- * Decide whether to run this slice and with what timeout. A non-suspect slice
- * always runs at the full timeout with no lane involvement. A suspect slice is
- * admitted to the capped, pod-local lane (returning `laneKey` to release after
- * the run) and probed with an adaptive timeout, OR deferred when the lane is
- * full / a prior run of the same slice is still in flight.
+ * Decide whether to run this slice and with what timeout. A slice that is
+ * neither suspect nor heavy always runs at the full timeout with no lane
+ * involvement. The others need a slot of a capped, pod-local lane (returned as
+ * `slot`, to release after the run). Without a free one the run is deferred:
+ * `onTurn` is called with a slot when it is the slice's turn. A suspect slice is
+ * probed with an adaptive timeout.
  */
 export function evaluateSlowCheckAdmission(props: {
   runtime: SlowCheckRuntime;
@@ -58,11 +67,13 @@ export function evaluateSlowCheckAdmission(props: {
   environmentId: string | null;
   executionTimeoutMs: number;
   /**
-   * The strategy declares `capabilities.heavy` (a browser): EVERY run is
-   * admitted through the lane (single-flight per slice, capped per pod) at the
-   * full timeout, not only a suspect one.
+   * Set for a strategy that declares `capabilities.heavy` (a browser): EVERY run
+   * goes through that strategy's own lane, not only a suspect one.
    */
-  heavy?: boolean;
+  heavy?: { strategyId: string; maxConcurrent?: number };
+  /** The slot this run was given through `onTurn`. */
+  heldSlot?: LaneSlot;
+  onTurn?: (slot: LaneSlot) => void;
 }): SlowCheckDecision {
   const {
     runtime,
@@ -71,7 +82,9 @@ export function evaluateSlowCheckAdmission(props: {
     systemId,
     environmentId,
     executionTimeoutMs,
-    heavy = false,
+    heavy,
+    heldSlot,
+    onTurn,
   } = props;
 
   const { perEnv } = classifySlowCheck({
@@ -82,35 +95,30 @@ export function evaluateSlowCheckAdmission(props: {
     },
   });
   const classification = perEnv.get(environmentId ?? ENV_LESS_KEY);
+  const suspect = classification?.suspect === true;
 
-  if (!classification?.suspect) {
-    if (!heavy) return { kind: "run", effectiveTimeoutMs: executionTimeoutMs };
-    const heavyKey = slowCheckLaneKey({ configId, systemId, environmentId });
-    const heavyAdmission = runtime.lane.tryAdmit(heavyKey);
-    if (!heavyAdmission.admitted) {
-      return { kind: "defer", reason: heavyAdmission.reason };
-    }
-    return {
-      kind: "run",
-      laneKey: heavyKey,
-      effectiveTimeoutMs: executionTimeoutMs,
+  let slot = heldSlot;
+  if (!slot && (suspect || heavy)) {
+    const wanted: LaneSlot = {
+      lane: heavy ? runtime.heavyLane(heavy) : runtime.lane,
+      key: slowCheckLaneKey({ configId, systemId, environmentId }),
     };
-  }
-
-  const laneKey = slowCheckLaneKey({ configId, systemId, environmentId });
-  const admission = runtime.lane.tryAdmit(laneKey);
-  if (!admission.admitted) {
-    return { kind: "defer", reason: admission.reason };
+    const admission = wanted.lane.tryAdmit(
+      wanted.key,
+      onTurn ? () => onTurn(wanted) : undefined,
+    );
+    if (!admission.admitted) return { kind: "defer", reason: admission.reason };
+    slot = wanted;
   }
 
   return {
     kind: "run",
-    laneKey,
+    ...(slot ? { slot } : {}),
     effectiveTimeoutMs: adaptiveTimeout({
       configuredMs: executionTimeoutMs,
-      healthyBaselineMs: classification.healthyBaselineMs,
-      isSuspect: true,
-      isRecoveryProbe: classification.isRecoveryProbe,
+      healthyBaselineMs: classification?.healthyBaselineMs,
+      isSuspect: suspect,
+      isRecoveryProbe: classification?.isRecoveryProbe === true,
       safetyFactor: runtime.safetyFactor,
       absoluteFloorMs: runtime.absoluteFloorMs,
     }),

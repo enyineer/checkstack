@@ -184,7 +184,7 @@ instruments:
 | `checkstack_db_transaction_duration`   | histogram | `schema`              | `withScopedTransaction` batch wall-clock = connection hold time. |
 | `checkstack_healthcheck_execution_duration` | histogram | `status`         | End-to-end run latency by outcome.                            |
 | `checkstack_healthcheck_phase_duration`     | histogram | `phase`          | Per-phase timing (`connect`, `wait`, ...) from run timings.   |
-| `checkstack_healthcheck_deferred`      | counter   | `reason`              | Suspect env-runs skipped by the slow-check bulkhead (`lane_full`/`in_flight`). |
+| `checkstack_healthcheck_deferred`      | counter   | `reason`              | Suspect or heavy env-runs the slow-check bulkhead made wait (`lane_full`) or skipped (`in_flight`). |
 | `checkstack_queue_enqueued_total`      | counter   | `queue`               | Jobs enqueued per queue.                                      |
 | `checkstack_queue_processed_total`     | counter   | `queue`, `status`     | Jobs completed/failed per queue.                              |
 | `checkstack_queue_jobs`                | gauge     | `state`               | Queue depth: `pending` backlog + `processing`, across queues. |
@@ -225,8 +225,8 @@ These are the direct tests for the questions a slowdown raises:
   stop slow checks starving healthy ones), not database-bound.
 - **`healthcheck_deferred{reason="lane_full"}`** is the slow-check
   bulkhead engaging. During a correlated outage the suspect lane fills
-  and further suspect env-runs are deferred (recording nothing, freeing
-  the slot) so healthy checks keep draining - a rising `lane_full`
+  and further suspect env-runs wait for their turn (without holding a
+  worker slot) so healthy checks keep draining - a rising `lane_full`
   alongside a bounded `queue_jobs{state="pending"}` is the bulkhead
   working as designed, not an error. See
   [health-check execution](/checkstack/developer-guide/backend/healthchecks/execution/).

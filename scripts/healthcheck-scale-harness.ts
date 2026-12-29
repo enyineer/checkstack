@@ -18,7 +18,7 @@
  *   `lockWait` stays 0 - i.e. the first ceiling is slot saturation, not the DB.
  *   Set `BULKHEAD=1` (optional `LANE_CAP`) to engage the real slow-check lane +
  *   adaptive timeout (`evaluateSlowCheckAdmission`): a suspect system is admitted
- *   to a capped lane or DEFERRED (recording nothing), so slot-hogging checks stop
+ *   to a capped lane or DEFERRED until it is its turn, so slot-hogging checks stop
  *   starving the healthy ones and the backlog stays bounded. Compare the
  *   `finalBacklog` of a `BULKHEAD=0` vs `BULKHEAD=1` run at the same load.
  *
@@ -57,7 +57,10 @@ import {
 } from "../core/backend/src/instrumentation-sdk.ts";
 import { computeScheduleJitterSeconds } from "../core/healthcheck-backend/src/schedule-jitter.ts";
 import { SuspectLane } from "../core/healthcheck-backend/src/suspect-lane.ts";
-import { evaluateSlowCheckAdmission } from "../core/healthcheck-backend/src/slow-check-admission.ts";
+import {
+  evaluateSlowCheckAdmission,
+  type LaneSlot,
+} from "../core/healthcheck-backend/src/slow-check-admission.ts";
 import type { RecentRun } from "../core/healthcheck-backend/src/slow-check-classifier.ts";
 
 /**
@@ -272,15 +275,16 @@ async function runLoad(): Promise<void> {
   let completions = 0;
   let timeouts = 0;
 
-  await queue.consume(
-    { consumer: async (job) => {
-      const sys = job.data.systemId;
+  type Check = Parameters<Parameters<typeof queue.consume>[0]["consumer"]>[0]["data"];
+  const runCheck = async ({ data, heldSlot }: { data: Check; heldSlot?: LaneSlot }) => {
+      const sys = data.systemId;
       let effectiveTimeout = TIMEOUT;
-      let laneKey: string | undefined;
+      let slot = heldSlot;
       if (BULKHEAD) {
         const decision = evaluateSlowCheckAdmission({
           runtime: {
             lane,
+            heavyLane: () => lane,
             recentRunsLimit: 20,
             classifierParams: {
               consecutiveFailures: 3,
@@ -295,20 +299,22 @@ async function runLoad(): Promise<void> {
           systemId: sys,
           environmentId: null,
           executionTimeoutMs: TIMEOUT,
+          ...(heldSlot ? { heldSlot } : {}),
+          onTurn: (turn) => void runCheck({ data, heldSlot: turn }),
         });
         if (decision.kind === "defer") {
-          deferrals++; // record nothing — the slot is freed for healthy checks
+          deferrals++; // it waits for its turn; the worker slot is freed for healthy checks
           return;
         }
         effectiveTimeout = decision.effectiveTimeoutMs;
-        laneKey = decision.laneKey;
+        slot = decision.slot;
       }
       const t0 = performance.now();
       let status: "healthy" | "unhealthy" = "healthy";
       const client = await strategy.createClient({ config: { timeout: effectiveTimeout } });
       try {
         await client.client.exec({
-          url: job.data.slow ? slowUrl : fastUrl,
+          url: data.slow ? slowUrl : fastUrl,
           method: "GET",
           timeout: effectiveTimeout,
         });
@@ -324,13 +330,21 @@ async function runLoad(): Promise<void> {
       completions++;
       if (BULKHEAD) {
         const arr = recentBySystem.get(sys) ?? [];
-        arr.unshift({ environmentId: null, status, latencyMs: dt, timestamp: new Date() });
+        arr.unshift({
+          environmentId: null,
+          status,
+          latencyMs: dt,
+          timestamp: new Date(),
+          ...(effectiveTimeout < TIMEOUT ? { shortenedTimeoutMs: effectiveTimeout } : {}),
+        });
         if (arr.length > 20) arr.pop();
         recentBySystem.set(sys, arr);
-        if (laneKey) lane.release(laneKey);
+        slot?.lane.release(slot.key);
       }
       healthcheckExecutionHistogram().record({ value: dt, attributes: { status } });
-    }, options: { consumerGroup: "harness", maxRetries: 0 } },
+  };
+  await queue.consume(
+    { consumer: ({ data }) => runCheck({ data }), options: { consumerGroup: "harness", maxRetries: 0 } },
   );
 
   // Schedule N recurring checks with the real jitter.

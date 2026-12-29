@@ -20,9 +20,34 @@ import {
   DEFAULT_TIMEOUT_SAFETY_FACTOR,
 } from "./adaptive-timeout";
 
+/** The lane of a heavy strategy (see `HealthCheckStrategyCapabilities.heavy`). */
+export type HeavyLanes = (strategy: { strategyId: string; maxConcurrent?: number }) => SuspectLane;
+
+/**
+ * One lane per heavy strategy, made on first use. A strategy that runs fewer at
+ * once than `capacity` gets that size: a run let in too early would spend its
+ * own timeout waiting inside the strategy and fail.
+ */
+export function createHeavyLanes({ capacity }: { capacity: number }): HeavyLanes {
+  const lanes = new Map<string, SuspectLane>();
+  return ({ strategyId, maxConcurrent = capacity }) => {
+    let lane = lanes.get(strategyId);
+    if (!lane) {
+      lane = new SuspectLane(Math.max(1, Math.min(capacity, maxConcurrent)));
+      lanes.set(strategyId, lane);
+    }
+    return lane;
+  };
+}
+
 export interface SlowCheckRuntime {
   /** Pod-local admission control for suspect (slot-hogging) env-runs. */
   lane: SuspectLane;
+  /**
+   * The lane of a heavy strategy's runs. Each has its own, so hanging checks of
+   * other strategies cannot keep them from running.
+   */
+  heavyLane: HeavyLanes;
   /** How many recent runs (per config+system, across envs) to classify over. */
   recentRunsLimit: number;
   /** Classifier tuning (consecutive-failure count, slow fraction, probe cadence). */
@@ -63,6 +88,7 @@ export function resolveSlowCheckRuntime(
 
   return {
     lane: new SuspectLane(capacity),
+    heavyLane: createHeavyLanes({ capacity }),
     recentRunsLimit: Math.max(
       1,
       Math.floor(

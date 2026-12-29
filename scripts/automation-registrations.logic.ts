@@ -26,6 +26,7 @@ const unreachableActions = (): TemplateHarnessContribution[] => [
       queueManager: {} as never,
       catalogClient: {} as never,
       emitHook: async () => {},
+      afterAssignmentToggle: async () => {},
     }),
   },
 ];

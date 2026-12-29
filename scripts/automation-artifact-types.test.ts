@@ -120,6 +120,7 @@ describe("automation artifact types", () => {
       queueManager: {} as never,
       catalogClient: {} as never,
       emitHook: async () => {},
+      afterAssignmentToggle: async () => {},
     })) {
       addProducer("healthcheck", action);
     }
