@@ -252,7 +252,12 @@ export interface CheckstackClient {
      */
     searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
   };
-  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "hasPeopleFromBeforeAccessModel" | "isManagerOfTeam" | "isTeamManager" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "myTeamGrantTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "testStrategy" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+  auth: Omit<InferClient<typeof AuthApi>, "addApplicationToTeam" | "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "hasPeopleFromBeforeAccessModel" | "isManagerOfTeam" | "isTeamManager" | "keepChildrenPrivate" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "myTeamGrantTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "releaseLoginAttempt" | "reloadAuth" | "removeApplicationFromTeam" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "reserveLoginAttempt" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "testStrategy" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+    /**
+     * Add an application to a team.
+     * Side effects: The application holds the team's roles from its next request on, on private resources too. Automations that run as the application get the same access.
+     */
+    addApplicationToTeam: InferClient<typeof AuthApi>["addApplicationToTeam"];
     /**
      * Make a user a manager of a team.
      * Side effects: Adds the user as a team manager, who can then manage the team's membership.
@@ -370,7 +375,7 @@ export interface CheckstackClient {
     deleteTeam: InferClient<typeof AuthApi>["deleteTeam"];
     /**
      * Delete a user account and its sessions.
-     * Side effects: Deletes the user, their role memberships, sessions and sign-in accounts in one transaction. Emits the user-deleted hook so other plugins clean up their per-user data (notification preferences, theme, and so on).
+     * Side effects: Deletes the user, their role memberships, sessions, sign-in accounts, personal access tokens, connected AI tools and the OAuth clients they registered in one transaction. Open browsers are signed out at once. API applications the user created keep working and are now listed as created by the caller. Emits the user-deleted hook so other plugins clean up their per-user data (notification preferences, theme, and so on).
      */
     deleteUser: InferClient<typeof AuthApi>["deleteUser"];
     /**
@@ -414,7 +419,7 @@ export interface CheckstackClient {
      */
     getApplications: InferClient<typeof AuthApi>["getApplications"];
     /**
-     * List the applications the caller may bind as an automation service account (those whose access is a subset of the caller's).
+     * List the applications the caller may bind as an automation service account (those whose access rules and teams are a subset of the caller's).
      */
     getBindableApplications: InferClient<typeof AuthApi>["getBindableApplications"];
     /**
@@ -502,7 +507,7 @@ export interface CheckstackClient {
      */
     getStrategies: InferClient<typeof AuthApi>["getStrategies"];
     /**
-     * Get one team with its members and managers.
+     * Get one team with its members, managers and applications.
      */
     getTeam: InferClient<typeof AuthApi>["getTeam"];
     /**
@@ -541,6 +546,11 @@ export interface CheckstackClient {
      * Ask whether a user manages at least one team (service only).
      */
     isTeamManager: InferClient<typeof AuthApi>["isTeamManager"];
+    /**
+     * Keep what is attached to an object private when it is deleted (service only).
+     * Side effects: Marks every attached object that is private right now as private itself. Gives the parent's teams, directly, the role they reach on it through the parent. A role a team already holds is never lowered.
+     */
+    keepChildrenPrivate: InferClient<typeof AuthApi>["keepChildrenPrivate"];
     /**
      * Filter object ids to those a principal can access (service only).
      */
@@ -646,10 +656,20 @@ export interface CheckstackClient {
      */
     regenerateApplicationSecret: InferClient<typeof AuthApi>["regenerateApplicationSecret"];
     /**
+     * Give back a login attempt that did not fail on a wrong password (auth strategies only).
+     * Side effects: Decrements the shared attempt counter for the subject, never below zero.
+     */
+    releaseLoginAttempt: InferClient<typeof AuthApi>["releaseLoginAttempt"];
+    /**
      * Re-initialize the authentication stack from the stored settings.
      * Side effects: Reloads the sign-in strategies; in-flight sign-ins may need to restart.
      */
     reloadAuth: InferClient<typeof AuthApi>["reloadAuth"];
+    /**
+     * Remove an application from a team.
+     * Side effects: The application, and automations that run as it, lose the team's access.
+     */
+    removeApplicationFromTeam: InferClient<typeof AuthApi>["removeApplicationFromTeam"];
     /**
      * Remove a team's access to one resource.
      * Side effects: Deletes all of the team's relations on the resource.
@@ -670,6 +690,11 @@ export interface CheckstackClient {
      * Side effects: Marks the request denied (decided by the caller). Deletes the pending browser flows of the request. Appends a `link-request-reported-not-me` identity audit event.
      */
     reportLinkRequestNotMe: InferClient<typeof AuthApi>["reportLinkRequestNotMe"];
+    /**
+     * Take one login attempt for a subject before checking the password (auth strategies only).
+     * Side effects: Increments the shared attempt counter for the subject, unless the subject is already at the limit.
+     */
+    reserveLoginAttempt: InferClient<typeof AuthApi>["reserveLoginAttempt"];
     /**
      * Resolve a principal's read scope over an object type (service only).
      */
@@ -747,6 +772,7 @@ export interface CheckstackClient {
     setRegistrationStatus: InferClient<typeof AuthApi>["setRegistrationStatus"];
     /**
      * Test a sign-in strategy configuration without saving it.
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testStrategy: InferClient<typeof AuthApi>["testStrategy"];
     /**
@@ -910,7 +936,7 @@ export interface CheckstackClient {
     searchTargetOptions: InferClient<typeof AutomationApi>["searchTargetOptions"];
     /**
      * Change automation run retention: whether finished runs (and their steps and artifacts) are deleted and after how many days.
-     * Side effects: Writes data.
+     * Side effects: Removes or irreversibly changes stored data.
      */
     setRunRetentionSettings: InferClient<typeof AutomationApi>["setRunRetentionSettings"];
     /**
@@ -946,7 +972,7 @@ export interface CheckstackClient {
     acceptSuggestedLink: InferClient<typeof BackstageApi>["acceptSuggestedLink"];
     /**
      * Apply the Backstage group to Checkstack team sync..
-     * Side effects: Writes data.
+     * Side effects: Removes or irreversibly changes stored data.
      */
     applyTeamSync: InferClient<typeof BackstageApi>["applyTeamSync"];
     /**
@@ -1012,7 +1038,8 @@ export interface CheckstackClient {
      */
     listEntries: InferClient<typeof CacheApi>["listEntries"];
     /**
-     * Check that a cache backend can be reached with a candidate configuration, without saving it.
+     * Test cache settings before saving them.
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testConnection: InferClient<typeof CacheApi>["testConnection"];
     /**
@@ -1079,7 +1106,7 @@ export interface CheckstackClient {
     deleteGroup: InferClient<typeof CatalogApi>["deleteGroup"];
     /**
      * Delete a system and clean up everything attached to it.
-     * Side effects: Deletes the system; its contacts, links and group and environment memberships are removed with it. Removes the system's team grants and its notification resource. Fires the catalog deleted trigger; the incident, maintenance, dependency, SLO, health-check, anomaly, dashboard, stream and problems plugins react by removing their own records for the system. Incidents and maintenance windows that targeted it stay, with one system fewer. Invalidates the topology and contacts caches and broadcasts a realtime `catalog.changed` signal.
+     * Side effects: Deletes the system; its contacts, links and group and environment memberships are removed with it. Removes the system's team grants and its notification resource. Fires the catalog deleted trigger; the incident, maintenance, dependency, SLO, health-check, anomaly, dashboard, stream and problems plugins react by removing their own records for the system. Incidents and maintenance windows that targeted it stay, with one system fewer. What was private only through this system becomes private itself, and the teams of the system keep the role they had on it. Invalidates the topology and contacts caches and broadcasts a realtime `catalog.changed` signal.
      */
     deleteSystem: InferClient<typeof CatalogApi>["deleteSystem"];
     /**
@@ -1403,7 +1430,7 @@ export interface CheckstackClient {
     resolveSecret: InferClient<typeof GitOpsApi>["resolveSecret"];
     /**
      * Trigger an immediate sync for a provider instead of waiting for its interval.
-     * Side effects: Writes data.
+     * Side effects: Removes or irreversibly changes stored data.
      */
     triggerSync: InferClient<typeof GitOpsApi>["triggerSync"];
     /**
@@ -1580,6 +1607,7 @@ export interface CheckstackClient {
     testCollectorScript: InferClient<typeof HealthCheckApi>["testCollectorScript"];
     /**
      * Run a draft health check once and return its result without saving.
+     * Side effects: Probes the target once from the chosen location; nothing is stored.
      */
     testNow: InferClient<typeof HealthCheckApi>["testNow"];
     /**
@@ -1767,10 +1795,12 @@ export interface CheckstackClient {
     resolveConnectionOptions: InferClient<typeof IntegrationApi>["resolveConnectionOptions"];
     /**
      * Test a saved connection with its stored credentials.
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testConnection: InferClient<typeof IntegrationApi>["testConnection"];
     /**
-     * Try a provider connection config against the live provider without saving anything, and report whether it works.
+     * Test connection settings before saving them.
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testProviderConnection: InferClient<typeof IntegrationApi>["testProviderConnection"];
     /**
@@ -2152,7 +2182,7 @@ export interface CheckstackClient {
     reorderStarred: InferClient<typeof NavigationApi>["reorderStarred"];
     /**
      * Turn the search statistics (counts of searches, dead ends and time to reach pages, kept in this Checkstack only) on or off, choose whether normalized search terms are kept, and set the retention in….
-     * Side effects: Writes data.
+     * Side effects: Removes or irreversibly changes stored data.
      */
     setFindabilitySettings: InferClient<typeof NavigationApi>["setFindabilitySettings"];
     /**
@@ -2395,7 +2425,7 @@ export interface CheckstackClient {
     setNotificationResourceParents: InferClient<typeof NotificationApi>["setNotificationResourceParents"];
     /**
      * Change the notification retention settings (whether old notifications are cleaned up and after how many days).
-     * Side effects: Writes data.
+     * Side effects: Removes or irreversibly changes stored data.
      */
     setRetentionSettings: InferClient<typeof NotificationApi>["setRetentionSettings"];
     /**
@@ -2658,10 +2688,12 @@ export interface CheckstackClient {
     setTeamAttachment: InferClient<typeof OncallApi>["setTeamAttachment"];
     /**
      * Check that the connection to a synced tool can be reached and signed in to..
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testPagingSyncConnection: InferClient<typeof OncallApi>["testPagingSyncConnection"];
     /**
      * Check that a provider connection can be reached and signed in to..
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testScheduleProvider: InferClient<typeof OncallApi>["testScheduleProvider"];
     /**
@@ -2726,15 +2758,18 @@ export interface CheckstackClient {
      */
     planDownload: InferClient<typeof OutboundProxyApi>["planDownload"];
     /**
-     * Probe a download URL with a HEAD request on every URL of its plan (mirror, then original), through the proxy and trusted certificates, and report each outcome.
+     * Probe a download URL and its mirrors.
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testDownload: InferClient<typeof OutboundProxyApi>["testDownload"];
     /**
-     * Test a saved mirror rule: rewrite a sample URL with it and send a HEAD request to the mirror through the proxy and trusted certificates (with the rule's credentials).
+     * Probe a sample URL through a saved mirror rule.
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testMirrorRule: InferClient<typeof OutboundProxyApi>["testMirrorRule"];
     /**
-     * Connect to host:port over TLS and report the certificate chain it presents and whether it validates with the current trusted certificates.
+     * Check the TLS connection to a host.
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testTlsHost: InferClient<typeof OutboundProxyApi>["testTlsHost"];
     /**
@@ -2750,7 +2785,7 @@ export interface CheckstackClient {
     getPluginTitles: InferClient<typeof PluginManagerApi>["getPluginTitles"];
     /**
      * Install a plugin or bundle from a source and load it on all instances, or upgrade or downgrade the installed version of it in place (its data is kept).
-     * Side effects: Writes data.
+     * Side effects: Removes or irreversibly changes stored data.
      */
     install: InferClient<typeof PluginManagerApi>["install"];
     /**
@@ -2774,7 +2809,8 @@ export interface CheckstackClient {
      */
     listInstallSources: InferClient<typeof PluginManagerApi>["listInstallSources"];
     /**
-     * Resolve a plugin source to its bundle metadata and compatibility issues without installing anything.
+     * Show what a plugin package contains before installing it.
+     * Side effects: Contacts the package source; nothing is installed.
      */
     previewInstall: InferClient<typeof PluginManagerApi>["previewInstall"];
     /**
@@ -2828,7 +2864,7 @@ export interface CheckstackClient {
     setProblemResponder: InferClient<typeof ProblemsApi>["setProblemResponder"];
     /**
      * Change how many days closed problems are kept (7 to 3650).
-     * Side effects: Writes data.
+     * Side effects: Removes or irreversibly changes stored data.
      */
     setRetentionSettings: InferClient<typeof ProblemsApi>["setRetentionSettings"];
   };
@@ -2854,7 +2890,8 @@ export interface CheckstackClient {
      */
     listJobs: InferClient<typeof QueueApi>["listJobs"];
     /**
-     * Check that a queue backend can be reached with a candidate configuration, without saving it.
+     * Test queue settings before saving them.
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testConnection: InferClient<typeof QueueApi>["testConnection"];
     /**
@@ -2955,7 +2992,7 @@ export interface CheckstackClient {
     getSizeCapConfig: InferClient<typeof ScriptPackagesApi>["getSizeCapConfig"];
     /**
      * Install the allowed packages now, on every server and satellite.
-     * Side effects: Writes data.
+     * Side effects: Removes or irreversibly changes stored data.
      */
     installNow: InferClient<typeof ScriptPackagesApi>["installNow"];
     /**
@@ -2992,7 +3029,7 @@ export interface CheckstackClient {
     setRegistryConfig: InferClient<typeof ScriptPackagesApi>["setRegistryConfig"];
     /**
      * Change the global script sandbox policy.
-     * Side effects: Writes data.
+     * Side effects: Removes or irreversibly changes stored data.
      */
     setSandboxPolicy: InferClient<typeof ScriptPackagesApi>["setSandboxPolicy"];
     /**
@@ -3045,6 +3082,7 @@ export interface CheckstackClient {
     setSecret: InferClient<typeof SecretsApi>["setSecret"];
     /**
      * Check connectivity of a secrets backend.
+     * Side effects: Records the check result (ok, time, message) so the settings page can show the last check.
      */
     testBackend: InferClient<typeof SecretsApi>["testBackend"];
     /**
@@ -3277,11 +3315,13 @@ export interface CheckstackClient {
      */
     rotateWebhookSecret: InferClient<typeof TelemetryApi>["rotateWebhookSecret"];
     /**
-     * Test an existing telemetry source's saved config (stored secrets included) without changing it.
+     * Test a saved telemetry source with its stored settings.
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testExistingSource: InferClient<typeof TelemetryApi>["testExistingSource"];
     /**
-     * Test a candidate source type and config by trying to reach the source, without saving anything.
+     * Test the settings of a new telemetry source without saving them.
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testSourceConfig: InferClient<typeof TelemetryApi>["testSourceConfig"];
     /**
@@ -3697,10 +3737,12 @@ export interface CheckstackClient {
     testCall: InferClient<typeof VoiceApi>["testCall"];
     /**
      * Check a phone provider's saved settings..
+     * Side effects: Contacts the provider and calls the number when one is given; no settings change.
      */
     testProviderConnection: InferClient<typeof VoiceApi>["testProviderConnection"];
     /**
      * Synthesize and transcribe a short phrase against a speech server..
+     * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testSpeechServer: InferClient<typeof VoiceApi>["testSpeechServer"];
     /**
