@@ -16,6 +16,7 @@ const admin = {
 
 function makeRouter() {
   const db = withTransactionMock({
+    select: mock(() => ({ from: () => ({ where: async () => [] }) })),
     delete: mock(() => ({
       where: mock(() => ({
         returning: mock(() => Promise.resolve([{ id: "env-1" }])),

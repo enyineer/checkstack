@@ -290,6 +290,13 @@ export default createBackendPlugin({
               service.listSystemIdsByPages({ pageIds: childIds }),
             childrenOf: ({ parentIds }) =>
               service.listPageIdsBySystems({ systemIds: parentIds }),
+            // A page follows the groups its widgets show and the environments
+            // it publishes, so a catalog edit can take its last system away.
+            viaContainers: {
+              childrenLosingLinks: ({ container, parentIds }) =>
+                service.listPagesLosingSystems({ container, systemIds: parentIds }),
+              forgetLinks: () => service.forgetSystemReferences(),
+            },
           },
         });
 

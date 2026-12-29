@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import {
   extractErrorMessage,
@@ -19,6 +19,7 @@ import {
   notFound,
 } from "@checkstack/backend-api";
 import {
+  statusPageParentResource,
   statusPageResourceTypes,
   StatusPageVisibilitySchema,
   StatusPageThemeSchema,
@@ -78,6 +79,7 @@ import {
   type LayoutIssue,
 } from "./layout-validation";
 import {
+  effectiveReferenceLayout,
   buildSystemReferenceIndex,
   changedSystemIds,
   selectSystemReferences,
@@ -885,6 +887,59 @@ export class StatusPageService {
       }
     }
     return result;
+  }
+
+  /**
+   * The pages that would show no system any more once `systemIds` leave
+   * `container` (a group a widget shows, or an environment the page publishes).
+   * A system the page also names itself stays, whatever group it leaves.
+   */
+  async listPagesLosingSystems({
+    container,
+    systemIds,
+  }: {
+    container: { type: string; id: string };
+    systemIds: string[];
+  }): Promise<string[]> {
+    const leaving = new Set(systemIds);
+    const index = await this.loadIndex();
+    const candidates = index.flatMap((page) => {
+      const shown = systemIdsOfPage({ index: [page], pageId: page.id });
+      return shown.length > 0 && shown.every((id) => leaving.has(id))
+        ? [page.id]
+        : [];
+    });
+    if (candidates.length === 0) return [];
+    const rows = await this.deps.db
+      .select()
+      .from(statusPages)
+      .where(inArray(statusPages.id, candidates));
+    return rows.flatMap((row) => {
+      if (row.publishedEnvironmentIds?.includes(container.id)) return [row.id];
+      const bound = effectiveReferenceLayout(row).layout.flatMap((block) =>
+        this.boundResourcesOf(block),
+      );
+      const names = (type: string, ids: Set<string>) =>
+        bound.some((r) => r.resourceType === type && ids.has(r.resourceId));
+      return names(container.type, new Set([container.id])) &&
+        !names(statusPageParentResource.resourceType, leaving)
+        ? [row.id]
+        : [];
+    });
+  }
+
+  private boundResourcesOf(block: StatusPageLayout[number]) {
+    try {
+      return this.deps.registry.get(block.type)?.boundResources(block.config) ?? [];
+    } catch {
+      // An unreadable config shows nothing, so it binds nothing.
+      return [];
+    }
+  }
+
+  /** The systems pages show may have changed outside this plugin. */
+  async forgetSystemReferences(): Promise<void> {
+    await this.deps.systemRefsCache?.invalidate();
   }
 
   /** Every problem of a layout's block configs (empty when it is valid). */

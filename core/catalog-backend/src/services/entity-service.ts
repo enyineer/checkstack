@@ -233,13 +233,39 @@ export class EntityService {
     return result.at(0);
   }
 
+  /**
+   * Set a system's metadata from what it is NOW: the row stays locked from the
+   * read to the write, so two callers changing different keys both keep their
+   * change. Call it inside {@link inTransaction}. `undefined` for an unknown id.
+   */
+  async updateSystemMetadata({
+    id,
+    next,
+  }: {
+    id: string;
+    next: (current: Record<string, unknown>) => Record<string, unknown>;
+  }) {
+    const [current] = await this.database
+      .select({ metadata: schema.systems.metadata })
+      .from(schema.systems)
+      .where(eq(schema.systems.id, id))
+      .for("update");
+    if (!current) return;
+    const metadata = next(normalizeMetadata(current.metadata));
+    const row = await this.updateSystem(id, { metadata });
+    return row && { ...row, metadata };
+  }
+
   /** `true` when a row was actually deleted (`false` for an unknown id). */
   async deleteSystem(id: string): Promise<boolean> {
     const removed = await this.database
       .delete(schema.systems)
       .where(eq(schema.systems.id, id))
       .returning({ id: schema.systems.id });
-    return removed.length > 0;
+    if (removed.length === 0) return false;
+    // The system leaves every group, environment and target that names it.
+    await this.reportMembership({ dimension: "systems", ids: [id] });
+    return true;
   }
 
   /**

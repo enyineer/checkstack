@@ -12,12 +12,10 @@
  * the maintenance Phase 9 chunk. `system.health_changed` is owned by
  * the healthcheck chunk where the aggregation data lives.
  *
- * Action handlers call `entityService.updateSystem` directly and then
- * invalidate the catalog topology cache + emit the `systemUpdated`
- * hook themselves. The router handler does the same thing for
- * RPC-driven edits; centralizing it in the service would be a
- * separate refactor (covered elsewhere). For now, both paths emit the
- * hook so downstream automations + cache subscribers see the change.
+ * The metadata action writes through its own transaction (the merge must happen
+ * while the row is locked) and otherwise behaves like an edit in the app: it
+ * refuses a system managed in Git, records the lifecycle event, invalidates the
+ * catalog cache and tells open pages.
  */
 import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { entityRef } from "@checkstack/automation-common";
@@ -31,6 +29,7 @@ import { catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common"
 import type { DefinedAction } from "@checkstack/automation-backend-api";
 import { defineAction, defineEntityTrigger, dryRunPlan, dryRunProblems, refusedBy, runAsProblems, type EntityHandle } from "@checkstack/automation-backend-api";
 import type { EntityService } from "./services/entity-service";
+import type { CatalogWriteService } from "./services/catalog-writes";
 import type { createCatalogCache } from "./cache";
 import {
   catalogLiveSystemChangeToPayload,
@@ -208,7 +207,15 @@ export interface CatalogActionDeps {
   getSystemEntity?: () => EntityHandle<CatalogSystemState> | undefined;
   /** Announces the `core.resource.updated` lifecycle event for the write. */
   emitHook?: EmitHookFn;
+  /** Whether a repository manages the system. Throws when that is unknown. */
+  isManagedInGit: (systemId: string) => Promise<boolean>;
+  /** Tells open pages that the system changed. */
+  broadcastChanged: CatalogWriteService["broadcastChanged"];
 }
+
+/** Why a step may not change a system that a Git repository manages. */
+export const SYSTEM_MANAGED_IN_GIT_MESSAGE =
+  "This system is managed in Git. Change its metadata in the repository.";
 
 /**
  * What a run's failure says when the system a step points at no longer exists.
@@ -246,6 +253,9 @@ export function createCatalogActions(
           problems: [SYSTEM_GONE_MESSAGE],
         });
       }
+      if (await deps.isManagedInGit(existing.id)) {
+        return dryRunProblems({ problems: [SYSTEM_MANAGED_IN_GIT_MESSAGE] });
+      }
       const before =
         (existing.metadata as Record<string, unknown> | null) ?? {};
       const after = planMetadataUpdate({ existingMetadata: before, config });
@@ -281,13 +291,12 @@ export function createCatalogActions(
           error: SYSTEM_GONE_MESSAGE,
         };
       }
-
-      const existingMetadata =
-        (existing.metadata as Record<string, unknown> | null) ?? {};
-      const nextMetadata = planMetadataUpdate({ existingMetadata, config });
+      if (await deps.isManagedInGit(existing.id)) {
+        return { ok: false, error: SYSTEM_MANAGED_IN_GIT_MESSAGE };
+      }
 
       // Drive the update through the reactive `catalog-system` entity (§10.4);
-      // the REAL `updateSystem` runs INSIDE `apply`, so `prev` is snapshotted
+      // the REAL update runs INSIDE `apply`, so `prev` is snapshotted
       // before the write and the deriver fires `catalog.updated`. If the row
       // was race-deleted mid-update, `apply` falls back to the pre-write
       // state so the diff is a no-op (no spurious `catalog.updated`), and the
@@ -296,7 +305,9 @@ export function createCatalogActions(
       // assignment made inside the async `apply` closure (a plain `let`
       // mutated in a closure is invisible to CFA and would narrow to `never`).
       const captured: {
-        row: Awaited<ReturnType<typeof deps.entityService.updateSystem>> | null;
+        row: Awaited<
+          ReturnType<typeof deps.entityService.updateSystemMetadata>
+        > | null;
       } = { row: null };
       await writeCatalogSystemEntity({
         handle: deps.getSystemEntity?.(),
@@ -310,8 +321,10 @@ export function createCatalogActions(
         apply: () =>
           deps.entityService.inTransaction({
             run: async ({ tx, store }) => {
-              const row = await store.updateSystem(config.systemId, {
-                metadata: nextMetadata,
+              const row = await store.updateSystemMetadata({
+                id: config.systemId,
+                next: (existingMetadata) =>
+                  planMetadataUpdate({ existingMetadata, config }),
               });
               captured.row = row ?? null;
               if (row && deps.emitHook) {
@@ -327,7 +340,7 @@ export function createCatalogActions(
               return toCatalogSystemState({
                 name: row?.name ?? existing.name,
                 description: row?.description ?? existing.description,
-                metadata: row ? nextMetadata : existingMetadata,
+                metadata: row?.metadata ?? existing.metadata,
               });
             },
           }),
@@ -341,6 +354,11 @@ export function createCatalogActions(
       }
 
       await deps.cache.invalidateTopology();
+      await deps.broadcastChanged({
+        entity: "system",
+        action: "updated",
+        id: updated.id,
+      });
 
       logger.info(
         `Automation updated metadata on system ${updated.id} (${config.strategy})`,
@@ -351,7 +369,7 @@ export function createCatalogActions(
         artifact: {
           systemId: updated.id,
           systemName: updated.name,
-          metadata: nextMetadata,
+          metadata: updated.metadata,
         },
       };
     },

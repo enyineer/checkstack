@@ -2,6 +2,7 @@ import {
   emitResourceLifecycle,
   type EmitHookFn,
   type OutboxExecutor,
+  type ResourceRegistration,
 } from "@checkstack/backend-api";
 import type { EntityHandle } from "@checkstack/automation-backend-api";
 import {
@@ -90,6 +91,7 @@ export type CatalogWriteStore = Pick<
   | "addSystemToGroup"
   | "removeSystemFromGroup"
   | "getEnvironment"
+  | "getEnvironmentsForSystem"
   | "createEnvironment"
   | "updateEnvironment"
   | "deleteEnvironment"
@@ -113,6 +115,12 @@ export type CatalogGrantClient = Pick<
 
 export interface CatalogWriteDeps {
   store: CatalogWriteStore;
+  /**
+   * The system resource's handle: what follows a group or an environment (a
+   * status page) is told before a system leaves it. Optional so tests can omit
+   * it; the plugin always passes it.
+   */
+  systemRegistration?: Pick<ResourceRegistration, "beforeLeave" | "regrouped">;
   authClient: CatalogGrantClient;
   notificationClient: CatalogNotificationClient;
   cache: Pick<CatalogCache, "invalidateTopology" | "invalidateContacts">;
@@ -152,6 +160,7 @@ const changedKeys = (data: object): string[] =>
 
 export function createCatalogWriteService({
   store,
+  systemRegistration,
   authClient,
   notificationClient,
   cache,
@@ -504,6 +513,7 @@ export function createCatalogWriteService({
       cache.invalidateTopology(),
       cache.invalidateContacts(id),
     ]);
+    await systemRegistration?.regrouped();
     await broadcastChanged({ entity: "system", action: "deleted", id });
     return deleted;
   };
@@ -636,6 +646,12 @@ export function createCatalogWriteService({
     emitHook?: EmitHookFn;
   }) => {
     let deleted = true;
+    const groups = await store.getGroups();
+    const group = groups.find((g) => g.id === id);
+    await systemRegistration?.beforeLeave({
+      container: { type: catalogResourceTypes.group, id },
+      ids: group?.systemIds ?? [],
+    });
     await removeCatalogEntity({
       handle: getGroupEntity?.(),
       id,
@@ -665,6 +681,7 @@ export function createCatalogWriteService({
       label: "catalog group",
     });
     await cache.invalidateTopology();
+    await systemRegistration?.regrouped();
     await broadcastChanged({ entity: "group", action: "deleted", id });
     return deleted;
   };
@@ -723,6 +740,7 @@ export function createCatalogWriteService({
       },
     });
     await cache.invalidateTopology();
+    await systemRegistration?.regrouped();
     // Push refreshed parent edges so a follow on the group covers the system.
     await refreshSystemParents(props.systemId);
     await broadcastChanged({
@@ -738,6 +756,10 @@ export function createCatalogWriteService({
     emitHook?: EmitHookFn;
   }) => {
     const { emitHook, ...membership } = props;
+    await systemRegistration?.beforeLeave({
+      container: { type: catalogResourceTypes.group, id: props.groupId },
+      ids: [props.systemId],
+    });
     await store.inTransaction({
       run: async ({ tx, store: txStore }) => {
         const removed = await txStore.removeSystemFromGroup(membership);
@@ -752,6 +774,7 @@ export function createCatalogWriteService({
       },
     });
     await cache.invalidateTopology();
+    await systemRegistration?.regrouped();
     await refreshSystemParents(props.systemId);
     await broadcastChanged({
       entity: "membership",
@@ -849,6 +872,11 @@ export function createCatalogWriteService({
     emitHook?: EmitHookFn;
   }) => {
     let deleted = true;
+    const environment = await store.getEnvironment(id);
+    await systemRegistration?.beforeLeave({
+      container: { type: catalogResourceTypes.environment, id },
+      ids: environment?.systemIds ?? [],
+    });
     // Streams and other consumers drop their reference to the environment
     // when the recorded event is delivered.
     await store.inTransaction({
@@ -869,6 +897,7 @@ export function createCatalogWriteService({
         });
       },
     });
+    await systemRegistration?.regrouped();
     await broadcastChanged({ entity: "environment", action: "deleted", id });
     return deleted;
   };
@@ -916,6 +945,16 @@ export function createCatalogWriteService({
     emitHook?: EmitHookFn;
   }) => {
     const { emitHook, ...assignment } = props;
+    const kept = new Set(props.environmentIds);
+    for (const { environmentId } of await store.getEnvironmentsForSystem(
+      props.systemId,
+    )) {
+      if (kept.has(environmentId)) continue;
+      await systemRegistration?.beforeLeave({
+        container: { type: catalogResourceTypes.environment, id: environmentId },
+        ids: [props.systemId],
+      });
+    }
     // Read, diff and apply the adds/removes atomically in ONE transaction.
     // ...and record the system's `updated` event in the same transaction.
     await store.inTransaction({
@@ -930,6 +969,7 @@ export function createCatalogWriteService({
         });
       },
     });
+    await systemRegistration?.regrouped();
     await broadcastChanged({
       entity: "membership",
       action: "updated",

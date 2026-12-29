@@ -19,6 +19,7 @@ import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-ba
 
 import {
   SYSTEM_GONE_MESSAGE,
+  SYSTEM_MANAGED_IN_GIT_MESSAGE,
   catalogTriggers,
   createCatalogActions,
   systemCreatedTrigger,
@@ -27,6 +28,7 @@ import {
   systemUpdatedTrigger,
 } from "./automations";
 import type { EntityService } from "./services/entity-service";
+import type { CatalogWriteService } from "./services/catalog-writes";
 import type { createCatalogCache } from "./cache";
 
 const logger = createMockLogger() as Logger;
@@ -144,6 +146,8 @@ interface ActionFixture {
   updateSystemMock: ReturnType<typeof mock>;
   getSystemMock: ReturnType<typeof mock>;
   invalidateTopologyMock: ReturnType<typeof mock>;
+  isManagedInGit: (systemId: string) => Promise<boolean>;
+  broadcastChanged: ReturnType<typeof mock<CatalogWriteService["broadcastChanged"]>>;
   /** The transaction handle `inTransaction` hands to the action. */
   tx: { name: string };
   /** The tx each `updateSystem` ran in (undefined outside a transaction). */
@@ -158,6 +162,7 @@ function makeFixture(args: {
    * Omit to get the default "merge + return updated row" behavior.
    */
   updateResult?: { value: FakeSystemRow | undefined };
+  managedInGit?: boolean;
 }): ActionFixture {
   let row = args.initialRow ? { ...args.initialRow } : undefined;
   const getSystemMock = mock(async (_id: string) => row);
@@ -178,6 +183,11 @@ function makeFixture(args: {
   const service = {
     getSystem: getSystemMock,
     updateSystem: updateSystemMock,
+    updateSystemMetadata: async ({
+      id,
+      next,
+    }: Parameters<EntityService["updateSystemMetadata"]>[0]) =>
+      updateSystemMock(id, { metadata: next(row?.metadata ?? {}) }),
     inTransaction: async ({
       run,
     }: {
@@ -224,6 +234,8 @@ function makeFixture(args: {
     mutateMock,
     mutateResults,
     getSystemEntity,
+    isManagedInGit: async () => args.managedInGit === true,
+    broadcastChanged: mock(async () => {}),
     updateSystemMock,
     getSystemMock,
     invalidateTopologyMock,
@@ -245,6 +257,8 @@ describe("catalog.system.update_metadata", () => {
       entityService: fx.service,
       cache: fx.cache,
       getSystemEntity: fx.getSystemEntity,
+      isManagedInGit: fx.isManagedInGit,
+      broadcastChanged: fx.broadcastChanged,
     });
 
     const result = await action!.execute({
@@ -280,6 +294,9 @@ describe("catalog.system.update_metadata", () => {
       });
 
     expect(fx.invalidateTopologyMock).toHaveBeenCalledTimes(1);
+    expect(fx.broadcastChanged.mock.calls).toEqual([
+      [{ entity: "system", action: "updated", id: "sys-1" }],
+    ]);
     // The old `systemUpdated` hook emission was replaced by driving the edit
     // through the reactive `catalog-system` entity via `handle.mutate` (§10.4):
     // the handle is keyed by system id, and `apply` returns the resulting
@@ -307,6 +324,8 @@ describe("catalog.system.update_metadata", () => {
       entityService: fx.service,
       cache: fx.cache,
       getSystemEntity: fx.getSystemEntity,
+      isManagedInGit: fx.isManagedInGit,
+      broadcastChanged: fx.broadcastChanged,
       emitHook: emitHook as never,
     });
     await action!.execute({
@@ -333,6 +352,8 @@ describe("catalog.system.update_metadata", () => {
       entityService: missing.service,
       cache: missing.cache,
       getSystemEntity: missing.getSystemEntity,
+      isManagedInGit: missing.isManagedInGit,
+      broadcastChanged: missing.broadcastChanged,
       emitHook: emitMissing as never,
     });
     const failed = await failing!.execute({
@@ -358,6 +379,8 @@ describe("catalog.system.update_metadata", () => {
       entityService: fx.service,
       cache: fx.cache,
       getSystemEntity: fx.getSystemEntity,
+      isManagedInGit: fx.isManagedInGit,
+      broadcastChanged: fx.broadcastChanged,
     });
 
     await action!.execute({
@@ -389,6 +412,8 @@ describe("catalog.system.update_metadata", () => {
       entityService: fx.service,
       cache: fx.cache,
       getSystemEntity: fx.getSystemEntity,
+      isManagedInGit: fx.isManagedInGit,
+      broadcastChanged: fx.broadcastChanged,
     });
 
     const result = await action!.execute({
@@ -425,6 +450,8 @@ describe("catalog.system.update_metadata", () => {
       entityService: fx.service,
       cache: fx.cache,
       getSystemEntity: fx.getSystemEntity,
+      isManagedInGit: fx.isManagedInGit,
+      broadcastChanged: fx.broadcastChanged,
     });
 
     const result = await action!.execute({
@@ -451,6 +478,8 @@ describe("catalog.system.update_metadata", () => {
       entityService: fx.service,
       cache: fx.cache,
       getSystemEntity: fx.getSystemEntity,
+      isManagedInGit: fx.isManagedInGit,
+      broadcastChanged: fx.broadcastChanged,
     });
 
     const result = await action!.execute({
@@ -488,6 +517,8 @@ describe("catalog.system.update_metadata", () => {
       entityService: fx.service,
       cache: fx.cache,
       getSystemEntity: fx.getSystemEntity,
+      isManagedInGit: fx.isManagedInGit,
+      broadcastChanged: fx.broadcastChanged,
     });
 
     const result = await action!.execute({
@@ -516,12 +547,38 @@ describe("catalog.system.update_metadata", () => {
   });
 });
 
+describe("catalog.system.update_metadata on a system managed in Git", () => {
+  it("changes nothing and says where to change it", async () => {
+    const fx = makeFixture({
+      initialRow: { id: "sys-1", name: "API", metadata: { tier: "gold" } },
+      managedInGit: true,
+    });
+    const action = createCatalogActions({
+      entityService: fx.service,
+      cache: fx.cache,
+      isManagedInGit: fx.isManagedInGit,
+      broadcastChanged: fx.broadcastChanged,
+    })[0]!;
+    const context = {
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { systemId: "sys-1", strategy: "merge", metadata: { a: 1 } } as never,
+    };
+    for (const result of [await action.dryRun!(context), await action.execute(context)]) {
+      expect(result).toMatchObject({ ok: false, error: SYSTEM_MANAGED_IN_GIT_MESSAGE });
+    }
+    expect(fx.updateSystemMock).not.toHaveBeenCalled();
+  });
+});
+
 describe("catalog.system.update_metadata dry run", () => {
   const build = (fx: ActionFixture) =>
     createCatalogActions({
       entityService: fx.service,
       cache: fx.cache,
       getSystemEntity: fx.getSystemEntity,
+      isManagedInGit: fx.isManagedInGit,
+      broadcastChanged: fx.broadcastChanged,
     })[0]!;
 
   it("reports the metadata diff and writes nothing", async () => {
@@ -629,6 +686,8 @@ describe("update_metadata is held to the service account's access", () => {
       entityService: fx.service,
       cache: fx.cache,
       getSystemEntity: fx.getSystemEntity,
+      isManagedInGit: fx.isManagedInGit,
+      broadcastChanged: fx.broadcastChanged,
     })[0]!;
     const context = {
       ...ctxBase,

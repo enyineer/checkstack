@@ -141,6 +141,8 @@ function createWorld() {
     },
     deleteSystem: async (id) => systems.delete(id),
     getGroups: async () => groupsPopulated(),
+    getEnvironmentsForSystem: async (systemId) =>
+      systemEnvironments.filter((link) => link.systemId === systemId),
     createGroup: async (data, id = crypto.randomUUID()) => {
       const row: GroupRow = {
         id,

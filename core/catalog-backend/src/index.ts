@@ -5,6 +5,7 @@ import {
   type EmitHookFn,
   type SafeDatabase,
   containsPattern,
+  optional,
 } from "@checkstack/backend-api";
 import { coreServices } from "@checkstack/backend-api";
 import { and, asc, inArray, ilike, sql } from "drizzle-orm";
@@ -59,6 +60,7 @@ import {
   targetToRegistration,
 } from "@checkstack/notification-common";
 import { AuthApi, authGrantHooks } from "@checkstack/auth-common";
+import { GitOpsApi } from "@checkstack/gitops-common";
 import { triageSystemDirectoryExtensionPoint } from "@checkstack/triage-backend-api/host";
 import { triageScopeExtensionPoint, triageCoverageGapExtensionPoint } from "@checkstack/triage-backend-api";
 import {
@@ -122,7 +124,11 @@ export default createBackendPlugin({
     );
 
     env.registerInit({
-      clients: { auth: AuthApi, notification: NotificationApi },
+      clients: {
+        auth: AuthApi,
+        notification: NotificationApi,
+        gitops: optional(GitOpsApi),
+      },
       schema,
       deps: {
         rpc: coreServices.rpc,
@@ -398,6 +404,7 @@ export default createBackendPlugin({
 
         const catalogWrites = createCatalogWriteService({
           store: catalogEntityService,
+          systemRegistration,
           authClient,
           notificationClient,
           cache,
@@ -496,10 +503,10 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Catalog Backend initialized.");
-        return { systemEntity, groupEntity };
+        return { systemEntity, groupEntity, catalogWrites };
       },
       // Phase 3: Safe to make RPC calls after all plugins are ready
-      afterPluginsReady: async ({ clients: { notification: notificationClient },
+      afterPluginsReady: async ({ clients: { notification: notificationClient, gitops: gitopsClient },
         database,
         logger,
         emitHook,
@@ -508,7 +515,7 @@ export default createBackendPlugin({
         signalService,
         initResult,
       }) => {
-        const { systemEntity } = initResult;
+        const { systemEntity, catalogWrites } = initResult;
         const typedDb = database as SafeDatabase<typeof schema>;
         storedEmitHook = emitHook;
 
@@ -564,6 +571,11 @@ export default createBackendPlugin({
           cache,
           getSystemEntity: () => systemEntity,
           emitHook,
+          isManagedInGit: async (entityId) =>
+            gitopsClient !== undefined &&
+            (await gitopsClient.getProvenance({ kind: "System", entityId })) !==
+              null,
+          broadcastChanged: catalogWrites.broadcastChanged,
         })) {
           automationActions.register(action);
         }

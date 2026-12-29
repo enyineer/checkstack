@@ -23,6 +23,7 @@ import {
   type TestDb,
 } from "@checkstack/test-utils-backend";
 import * as schema from "../schema";
+import type { TargetMembershipChange } from "../target-membership";
 import { EntityService } from "./entity-service";
 
 const migrationsFolder = resolve(
@@ -63,6 +64,53 @@ describe.skipIf(!isIntegrationEnabled())(
       it("returns undefined when the name is free", async () => {
         const result = await service.getSystemByName("definitely-unused-name");
         expect(result).toBeUndefined();
+      });
+    });
+
+    describe("deleteSystem", () => {
+      it("reports that the system left its targets once the delete is committed", async () => {
+        const reported: TargetMembershipChange[] = [];
+        const reporting = new EntityService(testDb.db, {
+          reportMembership: async (change) => {
+            const [systemId = ""] = change.ids;
+            expect(await service.getSystem(systemId)).toBeUndefined();
+            reported.push(change);
+          },
+        });
+        const system = await service.createSystem({ name: "Leaving" });
+        const run = (id: string) =>
+          reporting.inTransaction({ run: ({ store }) => store.deleteSystem(id) });
+        expect(await run(system.id)).toBe(true);
+        expect(await run(system.id)).toBe(false);
+        expect(reported).toEqual([{ dimension: "systems", ids: [system.id] }]);
+      });
+    });
+
+    describe("updateSystemMetadata", () => {
+      it("keeps the keys of every concurrent merge", async () => {
+        const system = await service.createSystem({
+          name: "Merged",
+          metadata: { tier: "gold" },
+        });
+        const keys = ["a", "b", "c", "d"];
+        await Promise.all(
+          keys.map((key) =>
+            service.inTransaction({
+              run: ({ store }) =>
+                store.updateSystemMetadata({
+                  id: system.id,
+                  next: (current) => ({ ...current, [key]: true }),
+                }),
+            }),
+          ),
+        );
+        expect((await service.getSystem(system.id))?.metadata).toEqual({
+          tier: "gold",
+          a: true,
+          b: true,
+          c: true,
+          d: true,
+        });
       });
     });
 

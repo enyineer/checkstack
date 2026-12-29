@@ -1,8 +1,8 @@
 /**
  * "Target membership changed": the catalog's single seam for telling the
- * automation platform that the systems a GROUP or ENVIRONMENT selects have
- * changed (a member joined / left, a link was added / removed, the group or
- * environment was deleted). `first` / `all` outcome aggregates re-evaluate on
+ * automation platform that the systems a target selects have changed (a member
+ * joined / left a group, a link to an environment was added / removed, the
+ * group, environment or a system itself was deleted). `first` / `all` outcome aggregates re-evaluate on
  * it so their latches never go stale until the next member state change.
  *
  * Every catalog write path that changes `systems_groups` /
@@ -29,8 +29,11 @@ import {
 
 /** What catalog reports: automation-common's `TargetMembershipChanged`. */
 export interface TargetMembershipChange {
-  dimension: "groups" | "environments" | "teams";
-  /** The group / environment / team ids whose member systems changed. */
+  dimension: "systems" | "groups" | "environments" | "teams";
+  /**
+   * The group / environment / team ids whose member systems changed, or the
+   * systems that were deleted (they leave every target that selects them).
+   */
   ids: string[];
 }
 

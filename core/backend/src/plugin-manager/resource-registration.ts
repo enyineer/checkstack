@@ -136,6 +136,14 @@ export function createResourceRegistrar({
             childId: id,
             parentIds,
           }),
+        beforeLeave: ({ container, ids }) =>
+          registry().inheritance.beforeParentsLeave({
+            parentType: resource.type,
+            container,
+            parentIds: ids,
+          }),
+        regrouped: () =>
+          registry().inheritance.parentsRegrouped({ parentType: resource.type }),
       };
     },
 

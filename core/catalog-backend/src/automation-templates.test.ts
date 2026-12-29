@@ -16,6 +16,8 @@ const catalogContribution = {
   actions: createCatalogActions({
     entityService: {} as never,
     cache: {} as never,
+    isManagedInGit: async () => false,
+    broadcastChanged: async () => {},
   }),
 };
 
