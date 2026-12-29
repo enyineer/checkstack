@@ -514,12 +514,14 @@ export interface JsonFieldProps {
   propSchema: JsonSchemaProperty;
   /** The problem the form already shows for this field, so it is not said twice. */
   shownError?: string;
+  /** Stored secrets below this field, relative to it: leaving them out is no problem. */
+  storedSecretPaths?: readonly string[];
   /** Receives the parsed value, only while it is valid. */
   onChange: (val: Record<string, unknown>) => void;
   /**
    * Receives what was typed while it is not valid: the text itself, or JSON of
-   * the wrong shape. A form holds it as the field's value, which no validation
-   * accepts, so a save says what is wrong instead of quietly storing the value
+   * the wrong shape. A form holds it as the field's value and counts it as a
+   * problem, so a save says what is wrong instead of quietly storing the value
    * from before the edit.
    */
   onInvalid?: (typed: unknown) => void;

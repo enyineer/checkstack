@@ -29,6 +29,7 @@ const schema: JsonSchema = {
     env,
     nested: { type: "object", properties: { labels: env } },
     steps: { type: "array", items: { type: "object" }, "x-field-kind": "test.not-registered" },
+    systems: { type: "array", items: { type: "string" }, "x-resource": { type: "test.system", action: "read", multiple: true } },
   },
 };
 
@@ -81,12 +82,24 @@ describe("a field edited as text", () => {
     expect((view.getByTestId("field-nested.labels") as HTMLTextAreaElement).value).toBe("{");
   });
 
-  it("holds JSON of the wrong shape, for the server to refuse", async () => {
+  it.each(['{ "A": 5 }', "[]", "5", "null", '"text"'])("blocks the form for %s, which is JSON of the wrong shape", async (text) => {
     await loadAjv();
-    const { view, state } = setup({ env: {} });
-    await type({ element: view.getByTestId("field-env"), text: '{ "A": 5 }' });
-    expect(state.value.env).toEqual({ A: 5 });
-    expect(view.container.querySelector(".text-destructive")).not.toBeNull();
+    const { view, state } = setup({ env: { A: "1" } });
+    const editor = view.getByTestId("field-env");
+    await type({ element: editor, text });
+    expect(state).toMatchObject({ valid: false, problems: ["env"] });
+    expect(state.value.env).not.toEqual({ A: "1" });
+    expect(view.container.querySelectorAll(".text-destructive").length).toBe(1);
+    await type({ element: editor, text: '{ "A": "2" }' });
+    expect(state).toMatchObject({ valid: true, problems: [], value: { env: { A: "2" } } });
+  });
+
+  it("takes several ids typed one key at a time", async () => {
+    const { view, state } = setup({});
+    const input = view.container.querySelector("input#field-systems") as HTMLInputElement;
+    for (const key of "a, b") await type({ element: input, text: input.value + key });
+    expect(input.value).toBe("a, b");
+    expect(state.value.systems).toEqual(["a", "b"]);
   });
 
   it("blocks the form while a structured field cannot be read", async () => {

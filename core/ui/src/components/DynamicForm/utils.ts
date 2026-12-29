@@ -323,6 +323,21 @@ import type { EditorType } from "@checkstack/common";
 // Re-export for local consumers
 export type { EditorType } from "@checkstack/common";
 
+/** Where the `}}` of an expression stands: not inside a quoted string of it. */
+function templateEnd({ text, from }: { text: string; from: number }): number {
+  let quote: string | undefined;
+  for (let index = from; index < text.length; index++) {
+    const char = text[index];
+    if (quote !== undefined) {
+      if (char === "\\") index++;
+      else if (char === quote) quote = undefined;
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === "}" && text[index + 1] === "}") return index;
+  }
+  // A quote without its end is a mistake in the template; keep the rest readable.
+  return text.indexOf("}}", from);
+}
+
 /** A text cut into its `{{ ... }}` expressions and what stands between them. */
 function templateSegments(text: string): Array<{ template: boolean; text: string }> {
   const segments: Array<{ template: boolean; text: string }> = [];
@@ -330,7 +345,7 @@ function templateSegments(text: string): Array<{ template: boolean; text: string
   // A linear scan, no backtracking regex.
   while (index < text.length) {
     const open = text.indexOf("{{", index);
-    const close = open === -1 ? -1 : text.indexOf("}}", open + 2);
+    const close = open === -1 ? -1 : templateEnd({ text, from: open + 2 });
     if (close === -1) break;
     if (open > index) segments.push({ template: false, text: text.slice(index, open) });
     segments.push({ template: true, text: text.slice(open, close + 2) });

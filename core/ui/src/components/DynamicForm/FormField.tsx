@@ -27,6 +27,7 @@ import {
 } from "../../index";
 import { parseFieldHelp } from "../FieldHelp.logic";
 import { cn, focusRing, touchHitArea } from "../../utils";
+import { useTextDraft } from "../../hooks/useTextDraft";
 import type { TemplateValueInputActions } from "../TemplateValueInput";
 
 import type { FormFieldProps, JsonSchemaProperty } from "./types";
@@ -45,6 +46,7 @@ import { ArrayItemRow } from "./ArrayItemRow";
 import { DynamicOptionsField } from "./DynamicOptionsField";
 import { PickOrTemplateField } from "./PickOrTemplateField";
 import { JsonField } from "./JsonField";
+import { isJsonRecord, storedPathsBelow } from "./jsonRecord.logic";
 import { StructuredField } from "./StructuredField";
 import { MultiTypeEditorField } from "./MultiTypeEditorField";
 import { SecretEnvEditor } from "./SecretEnvEditor";
@@ -270,26 +272,12 @@ export const FormField: React.FC<FormFieldProps> = ({
               }
             />
           ) : (
-            <Input
+            <IdInput
               id={id}
-              value={
-                multiple
-                  ? (Array.isArray(value) ? value.join(", ") : "")
-                  : typeof value === "string"
-                    ? value
-                    : ""
-              }
-              onChange={(e) => {
-                const raw = e.target.value;
-                if (multiple) {
-                  const ids = raw.split(",").map((part) => part.trim()).filter(Boolean);
-                  onChange(ids.length === 0 ? undefined : ids);
-                } else {
-                  onChange(raw === "" ? undefined : raw);
-                }
-              }}
+              multiple={multiple}
+              value={value}
+              onChange={onChange}
               {...problem}
-              placeholder={multiple ? "Ids, separated by commas" : "Id"}
             />
           )}
           <FieldFallbackNotice>
@@ -728,10 +716,8 @@ export const FormField: React.FC<FormFieldProps> = ({
     );
   }
 
-  if (propSchema.type === "object" && propSchema.additionalProperties) {
-    const storedBelow = [...(storedSecretPaths ?? [])]
-      .filter((stored) => stored.startsWith(`${path}.`))
-      .map((stored) => stored.slice(path.length + 1));
+  if (isJsonRecord(propSchema)) {
+    const storedBelow = storedPathsBelow({ path, stored: storedSecretPaths ?? [] });
     return (
       <FormRow {...row} htmlFor={id}>
         <JsonField
@@ -740,6 +726,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           value={value as Record<string, unknown> | string | undefined}
           propSchema={propSchema}
           shownError={row.error}
+          storedSecretPaths={storedBelow}
           onChange={(val) => onChange(val)}
           onInvalid={(typed) => onChange(typed)}
         />
@@ -931,6 +918,42 @@ export const FormField: React.FC<FormFieldProps> = ({
     <FormRow {...outerRow} htmlFor={id} group>
       <div className={NESTED_BOX}>{body}</div>
     </FormRow>
+  );
+};
+
+const idsOf = ({ text, multiple }: { text: string; multiple: boolean }) => {
+  if (!multiple) return text === "" ? undefined : text;
+  const ids = text.split(",").map((part) => part.trim()).filter(Boolean);
+  return ids.length === 0 ? undefined : ids;
+};
+
+/** The plain input of a resource field whose picker is not loaded: one id, or several with commas. */
+const IdInput: React.FC<
+  Pick<React.ComponentProps<typeof Input>, "id" | "invalid" | "aria-describedby"> & {
+    multiple: boolean;
+    value: unknown;
+    onChange: (value: unknown) => void;
+  }
+> = ({ multiple, value, onChange, ...input }) => {
+  const typed = useTextDraft<unknown>({
+    value,
+    toText: (stored) =>
+      multiple && Array.isArray(stored)
+        ? stored.join(", ")
+        : !multiple && typeof stored === "string"
+          ? stored
+          : "",
+    parse: (text) => idsOf({ text, multiple }),
+    onValueChange: onChange,
+  });
+  return (
+    <Input
+      {...input}
+      value={typed.text}
+      onChange={(event) => typed.setText(event.target.value)}
+      onBlur={typed.settle}
+      placeholder={multiple ? "Ids, separated by commas" : "Id"}
+    />
   );
 };
 

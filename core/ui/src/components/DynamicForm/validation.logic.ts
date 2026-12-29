@@ -1,9 +1,10 @@
 import { z } from "zod";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
-import { secretAtPath } from "./storedSecrets.logic";
+import { objectNode, secretAtPath } from "./storedSecrets.logic";
+import { isJsonRecord, jsonRecordProblem, storedPathsBelow } from "./jsonRecord.logic";
 import { fieldLabel, isValueEmpty, isFieldHiddenByCondition } from "./utils";
-import { emptyFieldMessage, problemFromIssue } from "./fieldMessages.logic";
+import { emptyFieldMessage, listItemNoun, problemFromIssue } from "./fieldMessages.logic";
 
 /**
  * A map from a field path to a human-readable validation message. The path
@@ -139,39 +140,82 @@ export function deriveClientFieldErrors({
     prefix: "",
     errors,
   });
-  collectUnreadableText({ schema, value, prefix: "", errors });
+  collectJsonRecordProblems({
+    schema,
+    value,
+    root: value,
+    stored: keepExistingSecretFields,
+    prefix: "",
+    label: "",
+    errors,
+  });
   return errors;
 }
 
-export const NOT_JSON = "This is not valid JSON. Check the brackets, commas and quotes.";
-
-/** A record edited as JSON text holds that text while it does not parse (`JsonField`). */
-function collectUnreadableText({
+/**
+ * Records edited as JSON text (`JsonField`) hold what was typed: text that does
+ * not parse, or JSON of the wrong shape. Neither may be saved.
+ */
+function collectJsonRecordProblems({
   schema,
   value,
+  root,
+  stored,
   prefix,
+  label,
   errors,
 }: {
-  schema: Pick<JsonSchemaProperty, "properties" | "items" | "additionalProperties">;
+  schema: JsonSchemaProperty;
   value: unknown;
+  /** The whole form value: conditions name top-level fields. */
+  root: Record<string, unknown>;
+  stored: readonly string[];
   prefix: string;
+  label: string;
   errors: FieldErrorMap;
 }): void {
-  if (typeof value === "string") {
-    if (schema.additionalProperties && !schema.properties) errors[prefix] ??= NOT_JSON;
+  if (value === undefined) return;
+  if (prefix !== "" && isJsonRecord(schema)) {
+    const problem = jsonRecordProblem({
+      propSchema: schema,
+      label,
+      value,
+      storedSecretPaths: storedPathsBelow({ path: prefix, stored }),
+    });
+    if (problem !== undefined) errors[prefix] ??= problem;
     return;
   }
   if (typeof value !== "object" || value === null) return;
-  for (const [key, entry] of Object.entries(value)) {
-    const child = schema.items ?? schema.properties?.[key];
-    if (child) {
-      collectUnreadableText({
-        schema: child,
-        value: entry,
-        prefix: prefix === "" ? key : `${prefix}.${key}`,
-        errors,
+  if (schema["x-field-kind"] !== undefined) return;
+  const below = { root, stored, errors };
+  const at = (key: string) => (prefix === "" ? key : `${prefix}.${key}`);
+  if (Array.isArray(value)) {
+    if (!schema.items) return;
+    const noun = listItemNoun({ label, propSchema: schema });
+    for (const [index, item] of value.entries()) {
+      collectJsonRecordProblems({
+        ...below,
+        schema: schema.items,
+        value: item,
+        prefix: at(String(index)),
+        label: `${noun} ${index + 1}`,
       });
     }
+    return;
+  }
+  const entries: Readonly<Record<string, unknown>> = { ...value };
+  for (const [key, child] of Object.entries(objectNode(schema, value)?.properties ?? {})) {
+    if (child["x-hidden"]) continue;
+    // Only a top-level field is hidden by a condition; the form draws the others.
+    const hiddenWhen = prefix === "" ? child["x-hidden-when"] : undefined;
+    if (hiddenWhen && isFieldHiddenByCondition(hiddenWhen, root)) continue;
+    collectJsonRecordProblems({
+      ...below,
+      schema: child,
+      value: entries[key],
+      prefix: at(key),
+      label: fieldLabel({ key, propSchema: child }),
+    });
   }
 }
 

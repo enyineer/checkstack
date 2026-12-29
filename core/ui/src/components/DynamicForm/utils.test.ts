@@ -389,6 +389,9 @@ describe("form data with templates and loose text", () => {
       renderTemplatePreview({ value: roundTrip(typed), context: { a: "x&y", b: "1 2" } }),
     ).toBe("a=1%202");
     roundTrip("{{ name | upper }}");
+    // Braces inside a quoted string do not end the expression.
+    expect(roundTrip('{{ name | default("}}&") }}')).toBe('a={{ name | default("}}&") | urlencode }}');
+    roundTrip("{{ it's }} & more");
     roundTrip("{{ (a || b) }}");
     roundTrip("{{}}");
   });

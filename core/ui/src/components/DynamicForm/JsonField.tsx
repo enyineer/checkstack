@@ -1,13 +1,11 @@
 import React from "react";
-import { getAjv, loadAjv } from "./ajv-loader";
+import { loadAjv } from "./ajv-loader";
 
 // Deep package specifier (not "../CodeEditor"): routes through the Module
 // Federation shared singleton so this never bundles its own Monaco copy.
 import { CodeEditor } from "@checkstack/ui/code-editor";
-import { problemLine, schemaProblems } from "./structuredField.logic";
-import { NOT_JSON } from "./validation.logic";
+import { jsonRecordProblem, NOT_JSON } from "./jsonRecord.logic";
 import type { JsonFieldProps } from "./types";
-
 
 /** The text of a value; a text that did not parse is held as it was typed. */
 const textOf = (value: JsonFieldProps["value"]): string =>
@@ -22,6 +20,7 @@ export const JsonField: React.FC<JsonFieldProps> = ({
   value,
   propSchema,
   shownError,
+  storedSecretPaths,
   onChange,
   onInvalid,
 }) => {
@@ -32,19 +31,9 @@ export const JsonField: React.FC<JsonFieldProps> = ({
   const lastPropValue = React.useRef(value);
 
   // Ajv is loaded on demand (it is ~185 KB no first route needs).
-  const [ajv, setAjv] = React.useState(getAjv);
   React.useEffect(() => {
-    if (!ajv) void loadAjv().then(() => setAjv(getAjv()));
-  }, [ajv]);
-
-  const validateFn = React.useMemo(() => {
-    if (!ajv) return;
-    try {
-      return ajv.compile(propSchema);
-    } catch {
-      return;
-    }
-  }, [ajv, propSchema]);
+    void loadAjv();
+  }, []);
 
   // Sync internal value ONLY when external value changes from outside
   React.useEffect(() => {
@@ -58,24 +47,20 @@ export const JsonField: React.FC<JsonFieldProps> = ({
     }
   }, [value]);
 
-  const problemOf = (parsed: unknown): string | undefined => {
-    if (!validateFn || validateFn(parsed)) return undefined;
-    return [
-      ...new Set(
-        schemaProblems({ errors: validateFn.errors, propSchema, label }).map((problem) =>
-          problemLine({ problem, propSchema, label }),
-        ),
-      ),
-    ].join(" ");
-  };
-
   const handleChange = (code: string) => {
     setInternalValue(code);
     let parsed: unknown;
     let problem: string | undefined;
     try {
       parsed = JSON.parse(code);
-      problem = problemOf(parsed);
+      // A JSON string is no record either; held as a value it would read as text.
+      if (typeof parsed === "string") parsed = code;
+      problem = jsonRecordProblem({
+        propSchema,
+        label,
+        value: parsed,
+        ...(storedSecretPaths ? { storedSecretPaths } : {}),
+      });
     } catch {
       parsed = code;
       problem = NOT_JSON;

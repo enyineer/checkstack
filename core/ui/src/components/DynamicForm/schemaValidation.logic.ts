@@ -19,7 +19,8 @@ export type { FieldProblem, FieldProblemKind } from "./fieldMessages.logic";
 /** @perCopy a cache of compiled schemas. */
 const compiled = new WeakMap<object, ValidateFunction | null>();
 
-function compile(schema: JsonSchema): ValidateFunction | null {
+/** The validator of a schema, or null while Ajv is still loading (or cannot compile it). */
+export function compileJsonSchema(schema: JsonSchema): ValidateFunction | null {
   const cached = compiled.get(schema);
   if (cached !== undefined) return cached;
   // Ajv loads lazily (see ajv-loader.ts); not ready yet means "not compiled",
@@ -83,7 +84,7 @@ export function validateAgainstJsonSchema({
   stored?: Record<string, unknown>;
   keepExistingSecretFields?: readonly string[];
 }): FieldProblem[] {
-  const validate = compile(
+  const validate = compileJsonSchema(
     withKeptSecretsOptional({ schema, stored: keepExistingSecretFields }),
   );
   if (!validate) return [];
