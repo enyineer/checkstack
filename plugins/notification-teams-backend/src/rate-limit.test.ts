@@ -14,40 +14,39 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-/** Graph: the chat is created, then the message POST answers `message`. */
-function stubGraph({ message }: { message: Response }) {
-  globalThis.fetch = (async (url: RequestInfo | URL) =>
-    String(url).endsWith("/chats")
-      ? new Response(JSON.stringify({ id: "19:chat" }), { status: 201 })
-      : message) as unknown as typeof fetch;
+/** Sign-in and chat work, then the message POST answers `message`. */
+function stubTeams({ message }: { message: Response }) {
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/oauth2/")) return Response.json({ access_token: "token" });
+    return url.endsWith("/conversations") ? Response.json({ id: "a:chat" }, { status: 201 }) : message;
+  }) as unknown as typeof fetch;
 }
 
 const send = () =>
   teamsStrategy.send({
     user: { userId: "u1" },
-    contact: "",
+    contact: "00000000-0000-0000-0000-0000000000aa",
     notification: { title: "t", importance: "info", type: "n" },
-    strategyConfig: { clientId: "c", clientSecret: "s", tenantId: "t" } as never,
+    strategyConfig: { clientId: "c", clientSecret: "s", tenantId: "t" },
     userConfig: undefined,
     layoutConfig: undefined,
     logger,
-    accessToken: "token",
-    externalId: "00000000-0000-0000-0000-0000000000aa",
-  } as never);
+  });
 
 describe("Teams 429 mapping", () => {
-  it("returns Graph's Retry-After seconds as retryAfterMs", async () => {
-    stubGraph({ message: new Response("{}", { status: 429, headers: { "Retry-After": "10" } }) });
+  it("returns the Retry-After seconds as retryAfterMs", async () => {
+    stubTeams({ message: new Response("{}", { status: 429, headers: { "Retry-After": "10" } }) });
     expect(await send()).toMatchObject({ ok: false, retryAfterMs: 10_000 });
   });
 
-  it("falls back to 60s when Graph sends no hint", async () => {
-    stubGraph({ message: new Response("{}", { status: 429 }) });
+  it("falls back to 60s without a hint", async () => {
+    stubTeams({ message: new Response("{}", { status: 429 }) });
     expect((await send()).retryAfterMs).toBe(60_000);
   });
 
   it("a 403 carries no retryAfterMs", async () => {
-    stubGraph({ message: new Response("{}", { status: 403 }) });
+    stubTeams({ message: new Response("{}", { status: 403 }) });
     expect((await send()).retryAfterMs).toBeUndefined();
   });
 });

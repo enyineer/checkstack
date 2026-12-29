@@ -78,7 +78,7 @@ Telegram includes the secret in a header on every call and Checkstack rejects ca
 
 ### Microsoft Teams
 
-Teams delivers cards through Graph chats, which cannot thread or carry action buttons. Updates arrive as separate messages with an "Update:" or "Resolved:" prefix. Digests and quiet hours work as everywhere else.
+The bot posts cards to one-to-one chats, which cannot thread. The cards carry no Acknowledge button. Updates arrive as separate messages with an "Update:" or "Resolved:" prefix. Digests and quiet hours work as everywhere else.
 
 > [!IMPORTANT]
 > Checkstack must be reachable from the chat platform at the URLs above, and `BASE_URL` must be set so the link in the "link your account" reply is a full address.

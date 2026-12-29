@@ -70,6 +70,18 @@ export const UserPreferenceConfigSchema = z.object({
 
 export type UserPreferenceConfig = z.infer<typeof UserPreferenceConfigSchema>;
 
+/**
+ * Whether the person linked an outside account that can be delivered to. A link
+ * stored without an external id reaches nobody and has to be made again.
+ */
+export function isAccountLinked({
+  preference,
+}: {
+  preference: Pick<UserPreferenceConfig, "externalId" | "linkedAt"> | undefined;
+}): boolean {
+  return Boolean(preference?.linkedAt && preference.externalId?.trim());
+}
+
 const USER_PREFERENCE_VERSION = 1;
 
 /**

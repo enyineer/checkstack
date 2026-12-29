@@ -1,10 +1,10 @@
 import {
-  failureOfStatus,
   markdownMessageFormat,
   type NotificationThreadEvent,
   notificationStrategyExtensionPoint,
   omittedSubjectCount,
   stripUnsafeMarkdownLinks,
+  toRichDigest,
   toRichNotification,
   truncateText,
   type NotificationDeliveryResult,
@@ -17,12 +17,12 @@ import {
 } from "@checkstack/notification-backend-api";
 import { SUBJECT_STATUS_EMOJI } from "@checkstack/notification-common";
 import { z } from "zod";
-import { createBackendPlugin, parseRetryAfter } from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { readTokenClaims, sendCardToUser } from "./bot-api";
 import { pluginMetadata } from "./plugin-metadata";
 import { escapeTeamsMarkdown } from "./markdown";
 import { buildDigestCard } from "./digest";
 import {
-  egressErrorText,
   defineForm,
   field,
   configString,
@@ -36,7 +36,7 @@ import {
 
 /**
  * Admin configuration for Microsoft Teams strategy.
- * Uses a Microsoft Entra ID app for OAuth authentication.
+ * One Microsoft Entra ID app is both the sign-in and the bot.
  */
 const teamsConfigSchemaV1 = defineForm(
   z.object({
@@ -79,7 +79,7 @@ const teamsConfigSchemaV1 = defineForm(
       {
         id: "app",
         title: "Microsoft app",
-        description: "The app registration Checkstack uses to message people in Microsoft Teams.",
+        description: "The app registration of the bot that messages people in Microsoft Teams.",
       },
     ],
   },
@@ -87,69 +87,69 @@ const teamsConfigSchemaV1 = defineForm(
 
 type TeamsConfig = z.infer<typeof teamsConfigSchemaV1>;
 
+const TEAMS_STRATEGY_ID = "teams";
+
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Instructions
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-const adminInstructions = `
-Checkstack signs in through an app that you register in Microsoft Entra ID.
+const adminInstructions = ({
+  publicBaseUrl,
+}: {
+  publicBaseUrl: string | undefined;
+}): string => `
+Checkstack messages people in Microsoft Teams as a bot. You need three things: an app registration, an Azure Bot that uses it, and a Teams app that brings the bot to your people.
 
-## Register the app
+## 1. Register the app
 
-1. Go to [Azure Portal](https://portal.azure.com/) > **Microsoft Entra ID**
-2. Navigate to **App registrations** > **New registration**
-3. Fill in the application details:
-   - **Name**: Your notification bot name (e.g., "Checkstack Alerts")
-   - **Supported account types**: Choose based on your tenant requirements
-   - **Redirect URI**: Select "Web" and enter: \`{YOUR_BASE_URL}/api/notification/oauth/callback/teams\`
+1. Open the [Azure Portal](https://portal.azure.com/) > **Microsoft Entra ID** > **App registrations** > **New registration**
+2. Enter a name, for example "Checkstack Alerts", and choose **Accounts in this organizational directory only**
+3. Under **Redirect URI**, choose **Web** and enter: \`${publicBaseUrl ?? "https://your-checkstack-url"}/api/notification/oauth/${pluginMetadata.pluginId}.${TEAMS_STRATEGY_ID}/callback\`
 4. Click **Register**
+5. Open **Certificates & secrets** > **New client secret** and copy the secret value (Microsoft shows it once)
 
-## Set the API permissions
+The app needs no extra API permissions. People sign in only to tell Checkstack who they are.
 
-1. In your app registration, go to **API permissions**
-2. Click **Add a permission** > **Microsoft Graph** > **Delegated permissions**
-3. Add these permissions:
-   - \`Chat.ReadWrite\` (to create and send to 1:1 chats)
-   - \`User.Read\` (to get user information)
-   - \`offline_access\` (for refresh tokens)
-4. Click **Grant admin consent** if required by your organization
+## 2. Create the bot
 
-## Create a client secret
+1. In the Azure Portal, create an **Azure Bot**
+2. Choose **Single Tenant** and **Use existing app registration**, and enter the client ID from step 1
+3. Open the bot's **Channels** and add **Microsoft Teams**
 
-1. Go to **Certificates & secrets** > **Client secrets** > **New client secret**
-2. Enter a description and choose an expiration period
-3. Click **Add** and copy the secret value immediately (it won't be shown again)
+The bot needs no messaging endpoint: it only sends.
 
-## Enter the values
+## 3. Install the Teams app
 
-Copy the following values from your app registration:
-- **Tenant ID**: Found in **Overview** > **Directory (tenant) ID**
-- **Client ID**: Found in **Overview** > **Application (client) ID**
-- **Client Secret**: The value you just created
+1. In the [Teams Developer Portal](https://dev.teams.microsoft.com/), create an app and add a **Bot** with the client ID from step 1 and the scope **Personal**
+2. Publish the app to your organization and approve it in the Teams admin center
+3. Install it for everyone who should get notifications, for example with a Teams **setup policy**
+
+Teams refuses messages to a person who does not have the app. The delivery log then says so.
+
+## 4. Enter the values
+
+- **Tenant ID**: **Overview** > **Directory (tenant) ID**
+- **Client ID**: **Overview** > **Application (client) ID**
+- **Client Secret**: the value from step 1
+
+Then ask each person to click **Connect** in their notification settings.
 
 ## Limits of Teams delivery
 
-- **No threads.** Teams one-to-one chat messages sent through Microsoft Graph cannot be replies, so an incident or maintenance update arrives as a new card whose title starts with \`Update:\` or \`Resolved:\`.
-- **No Acknowledge button.** An interactive button (\`Action.Submit\`) needs a Microsoft Bot Framework bot to receive the click, which this integration is not. Cards carry a link button that opens the item in Checkstack instead, where you can acknowledge it.
+- **No threads.** Teams one-to-one chats have no replies, so an incident or maintenance update arrives as a new card whose title starts with \`Update:\` or \`Resolved:\`.
+- **No Acknowledge button.** Cards carry a link button that opens the item in Checkstack, where you can acknowledge it.
 - **Digests** are delivered as one Adaptive Card listing the held notifications.
 `.trim();
 
 const userInstructions = `
 1. Click **Connect**
 2. Sign in with your Microsoft work or school account
-3. Review and accept the requested permissions
-4. You'll be redirected back automatically
+3. You'll be redirected back automatically
 
 Once connected, you'll receive notifications as personal chat messages from the Checkstack bot in Microsoft Teams.
 
-> **Note**: Make sure you're signed into the correct Microsoft account that has access to Microsoft Teams.
+> **Note**: The Checkstack app must be installed for you in Teams. If the test notification says it is not, ask your administrator to install it.
 `.trim();
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Microsoft Graph API Constants
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-const GRAPH_API_BASE = "https://graph.microsoft.com/v1.0";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Adaptive Card Builder
@@ -356,31 +356,20 @@ function buildAdaptiveCard({
 // Teams Strategy Implementation
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-/** The `oid` and `name` claims of an unverified ID token (it came from the back-channel token exchange). */
-function idTokenClaims({ idToken }: { idToken: unknown }): { oid?: string; name?: string } {
-  if (typeof idToken !== "string") return {};
-  const parts = idToken.split(".");
-  if (parts.length !== 3) return {};
-  try {
-    const payload = JSON.parse(Buffer.from(parts[1] ?? "", "base64url").toString()) as {
-      oid?: unknown;
-      name?: unknown;
-    };
-    return {
-      ...(typeof payload.oid === "string" ? { oid: payload.oid } : {}),
-      ...(typeof payload.name === "string" ? { name: payload.name } : {}),
-    };
-  } catch {
-    return {};
-  }
-}
+/** What an ID token says about the person who signed in. */
+const idTokenClaimsSchema = z.object({
+  /** The person's object id in the tenant. */
+  oid: z.string().min(1).max(128),
+  name: z.unknown(),
+});
 
 /**
  * Microsoft Teams notification strategy.
- * Sends notifications as personal chat messages via Microsoft Graph API.
+ * Sends notifications as personal chat messages from the channel's bot. The
+ * Microsoft sign-in only proves which person a Checkstack user is.
  */
 const teamsStrategy: NotificationStrategy<TeamsConfig> = {
-  id: "teams",
+  id: TEAMS_STRATEGY_ID,
   label: "Microsoft Teams",
   description: "Get notifications in Microsoft Teams chat",
   icon: "MessageSquareMore",
@@ -415,7 +404,8 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
       clientId: config.clientId ?? "",
       clientSecret: config.clientSecret ?? "",
     }),
-    scopes: ["Chat.ReadWrite", "User.Read", "offline_access"],
+    // `openid` is what makes Microsoft answer with an ID token at all.
+    scopes: ["openid", "profile"],
     endpoints: ({ config }) => {
       // "common" works for multi-tenant Microsoft Entra ID apps
       const tenantId = config.tenantId ?? "common";
@@ -425,13 +415,15 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
       };
     },
     parseTokenResponse: ({ response }) => {
-      // The ID token carries the user's object ID (`oid`) and display name.
-      const claims = idTokenClaims({ idToken: response.id_token });
-      const externalId =
-        claims.oid ?? (typeof response.sub === "string" ? response.sub : "");
+      const claims = idTokenClaimsSchema.safeParse(
+        readTokenClaims({ token: response.id_token }),
+      );
+      if (!claims.success) {
+        throw new Error("Microsoft did not say who signed in (no object ID in the answer)");
+      }
       return {
-        externalId,
-        ...(claims.name ? { displayName: claims.name } : {}),
+        externalId: claims.data.oid,
+        ...(typeof claims.data.name === "string" ? { displayName: claims.data.name } : {}),
       };
     },
   } satisfies StrategyOAuthConfig<TeamsConfig>,
@@ -442,6 +434,7 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
     return postCard({
       context,
       card: buildAdaptiveCard({ notification: context.notification }),
+      summary: context.notification.title,
     });
   },
 
@@ -451,165 +444,39 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
     return postCard({
       context,
       card: buildDigestCard({ digest: context.digest }),
+      summary: toRichDigest({ digest: context.digest }).title,
     });
   },
 };
 
-/**
- * Post one Adaptive Card to the user's 1:1 chat through Microsoft Graph.
- * Shared by `send` and `sendDigest`.
- */
+/** Post one Adaptive Card to the linked person. Shared by `send` and `sendDigest`. */
 async function postCard({
-  context,
+  context: { contact, strategyConfig, logger },
   card,
+  summary,
 }: {
-  context: {
-    strategyConfig: TeamsConfig;
-    logger: NotificationSendContext<TeamsConfig>["logger"];
-  };
+  context: Pick<NotificationSendContext<TeamsConfig>, "contact" | "strategyConfig" | "logger">;
   card: object;
+  summary: string;
 }): Promise<NotificationDeliveryResult> {
-  const { strategyConfig, logger } = context;
-  {
-    if (!strategyConfig.clientId || !strategyConfig.clientSecret) {
-      return {
-        ok: false,
-        failure: "permanent",
-        error: "Microsoft Teams OAuth not configured",
-      };
-    }
-
-    // Get the user's access token from context (provided by OAuth system)
-    const oauthContext = context as unknown as {
-      accessToken?: string;
-      externalId?: string;
-    };
-
-    if (!oauthContext.accessToken) {
-      return {
-        ok: false,
-        failure: "permanent",
-        error: "User has not connected their Microsoft account",
-      };
-    }
-
-    if (!oauthContext.externalId) {
-      return {
-        ok: false,
-        failure: "permanent",
-        error: "Could not determine user's Microsoft ID",
-      };
-    }
-
-    try {
-      // Step 1: Create or get the 1:1 chat with the user
-      const chatResponse = await fetch(`${GRAPH_API_BASE}/chats`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${oauthContext.accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          chatType: "oneOnOne",
-          members: [
-            {
-              "@odata.type": "#microsoft.graph.aadUserConversationMember",
-              roles: ["owner"],
-              "user@odata.bind": `https://graph.microsoft.com/v1.0/users('${oauthContext.externalId}')`,
-            },
-          ],
-        }),
-        signal: AbortSignal.timeout(10_000),
-      });
-
-      if (!chatResponse.ok) {
-        const errorText = await chatResponse.text();
-        logger.error("Failed to create/get Teams chat", {
-          status: chatResponse.status,
-          error: errorText.slice(0, 500),
-        });
-        return {
-          ok: false,
-          failure: failureOfStatus({ status: chatResponse.status }),
-          error: `Failed to create Teams chat: ${chatResponse.status}`,
-          ...(chatResponse.status === 429
-            ? {
-                retryAfterMs: parseRetryAfter({
-                  headers: chatResponse.headers,
-                  body: errorText,
-                  nowMs: Date.now(),
-                }),
-              }
-            : {}),
-        };
-      }
-
-      const chatData = (await chatResponse.json()) as { id: string };
-      const chatId = chatData.id;
-
-      // Step 3: Send message to the chat
-      const messageResponse = await fetch(
-        `${GRAPH_API_BASE}/chats/${chatId}/messages`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${oauthContext.accessToken}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            body: {
-              contentType: "html",
-              content: `<attachment id="adaptiveCard"></attachment>`,
-            },
-            attachments: [
-              {
-                id: "adaptiveCard",
-                contentType: "application/vnd.microsoft.card.adaptive",
-                content: JSON.stringify(card),
-              },
-            ],
-          }),
-          signal: AbortSignal.timeout(10_000),
-        },
-      );
-
-      if (!messageResponse.ok) {
-        const errorText = await messageResponse.text();
-        logger.error("Failed to send Teams message", {
-          status: messageResponse.status,
-          error: errorText.slice(0, 500),
-        });
-        return {
-          ok: false,
-          failure: failureOfStatus({ status: messageResponse.status }),
-          error: `Failed to send Teams message: ${messageResponse.status}`,
-          ...(messageResponse.status === 429
-            ? {
-                retryAfterMs: parseRetryAfter({
-                  headers: messageResponse.headers,
-                  body: errorText,
-                  nowMs: Date.now(),
-                }),
-              }
-            : {}),
-        };
-      }
-
-      const messageData = (await messageResponse.json()) as { id: string };
-
-      return {
-        ok: true,
-        externalId: messageData.id,
-      };
-    } catch (error) {
-      const message = egressErrorText({ error });
-      logger.error("Teams notification error", { error: message });
-      return {
-        ok: false,
-        error: `Failed to send Teams notification: ${message}`,
-      };
-    }
+  const { tenantId, clientId, clientSecret } = strategyConfig;
+  if (!tenantId || !clientId || !clientSecret) {
+    return { ok: false, failure: "permanent", error: "Microsoft Teams is not configured" };
   }
+  if (!contact) {
+    return {
+      ok: false,
+      failure: "permanent",
+      error: "User has not connected their Microsoft account",
+    };
+  }
+  return sendCardToUser({
+    credentials: { tenantId, clientId, clientSecret },
+    userObjectId: contact,
+    card,
+    summary: truncateText({ text: summary, max: TEAMS_LIMITS.title }),
+    logger,
+  });
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -644,4 +511,5 @@ export { teamsConfigSchemaV1, buildAdaptiveCard, TEAMS_LIMITS, teamsStrategy };
 /** @internal */
 export type { TeamsConfig };
 
-export {buildDigestCard} from "./digest";
+
+export { buildDigestCard } from "./digest";

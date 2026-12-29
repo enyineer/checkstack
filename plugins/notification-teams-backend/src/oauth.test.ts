@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
 import { teamsStrategy } from "./index";
 
 const oauth = teamsStrategy.oauth!;
+const config = { tenantId: "t", clientId: "id", clientSecret: "s" };
 
 function idToken(claims: Record<string, unknown>): string {
   return `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.s`;
@@ -14,15 +16,11 @@ describe("Microsoft Teams OAuth link", () => {
       oauth: true,
       digest: true,
     });
-    expect(
-      await oauth.client({
-        config: { tenantId: "t", clientId: "id", clientSecret: "s" },
-      }),
-    ).toEqual({ clientId: "id", clientSecret: "s" });
-    expect(await oauth.client({ config: {} as never })).toEqual({
-      clientId: "",
-      clientSecret: "",
-    });
+    expect(await oauth.client({ config })).toEqual({ clientId: "id", clientSecret: "s" });
+  });
+
+  it("asks for an ID token, without which nobody can be identified", () => {
+    expect(oauth.scopes).toContain("openid");
   });
 
   it("returns the object id and the display name from the id token", () => {
@@ -35,17 +33,26 @@ describe("Microsoft Teams OAuth link", () => {
     ).toEqual({ externalId: "oid-1", displayName: "Jane Doe" });
   });
 
-  it("falls back to the sub claim of the response, then to empty, without throwing on a bad token", () => {
-    expect(
-      oauth.parseTokenResponse({ response: { sub: "sub-9" } }).externalId,
-    ).toBe("sub-9");
-    expect(
-      oauth.parseTokenResponse({ response: { id_token: "not-a-jwt" } })
-        .externalId,
-    ).toBe("");
-    expect(
-      oauth.parseTokenResponse({ response: { id_token: "a.%%%.c" } })
-        .externalId,
-    ).toBe("");
+  it("refuses a response that names no person", () => {
+    for (const response of [
+      {},
+      { sub: "sub-9" },
+      { id_token: "not-a-jwt" },
+      { id_token: "a.%%%.c" },
+      { id_token: idToken({ sub: "sub-1" }) },
+      { id_token: idToken({ oid: "" }) },
+    ]) {
+      expect(() => oauth.parseTokenResponse({ response })).toThrow("who signed in");
+    }
+  });
+
+  it("tells the admin the redirect URI the platform really serves", () => {
+    const text = resolveNotificationInstructions({
+      instructions: teamsStrategy.adminInstructions,
+      publicBaseUrl: "https://checkstack.example.com",
+    });
+    expect(text).toContain(
+      "https://checkstack.example.com/api/notification/oauth/notification-teams.teams/callback",
+    );
   });
 });

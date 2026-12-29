@@ -105,7 +105,7 @@ Pick the ones you want in the Follow menu: "incidents only", "anomalies only", o
 External strategies are notification plugins that deliver the message outside Checkstack. The bundled ones include:
 
 - Slack (DM to a Slack user, or post to a channel).
-- Microsoft Teams.
+- Microsoft Teams (a bot messages you, so the Checkstack app must be installed for you in Teams).
 - Discord.
 - Email (SMTP).
 - Telegram.

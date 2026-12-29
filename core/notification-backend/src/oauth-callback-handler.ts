@@ -32,6 +32,9 @@ export interface OAuthCallbackDeps {
   getRequestUserId?: (req: Request) => Promise<string | undefined>;
 }
 
+/** Longest wait for the provider to exchange a code. */
+const TOKEN_EXCHANGE_TIMEOUT_MS = 15_000;
+
 /** Default post-link landing page. */
 export const NOTIFICATION_OAUTH_DEFAULT_RETURN_URL = resolveRoute(
   notificationRoutes.routes.settings,
@@ -202,6 +205,7 @@ export function createOAuthCallbackHandler(
           client_id: clientId,
           client_secret: clientSecret,
         }),
+        signal: AbortSignal.timeout(TOKEN_EXCHANGE_TIMEOUT_MS),
       });
 
       if (!tokenResponse.ok) {
@@ -233,6 +237,11 @@ export function createOAuthCallbackHandler(
         account.expiresInSeconds ??
         (typeof tokens.expires_in === "number" ? tokens.expires_in : undefined);
       const externalId = account.externalId;
+      // Without it nothing can ever be delivered, yet the channel would look
+      // connected.
+      if (externalId.trim() === "") {
+        throw new Error("The token response does not say who signed in");
+      }
 
       // Calculate expiration date
       const expiresAt = expiresIn

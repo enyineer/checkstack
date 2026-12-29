@@ -3,8 +3,7 @@ import { type NotificationStrategyRegistry, type RegisteredNotificationStrategy 
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import {
   createStrategyService,
-  type StrategyService,
-} from "./strategy-service";
+  type StrategyService, isAccountLinked } from "./strategy-service";
 import type { ConfigService } from "@checkstack/backend-api";
 import { secret, Versioned } from "@checkstack/common";
 import { z } from "zod";
@@ -540,5 +539,15 @@ describe("StrategyService", () => {
       );
       expect(smsPref?.enabled).toBe(true);
     });
+  });
+});
+
+describe("isAccountLinked", () => {
+  it("a link without an external id does not count", () => {
+    const linkedAt = new Date(0).toISOString();
+    expect(isAccountLinked({ preference: undefined })).toBe(false);
+    expect(isAccountLinked({ preference: { linkedAt, externalId: "" } })).toBe(false);
+    expect(isAccountLinked({ preference: { linkedAt, externalId: undefined } })).toBe(false);
+    expect(isAccountLinked({ preference: { linkedAt, externalId: "oid-1" } })).toBe(true);
   });
 });

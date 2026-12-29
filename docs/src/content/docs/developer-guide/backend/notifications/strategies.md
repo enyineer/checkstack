@@ -920,7 +920,7 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
       clientId: config.clientId ?? "",
       clientSecret: config.clientSecret ?? "",
     }),
-    scopes: ["Chat.ReadWrite", "User.Read", "offline_access"],
+    scopes: ["openid", "profile"],
     endpoints: ({ config }) => {
       const tenantId = config.tenantId ?? "common";
       return {
@@ -931,16 +931,14 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
     // The user's Microsoft object ID and name come from the ID token.
     parseTokenResponse: ({ response }) => {
       const claims = decodeIdTokenClaims({ idToken: response.id_token });
-      return {
-        externalId: claims.oid ?? String(response.sub ?? ""),
-        displayName: claims.name,
-      };
+      if (!claims.oid) throw new Error("The response does not say who signed in");
+      return { externalId: claims.oid, displayName: claims.name };
     },
   } satisfies StrategyOAuthConfig<TeamsConfig>,
 
   async send({ contact, notification, strategyConfig }) {
-    // `contact` is the linked account's external id; the stored access token
-    // is the channel's to read for its own API calls.
+    // `contact` is the linked account's external id. Send with the channel's own
+    // credentials (a bot): the platform does not hand you the person's token.
     return { ok: true };
   },
 };

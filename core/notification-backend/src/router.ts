@@ -78,6 +78,7 @@ import {
 import {
   configOrDefaults,
   createStrategyService,
+  isAccountLinked,
   type StrategyService,
 } from "./strategy-service";
 import { readPrincipalOf } from "./resource-access";
@@ -1938,7 +1939,7 @@ export const createNotificationRouter = ({
               }
               case "oauth-link": {
                 // Need to be linked
-                isConfigured = !!pref?.linkedAt;
+                isConfigured = isAccountLinked({ preference: pref });
                 break;
               }
               case "user-config": {
@@ -1980,7 +1981,10 @@ export const createNotificationRouter = ({
               },
               enabled: pref?.enabled ?? true,
               isConfigured,
-              linkedAt: pref?.linkedAt ? new Date(pref.linkedAt) : undefined,
+              linkedAt:
+                pref?.linkedAt && isAccountLinked({ preference: pref })
+                  ? new Date(pref.linkedAt)
+                  : undefined,
               userConfigSchema,
               userConfig: userConfigView?.config,
               storedUserSecretFields: userConfigView?.storedSecretFields ?? [],
