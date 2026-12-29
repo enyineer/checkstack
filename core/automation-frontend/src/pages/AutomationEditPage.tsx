@@ -878,7 +878,8 @@ const AutomationEditContent: React.FC = () => {
           <OnOffSwitch
             on={statusEnabled}
             onChange={setStatusEnabled}
-            disabled={!canManage}
+            // The page of the new automation replaces this one: no edits meanwhile.
+            disabled={!canManage || (isNew && isSaving)}
           />
           {!isNew && manualRunMutation.allowed && (
             <Button
