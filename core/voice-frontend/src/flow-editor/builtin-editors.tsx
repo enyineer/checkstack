@@ -41,6 +41,7 @@ import {
   Panel,
   SegmentedControl,
   Subheading,
+  useTextDraft,
 } from "@checkstack/ui";
 import { AssistantPreview } from "../components/AssistantPreview";
 import { ListenAssistantControls } from "../components/ListenAssistantControls";
@@ -109,6 +110,40 @@ export function uniqueIntentId({
   }
 }
 
+/** "yes, I'm on it" as the phrases it names. */
+function phrasesOf(text: string): string[] {
+  return text
+    .split(",")
+    .map((phrase) => phrase.trim())
+    .filter((phrase) => phrase !== "");
+}
+
+export function PhrasesInput({
+  id,
+  phrases,
+  onChange,
+}: {
+  id: string;
+  phrases: string[];
+  onChange: (next: string[]) => void;
+}): React.ReactElement {
+  const typed = useTextDraft({
+    value: phrases,
+    toText: (value) => value.join(", "),
+    parse: phrasesOf,
+    onChange,
+  });
+  return (
+    <Input
+      id={id}
+      value={typed.text}
+      placeholder="yes, acknowledge, I'm on it"
+      onChange={(event) => typed.setText(event.target.value)}
+      onBlur={typed.settle}
+    />
+  );
+}
+
 function IntentsEditor({
   idPrefix,
   intents,
@@ -155,24 +190,19 @@ function IntentsEditor({
               <Label htmlFor={`${idPrefix}-intent-${index}-phrases`}>
                 Phrases (comma separated)
               </Label>
-              <Input
+              <PhrasesInput
+                // Another language starts from its own phrases.
+                key={locale}
                 id={`${idPrefix}-intent-${index}-phrases`}
-                value={(
+                phrases={
                   intent.phrases[locale] ??
                   intent.phrases[FALLBACK_LOCALE] ??
                   []
-                ).join(", ")}
-                placeholder="yes, acknowledge, I'm on it"
-                onChange={(event) =>
+                }
+                onChange={(phrases) =>
                   set(index, {
                     ...intent,
-                    phrases: {
-                      ...intent.phrases,
-                      [locale]: event.target.value
-                        .split(",")
-                        .map((phrase) => phrase.trim())
-                        .filter((phrase) => phrase !== ""),
-                    },
+                    phrases: { ...intent.phrases, [locale]: phrases },
                   })
                 }
               />
