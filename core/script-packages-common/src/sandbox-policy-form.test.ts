@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { sandboxPolicySchema, toJsonSchema } from "@checkstack/common";
+import { sandboxPolicySchema, sandboxPolicyUpdateSchema, toJsonSchema } from "@checkstack/common";
 import {
   parseSandboxAllowList,
   sandboxFormValueToPolicyInput,
@@ -35,15 +35,14 @@ describe("sandboxPolicyForm", () => {
     expect(sandboxPolicySchema.parse(submit(value))).toEqual(SAFE_DEFAULT);
   });
 
-  it("omits empty caps (not capped, not zero)", () => {
+  it("asks to remove an emptied limit instead of leaving it out", () => {
     const input = submit({
       ...sandboxPolicyToFormValue(SAFE_DEFAULT),
       cpuSeconds: undefined,
       memoryMb: undefined,
     });
-    expect(input.resources).not.toHaveProperty("cpuSeconds");
-    expect(input.resources).not.toHaveProperty("memoryBytes");
-    expect(sandboxPolicySchema.safeParse(input).success).toBe(true);
+    expect(input.resources).toMatchObject({ cpuSeconds: null, memoryBytes: null, maxOpenFiles: 1024 });
+    expect(sandboxPolicyUpdateSchema.safeParse(input).success).toBe(true);
   });
 
   it("rejects a non-positive cap and an over-long CPU time inline", () => {

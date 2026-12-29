@@ -1,6 +1,6 @@
 import {
   type SandboxPolicy,
-  type SandboxPolicyInput,
+  type SandboxPolicyUpdate,
 } from "@checkstack/common";
 import {
   readGlobalSandboxDefault,
@@ -33,9 +33,9 @@ export interface SandboxPolicyService {
   read(): Promise<SandboxPolicy>;
   /**
    * Persist a PARTIAL policy change (merged over the policy in force so
-   * unspecified layers are preserved) and return the fully-resolved policy.
+   * unspecified layers are preserved, and a limit set to `null` is removed) and return the fully-resolved policy.
    */
-  write(policy: SandboxPolicyInput): Promise<SandboxPolicy>;
+  write(policy: SandboxPolicyUpdate): Promise<SandboxPolicy>;
 }
 
 /**

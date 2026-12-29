@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { field } from "./field";
+import { partialUpdate } from "./partial-update";
 import { withConfigMeta } from "./zod-config";
 
 /**
@@ -255,3 +256,26 @@ export const sandboxPolicySchema = z
 
 export type SandboxPolicy = z.infer<typeof sandboxPolicySchema>;
 export type SandboxPolicyInput = z.input<typeof sandboxPolicySchema>;
+
+const limits = resourceLimitsSchema.shape;
+
+/**
+ * A change of the global policy: a layer or field left out keeps its value, and
+ * a limit set to `null` is removed.
+ */
+export const sandboxPolicyUpdateSchema = partialUpdate(sandboxPolicySchema).extend({
+  resources: z
+    .object({
+      cpuSeconds: limits.cpuSeconds.nullable(),
+      memoryBytes: limits.memoryBytes.nullable(),
+      maxOpenFiles: limits.maxOpenFiles.nullable(),
+      maxProcesses: limits.maxProcesses.nullable(),
+      maxOutputBytes: limits.maxOutputBytes.nullable(),
+      maxFileSizeBytes: limits.maxFileSizeBytes.nullable(),
+    })
+    .strict()
+    .optional()
+    .describe("Limits of one script run. Leave a limit out to keep it, set it to null to remove it."),
+});
+
+export type SandboxPolicyUpdate = z.input<typeof sandboxPolicyUpdateSchema>;

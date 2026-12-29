@@ -1,8 +1,10 @@
 import {
   defineSettings,
+  resourceLimitsSchema,
   sandboxPolicySchema,
   type SandboxPolicy,
-  type SandboxPolicyInput,
+  sandboxPolicyUpdateSchema,
+  type SandboxPolicyUpdate,
 } from "@checkstack/common";
 import type { SettingsService } from "../config-service";
 import { mergeSandboxPolicy, resolveDefaultSandboxProfile } from "./policy";
@@ -75,6 +77,10 @@ export async function readGlobalSandboxDefault({
   return stored ?? resolveDefaultSandboxProfile();
 }
 
+/** An explicit `undefined` is a field left out. */
+const definedOnly = (value: object) =>
+  Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined));
+
 /**
  * Persist the global default sandbox policy.
  *
@@ -83,21 +89,29 @@ export async function readGlobalSandboxDefault({
  * `{ resources: { memoryBytes } }`) does NOT silently reset the unspecified
  * layers (filesystem → off, privilege → inherit, ...) cluster-wide. Only the
  * fields the admin actually set change; everything else keeps its value.
- * Use `{ enabled: false }` to globally opt out.
+ * A limit set to `null` is removed. Use `{ enabled: false }` to globally opt out.
  */
 export async function writeGlobalSandboxDefault({
   settings,
   policy,
 }: {
   settings: SettingsService;
-  policy: SandboxPolicyInput;
+  policy: SandboxPolicyUpdate;
 }): Promise<SandboxPolicy> {
-  // Validate the partial first (bounds + .strict), then overlay only the
+  // Validate the change first (bounds + .strict), then overlay only the
   // provided fields onto the policy in force so unspecified layers are preserved.
-  sandboxPolicySchema.parse(policy);
+  const { resources: limits = {}, ...layers } = sandboxPolicyUpdateSchema.parse(policy);
+  const current = await readGlobalSandboxDefault({ settings });
+  const resources = resourceLimitsSchema.parse(
+    Object.fromEntries(
+      Object.entries({ ...current.resources, ...definedOnly(limits) }).filter(
+        ([, limit]) => limit !== null,
+      ),
+    ),
+  );
   const resolved = mergeSandboxPolicy({
-    base: await readGlobalSandboxDefault({ settings }),
-    override: policy,
+    base: { ...current, resources },
+    override: layers,
   });
   await settings.set({ def: globalSandboxDefaultSettings, value: resolved });
   return resolved;

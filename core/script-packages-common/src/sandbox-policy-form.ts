@@ -8,7 +8,7 @@ import {
   resourceLimitsSchema,
   sandboxPolicySchema,
   type SandboxPolicy,
-  type SandboxPolicyInput,
+  type SandboxPolicyUpdate,
 } from "@checkstack/common";
 
 /**
@@ -136,29 +136,23 @@ export function parseSandboxAllowList(allowText: string | undefined): string[] {
 }
 
 /**
- * The full policy input of a form value. Every layer is explicit; an empty
- * limit is left out ("not limited").
+ * The change a form value asks for. Every layer is explicit; an empty limit is
+ * `null`, which removes it (a limit left out would keep its value).
  */
 export function sandboxFormValueToPolicyInput(
   value: z.output<typeof sandboxPolicyForm.schema>,
-): SandboxPolicyInput {
-  const caps = {
-    cpuSeconds: value.cpuSeconds,
-    memoryBytes: mbToBytes(value.memoryMb),
-    maxOpenFiles: value.maxOpenFiles,
-    maxProcesses: value.maxProcesses,
-    maxOutputBytes: mbToBytes(value.maxOutputMb),
-    maxFileSizeBytes: mbToBytes(value.maxFileSizeMb),
-  };
-  // Drop the empty caps: an explicit `undefined` key is still "set" to zod's
-  // strict object checks and to a stored JSON row.
-  const resourcesInput = Object.fromEntries(
-    Object.entries(caps).filter(([, cap]) => cap !== undefined),
-  );
+): SandboxPolicyUpdate {
   return {
     enabled: value.enabled,
     onUnavailable: value.onUnavailable,
-    resources: resourcesInput,
+    resources: {
+      cpuSeconds: value.cpuSeconds ?? null,
+      memoryBytes: mbToBytes(value.memoryMb) ?? null,
+      maxOpenFiles: value.maxOpenFiles ?? null,
+      maxProcesses: value.maxProcesses ?? null,
+      maxOutputBytes: mbToBytes(value.maxOutputMb) ?? null,
+      maxFileSizeBytes: mbToBytes(value.maxFileSizeMb) ?? null,
+    },
     filesystem: { mode: value.filesystemMode },
     network: {
       mode: value.networkMode,
