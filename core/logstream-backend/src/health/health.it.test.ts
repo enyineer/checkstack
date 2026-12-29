@@ -46,6 +46,8 @@ describe.skipIf(!isIntegrationEnabled())("logstream health (integration)", () =>
     await db.delete(schema.logPatternBuckets);
     await db.delete(schema.logSeverityHourly);
     await db.delete(schema.logPatternHourly);
+    await db.delete(schema.logPatternVariableBuckets);
+    await db.delete(schema.logPatternVariableHourly);
     await db.delete(schema.logPatterns);
     await db.delete(schema.logEvents);
     await db.delete(schema.logStreamActivity);
@@ -123,6 +125,72 @@ describe.skipIf(!isIntegrationEnabled())("logstream health (integration)", () =>
     expect(
       (await reader.readPatternDetail({ patternId: "pat-a" }))?.lastSeenAt,
     ).toEqual(new Date("2026-06-01T12:02:00.000Z"));
+  });
+
+  it("counts a window that reaches past the per-minute retention", async () => {
+    const { db } = test;
+    const storage = createStorage({ db });
+    const now = new Date("2026-06-10T00:00:00.000Z");
+    const from = new Date("2026-06-09T00:00:00.000Z");
+    const early = new Date("2026-06-09T03:20:00.000Z");
+    const late = new Date("2026-06-09T23:30:00.000Z");
+    const before = new Date("2026-06-08T10:00:00.000Z");
+    await storage.upsertSeverityBuckets({
+      runner: db,
+      deltas: [
+        { streamId: STREAM, bucketStart: before, band: "error", count: 99 },
+        { streamId: STREAM, bucketStart: early, band: "error", count: 7, mutedCount: 2 },
+        { streamId: STREAM, bucketStart: late, band: "error", count: 1 },
+      ],
+    });
+    await storage.upsertPatternBuckets({
+      runner: db,
+      deltas: [
+        { streamId: STREAM, bucketStart: early, patternId: "pat-a", count: 5 },
+        { streamId: STREAM, bucketStart: early, patternId: "pat-b", count: 3 },
+        { streamId: STREAM, bucketStart: late, patternId: "pat-a", count: 1 },
+      ],
+    });
+    await storage.upsertVariableBuckets({
+      runner: db,
+      deltas: [
+        { streamId: STREAM, bucketStart: early, patternId: "pat-a", varIndex: 0, count: 5, sum: 50, min: 2, max: 20 },
+        { streamId: STREAM, bucketStart: late, patternId: "pat-a", varIndex: 0, count: 1, sum: 30, min: 30, max: 30 },
+      ],
+    });
+    const handle = await loadStreamHandle({ db, streamId: STREAM });
+    const reader = createDbReader({ db, storage, handle: handle! });
+    const read = async () => ({
+      errors: (await reader.readSeverityTotals({ from, to: now })).error,
+      patterns: await reader.readDistinctPatternCount({ from, to: now }),
+      occurrences: await reader.readPatternOccurrence({
+        patternId: "pat-a",
+        from,
+        to: now,
+      }),
+      values: await reader.readPatternVariableWindow({
+        patternId: "pat-a",
+        varIndex: 0,
+        from,
+        to: now,
+      }),
+    });
+
+    const expected = {
+      errors: 6,
+      patterns: 2,
+      occurrences: 6,
+      values: { sampleCount: 6, sum: 80, min: 2, max: 30 },
+    };
+    expect(await read()).toEqual(expected);
+    await runStreamRetention({
+      db,
+      streamId: STREAM,
+      config: { ...DEFAULT_LOG_STREAM_CONFIG, minuteRetentionHours: 1 },
+      now,
+    });
+    expect(await db.select().from(schema.logSeverityHourly)).not.toEqual([]);
+    expect(await read()).toEqual(expected);
   });
 
   it("deletes raw events strictly older than the cutoff (boundary)", async () => {
