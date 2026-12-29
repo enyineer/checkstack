@@ -1,12 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { Hono } from "hono";
-import {
-  DEFAULT_MAX_PROCEDURE_BODY_BYTES,
-  DEFAULT_MAX_REQUEST_BODY_BYTES,
-} from "@checkstack/backend-api";
+import { DEFAULT_MAX_REQUEST_BODY_BYTES } from "@checkstack/backend-api";
 import {
   bodyLimitFor,
   createBodyLimitMiddleware,
+  MAX_PLUGIN_UPLOAD_BYTES,
   setHandlerBodyLimit,
 } from "./http-body-limits";
 
@@ -18,30 +16,30 @@ setHandlerBodyLimit({ handler: login, maxBodyBytes: 1024 });
 const handlers = new Map([
   ["/api/voice/upload", upload],
   ["/api/auth", login],
-  ["/api/ai/chat", handler()],
+  ["/api/ai/mcp", handler()],
   ["/.well-known/openid-configuration", handler()],
 ]);
 const limitFor = (pathname: string) => bodyLimitFor({ handlers, pathname });
 
 describe("request body limits", () => {
-  it("gives procedures, and everything without a handler, the small limit", () => {
+  it("gives everything that declares no limit the small one, a raw handler too", () => {
     for (const path of [
       "/api/catalog/v1/createSystem",
       "/api/catalog/createSystem",
       "/rest/catalog/v1/createSystem",
       "/rest/voice/upload",
+      "/api/ai/mcp",
       "/.well-known/openid-configuration",
       "/",
     ]) {
-      expect(limitFor(path)).toBe(DEFAULT_MAX_PROCEDURE_BODY_BYTES);
+      expect(limitFor(path)).toBe(DEFAULT_MAX_REQUEST_BODY_BYTES);
     }
   });
 
   it("takes the limit a handler declares, higher or lower", () => {
     expect(limitFor("/api/voice/upload/x")).toBe(4 * DEFAULT_MAX_REQUEST_BODY_BYTES);
     expect(limitFor("/api/auth/sign-in/email")).toBe(1024);
-    expect(limitFor("/api/ai/chat")).toBe(DEFAULT_MAX_REQUEST_BODY_BYTES);
-    expect(limitFor("/api/pluginmanager/upload-tarball")).toBe(DEFAULT_MAX_REQUEST_BODY_BYTES);
+    expect(limitFor("/api/pluginmanager/upload-tarball")).toBe(MAX_PLUGIN_UPLOAD_BYTES);
   });
 
   it("refuses a body over the limit before the route runs, declared or chunked", async () => {
@@ -66,7 +64,7 @@ describe("request body limits", () => {
         controller.close();
       },
     });
-    const tooLarge = String(DEFAULT_MAX_PROCEDURE_BODY_BYTES + 1);
+    const tooLarge = String(DEFAULT_MAX_REQUEST_BODY_BYTES + 1);
     expect((await send("{}", { "content-length": tooLarge })).status).toBe(413);
     expect((await send(chunked)).status).toBe(413);
     expect(served).toBe(0);

@@ -1,8 +1,5 @@
 import { pluginError } from "@checkstack/common/host";
-import {
-  DEFAULT_MAX_PROCEDURE_BODY_BYTES,
-  DEFAULT_MAX_REQUEST_BODY_BYTES,
-} from "@checkstack/backend-api";
+import { DEFAULT_MAX_REQUEST_BODY_BYTES } from "@checkstack/backend-api";
 import type { MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
@@ -10,7 +7,7 @@ type HttpHandler = (req: Request) => Promise<Response>;
 
 /**
  * Body size limits that plugin HTTP handlers opted into
- * (`registerHttpHandler(handler, path, { maxBodyBytes })`). Keyed by the handler
+ * (`registerHttpHandler({ handler, path, maxBodyBytes })`). Keyed by the handler
  * so the existing handler map (and its teardown) stays the only registry.
  */
 const limits = new WeakMap<HttpHandler, number>();
@@ -29,15 +26,16 @@ export function setHandlerBodyLimit({
   limits.set(handler, maxBodyBytes);
 }
 
+/** The largest plugin bundle the platform accepts as an upload. */
+export const MAX_PLUGIN_UPLOAD_BYTES = 128 * 1024 * 1024;
+
 /** Core routes that are neither a procedure nor a plugin handler and take a file. */
 const CORE_UPLOAD_PATHS = new Set(["/api/pluginmanager/upload-tarball"]);
 
 /**
  * The largest body `pathname` accepts: what the longest-prefix plugin handler
- * declared, else the default of a handler; and for everything no handler serves,
- * the default of a procedure. A procedure's body is read and parsed before
- * anything knows who the caller is, and parsed JSON takes many times its size,
- * so that limit is small.
+ * declared, else the default. A handler that declared none gets the same small
+ * default as a procedure, so forgetting the option can never open a path up.
  */
 export function bodyLimitFor({
   handlers,
@@ -46,6 +44,9 @@ export function bodyLimitFor({
   handlers: ReadonlyMap<string, HttpHandler>;
   pathname: string;
 }): number {
+  // A discovery document takes no body worth more than the default.
+  if (pathname.startsWith("/.well-known/")) return DEFAULT_MAX_REQUEST_BODY_BYTES;
+  if (CORE_UPLOAD_PATHS.has(pathname)) return MAX_PLUGIN_UPLOAD_BYTES;
   let best: { length: number; limit: number } | undefined;
   for (const [path, handler] of handlers) {
     if (!pathname.startsWith(path)) continue;
@@ -55,11 +56,7 @@ export function bodyLimitFor({
       limit: limits.get(handler) ?? DEFAULT_MAX_REQUEST_BODY_BYTES,
     };
   }
-  // A discovery document takes no body worth more than a procedure's.
-  if (best && !pathname.startsWith("/.well-known/")) return best.limit;
-  return CORE_UPLOAD_PATHS.has(pathname)
-    ? DEFAULT_MAX_REQUEST_BODY_BYTES
-    : DEFAULT_MAX_PROCEDURE_BODY_BYTES;
+  return best?.limit ?? DEFAULT_MAX_REQUEST_BODY_BYTES;
 }
 
 /**

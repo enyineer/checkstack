@@ -5,7 +5,10 @@ import type { Server } from "bun";
 import { type Context, Hono } from "hono";
 import { TrieRouter } from "hono/router/trie-router";
 import { PluginManager } from "./plugin-manager";
-import { createBodyLimitMiddleware } from "./plugin-manager/http-body-limits";
+import {
+  createBodyLimitMiddleware,
+  MAX_PLUGIN_UPLOAD_BYTES,
+} from "./plugin-manager/http-body-limits";
 import { redactTopLevelPath } from "./plugin-manager/top-level-handlers";
 import { runCoreMigrations } from "./utils/run-core-migrations";
 import { checkSessionTimeZone } from "./utils/database-client";
@@ -32,7 +35,6 @@ import { RELEASE_VERSION } from "./generated/release-version";
 import {
   coreServices,
   coreHooks,
-  DEFAULT_MAX_REQUEST_BODY_BYTES,
   publicHostResolverExtensionPoint,
   publicPathExtensionPoint,
   queueBackendExtensionPoint,
@@ -1701,7 +1703,7 @@ const openSockets = new Set<import("bun").ServerWebSocket<ServerWsData>>();
  */
 const MAX_UPLOAD_CEILING_BYTES = (() => {
   const raw = Number(process.env.CHECKSTACK_MAX_UPLOAD_BYTES);
-  return Number.isSafeInteger(raw) && raw >= DEFAULT_MAX_REQUEST_BODY_BYTES ? raw : 2 * 1024 * 1024 * 1024;
+  return Number.isSafeInteger(raw) && raw >= MAX_PLUGIN_UPLOAD_BYTES ? raw : 2 * 1024 * 1024 * 1024;
 })();
 
 const server = Bun.serve<ServerWsData>({

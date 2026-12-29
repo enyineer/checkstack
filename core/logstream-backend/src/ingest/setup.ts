@@ -43,6 +43,7 @@ import {
 import { type FlushExecutor } from "./flush-executor";
 import { createFlushExecutor } from "./flush-executor-factory";
 import { createOtlpLogsHandler } from "./endpoints/otlp";
+import { MAX_COMPRESSED_BYTES } from "./http/body";
 import { createNativeIngestHandler } from "./endpoints/native";
 import { createLogstreamSatelliteCapabilityHandler } from "./satellite-handler";
 import type { LogDeriveTap } from "./derive-tap";
@@ -322,11 +323,13 @@ export function registerIngestEndpoints({
   rpc.registerHttpHandler({
     handler: createOtlpLogsHandler({ auth, configResolver, pipeline, logger }),
     path: "/v1/logs",
+    maxBodyBytes: MAX_COMPRESSED_BYTES,
   }
   );
   rpc.registerHttpHandler({
     handler: createNativeIngestHandler({ auth, configResolver, pipeline, logger }),
     path: "/ingest",
+    maxBodyBytes: MAX_COMPRESSED_BYTES,
   }
   );
 

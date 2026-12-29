@@ -1888,10 +1888,9 @@ export interface RpcService {
    * - `handler`: the HTTP request handler
    * - `path`: optional path within the plugin namespace (defaults to "/")
    * - `maxBodyBytes`: accept a request body up to this size on
-   *   this path. A handler that sets none accepts {@link DEFAULT_MAX_REQUEST_BODY_BYTES}
-   *   (128 MiB); a contract procedure accepts {@link DEFAULT_MAX_PROCEDURE_BODY_BYTES}
-   *   (5 MiB). Set a LOWER limit for a handler that reads the body before it
-   *   knows the caller. A large streaming upload (a multi-hundred-MB file) is
+   *   this path. A handler that sets none accepts what a contract procedure
+   *   does, {@link DEFAULT_MAX_REQUEST_BODY_BYTES} (5 MiB). Set a LOWER limit
+   *   for a webhook whose bodies are small. A large streaming upload (a multi-hundred-MB file) is
    *   opted into per route and never raises the ceiling of a JSON endpoint. Its
    *   handler MUST stream `req.body` (never `arrayBuffer()` / `formData()`) and
    *   verify what it receives. The host's absolute ceiling is
@@ -1936,12 +1935,12 @@ export interface RpcService {
   }): void;
 }
 
-/** The request body size a raw HTTP handler accepts unless it sets another one (`registerHttpHandler` option `maxBodyBytes`). */
-export const DEFAULT_MAX_REQUEST_BODY_BYTES = 128 * 1024 * 1024;
-
 /**
- * The request body size a contract procedure accepts, on `/api` and `/rest`.
- * Move anything larger with a raw HTTP handler, which can stream it.
+ * The request body size every route accepts: contract procedures on `/api` and
+ * `/rest`, and raw HTTP handlers that set no other one (`registerHttpHandler`
+ * option `maxBodyBytes`). Move anything larger with a raw handler that streams
+ * it. Small, because a body is often read and parsed before anything knows who
+ * the caller is, and parsed JSON takes many times its size.
  */
-export const DEFAULT_MAX_PROCEDURE_BODY_BYTES = 5 * 1024 * 1024;
+export const DEFAULT_MAX_REQUEST_BODY_BYTES = 5 * 1024 * 1024;
 

@@ -1,7 +1,6 @@
 import {
   createBackendPlugin,
   coreServices,
-  DEFAULT_MAX_PROCEDURE_BODY_BYTES,
 } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -988,8 +987,6 @@ export default createBackendPlugin({
           handler: async (req: Request) =>
             withSamlLinkBindingCleared({ response: await handleAcs(req) }),
           path: "/saml/acs",
-          // Read before anyone is signed in.
-          maxBodyBytes: DEFAULT_MAX_PROCEDURE_BODY_BYTES,
         }
         );
 

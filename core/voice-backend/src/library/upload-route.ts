@@ -30,7 +30,7 @@ const STATUS_OF_CODE: Record<string, number> = {
  *   Nothing is buffered here; a wrong checksum or size stores nothing.
  * - Raw route (not oRPC) because oRPC procedures here are JSON only. The host
  *   admits a large body on this path only (`registerHttpHandler` option
- *   `maxBodyBytes`), every other route keeps the 128 MiB default.
+ *   `maxBodyBytes`), every other route keeps the small default.
  */
 export function createSpeechUploadHandler({
   auth,

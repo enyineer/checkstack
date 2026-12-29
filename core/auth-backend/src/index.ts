@@ -22,7 +22,6 @@ import {
   type EmitHookFn,
   configRegistryValidatorExtensionPoint,
   type CapabilityRegistryService,
-  DEFAULT_MAX_PROCEDURE_BODY_BYTES,
 } from "@checkstack/backend-api";
 import { createAuthConfigValidator } from "./config-registry-validator";
 import {
@@ -1187,8 +1186,6 @@ export default createBackendPlugin({
           }
           return auth!.handler(req);
         },
-        // Everything here is read before anyone is signed in.
-        maxBodyBytes: DEFAULT_MAX_PROCEDURE_BODY_BYTES,
         });
 
         // OAuth discovery for MCP clients. RFC 9728 / RFC 8414 / OIDC put the

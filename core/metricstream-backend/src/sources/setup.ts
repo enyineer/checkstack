@@ -1,7 +1,7 @@
 import type { RpcService } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import type { IngestAuthenticator } from "@checkstack/ingest-utils";
-import { RateLimiter } from "@checkstack/ingest-utils";
+import { MAX_COMPRESSED_BYTES, RateLimiter } from "@checkstack/ingest-utils";
 import type { PushTokenVerifier } from "@checkstack/telemetry-backend-api";
 import type { StreamConfigResolver } from "../ingest/stream-config";
 import type { MetricIngestSink } from "./ingest-sink";
@@ -58,6 +58,7 @@ export function registerSources({
       recordPushSeen,
     }),
     path: "/v1/metrics",
+    maxBodyBytes: MAX_COMPRESSED_BYTES,
   });
   rpc.registerHttpHandler({
     handler: createNativeMetricsHandler({
@@ -68,6 +69,7 @@ export function registerSources({
       recordPushSeen,
     }),
     path: "/ingest",
+    maxBodyBytes: MAX_COMPRESSED_BYTES,
   });
 
   logger.debug("metricstream: registered OTLP + native metric push handlers");
