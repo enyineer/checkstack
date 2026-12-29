@@ -474,6 +474,12 @@ export interface EvaluateSetInput {
   /** The collector result (one record of fields). */
   result: Record<string, unknown>;
   describeField?: DescribeField;
+  /**
+   * Outcomes already decided on the ORIGINAL values, by id of a top-level rule.
+   * For a result whose sensitive values are masked: the state is authoritative,
+   * while the message and the shown value still come from `result`.
+   */
+  settledStates?: Readonly<Record<string, RuleState>>;
 }
 
 /** What the rules of one evaluation share. */
@@ -570,7 +576,7 @@ function subjectOf({
   rule,
   describeField,
 }: {
-  rule: GroupMemberRule;
+  rule: Pick<GroupMemberRule, "field" | "jsonPath">;
   describeField?: DescribeField;
 }): { subject: string; unit?: string } {
   const path = rule.jsonPath?.trim();
@@ -999,11 +1005,38 @@ export function worseVerdict(
   return SEVERITY_RANK[b] > SEVERITY_RANK[a] ? b : a;
 }
 
+/** Apply a state decided on the original values to an outcome read from masked ones. */
+function settleOutcome({
+  outcome,
+  state,
+  describeField,
+}: {
+  outcome: RuleOutcome;
+  state: RuleState | undefined;
+  describeField?: DescribeField;
+}): RuleOutcome {
+  if (state === undefined || state === outcome.state) return outcome;
+  const { reason: _reason, message: _message, ...kept } = outcome;
+  if (state === "pass") return { ...kept, state };
+  const { subject } = subjectOf({ rule: outcome, describeField });
+  // The masked value cannot explain the outcome, so the message only names it.
+  return {
+    ...kept,
+    state,
+    message: {
+      fail: `${subject} did not match (its value is hidden)`,
+      skipped: `Skipped: ${subject} is not present`,
+      error: `Rule cannot run on ${subject} (its value is hidden)`,
+    }[state],
+  };
+}
+
 /** Evaluate an assertion set against a result. */
 export function evaluateAssertionSet({
   set,
   result,
   describeField,
+  settledStates = {},
 }: EvaluateSetInput): AssertionSetEvaluation {
   const context = createEvaluationContext(result);
   const rules: RuleOutcome[] = [];
@@ -1032,7 +1065,11 @@ export function evaluateAssertionSet({
       }
       return;
     }
-    const outcome = evaluateRule({ rule: item, result, describeField, context });
+    const outcome = settleOutcome({
+      outcome: evaluateRule({ rule: item, result, describeField, context }),
+      state: settledStates[item.id],
+      describeField,
+    });
     rules.push(outcome);
     if (outcome.state === "fail" || outcome.state === "error") {
       failing.push({ id: item.id, severity: item.severity, message: outcome.message });

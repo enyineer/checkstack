@@ -98,6 +98,32 @@ export interface RunState {
 
 const MAX_MESSAGE_CHARS = 500;
 
+/** Whether a check holds when nothing matches its target: "is hidden", "appears 0 times". */
+export function passesWithoutElement({
+  matcher,
+  negate,
+  expected,
+}: {
+  matcher: string;
+  negate: boolean;
+  expected: RunnableStep["expected"];
+}): boolean {
+  switch (matcher) {
+    case "toBeHidden": {
+      return !negate;
+    }
+    case "toBeVisible": {
+      return negate;
+    }
+    case "toHaveCount": {
+      return (Number(expected) === 0) !== negate;
+    }
+    default: {
+      return false;
+    }
+  }
+}
+
 class StepFailure extends Error {
   constructor(
     readonly failureClass: FailureClass,
@@ -349,7 +375,7 @@ async function runCheck({
   }
   // A missing element is a valid state for these (it is hidden / absent), so the
   // target is only resolved leniently.
-  const absenceIsFine = matcher === "toBeHidden" || (negate && matcher === "toBeVisible");
+  const absenceIsFine = passesWithoutElement({ matcher, negate, expected: step.expected });
   const resolved = await resolveTarget({
     page,
     target: step.target,

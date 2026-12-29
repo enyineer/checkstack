@@ -60,8 +60,14 @@ export const ImportReviewSheet: React.FC<{
   const [chosen, setChosen] = React.useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = React.useState<ImportMode>("replace");
   const hasExisting = existingSteps.length > 0;
-  const bound = allBound({ needs: result.needsSecret, bindings });
-  const problems = bindingProblems({ needs: result.needsSecret, bindings });
+  const bindingContext = {
+    needs: result.needsSecret,
+    bindings,
+    existingSteps: mode === "append" ? existingSteps : [],
+    secretEnv: existingEnv,
+  };
+  const bound = allBound(bindingContext);
+  const problems = bindingProblems(bindingContext);
 
   const toggle = (id: string, on: boolean) => {
     const next = new Set(chosen);

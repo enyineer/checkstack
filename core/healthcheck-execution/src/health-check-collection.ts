@@ -381,47 +381,68 @@ export async function runHealthCheckCollection<TEntry>({
       connectedClient = built;
       connected = true;
       connectionTimeMs = Math.round(performance.now() - start);
+      if (collectors.length === 0 && built.connectionProblem !== undefined) {
+        // Only the connection is checked, so its own settings decide.
+        hasCollectorError = true;
+        verdict = "unhealthy";
+        errorMessage = built.connectionProblem;
+        return;
+      }
 
       // (2) Run collectors in parallel. Each collector's config is templated
       // HERE, after the caller's secret/prepare hooks, so the render pass can
       // never be skipped by a caller.
+      // Every item is prepared (secrets, templates) before the first one runs, so
+      // the items start together and in the order of the check: how long one
+      // item's secret takes to resolve never decides who uses the connection
+      // first.
+      const prepared = await Promise.all(
+        collectors.map(async (entry) => {
+          const registered = hooks.getCollector(entry);
+          if (!registered) {
+            logger.warn(
+              `Collector for entry ${hooks.storageKeyOf(entry)} not found, skipping`,
+            );
+            return;
+          }
+          try {
+            const secretEnv = await hooks.resolveSecretEnv?.(entry, registered);
+            const preparedConfig = await hooks.prepareCollectorConfig(
+              entry,
+              registered,
+            );
+            const config = renderTemplatableConfig({
+              config: preparedConfig,
+              schema: registered.collector.config.schema,
+              context: templateContext,
+            });
+            assertAllowedDestinations({
+              allowedHosts,
+              schema: registered.collector.config.schema,
+              config,
+            });
+            return { entry, registered, ready: true as const, config, secretEnv };
+          } catch (error) {
+            return { entry, registered, ready: false as const, error };
+          }
+        }),
+      );
       const settled = await Promise.allSettled(
-        collectors.map(
-          async (entry): Promise<CollectorOutcome | { skipped: true }> => {
-            const registered = hooks.getCollector(entry);
-            const storageKey = hooks.storageKeyOf(entry);
-            if (!registered) {
-              logger.warn(
-                `Collector for entry ${storageKey} not found, skipping`,
-              );
-              return { skipped: true };
+        prepared
+          .filter((item) => item !== undefined)
+          .map(async (item): Promise<CollectorOutcome> => {
+            const { entry, registered } = item;
+            if (!item.ready) {
+              return hooks.mapError({ entry, registered, error: item.error });
             }
             try {
-              const secretEnv = await hooks.resolveSecretEnv?.(
-                entry,
-                registered,
-              );
-              const preparedConfig = await hooks.prepareCollectorConfig(
-                entry,
-                registered,
-              );
-              const renderedConfig = renderTemplatableConfig({
-                config: preparedConfig,
-                schema: registered.collector.config.schema,
-                context: templateContext,
-              });
-              assertAllowedDestinations({
-                allowedHosts,
-                schema: registered.collector.config.schema,
-                config: renderedConfig,
-              });
               const collectorResult = await registered.collector.execute({
-                config: renderedConfig,
+                config: item.config,
                 client: connectedClient!.client,
                 pluginId,
                 runContext,
                 signal,
-                ...(secretEnv ? { secretEnv } : {}),
+                ...(item.secretEnv ? { secretEnv: item.secretEnv } : {}),
                 ...(hooks.registerSecretValue
                   ? { registerSecretValue: hooks.registerSecretValue }
                   : {}),
@@ -443,8 +464,7 @@ export async function runHealthCheckCollection<TEntry>({
             } catch (error) {
               return hooks.mapError({ entry, registered, error });
             }
-          },
-        ),
+          }),
       );
 
       for (const outcome of settled) {
@@ -457,7 +477,6 @@ export async function runHealthCheckCollection<TEntry>({
           continue;
         }
         const value = outcome.value;
-        if ("skipped" in value) continue;
         collectorResults[value.storageKey] = value.storedResult;
         const collectorVerdict: CollectionVerdict =
           value.verdict ??

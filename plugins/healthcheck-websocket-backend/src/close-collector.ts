@@ -124,8 +124,9 @@ export const closeResultContract = defineCollectorResult({
 
 /**
  * Closes the connection with code 1000 and reports the code the server
- * answers. Run it last: collectors after it find the connection closed. A
- * server that closes first, or with an abnormal code, is a metric.
+ * answers. The connection is closed after every message item is done, wherever
+ * this item stands in the check. A server that closes first, or with an abnormal
+ * code, is a metric.
  */
 export class CloseCollector implements CollectorStrategy<
   WebSocketTransportClient,

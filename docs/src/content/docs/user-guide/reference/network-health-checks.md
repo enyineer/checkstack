@@ -7,11 +7,14 @@ These check types watch the network layer under your services: names, certificat
 
 ## DNS lookups
 
+The connection's **Name server** and the item's own take an address or a name (`1.1.1.1`, `ns1.example.com:5353`). A name is looked up first; when that fails, the check fails with the reason instead of reporting an empty answer.
+
 The **DNS lookup** item resolves one record and exposes the values and the record count.
 
 | Field | What it does |
 | --- | --- |
 | Record type | `A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`, `SOA`, `SRV`, `CAA` or `PTR`. |
+| Name server | Server to ask for this lookup, as `host` or `host:port`. Empty asks the name server of the check's connection, or the system default. |
 | Report DNSSEC validation | Also asks the resolver for its DNSSEC `AD` flag and exposes it as `dnssecValidated`. |
 
 Values are rendered as the zone file shows them:
@@ -56,6 +59,10 @@ A server that does not answer is counted in `unreachableCount` and left out of t
 ```
 
 ## TLS certificate
+
+**Minimum days before expiry** (default 7) decides when a certificate that is still valid counts as a problem: with fewer days left the check is unhealthy. The certificate item shows it as a rule of its own, next to the rules you write. Keep it below the point where your certificates are renewed, often 30 days before they end. A new certificate item also warns (degraded) at 14 days or fewer, so with a minimum below 14 you get the warning first.
+
+To check a server by IP address, enter the address as the host. No server name is sent then, and the certificate has to list the address. Set **Server name (SNI)** when it lists a DNS name instead.
 
 Besides validity and days until expiry, the certificate item now exposes:
 

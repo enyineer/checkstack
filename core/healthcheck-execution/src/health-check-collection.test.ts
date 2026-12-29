@@ -128,6 +128,71 @@ function passthroughHooks(
   };
 }
 
+describe("the order items start in", () => {
+  test("is the order of the check, however long preparing one takes; a failed preparation is that item's own", async () => {
+    const started: unknown[] = [];
+    const { registered } = makeCollector({
+      schema: z.object({ path: z.string() }),
+      execute: async ({ config }) => {
+        started.push(config);
+        return { result: {} };
+      },
+    });
+    const outcome = await runHealthCheckCollection({
+      strategy: makeStrategy(z.object({})).strategy,
+      strategyConfig: {},
+      collectors: ["slow", "broken", "fast"].map((path) => ({ storageKey: path, config: { path } })),
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      hooks: passthroughHooks(registered, {
+        prepareCollectorConfig: async ({ config }) => {
+          if (config.path === "slow") await Bun.sleep(20);
+          if (config.path === "broken") throw new Error("no secret");
+          return config;
+        },
+      }),
+    });
+    expect(started).toEqual([{ path: "slow" }, { path: "fast" }]);
+    expect(Object.keys(outcome.collectorResults)).toEqual(["slow", "broken", "fast"]);
+    expect(outcome.errorMessage).toContain("no secret");
+  });
+});
+
+describe("a problem the strategy finds with its connection", () => {
+  const run = async (collectors: Entry[]) => {
+    const { strategy } = makeStrategy(z.object({}));
+    const createClient = strategy.createClient.bind(strategy);
+    strategy.createClient = async (params) => ({
+      ...(await createClient(params)),
+      connectionProblem: "The certificate has expired",
+    });
+    return runHealthCheckCollection({
+      strategy,
+      strategyConfig: {},
+      collectors,
+      runContext,
+      pluginId: "tls",
+      logger: silentLogger,
+      hooks: passthroughHooks(makeCollector().registered),
+    });
+  };
+
+  test("fails a check without items, as a completed run", async () => {
+    expect(await run([])).toMatchObject({
+      connected: true,
+      aborted: false,
+      hasCollectorError: true,
+      verdict: "unhealthy",
+      errorMessage: "The certificate has expired",
+    });
+  });
+
+  test("is left to the items when there are any", async () => {
+    expect((await run([{ storageKey: "a", config: { path: "/" } }])).verdict).toBe("healthy");
+  });
+});
+
 describe("buildTemplateContext", () => {
   test("exposes environment fields, check, and system (with metadata)", () => {
     expect(buildTemplateContext(runContext)).toEqual({

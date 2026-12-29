@@ -1,4 +1,5 @@
-import { defaultEsmScriptRunner, type EsmScriptRunResult } from "@checkstack/backend-api/sandbox";
+import { defaultEsmScriptRunner, type EffectiveSandbox, type EsmScriptRunResult } from "@checkstack/backend-api/sandbox";
+import type { SandboxReportSink } from "./sandbox-report";
 import { z } from "zod";
 import {
   requestTimeoutMs,
@@ -67,6 +68,7 @@ export interface InlineScriptExecutionResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
+  sandbox?: EffectiveSandbox;
 }
 
 export interface InlineScriptExecutor {
@@ -366,11 +368,14 @@ export class InlineScriptCollector implements CollectorStrategy<
 
   private executor: InlineScriptExecutor;
   private getResolutionRoot?: () => Promise<ScriptPackageRoot>;
+  private onSandboxReport: SandboxReportSink;
 
   constructor(
     executor: InlineScriptExecutor = defaultInlineScriptExecutor,
     getResolutionRoot?: () => Promise<ScriptPackageRoot>,
+    onSandboxReport: SandboxReportSink = () => {},
   ) {
+    this.onSandboxReport = onSandboxReport;
     this.executor = executor;
     this.getResolutionRoot = getResolutionRoot;
   }
@@ -421,6 +426,7 @@ export class InlineScriptCollector implements CollectorStrategy<
         ...(resolutionRoot ? { resolutionRoot } : {}),
         ...(secretEnv ? { secretEnv } : {}),
       });
+      this.onSandboxReport(raw.sandbox);
       // Redact the delivered secret values from the captured output BEFORE
       // any of it leaves the satellite (defense in depth: core masks again
       // on receipt). A script echoing a secret it was given is masked here.

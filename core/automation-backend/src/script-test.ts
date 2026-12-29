@@ -218,9 +218,10 @@ export async function runScriptTest({
         durationMs,
         timedOut: false,
         error:
-          res.exitCode === 0
+          res.error ??
+          (res.exitCode === 0
             ? undefined
-            : `Shell script exited with code ${res.exitCode}`,
+            : `Shell script exited with code ${res.exitCode}`),
       });
     }
 

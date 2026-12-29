@@ -242,6 +242,20 @@ describeItInProcess("TLS strategy + certificate collector (real handshakes)", ()
     expect(mismatch.verdict).not.toBe("healthy");
   });
 
+  it("a host given as an IP address connects without a server name and is matched by its address", async () => {
+    const byAddress = { servername: undefined, rejectUnauthorized: false };
+    const covered = await probe({ port: valid.port, strategyConfig: byAddress });
+    expect(covered.transportFailure).toBeUndefined();
+    expect(covered.result?.hostnameMatch).toBe(true);
+    const uncovered = await probe({ port: tls12Only.port, strategyConfig: byAddress });
+    expect(uncovered.transportFailure).toBeUndefined();
+    expect(uncovered.result?.hostnameMatch).toBe(false);
+    // Verification stays on: the self-signed certificate is what is refused.
+    const strict = await probe({ port: valid.port, strategyConfig: { servername: undefined } });
+    expect(strict.transportFailure).toMatch(/self.signed|unable to|certificate/i);
+    expect(strict.transportFailure).not.toMatch(/ServerName/i);
+  });
+
   it("a closed port is a transport failure", async () => {
     const outcome = await probe({ port: await freePort() });
     expect(outcome.transportFailure).toBeTruthy();

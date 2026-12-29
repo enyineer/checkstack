@@ -6,6 +6,7 @@ import {
 import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
 import { ScriptHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
+import { createSandboxReportLogger } from "./sandbox-report";
 import { ExecuteCollector } from "./execute-collector";
 import {
   InlineScriptCollector,
@@ -43,15 +44,18 @@ export default createBackendPlugin({
         // 404'd whenever this plugin initialized before `script-packages`
         // mounted its router. The runner's enforcement path is unchanged: it
         // resolves the active policy through `script-packages`' provider.
-        const strategy = new ScriptHealthCheckStrategy();
+        const onSandboxReport = createSandboxReportLogger({ logger });
+        const strategy = new ScriptHealthCheckStrategy(undefined, onSandboxReport);
         strategies.register(strategy);
         collectors.register(new ExecuteCollector());
         // The inline TS collector imports the npm packages an admin added. The
         // service answers on core and on a satellite. A check keeps running with
         // the installed set while a newer one is being put in place.
         collectors.register(
-          new InlineScriptCollector(defaultInlineScriptExecutor, () =>
-            packages.resolve({ set: "installed" }),
+          new InlineScriptCollector(
+            defaultInlineScriptExecutor,
+            () => packages.resolve({ set: "installed" }),
+            onSandboxReport,
           ),
         );
       },

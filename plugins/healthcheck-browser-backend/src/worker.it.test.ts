@@ -144,6 +144,32 @@ describe.skipIf(!lane)("browser worker against a real browser", () => {
     expect(final.screenshots.some((shot) => shot.stepId === "typo")).toBe(true);
   });
 
+  it("a count check passes on 0 elements when it asks for 0, and fails when it asks for more", async () => {
+    const count = async (step: { expected: number; not?: boolean; name?: string }) => {
+      const { final } = await run({
+        steps: [
+          { id: "open", type: "goto", url: `${app.url}/login` },
+          {
+            id: "count",
+            type: "check",
+            target: { role: "button", name: step.name ?? "Gone" },
+            matcher: "toHaveCount",
+            expected: step.expected,
+            ...(step.not ? { not: true } : {}),
+            timeoutMs: 1000,
+          },
+        ],
+      });
+      return final.passed ? "passed" : final.failureClass;
+    };
+    expect(await count({ expected: 0 })).toBe("passed");
+    expect(await count({ expected: 3, not: true })).toBe("passed");
+    expect(await count({ expected: 3 })).toBe("locator_not_found");
+    expect(await count({ expected: 0, not: true })).toBe("locator_not_found");
+    expect(await count({ expected: 1, name: "Sign in" })).toBe("passed");
+    expect(await count({ expected: 0, name: "Sign in" })).toBe("assertion");
+  });
+
   it("uses a locator fallback and counts it", async () => {
     const { final } = await run({
       steps: [

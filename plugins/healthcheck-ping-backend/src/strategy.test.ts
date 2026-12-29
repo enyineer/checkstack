@@ -111,6 +111,29 @@ describe("PingHealthCheckStrategy", () => {
       connectedClient.close();
     });
 
+    it("reads the times of BusyBox ping, which prints no deviation", async () => {
+      // @ts-expect-error - mocking global
+      Bun.spawn = mock(() => ({
+        stdout: new Response(`PING 127.0.0.1 (127.0.0.1): 56 data bytes
+64 bytes from 127.0.0.1: seq=0 ttl=64 time=0.053 ms
+
+--- 127.0.0.1 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 0.053/0.066/0.081 ms
+`).body,
+        stderr: new ReadableStream(),
+        exited: Promise.resolve(0),
+      }));
+      const { client } = await strategy.createClient({ config: { timeout: 5000 } });
+      const result = await client.exec({ host: "127.0.0.1", count: 3, timeout: 5000 });
+      expect(result).toMatchObject({
+        packetsReceived: 3,
+        minLatency: 0.053,
+        avgLatency: 0.066,
+        maxLatency: 0.081,
+      });
+    });
+
     it("should handle spawn errors gracefully", async () => {
       Bun.spawn = mock(() => {
         throw new Error("Command not found");

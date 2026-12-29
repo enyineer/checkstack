@@ -118,6 +118,14 @@ const certificateResultSchema = healthResultSchema({
     "x-chart-good-direction": "up",
     "x-anomaly-enabled": false,
   }).optional(),
+  /** The check's "Minimum days before expiry", for its own rule; never stored or shown. */
+  minDaysRemaining: healthResultNumber({
+    "x-chart-type": "gauge",
+    "x-chart-label": "Minimum days before expiry",
+    "x-ephemeral": true,
+    "x-uncaptured": true,
+    "x-anomaly-enabled": false,
+  }).optional(),
   /**
    * The certificate chain (JSON of `TlsChainEntry[]`, leaf first). Ephemeral:
    * captured with the run for the chain viewer, never stored as a metric.
@@ -279,9 +287,32 @@ export class CertificateCollector implements CollectorStrategy<
         ...(response.hostnameMatch === undefined
           ? {}
           : { hostnameMatch: response.hostnameMatch }),
+        ...(response.minDaysUntilExpiry === undefined
+          ? {}
+          : { minDaysRemaining: response.minDaysUntilExpiry }),
         ...(response.chain ? { chain: response.chain } : {}),
       },
     };
+  }
+
+  /** The connection's "Minimum days before expiry" as a rule of this item. */
+  compileAssertions({
+    result,
+  }: {
+    config: unknown;
+    result: Record<string, unknown>;
+  }): ReadonlyArray<unknown> {
+    if (typeof result.minDaysRemaining !== "number") return [];
+    return [
+      {
+        id: "tls:min-days",
+        field: "daysRemaining",
+        operator: "greaterThanOrEqual",
+        value: result.minDaysRemaining,
+        expectedType: "number",
+        severity: "unhealthy",
+      },
+    ];
   }
 
   mergeResult(

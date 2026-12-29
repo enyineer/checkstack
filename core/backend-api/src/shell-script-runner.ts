@@ -16,6 +16,7 @@ import {
   type EffectiveSandbox,
   SandboxUnavailableError,
 } from "./script-sandbox/report";
+import { launcherRefusal } from "./script-sandbox/rootless-egress";
 import { buildSpawnHardening } from "./script-sandbox/wrapper";
 
 /**
@@ -55,6 +56,11 @@ export interface ShellScriptRunResult {
   stderr: string;
   /** True if the timeout fired before the subprocess exited. */
   timedOut: boolean;
+  /**
+   * Set when the sandbox refused the run, so the script NEVER started: the
+   * reason. `exitCode` and `stderr` then say nothing about the script.
+   */
+  error?: string;
   /** True if captured output exceeded the sandbox `maxOutputBytes` cap and was trimmed. */
   outputTruncated?: boolean;
   /**
@@ -178,6 +184,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
           stdout: "",
           stderr: error.message,
           timedOut: false,
+          error: error.message,
           sandbox: {
             requested: policy,
             enforced: {
@@ -261,12 +268,15 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
         maxOutputBytes: hardening.maxOutputBytes,
       });
       const truncated = streamTruncated || trimTruncated;
+      const refusal =
+        egress.nftRulesetPath === undefined ? undefined : launcherRefusal({ exitCode, stderr });
 
       return {
         exitCode,
         stdout: stdout.trim(),
         stderr: stderr.trim(),
         timedOut: false,
+        ...(refusal === undefined ? {} : { error: `sandbox unavailable: ${refusal}` }),
         outputTruncated: truncated,
         sandbox: hardening.effective,
       };

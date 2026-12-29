@@ -25,6 +25,8 @@ export interface DnsLookupRequest {
   action?: "lookup" | "consistency";
   hostname: string;
   recordType: DnsRecordType;
+  /** Lookup only: ask this server (`host[:port]`) instead of the connection's. */
+  nameserver?: string;
   /** Lookup only: also ask the resolver for its DNSSEC `AD` flag. */
   dnssec?: boolean;
   /** Consistency only: the zone whose nameservers are queried (default: discovered). */

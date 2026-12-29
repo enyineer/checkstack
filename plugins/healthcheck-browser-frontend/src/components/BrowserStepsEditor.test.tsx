@@ -357,3 +357,44 @@ describe("export", () => {
     expect(within(dialog).getByTestId("export-warnings").textContent?.length).toBeGreaterThan(0);
   });
 });
+
+describe("the name a step reads its secret under", () => {
+  const fill = (id: string, envName: string): BrowserStep => ({
+    id,
+    type: "fill",
+    target: { label: `Field ${id}` },
+    value: `\${{ env.${envName} }}`,
+    sensitive: true,
+  });
+
+  const open = () => {
+    const states: Array<{ steps: BrowserStep[]; secretEnv: Record<string, string> }> = [];
+    mount({
+      initial: [fill("a", "PASSWORD"), fill("b", "PASS")],
+      secretEnv: { PASSWORD: "${{ secrets.login_password }}", PASS: "${{ secrets.api_key }}" },
+      onState: (state) => states.push(state),
+    });
+    fireEvent.click(card("Type a secret value into field labeled 'Field b'"));
+    return { states, input: screen.getByLabelText("Name in the steps") as HTMLInputElement };
+  };
+
+  it("is applied when the field is left, not while typing", () => {
+    const { states, input } = open();
+    for (const typed of ["PASSW", "PASSWORD", "PASSWORD_2"]) type(input, typed);
+    expect(states).toHaveLength(0);
+    fireEvent.blur(input);
+    expect(states.at(-1)?.secretEnv).toEqual({
+      PASSWORD: "${{ secrets.login_password }}",
+      PASSWORD_2: "${{ secrets.api_key }}",
+    });
+  });
+
+  it("is refused, and stays typed, when another step reads it as another secret", () => {
+    const { states, input } = open();
+    type(input, "PASSWORD");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(states).toHaveLength(0);
+    expect(input.value).toBe("PASSWORD");
+    expect(screen.getByText(/Another step reads PASSWORD as the secret login_password/)).toBeTruthy();
+  });
+});

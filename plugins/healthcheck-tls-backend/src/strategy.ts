@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { TlsChainEntry } from "@checkstack/healthcheck-common";
+import { isIP } from "node:net";
 import * as tls from "node:tls";
 import { MAX_HOSTNAME_CHARS } from "@checkstack/backend-api";
-import { Versioned, configString, migrationChain } from "@checkstack/common";
+import { countLabel, Versioned, configString, migrationChain } from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
@@ -62,7 +63,9 @@ export const tlsConfigSchema = baseStrategyConfigSchema.extend({
     .int()
     .min(0)
     .max(3650)
-    .default(30)
+    // Below the usual renewal point (30 days before the end), and below the
+    // certificate item's own warning at 14 days, so a check warns before it fails.
+    .default(7)
     .describe(
       "Fail when the certificate expires in fewer days than this (0 to 3650)",
     )
@@ -287,7 +290,8 @@ export interface TlsClient {
   connect(options: {
     host: string;
     port: number;
-    servername: string;
+    /** SNI name; absent when the target is an IP address (RFC 6066 forbids it). */
+    servername?: string;
     rejectUnauthorized: boolean;
     timeout: number;
   }): Promise<TimedTlsConnection>;
@@ -309,7 +313,7 @@ const defaultTlsClient: TlsClient = {
         {
           host: options.host,
           port: options.port,
-          servername: options.servername,
+          ...(options.servername === undefined ? {} : { servername: options.servername }),
           rejectUnauthorized: options.rejectUnauthorized,
           timeout: options.timeout,
         },
@@ -352,6 +356,21 @@ const defaultTlsClient: TlsClient = {
     });
   },
 };
+
+const days = (count: number) => countLabel({ count, singular: "day" });
+
+/** Why a certificate this close to its end fails the check. */
+function describeExpiry({
+  daysRemaining,
+  minDays,
+}: {
+  daysRemaining: number;
+  minDays: number;
+}): string {
+  return daysRemaining < 0
+    ? "The certificate has expired"
+    : `The certificate expires in ${days(daysRemaining)}, but this check needs at least ${days(minDays)}`;
+}
 
 // ============================================================================
 // STRATEGY
@@ -455,10 +474,12 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
       );
     }
 
+    // The name the certificate must cover. As SNI only a DNS name may be sent.
+    const expectedName = validatedConfig.servername?.trim() || host.data;
     const { connection, connectMs, tlsMs } = await this.tlsClient.connect({
       host: host.data,
       port: validatedConfig.port,
-      servername: validatedConfig.servername || host.data,
+      ...(isIP(expectedName) === 0 ? { servername: expectedName } : {}),
       rejectUnauthorized: validatedConfig.rejectUnauthorized,
       timeout: validatedConfig.timeout,
     });
@@ -483,13 +504,12 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
       validTo: cert.valid_to,
       daysUntilExpiry,
       daysRemaining: daysUntilExpiry,
+      minDaysUntilExpiry: validatedConfig.minDaysUntilExpiry,
       protocol: connection.getProtocol() ?? undefined,
       cipher: connection.getCipher()?.name,
       ...(connection.matchesHostname
         ? {
-            hostnameMatch: connection.matchesHostname(
-              validatedConfig.servername || host.data,
-            ),
+            hostnameMatch: connection.matchesHostname(expectedName),
           }
         : {}),
       chain: JSON.stringify(buildCertificateChain(cert)),
@@ -505,6 +525,14 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
     return {
       client,
       timings,
+      ...(daysUntilExpiry < validatedConfig.minDaysUntilExpiry
+        ? {
+            connectionProblem: describeExpiry({
+              daysRemaining: daysUntilExpiry,
+              minDays: validatedConfig.minDaysUntilExpiry,
+            }),
+          }
+        : {}),
       close: async () => connection.end(),
     };
   }

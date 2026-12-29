@@ -34,6 +34,8 @@ export interface StepPanelBodyProps {
   secretEnv: Readonly<Record<string, string>>;
   /** The binding of a sensitive fill changed (the host updates the step AND `secretEnv`). */
   onBind: (binding: SecretBinding) => void;
+  /** Why the step cannot read its secret under this name (see `envNameProblem`). */
+  checkEnvName?: (binding: SecretBinding) => string | undefined;
   secretNames: readonly string[];
   completion: TemplateCompletionProvider;
   pick?: PickOnPage;
@@ -158,6 +160,7 @@ export const StepPanelBody: React.FC<StepPanelBodyProps> = ({
   onChange,
   secretEnv,
   onBind,
+  checkEnvName,
   secretNames,
   completion,
   pick,
@@ -246,6 +249,7 @@ export const StepPanelBody: React.FC<StepPanelBodyProps> = ({
     case "fill": {
       const fill: StepOfType<"fill"> = step;
       const sensitive = fill.sensitive === true;
+      const binding = bindingOfFill({ value: fill.value, secretEnv });
       body = (
         <div className="space-y-3">
           {targetProps(fill.target, (target) => onChange({ ...fill, target }))}
@@ -264,11 +268,12 @@ export const StepPanelBody: React.FC<StepPanelBodyProps> = ({
           {sensitive ? (
             <SecretBindRow
               idPrefix={`${idPrefix}-secret`}
-              binding={bindingOfFill({ value: fill.value, secretEnv })}
+              binding={binding}
               secretNames={secretNames}
               disabled={disabled}
               onChange={onBind}
-              {...(bindingOfFill({ value: fill.value, secretEnv }).secretName === ""
+              {...(checkEnvName ? { checkName: (envName) => checkEnvName({ ...binding, envName }) } : {})}
+              {...(binding.secretName === ""
                 ? { error: "Bind this field to a secret before you save." }
                 : {})}
             />

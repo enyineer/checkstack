@@ -83,14 +83,14 @@ export function probeConnectTiming({
         result.tlsMs = Math.max(0, handshakeDone - (result.connectMs ?? 0));
         finish(socket);
       });
-      socket.once("error", () => finish(socket));
+      socket.on("error", () => finish(socket));
       socket.setTimeout(timeoutMs, () => finish(socket));
     } else {
       const socket = net.connect({ host: ip, port }, () => {
         result.connectMs = Math.max(0, now() - start);
         finish(socket);
       });
-      socket.once("error", () => finish(socket));
+      socket.on("error", () => finish(socket));
       socket.setTimeout(timeoutMs, () => finish(socket));
     }
   });

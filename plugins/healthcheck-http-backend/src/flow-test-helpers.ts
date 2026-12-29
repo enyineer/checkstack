@@ -54,6 +54,7 @@ export async function runFlowCheck({
     set: normalizeAssertionSet(rules),
     result: { ...outcome.result },
     describeField: (field) => collector.resultContract.describeField(field),
+    settledStates: collector.settledRuleStates({ config, result: { ...outcome.result } }),
   });
   const result: Record<string, unknown> = { ...outcome.result };
   const error =

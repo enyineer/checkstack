@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import * as dgram from "node:dgram";
+import { lookup } from "node:dns/promises";
 import * as net from "node:net";
 import dnsPacket, { type Answer } from "dns-packet";
 import { z } from "zod";
@@ -82,6 +83,14 @@ export function parseServerAddress({
   return { host: trimmed, port: 53 };
 }
 
+/** The form `Resolver.setServers` takes: the address, with the port only when it is not 53. */
+export function formatServerAddress({ server }: { server: DnsServerAddress }): string {
+  if (server.port === 53) return server.host;
+  return net.isIPv6(server.host)
+    ? `[${server.host}]:${server.port}`
+    : `${server.host}:${server.port}`;
+}
+
 /** Render one answer's rdata the way the lookup collector shows values. */
 export function formatAnswerData({ answer }: { answer: Answer }): string | undefined {
   switch (answer.type) {
@@ -155,6 +164,49 @@ function buildQuery({
   return { id, packet };
 }
 
+function timeoutError({ server }: { server: DnsServerAddress }): Error {
+  return new Error(`DNS query to ${server.host}:${server.port} timed out`);
+}
+
+/** Resolves a name server given by name, through the system resolver. */
+export type LookupHost = (host: string) => Promise<{ address: string }>;
+
+const systemLookup: LookupHost = (host) => lookup(host);
+
+/**
+ * The server with an IP address: a name is looked up first, within the time the
+ * query may take, so no socket is open while the lookup is still running.
+ */
+export async function resolveServer({
+  server,
+  timeoutMs,
+  lookupHost = systemLookup,
+}: {
+  server: DnsServerAddress;
+  timeoutMs: number;
+  lookupHost?: LookupHost;
+}): Promise<DnsServerAddress> {
+  if (net.isIP(server.host) !== 0) return server;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const { address } = await Promise.race([
+      lookupHost(server.host),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("the lookup timed out")), timeoutMs);
+      }),
+    ]);
+    return { host: address, port: server.port };
+  } catch (error) {
+    // A new error on purpose: the lookup's own code (`ENOTFOUND`) would read as
+    // "the checked name has no records".
+    throw new Error(
+      `Could not find the address of name server ${server.host}: ${extractErrorMessage(error)}`,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function udpExchange({
   server,
   packet,
@@ -166,27 +218,29 @@ function udpExchange({
 }): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const socket = dgram.createSocket(net.isIPv6(server.host) ? "udp6" : "udp4");
-    const timer = setTimeout(() => {
-      socket.close();
-      reject(new Error(`DNS query to ${server.host}:${server.port} timed out`));
-    }, timeoutMs);
-    socket.on("error", (error) => {
+    // The timer, an error, a message and the send callback can all still fire
+    // after another one ended the exchange, and closing a closed socket throws
+    // inside a callback no caller can catch. The first one wins.
+    let settled = false;
+    const settle = (finish: () => void) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       socket.close();
-      reject(error);
-    });
-    socket.on("message", (message) => {
-      clearTimeout(timer);
-      socket.close();
-      resolve(message);
-    });
-    socket.send(packet, server.port, server.host, (error) => {
-      if (error) {
-        clearTimeout(timer);
-        socket.close();
-        reject(error);
-      }
-    });
+      finish();
+    };
+    const fail = (error: Error) => settle(() => reject(error));
+    const timer = setTimeout(() => fail(timeoutError({ server })), timeoutMs);
+    socket.on("error", fail);
+    socket.on("message", (message) => settle(() => resolve(message)));
+    try {
+      socket.send(packet, server.port, server.host, (error) => {
+        if (error) fail(error);
+      });
+    } catch (error) {
+      // An unusable port or address is refused synchronously.
+      fail(new Error(extractErrorMessage(error)));
+    }
   });
 }
 
@@ -207,9 +261,7 @@ function tcpExchange({
       socket.destroy();
       reject(error);
     };
-    socket.setTimeout(timeoutMs, () =>
-      fail(new Error(`DNS query to ${server.host}:${server.port} timed out`)),
-    );
+    socket.setTimeout(timeoutMs, () => fail(timeoutError({ server })));
     socket.on("error", fail);
     socket.on("connect", () => {
       const prefix = Buffer.alloc(2);
@@ -262,17 +314,20 @@ function decodeAnswer({
 
 /** The real wire query: UDP, then TCP when the answer was truncated. */
 export const queryDns: RawDnsQuery = async ({
-  server,
+  server: requested,
   name,
   type,
   recursionDesired,
   dnssec,
   timeoutMs,
 }) => {
+  const deadline = performance.now() + timeoutMs;
+  const server = await resolveServer({ server: requested, timeoutMs });
+  const remaining = () => Math.max(1, Math.round(deadline - performance.now()));
   const { id, packet } = buildQuery({ name, type, recursionDesired, dnssec });
   const started = performance.now();
   try {
-    const udp = await udpExchange({ server, packet, timeoutMs });
+    const udp = await udpExchange({ server, packet, timeoutMs: remaining() });
     const decoded = decodeAnswer({
       message: udp,
       id,
@@ -280,7 +335,7 @@ export const queryDns: RawDnsQuery = async ({
       responseMs: Math.round(performance.now() - started),
     });
     if (!decoded.truncated) return decoded.answer;
-    const tcp = await tcpExchange({ server, packet, timeoutMs });
+    const tcp = await tcpExchange({ server, packet, timeoutMs: remaining() });
     return decodeAnswer({
       message: tcp,
       id,

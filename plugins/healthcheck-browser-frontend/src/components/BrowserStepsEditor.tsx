@@ -39,7 +39,7 @@ import {
   type StepScreenshot,
 } from "../logic/browser-run.logic";
 import { prepareExport } from "../logic/export-recording.logic";
-import { rebind, readRecording, type SecretBinding } from "../logic/import-review.logic";
+import { envNameProblem, rebind, readRecording, type SecretBinding } from "../logic/import-review.logic";
 import { replacePrimary } from "../logic/locator-edit.logic";
 import { cloneStep, makeStep, newStepId, stepPickerOptions, stepTypeInfo } from "../logic/step-catalog.logic";
 import { issuesByStep, variableGroupsBefore } from "../logic/step-issues.logic";
@@ -399,6 +399,7 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
                   disabled={disabled}
                   onChange={(next) => list.update({ index, step: next })}
                   onBind={(binding) => bind({ stepId: step.id, binding })}
+                  checkEnvName={(binding) => envNameProblem({ steps, stepId: step.id, binding, secretEnv })}
                 />
               )}
             </ActionCard>
@@ -509,7 +510,8 @@ const OpenStep: React.FC<{
   disabled?: boolean;
   onChange: (next: BrowserStep) => void;
   onBind: (binding: SecretBinding) => void;
-}> = ({ idPrefix, steps, index, values, secretEnv, secretNames, hostCompletion, pick, disabled, onChange, onBind }) => {
+  checkEnvName: (binding: SecretBinding) => string | undefined;
+}> = ({ idPrefix, steps, index, values, secretEnv, secretNames, hostCompletion, pick, disabled, onChange, onBind, checkEnvName }) => {
   const step = steps[index] as BrowserStep;
   const completion = React.useMemo(
     () =>
@@ -534,6 +536,7 @@ const OpenStep: React.FC<{
       disabled={disabled}
       onChange={onChange}
       onBind={onBind}
+      checkEnvName={checkEnvName}
     />
   );
 };

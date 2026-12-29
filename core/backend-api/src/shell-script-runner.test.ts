@@ -256,6 +256,7 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     expect(result.exitCode).toBe(-1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain("sandbox unavailable");
+    expect(result.error).toContain("sandbox unavailable");
   });
 
   it("scratch dir is writable by the run's effective identity (ownership)", async () => {

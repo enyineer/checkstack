@@ -35,6 +35,8 @@ interface Received {
   text: string;
   bytes: number;
   at: number;
+  /** A message item has already returned this message. */
+  taken: boolean;
 }
 
 /** The two WebSocket implementations (`ws` direct, Bun's for a proxy) behind one handle. */
@@ -73,7 +75,12 @@ export async function openWebSocket({
     for (const waiter of waiters) waiter();
   };
   const record = ({ text, bytes }: { text: string; bytes: number }) => {
-    messages.push({ text: text.slice(0, options.maxMessageBytes), bytes, at: performance.now() });
+    messages.push({
+      text: text.slice(0, options.maxMessageBytes),
+      bytes,
+      at: performance.now(),
+      taken: false,
+    });
     wake();
   };
   const onClose = ({ code, reason }: { code: number; reason: string }) => {
@@ -218,7 +225,7 @@ export async function openWebSocket({
     ready: () => boolean;
     waitMs: number;
   }): Promise<boolean> => {
-    if (ready()) return true;
+    if (ready() || closed) return ready();
     return new Promise<boolean>((resolve) => {
       const done = (value: boolean) => {
         clearTimeout(timer);
@@ -240,12 +247,15 @@ export async function openWebSocket({
         return { received: false, message: undefined, messageBytes: undefined, firstMessageMs: undefined, closeCode: undefined };
       }
       // With a message to send, only a reply AFTER the send counts; without
-      // one, a greeting the server sent on connect counts.
-      const baseline = send === undefined ? 0 : messages.length;
+      // one, the first message no earlier item has taken (a greeting the server
+      // sent on connect). A message skipped by a sending item stays available.
+      const from = send === undefined ? 0 : messages.length;
+      const next = () => messages.find((entry, index) => index >= from && !entry.taken);
       const origin = send === undefined ? openedAt : performance.now();
       if (send !== undefined) socket?.send(send);
-      const got = await waitUntil({ ready: () => messages.length > baseline, waitMs });
-      const first = got ? messages[baseline] : undefined;
+      await waitUntil({ ready: () => next() !== undefined, waitMs });
+      const first = next();
+      if (first) first.taken = true;
       return {
         received: first !== undefined,
         message: first?.text,
@@ -306,7 +316,9 @@ async function probeTlsPeer({
       clearTimeout(timer);
       resolve(probe);
     });
-    probe.once("error", () => {
+    // `on`, not `once`: the socket stays open for the certificate, and a later
+    // error without a listener would end the process.
+    probe.on("error", () => {
       clearTimeout(timer);
       resolve(NO_PEER);
     });

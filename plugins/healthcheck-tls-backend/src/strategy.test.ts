@@ -1,4 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+import { CertificateCollector } from "./certificate-collector";
 import {
   TlsHealthCheckStrategy,
   TlsClient,
@@ -63,6 +65,69 @@ describe("TlsHealthCheckStrategy", () => {
             tlsMs: 12,
           }),
     ),
+  });
+
+  describe("minimum days before expiry", () => {
+    const connect = ({ days, minDays }: { days: number; minDays?: number }) =>
+      new TlsHealthCheckStrategy(
+        createMockClient({
+          cert: createCertInfo({ validTo: new Date(Date.now() + (days + 0.5) * 24 * 60 * 60 * 1000) }),
+        }),
+      ).createClient({
+        config: { host: "example.com", ...(minDays === undefined ? {} : { minDaysUntilExpiry: minDays }) },
+      });
+
+    it("reports a certificate that ends too soon, also with the default of 7 days", async () => {
+      expect((await connect({ days: 4, minDays: 30 })).connectionProblem).toBe(
+        "The certificate expires in 4 days, but this check needs at least 30 days",
+      );
+      expect((await connect({ days: 6 })).connectionProblem).toBeDefined();
+      expect((await connect({ days: 7 })).connectionProblem).toBeUndefined();
+      expect((await connect({ days: -3, minDays: 0 })).connectionProblem).toBe("The certificate has expired");
+    });
+
+    it("becomes a rule of the certificate item, not a collector error", async () => {
+      const { client } = await connect({ days: 4, minDays: 30 });
+      const collector = new CertificateCollector();
+      const outcome = await collector.execute({ config: {}, client, pluginId: "healthcheck-tls" });
+      expect(outcome.error).toBeUndefined();
+      const grade = (minDaysRemaining: number | undefined) => {
+        const result = { ...outcome.result, minDaysRemaining };
+        return evaluateAssertionSet({
+          set: normalizeAssertionSet([...collector.compileAssertions({ config: {}, result })]),
+          result,
+          describeField: (field) => collector.resultContract.describeField(field),
+        });
+      };
+      const graded = grade(outcome.result.minDaysRemaining);
+      expect(graded.verdict).toBe("unhealthy");
+      expect(graded.summary).toContain("Days remaining");
+      expect(grade(4).verdict).toBe("healthy");
+      // A satellite that does not send the minimum yet.
+      expect(grade(undefined).rules).toEqual([]);
+    });
+  });
+
+  describe("server name", () => {
+    const servernameFor = async (config: Record<string, unknown>) => {
+      const client = createMockClient();
+      await new TlsHealthCheckStrategy(client).createClient({ config });
+      return client.connect;
+    };
+
+    it("sends a DNS name and leaves an IP address out", async () => {
+      expect(await servernameFor({ host: "a.test" })).toHaveBeenCalledWith(
+        expect.objectContaining({ servername: "a.test" }),
+      );
+      expect(await servernameFor({ host: "10.0.0.5", servername: "a.test" })).toHaveBeenCalledWith(
+        expect.objectContaining({ host: "10.0.0.5", servername: "a.test" }),
+      );
+      for (const host of ["10.0.0.5", "::1"]) {
+        expect(await servernameFor({ host })).toHaveBeenCalledWith(
+          expect.not.objectContaining({ servername: expect.anything() }),
+        );
+      }
+    });
   });
 
   describe("createClient", () => {
