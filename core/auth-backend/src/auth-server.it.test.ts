@@ -110,6 +110,33 @@ describe.skipIf(!isIntegrationEnabled())("the auth plugin (Postgres)", () => {
     expect(await server.whoIs(other)).toBeUndefined();
   });
 
+  it("only the browser's own session request extends a session, together with its cookie", async () => {
+    await server.addUser({ id: "ida" });
+    // Without the cached copy: every read goes to the database.
+    const cookie = (await server.signIn({ id: "ida" }))
+      .split("; ")
+      .filter((part) => !part.includes("session_data"))
+      .join("; ");
+    const expiry = async () => {
+      const [row] = await server.db
+        .select({ expiresAt: schema.session.expiresAt })
+        .from(schema.session)
+        .where(eq(schema.session.userId, "ida"));
+      return row!.expiresAt.getTime();
+    };
+    // Two days old, so a renewal is due.
+    const due = new Date(Date.now() + 5 * 86_400_000);
+    await server.db.update(schema.session).set({ expiresAt: due }).where(eq(schema.session.userId, "ida"));
+
+    // What an API call and the check of an open signal socket run.
+    expect(await server.whoIs(cookie)).toMatchObject({ id: "ida" });
+    expect(await expiry()).toBe(due.getTime());
+
+    const response = await server.request({ path: "/get-session", cookie });
+    expect(response.headers.getSetCookie().some((entry) => entry.includes("session_token="))).toBe(true);
+    expect(await expiry()).toBeGreaterThan(due.getTime());
+  });
+
   it("signing out ends every copy of the session", async () => {
     await server.addUser({ id: "cleo" });
     const cookie = await server.signIn({ id: "cleo" });

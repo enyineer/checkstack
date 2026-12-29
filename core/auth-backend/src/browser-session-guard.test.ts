@@ -12,6 +12,18 @@ describe("resolveLiveBrowserSession", () => {
     expect(result).toBe(session);
   });
 
+  it("asks for the session without extending it", async () => {
+    const asked: unknown[] = [];
+    await resolveLiveBrowserSession({
+      getSession: async (options) => {
+        asked.push(options);
+        return session;
+      },
+      isSessionRevoked: async () => false,
+    });
+    expect(asked).toEqual([{ query: { disableRefresh: true } }]);
+  });
+
   it("rejects a revoked session still served from the cookie cache", async () => {
     const result = await resolveLiveBrowserSession({
       getSession: async () => session,

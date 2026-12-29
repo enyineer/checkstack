@@ -450,8 +450,8 @@ export default createBackendPlugin({
 
         const betterAuthInstance = auth;
         const session = await resolveLiveBrowserSession({
-          getSession: () =>
-            betterAuthInstance.api.getSession({ headers: request.headers }),
+          getSession: (options) =>
+            betterAuthInstance.api.getSession({ headers: request.headers, ...options }),
           // A session revoked on any pod is rejected even while Better Auth
           // would still serve it from the signed cookie cache.
           isSessionRevoked: (sessionId) =>
@@ -1160,7 +1160,7 @@ export default createBackendPlugin({
               if (!auth || !headers) return;
               const current = await auth.api.getSession({
                 headers,
-                query: { disableCookieCache: true },
+                query: { disableCookieCache: true, disableRefresh: true },
               });
               return current?.session.id;
             },
