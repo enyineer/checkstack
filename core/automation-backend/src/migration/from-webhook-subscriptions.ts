@@ -35,6 +35,9 @@ import { extractErrorMessage, type Logger } from "@checkstack/common";
 
 import * as schema from "../schema";
 
+/** The most the definition allows: an event above it is dropped. */
+const CONVERTED_MAX_RUNS = 1000;
+
 type Db = SafeDatabase<typeof schema>;
 
 export interface LegacySubscription {
@@ -255,8 +258,10 @@ export function buildDefinitionFor(
         config: translated.config,
       },
     ],
-    mode: "single",
-    max_runs: 10,
+    // A subscription delivered every event, also while an earlier delivery was
+    // still being sent or repeated. `single` would drop those.
+    mode: "parallel",
+    max_runs: CONVERTED_MAX_RUNS,
   };
   const parsed = AutomationDefinitionSchema.safeParse(draft);
   if (!parsed.success) {

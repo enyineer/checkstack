@@ -15,8 +15,10 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
+import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import * as schema from "../schema";
 import {
+  buildDefinitionFor,
   runWebhookSubscriptionMigration,
   type LegacySubscription,
 } from "./from-webhook-subscriptions";
@@ -88,5 +90,57 @@ describe.skipIf(!isIntegrationEnabled())("webhook subscription conversion", () =
         ({ subscriptionId }) => subscriptionId,
       ),
     ).toEqual(["sub-1"]);
+  });
+
+  it("migration 0026 makes converted automations deliver every event, and leaves others alone", async () => {
+    const built = buildDefinitionFor(subscription);
+    if (!built.ok) throw new Error(built.reason);
+    // What earlier releases stored, before and after `concurrency_scope` existed.
+    const single = { ...built.definition, mode: "single" as const, max_runs: 10 };
+    const { concurrency_scope: _scope, ...oldest } = single;
+    const wait = AutomationDefinitionSchema.parse({
+      name: "x",
+      triggers: [{ event: "a.b" }],
+      actions: [{ sequence: [{ delay: { seconds: 5 } }] }],
+    }).actions;
+    const rows = {
+      converted: { managedBy: "migrated-subscription:1", definition: single },
+      oldest: {
+        managedBy: "migrated-subscription:2",
+        definition: oldest as typeof single,
+      },
+      perContext: {
+        managedBy: "migrated-subscription:3",
+        definition: { ...single, concurrency_scope: "context_key" as const },
+      },
+      waits: {
+        managedBy: "migrated-subscription:4",
+        definition: { ...single, actions: [...single.actions, ...wait] },
+      },
+      restart: {
+        managedBy: "migrated-subscription:5",
+        definition: { ...single, mode: "restart" as const },
+      },
+      own: { managedBy: null, definition: single },
+    };
+    await testDb.db
+      .insert(schema.automations)
+      .values(Object.entries(rows).map(([name, row]) => ({ name, ...row })));
+    await testDb.pool.query(
+      readFileSync(join(migrationsFolder, "0026_chief_storm.sql"), "utf8"),
+    );
+    const stored = await testDb.db.select().from(schema.automations);
+    const modes = Object.fromEntries(
+      stored.map(({ name, definition }) => [name, [definition.mode, definition.max_runs]]),
+    );
+    expect(modes).toEqual({
+      converted: ["parallel", 1000],
+      oldest: ["parallel", 1000],
+      perContext: ["single", 10],
+      waits: ["single", 10],
+      restart: ["restart", 10],
+      own: ["single", 10],
+    });
+    expect(stored.find(({ name }) => name === "converted")?.definition).toEqual(built.definition);
   });
 });

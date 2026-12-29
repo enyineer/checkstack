@@ -237,4 +237,11 @@ describe("buildDefinitionFor", () => {
       "incident.incident.created",
     );
   });
+
+  it("delivers every event, also while an earlier delivery is under way", () => {
+    const result = buildDefinitionFor(sub({}));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.definition).toMatchObject({ mode: "parallel", max_runs: 1000 });
+  });
 });

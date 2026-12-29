@@ -9,6 +9,7 @@ import { defineAction, type ActionResult } from "@checkstack/automation-backend-
 import { z } from "zod";
 import type { AutomationStore } from "../automation-store";
 import { createActionRegistry } from "../action-registry";
+import { buildDefinitionFor } from "../migration/from-webhook-subscriptions";
 import { createDelayQueueWorker, createStepRetryQueueWorker } from "./delay-queue";
 import {
   DELAY_QUEUE_NAME,
@@ -42,12 +43,15 @@ function setup({
   actions: steps,
   mode = "single",
   conditions = [],
+  trigger = {},
   maxRuns = 10,
   results = [],
 }: {
   actions: unknown[];
   mode?: string;
   conditions?: unknown[];
+  /** More fields of the trigger (`filter`, `for`, ...). */
+  trigger?: Record<string, unknown>;
   maxRuns?: number;
   /** What `test.flaky` returns, call by call; then it succeeds. */
   results?: Array<ActionResult<never>>;
@@ -103,7 +107,7 @@ function setup({
     runAs: "app-test",
     definition: AutomationDefinitionSchema.parse({
       name: "Test",
-      triggers: [{ event: EVENT }],
+      triggers: [{ ...trigger, event: EVENT }],
       conditions,
       actions: steps,
       mode,
@@ -313,6 +317,34 @@ describe("one execution at a time", () => {
   });
 });
 
+describe("an automation converted from a webhook subscription", () => {
+  it("delivers events that overlap, also while an earlier delivery is repeated", async () => {
+    const built = buildDefinitionFor({
+      id: "sub-1",
+      name: "Post incidents",
+      providerId: "integration-webhook.webhook",
+      providerConfig: { url: "https://hooks.example.com/x", method: "POST" },
+      eventId: EVENT,
+      enabled: true,
+    });
+    if (!built.ok) throw new Error(built.reason);
+    const { mode, max_runs: maxRuns } = built.definition;
+    const t = setup({
+      actions: [{ action: "test.flaky", config: { name: "send" } }],
+      mode,
+      maxRuns,
+      results: [{ ok: false, error: "busy", retryAfterMs: 30_000 }],
+    });
+    await t.fire(EVENT, "delivery-1");
+    expect(t.statuses()).toEqual(["waiting"]);
+    await t.fire(EVENT, "delivery-2");
+    expect(t.statuses()).toEqual(["waiting", "success"]);
+    await (await t.pop(STEP_RETRY_QUEUE_NAME)).run();
+    expect(t.statuses()).toEqual(["success", "success"]);
+    expect(t.flakyCalls()).toBe(3);
+  });
+});
+
 describe("steps that cannot be evaluated", () => {
   const broken = { repeat: { for_each: "trigger.payload.seconds", sequence: [record("x")] } };
 
@@ -368,6 +400,28 @@ describe("steps that cannot be evaluated", () => {
       "Condition 1 could not be evaluated",
     );
     expect(t.values()).toEqual([]);
+  });
+
+  it("records a failed run when the filter of the trigger cannot be evaluated", async () => {
+    for (const more of [{}, { for: { minutes: 5 } }, { window: { count: 1, minutes: 5 } }]) {
+      const t = setup({
+        actions: [record("x")],
+        trigger: { ...more, filter: "trigger.payload.seconds | no_such_filter" },
+      });
+      await t.fire(EVENT, "delivery-1");
+      await t.fire(EVENT, "delivery-1");
+      expect(t.statuses()).toEqual(["failed"]);
+      const message = [...t.runs.runs.values()][0]?.errorMessage;
+      expect(message).toContain("The filter of the trigger could not be evaluated");
+      expect(message).toContain("no_such_filter");
+      expect(t.values()).toEqual([]);
+    }
+  });
+
+  it("a filter that is not met leaves no run", async () => {
+    const t = setup({ actions: [record("x")], trigger: { filter: "trigger.payload.seconds > 9" } });
+    await t.fire(EVENT, "delivery-1");
+    expect(t.statuses()).toEqual([]);
   });
 });
 

@@ -183,6 +183,13 @@
       "when": 1798566167711,
       "tag": "0025_slimy_lester",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798571170645,
+      "tag": "0026_chief_storm",
+      "breakpoints": true
     }
   ]
 }
