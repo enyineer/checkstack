@@ -25,9 +25,13 @@ export interface AiMemoryStore {
    * re-encountering the same fact never spawns a second row or a repeat
    * confirmation. Returns whether an existing memory was updated.
    */
-  saveOrUpdate(input: SaveMemoryInput): Promise<{ row: AiMemoryRow; updated: boolean }>;
+  saveOrUpdate(
+    input: SaveMemoryInput & { author: MemoryAuthor },
+  ): Promise<{ row: AiMemoryRow; updated: boolean }>;
   /** The dedup target `saveOrUpdate` would hit, without writing (for dry-run previews). */
-  findDuplicate(args: DuplicateQuery): Promise<AiMemoryRow | undefined>;
+  findDuplicate(
+    args: DuplicateQuery & { author: MemoryAuthor },
+  ): Promise<AiMemoryRow | undefined>;
   /** Ranked recall: owner's `user` memories + `system` memories for readable systems. */
   search(args: {
     ownerId: string;
@@ -77,6 +81,38 @@ export interface SaveMemoryInput {
   /** Prepend to the system prompt every turn (always-apply preference). */
   alwaysInject?: boolean;
   sourceConversationId?: string;
+}
+
+/** What decides which existing memories a save may take over. */
+export interface MemoryAuthor {
+  /** The caller may manage the memory's system. */
+  managesSystem: boolean;
+  /** Nobody confirms the save (an automation's AI action). */
+  unattended: boolean;
+}
+
+/**
+ * Whether a save may take over an existing memory instead of being stored next
+ * to it. The match is a guess from similar wording, so it must never give a
+ * caller more than they could do on purpose:
+ *
+ * - an always-applied memory shapes other conversations, so on a system it takes
+ *   manage access, and an unattended run never touches one;
+ * - somebody else's note about a system takes manage access as well.
+ */
+export function mayReplaceMemory({
+  memory,
+  ownerId,
+  author,
+}: {
+  memory: Pick<AiMemoryRow, "scope" | "ownerId" | "alwaysInject">;
+  ownerId: string;
+  author: MemoryAuthor;
+}): boolean {
+  if (memory.alwaysInject && author.unattended) return false;
+  if (memory.scope === "user") return memory.ownerId === ownerId;
+  if (author.managesSystem) return true;
+  return !memory.alwaysInject && memory.ownerId === ownerId;
 }
 
 interface DuplicateQuery {
@@ -202,7 +238,13 @@ function manageAuthority(ownerId: string, manageableSystemIds: string[]): SQL {
  */
 async function findDuplicateOn(
   runner: ScopedQueryRunner<typeof schema>,
-  { ownerId, scope, systemId, recallHint }: DuplicateQuery,
+  {
+    ownerId,
+    scope,
+    systemId,
+    recallHint,
+    author,
+  }: DuplicateQuery & { author: MemoryAuthor },
 ): Promise<AiMemoryRow | undefined> {
   // user dedup is within the owner; system dedup is within the system (shared).
   const candidates = await runner
@@ -222,6 +264,7 @@ async function findDuplicateOn(
   let best: AiMemoryRow | undefined;
   let bestScore = 0;
   for (const row of candidates) {
+    if (!mayReplaceMemory({ memory: row, ownerId, author })) continue;
     const sim = recallHintSimilarity(recallHint, row.recallHint);
     if (sim >= DEDUP_THRESHOLD && sim > bestScore) {
       best = row;
@@ -234,11 +277,8 @@ async function findDuplicateOn(
 export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
   // Standalone dedup preview (`findDuplicate` on the interface) runs on the
   // scoped db directly.
-  const findDuplicate = (args: DuplicateQuery): Promise<AiMemoryRow | undefined> =>
-    findDuplicateOn(db, args);
-
   return {
-    findDuplicate,
+    findDuplicate: (args) => findDuplicateOn(db, args),
 
     async saveOrUpdate(input) {
       const recallHint = scrubText(input.recallHint);
@@ -254,10 +294,13 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
             const [row] = await tx
               .update(schema.aiMemory)
               .set({
+                // The text is the new author's now, and is shown as theirs.
+                ownerId: input.ownerId,
                 recallHint,
                 content,
-                tags: input.tags,
-                alwaysInject: input.alwaysInject ?? false,
+                // Left out means "as it was", not "none".
+                tags: input.tags ?? existing.tags,
+                alwaysInject: input.alwaysInject ?? existing.alwaysInject,
                 sourceConversationId: input.sourceConversationId,
                 updatedAt: new Date(),
               })

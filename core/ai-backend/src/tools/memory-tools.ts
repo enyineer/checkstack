@@ -4,12 +4,19 @@ import {
   isAccessRuleSatisfied,
 } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
-import { aiAccess, type AiProposalPreview, aiMemoryTools } from "@checkstack/ai-common";
+import {
+  aiAccess,
+  aiMemoryTools,
+  computeFieldDiff,
+  type AiProposalPreview,
+  type AiTransport,
+} from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
   isMemoryVisibleTo,
   type AiMemoryStore,
   type AiMemoryScope,
+  type MemoryAuthor,
 } from "../memory-store";
 import type { ScopedSystemAccessResolver } from "../system-access-resolver";
 import { principalGrantedRuleIds } from "../principal-rules";
@@ -63,12 +70,15 @@ function toView(row: {
   };
 }
 
+/** The most ids one access question may carry (the auth contract's limit). */
+const ACCESS_QUERY_SIZE = 500;
+
 /**
  * The systems (from `candidateSystemIds`) the principal may act on at `action`,
  * applying the SAME team/instance grants the catalog's own list endpoints use. A
- * `*`-holder (incl. trusted services, via {@link principalGrantedRuleIds}) gets
- * all; a real user/application is filtered by the access resolver; anyone else
- * gets none. `resolver` is built from a TRUSTED client (the auth S2S query is
+ * trusted service gets all. A user or application is always answered by the
+ * access resolver, also with the platform-wide rule: a private system is closed
+ * to everyone outside its teams, and only the resolver knows which are. `resolver` is built from a TRUSTED client (the auth S2S query is
  * `userType: "service"`), so it is injected, not built from the tool's
  * user-scoped client.
  */
@@ -84,22 +94,32 @@ export async function accessibleSystems({
   action: "read" | "manage";
 }): Promise<Set<string>> {
   if (candidateSystemIds.length === 0) return new Set();
-  const rule = resolver.systemAccessRule({ action });
-  if (isAccessRuleSatisfied(principalGrantedRuleIds(principal), rule)) {
-    return new Set(candidateSystemIds);
-  }
+  if (principal.type === "service") return new Set(candidateSystemIds);
   if (principal.type !== "user" && principal.type !== "application") {
     return new Set();
   }
-  const ids = await resolver.accessibleSystemIds({
-    userId: principal.id,
-    userType: principal.type,
-    resourceType: qualifyResourceType({ pluginId: rule.pluginId, resource: rule.resource }),
-    systemIds: candidateSystemIds,
-    action,
-    hasGlobalAccess: false,
+  const rule = resolver.systemAccessRule({ action });
+  const hasGlobalAccess = isAccessRuleSatisfied(
+    principalGrantedRuleIds(principal),
+    rule,
+  );
+  const resourceType = qualifyResourceType({
+    pluginId: rule.pluginId,
+    resource: rule.resource,
   });
-  return new Set(ids);
+  const allowed = new Set<string>();
+  for (let at = 0; at < candidateSystemIds.length; at += ACCESS_QUERY_SIZE) {
+    const ids = await resolver.accessibleSystemIds({
+      userId: principal.id,
+      userType: principal.type,
+      resourceType,
+      systemIds: candidateSystemIds.slice(at, at + ACCESS_QUERY_SIZE),
+      action,
+      hasGlobalAccess,
+    });
+    for (const id of ids) allowed.add(id);
+  }
+  return allowed;
 }
 
 const SaveMemoryInputSchema = z
@@ -183,6 +203,31 @@ export function createMemoryTools({
     }
   }
 
+  // Which existing memories this save may take over (see `mayReplaceMemory`).
+  async function authorOf({
+    input,
+    principal,
+    transport,
+  }: {
+    input: SaveMemoryInput;
+    principal: AuthUser;
+    transport: AiTransport | undefined;
+  }): Promise<MemoryAuthor> {
+    const managed =
+      input.scope === "system" && input.systemId
+        ? await accessibleSystems({
+            principal,
+            resolver,
+            candidateSystemIds: [input.systemId],
+            action: "manage",
+          })
+        : new Set<string>();
+    return {
+      managesSystem: managed.size > 0,
+      unattended: transport === "automation",
+    };
+  }
+
   const searchMemory: RegisteredAiTool<
     { query: string; limit?: number },
     { memories: MemoryView[] }
@@ -231,24 +276,48 @@ export function createMemoryTools({
     effect: "mutate",
     input: SaveMemoryInputSchema,
     requiredAccessRules: [MEMORY_MANAGE],
-    async dryRun({ input, principal }): Promise<AiProposalPreview<SaveMemoryInput>> {
+    async dryRun({
+      input,
+      principal,
+      transport,
+    }): Promise<AiProposalPreview<SaveMemoryInput>> {
       await assertCanWriteSystem({ input, principal });
       const dup = await store.findDuplicate({
         ownerId: ownerIdOf(principal),
         scope: input.scope,
         systemId: input.systemId,
         recallHint: input.recallHint,
+        author: await authorOf({ input, principal, transport }),
       });
       const where = input.scope === "system" ? `system: ${input.systemId}` : "your preferences";
-      const apply = input.alwaysInject
+      const alwaysInject = input.alwaysInject ?? dup?.alwaysInject ?? false;
+      const apply = alwaysInject
         ? " [always applied]"
         : " [recalled when relevant]";
       return {
         summary: `${dup ? "Update an existing memory" : "Remember"} (${where})${apply}: ${input.recallHint}`,
         payload: input,
+        ...(dup
+          ? {
+              diff: computeFieldDiff({
+                before: {
+                  recallHint: dup.recallHint,
+                  content: dup.content,
+                  tags: dup.tags ?? [],
+                  alwaysInject: dup.alwaysInject,
+                },
+                after: {
+                  recallHint: input.recallHint,
+                  content: input.content,
+                  tags: input.tags ?? dup.tags ?? [],
+                  alwaysInject,
+                },
+              }),
+            }
+          : {}),
       };
     },
-    async execute({ input, principal }) {
+    async execute({ input, principal, transport }) {
       await assertCanWriteSystem({ input, principal });
       const { row, updated } = await store.saveOrUpdate({
         ownerId: ownerIdOf(principal),
@@ -258,6 +327,7 @@ export function createMemoryTools({
         content: input.content,
         tags: input.tags,
         alwaysInject: input.alwaysInject,
+        author: await authorOf({ input, principal, transport }),
       });
       return { id: row.id, updated };
     },
