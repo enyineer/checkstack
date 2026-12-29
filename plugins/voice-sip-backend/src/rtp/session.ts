@@ -7,6 +7,8 @@
  * created them and die with it. Nothing here is a source of truth; the call
  * outcome is reported through CallEvents by the layer above.
  */
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import { createSocket, type RemoteInfo, type Socket } from "node:dgram";
 import { randomBytes } from "node:crypto";
 import { decodeToLinear, encodePcm16, silenceByte, type G711Law } from "./g711";
@@ -174,10 +176,32 @@ export class RtpSession {
       this.mediaAddress = remote.address;
       // A new address starts a new stream (the callee after an announcement).
       this.latchedSsrc = undefined;
+      if (isIP(remote.address) === 0) void this.resolveMediaHost({ remote });
     }
     this.law = law;
     this.audioPayloadType = audioPayloadType;
     this.dtmfPayloadType = dtmfPayloadType;
+  }
+
+  /**
+   * An SDP may name a host. Packets arrive from its address, so that is what
+   * they are compared with. Until it is known, or when it cannot be resolved,
+   * only media from the trunk itself is taken.
+   */
+  private async resolveMediaHost({
+    remote,
+  }: {
+    remote: RtpRemote;
+  }): Promise<void> {
+    try {
+      const { address } = await lookup(remote.address, { family: 4 });
+      // The other side may have named another address in the meantime.
+      if (this.mediaAddress !== remote.address) return;
+      this.mediaAddress = address;
+      if (this.remote === remote) this.remote = { address, port: remote.port };
+    } catch {
+      // Nothing can be sent to this host either.
+    }
   }
 
   get remoteEndpoint(): RtpRemote | undefined {
