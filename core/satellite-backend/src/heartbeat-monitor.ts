@@ -139,8 +139,6 @@ export class HeartbeatMonitor {
           payload: {
             satelliteId: row.id,
             status: "offline",
-            name: row.name,
-            region: row.region,
           },
         });
       }

@@ -60,7 +60,6 @@ import {
 } from "./effective-environments";
 import {
   type InferClient,
-  extractErrorMessage,
   Logger,
 } from "@checkstack/common";
 import {
@@ -674,15 +673,8 @@ export async function persistRunAndReact(params: {
     signal: HEALTH_CHECK_RUN_COMPLETED,
     payload: {
       systemId,
-      systemName,
       configurationId: configId,
-      // The realtime signal names the check; fall back to its id when the name
-      // could not be resolved (best-effort, as elsewhere).
-      configurationName: configName ?? configId,
-      status,
-      latencyMs,
       environmentId: environmentId ?? undefined,
-      environmentName,
     },
   });
 
@@ -1137,7 +1129,6 @@ async function executeHealthCheckJob(props: {
           payload: {
             systemId,
             configurationId: configId,
-            error: extractErrorMessage(error),
           },
         });
       } catch (signalError) {
@@ -1431,15 +1422,8 @@ async function executeHealthCheckJob(props: {
             signal: HEALTH_CHECK_RUN_COMPLETED,
             payload: {
               systemId,
-              systemName,
               configurationId: configId,
-              configurationName: configRow.configName,
-              status: result.status,
-              latencyMs: result.latencyMs,
-              // Env-scoped fan-out: `environment` is null for the env-less run, so
-              // `?.` yields undefined and those runs broadcast exactly as before.
               environmentId: environment?.id,
-              environmentName: environment?.name,
             },
           });
 
@@ -1678,16 +1662,9 @@ async function executeHealthCheckJob(props: {
       next: newState,
     });
 
-    // Broadcast enriched failure signal for realtime frontend updates
     await signalService.broadcast({
       signal: HEALTH_CHECK_RUN_COMPLETED,
-      payload: {
-        systemId,
-        systemName,
-        configurationId: configId,
-        configurationName: configName,
-        status: "unhealthy",
-      },
+      payload: { systemId, configurationId: configId },
     });
 
     await emitCheckCompletedHook({

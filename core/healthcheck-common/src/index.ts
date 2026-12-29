@@ -243,8 +243,9 @@ import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Broadcast when a health check run completes.
- * Frontend components listening to this signal can update live activity feeds.
+ * Broadcast when a health check run completes. It names the run's place by id
+ * only: every signed-in browser receives it, also of people who may not see the
+ * system. Names and results are read through the API.
  */
 export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
   plugin: pluginMetadata,
@@ -254,18 +255,9 @@ export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
   scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
-    systemName: z.string(),
     configurationId: z.string(),
-    configurationName: z.string(),
-    status: z.enum(["healthy", "degraded", "unhealthy"]),
-    latencyMs: z.number().optional(),
-    /**
-     * The environment this run was fanned out to, when the run was
-     * environment-scoped. Both are omitted for env-less runs (no membership /
-     * opt-out), so non-environment-scoped runs are byte-for-byte unchanged.
-     */
+    /** The environment the run was for; omitted for a run without one. */
     environmentId: z.string().optional(),
-    environmentName: z.string().optional(),
   }),
 });
 
@@ -286,8 +278,7 @@ export const SYSTEM_STATUS_CHANGED = createSignal({
     /**
      * Either side may be `unknown`: a system whose checks have never run has no
      * measured status, so its first result is a genuine `unknown -> healthy`
-     * transition that consumers should see. A RUN's own status is never
-     * `unknown` - see `run.completed` above.
+     * transition that consumers should see.
      */
     previousStatus: SystemHealthStatusSchema,
     newStatus: SystemHealthStatusSchema,
@@ -311,8 +302,6 @@ export const ENVIRONMENT_RESOLUTION_FAILED = createSignal({
   payloadSchema: z.object({
     systemId: z.string(),
     configurationId: z.string(),
-    /** The error message that caused the fall-back to an env-less run. */
-    error: z.string(),
   }),
 });
 

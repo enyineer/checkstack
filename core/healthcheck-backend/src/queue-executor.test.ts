@@ -1150,9 +1150,11 @@ describe("Queue-Based Health Check Executor", () => {
       });
 
       expect(runCompletedPayloads).toHaveLength(1);
-      expect(runCompletedPayloads[0]).toMatchObject({
+      // Ids only: every signed-in browser receives the broadcast.
+      expect(runCompletedPayloads[0]).toEqual({
+        systemId: "system-1",
+        configurationId: "config-1",
         environmentId: "staging",
-        environmentName: "Staging",
       });
     });
 
@@ -1166,7 +1168,6 @@ describe("Queue-Based Health Check Executor", () => {
       expect(runCompletedPayloads).toHaveLength(1);
       // Zod optionals are omitted when unset, so env-less runs are unchanged.
       expect(runCompletedPayloads[0]?.environmentId).toBeUndefined();
-      expect(runCompletedPayloads[0]?.environmentName).toBeUndefined();
     });
 
     it("renders x-templatable config fields against the payload environment", async () => {

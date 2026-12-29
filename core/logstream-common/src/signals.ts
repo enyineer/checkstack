@@ -36,7 +36,6 @@ export const LOGSTREAM_IMPORTANT_EVENT = createSignal({
   payloadSchema: z.object({
     streamId: z.string(),
     type: ImportantEventTypeSchema,
-    title: z.string(),
     patternId: z.string().optional(),
   }),
   // Same per-stream scoping as LOGSTREAM_ACTIVITY.

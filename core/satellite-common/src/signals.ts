@@ -14,8 +14,6 @@ export const SATELLITE_STATUS_CHANGED = createSignal({
   payloadSchema: z.object({
     satelliteId: z.string(),
     status: SatelliteStatusSchema,
-    name: z.string(),
-    region: z.string(),
   }),
 });
 

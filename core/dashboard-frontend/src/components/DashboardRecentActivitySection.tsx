@@ -1,46 +1,35 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { formatNumber, SectionCard, TerminalFeed, type TerminalEntry, type Tone } from "@checkstack/ui";
+import { QueryErrorState, SectionCard, TerminalFeed } from "@checkstack/ui";
 import {
   HEALTH_CHECK_RUN_COMPLETED,
   HealthCheckApi,
 } from "@checkstack/healthcheck-common";
 import { useSignal } from "@checkstack/signal-frontend";
-import { buildRunActivityContent } from "../logic/recentActivity";
+import {
+  addCompletedRuns,
+  buildRecentActivity,
+  type CompletedRun,
+} from "../logic/recentActivity";
 import { sectionAccess } from "../logic/sectionAccess";
 
 const MAX_TERMINAL_ENTRIES = 8;
-
-const statusToTone = (
-  status: string,
-): Tone => {
-  switch (status) {
-    case "healthy": {
-      return "success";
-    }
-    case "degraded": {
-      return "warning";
-    }
-    case "unhealthy": {
-      return "danger";
-    }
-    default: {
-      return "neutral";
-    }
-  }
-};
+/** More than the feed shows: a run of a check the viewer may not see drops out. */
+const MAX_REMEMBERED_RUNS = 40;
+/** Runs that finish together are read together. */
+const RUN_BATCH_MS = 1000;
 
 /**
  * Dashboard section: the recent-activity terminal feed.
  *
  * Registered as a DashboardSlot extension with order 30 so it renders last.
- * Self-contained: subscribes to health-check-run signals to populate the feed
- * and fetches the entities query (react-query dedupes) only to gate on
- * systems existing - the feed is meaningless on a fresh install.
+ * The live signal only says which check ran where. The names and the status are
+ * read through the API, which returns what this viewer may see.
  */
 export const DashboardRecentActivitySection: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
+  const healthCheckClient = usePluginClient(HealthCheckApi);
   const accessApi = useApi(accessApiRef);
   // The feed shows health-check results: hidden from a visitor (e.g. an
   // anonymous one) whose role lacks the health check status rule.
@@ -49,67 +38,96 @@ export const DashboardRecentActivitySection: React.FC = () => {
   const statusAccess = accessApi.useProcedureAccess(
     HealthCheckApi.contract.getBulkSystemHealthStatus,
   );
-  // The feed is filled by live results, which a visitor who is not signed in
-  // does not receive: it would stay empty for them.
+  // A visitor who is not signed in is only told that something ran, not what,
+  // so the feed would stay empty for them.
   const signedIn = accessApi.useGateAccess({ signedIn: true }).allowed;
-  const [terminalEntries, setTerminalEntries] = useState<TerminalEntry[]>([]);
+  const [runs, setRuns] = useState<CompletedRun[]>([]);
 
-  // Only decides whether the feed is worth showing (no systems: no feed). It
-  // renders no empty state, so a read that is not ready just hides the feed.
+  // Names the systems, and decides whether the feed is worth showing (no
+  // systems: no feed). A read that is not ready just hides the feed.
   const entities = catalogClient.getEntities.useGatedQuery(
     {},
     { staleTime: 30_000 },
   );
-  const systemsCount =
-    entities.state === "ready" ? entities.data.systems.length : 0;
+  const systemNames = useMemo(
+    () =>
+      new Map(
+        entities.state === "ready"
+          ? entities.data.systems.map((system) => [system.id, system.name])
+          : [],
+      ),
+    [entities],
+  );
+  const environments = catalogClient.listEnvironments.useGatedQuery(
+    {},
+    { staleTime: 30_000 },
+  );
 
-  useSignal(
-    HEALTH_CHECK_RUN_COMPLETED,
-    ({
-      systemId,
-      systemName,
-      configurationId,
-      configurationName,
-      environmentId,
-      environmentName,
-      status,
-      latencyMs,
-    }) => {
-      const newEntry: TerminalEntry = {
-        id: `${systemId}:${configurationId}:${environmentId ?? "envless"}:${crypto.randomUUID()}`,
-        timestamp: new Date(),
-        content: buildRunActivityContent({
-          systemName,
-          configurationName,
-          status,
-          environmentName,
-        }),
-        tone: statusToTone(status),
-        suffix: latencyMs === undefined ? undefined : `${formatNumber(latencyMs)} ms`,
-      };
-      setTerminalEntries((prev) =>
-        [newEntry, ...prev].slice(0, MAX_TERMINAL_ENTRIES),
+  const pending = useRef<CompletedRun[]>([]);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useSignal(HEALTH_CHECK_RUN_COMPLETED, (run) => {
+    if (!systemNames.has(run.systemId)) return;
+    pending.current.push({ ...run, receivedAt: new Date() });
+    timer.current ??= setTimeout(() => {
+      timer.current = undefined;
+      const added = pending.current;
+      pending.current = [];
+      setRuns((previous) =>
+        addCompletedRuns({ previous, added, limit: MAX_REMEMBERED_RUNS }),
       );
-    },
+    }, RUN_BATCH_MS);
+  });
+
+  const systemIds = [...new Set(runs.map((run) => run.systemId))].toSorted();
+  const statuses = healthCheckClient.getBulkSystemHealthStatus.useGatedQuery(
+    { systemIds },
+    { enabled: systemIds.length > 0, keepPrevious: true },
+  );
+
+  // Memoized: the feed scrolls down whenever it gets new entries.
+  const entries = useMemo(
+    () =>
+      buildRecentActivity({
+        runs,
+        systemNames,
+        statuses: statuses.state === "ready" ? statuses.data.statuses : {},
+        environmentNames: new Map(
+          environments.state === "ready"
+            ? environments.data.map(({ id, name }) => [id, name])
+            : [],
+        ),
+        limit: MAX_TERMINAL_ENTRIES,
+      }),
+    [runs, systemNames, statuses, environments],
   );
 
   if (!signedIn || sectionAccess(statusAccess) !== "shown") return null;
-  if (systemsCount === 0) return null;
+  if (systemNames.size === 0) return null;
 
   return (
     <SectionCard
       title="Recent activity"
-      meta="Health-check runs as they complete"
+      meta="Health checks as they run"
       className="@container"
     >
-      {/* The terminal flavor stays, inside the standard frame: the header is
-          every section's header, only the log lines are monospace. */}
-      <TerminalFeed
-        variant="bare"
-        entries={terminalEntries}
-        maxEntries={MAX_TERMINAL_ENTRIES}
-        maxHeight="320px"
-      />
+      {statuses.state === "error" ? (
+        <QueryErrorState
+          resource="recent activity"
+          error={statuses.error}
+          onRetry={statuses.refetch}
+          compact
+        />
+      ) : (
+        // The terminal flavor stays, inside the standard frame: the header is
+        // every section's header, only the log lines are monospace.
+        <TerminalFeed
+          variant="bare"
+          entries={entries}
+          maxEntries={MAX_TERMINAL_ENTRIES}
+          maxHeight="320px"
+        />
+      )}
     </SectionCard>
   );
 };

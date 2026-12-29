@@ -97,13 +97,13 @@ export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
   id: "run.completed",
   // Guests get live runs only after an admin grants this rule to the Anonymous role.
   accessRule: healthCheckAccess.status,
-  payloadSchema: z.object({ systemId: z.string(), status: z.string() }),
+  payloadSchema: z.object({ systemId: z.string(), configurationId: z.string() }),
   scope: { resourceKey: ({ systemId }) => systemId },
 });
 ```
 
 > [!WARNING]
-> `broadcast` reaches every signed-in user, whatever their access. `accessRule` limits anonymous visitors only. Put ids in the payload, never names, titles or values: a person who may not read the object still receives them. To reach only the people who may read an object, use [`sendToAuthorizedUsers`](#to-the-users-who-may-read-an-object).
+> `broadcast` reaches every signed-in user, whatever their access. `accessRule` limits anonymous visitors only. Put ids in the payload, never names, titles or values: a person who may not read the object still receives them. To reach only the people who may read an object, use [`sendToAuthorizedUsers`](#to-the-users-who-may-read-an-object). `scripts/signal-payloads.test.ts` fails on a payload field that holds a name, a text or a measured value.
 
 Each pod decides for its own anonymous sockets (anonymous sockets join `signals:broadcast:anonymous`, signed-in ones `signals:broadcast`), reading the Anonymous role's rules from the shared platform cache only while an anonymous socket is open. If the rules cannot be read, the signal is not sent to anonymous sockets (fail closed).
 
@@ -309,27 +309,18 @@ Rules:
 import { useSignal } from "@checkstack/signal-frontend";
 import { HEALTH_CHECK_RUN_COMPLETED } from "@checkstack/healthcheck-common";
 
-useSignal(
-  HEALTH_CHECK_RUN_COMPLETED,
-  ({ systemName, status, latencyMs, environmentName }) => {
-    // Append to local terminal feed (not derivable from cache). When the run
-    // was fanned out to an environment, `environmentName` is present (both
-    // `environmentId` and `environmentName` are omitted for env-less runs).
-    setTerminalEntries((prev) =>
-      [
-        { systemName, status, latencyMs, environmentName, timestamp: new Date() },
-        ...prev,
-      ].slice(0, MAX_ENTRIES),
-    );
-  },
-);
+useSignal(HEALTH_CHECK_RUN_COMPLETED, ({ systemId, configurationId, environmentId }) => {
+  // The payload says which check ran where, by id. The names and the status
+  // come from a gated query, so a run the viewer may not see is left out.
+  setRuns((prev) =>
+    [{ systemId, configurationId, environmentId, receivedAt: new Date() }, ...prev].slice(0, MAX_RUNS),
+  );
+});
 ```
 
 > [!NOTE]
-> `healthcheck.run.completed` carries the optional `environmentId` and
-> `environmentName` fields only when the run was fanned out to a specific
-> environment (per-environment fan-out). Runs that are not environment-scoped
-> omit both, so consumers that ignore them are unaffected.
+> `healthcheck.run.completed` carries `environmentId` only when the run was for
+> a specific environment.
 
 > **If your handler body is just `refetch()` or `usePluginQueryInvalidation()`, delete the handler.** The auto-invalidator already does it.
 

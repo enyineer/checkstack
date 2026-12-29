@@ -34,7 +34,6 @@ export const METRICSTREAM_IMPORTANT_EVENT = createSignal({
   payloadSchema: z.object({
     streamId: z.string(),
     type: ImportantEventTypeSchema,
-    title: z.string(),
   }),
   // Same per-stream scoping as METRICSTREAM_ACTIVITY.
   scope: { resourceKey: (payload) => payload.streamId },
