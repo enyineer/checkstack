@@ -6,7 +6,8 @@ import { useSignalContext, type SignalAllCallback } from "./SignalProvider";
  * Subscribe to a signal and receive typed payloads.
  *
  * Not called for a visitor who is not signed in: they get signals without a
- * payload, which only refresh the queries.
+ * payload, which only refresh the queries. A component that must react for them
+ * too uses `useSubscribeAllSignals` and compares the `signalId`.
  *
  * The callback will be invoked whenever the signal is received.
  * Subscriptions are automatically cleaned up on unmount.
