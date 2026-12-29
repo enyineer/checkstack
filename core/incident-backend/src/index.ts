@@ -48,10 +48,10 @@ import {
 import { IncidentService } from "./service";
 import { createIncidentAftermath } from "./aftermath";
 import { createRouter } from "./router";
-import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
+import { CatalogApi, catalogResourceTypes, catalogSystemResource } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
 import {
-  CATALOG_SYSTEM_ENTITY_KIND,
+  onCatalogResourceDeleted,
   systemHubExtensionPoint,
 } from "@checkstack/catalog-backend-api";
 import { createIncidentHubContributor } from "./system-hub";
@@ -393,26 +393,22 @@ export default createBackendPlugin({
       // associations). Follows of systems and groups are owned by
       // notification-backend; incident never touches them.
       afterPluginsReady: async ({
+        onHook,
         database,
         logger,
         advisoryLock,
         eventBus,
         initResult,
       }) => {
-        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new IncidentService(typedDb, advisoryLock);
 
-        // React to catalog system deletion (tombstone) via the reactive
-        // `catalog-system` entity instead of the (being-removed)
-        // `system.deleted` hook (§10.1). `work-queue` delivery preserved:
-        // association cleanup is a side-effecting write that must run once
-        // per cluster, not per-instance.
-        onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            if (change.next !== null) return; // tombstone only
-            const systemId = change.id;
+        // A deleted system is removed from its incidents.
+        onCatalogResourceDeleted({
+          onHook,
+          resourceType: catalogResourceTypes.system,
+          workerGroup: "incident-system-cleanup",
+          handler: async ({ id: systemId }) => {
             logger.debug(
               `Cleaning up incident associations for deleted system: ${systemId}`,
             );
@@ -426,11 +422,6 @@ export default createBackendPlugin({
               }),
             });
             await incidentCache?.invalidateSystem(systemId);
-          },
-          delivery: {
-            mode: "work-queue",
-            workerGroup: "incident-system-cleanup",
-            staleAfterSeconds: "never",
           },
         });
 

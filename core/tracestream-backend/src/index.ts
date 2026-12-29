@@ -3,10 +3,10 @@ import {
   dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend-api";
 import {
-  CATALOG_SYSTEM_ENTITY_KIND,
+  onCatalogResourceDeleted,
 } from "@checkstack/catalog-backend-api";
-import { entityExtensionPoint } from "@checkstack/automation-backend-api";
 import {
+  catalogResourceTypes,
   catalogSystemResource,
 } from "@checkstack/catalog-common";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -313,7 +313,6 @@ export default createBackendPlugin({
 
       afterPluginsReady: async ({ database, logger, onHook, emitHook, initResult }) => {
         const { removeSystemLinks } = initResult;
-        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
         const db = database as SafeDatabase<typeof schema>;
         const onSystemDeleted = createSystemDeletedHandler({
@@ -321,18 +320,13 @@ export default createBackendPlugin({
             removeSystemLinks({ systemId, emitHook }),
           logger,
         });
-        // A deleted system takes its stream links with it. Work-queue delivery:
-        // exactly one pod cleans per event.
-        onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            if (change.next !== null) return; // tombstones only
-            await onSystemDeleted({ systemId: change.id });
-          },
-          delivery: {
-            mode: "work-queue",
-            workerGroup: "tracestream-system-cleanup",
-            staleAfterSeconds: "never",
+        // A deleted system takes its stream links with it.
+        onCatalogResourceDeleted({
+          onHook,
+          resourceType: catalogResourceTypes.system,
+          workerGroup: "tracestream-system-cleanup",
+          handler: async ({ id }) => {
+            await onSystemDeleted({ systemId: id });
           },
         });
         // A deleted catalog environment must not linger on streams as a

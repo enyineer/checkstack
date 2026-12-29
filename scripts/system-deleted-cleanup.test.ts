@@ -15,11 +15,11 @@ import { Glob } from "bun";
  * A plugin is discovered by a `*system_id(s)` column in its `schema*.ts`. Each
  * one must be listed here as either:
  *
- * - `handled`: the plugin source contains the given marker. The markers are the
- *   two delivery mechanisms: the durable `catalog.system.deleted` hook
- *   (`coreHooks.resourceDeleted` + `onHook`, work-queue) and the
- *   `catalog-system` entity tombstone (`CATALOG_SYSTEM_ENTITY_KIND` +
- *   `onEntityChanged`). The five old ad-hoc seams (`provideSystemDeletions`,
+ * - `handled`: the plugin source contains the given marker. Both markers are the
+ *   same durable event, recorded in the transaction of the delete:
+ *   `coreHooks.resourceDeleted`, or `onCatalogResourceDeleted` around it. The
+ *   tombstone of the `catalog-system` entity is no way to clean up: it is sent
+ *   after the transaction and lost with the process. The five old ad-hoc seams (`provideSystemDeletions`,
  *   `onSystemDeleted`) no longer exist; `scripts/problems-contract.test.ts`
  *   and the seam-ban test below keep them gone;
  * - `exempt`: a reason a stale id is harmless or cannot be handled there;
@@ -29,7 +29,7 @@ import { Glob } from "bun";
 
 const ROOT = join(import.meta.dir, "..");
 
-type Marker = "CATALOG_SYSTEM_ENTITY_KIND" | "coreHooks.resourceDeleted";
+type Marker = "onCatalogResourceDeleted" | "coreHooks.resourceDeleted";
 
 type Entry =
   | { kind: "handled"; marker: Marker; file: string }
@@ -45,23 +45,23 @@ const PLUGINS: Record<string, Entry> = {
     kind: "exempt",
     reason: "A run records what it was about. It is history, read by system only, and run retention deletes it.",
   },
-  "core/incident-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
+  "core/incident-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
   "core/maintenance-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
-  "core/dependency-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
-  "core/slo-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
-  "core/healthcheck-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
-  "core/dashboards-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
-  "core/logstream-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
-  "core/metricstream-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
-  "core/tracestream-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
-  "core/anomaly-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/plugin.ts" },
-  "core/oncall-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
+  "core/dependency-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
+  "core/slo-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
+  "core/healthcheck-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
+  "core/dashboards-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
+  "core/logstream-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
+  "core/metricstream-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
+  "core/tracestream-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
+  "core/anomaly-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/plugin.ts" },
+  "core/oncall-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
   "core/problems-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
   "core/triage-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
   "core/ai-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
   "core/status-page-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
-  "plugins/backstage-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
-  "plugins/healthcheck-push-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
+  "plugins/backstage-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
+  "plugins/healthcheck-push-backend": { kind: "handled", marker: "onCatalogResourceDeleted", file: "src/index.ts" },
 };
 
 const SYSTEM_ID_COLUMN = /"[a-z_]*system_?ids?"/;
@@ -112,7 +112,7 @@ describe("deleting a catalog system cleans up every plugin that stores its id", 
       if (entry.kind !== "gap") continue;
       for await (const file of new Glob(`${plugin}/src/**/*.ts`).scan(ROOT)) {
         if (/\.test\.ts$/.test(file)) continue;
-        if (readFileSync(join(ROOT, file), "utf8").includes("CATALOG_SYSTEM_ENTITY_KIND")) {
+        if (/\b(onCatalogResourceDeleted|resourceDeleted)\b/.test(readFileSync(join(ROOT, file), "utf8"))) {
           fixed.push(plugin);
         }
       }
@@ -126,6 +126,20 @@ describe("deleting a catalog system cleans up every plugin that stores its id", 
       .filter(([, entry]) => (entry as { reason: string }).reason.trim().length < 40)
       .map(([plugin]) => plugin);
     expect(weak).toEqual([]);
+  });
+
+  test("no plugin cleans up on the entity tombstone, which a stopped process loses", async () => {
+    const offenders: string[] = [];
+    for (const pattern of ["core/*-backend/src/**/*.ts", "plugins/*-backend/src/**/*.ts"]) {
+      for await (const file of new Glob(pattern).scan(ROOT)) {
+        if (/\.(test|d)\.ts$/.test(file) || file.startsWith("core/catalog-backend/") || file.includes("/generated/")) continue;
+        const source = readFileSync(join(ROOT, file), "utf8");
+        if (/kind: CATALOG_(SYSTEM|GROUP)_ENTITY_KIND/.test(source) && source.includes("next !== null")) {
+          offenders.push(file);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 
   test("the five ad-hoc system-deletion seams no longer exist", async () => {

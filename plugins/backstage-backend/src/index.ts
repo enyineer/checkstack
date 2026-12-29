@@ -5,8 +5,8 @@ import {
 } from "@checkstack/backend-api";
 import type { InferClient } from "@checkstack/common";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
-import { entityExtensionPoint } from "@checkstack/automation-backend-api";
-import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
+import { onCatalogResourceDeleted } from "@checkstack/catalog-backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { entityLinkProviderExtensionPoint } from "@checkstack/embed-backend-api";
 import { gitopsProviderTypeExtensionPoint, gitopsHooks } from "@checkstack/gitops-backend-api";
 import { GitOpsApi } from "@checkstack/gitops-common";
@@ -326,26 +326,6 @@ export default createBackendPlugin({
         }
         );
 
-        // A deleted catalog system leaves no dangling link (the table has no FK
-        // into the catalog schema). `work-queue` = once per cluster, the
-        // cleanup is a write.
-        const onSystemDeleted = createSystemDeletedCleanup({ store });
-        env.getExtensionPoint(entityExtensionPoint).onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            if (change.next !== null) return; // tombstone only
-            const removed = await onSystemDeleted({ systemId: change.id });
-            logger.debug(
-              `Removed ${removed} Backstage link(s) of deleted system: ${change.id}`,
-            );
-          },
-          delivery: {
-            mode: "work-queue",
-            workerGroup: "backstage-system-cleanup",
-            staleAfterSeconds: "never",
-          },
-        });
-
         // Resolve host entity refs to systems for `embed.resolveEntityLinks`.
         env
           .getExtensionPoint(entityLinkProviderExtensionPoint)
@@ -400,6 +380,22 @@ export default createBackendPlugin({
         const db = database as SafeDatabase<typeof schema>;
         const linkStore = createBackstageLinkStore({ db });
         const annotationReporter = buildAnnotationReporter({ gitops, store: linkStore });
+
+        // A deleted catalog system leaves no dangling link (the table has no FK
+        // into the catalog schema).
+        const onSystemDeleted = createSystemDeletedCleanup({ store: linkStore });
+        onCatalogResourceDeleted({
+          onHook,
+          resourceType: catalogResourceTypes.system,
+          workerGroup: "backstage-system-cleanup",
+          handler: async ({ id }) => {
+            const removed = await onSystemDeleted({ systemId: id });
+            logger.debug(
+              `Removed ${removed} Backstage link(s) of deleted system: ${id}`,
+            );
+          },
+        });
+
         // The import sync worker's post-sync hook: report the catalog's
         // annotation links (and the import-created links) after a Backstage
         // catalog sync (plan v2, decision 1). Runs once per provider across pods

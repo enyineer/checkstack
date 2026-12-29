@@ -46,12 +46,8 @@ import {
   triageAcknowledgeExtensionPoint,
   triageTaskSourceExtensionPoint,
 } from "@checkstack/triage-backend-api";
-import { entityExtensionPoint } from "@checkstack/automation-backend-api";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
-import {
-  CATALOG_GROUP_ENTITY_KIND,
-  CATALOG_SYSTEM_ENTITY_KIND,
-} from "@checkstack/catalog-backend-api";
+import { onCatalogResourceDeleted } from "@checkstack/catalog-backend-api";
 import { ilike, inArray } from "drizzle-orm";
 import { createOnCallDirectory } from "./directory";
 import { createExternalShiftsReader } from "./external-shifts";
@@ -617,40 +613,6 @@ export default createBackendPlugin({
           }),
         );
 
-        // A deleted system or group leaves no attachment behind. Once per
-        // cluster (the cleanup is a write).
-        const entity = env.getExtensionPoint(entityExtensionPoint);
-        for (const [kind, targetKind] of [
-          [CATALOG_SYSTEM_ENTITY_KIND, "system"],
-          [CATALOG_GROUP_ENTITY_KIND, "group"],
-        ] as const) {
-          entity.onEntityChanged({
-            kind,
-            handler: async (change) => {
-              if (change.next !== null) return; // tombstone only
-              await service.removeAttachmentsOfTarget({
-                targetKind,
-                targetId: change.id,
-                onWritten: ({ tx, result }) =>
-                  emitAttachmentsChanged({
-                    emitHook: emitLifecycleHook,
-                    links: result,
-                    tx,
-                  }),
-              });
-              // Pages of a deleted system go with it.
-              if (targetKind === "system") {
-                await pageStore.deleteForSystem({ systemId: change.id });
-              }
-            },
-            delivery: {
-              mode: "work-queue",
-              workerGroup: `oncall-${targetKind}-cleanup`,
-              staleAfterSeconds: "never",
-            },
-          });
-        }
-
         // A deleted user leaves no rotation slot, override or escalation target.
         env.onUserDeleted({
           handler: async ({ userId }) => {
@@ -703,6 +665,7 @@ export default createBackendPlugin({
           },
           problems,
           auth,
+          pageStore,
         };
       },
       afterPluginsReady: async ({ onHook, emitHook, initResult, logger }) => {
@@ -714,8 +677,30 @@ export default createBackendPlugin({
           setEmitHook,
           problems,
           auth,
+          pageStore,
         } = initResult;
         setEmitHook(emitHook);
+
+        // A deleted system or group leaves no attachment behind.
+        for (const targetKind of ["system", "group"] as const) {
+          onCatalogResourceDeleted({
+            onHook,
+            resourceType: catalogResourceTypes[targetKind],
+            workerGroup: `oncall-${targetKind}-cleanup`,
+            handler: async ({ id }) => {
+              await service.removeAttachmentsOfTarget({
+                targetKind,
+                targetId: id,
+                onWritten: ({ tx, result }) =>
+                  emitAttachmentsChanged({ emitHook, links: result, tx }),
+              });
+              // Pages of a deleted system go with it.
+              if (targetKind === "system") {
+                await pageStore.deleteForSystem({ systemId: id });
+              }
+            },
+          });
+        }
 
         // A problem opened on a system with on-call: page (policy) or assign
         // the responder (schedule alone). Once per cluster.

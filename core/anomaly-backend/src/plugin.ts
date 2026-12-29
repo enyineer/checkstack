@@ -15,7 +15,7 @@ import {
 } from "@checkstack/triage-backend-api";
 import { createAnomalyTriageSource } from "./triage-source";
 import {
-  CATALOG_SYSTEM_ENTITY_KIND,
+  onCatalogResourceDeleted,
   defineSituationRelay,
   systemHubExtensionPoint,
   withSystemSituationRelay,
@@ -42,7 +42,7 @@ import {
 import { registerAnomalyOutcomes } from "./automation-outcomes";
 import { anomalyTriggers } from "./anomaly-triggers";
 import * as schema from "./schema";
-import { CatalogApi, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
+import { CatalogApi, catalogResourceTypes, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import { AnomalyService } from "./service";
 import { buildAnomalyProblemDispatch, reportAnomalySuppressionChange } from "./problems";
@@ -293,7 +293,6 @@ export const plugin = createBackendPlugin({
       },
       afterPluginsReady: async ({ clients: { catalog: catalogClient }, onHook, emitHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
         const { routerCache, entityWriter, anomalyProblems } = initResult;
-        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
 
         const signalService = notifyingSignals(rawSignalService);
@@ -310,20 +309,20 @@ export const plugin = createBackendPlugin({
 
         // A deleted catalog system takes its anomalies, baselines, overrides
         // and mutes with it (no FK into the catalog schema, so nothing
-        // cascades). The `catalog-system` tombstone, once per cluster.
-        entityPoint.onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            if (change.next !== null) return; // tombstone only
-            logger.debug(`Removing anomaly data of deleted system: ${change.id}`);
+        // cascades).
+        onCatalogResourceDeleted({
+          onHook,
+          resourceType: catalogResourceTypes.system,
+          workerGroup: "anomaly-system-cleanup",
+          handler: async ({ id }) => {
+            logger.debug(`Removing anomaly data of deleted system: ${id}`);
             await removeSystemAnomalyData({
               db: typedDb,
               entityWriter,
               cache: routerCache,
-              systemId: change.id,
+              systemId: id,
             });
           },
-          delivery: { mode: "work-queue", workerGroup: "anomaly-system-cleanup", staleAfterSeconds: "never" },
         });
 
         // `anomaly.anomaly.detected|cleared` are recorded by the entity writer

@@ -7,7 +7,7 @@ import type { BackstageLinkStore } from "./store";
  * the catalog schema, so nothing else removes the rows.
  *
  * Extracted from `index.ts` so it is unit-tested without booting the plugin;
- * `index.ts` subscribes it to the `catalog-system` entity tombstone in
+ * `index.ts` subscribes it to the `coreHooks.resourceDeleted` event in
  * `work-queue` mode (the cleanup is a write that must run once per cluster).
  */
 export function createSystemDeletedCleanup({
