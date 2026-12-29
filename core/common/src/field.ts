@@ -328,6 +328,11 @@ export function defineConfigRegistry({
  *   an array item (`{ type, config }` blocks of a layout).
  * - `mode`: `replace` (default) or `patch` (only the sent fields change).
  * - `secretsKept`: an update that keeps the stored value of an omitted secret.
+ * - `validatedByOwner`: the owner checks the config itself; the marker only
+ *   says whose schema (and so which secret fields) applies.
+ *
+ * `typeKey` and `objectIdField` can be combined: the sibling wins, and the
+ * object's type applies when an update leaves the sibling out.
  */
 export function registryConfig({
   registry,
@@ -336,6 +341,7 @@ export function registryConfig({
   typeKey,
   mode = "replace",
   secretsKept = false,
+  validatedByOwner = false,
 }: {
   registry: ConfigRegistryRef;
   typeField?: string;
@@ -343,6 +349,7 @@ export function registryConfig({
   typeKey?: string;
   mode?: "replace" | "patch";
   secretsKept?: boolean;
+  validatedByOwner?: boolean;
 }): z.ZodRecord<z.ZodString, z.ZodUnknown> {
   if (typeField === undefined && objectIdField === undefined && typeKey === undefined) {
     throw pluginError({ code: "CSP311", message: `registryConfig(${registry.id}): give typeField, objectIdField or typeKey so the dry run can find the part.` });
@@ -352,6 +359,7 @@ export function registryConfig({
     registry: registry.id,
     mode,
     ...(secretsKept ? { secretsKept } : {}),
+    ...(validatedByOwner ? { validatedByOwner } : {}),
     ...(typeField === undefined ? {} : { typeField }),
     ...(objectIdField === undefined ? {} : { objectIdField }),
     ...(typeKey === undefined ? {} : { typeKey }),

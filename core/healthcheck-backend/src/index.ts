@@ -72,10 +72,12 @@ import { createFailingSinceReader } from "./triage/failing-since";
 import {
   statusWidgetTypeExtensionPoint,
 } from "@checkstack/status-page-backend-api";
+import { createHealthCheckConfigValidators } from "./config-registry-validator";
 import { registerHealthcheckStatusWidgets } from "./status-page/widgets";
 import { registerHealthcheckEmbedWidgets } from "./embed-widget";
 import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 import {
+  configRegistryValidatorExtensionPoint,
   runUpgradeStep,
   createBackendPlugin,
   coreServices,
@@ -453,6 +455,19 @@ export default createBackendPlugin({
         // deletion) announces its committed link changes through this hook.
         setLinksChangedHook(() => healthCheckRegistration.linksChanged());
 
+        const configValidators = env.getExtensionPoint(
+          configRegistryValidatorExtensionPoint,
+        );
+        for (const validator of createHealthCheckConfigValidators({
+          registry: healthCheckRegistry,
+          collectorRegistry,
+          strategyIdOf: async (id) => {
+            const configuration = await service.getConfiguration(id);
+            return configuration?.strategyId;
+          },
+        })) {
+          configValidators.register(validator);
+        }
         // Register this plugin's AI tools (propose/update/delete) into the AI
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);

@@ -2,9 +2,12 @@ import { z } from "zod";
 import {
   ActorSchema,
   ResourceIdSchema,
+  defineConfigRegistry,
+  registryConfig,
   wholeValue,
   requiredMessage,
 } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 import { collectExpressionDelimiterIssues } from "./expression-validation";
 import {
   ConditionMatchSchema,
@@ -418,6 +421,27 @@ const ActionBase = {
 };
 
 /**
+ * The registered actions, whose config an automation carries opaquely.
+ * automation-backend serves their schemas.
+ */
+export const automationActionConfigRegistry = defineConfigRegistry({
+  plugin: pluginMetadata,
+  id: "actions",
+  label: "Automation action",
+});
+
+/**
+ * The config of a provider action. The automation's own validation checks it,
+ * because any field may hold a template.
+ */
+export const actionConfigSchema = () =>
+  registryConfig({
+    registry: automationActionConfigRegistry,
+    typeKey: "action",
+    validatedByOwner: true,
+  });
+
+/**
  * 1. Provider action — calls a registered action by namespaced id.
  */
 export const ProviderActionSchema = z.object({
@@ -430,7 +454,7 @@ export const ProviderActionSchema = z.object({
       /^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$/i,
       "Action id must be namespaced (plugin.action_name)",
     ),
-  config: z.record(z.string(), z.unknown()).default({}),
+  config: actionConfigSchema().default({}),
 });
 
 export type ProviderAction = z.infer<typeof ProviderActionSchema>;

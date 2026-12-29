@@ -3,12 +3,15 @@ import {
   AssertionSetInputSchema,
   CollectorResultContractDtoSchema,
   ResourceIdSchema,
+  defineConfigRegistry,
   field,
   registryMetaDtoSchema,
   pluginIconSchema,
+  registryConfig,
   partialUpdate,
   wholeValue,
 } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 import {
   SatelliteRunResultSchema,
   SatelliteRunStatusSchema,
@@ -185,6 +188,21 @@ export const CollectorAssertionsSchema = AssertionSetInputSchema;
  * A collector configuration entry within a health check.
  * Each entry includes a unique ID, the collector type ID, its config, and per-collector assertions.
  */
+/**
+ * The check types and check items, whose configs the contract carries opaquely.
+ * healthcheck-backend serves their schemas.
+ */
+export const healthCheckStrategyRegistry = defineConfigRegistry({
+  plugin: pluginMetadata,
+  id: "strategies",
+  label: "Check type",
+});
+export const healthCheckCollectorRegistry = defineConfigRegistry({
+  plugin: pluginMetadata,
+  id: "collectors",
+  label: "Check item",
+});
+
 export const CollectorConfigEntrySchema = z.object({
   id: z
     .string()
@@ -196,9 +214,11 @@ export const CollectorConfigEntrySchema = z.object({
     .describe(
       "Fully-qualified collector id, e.g. collector-hardware.cpu. List the available ids with the collectors read for the strategy.",
     ),
-  config: z
-    .record(z.string(), z.unknown())
-    .describe("Collector-specific configuration (see the collector's config schema)."),
+  config: registryConfig({
+    registry: healthCheckCollectorRegistry,
+    typeKey: "collectorId",
+    validatedByOwner: true,
+  }).describe("Collector-specific configuration (see the collector's config schema)."),
   assertions: CollectorAssertionsSchema.optional().describe(
     "Rules graded against the collector result: rules and groups { kind: group, mode: all|any|none, rules }, each with severity unhealthy|degraded and optional.",
   ),
@@ -209,9 +229,11 @@ export type CollectorConfigEntry = z.infer<typeof CollectorConfigEntrySchema>;
 /** Input of `testNow`: a draft check plus where and for what to run it. */
 export const TestNowInputSchema = z.object({
   strategyId: z.string().max(200).describe("Strategy id of the draft check."),
-  config: z
-    .record(z.string(), z.unknown())
-    .describe("Draft strategy config (redacted secrets are restored server-side)."),
+  config: registryConfig({
+    registry: healthCheckStrategyRegistry,
+    typeKey: "strategyId",
+    validatedByOwner: true,
+  }).describe("Draft strategy config (redacted secrets are restored server-side)."),
   collectors: z.array(CollectorConfigEntrySchema).max(50).optional(),
   existingConfigurationId: ResourceIdSchema.optional().describe(
     "When testing an edit of a saved check: its id, so stored secrets are merged.",
@@ -290,9 +312,13 @@ export const CreateHealthCheckConfigurationSchema = z.object({
     .min(1)
     .max(200)
     .describe("Strategy id, e.g. healthcheck-http."),
-  config: z
-    .record(z.string(), z.unknown())
-    .describe("Strategy configuration (see the strategy's config schema)."),
+  config: registryConfig({
+    registry: healthCheckStrategyRegistry,
+    typeKey: "strategyId",
+    // An update may leave the strategy out: `{ id, body }` names the check.
+    objectIdField: "id",
+    validatedByOwner: true,
+  }).describe("Strategy configuration (see the strategy's config schema)."),
   // Bounded: a non-integer or out-of-range value previously reached the DB and
   // failed at insert (the column is a 32-bit int). 1 second .. 30 days.
   intervalSeconds: field.duration({

@@ -29,6 +29,9 @@
       "path": "../integration-common"
     },
     {
+      "path": "../secrets-common"
+    },
+    {
       "path": "../test-utils-backend"
     },
     {

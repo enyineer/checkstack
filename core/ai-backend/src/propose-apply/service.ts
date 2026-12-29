@@ -19,7 +19,7 @@ import {
   maskSecretValues,
   type ToolInputRedactor,
 } from "../redact-input";
-import { executeTool } from "../tool-executor";
+import { assertNoMaskedValues, executeTool } from "../tool-executor";
 import { openPayload, sealPayload } from "./payload-seal";
 import {
   formatProposalToken,
@@ -247,6 +247,8 @@ export function createProposeApplyService({
           `Invalid arguments for ${toolName}: ${parsed.error.message}`,
         );
       }
+
+      assertNoMaskedValues({ tool, input: parsed.data });
 
       const argsHash = hashToolArgs(parsed.data);
       const preview = await tool.dryRun({

@@ -4,8 +4,9 @@ import {
   visitConfigSecrets,
 } from "@checkstack/backend-api";
 import { schemaHasSecret } from "@checkstack/common/host";
+import { normalizeSecretEnvValue } from "@checkstack/secrets-common";
+import type { ToolValidationIssue } from "@checkstack/ai-backend-api";
 import {
-  collectRegistryConfigFields,
   locateRegistryConfigs,
   type RegistryConfigValidators,
 } from "./registry-config-validation";
@@ -19,11 +20,18 @@ import { REDACTED } from "./chat/scrub-content";
  *
  * A field is a secret when the tool's input schema says so (`secret()`), when
  * the schema of the plugin part a `registryConfig` names says so, or - for the
- * free-form bags no schema describes (a health check's `config`, a script's
- * `env`) - when its name does.
+ * free-form bags no schema describes (a script's `env`, the config of a part
+ * that is not installed) - when its name does.
  */
 const SECRET_FIELD_NAME =
-  /(?:pass(?:word|phrase|wd)?|secret|token|credentials?|community|bearer|(?:api|private|access|auth|signing|encryption)[-_]?key)$/i;
+  /(?:pass(?:word|phrase|wd)?|secret|token|credentials?|community|bearer|kubeconfig|(?:api|priv(?:ate)?|client|access|auth|signing|encryption)[-_]?key)$/i;
+
+/**
+ * The mapping from environment variables to stored secrets a script declares.
+ * Its values are secret NAMES (a bare one counts as `${{ secrets.NAME }}`), and
+ * whoever approves the call has to see which secret it uses.
+ */
+const SECRET_ENV_FIELD = "secretEnv";
 
 /** Shorter values are masked where they stand, but not searched for in texts. */
 const MIN_SEARCHABLE_SECRET = 6;
@@ -51,6 +59,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isReference(value: string): boolean {
   const rest = value.replaceAll(/\$\{\{\s*secrets\.[\w-]+\s*\}\}/g, "");
   return rest !== value && /^(?:bearer|basic|token)?$/i.test(rest.trim());
+}
+
+/** A value that is nothing but the mask, maybe behind an auth scheme. */
+const MASKED_VALUE = /^(?:(?:bearer|basic|token)\s+)?\[REDACTED\]$/i;
+
+/**
+ * The fields of a write that hold the mask instead of a value. A model that
+ * repeats an earlier call sees its secrets masked, and must not store the mask.
+ */
+export function maskedValueIssues(input: unknown): ToolValidationIssue[] {
+  const issues: ToolValidationIssue[] = [];
+  const visit = (value: unknown, path: string[]): void => {
+    if (typeof value === "string" && MASKED_VALUE.test(value.trim())) {
+      issues.push({
+        path,
+        message: `This is the mask "${REDACTED}", not the real value. Ask the user for the value, or leave the field out to keep the stored one.`,
+      });
+    } else if (typeof value === "object" && value !== null) {
+      for (const [key, child] of Object.entries(value)) visit(child, [...path, key]);
+    }
+  };
+  visit(input, []);
+  return issues;
 }
 
 function withValueAt({
@@ -116,18 +147,33 @@ export function createToolInputRedactor({
       seen.add(value);
       if (Array.isArray(value)) return value.map((item) => byName(item, seen));
       return Object.fromEntries(
-        Object.entries(value).map(([key, child]: [string, unknown]) => [
-          key,
-          typeof child === "string" && SECRET_FIELD_NAME.test(key)
-            ? mask(child)
-            : byName(child, seen),
-        ]),
+        Object.entries(value).map(([key, child]: [string, unknown]) => {
+          if (key === SECRET_ENV_FIELD && isRecord(child)) {
+            return [key, secretEnv(child)];
+          }
+          return [
+            key,
+            typeof child === "string" && SECRET_FIELD_NAME.test(key)
+              ? mask(child)
+              : byName(child, seen),
+          ];
+        }),
       );
     };
 
+    const secretEnv = (mapping: Record<string, unknown>): unknown =>
+      Object.fromEntries(
+        Object.entries(mapping).map(([name, value]) => [
+          name,
+          typeof value === "string" && !isReference(normalizeSecretEnvValue(value))
+            ? mask(value)
+            : value,
+        ]),
+      );
+
     let value = await bySchema(schema, input);
     const configs = await locateRegistryConfigs({
-      fields: collectRegistryConfigFields({ schema }),
+      schema,
       input,
       validators,
     });

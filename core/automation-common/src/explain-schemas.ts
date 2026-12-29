@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { RunSubjectSchema } from "./run-subject";
+import { actionConfigSchema } from "./schemas";
 import { ResourceIdSchema } from "@checkstack/common";
 import { ExplanationPartsSchema } from "./explanation-text";
 
@@ -219,7 +220,7 @@ export const StepTestInputSchema = z.object({
   action: z
     .object({
       action: z.string().min(1).max(200).describe("Qualified action id, e.g. integration-jira.create_issue."),
-      config: z.record(z.string(), z.unknown()).default({}),
+      config: actionConfigSchema().default({}),
     })
     .describe("The provider action to test, as written in the automation."),
   context: StepTestContextSchema.default({

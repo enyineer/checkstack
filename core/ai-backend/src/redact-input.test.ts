@@ -4,6 +4,7 @@ import { secret } from "@checkstack/common";
 import {
   createToolInputRedactor,
   maskSecretValues,
+  maskedValueIssues,
   redactToolCallInputs,
 } from "./redact-input";
 
@@ -38,6 +39,44 @@ describe("createToolInputRedactor", () => {
     });
     expect(value).toEqual(input);
     expect(secrets).toEqual([]);
+  });
+});
+
+describe("a script's mapping to stored secrets", () => {
+  const schema = z.object({ config: z.record(z.string(), z.unknown()) });
+
+  test("shows which stored secret a call uses, in both forms", async () => {
+    const input = {
+      config: { secretEnv: { API_TOKEN: "PROD_DB", PASSWORD: "${{ secrets.CI }}" } },
+    };
+    const { value, secrets } = await redact({ schema, input });
+    expect(value).toEqual(input);
+    expect(secrets).toEqual([]);
+  });
+
+  test("still masks what is not a secret's name", async () => {
+    const { value, secrets } = await redact({
+      schema,
+      input: { config: { secretEnv: { HOME_DIR: "hunter2 prod!" } } },
+    });
+    expect(JSON.stringify(value)).not.toContain("hunter2");
+    expect(secrets).toEqual(["hunter2 prod!"]);
+  });
+});
+
+describe("maskedValueIssues", () => {
+  test("names every field that holds the mask", () => {
+    const issues = maskedValueIssues({
+      config: { password: "[REDACTED]", headers: [{ value: "Bearer [REDACTED]" }] },
+    });
+    expect(issues.map((issue) => issue.path.join("."))).toEqual([
+      "config.password",
+      "config.headers.0.value",
+    ]);
+  });
+
+  test("leaves a text that only mentions the mask alone", () => {
+    expect(maskedValueIssues({ note: "The log says [REDACTED] here." })).toEqual([]);
   });
 });
 

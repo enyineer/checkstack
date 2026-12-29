@@ -255,6 +255,19 @@ describe("propose/apply lifecycle (matrix #11)", () => {
     ]);
   });
 
+  test("refuses a call that repeats the mask of a secret as its value", async () => {
+    const { service, store } = setup(mutatingTool());
+    await expect(
+      service.propose({
+        principal: allowed,
+        toolName: "demo_mutate",
+        input: { value: "[REDACTED]" },
+        transport: "chat",
+      }),
+    ).rejects.toMatchObject({ issues: [{ path: ["value"] }] });
+    expect(store.rows.size).toBe(0);
+  });
+
   test("an expired token is rejected", async () => {
     let current = new Date("2026-06-01T00:00:00Z");
     const tool = mutatingTool();

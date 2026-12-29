@@ -285,6 +285,8 @@ env.getExtensionPoint(configRegistryValidatorExtensionPoint).register({
 
 The dry run then rejects an invalid draft with every issue at once, each with a path and a fix: an unknown part id (naming the registered ones), a field the part does not have, a wrong type, a value out of bounds. `mode: "patch"` checks only the fields sent; `secretsKept` accepts an omitted secret on update.
 
+The marker also tells the assistant which fields of the config are secrets, so confirm cards, the audit log and stored conversations mask them. Mark every opaque plugin config for that reason, even when your own procedure validates it: set `validatedByOwner: true` and the generated dry run leaves the check to you. Health checks and automation actions do this.
+
 Three more shapes use the same marker:
 
 - **Configs inside array items.** `registryConfig({ registry, typeKey: "type" })` names the part through a sibling key of the same array item (a status page layout block). The dry run validates each item and reports issues at `draftLayout.<i>.config.<field>`.

@@ -123,6 +123,7 @@ export {
   type Window,
   WindowSchema,
   durationToMs,
+  automationActionConfigRegistry,
 } from "./schemas";
 export {
   BUILTIN_TARGET_DIMENSIONS,

@@ -94,6 +94,8 @@ export {
   readInheritedFields,
   resolveInheritedFields,
   valuesFromDefaults,
+  healthCheckCollectorRegistry,
+  healthCheckStrategyRegistry,
 } from "./schemas";
 export * from "./editor-forms";
 export {
