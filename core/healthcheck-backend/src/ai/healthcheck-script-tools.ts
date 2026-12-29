@@ -92,8 +92,8 @@ export const HEALTHCHECK_SCRIPT_CONTEXTS: readonly ScriptContextDefinition[] = [
     allowsManagedPackages: false,
     shellEnv: HEALTHCHECK_SHELL_ENV,
     starterExample: [
-      "#!/usr/bin/env bash",
-      "set -euo pipefail",
+      "#!/bin/sh",
+      "set -eu",
       'echo "checking system $CHECKSTACK_SYSTEM_NAME"',
       "curl -fsS https://example.com/health",
     ].join("\n"),
@@ -146,7 +146,7 @@ export function createHealthcheckGetScriptContextTool(): RegisteredAiTool<
     id: "healthcheck.getScriptContext",
     label: "Get the health check script context",
     description:
-      "Return the SDK symbols, imports and type signatures available to a health-check script in a given context (healthcheck-script, healthcheck-shell). This is the health-check counterpart of {{tool:automation.getScriptContext}}. Use it before drafting or testing a script so you import the correct module and helper and match the runtime context shape.",
+      "Return the SDK symbols, imports and type signatures available to a health-check script in a given context (healthcheck-script, healthcheck-shell). This is the health-check counterpart of {{tool:automation.getScriptContext}}. Use it before drafting or testing a script so you import the correct module and helper and match the runtime context shape. A shell script runs under plain `sh`, not bash: use `set -eu` without `-o pipefail`, and no arrays, `[[ ]]` or `<<<`.",
     effect: "read",
     input: HealthcheckGetScriptContextInputSchema,
     output: GetScriptContextOutputSchema,

@@ -133,6 +133,28 @@ describe("writeGlobalSandboxDefault", () => {
     expect(resolved.resources.cpuSeconds).toBe(60);
   });
 
+  it("removes a limit set to null, and keeps one that is left out", async () => {
+    const store = new Map<string, unknown>();
+    const settings = fakeSettings(store);
+    await writeGlobalSandboxDefault({
+      settings,
+      policy: { resources: { cpuSeconds: null, maxProcesses: 10 } },
+    });
+    const { resources } = await readGlobalSandboxDefault({ settings });
+    expect(resources).not.toHaveProperty("cpuSeconds");
+    expect(resources.maxProcesses).toBe(10);
+    expect(resources.memoryBytes).toBe(resolveDefaultSandboxProfile().resources.memoryBytes);
+
+    // A later change of something else does not bring the limit back.
+    await writeGlobalSandboxDefault({
+      settings,
+      policy: { network: { mode: "deny" }, resources: { memoryBytes: undefined } },
+    });
+    const later = await readGlobalSandboxDefault({ settings });
+    expect(later.resources).toEqual(resources);
+    expect(later.network.mode).toBe("deny");
+  });
+
   it("a global { enabled: false } persists as a disable while keeping the rest", async () => {
     const store = new Map<string, unknown>();
     const settings = fakeSettings(store);

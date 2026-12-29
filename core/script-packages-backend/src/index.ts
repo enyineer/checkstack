@@ -1,4 +1,4 @@
-import { installedPackages, repairState } from "./installed-packages";
+import { installedPackages, repairResolver, repairState } from "./installed-packages";
 import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
 import { storageRoutes } from "@checkstack/storage-common";
 import { legacyApi } from "./legacy-api";
@@ -313,7 +313,7 @@ export default createBackendPlugin({
           return runInstallNow({
             installState: repair ? repairState(installState) : installState,
             installerLock,
-            resolver,
+            resolver: repair ? repairResolver({ resolver, installState }) : resolver,
             blobStore: archives.publisher,
             blobIndex,
             loadInstallInputs: async () => {

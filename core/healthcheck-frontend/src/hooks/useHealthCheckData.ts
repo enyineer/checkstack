@@ -8,13 +8,12 @@ import { HealthCheckApi } from "../api";
 import {
   healthCheckAccess,
   healthCheckResourceTypes,
-  HEALTH_CHECK_RUN_COMPLETED,
 } from "@checkstack/healthcheck-common";
 import {
   catalogAccess,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { useSignal } from "@checkstack/signal-frontend";
+import { useRollingRange } from "./useRollingRange";
 import type {
   HealthCheckDiagramSlotContext,
   TypedAggregatedBucket,
@@ -144,16 +143,10 @@ export function useHealthCheckData({
   // For rolling presets, we still need an explicit signal handler to advance
   // the endDate alongside cache invalidation — this is UI state (date range),
   // not cache, so auto-invalidation is not enough.
-  useSignal(HEALTH_CHECK_RUN_COMPLETED, ({ systemId: changedId }) => {
-    if (
-      changedId === systemId &&
-      hasAccess &&
-      !accessLoading &&
-      isRollingPreset &&
-      onDateRangeRefresh
-    ) {
-      onDateRangeRefresh(new Date());
-    }
+  useRollingRange({
+    systemId,
+    enabled: hasAccess && !accessLoading && isRollingPreset,
+    onAdvance: (now) => onDateRangeRefresh?.(now),
   });
 
   // Transform aggregated buckets

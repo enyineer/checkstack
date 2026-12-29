@@ -58,6 +58,7 @@ import {
 } from "./personal-access-tokens";
 import { hashPassword } from "better-auth/crypto";
 import * as schema from "./schema";
+import { searchPermitted } from "./search-permitted";
 import { RelationTupleStore } from "./relation-tuple-store";
 import { createExplainAccess, type ProcedureResolver } from "./explain-access-handler";
 
@@ -3918,32 +3919,27 @@ export const createAuthRouter = (
         if (!user || (user.type !== "user" && user.type !== "application")) {
           return { results: [] };
         }
-        // Over-fetch, then keep the shareable ones: the filter can drop most.
-        const { items: candidates } = await resolver.search({
-          query: input.query,
-          limit: 50,
-        });
-        if (candidates.length === 0) return { results: [] };
         const userTeamIds = await callerTeamIdsFor({
           user,
           rule: `${input.resourceType}.manage`,
         });
-        const shareable = new Set(
-          await tupleStore.listAccessibleObjectIds({
-            objectType: input.resourceType,
-            candidateIds: candidates.map((c) => c.id),
-            userTeamIds,
-            action: "share",
-            hasGlobalAccess: isRuleGranted({
-              granted: user.accessRules ?? [],
-              rule: `${input.resourceType}.manage`,
-            }),
-          }),
-        );
+        const hasGlobalAccess = isRuleGranted({
+          granted: user.accessRules ?? [],
+          rule: `${input.resourceType}.manage`,
+        });
         return {
-          results: candidates
-            .filter((c) => shareable.has(c.id))
-            .slice(0, input.limit ?? 20),
+          results: await searchPermitted({
+            search: (limit) => resolver.search({ query: input.query, limit }),
+            permit: (candidateIds) =>
+              tupleStore.listAccessibleObjectIds({
+                objectType: input.resourceType,
+                candidateIds,
+                userTeamIds,
+                action: "share",
+                hasGlobalAccess,
+              }),
+            limit: input.limit ?? 20,
+          }),
         };
       } catch (error) {
         logger.error(

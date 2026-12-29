@@ -7,6 +7,12 @@
  * session revoked on any pod would otherwise keep authenticating until the
  * cached cookie expires. Revocation writes a marker to the SHARED auth cache;
  * this guard rejects a session carrying one.
+ *
+ * The session is read without extending it. Better Auth extends the row and the
+ * cookie together, and only its own `/api/auth/get-session` response, which
+ * every page load and tab focus asks for, carries the new cookie. Extended here,
+ * by an API call or the check of an open signal socket, the row would outlive
+ * every cookie, and the browser would never be told to renew its own.
  */
 export async function resolveLiveBrowserSession<
   TSession extends { session: { id: string }; user: unknown },
@@ -14,10 +20,12 @@ export async function resolveLiveBrowserSession<
   getSession,
   isSessionRevoked,
 }: {
-  getSession: () => Promise<TSession | null | undefined>;
+  getSession: (options: {
+    query: { disableRefresh: true };
+  }) => Promise<TSession | null | undefined>;
   isSessionRevoked: (sessionId: string) => Promise<boolean>;
 }): Promise<TSession | undefined> {
-  const session = await getSession();
+  const session = await getSession({ query: { disableRefresh: true } });
   if (!session?.user) return undefined;
   if (await isSessionRevoked(session.session.id)) return undefined;
   return session;

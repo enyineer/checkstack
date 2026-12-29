@@ -69,6 +69,8 @@ import {
   assertNewConfigurationValid,
   assertUpdatedConfigurationValid,
 } from "./configuration-write-guard";
+import { keptRulesOf } from "./ai/assertion-validation";
+import { carryLegacyRules, configurationForApi } from "./assertion-sets";
 import { assertConfigSecretReferencesAllowed } from "./secret-reference-access";
 import { assertDestinationSecretsAllowed } from "./destination-secret-access";
 import {
@@ -580,7 +582,7 @@ export const createHealthCheckRouter = (opts: {
           actor: apiActor(context.user),
         });
         // The response goes back to the editor: keep it redacted like reads.
-        return service.redactConfiguration(created);
+        return configurationForApi(service.redactConfiguration(created));
       },
     ),
 
@@ -681,7 +683,7 @@ export const createHealthCheckRouter = (opts: {
           throw notFound({ what: "Configuration" });
         }
         // The response goes back to the editor: keep it redacted like reads.
-        return service.redactConfiguration(result.configuration);
+        return configurationForApi(service.redactConfiguration(result.configuration));
       },
     ),
 
@@ -918,7 +920,7 @@ export const createHealthCheckRouter = (opts: {
       });
       // The response goes back to the caller (wizard / AI tool): redact it
       // like every other config read/write response.
-      return service.redactConfiguration(configuration);
+      return configurationForApi(service.redactConfiguration(configuration));
     }),
 
     disassociateSystem: os.disassociateSystem.handler(async ({ input, context }) => {
@@ -1157,14 +1159,22 @@ export const createHealthCheckRouter = (opts: {
         const label = opts.collectorRegistry.getCollector(entry.collectorId)?.collector.label;
         return label === undefined ? entry.collectorId : resolveText(label);
       };
+      // Rules the editor got cut and did not touch are tested as they are
+      // stored, like a scheduled run.
+      const collectors =
+        carryLegacyRules({
+          collectors: restored.collectors ?? [],
+          stored: stored?.collectors,
+        }) ?? [];
       const testable = draftForTest({
-        collectors: restored.collectors ?? [],
+        collectors: collectors.filter((entry) => !keptRulesOf({ entry, stored: stored?.collectors })),
         collectorLabel,
       });
+      const testableById = new Map(testable.collectors.map((entry) => [entry.id, entry]));
       const merged = {
         config: restored.config,
         collectors: applyUpToStep({
-          collectors: testable.collectors,
+          collectors: collectors.map((entry) => testableById.get(entry.id) ?? entry),
           upToStep: input.upToStep,
           collectorRegistry: opts.collectorRegistry,
         }),

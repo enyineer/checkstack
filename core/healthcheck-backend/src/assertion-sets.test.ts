@@ -4,7 +4,7 @@ import {
   HealthCheckConfigurationSchema,
   type CreateHealthCheckConfiguration,
 } from "@checkstack/healthcheck-common";
-import { carryLegacyRules } from "./assertion-sets";
+import { carryLegacyRules, collectAssertionSetIssues, configurationForApi } from "./assertion-sets";
 import type { EntryWithAssertions } from "./ai/assertion-validation";
 import { HealthCheckService } from "./service";
 
@@ -59,14 +59,9 @@ describe("carryLegacyRules", () => {
 });
 
 describe("reading checks stored by 0.149", () => {
-  it("one rule outside today's limits does not fail the list", async () => {
-    const added = { optional: false, severity: "unhealthy", expectedType: "any" };
-    const rules = [
-      { ...added, id: "a", field: "body", operator: "equals", value: "x".repeat(2500), legacyComparison: true },
-      { ...added, id: "b", field: "body", operator: "equals", value: { up: true }, legacyComparison: true },
-      { ...added, id: "c", field: "statusCode", operator: "eq", value: 200 },
-      { ...added, id: "d", field: "", operator: "isTrue" },
-    ];
+  /** A service whose database holds one check with these rules, and what an update writes. */
+  function serviceWith(rules: unknown[]) {
+    const written: Array<Record<string, unknown>> = [];
     const row = {
       id: "3f0b1a52-0d2b-4b61-9f0e-6f6a5f0b7c11",
       name: "Shop",
@@ -80,17 +75,74 @@ describe("reading checks stored by 0.149", () => {
       updatedAt: new Date(),
     };
     const db = createMockDb();
-    Object.assign(db, { select: () => ({ from: () => ({ where: () => Promise.resolve([row]) }) }) });
+    Object.assign(db, {
+      select: () => ({ from: () => ({ where: () => Promise.resolve([row]) }) }),
+      transaction: (run: (tx: unknown) => Promise<unknown>) => run(db),
+      update: () => ({
+        set: (values: Record<string, unknown>) => {
+          written.push(values);
+          return { where: () => ({ returning: () => Promise.resolve([{ ...row, ...values }]) }) };
+        },
+      }),
+    });
     const registry = { getStrategy: () => undefined, getCollector: () => undefined };
-    const service = new HealthCheckService(db as never, registry as never, registry as never);
+    return { id: row.id, written, service: new HealthCheckService(db as never, registry as never, registry as never) };
+  }
+  const added = { optional: false, severity: "unhealthy", expectedType: "any" };
+  const longRules = [
+    { ...added, id: "a", field: "body", operator: "equals", value: "x".repeat(2500), legacyComparison: true },
+    { ...added, id: "b", field: "statusCode", operator: "equals", value: 200 },
+  ];
 
-    const [configuration] = await service.getConfigurations();
+  it("a save that leaves the returned rules alone keeps the full stored rules", async () => {
+    const { id, written, service } = serviceWith(longRules);
+    const { collectors } = HealthCheckConfigurationSchema.parse(await service.getConfigurationRedacted(id));
+    await service.updateConfiguration(id, { name: "Shop 2", collectors });
+    expect(written[0]).toMatchObject({ name: "Shop 2", collectors: [{ assertions: longRules }] });
+  });
+
+  it("a save that changes the rules and still holds a cut one is refused", async () => {
+    const { id, written, service } = serviceWith(longRules);
+    const { collectors } = HealthCheckConfigurationSchema.parse(await service.getConfigurationRedacted(id));
+    const [entry] = collectors!;
+    const [cut] = entry!.assertions!;
+    const save = service.updateConfiguration(id, { collectors: [{ ...entry!, assertions: [cut!] }] });
+    await expect(save).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: expect.stringContaining("2,500 characters"),
+    });
+    expect(written).toEqual([]);
+  });
+
+  it("a Git manifest without item ids keeps them too", () => {
+    const stored = [{ id: "one", collectorId, config: {}, assertions: longRules as Rules }];
+    const incoming = [{ id: "collector-0", collectorId, config: {}, assertions: longRules as Rules }];
+    const issuesOf = (collectors: typeof incoming) =>
+      collectAssertionSetIssues({ collectors, stored, collectorRegistry: { getCollector: () => undefined } });
+    expect(issuesOf(incoming)).toEqual([]);
+    const answered = configurationForApi({ collectors: stored } as never).collectors!;
+    expect(issuesOf([{ ...incoming[0]!, assertions: answered[0]!.assertions! }])).toEqual([]);
+    expect(issuesOf([{ ...incoming[0]!, assertions: answered[0]!.assertions!.slice(0, 1) }])).toHaveLength(1);
+  });
+
+  it("one rule outside today's limits does not fail the list", async () => {
+    const rules = [
+      { ...added, id: "a", field: "body", operator: "equals", value: "x".repeat(2500), legacyComparison: true },
+      { ...added, id: "b", field: "body", operator: "equals", value: { up: true }, legacyComparison: true },
+      { ...added, id: "c", field: "statusCode", operator: "eq", value: 200 },
+      { ...added, id: "d", field: "", operator: "isTrue" },
+    ];
+    const { service } = serviceWith(rules);
+    const [full] = await service.getConfigurations();
+    expect(full?.collectors?.[0]?.assertions?.[0]).toMatchObject({ value: "x".repeat(2500) });
+
+    const [configuration] = await service.getConfigurationsRedacted();
     const answered = HealthCheckConfigurationSchema.parse(configuration);
     expect(answered.collectors?.[0]?.assertions).toMatchObject([
-      { id: "a", value: "x".repeat(2500) },
+      { id: "a", value: "x".repeat(2000), unreadable: expect.stringContaining("2,500 characters") },
       { id: "b", value: "[object Object]" },
       { id: "c", field: "statusCode", unreadable: expect.stringContaining('"eq"') },
-      { id: "d", field: "" },
+      { id: "d", unreadable: expect.stringContaining("no field") },
     ]);
   });
 });

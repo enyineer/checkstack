@@ -48,7 +48,7 @@ An administrator edits the global policy at **Settings > Platform > Script packa
 | Network access | `network.mode` | Only the addresses you list (`allowlist`), No addresses (`deny`), All addresses (`unrestricted`) |
 | Files a script can see | `filesystem.mode` | Its own temporary folder and the installed packages (`scratch-plus-ro`), Its own temporary folder (`scratch-only`), All files on the server (`off`) |
 | Run as | `privilege.mode` | A user with fewer rights (`drop-to-uid`), The same user as Checkstack (`inherit`) |
-| Limits | `resources` | Empty means no limit |
+| Limits | `resources` | Empty means no limit (over the API, `null` removes a limit and an omitted one keeps its value) |
 
 Both the read and the write are gated by a DEDICATED admin permission,
 `script-packages.script-sandbox.manage` (a distinct `script-sandbox` resource, registered with

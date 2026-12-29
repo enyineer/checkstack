@@ -56,6 +56,10 @@ describe("health-check script contexts (contributed to the AI platform)", () => 
     }
   }, 30_000);
 
+  test("the shell starter needs nothing but a POSIX sh", () => {
+    expect(byId("healthcheck-shell").starterExample).not.toMatch(/bash|pipefail/);
+  });
+
   test("healthcheck-shell exposes the env table and no SDK module", () => {
     const resolved = resolveScriptContext({
       definition: byId("healthcheck-shell"),

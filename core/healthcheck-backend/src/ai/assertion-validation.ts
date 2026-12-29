@@ -1,4 +1,5 @@
 import {
+  keptStoredRules,
   normalizeAssertionSet,
   validateAssertionSet,
   type CollectorResultContractDto,
@@ -25,8 +26,30 @@ export interface AssertionIssue {
 
 /** The part of a collector entry rule validation reads. */
 export interface EntryWithAssertions {
+  id?: string;
   collectorId: string;
   assertions?: z.input<typeof AssertionSetInputSchema>;
+}
+
+/**
+ * The stored rules an edited check item leaves alone although the API could
+ * not return them in full (see `keptStoredRules`). An entry without a stored
+ * id (a Git manifest has none) is matched by its collector.
+ */
+export function keptRulesOf({
+  entry,
+  stored,
+}: {
+  entry: EntryWithAssertions;
+  stored: ReadonlyArray<EntryWithAssertions> | null | undefined;
+}): ReturnType<typeof keptStoredRules> {
+  const same = (stored ?? []).filter(({ collectorId }) => collectorId === entry.collectorId);
+  const own = same.find(({ id }) => id !== undefined && id === entry.id);
+  for (const candidate of own ? [own] : same) {
+    const kept = keptStoredRules({ incoming: entry.assertions, stored: candidate.assertions });
+    if (kept) return kept;
+  }
+  return undefined;
 }
 
 /**
@@ -36,18 +59,22 @@ export interface EntryWithAssertions {
  * `contractsById` maps a collector id to its result contract DTO (from
  * `getCollectors` or the collector registry); a collector with no known
  * contract only gets the shape checks (JSONPath, pattern, value). Returns one
- * issue per problem; an empty array means every rule is valid.
+ * issue per problem; an empty array means every rule is valid. Rules an edit
+ * leaves as they are `stored` are not checked when the API could not return
+ * them in full: renaming a check must not need its old rules rewritten.
  */
 export function validateCollectorAssertions({
   collectors,
+  stored,
   contractsById,
 }: {
   collectors: ReadonlyArray<EntryWithAssertions> | undefined;
+  stored?: ReadonlyArray<EntryWithAssertions> | null;
   contractsById: Pick<ReadonlyMap<string, CollectorResultContractDto>, "get">;
 }): AssertionIssue[] {
   const issues: AssertionIssue[] = [];
   for (const [collectorIndex, entry] of (collectors ?? []).entries()) {
-    if (!entry.assertions?.length) continue;
+    if (!entry.assertions?.length || keptRulesOf({ entry, stored })) continue;
     const contract = contractsById.get(entry.collectorId);
     const found = validateAssertionSet({
       set: normalizeAssertionSet(entry.assertions),

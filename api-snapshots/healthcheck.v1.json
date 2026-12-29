@@ -460,6 +460,10 @@
                                     "optional": {
                                       "type": "boolean"
                                     },
+                                    "unreadable": {
+                                      "maxLength": 500,
+                                      "type": "string"
+                                    },
                                     "value": {
                                       "anyOf": [
                                         {
@@ -583,6 +587,10 @@
                                   "unhealthy",
                                   "degraded"
                                 ],
+                                "type": "string"
+                              },
+                              "unreadable": {
+                                "maxLength": 500,
                                 "type": "string"
                               },
                               "value": {
@@ -1142,6 +1150,10 @@
                                 "optional": {
                                   "type": "boolean"
                                 },
+                                "unreadable": {
+                                  "maxLength": 500,
+                                  "type": "string"
+                                },
                                 "value": {
                                   "anyOf": [
                                     {
@@ -1266,6 +1278,10 @@
                               "unhealthy",
                               "degraded"
                             ],
+                            "type": "string"
+                          },
+                          "unreadable": {
+                            "maxLength": 500,
                             "type": "string"
                           },
                           "value": {
@@ -1647,6 +1663,10 @@
                                 "optional": {
                                   "type": "boolean"
                                 },
+                                "unreadable": {
+                                  "maxLength": 500,
+                                  "type": "string"
+                                },
                                 "value": {
                                   "anyOf": [
                                     {
@@ -1770,6 +1790,10 @@
                               "unhealthy",
                               "degraded"
                             ],
+                            "type": "string"
+                          },
+                          "unreadable": {
+                            "maxLength": 500,
                             "type": "string"
                           },
                           "value": {
@@ -2155,6 +2179,10 @@
                                 "optional": {
                                   "type": "boolean"
                                 },
+                                "unreadable": {
+                                  "maxLength": 500,
+                                  "type": "string"
+                                },
                                 "value": {
                                   "anyOf": [
                                     {
@@ -2279,6 +2307,10 @@
                               "unhealthy",
                               "degraded"
                             ],
+                            "type": "string"
+                          },
+                          "unreadable": {
+                            "maxLength": 500,
                             "type": "string"
                           },
                           "value": {
@@ -3635,6 +3667,10 @@
                                 "optional": {
                                   "type": "boolean"
                                 },
+                                "unreadable": {
+                                  "maxLength": 500,
+                                  "type": "string"
+                                },
                                 "value": {
                                   "anyOf": [
                                     {
@@ -3764,6 +3800,10 @@
                               "unhealthy",
                               "degraded"
                             ],
+                            "type": "string"
+                          },
+                          "unreadable": {
+                            "maxLength": 500,
                             "type": "string"
                           },
                           "value": {
@@ -4150,6 +4190,10 @@
                                     "optional": {
                                       "type": "boolean"
                                     },
+                                    "unreadable": {
+                                      "maxLength": 500,
+                                      "type": "string"
+                                    },
                                     "value": {
                                       "anyOf": [
                                         {
@@ -4274,6 +4318,10 @@
                                   "unhealthy",
                                   "degraded"
                                 ],
+                                "type": "string"
+                              },
+                              "unreadable": {
+                                "maxLength": 500,
                                 "type": "string"
                               },
                               "value": {
@@ -4950,6 +4998,10 @@
                                       "optional": {
                                         "type": "boolean"
                                       },
+                                      "unreadable": {
+                                        "maxLength": 500,
+                                        "type": "string"
+                                      },
                                       "value": {
                                         "anyOf": [
                                           {
@@ -5074,6 +5126,10 @@
                                     "unhealthy",
                                     "degraded"
                                   ],
+                                  "type": "string"
+                                },
+                                "unreadable": {
+                                  "maxLength": 500,
                                   "type": "string"
                                 },
                                 "value": {
@@ -7063,6 +7119,10 @@
                                         "optional": {
                                           "type": "boolean"
                                         },
+                                        "unreadable": {
+                                          "maxLength": 500,
+                                          "type": "string"
+                                        },
                                         "value": {
                                           "anyOf": [
                                             {
@@ -7187,6 +7247,10 @@
                                       "unhealthy",
                                       "degraded"
                                     ],
+                                    "type": "string"
+                                  },
+                                  "unreadable": {
+                                    "maxLength": 500,
                                     "type": "string"
                                   },
                                   "value": {
@@ -8045,6 +8109,10 @@
                                   "optional": {
                                     "type": "boolean"
                                   },
+                                  "unreadable": {
+                                    "maxLength": 500,
+                                    "type": "string"
+                                  },
                                   "value": {
                                     "anyOf": [
                                       {
@@ -8169,6 +8237,10 @@
                                 "unhealthy",
                                 "degraded"
                               ],
+                              "type": "string"
+                            },
+                            "unreadable": {
+                              "maxLength": 500,
                               "type": "string"
                             },
                             "value": {
@@ -9132,6 +9204,10 @@
                                 "optional": {
                                   "type": "boolean"
                                 },
+                                "unreadable": {
+                                  "maxLength": 500,
+                                  "type": "string"
+                                },
                                 "value": {
                                   "anyOf": [
                                     {
@@ -9255,6 +9331,10 @@
                               "unhealthy",
                               "degraded"
                             ],
+                            "type": "string"
+                          },
+                          "unreadable": {
+                            "maxLength": 500,
                             "type": "string"
                           },
                           "value": {
@@ -10259,6 +10339,10 @@
                                     "optional": {
                                       "type": "boolean"
                                     },
+                                    "unreadable": {
+                                      "maxLength": 500,
+                                      "type": "string"
+                                    },
                                     "value": {
                                       "anyOf": [
                                         {
@@ -10382,6 +10466,10 @@
                                   "unhealthy",
                                   "degraded"
                                 ],
+                                "type": "string"
+                              },
+                              "unreadable": {
+                                "maxLength": 500,
                                 "type": "string"
                               },
                               "value": {
@@ -10768,6 +10856,10 @@
                                 "optional": {
                                   "type": "boolean"
                                 },
+                                "unreadable": {
+                                  "maxLength": 500,
+                                  "type": "string"
+                                },
                                 "value": {
                                   "anyOf": [
                                     {
@@ -10892,6 +10984,10 @@
                               "unhealthy",
                               "degraded"
                             ],
+                            "type": "string"
+                          },
+                          "unreadable": {
+                            "maxLength": 500,
                             "type": "string"
                           },
                           "value": {
@@ -11324,6 +11420,10 @@
                                 "optional": {
                                   "type": "boolean"
                                 },
+                                "unreadable": {
+                                  "maxLength": 500,
+                                  "type": "string"
+                                },
                                 "value": {
                                   "anyOf": [
                                     {
@@ -11447,6 +11547,10 @@
                               "unhealthy",
                               "degraded"
                             ],
+                            "type": "string"
+                          },
+                          "unreadable": {
+                            "maxLength": 500,
                             "type": "string"
                           },
                           "value": {

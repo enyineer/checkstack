@@ -3,12 +3,17 @@ import {
   flattenAssertionSet,
   normalizeAssertionSet,
   readAssertionSet,
+  rulesForApi,
   type GroupMemberRule,
 } from "@checkstack/common";
-import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
+import type {
+  CollectorConfigEntry,
+  HealthCheckConfiguration,
+} from "@checkstack/healthcheck-common";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import {
+  keptRulesOf,
   validateCollectorAssertions,
   type AssertionIssue,
   type EntryWithAssertions,
@@ -61,6 +66,24 @@ function sameComparison(a: RuleIdentityParts, b: RuleIdentityParts): boolean {
 }
 
 /**
+ * A check as the API answers with it: rules stored beyond today's limits are
+ * cut and marked (`rulesForApi`). For answers only; everything inside the
+ * server works on the full rules.
+ */
+export function configurationForApi(
+  configuration: HealthCheckConfiguration,
+): HealthCheckConfiguration {
+  return {
+    ...configuration,
+    collectors: configuration.collectors?.map((entry) =>
+      entry.assertions === undefined
+        ? entry
+        : { ...entry, assertions: rulesForApi(entry.assertions) },
+    ),
+  };
+}
+
+/**
  * Decide which incoming rules compare as 0.x did. That is a property of a
  * STORED rule, never something a writer can ask for: `legacyComparison` skips
  * the checks a new rule has to pass.
@@ -71,6 +94,9 @@ function sameComparison(a: RuleIdentityParts, b: RuleIdentityParts): boolean {
  *   `{ field, operator, value }`. When the stored check holds that very rule
  *   with `legacyComparison`, it is the same rule and keeps its id and result.
  * - Any other rule is a new rule.
+ *
+ * Rules the API had to cut and that come back unchanged are the stored rules:
+ * the item gets those, in full, so renaming a check never shortens them.
  */
 export function carryLegacyRules<T extends EntryWithAssertions>({
   collectors,
@@ -91,6 +117,8 @@ export function carryLegacyRules<T extends EntryWithAssertions>({
   }
   return collectors.map((entry) => {
     if (!Array.isArray(entry.assertions)) return entry;
+    const kept = keptRulesOf({ entry, stored });
+    if (kept) return { ...entry, assertions: kept };
     const legacy = legacyByCollector.get(entry.collectorId) ?? [];
     const storedAs = (rule: RuleIdentityParts) =>
       legacy.find((known) => ruleIdentity(known) === ruleIdentity(rule));
@@ -131,13 +159,17 @@ const LegacyRuleSchema = z.object({
  */
 export function collectAssertionSetIssues({
   collectors,
+  stored,
   collectorRegistry,
 }: {
   collectors: ReadonlyArray<EntryWithAssertions> | undefined;
+  /** The stored check items, when validating an edit. */
+  stored?: ReadonlyArray<EntryWithAssertions> | null;
   collectorRegistry: Pick<CollectorRegistry, "getCollector">;
 }): AssertionSetIssue[] {
   return validateCollectorAssertions({
     collectors,
+    stored,
     contractsById: {
       get: (collectorId) =>
         collectorRegistry.getCollector(collectorId)?.collector.resultContract.toDto(),
@@ -148,6 +180,7 @@ export function collectAssertionSetIssues({
 /** Throw a BAD_REQUEST listing every rule issue (create/update paths). */
 export function assertValidAssertionSets(args: {
   collectors: ReadonlyArray<EntryWithAssertions> | undefined;
+  stored?: ReadonlyArray<EntryWithAssertions> | null;
   collectorRegistry: Pick<CollectorRegistry, "getCollector">;
 }): void {
   const issues = collectAssertionSetIssues(args);

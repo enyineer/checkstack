@@ -7,6 +7,7 @@
  */
 import {
   childJsonPath,
+  RULE_VALUE_MAX,
   RuleOperatorSchema,
   transportStageSteps,
   type AssertableFieldDto,
@@ -147,7 +148,8 @@ function verdictOf({
 /**
  * The configured value with its JSON type restored (outcomes store it as
  * text), so a rule reads "less than 400", not "less than \"400\"". Outcomes
- * recorded before `valueType` existed keep the text.
+ * recorded before `valueType` existed keep the text. A text beyond the limit of a
+ * rule, which only a rule stored by 0.x has, is cut to it.
  */
 export function typedRuleValue({
   value,
@@ -162,7 +164,7 @@ export function typedRuleValue({
     return Number.isFinite(parsed) ? parsed : value;
   }
   if (valueType === "boolean") return value === "true" ? true : value === "false" ? false : value;
-  return value;
+  return value.slice(0, RULE_VALUE_MAX);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

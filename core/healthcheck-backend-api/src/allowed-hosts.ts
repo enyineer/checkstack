@@ -181,8 +181,12 @@ function destinationTexts({
   return texts;
 }
 
-/** `{{ ... }}`, which other people's values fill, but not `${{ ... }}`, which the check fills itself. */
-const TEMPLATE = /(?<!\$)\{\{/;
+/**
+ * The references the check fills itself at run time. Every other `{{ ... }}` is
+ * filled with other people's values, also one written after a dollar sign.
+ */
+const RUN_TIME_REFERENCE =
+  /\$\{\{\s*(?:env\.\w+|steps\.\w+\.\w+|secrets\.[\w-]+)\s*\}\}/g;
 
 /**
  * Whether a template can change the host of `address`. It cannot once a literal
@@ -191,9 +195,10 @@ const TEMPLATE = /(?<!\$)\{\{/;
  * a port of `1@other.example` moves the host too.
  */
 function hasTemplatedHost(address: string): boolean {
-  const at = address.search(TEMPLATE);
+  const text = address.replaceAll(RUN_TIME_REFERENCE, "x");
+  const at = text.indexOf("{{");
   if (at === -1) return false;
-  return !/^\s*[a-z][\w+.-]*:\/\/[^/?#\\\s]+[/?#]/i.test(address.slice(0, at));
+  return !/^\s*[a-z][\w+.-]*:\/\/[^/?#\\\s]+[/?#]/i.test(text.slice(0, at));
 }
 
 /** One config with the schema that describes it. */

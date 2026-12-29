@@ -27,7 +27,19 @@ const registry = {
   getStrategy: (id: string) => (id === STRATEGY ? strategy : undefined),
   getStrategiesWithMeta: () => [],
 } as never;
-const collectorRegistry = { getCollector: () => undefined, getCollectors: () => [] } as never;
+const QUERY = "healthcheck-db.query";
+const queryCollector = {
+  collector: {
+    config: new Versioned({
+      version: 1,
+      schema: z.object({ query: z.string(), token: secret({ id: "token" }).optional() }),
+    }),
+  },
+};
+const collectorRegistry = {
+  getCollector: (id: string) => (id === QUERY ? queryCollector : undefined),
+  getCollectors: () => [],
+} as never;
 
 const check = (config: Record<string, unknown>): CheckConnectionConfig => ({
   strategyId: STRATEGY,
@@ -51,6 +63,31 @@ describe("missingAllowedHostsMessage", () => {
     expect(isRefused(check({ ...open, timeout: 5 }), check(open))).toBe(true);
     expect(
       isRefused(check(open), check({ ...open, allowedHosts: ["db.example.com"] })),
+    ).toBe(true);
+  });
+
+  it("lets a manifest repeat the literal secret the stored check holds a marker for", () => {
+    const literal = { ...open, password: "typed in the manifest" };
+    expect(isRefused(check(literal), check(open))).toBe(false);
+    // Anything that changes where the credential goes still asks.
+    expect(isRefused(check({ ...literal, host: "{{ system.metadata.host }}" }), check(open))).toBe(true);
+    // So does a credential the check did not have, or another reference.
+    expect(isRefused(check(literal), check({ host: open.host }))).toBe(true);
+    const reference = (name: string) => check({ ...open, password: `\${{ secrets.${name} }}` });
+    expect(isRefused(reference("B"), reference("A"))).toBe(true);
+    expect(isRefused(reference("A"), reference("A"))).toBe(false);
+  });
+
+  it("does the same for the secrets of a check item", () => {
+    const withItem = (config: Record<string, unknown>) => ({
+      ...check(open),
+      collectors: [{ collectorId: QUERY, config }],
+    });
+    const stored = withItem({ query: "select 1", token: "__hcsecret__:token" });
+    expect(isRefused(withItem({ query: "select 1", token: "literal" }), stored)).toBe(false);
+    expect(isRefused(withItem({ query: "select 2", token: "literal" }), stored)).toBe(true);
+    expect(
+      isRefused(withItem({ query: "select 1", token: "literal" }), withItem({ query: "select 1" })),
     ).toBe(true);
   });
 

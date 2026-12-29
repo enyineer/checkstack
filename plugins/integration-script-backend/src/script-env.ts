@@ -42,8 +42,8 @@ function flattenInto(
   }
   if (Array.isArray(value)) {
     // The container has no `jq`, so an array becomes a single
-    // newline-separated var (iterate with `while IFS= read -r x; do …;
-    // done <<< "$VAR"`). Scalar elements are joined directly; non-scalar
+    // newline-separated var (iterate with `printf '%s\n' "$VAR" |
+    // while IFS= read -r x; do …; done`). Scalar elements are joined directly; non-scalar
     // elements (rare) fall back to JSON per line. The key stays the
     // array's own path, matching the editor's whole-array `$` suggestion.
     out[toShellEnvKey(path)] = value

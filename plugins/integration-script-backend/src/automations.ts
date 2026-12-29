@@ -4,7 +4,7 @@
  * Two distinct actions, intentionally kept apart because the editor,
  * runtime, security boundary, and result shape all differ:
  *
- *   - `run_shell` — bash via `defaultShellScriptRunner` (`sh -c`).
+ *   - `run_shell` — POSIX sh via `defaultShellScriptRunner` (`sh -c`).
  *     Operator authors a shell script in the Monaco shell editor.
  *     Produces `shell.result` (`{ exitCode, stdout, stderr, ... }`).
  *
@@ -105,14 +105,14 @@ export const shellRunConfigSchema = z.object({
     "x-editor-types": ["shell"],
     "x-script-testable": true,
     "x-help": {
-      summary: "The Bash commands to run. A non-zero exit code fails the step.",
+      summary: "The shell commands to run (POSIX sh, not bash). A non-zero exit code fails the step.",
       details:
         "{{ }} templates are NOT filled in here. Read run data from $CHECKSTACK_* variables instead: type $ for the list. Output is captured for later steps as artifacts.<actionId>.shell_result.stdout.",
       example: 'echo "Restarting $CHECKSTACK_TRIGGER_PAYLOAD_SYSTEMID"',
     },
   })
     .max(1_000_000)
-    .describe("Bash script to execute"),
+    .describe("Shell script to run (POSIX sh, not bash)"),
   env: withConfigMeta(
     {
       schema: z
@@ -241,7 +241,7 @@ export function createShellRunAction(
     // These steps have their own sandboxed test panel (`testScript`), which
     // runs the code against a fake context and shows its output.
     label: "Run shell script",
-    description: "Execute a bash script and capture its output",
+    description: "Run a shell script (POSIX sh) and capture its output",
     category: "Script",
     icon: "Terminal",
     config: new Versioned({

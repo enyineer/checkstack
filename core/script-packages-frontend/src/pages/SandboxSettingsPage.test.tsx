@@ -38,13 +38,17 @@ const setup = async () => {
           return structuredClone(policy);
         },
         setSandboxPolicy: async (input) => {
-          policy = sandboxPolicySchema.parse(
-            mergePartialUpdate({
+          // Like the server: a limit left out keeps its value, `null` removes it.
+          const { resources, ...layers } = input;
+          const limits = Object.entries({ ...policy.resources, ...resources });
+          policy = sandboxPolicySchema.parse({
+            ...mergePartialUpdate({
               schema: sandboxPolicySchema,
               current: policy,
-              update: input,
+              update: layers,
             }),
-          );
+            resources: Object.fromEntries(limits.filter(([, limit]) => limit !== null)),
+          });
           return policy;
         },
       }),
@@ -93,6 +97,14 @@ describe("SandboxSettingsPage", () => {
       expect(view.getByDisplayValue("192.168.0.0/16")).toBeTruthy(),
     );
     expect(processes().value).toBe("99");
+  });
+
+  it("removes a limit when its field is emptied", async () => {
+    const { view, processes, stored } = await setup();
+    typeInto({ element: processes(), value: "" });
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(stored().resources).not.toHaveProperty("maxProcesses"));
+    expect(processes().value).toBe("");
   });
 
   it("is clean again after a save", async () => {

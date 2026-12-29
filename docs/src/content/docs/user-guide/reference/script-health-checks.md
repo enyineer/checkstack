@@ -68,6 +68,11 @@ That works precisely because the script is run through `sh -c` -
 `awk`, the `$(...)` command substitution, the pipes, and the `-v` flag
 passing are all handled by the shell, not by `Bun.spawn` parsing argv.
 
+> [!NOTE]
+> The shell is plain `sh`, not bash, also when the script starts with a bash
+> `#!` line. Use `set -eu` (`-o pipefail` is not available everywhere) and
+> avoid arrays, `[[ ... ]]` and `<<<`.
+
 We use `uptime | …` rather than `awk '{print $1}' /proc/loadavg` so
 the same script runs on Linux _and_ macOS satellites. The two `uptime`
 formats differ slightly (Linux: `load average: 0.00, 0.01, 0.05`;

@@ -1521,6 +1521,7 @@ const HealthCheckEditorPageContent = () => {
                         <RuleEditor
                           assertable={def?.result.assertable ?? []}
                           value={entry.assertions ?? []}
+                          saved={savedConfig?.collectors?.find(({ id }) => id === entry.id)?.assertions}
                           onChange={(assertions) =>
                             updateDraft((previous) => ({
                               ...previous,

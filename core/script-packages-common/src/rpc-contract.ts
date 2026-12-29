@@ -3,6 +3,7 @@ import {
   createClientDefinition,
   proc,
   sandboxPolicySchema,
+  sandboxPolicyUpdateSchema,
   ResourceIdSchema,
   partialUpdate,
 } from "@checkstack/common";
@@ -337,12 +338,12 @@ export const scriptPackagesContract = {
       label: "Change script safety",
       effect: "destructive",
       description:
-        "Change the global script sandbox policy. A layer or field you leave out keeps its value; the policy in force is returned. Loosening it widens what scripts may do; read {{tool:script-packages.getSandboxPolicy}} first.",
+        "Change the global script sandbox policy. A layer or field you leave out keeps its value, and a limit set to null is removed; the policy in force is returned. Loosening it widens what scripts may do; read {{tool:script-packages.getSandboxPolicy}} first.",
     },
     userType: "authenticated",
     access: [scriptSandboxAccess.manage],
   })
-    .input(partialUpdate(sandboxPolicySchema))
+    .input(sandboxPolicyUpdateSchema)
     .output(sandboxPolicySchema),
 
   // ─── Authoring / runtime (read) ────────────────────────────────────────

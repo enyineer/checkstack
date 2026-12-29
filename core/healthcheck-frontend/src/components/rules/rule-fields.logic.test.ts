@@ -97,6 +97,13 @@ describe("rule changes", () => {
     expect(changeRuleOperator({ rule: broken, operator: "equals" })).not.toHaveProperty("unreadable");
   });
 
+  it("keeps the mark of a cut rule until its cut text was entered again", () => {
+    const cut: RuleInput = { id: "r", field: "body", operator: "equals", value: "x".repeat(2000), unreadable: "too long" };
+    expect(changeRuleJsonPath({ rule: cut, jsonPath: "$.a", field: body })).toHaveProperty("unreadable");
+    expect(changeRuleOperator({ rule: cut, operator: "contains" })).toHaveProperty("unreadable");
+    expect(withValue({ rule: cut, value: "short" })).not.toHaveProperty("unreadable");
+  });
+
   it("defaults the match mode for a many-valued path and drops it when the path no longer is", () => {
     const base: RuleInput = { id: "r", field: "body", operator: "equals", value: "up" };
     const many = changeRuleJsonPath({ rule: base, jsonPath: "$.items[*].status", field: body });
