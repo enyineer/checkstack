@@ -345,7 +345,7 @@ export {
   scanDestinationSecretScope,
   dedupeDestinationSecretConflicts,
   type DestinationSecretConflicts,
-} from "./destination-secret-conflicts";
+} from "@checkstack/secrets-common";
 export {
   createSecretResolverService,
   type SecretResolverService,
