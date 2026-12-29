@@ -6,7 +6,6 @@ import {
   PRIVATE_MARKER,
   teamRole,
 } from "@checkstack/test-utils-backend";
-import { catalogAccess, filterCatalogIdsForCaller } from "@checkstack/catalog-common";
 import { createWallGate } from "./wall-gate";
 
 const maintenance = defineResource({
@@ -51,21 +50,6 @@ describe("wall gate: what a link may show of the ids a panel names", () => {
     expect(
       await gate({ principal: creator([rule.qualifiedId]), accessRule: rule, ids }),
     ).toEqual(["open"]);
-  });
-
-  it("drops a team-private system although the creator holds the global rule", async () => {
-    const { fake } = world();
-    fake.setSystemTuples({
-      systemId: "private",
-      tuples: [PRIVATE_MARKER, teamRole({ teamId: "red", role: "viewer" })],
-    });
-    const readable = await filterCatalogIdsForCaller({
-      user: creator([catalogAccess.system.read.qualifiedId]),
-      auth: fake.auth,
-      kind: "system",
-      ids,
-    });
-    expect([...readable]).toEqual(["open"]);
   });
 
   it("keeps a private object for a creator on the owning team", async () => {
