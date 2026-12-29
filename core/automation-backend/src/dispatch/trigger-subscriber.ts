@@ -873,6 +873,21 @@ async function startAdmittedRun({
     triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
   });
 
+  // The event is not dropped without a trace: a failed run says why.
+  const recordProblem = (problem: string) =>
+    respectConcurrencyMode({
+      deps: args.deps,
+      automation: args.automation,
+      triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
+      eventId: args.eventId,
+      triggerPayload: args.triggerPayload,
+      actor: args.actor,
+      contextKey: args.contextKey,
+      dispatchKey,
+      runAs,
+      problem,
+    });
+
   // Trigger-level filter gates BOTH the immediate run and arming a dwell.
   // (Conditions, by contrast, gate the run itself and are evaluated at
   // fire time so a dwell re-checks them after the duration.)
@@ -902,8 +917,8 @@ async function startAdmittedRun({
         args.deps.filters,
       );
     } catch (error) {
-      args.deps.logger.warn(
-        `Trigger filter failed to evaluate; skipping firing: ${extractErrorMessage(error)}`,
+      await recordProblem(
+        `The filter of the trigger could not be evaluated: ${extractErrorMessage(error)}`,
       );
       return;
     }
@@ -964,18 +979,7 @@ async function startAdmittedRun({
           : undefined,
     });
     if (problem === undefined) return;
-    await respectConcurrencyMode({
-      deps: args.deps,
-      automation: args.automation,
-      triggerId: args.trigger.id ?? deriveTriggerId(args.trigger),
-      eventId: args.eventId,
-      triggerPayload: args.triggerPayload,
-      actor: args.actor,
-      contextKey: args.contextKey,
-      dispatchKey,
-      runAs,
-      problem,
-    });
+    await recordProblem(problem);
     return;
   }
 
