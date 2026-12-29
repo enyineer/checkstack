@@ -82,7 +82,9 @@ If no policy provider is registered, or the registered provider throws (for
 example a transient database error reading the durable default), the runner does
 NOT fall back to a permissive profile. It falls back to the most restrictive
 safe policy: egress denied, filesystem confined to the per-run scratch dir plus
-a read-only managed-package tree, and a privilege drop. The fallback is surfaced
+a read-only managed-package tree, and a privilege drop. It uses
+`onUnavailable: "fail"`, so a host that cannot enforce those layers refuses the
+run, also when the stored policy says `degrade`. The fallback is surfaced
 as a downgrade in the run's `EffectiveSandbox` report so it is never silent. A
 misconfigured or un-wired runtime denies; it does not run unsandboxed.
 
@@ -189,7 +191,9 @@ argv prelude on Linux when `prlimit` is on `PATH`. `maxOutputBytes` is enforced
 purely in the runner by counting bytes off the captured streams and killing the
 child on overflow, so it works on every platform. When `prlimit` is unavailable
 the rlimit caps drop and the runner falls back to the wall-clock timeout and
-output truncation.
+output truncation. Every run leads its own process group, and a timeout, an output
+overflow and the end of the run kill the whole group, so a program the script
+started never outlives it, with or without a namespace.
 
 `maxProcesses` (RLIMIT_NPROC) is the per-run fork-bomb cap. RLIMIT_NPROC is
 enforced per (UID, user-namespace): the kernel counts a process against its real
@@ -287,6 +291,19 @@ the default-drop egress ruleset is installed inside the namespace BEFORE the
 `tap0` device comes up, and the real command only runs once both are ready. So
 there is no window in which traffic flows past an un-loaded filter; if
 `slirp4netns` or `nft` fails, the run fails closed (no unfiltered egress).
+
+The launcher shell stays outside the sandbox for the whole run, so nothing it
+reads is ever writable by the script: its text is passed on the command line, and
+the ruleset is staged in a directory of its own that is not bound into the
+namespace.
+
+**Name resolution.** The namespace has its own loopback, so a resolver the host
+reaches over loopback (Docker's `127.0.0.11` on a Compose network, a systemd stub)
+or at a link-local address does not exist in there. In that case the launcher binds
+an `/etc/resolv.conf` that names the `slirp4netns` DNS forwarder, `10.0.2.3`, which
+passes queries on to the host's resolver. Under `unrestricted` the forwarder is
+always reachable on port 53. Under `allowlist` it is not opened for you: add
+`10.0.2.3/32` to the list if scripts must resolve names.
 
 The launcher, not `bwrap`, creates the user + network namespace
 (`unshare --user --map-root-user --net`). Loading nftables needs

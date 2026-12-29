@@ -76,22 +76,56 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     expect(result.sandbox?.requested.network.mode).toBe("deny");
   });
 
-  it("fails closed (most restrictive policy) when no provider is registered", async () => {
+  it("never runs unconfined when no provider is registered", async () => {
     resetSandboxPolicyProvider();
     const result = await defaultShellScriptRunner.run({
       script: "echo closed",
       timeoutMs: 5000,
     });
-    // Still runs the simple case, but under the fail-closed policy: deny
-    // egress, scratch + read-only packages, privilege drop, and a surfaced
-    // notice.
-    expect(result.stdout).toBe("closed");
     expect(result.sandbox?.requested.network.mode).toBe("deny");
     expect(result.sandbox?.requested.filesystem.mode).toBe("scratch-plus-ro");
-    const reasons = result.sandbox?.downgrades.map((d) => d.reason) ?? [];
-    expect(
-      reasons.some((r) => r.includes("no global sandbox policy provider")),
-    ).toBe(true);
+    if (result.exitCode === 0) {
+      // A host with every primitive: the run is fully confined, with a notice.
+      expect(result.stdout).toBe("closed");
+      expect(result.sandbox?.enforced).toEqual({
+        resources: true,
+        filesystem: true,
+        network: true,
+        privilege: true,
+      });
+      expect(
+        result.sandbox?.downgrades.some((d) =>
+          d.reason.includes("no global sandbox policy provider"),
+        ),
+      ).toBe(true);
+    } else {
+      // Any other host refuses the run.
+      expect(result.exitCode).toBe(-1);
+      expect(result.stdout).toBe("");
+      expect(result.sandbox?.downgrades.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("a timeout stops everything the script started, also without a namespace", async () => {
+    // Filesystem off and host network: no wrapper, so no PID namespace either.
+    withPolicy({
+      filesystem: { mode: "off" },
+      network: { mode: "unrestricted", denyLinkLocalAndMetadata: false },
+      privilege: { mode: "inherit" },
+      onUnavailable: "degrade",
+    });
+    const seconds = `30.${Math.floor(Math.random() * 1_000_000) + 1}`;
+    const result = await defaultShellScriptRunner.run({
+      script: `trap '' TERM; sleep ${seconds} & sleep ${seconds}`,
+      timeoutMs: 400,
+    });
+    expect(result.timedOut).toBe(true);
+    await Bun.sleep(100);
+    const survivors = Bun.spawnSync(["ps", "-A", "-o", "args="])
+      .stdout.toString()
+      .split("\n")
+      .filter((line) => line.startsWith(`sleep ${seconds}`));
+    expect(survivors).toEqual([]);
   });
 
   it("degrades, never hard-breaks, on a host lacking the strong primitives", async () => {

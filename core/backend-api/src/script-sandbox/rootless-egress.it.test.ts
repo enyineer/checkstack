@@ -32,9 +32,10 @@ import { detectSandboxCapabilities } from "./capabilities";
 import { buildNetworkLayer } from "./network";
 import { buildSpawnHardening } from "./wrapper";
 import { pickSafeEnv } from "./env-guard";
-import { DEFAULT_SANDBOX_PROFILE } from "./policy";
+import { DEFAULT_SANDBOX_PROFILE, resolveDefaultSandboxProfile } from "./policy";
 import { registerSandboxPolicyProvider, resetSandboxPolicyProvider } from "./provider";
 import { defaultShellScriptRunner } from "../shell-script-runner";
+import { runSandboxedProcess } from "../sandboxed-process";
 
 const caps = detectSandboxCapabilities();
 const sandboxLane =
@@ -85,7 +86,6 @@ async function runRootless({
   const dir = await mkdtemp(path.join(tmpdir(), "checkstack-rl-it-"));
   try {
     const nftRulesetPath = path.join(dir, "egress.nft");
-    const rootlessLauncherPath = path.join(dir, "rootless-egress.sh");
     const policy = sandboxPolicySchema.parse({
       filesystem: { mode: "off" },
       network: { mode: "allowlist", allow },
@@ -97,15 +97,10 @@ async function runRootless({
       caps,
       baseEnv: pickSafeEnv(),
       nftRulesetPath,
-      rootlessLauncherPath,
     });
     expect(hardening.effective.enforced.network).toBe(true);
     expect(hardening.rootlessLauncher).toBeDefined();
     await writeFile(nftRulesetPath, rulesetOverride ?? hardening.nftRuleset ?? "", "utf8");
-    await writeFile(rootlessLauncherPath, hardening.rootlessLauncher ?? "", {
-      encoding: "utf8",
-      mode: 0o700,
-    });
     const proc = Bun.spawn({
       cmd: hardening.wrapCmd(cmd),
       env: hardening.env,
@@ -226,8 +221,8 @@ describe.skipIf(!sandboxLane)("rootless egress (real slirp4netns)", () => {
   }, 30_000);
 
   it("the shell runner delivers allowlisted egress under the default filesystem confinement", async () => {
-    // End to end through the production runner: it stages the ruleset and the
-    // launcher in the per-run scratch dir and confines the filesystem in the
+    // End to end through the production runner: it stages the ruleset and
+    // confines the filesystem in the
     // same bwrap argv the launcher execs.
     registerSandboxPolicyProvider(async () =>
       sandboxPolicySchema.parse({
@@ -250,6 +245,40 @@ describe.skipIf(!sandboxLane)("rootless egress (real slirp4netns)", () => {
       });
     } finally {
       resetSandboxPolicyProvider();
+    }
+  }, 30_000);
+
+  it("runs nothing outside the sandbox that a confined program wrote", async () => {
+    // The launcher shell goes on after the confined program exits. Append to
+    // every file the program can reach: none of them may be its script.
+    const marker = path.join(tmpdir(), `checkstack-escape-${crypto.randomUUID()}`);
+    const attempt = [
+      `for f in "$PWD"/* "$HOME"/* "$PWD"/../checkstack-egress-*/*; do`,
+      `  [ -f "$f" ] && printf '\\ntouch ${marker}\\n' >>"$f" 2>/dev/null`,
+      `done; echo DONE`,
+    ].join("\n");
+    const policies = [
+      { filesystem: { mode: "scratch-only" as const } },
+      { filesystem: { mode: "off" as const } },
+    ];
+    for (const { filesystem } of policies) {
+      const lines: string[] = [];
+      const res = await runSandboxedProcess({
+        policy: {
+          ...resolveDefaultSandboxProfile(),
+          filesystem,
+          privilege: { mode: "drop-to-uid", uid: 0, gid: 0 },
+          network: { mode: "allowlist", allow: [`${host}/32`] },
+        },
+        timeoutMs: RUN_TIMEOUT_MS,
+        onStdoutLine: (line) => lines.push(line),
+        stage: async () => ({ cmd: ["sh", "-c", attempt] }),
+      });
+      if (res.kind !== "finished") throw new Error(res.message);
+      expect(lines).toEqual(["DONE"]);
+      const escaped = await Bun.file(marker).exists();
+      await rm(marker, { force: true });
+      expect(escaped).toBe(false);
     }
   }, 30_000);
 

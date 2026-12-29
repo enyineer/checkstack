@@ -41,6 +41,13 @@ describe("script-sandbox policy provider", () => {
     expect(policy).toEqual(FAIL_CLOSED_SANDBOX_PROFILE);
   });
 
+  it("refuses the run where a layer cannot be enforced, like the shipped default", () => {
+    expect(FAIL_CLOSED_SANDBOX_PROFILE.onUnavailable).toBe("fail");
+    expect(FAIL_CLOSED_SANDBOX_PROFILE.onUnavailable).toBe(
+      resolveDefaultSandboxProfile().onUnavailable,
+    );
+  });
+
   it("fail-closed network is never unrestricted", async () => {
     expect(FAIL_CLOSED_SANDBOX_PROFILE.network.mode).not.toBe("unrestricted");
     expect(FAIL_CLOSED_SANDBOX_PROFILE.network.allow).toEqual([]);

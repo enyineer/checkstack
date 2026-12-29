@@ -1,4 +1,5 @@
 import { sharedState } from "@checkstack/common";
+import type { Subprocess } from "bun";
 
 /**
  * Registry of the child processes this backend spawned (script sandboxes,
@@ -11,8 +12,34 @@ import { sharedState } from "@checkstack/common";
 
 /** The slice of a spawned process the registry needs. */
 export interface KillableSubprocess {
+  pid?: number;
   kill: () => void;
   exited: Promise<unknown>;
+}
+
+/**
+ * SIGKILL the whole process group a child leads. A child spawned with
+ * `detached: true` leads its own group, so this reaches everything it started;
+ * for any other child there is no such group and nothing happens.
+ */
+export function killProcessGroup({ pid }: { pid: number | undefined }): void {
+  if (pid === undefined || pid <= 0) return;
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    // Not a group leader, or the group is already gone.
+  }
+}
+
+/** Kill a detached child and everything it started. Safe after it exited. */
+export function killDetachedChild({ proc }: { proc: Subprocess | undefined }): void {
+  if (proc === undefined) return;
+  killProcessGroup({ pid: proc.pid });
+  try {
+    proc.kill("SIGKILL");
+  } catch {
+    // Already exited.
+  }
 }
 
 /** One list for every copy of this package, so shutdown kills them all. */
@@ -30,6 +57,7 @@ export function killTrackedSubprocesses(): number {
   state.tracked.clear();
   let killed = 0;
   for (const proc of running) {
+    killProcessGroup({ pid: proc.pid });
     try {
       proc.kill();
       killed += 1;

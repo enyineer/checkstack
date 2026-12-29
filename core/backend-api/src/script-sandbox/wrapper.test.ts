@@ -612,16 +612,16 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
       baseEnv,
       filesystem: { scratchDir: "/tmp/run-rl1" },
       nftRulesetPath: "/tmp/run-rl1/egress.nft",
-      rootlessLauncherPath: "/tmp/run-rl1/rootless-egress.sh",
     });
-    // The prelude is the staged launcher script (slirp4netns + fail-closed nft).
+    // The prelude is the launcher script (slirp4netns + fail-closed nft), given
+    // to `sh` as text: the launcher shell stays outside the sandbox while the
+    // command runs, so no file the command can write may be its source.
     const wrapped = h.wrapCmd([process.execPath, "runner.mjs"]);
-    expect(wrapped[0]).toBe("sh");
-    expect(wrapped[1]).toBe("/tmp/run-rl1/rootless-egress.sh");
+    expect(wrapped.slice(0, 2)).toEqual(["sh", "-c"]);
+    expect(wrapped[2]).toBe(h.rootlessLauncher ?? "missing launcher");
     // The real command is appended as the launcher's positional args.
     expect(wrapped).toContain(process.execPath);
     expect(wrapped).toContain("runner.mjs");
-    // The launcher script + nft ruleset are produced for the runner to stage.
     expect(h.rootlessLauncher).toBeDefined();
     expect(h.rootlessLauncher).toContain("slirp4netns --configure");
     // The launcher creates the net namespace (and loads the filter as its
@@ -635,6 +635,36 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
     // inside a plumbed (slirp4netns) namespace — real, filtered egress.
     expect(h.effective.enforced.network).toBe(true);
     expect(h.effective.enforced.filesystem).toBe(true);
+  });
+
+  it("ROOTLESS path replaces a resolver the namespace cannot reach", () => {
+    const build = (content: string) =>
+      buildSpawnHardening({
+        policy: sandboxPolicySchema.parse({
+          filesystem: { mode: "scratch-only" },
+          network: { mode: "unrestricted", denyCidrs: ["10.0.0.0/8"] },
+          privilege: { mode: "inherit" },
+        }),
+        caps: LINUX_BWRAP_ROOTLESS,
+        baseEnv,
+        filesystem: { scratchDir: "/tmp/run-dns" },
+        nftRulesetPath: "/tmp/egress-dns/egress.nft",
+        readResolvConf: () => ({ path: "/etc/resolv.conf", content }),
+      });
+    // Docker's embedded resolver on a compose network.
+    const compose = build("nameserver 127.0.0.11\noptions ndots:0\n");
+    expect(compose.rootlessLauncher).toContain("nameserver 10.0.2.3\noptions ndots:0");
+    expect(compose.rootlessLauncher).toContain(
+      `--ro-bind "$work/resolv.conf" '/etc/resolv.conf'`,
+    );
+    // The forwarder stays reachable although a deny range covers it.
+    const rules = compose.nftRuleset ?? "";
+    expect(rules.indexOf("10.0.2.3 udp dport 53 accept")).toBeGreaterThan(0);
+    expect(rules.indexOf("10.0.2.3 udp dport 53 accept")).toBeLessThan(
+      rules.indexOf("10.0.0.0/8"),
+    );
+    // A resolver on the network works as it is.
+    expect(build("nameserver 192.0.2.53\n").rootlessLauncher).not.toContain("resolv.conf");
   });
 
   it("ROOTLESS path threads the prlimit prelude AFTER the launcher, BEFORE the command", () => {
@@ -659,7 +689,6 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
       baseEnv,
       filesystem: { scratchDir: "/tmp/run-rl4" },
       nftRulesetPath: "/tmp/run-rl4/egress.nft",
-      rootlessLauncherPath: "/tmp/run-rl4/rootless-egress.sh",
     });
     // The uid drop took effect (precondition for --nproc) and resources/network
     // are both enforced. `h.uid` is set for observability (the wrapper carries
@@ -670,28 +699,24 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
 
     const wrapped = h.wrapCmd([process.execPath, "runner.mjs"]);
     // Launcher first.
-    expect(wrapped[0]).toBe("sh");
-    expect(wrapped[1]).toBe("/tmp/run-rl4/rootless-egress.sh");
+    expect(wrapped.slice(0, 2)).toEqual(["sh", "-c"]);
+    expect(wrapped[2]).toBe(h.rootlessLauncher ?? "missing launcher");
     // The prlimit prelude is threaded as the launcher's positional args, AFTER
     // the launcher path, terminated by `--`, then the real command.
     const prlimitIdx = wrapped.indexOf("prlimit");
     const sepIdx = wrapped.indexOf("--", prlimitIdx);
     const cmdIdx = wrapped.indexOf(process.execPath);
-    expect(prlimitIdx).toBeGreaterThan(1); // after `sh <launcher>`
+    expect(prlimitIdx).toBeGreaterThan(3); // after `sh -c <launcher> <name>`
     expect(wrapped).toContain("--cpu=60");
     expect(wrapped.some((a) => a.startsWith("--as="))).toBe(false); // no RLIMIT_AS
     expect(wrapped).toContain("--nproc=256"); // emitted because the uid dropped
     // Ordering: launcher path < prlimit < `--` < real command.
     expect(prlimitIdx).toBeLessThan(sepIdx);
     expect(sepIdx).toBeLessThan(cmdIdx);
-    // The launcher itself is NOT wrapped by prlimit (it precedes the prelude).
-    expect(wrapped.indexOf("/tmp/run-rl4/rootless-egress.sh")).toBeLessThan(
-      prlimitIdx,
-    );
   });
 
-  it("ROOTLESS path degrades (surfaced) when the runner cannot stage a launcher", () => {
-    // No rootlessLauncherPath provided → cannot orchestrate slirp4netns → must
+  it("ROOTLESS path degrades (surfaced) when the runner cannot stage a ruleset", () => {
+    // No nftRulesetPath provided → the filter cannot be loaded → must
     // degrade to host net, NOT take a routeless namespace (blackhole).
     const policy = sandboxPolicySchema.parse({
       filesystem: { mode: "off" },
@@ -702,8 +727,6 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
       policy,
       caps: LINUX_BWRAP_ROOTLESS,
       baseEnv,
-      nftRulesetPath: "/tmp/run-rl2/egress.nft",
-      // rootlessLauncherPath intentionally omitted.
     });
     expect(h.effective.enforced.network).toBe(false);
     expect(h.effective.downgrades.map((d) => d.layer)).toContain("network");
@@ -711,7 +734,6 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
     // Degrade-to-host-net: the cmd runs as-is (no launcher prelude, no netns).
     const wrapped = h.wrapCmd(["sh", "-c", "x"]);
     expect(wrapped).toEqual(["sh", "-c", "x"]);
-    expect(wrapped).not.toContain("/tmp/run-rl2/rootless-egress.sh");
     expect(wrapped).not.toContain("--unshare-net");
   });
 
@@ -731,7 +753,6 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
       baseEnv,
       filesystem: { scratchDir: "/tmp/run-rl3" },
       nftRulesetPath: "/tmp/run-rl3/egress.nft",
-      rootlessLauncherPath: "/tmp/run-rl3/rootless-egress.sh",
     });
     expect(h.rootlessLauncher).toBeDefined();
     expect(h.nftRuleset).toContain("169.254.0.0/16");
@@ -977,7 +998,6 @@ describe("buildSpawnHardening — non-root supervisor privilege model", () => {
       baseEnv,
       filesystem: { scratchDir: "/tmp/run-faildef" },
       nftRulesetPath: "/tmp/run-faildef/egress.nft",
-      rootlessLauncherPath: "/tmp/run-faildef/rootless-egress.sh",
     });
     // Empty allowlist => routeless deny netns (no plumbing needed).
     expect(h.effective.enforced.network).toBe(true);

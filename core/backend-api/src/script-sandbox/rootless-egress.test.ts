@@ -145,7 +145,7 @@ describe("buildRootlessLauncherScript — slirp4netns orchestration", () => {
 describe("buildRootlessLauncherScript — handshake (stubbed primitives)", () => {
   let dir = "";
   let stubDir = "";
-  let launcherPath = "";
+  let launcher = "";
   let bwrapArgsPath = "";
 
   /** Skip the flags up to `--`, then exec the rest (unshare / bwrap stubs). */
@@ -169,15 +169,14 @@ describe("buildRootlessLauncherScript — handshake (stubbed primitives)", () =>
     for (const [name, body] of Object.entries(stubs)) {
       await writeFile(path.join(stubDir, name), body, { mode: 0o755 });
     }
-    launcherPath = path.join(dir, "rootless-egress.sh");
-    await writeFile(
-      launcherPath,
-      buildRootlessLauncherScript({
-        bwrapArgv: ["bwrap", "--unshare-all", "--share-net", "--die-with-parent"],
-        nftRulesetPath: path.join(dir, "egress.nft"),
-      }),
-      { mode: 0o700 },
-    );
+    launcher = buildRootlessLauncherScript({
+      bwrapArgv: ["bwrap", "--unshare-all", "--share-net", "--die-with-parent"],
+      nftRulesetPath: path.join(dir, "egress.nft"),
+      resolvConf: {
+        destination: "/etc/resolv.conf",
+        content: "nameserver 10.0.2.3\n",
+      },
+    });
   });
 
   afterAll(async () => {
@@ -192,7 +191,7 @@ describe("buildRootlessLauncherScript — handshake (stubbed primitives)", () =>
     env?: Record<string, string>;
   }): Promise<{ exitCode: number; stdout: string; stderr: string }> {
     const proc = Bun.spawn({
-      cmd: ["sh", launcherPath, ...cmd],
+      cmd: ["sh", "-c", launcher, "launcher", ...cmd],
       env: { ...process.env, PATH: `${stubDir}:${process.env.PATH ?? ""}`, ...env },
       stdout: "pipe",
       stderr: "pipe",
@@ -228,6 +227,8 @@ describe("buildRootlessLauncherScript — handshake (stubbed primitives)", () =>
     expect(bwrapArgs).toContain(`--uid ${process.getuid?.()}`);
     expect(bwrapArgs).toContain(`--gid ${process.getgid?.()}`);
     expect(bwrapArgs).toContain("-- sh -c echo RAN");
+    // The resolver file is written before bwrap binds it.
+    expect(bwrapArgs).toMatch(/--ro-bind \S+\/slirp\.\w+\/resolv\.conf \/etc\/resolv\.conf/);
   });
 
   it("propagates the command's exit code", async () => {

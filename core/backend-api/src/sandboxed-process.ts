@@ -1,11 +1,12 @@
 import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/common";
 import { spawn, type Subprocess } from "bun";
 import { realpathSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { trackSubprocess } from "./tracked-subprocess";
+import { killDetachedChild, trackSubprocess } from "./tracked-subprocess";
 import { detectSandboxCapabilities } from "./script-sandbox/capabilities";
+import { createEgressStaging } from "./script-sandbox/egress-staging";
 import { pickSafeEnv } from "./script-sandbox/env-guard";
 import {
   type EffectiveSandbox,
@@ -78,30 +79,6 @@ export type SandboxedProcessResult =
       stderr: string;
       sandbox: EffectiveSandbox;
     };
-
-/** Bun's spawn gained `detached`; keep the call typed without a cast. */
-interface DetachedSpawnOptions {
-  detached: true;
-}
-
-function killGroup({ proc }: { proc: Subprocess | undefined }): void {
-  if (proc === undefined) return;
-  const pid = proc.pid;
-  if (typeof pid === "number" && pid > 0) {
-    try {
-      // The child leads its own process group (detached), so this reaches the
-      // launcher, bwrap and everything the program started.
-      process.kill(-pid, "SIGKILL");
-    } catch {
-      // Group already gone.
-    }
-  }
-  try {
-    proc.kill("SIGKILL");
-  } catch {
-    // Already exited.
-  }
-}
 
 async function pumpStdout({
   stream,
@@ -188,9 +165,9 @@ export async function runSandboxedProcess({
     onUnavailable: "fail",
   });
 
+  // Outside the scratch dir, which the confined program can write to.
+  const egress = await createEgressStaging({ policy, caps });
   const scratchDir = await mkdtemp(path.join(tmpdir(), "checkstack-sandboxed-"));
-  const nftRulesetPath = path.join(scratchDir, "egress.nft");
-  const rootlessLauncherPath = path.join(scratchDir, "rootless-egress.sh");
 
   let proc: Subprocess<"pipe", "pipe", "pipe"> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -209,8 +186,7 @@ export async function runSandboxedProcess({
           interpreterPath: realpathSync(process.execPath),
           extraReadOnlyPaths: readOnlyPaths,
         },
-        nftRulesetPath,
-        rootlessLauncherPath,
+        nftRulesetPath: egress.nftRulesetPath,
         appliesNodeMemoryCap: true,
       });
     } catch (error) {
@@ -224,18 +200,9 @@ export async function runSandboxedProcess({
       throw error;
     }
 
-    if (hardening.nftRuleset !== undefined) {
-      await writeFile(nftRulesetPath, hardening.nftRuleset, "utf8");
-    }
-    if (hardening.rootlessLauncher !== undefined) {
-      await writeFile(rootlessLauncherPath, hardening.rootlessLauncher, {
-        encoding: "utf8",
-        mode: 0o700,
-      });
-    }
+    await egress.write({ hardening });
 
     const { cmd } = await stage({ scratchDir });
-    const detached: DetachedSpawnOptions = { detached: true };
     proc = trackSubprocess(
       spawn({
         cmd: hardening.wrapCmd(cmd),
@@ -244,7 +211,8 @@ export async function runSandboxedProcess({
         stdin: "pipe",
         stdout: "pipe",
         stderr: "pipe",
-        ...detached,
+        // Its own process group, so a timeout reaches everything it started.
+        detached: true,
       }),
     );
     const running = proc;
@@ -253,10 +221,10 @@ export async function runSandboxedProcess({
     let outputExceeded = false;
     timer = setTimeout(() => {
       timedOut = true;
-      killGroup({ proc: running });
+      killDetachedChild({ proc: running });
     }, timeoutMs);
 
-    const onAbort = () => killGroup({ proc: running });
+    const onAbort = () => killDetachedChild({ proc: running });
     if (signal?.aborted) onAbort();
     else signal?.addEventListener("abort", onAbort, { once: true });
     detachAbort = () => signal?.removeEventListener("abort", onAbort);
@@ -272,7 +240,7 @@ export async function runSandboxedProcess({
         maxStdoutBytes,
         onExceeded: () => {
           outputExceeded = true;
-          killGroup({ proc: running });
+          killDetachedChild({ proc: running });
         },
       }),
       readStderrTail({ stream: running.stderr, maxBytes: maxStderrBytes }),
@@ -290,9 +258,10 @@ export async function runSandboxedProcess({
   } finally {
     if (timer !== undefined) clearTimeout(timer);
     detachAbort?.();
-    killGroup({ proc });
+    killDetachedChild({ proc });
     await rm(scratchDir, { recursive: true, force: true }).catch(() => {
       // Best effort; the OS reaps the temp directory.
     });
+    await egress.dispose();
   }
 }
