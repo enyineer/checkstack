@@ -122,7 +122,7 @@ const emptyStore: TriageAckStore = {
 };
 
 const grantsResolver = (grants: string[]): SystemAccessResolver => ({
-  accessibleSystemIds: async ({ systemIds }) => systemIds.filter((id) => grants.includes(id)),
+  accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) => hasGlobalAccess ? systemIds : systemIds.filter((id) => grants.includes(id)),
 });
 
 /**

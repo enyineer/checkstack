@@ -27,11 +27,13 @@ function memoryStore() {
       fingerprint,
       userIds,
       previous,
+      onChanged,
     }: {
       scheduleId: string;
       fingerprint: string;
       userIds: string[];
       previous: { fingerprint: string } | undefined;
+      onChanged?: (args: { tx: never }) => Promise<void>;
     }) {
       const stored = rows.get(scheduleId);
       if (!previous) {
@@ -42,6 +44,12 @@ function memoryStore() {
       if (previous.fingerprint === fingerprint) return "same" as const;
       if (stored?.fingerprint !== previous.fingerprint) return "same" as const;
       rows.set(scheduleId, { fingerprint, userIds });
+      try {
+        await onChanged?.({ tx: {} as never });
+      } catch (error) {
+        rows.set(scheduleId, stored);
+        throw error;
+      }
       return "changed" as const;
     },
   };

@@ -48,6 +48,7 @@ describe("problem lifecycle triggers", () => {
       "problem_flapping",
       "problem_resolved",
       "problem_escalated",
+      "problem_unmuted",
     ]);
     expect(triggers.map((t) => t.hook?.id)).toEqual(
       PROBLEM_TRIGGER_EVENTS.map((event) => problemHooks[event].id),

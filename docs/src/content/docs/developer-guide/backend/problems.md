@@ -215,7 +215,7 @@ register(env) {
 
 A call before `init` is a wiring smell, so waiting is bounded. At most 100 calls wait at once and each waits at most 5 minutes; a call past either bound is rejected with an error naming the kind (for example when `registerOn` is never called). `registerOn` logs a warning with the number of calls that waited and an error with the number that were rejected. Pass `limits: { maxPending, waitMs }` to `deferProblemKind` to change the bounds.
 
-`report` validates the key and evidence against the kind's schemas and throws on a wrong shape. A report older than the last applied one for the key (`observedAt`) is ignored.
+`report` validates the key and evidence against the kind's schemas and throws on a wrong shape. A report older than the last applied one for the key (`observedAt`) is ignored. An `observedAt` in the future (a source whose clock runs ahead) counts as now, so it cannot hide the reports that follow.
 
 ### Conditions that were already going on
 
@@ -256,7 +256,7 @@ interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEv
 
 Call `closeActive({ key, reason })` when you stop watching something that still exists (it was paused or turned off): no later report would close its problem. People who got the "opened" message get the closing one, and `reason` is kept as the problem's note. Use `listActiveKeys()` to find the problems nothing watches anymore.
 
-Call `deleteForSubject({ queueId })` when the subject is deleted. Problems of a deleted system are deleted for you: problems subscribes to the generic durable `coreHooks.resourceDeleted` hook (`core.resource.deleted`, from `@checkstack/backend-api`) and removes the problems of every deleted id. A plugin that stores a bare system id does the same, in `work-queue` mode so the cleanup runs once per cluster:
+Call `deleteForSubject({ queueId })` when the subject is deleted. A deleted problem that was still open is announced once through `problems.problem.resolved`, so its followers, such as an on-call page, end too. Problems of a deleted system are deleted for you: problems subscribes to the generic durable `coreHooks.resourceDeleted` hook (`core.resource.deleted`, from `@checkstack/backend-api`) and removes the problems of every deleted id. A plugin that stores a bare system id does the same, in `work-queue` mode so the cleanup runs once per cluster:
 
 ```ts
 onHook({
@@ -568,6 +568,8 @@ Maintenance windows and incident suppression silence problems without the platfo
 const mute = env.getExtensionPoint(problemMuteSourceExtensionPoint).register({
     id: "window", // the mute kind is maintenance.window
     noun: "maintenance window", // how the timeline names one mute (a `Text`)
+    // Who may read the label below and the mute's id.
+    gate: { by: "resource", resourceType: maintenanceResource.type, rule: maintenanceResource.rules.read },
     mutedFor: async ({ systemId }) => {
       if (!systemId) return null;
       const maintenance = await service.findSuppressingMaintenance(systemId);
@@ -580,7 +582,7 @@ const mute = env.getExtensionPoint(problemMuteSourceExtensionPoint).register({
 await mute.ended({ muteId: maintenanceId });
 ```
 
-The timeline names the mute from `noun` and the `label` that `mutedFor` returns, for example `Opened while silenced by the maintenance window "DB upgrade"`. Without either it reads `Opened while silenced`; the internal mute kind is never shown.
+The timeline names the mute from `noun` and the `label` that `mutedFor` returns, for example `Opened while silenced by the maintenance window "DB upgrade"`. Without either it reads `Opened while silenced`; the internal mute kind is never shown. The label is the name of a record of yours, and not everybody who sees the problem may see that record: `gate` says who may. A source without a `gate` uses the gate of its `linkType`; a source with neither shows the label only to people who administer problems. The label of a linked object is shown under the gate of its link type.
 
 The rules, "you hear the end of what you heard the start of":
 
@@ -589,6 +591,7 @@ The rules, "you hear the end of what you heard the start of":
 | Opens while a mute covers it, closes during the mute | none, ever |
 | Opens while muted, flaps during the mute, still open when it ends | one `still-open` |
 | Announced before the mute, gets worse and recovers during it | `escalated` is silent, `recovered` is sent |
+| Announced before the mute, gets worse during it and is still worse when it ends | one `escalated`, when the mute ends |
 | Muted, and another mute still covers it when the first ends | none (silent under the other mute) |
 | Muted, and the mute source fails when asked again | none (stays silent, logged) |
 
@@ -668,7 +671,7 @@ Every kind, with its key, recovery time, gate and default followers, is listed i
 
 ## Automation triggers
 
-The outbox also emits one hook of `problemHooks` (`@checkstack/problems-common`) per lifecycle event, and automation-backend turns them into the triggers `automation.problem_opened`, `_escalated`, `_flapping`, `_recovered` and `_resolved` (`core/automation-backend/src/problem-triggers.ts`). The payload schema is `ProblemTriggerPayloadSchema`; automation marks its `systemId` as a catalog system so a run is about the problem's system. The kind's gate also decides which automations receive the event: the service account needs what `getProblem` asks for, read through `problemGateReaderRef` (`@checkstack/problems-backend-api`). An event whose kind is not registered, or whose key no longer parses, reaches only accounts that administer problems.
+The outbox also emits one hook of `problemHooks` (`@checkstack/problems-common`) per lifecycle event, and automation-backend turns them into the triggers `automation.problem_opened`, `_escalated`, `_flapping`, `_recovered`, `_unmuted` and `_resolved` (`core/automation-backend/src/problem-triggers.ts`). The payload schema is `ProblemTriggerPayloadSchema`; automation marks its `systemId` as a catalog system so a run is about the problem's system. The kind's gate also decides which automations receive the event: the service account needs what `getProblem` asks for, read through `problemGateReaderRef` (`@checkstack/problems-backend-api`). An event whose kind is not registered, or whose key no longer parses, reaches only accounts that administer problems.
 
 | Hook | Timeline event | Notes |
 | --- | --- | --- |
@@ -676,11 +679,12 @@ The outbox also emits one hook of `problemHooks` (`@checkstack/problems-common`)
 | `problems.problem.escalated` | `escalated` | `note` is `"From <old> to <new>"`. |
 | `problems.problem.flapped` | `reopened` | The trigger is `automation.problem_flapping`. |
 | `problems.problem.recovered` | `recovering` | Only when the problem is `recovering`; a pass while flapping writes no outbox row. |
-| `problems.problem.resolved` | `closed` | |
+| `problems.problem.unmuted` | `unmuted` | A mute ended and the problem is still open. |
+| `problems.problem.resolved` | `closed` | Also sent for an open problem that is deleted with its subject. |
 
 A subscriber ignores event values it does not know: a later release may add hooks and payload values.
 
-The hook is emitted after the kind's `notify` and the link hooks, so a failing notify retries the row without starting automations twice; delivery is at least once (a crash between the emit and the stamp emits it again). Mutes do not apply: a muted problem still fires its triggers. The outbox drains only once every plugin is up (hooks can be emitted from `afterPluginsReady` on); rows written earlier wait for the next dispatch job or the minutely sweep. `createProblemsTestEnv` records every emitted trigger in `env.triggers`.
+The hook is emitted BEFORE the kind's `notify` and the link hooks, in its own transaction, so a slow or failing notification neither delays nor loses an automation or an on-call page. The emit and its stamp (`trigger_emitted_at`) commit together, so every row starts its automations exactly once in the event log; delivery to a subscriber is at least once. Mutes do not apply: a muted problem still fires its triggers. The outbox drains only once every plugin is up (hooks can be emitted from `afterPluginsReady` on); rows written earlier wait for the next dispatch job or the minutely sweep. `createProblemsTestEnv` records every emitted trigger in `env.triggers`.
 
 The problems platform cannot import automation-backend (automation depends on problems for its own kinds), so the hooks and the payload schema live in `problems-common` and the trigger wiring lives in automation-backend.
 
@@ -729,7 +733,7 @@ const result = await problemsClient.setProblemResponder({
 | --- | --- |
 | `problems` | One row per problem thread (current state, evidence, windows, flap count, `responder_user_id`, and `backfilled` for a problem whose condition predates tracking). A unique partial index allows one active problem per kind and key. |
 | `problem_events` | The timeline. |
-| `problem_outbox` | Messages waiting for the dispatcher, written in the same transaction as the state change. Claimed with `FOR UPDATE SKIP LOCKED`, one message per problem at a time, retried with backoff and given up after 10 attempts. |
+| `problem_outbox` | Messages waiting for the dispatcher, written in the same transaction as the state change. Its trigger is emitted first; then the message is claimed with `FOR UPDATE SKIP LOCKED`, one row at a time with a 5 minute lease, retried with backoff and given up after 10 attempts. |
 | `problem_links` | Links to other objects. |
 | `problem_source_events` | Applied `sourceEventId`s (dedupe), swept after 7 days. |
 

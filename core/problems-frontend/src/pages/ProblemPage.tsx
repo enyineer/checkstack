@@ -278,7 +278,7 @@ function LifecycleCard({ problem }: { problem: ProblemDetail }) {
             },
             problem.mutedBy && {
               label: "Notifications",
-              value: "Muted when it opened (for example by a maintenance window).",
+              value: "Muted for now (for example by a maintenance window).",
             },
           ]}
         />

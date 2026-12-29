@@ -135,7 +135,8 @@ close the tab or follow a link in the app, on a new check as soon as you pick
 a type.
 
 **Pause** and **Resume** in the header apply right away, not with Save, and
-neither asks first: the other button undoes it. A paused check also offers
+neither asks first: the other button undoes it. Pausing closes the open
+problems of the check, because nothing can report their recovery anymore. A paused check also offers
 **Resume** in its banner.
 
 The page is read-only where you cannot change it: a check managed in Git shows

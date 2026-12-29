@@ -455,6 +455,8 @@ export const OnCallEscalationLevelSchema = z.object({
   callFlowId: z.string().max(100).nullable(),
   /** Everyone this level reaches right now. */
   users: z.array(OnCallUserSchema).max(200),
+  /** Set when a schedule of this level could not be read, so `users` may be incomplete. */
+  unknownReason: z.string().max(300).nullable().optional(),
 });
 export type OnCallEscalationLevel = z.infer<typeof OnCallEscalationLevelSchema>;
 

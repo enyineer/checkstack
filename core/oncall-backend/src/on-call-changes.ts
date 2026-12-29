@@ -2,7 +2,7 @@ import type { Hook } from "@checkstack/common";
 import { onCallChangedHook, shiftsAt } from "@checkstack/oncall-common";
 import type { OnCallDirectory, OnCallResolver } from "./on-call";
 import type { PageStore } from "./page-store";
-import type { OncallService } from "./service";
+import type { OncallService, OncallTransaction } from "./service";
 
 /** At most this many systems ride one "on-call changed" event. */
 export const MAX_SYSTEMS_PER_CHANGE = 200;
@@ -20,8 +20,7 @@ export function onCallFingerprint({
  * Detects "who is on call" changes per attached schedule: at a handoff, after
  * an override or after a schedule edit. The baseline is a table row compared
  * and swapped atomically, so with N pods checking at once exactly one emits a
- * given change, and a crash between the swap and the emit loses at most one
- * event (the next change emits again).
+ * given change, in the same transaction.
  */
 export class OnCallChangeDetector {
   constructor(
@@ -30,7 +29,7 @@ export class OnCallChangeDetector {
       resolver: OnCallResolver;
       directory: OnCallDirectory;
       store: PageStore;
-      emit: <T>(hook: Hook<T>, payload: T) => Promise<void>;
+      emit: <T>(hook: Hook<T>, payload: T, tx: OncallTransaction) => Promise<void>;
       now?: () => Date;
     },
   ) {}
@@ -85,15 +84,18 @@ export class OnCallChangeDetector {
     const userKeys = current.map((s) => s.userId);
     const fingerprint = onCallFingerprint({ userKeys });
     const previous = await store.getOnCallState({ scheduleId: schedule.id });
-    const outcome = await store.advanceOnCallState({
+    const currentIds = [...new Set(userKeys)];
+    const advance = {
       scheduleId: schedule.id,
       fingerprint,
-      userIds: [...new Set(userKeys)],
+      userIds: currentIds,
       previous,
-    });
-    if (outcome !== "changed" || !previous) return false;
+    };
+    if (!previous || previous.fingerprint === fingerprint) {
+      await store.advanceOnCallState(advance);
+      return false;
+    }
 
-    const currentIds = [...new Set(userKeys)];
     const names = await directory.userNames({
       ids: [...new Set([...previous.userIds, ...currentIds])].filter(
         (id) => !id.startsWith("external:"),
@@ -105,17 +107,25 @@ export class OnCallChangeDetector {
       scheduleId: schedule.id,
       attachments,
     });
-    await this.deps.emit(onCallChangedHook, {
-      scheduleId: schedule.id,
-      scheduleName: schedule.name,
-      previousUserIds: previous.userIds,
-      currentUserIds: currentIds,
-      previousNames: previous.userIds.map((id) => names.get(id) ?? id),
-      currentNames: currentIds.map((id) => nameOf(id)),
-      systemIds,
-      at: at.toISOString(),
+    const outcome = await store.advanceOnCallState({
+      ...advance,
+      onChanged: ({ tx }) =>
+        this.deps.emit(
+          onCallChangedHook,
+          {
+            scheduleId: schedule.id,
+            scheduleName: schedule.name,
+            previousUserIds: previous.userIds,
+            currentUserIds: currentIds,
+            previousNames: previous.userIds.map((id) => names.get(id) ?? id),
+            currentNames: currentIds.map((id) => nameOf(id)),
+            systemIds,
+            at: at.toISOString(),
+          },
+          tx,
+        ),
     });
-    return true;
+    return outcome === "changed";
   }
 
   /** Systems the schedule is attached to, directly or through a group or team. */

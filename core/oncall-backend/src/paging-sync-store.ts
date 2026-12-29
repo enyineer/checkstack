@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
+import type { OncallTransaction } from "./service";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -131,13 +132,17 @@ export class PagingSyncStore {
     type,
     payload,
     exceptProviderId = null,
+    tx,
   }: {
     pageId: string;
     type: SyncEventType;
     payload: SyncEventPayload;
     exceptProviderId?: string | null;
+    /** The transaction of the page change the event reports. */
+    tx?: OncallTransaction;
   }): Promise<Array<{ id: string; targetId: string }>> {
-    const targets = await this.db
+    const db = tx ?? this.db;
+    const targets = await db
       .select({
         id: schema.pagingSyncTargets.id,
         providerId: schema.pagingSyncTargets.providerId,
@@ -153,7 +158,7 @@ export class PagingSyncStore {
       type,
       payload: { ...payload },
     }));
-    await this.db.insert(schema.pageSyncOutbox).values(rows);
+    await db.insert(schema.pageSyncOutbox).values(rows);
     return rows.map((row) => ({ id: row.id, targetId: row.targetId }));
   }
 

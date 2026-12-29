@@ -93,7 +93,7 @@ function setup() {
     registry,
     cache,
     store,
-    resolver: { accessibleSystemIds: async () => [] },
+    resolver: { accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) => (hasGlobalAccess ? systemIds : []) },
     emitChanged: () => {},
     logger: { warn: () => {} },
     now: () => new Date("2026-12-07T12:00:00Z"),
@@ -240,7 +240,7 @@ describe("task kinds", () => {
       registry,
       cache,
       store: memoryStore(),
-      resolver: { accessibleSystemIds: async () => [] },
+      resolver: { accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) => (hasGlobalAccess ? systemIds : []) },
       emitChanged: () => {},
       logger: { warn },
     });

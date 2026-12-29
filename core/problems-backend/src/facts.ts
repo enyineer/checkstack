@@ -16,8 +16,8 @@ import {
 /**
  * Resolve the caller's gate facts ONCE per request: the rules they hold and
  * the read scope of each distinct resource type the given gates name (one
- * `resolveReadScope` per type, reused across kinds). Fails CLOSED: a scope
- * that cannot be resolved is empty.
+ * `resolveReadScope` per type, reused across kinds). A scope that cannot be
+ * resolved fails the read: an empty answer would say that all is well.
  */
 export async function resolveGateFacts({
   auth,
@@ -48,21 +48,16 @@ export async function resolveGateFacts({
         return;
       }
       const hasGlobalAccess = [...ruleIds].some((rule) => isRuleGranted({ granted, rule }));
-      try {
-        scopes.set(
-          type,
-          await auth.resolveReadScope({
-            userId: user.id,
-            userType: user.type,
-            objectType: type,
-            action: "read",
-            hasGlobalAccess,
-          }),
-        );
-      } catch {
-        // SECURITY: fail closed.
-        scopes.set(type, EMPTY_READ_SCOPE);
-      }
+      scopes.set(
+        type,
+        await auth.resolveReadScope({
+          userId: user.id,
+          userType: user.type,
+          objectType: type,
+          action: "read",
+          hasGlobalAccess,
+        }),
+      );
     }),
   );
   return {

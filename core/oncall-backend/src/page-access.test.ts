@@ -12,8 +12,8 @@ const pages = [
 
 /** Team grants: the user reaches only s2. */
 const resolver: SystemAccessResolver = {
-  accessibleSystemIds: async ({ systemIds }) =>
-    systemIds.filter((id) => id === "s2"),
+  accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) =>
+    hasGlobalAccess ? systemIds : systemIds.filter((id) => id === "s2"),
 };
 
 const globalHolder: AuthUser = {
@@ -52,6 +52,20 @@ describe("filterReadablePages: pages are visible only for readable systems", () 
       await filterReadablePages({ principal: globalHolder, pages, resolver }),
     ).toEqual(pages);
   });
+  test("a page of a team-private system stays hidden from a global holder", async () => {
+    // Auth answers a global holder with everything but private objects.
+    const withPrivate: SystemAccessResolver = {
+      accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) =>
+        hasGlobalAccess ? systemIds.filter((id) => id !== "s2") : [],
+    };
+    expect(
+      await filterReadablePages({
+        principal: globalHolder,
+        pages,
+        resolver: withPrivate,
+      }),
+    ).toEqual(pages.filter((page) => page.systemId !== "s2"));
+  });
   test("a team-grant holder sees only pages of systems they can read", async () => {
     expect(
       await filterReadablePages({
@@ -62,7 +76,7 @@ describe("filterReadablePages: pages are visible only for readable systems", () 
     ).toEqual([pages[1]!]);
   });
   test("a caller with neither sees nothing", async () => {
-    const none: SystemAccessResolver = { accessibleSystemIds: async () => [] };
+    const none: SystemAccessResolver = { accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) => (hasGlobalAccess ? systemIds : []) };
     expect(
       await filterReadablePages({ principal: nobody, pages, resolver: none }),
     ).toEqual([]);

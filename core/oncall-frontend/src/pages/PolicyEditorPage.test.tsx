@@ -222,6 +222,28 @@ describe("policy editor: create", () => {
 });
 
 describe("policy editor: edit", () => {
+  it("treats what was saved as the stored policy from then on", async () => {
+    const view = await renderPlugin({
+      plugin: oncallPlugin,
+      route: oncallRoutes.routes.policyEdit,
+      routeParams: { policyId: "pol-1" },
+      apis: api(),
+    });
+    await waitFor(() => expect(nameInput(view)).toBeTruthy());
+    const before = nameInput(view)!.value;
+    typeInto(nameInput(view)!, "Renamed");
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
+    expect(await view.findByRole("button", { name: "No changes" })).toBeTruthy();
+    typeInto(nameInput(view)!, "Something else");
+    fireEvent.click(await view.findByRole("button", { name: /^(Discard|Undo|Reset)/ }));
+    await waitFor(() => expect(nameInput(view)!.value).toBe("Renamed"));
+    typeInto(nameInput(view)!, before);
+    fireEvent.click(await view.findByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(callsTo(view.calls, "updatePolicy")).toHaveLength(2),
+    );
+  });
+
   it("loads the steps in order with the names of their targets", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,

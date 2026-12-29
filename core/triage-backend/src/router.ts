@@ -137,6 +137,7 @@ export function createTriageRouter({
               userId: user.id,
               userName: acknowledgement.byName,
               acknowledgedAt: acknowledgement.at,
+              source: input.source,
             },
           });
         } catch (error) {

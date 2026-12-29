@@ -102,8 +102,8 @@ function memoryStore(): TriageAckStore & {
 }
 
 const grantsResolver = (grants: string[]): SystemAccessResolver => ({
-  accessibleSystemIds: async ({ systemIds }) =>
-    systemIds.filter((id) => grants.includes(id)),
+  accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) =>
+    hasGlobalAccess ? systemIds : systemIds.filter((id) => grants.includes(id)),
 });
 
 function setup({
@@ -945,8 +945,8 @@ describe("TriageService.getIssues for an anonymous visitor (guest principal)", (
     expect(out.groups[0].issues[0].detail).toBeUndefined();
   });
 
-  it("hides acknowledgements, owner teams and snoozes from a guest", async () => {
-    const { service, store } = setup({
+  it("hides acknowledgements, responders, owner teams and snoozes from a guest", async () => {
+    const { service, store, registry } = setup({
       directoryExtras: {
         ...publicOnly,
         describeSystems: async ({ systemIds }) =>
@@ -965,6 +965,15 @@ describe("TriageService.getIssues for an anonymous visitor (guest principal)", (
       note: "on it",
     });
     expect(store.acks.has("s1")).toBe(true);
+    registry.addResponderProvider({
+      provider: {
+        respondersOf: async ({ systemIds }) =>
+          new Map(
+            systemIds.map((id) => [id, [{ userId: "u-ada", name: "Ada" }]]),
+          ),
+      },
+      owner: meta,
+    });
     const rules = ["healthcheck.status.read", "catalog.system.read"];
     const guestOut = await service.getIssues({
       principal: guestWithRules(rules),
@@ -972,6 +981,7 @@ describe("TriageService.getIssues for an anonymous visitor (guest principal)", (
     });
     expect(guestOut.groups[0].acknowledgement).toBeNull();
     expect(guestOut.groups[0].ownerTeam).toBeNull();
+    expect(guestOut.groups[0].responder).toBeNull();
     // The signed-in view still shows who acknowledged.
     const adminOut = await service.getIssues({
       principal: { ...admin, accessRules: [...(admin.accessRules ?? []), ...rules] },
@@ -979,6 +989,7 @@ describe("TriageService.getIssues for an anonymous visitor (guest principal)", (
     });
     expect(adminOut.groups[0].acknowledgement?.byName).toBe("Admin");
     expect(adminOut.groups[0].ownerTeam).toEqual({ id: "t1", name: "Payments" });
+    expect(adminOut.groups[0].responder?.name).toBe("Ada");
   });
 
   it("an Anonymous role without the issues sources gets nothing, and an unknown scope falls back to all", async () => {

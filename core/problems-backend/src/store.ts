@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  gt,
   gte,
   ilike,
   inArray,
@@ -21,6 +22,8 @@ import { containsPattern, readScopeSql, type SafeDatabase } from "@checkstack/ba
 import { resolveRoute, type PluginIcon } from "@checkstack/common";
 import {
   ACTIVE_PROBLEM_STATES,
+  ACTIVE_PROBLEMS_PAGE,
+  type ActiveProblem,
   defaultProblemStory,
   deriveProblemWindows,
   nextResponder,
@@ -49,7 +52,10 @@ import type { RawProblemSnapshot } from "./registry";
 
 export type ProblemsDb = SafeDatabase<typeof schema>;
 export type ProblemRow = typeof schema.problems.$inferSelect;
-type Tx = Parameters<Parameters<ProblemsDb["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<ProblemsDb["transaction"]>[0]>[0];
+
+/** Announces, inside the deleting transaction, that these open problems are over. */
+export type AnnounceRemoved = (args: { tx: Tx; rows: ProblemRow[] }) => Promise<void>;
 
 /**
  * The timeline events that are carried to the outbox (messages, link hooks
@@ -113,6 +119,7 @@ export function rowToRecord(row: ProblemRow): ProblemRecord {
         ? { kind: row.mutedByKind, id: row.mutedById }
         : null,
     openNotified: row.openNotified,
+    announcedSeverity: row.announcedSeverity,
     seq: row.seq,
     evidenceAtOpen: row.evidenceAtOpen,
     evidenceAtClose: row.evidenceAtClose,
@@ -145,6 +152,7 @@ function recordColumns(record: Omit<ProblemRecord, "id">) {
     mutedByKind: record.mutedBy?.kind ?? null,
     mutedById: record.mutedBy?.id ?? null,
     openNotified: record.openNotified,
+    announcedSeverity: record.announcedSeverity,
     seq: record.seq,
     evidenceAtOpen: record.evidenceAtOpen,
     evidenceAtClose: record.evidenceAtClose,
@@ -451,6 +459,29 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
       .where(eq(schema.problemEvents.problemId, row.id));
     return { ...row, seq: Math.max(row.seq, timeline?.last ?? 0) };
   };
+  /** Problems of one kind whose key contains `match`. */
+  const ofSubject = ({ kindId, match }: { kindId: string; match: Record<string, unknown> }) =>
+    and(eq(t.kindId, kindId), sql`${t.key} @> ${JSON.stringify(match)}::jsonb`);
+
+  /**
+   * Delete problems, and announce the open ones as over in the same
+   * transaction: their outbox rows go with them, and whoever acts on an open
+   * problem (paging) would otherwise never hear that it ended.
+   */
+  const deleteAnnounced = async ({
+    where,
+    announce,
+  }: {
+    where: SQL | undefined;
+    announce: AnnounceRemoved;
+  }) =>
+    db.transaction(async (tx) => {
+      const removed = await tx.delete(t).where(where).returning();
+      const open = removed.filter((row) => row.closedAt === null);
+      if (open.length > 0) await announce({ tx, rows: open });
+      return removed.length;
+    });
+
   const loadForUpdate = ({ tx, problemId }: { tx: Tx; problemId: string }) =>
     lockRow({ tx, where: eq(t.id, problemId) });
 
@@ -467,6 +498,7 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
       mutedNow,
       muteLink,
       migrateEvidence,
+      now,
     }: {
       identity: KeyIdentity;
       report: LifecycleReport;
@@ -482,6 +514,7 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
       kind: { clear: "edge" | "quiet"; notifyOnDeescalate: boolean };
       sourceEventId?: string;
       mutedNow: MuteRef | null;
+      now?: Date;
       /** Link the problem to the mute's object when `mutedNow` silences it. */
       muteLink?: MuteLink | null;
     }): Promise<ApplyResult & { duplicate: boolean }> {
@@ -531,7 +564,7 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
           latest = await carryEvidenceForward({ record: latest, to: reportVersion, migrateEvidence });
         }
         const current = latest && latest.state !== "closed" ? latest : null;
-        const decision = applyReport({ current, latest, report, kind, mutedNow });
+        const decision = applyReport({ current, latest, report, kind, mutedNow, now });
         const result = await persistDecision({ tx, decision, identity });
         await linkMutedProblem({ tx, decision, problemId: result.problemId, muteLink });
         const appliedTo = result.problemId ?? current?.id ?? null;
@@ -684,6 +717,73 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
         .where(
           and(eq(t.kindId, kindId), inArray(t.dedupeKey, dedupeKeys), isNull(t.closedAt)),
         );
+    },
+
+    /** Problems that are not closed, as paging needs them (see `ActiveProblem`). */
+    async activeForPaging({
+      problemIds,
+      afterId,
+    }: {
+      problemIds?: string[];
+      afterId?: string;
+    }): Promise<ActiveProblem[]> {
+      const rows = await db
+        .select({
+          id: t.id,
+          systemId: t.systemId,
+          title: t.title,
+          severity: t.severity,
+          mutedByKind: t.mutedByKind,
+          openedAt: t.openedAt,
+          lastBadAt: t.lastBadAt,
+          recoveringSince: t.recoveringSince,
+        })
+        .from(t)
+        .where(
+          and(
+            isNull(t.closedAt),
+            problemIds ? inArray(t.id, problemIds) : isNotNull(t.systemId),
+            afterId === undefined ? undefined : gt(t.id, afterId),
+          ),
+        )
+        .orderBy(asc(t.id))
+        .limit(ACTIVE_PROBLEMS_PAGE);
+      if (rows.length === 0) return [];
+      const events = schema.problemEvents;
+      const starts = await db
+        .select({
+          problemId: events.problemId,
+          type: events.type,
+          seq: max(events.seq),
+          at: max(events.at),
+        })
+        .from(events)
+        .where(
+          and(
+            inArray(
+              events.problemId,
+              rows.map((row) => row.id),
+            ),
+            inArray(events.type, ["opened", "reopened", "unmuted"]),
+          ),
+        )
+        .groupBy(events.problemId, events.type);
+      const byProblem = Map.groupBy(starts, (start) => start.problemId);
+      return rows.map(({ mutedByKind, openedAt, recoveringSince, ...row }) => {
+        const own = byProblem.get(row.id) ?? [];
+        return {
+          ...row,
+          muted: mutedByKind !== null,
+          episode: Math.max(
+            0,
+            ...own.flatMap(({ type, seq }) => (type === "unmuted" ? [] : [seq ?? 0])),
+          ),
+          noticedAt: new Date(
+            Math.max(openedAt.getTime(), ...own.map(({ at }) => at?.getTime() ?? 0)),
+          ),
+          recovering: recoveringSince !== null,
+        };
+      });
     },
 
     async getRow({ problemId }: { problemId: string }) {
@@ -864,7 +964,8 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
           at: now,
           type: "linked",
           severity: null,
-          note: label,
+          note: null,
+          ref: { type: "link", linkTypeId, objectId, label },
         });
         await tx.update(t).set({ seq, updatedAt: now }).where(eq(t.id, problemId));
         return true;
@@ -993,24 +1094,27 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
     },
 
     /** Delete every problem of a deleted system (timeline, outbox and links cascade). */
-    async deleteForSystem({ systemId }: { systemId: string }): Promise<number> {
-      const removed = await db.delete(t).where(eq(t.systemId, systemId)).returning({ id: t.id });
-      return removed.length;
+    async deleteForSystem({
+      systemId,
+      announce,
+    }: {
+      systemId: string;
+      announce: AnnounceRemoved;
+    }): Promise<number> {
+      return deleteAnnounced({ where: eq(t.systemId, systemId), announce });
     },
 
     /** Delete problems of one kind whose key contains `match` (jsonb containment). */
     async deleteForSubject({
       kindId,
       match,
+      announce,
     }: {
       kindId: string;
       match: Record<string, unknown>;
+      announce: AnnounceRemoved;
     }): Promise<number> {
-      const removed = await db
-        .delete(t)
-        .where(and(eq(t.kindId, kindId), sql`${t.key} @> ${JSON.stringify(match)}::jsonb`))
-        .returning({ id: t.id });
-      return removed.length;
+      return deleteAnnounced({ where: ofSubject({ kindId, match }), announce });
     },
 
     /** Delete closed problems older than the retention, in batches. */

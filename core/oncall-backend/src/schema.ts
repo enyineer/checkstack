@@ -202,6 +202,13 @@ export const attachments = pgTable(
 
 export * from "./user-mapping-schema";
 
+/** The place an alert was raised in another tool. Names the secret, never holds the key. */
+export interface HandoffTarget {
+  providerId: string;
+  connectionId: string | null;
+  secretName: string;
+}
+
 /**
  * A page: an alert raised for a system (by a problem, a person or an
  * automation) that walks an escalation policy until somebody acknowledges it.
@@ -217,6 +224,11 @@ export const pages = pgTable(
     id: text("id").primaryKey(),
     systemId: text("system_id").notNull(),
     problemId: text("problem_id"),
+    /**
+     * Which time the problem started this page is about: a problem that comes
+     * back gets a page again. Null for a page that was not raised by a problem.
+     */
+    problemEpisode: integer("problem_episode"),
     incidentId: text("incident_id"),
     dedupeKey: text("dedupe_key").notNull(),
     title: text("title").notNull(),
@@ -240,6 +252,14 @@ export const pages = pgTable(
     expiredAt: timestamp("expired_at"),
     /** The alert the external provider opened for this page (hand-off), if any. */
     externalAlertId: text("external_alert_id"),
+    /** Where that alert was raised, so it is closed there even when the attachment changed. */
+    handoffTarget: jsonb("handoff_target").$type<HandoffTarget>(),
+    /** Something is left to raise or close there, not before this time. Null: nothing. */
+    handoffDueAt: timestamp("handoff_due_at"),
+    handoffAttempts: integer("handoff_attempts").notNull().default(0),
+    externalClosedAt: timestamp("external_closed_at"),
+    /** The system is gone: the page is hidden and goes once other tools know it is over. */
+    systemDeletedAt: timestamp("system_deleted_at"),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (t) => ({
@@ -249,6 +269,16 @@ export const pages = pgTable(
     statusOpenedIdx: index("pages_status_opened_idx").on(t.status, t.openedAt),
     systemIdx: index("pages_system_idx").on(t.systemId, t.openedAt),
     problemIdx: index("pages_problem_idx").on(t.problemId),
+    // One page per time a problem starts, also when two pods handle it at once.
+    problemEpisodeUq: uniqueIndex("pages_problem_episode_uq")
+      .on(t.dedupeKey, t.problemEpisode)
+      .where(sql`problem_episode IS NOT NULL`),
+    handoffDueIdx: index("pages_handoff_due_idx")
+      .on(t.handoffDueAt)
+      .where(sql`handoff_due_at IS NOT NULL`),
+    systemDeletedIdx: index("pages_system_deleted_idx")
+      .on(t.systemDeletedAt)
+      .where(sql`system_deleted_at IS NOT NULL`),
     // The sweep: open pages whose escalation timer is overdue.
     dueIdx: index("pages_due_idx")
       .on(t.nextEscalationAt)

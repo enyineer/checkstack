@@ -5,8 +5,7 @@ import { policyTargetsOf } from "./validation";
  * The people a policy reaches directly (a person target) or through a NATIVE
  * schedule it names (its layer participants) who do not hold the page operate
  * rule. They are still paged and may acknowledge every page they are paged on
- * (`acknowledgeNotifiedPage`), but cannot acknowledge from Home triage, answer
- * other pages or resolve. Reported on save and before it, so the person who
+ * (`acknowledgeNotifiedPage`), but cannot answer other pages or resolve. Reported on save and before it, so the person who
  * edits the policy learns it instead of finding out during an incident.
  *
  * Teams and external-provider schedules are not expanded: their members are
@@ -77,7 +76,7 @@ export async function computePolicyWarnings({
       kind: "cannot-operate-pages" as const,
       userId,
       name,
-      message: `${name ?? "This person"} may not respond to on-call alerts (no role and no team Responder grant on a system this policy is attached to). They are still alerted and can acknowledge the alerts sent to them, but not from Home, and they cannot resolve them.`,
+      message: `${name ?? "This person"} may not respond to on-call alerts (no role and no team Responder grant on a system this policy is attached to). They are still alerted and can acknowledge the alerts sent to them, but not other alerts, and they cannot resolve them.`,
     };
   });
 }

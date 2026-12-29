@@ -43,22 +43,36 @@ describe("findGateProblems (boot guard)", () => {
 });
 
 describe("resolveGateFacts", () => {
-  it("resolves each resource type once and fails closed on errors", async () => {
+  it("resolves each resource type once", async () => {
     const calls: string[] = [];
     const facts = await resolveGateFacts({
       auth: {
         resolveReadScope: async ({ objectType }) => {
           calls.push(objectType);
-          throw new Error("auth down");
+          return { kind: "ids", ids: ["s1"] };
         },
       },
       user: { type: "user", id: "u", accessRules: [fixtureSystemRead.qualifiedId] },
       gates: gates.map((g) => g.gate),
     });
     expect(calls).toEqual([fixtureSystemType]);
-    expect(facts.scopeOf(fixtureSystemType)).toEqual({ kind: "ids", ids: [] });
+    expect(facts.scopeOf(fixtureSystemType)).toEqual({ kind: "ids", ids: ["s1"] });
     expect(facts.hasRule(fixtureSystemRead)).toBe(true);
     expect(facts.hasRule(fixtureAnomalyRule)).toBe(false);
+  });
+
+  it("fails when auth cannot be asked: no problems would read as all clear", async () => {
+    await expect(
+      resolveGateFacts({
+        auth: {
+          resolveReadScope: async () => {
+            throw new Error("auth down");
+          },
+        },
+        user: { type: "user", id: "u", accessRules: [fixtureSystemRead.qualifiedId] },
+        gates: gates.map((g) => g.gate),
+      }),
+    ).rejects.toThrow("auth down");
   });
 
   it("gives service principals every rule and an unrestricted scope", async () => {

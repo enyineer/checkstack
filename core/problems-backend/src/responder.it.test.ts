@@ -54,6 +54,7 @@ function setup() {
   const health = service.kindHandle(fixtureHealthKind, {});
   service.attachRuntime({
     store: createProblemStore({ db }),
+    announceRemoved: async () => {},
     auth,
     now: () => new Date("2026-06-01T00:00:00Z"),
     logger: { warn: () => {}, debug: () => {} },

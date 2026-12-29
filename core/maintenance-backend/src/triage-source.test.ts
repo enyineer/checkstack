@@ -130,12 +130,16 @@ describe("createMaintenanceTaskSource (handler-enforced authz)", () => {
         userId,
         systemIds,
         action,
+        hasGlobalAccess,
       }: {
         userId: string;
         systemIds: string[];
         action: "read" | "operate" | "manage";
+        hasGlobalAccess: boolean;
       }) =>
-        userId === "u" && action === "manage"
+        hasGlobalAccess
+          ? systemIds
+          : userId === "u" && action === "manage"
           ? systemIds.filter((id) => id === "m-2")
           : [],
     ),
@@ -240,8 +244,8 @@ describe("upcoming maintenance for readers", () => {
 
   test("the source shows readers upcoming windows and managers the soon task once", async () => {
     const resolver: SystemAccessResolver = {
-      accessibleSystemIds: async ({ systemIds, action }) =>
-        action === "read" ? systemIds.filter((id) => id !== "sys-9") : [],
+      accessibleSystemIds: async ({ systemIds, action, hasGlobalAccess }) =>
+        hasGlobalAccess || action === "read" ? systemIds.filter((id) => id !== "sys-9") : [],
     };
     const source = createMaintenanceTaskSource({
       service: { listMaintenances: async () => windows },

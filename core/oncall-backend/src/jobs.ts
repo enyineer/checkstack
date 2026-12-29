@@ -4,7 +4,8 @@ import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
 /**
  * Persisted queue names (derived from the plugin id and these ids, pinned by
  * `scripts/persisted-ids.test.ts`): `oncall-page-step`, `oncall-page-sweep`,
- * `oncall-on-call-check`, `oncall-page-sync`, `oncall-page-sync-sweep`.
+ * `oncall-on-call-check`, `oncall-page-sync`, `oncall-page-sync-sweep`,
+ * `oncall-page-handoff`, `oncall-page-problem-check`.
  */
 
 /**
@@ -45,6 +46,41 @@ export const pageSweepJob = {
   label: "Check for on-call alerts that got stuck",
   intervalSeconds: 60,
 } satisfies JobSpec;
+
+/**
+ * Every minute: end pages whose problem is over, and page for problems nobody
+ * was paged for.
+ */
+export const pageProblemCheckJob = {
+  id: "page-problem-check",
+  label: "Match on-call alerts with open problems",
+  intervalSeconds: 60,
+} satisfies JobSpec;
+
+/**
+ * One attempt to raise or close a page's alert in another tool. Separate from
+ * the page steps: a slow tool never holds up the people on call. The page row
+ * says what is due, so a duplicate or late job does nothing.
+ */
+export const pageHandoffWorker = {
+  id: "page-handoff",
+  label: "Raise or close an on-call alert in another tool",
+  // Decided per page: closing an alert is never too late.
+  staleAfterSeconds: "never",
+  retries: 3,
+} satisfies WorkerSpec;
+export const PageHandoffPayloadSchema = z.object({ pageId: z.string() });
+
+/** One job per state of the page and attempt. */
+export function pageHandoffJobId({
+  pageId,
+  attempt,
+}: {
+  pageId: string;
+  attempt: string;
+}): string {
+  return `handoff-${pageId}-${attempt}`;
+}
 
 /** Every minute: detect handoffs ("who is on call" changed) and emit once per change. */
 export const onCallCheckJob = {

@@ -37,7 +37,7 @@ import type {
   ProblemLinkTypeRegistration,
   ProblemMuteHandle,
 } from "@checkstack/problems-backend-api";
-import { muteLabel, type MuteRef } from "./lifecycle";
+import { mutedNote, muteLabel, type MuteRef } from "./lifecycle";
 import type { ProblemsRegistry } from "./registry";
 import {
   problemHref,
@@ -45,6 +45,7 @@ import {
   effectiveStoryOrNull,
   rowToSummary,
   rowWindows,
+  type AnnounceRemoved,
   type ApplyResult,
   type MuteLink,
   type ProblemRow,
@@ -65,10 +66,46 @@ export interface ProblemsRuntime {
   scheduleTimer(args: { problemId: string; closeAt: Date }): Promise<void>;
   /** Kick the outbox dispatcher for freshly written rows. */
   scheduleDispatch(args: { problemId: string; seq: number }): Promise<void>;
+  /** Tell the subscribers of `resolved` that these problems are over (they are being deleted). */
+  announceRemoved: AnnounceRemoved;
   logger: { warn(message: string): void; debug(message: string): void };
   now(): Date;
   /** Display names of users (an unknown user maps to null). */
   userNames(args: { ids: string[] }): Promise<Map<string, string | null>>;
+}
+
+/**
+ * The note of a timeline entry as one reader may see it: what it refers to (an
+ * incident, a maintenance window) is named only to those who may read that
+ * object. Entries of an older release carry the name in the text itself.
+ */
+export function eventNoteFor({
+  event,
+  readableLabels,
+  canReadLink,
+  canReadMute,
+}: {
+  event: Pick<typeof schema.problemEvents.$inferSelect, "type" | "note" | "ref">;
+  /** The names of the linked objects the caller may read. */
+  readableLabels: ReadonlySet<string>;
+  canReadLink(args: { linkTypeId: string; objectId: string }): boolean;
+  canReadMute(args: { muteKind: string; muteId: string }): boolean;
+}): string | null {
+  const { type, note, ref } = event;
+  if (ref?.type === "link") return canReadLink(ref) ? ref.label : null;
+  if (ref?.type === "mute") {
+    return note === null
+      ? null
+      : mutedNote({ note, label: canReadMute(ref) ? ref.label : null });
+  }
+  if (type === "linked") {
+    const label = note?.replace(/^(?:Linked: )+/, "");
+    return label !== undefined && readableLabels.has(label) ? note : null;
+  }
+  if (type === "muted") {
+    return note?.replace(/silenced by .*?(?=;[^;]*$|$)/s, "silenced") ?? null;
+  }
+  return note;
 }
 
 const MAX_EVENTS = 500;
@@ -204,6 +241,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
     const gates = [
       ...registry.kinds().map((k) => k.kind.gate),
       ...(withLinkTypes ? registry.linkTypes().map((l) => l.linkType.gate) : []),
+      ...(withLinkTypes ? registry.muteGates().map(({ gate }) => gate) : []),
     ];
     return resolveGateFacts({ auth: auth ?? runtime.auth, user, gates });
   };
@@ -338,6 +376,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
             systemId: kind.systemId(key),
             environmentId: kind.environmentId(key),
           };
+          const now = runtime.now();
           const resolved =
             input.condition === "bad"
               ? await resolveMute({
@@ -357,7 +396,9 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
               evidence,
               evidenceVersion: kind.evidence.version,
               ...(story ? { story } : {}),
-              observedAt: input.observedAt,
+              // A source whose clock runs ahead (a satellite) would otherwise make
+              // every correct report of the others look old.
+              observedAt: new Date(Math.min(input.observedAt.getTime(), now.getTime())),
               recoveryMs: clampRecoveryMs({
                 recoveryMs: input.recoveryMs ?? kind.recovery.defaultMs,
               }),
@@ -371,6 +412,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
             },
             ...(input.sourceEventId === undefined ? {} : { sourceEventId: input.sourceEventId }),
             mutedNow: resolved?.mute ?? null,
+            now,
             muteLink: resolved?.link ?? null,
           });
           await afterCommit({ runtime, result });
@@ -382,7 +424,11 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         },
         deleteForSubject: async (match) => {
           const runtime = await runtimeReady;
-          return runtime.store.deleteForSubject({ kindId: kind.id, match });
+          return runtime.store.deleteForSubject({
+            kindId: kind.id,
+            match,
+            announce: runtime.announceRemoved,
+          });
         },
         listActiveKeys: async () => {
           const runtime = await runtimeReady;
@@ -627,6 +673,17 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         runtime.store.previousOccurrences({ row, limit: MAX_PREVIOUS }),
         runtime.store.links({ problemId: id }),
       ]);
+      const canReadLink = ({ linkTypeId, objectId }: { linkTypeId: string; objectId: string }) => {
+        const type = registry.linkType(linkTypeId)?.linkType;
+        return type !== undefined && canReadRef({ gate: type.gate, gateId: objectId, facts });
+      };
+      const canReadMute = ({ muteKind, muteId }: { muteKind: string; muteId: string }) => {
+        const gate = registry.muteGate(muteKind);
+        return gate !== undefined && canReadRef({ gate, gateId: muteId, facts });
+      };
+      const readableLabels = new Set(
+        links.flatMap((link) => (link.label && canReadLink(link) ? [link.label] : [])),
+      );
       const windows = rowWindows(row);
       const [summary, ...previousNamed] = await withResponderNames({
         runtime,
@@ -646,19 +703,26 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         flapLookbackMs: windows.flapLookbackMs,
         stableMs: windows.stableMs,
         mutedBy:
-          row.mutedByKind && row.mutedById ? { kind: row.mutedByKind, id: row.mutedById } : null,
+          row.mutedByKind && row.mutedById
+            ? {
+                kind: row.mutedByKind,
+                id: canReadMute({ muteKind: row.mutedByKind, muteId: row.mutedById })
+                  ? row.mutedById
+                  : null,
+              }
+            : null,
         events: events.rows.map((event) => ({
           seq: event.seq,
           at: event.at,
           type: event.type,
           severity: event.severity,
-          note: event.note,
+          note: eventNoteFor({ event, readableLabels, canReadLink, canReadMute }),
         })),
         eventsTruncated: events.truncated,
         previousOccurrences: previousNamed,
         links: links.flatMap((link) => {
           const type = registry.linkType(link.linkTypeId)?.linkType;
-          if (!type || !canReadRef({ gate: type.gate, gateId: link.objectId, facts })) return [];
+          if (!type || !canReadLink(link)) return [];
           return [
             {
               linkTypeId: link.linkTypeId,
@@ -671,6 +735,12 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           ];
         }),
       };
+    },
+
+    /** The problems that are not over, for on-call paging (service callers only). */
+    async listActiveProblems(input: { problemIds?: string[]; afterId?: string }) {
+      const { store } = await runtimeReady;
+      return store.activeForPaging(input);
     },
 
     listProblemKinds(): ProblemKindInfo[] {

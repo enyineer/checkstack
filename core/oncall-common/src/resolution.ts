@@ -83,6 +83,7 @@ function earlierOf(a: Date, b: Date): Date {
   return a.getTime() <= b.getTime() ? a : b;
 }
 const DAY_MS = 86_400_000;
+const DAY_MINUTES = 1440;
 
 // =============================================================================
 // Intervals
@@ -187,6 +188,16 @@ function intersect({
 // Layers
 // =============================================================================
 
+/**
+ * Whether a rotation of this many hours hands over at the same times of day
+ * every day (or every few days). Those times then follow the clock of the
+ * schedule's zone. Any other length, for example 5 hours, has no fixed times to
+ * keep, so its shifts are counted in elapsed hours.
+ */
+export function keepsWallTime({ hours }: { hours: number }): boolean {
+  return hours > 0 && (24 % hours === 0 || hours % 24 === 0);
+}
+
 /** The instant the rotation's `n`-th shift starts. */
 function shiftStart({
   layer,
@@ -202,8 +213,17 @@ function shiftStart({
   const hour = Math.floor(minutes / 60);
   const minute = minutes % 60;
   if (layer.rotationUnit === "hours") {
-    const first = zonedTimeToUtc({ timeZone, ...date, hour, minute });
-    return new Date(first.getTime() + n * layer.rotationLength * HOUR_MS);
+    if (!keepsWallTime({ hours: layer.rotationLength })) {
+      const first = zonedTimeToUtc({ timeZone, ...date, hour, minute });
+      return new Date(first.getTime() + n * layer.rotationLength * HOUR_MS);
+    }
+    const local = minutes + n * layer.rotationLength * 60;
+    return zonedTimeToUtc({
+      timeZone,
+      ...addCalendarDays({ ...date, days: Math.floor(local / DAY_MINUTES) }),
+      hour: Math.floor((local % DAY_MINUTES) / 60),
+      minute,
+    });
   }
   const step = layer.rotationLength * (layer.rotationUnit === "weeks" ? 7 : 1);
   // Local calendar arithmetic, so the handoff stays at the same wall time
@@ -216,6 +236,80 @@ function approxShiftMs({ layer }: { layer: LayerDefinition }): number {
   if (layer.rotationUnit === "hours") return layer.rotationLength * HOUR_MS;
   return (
     layer.rotationLength * (layer.rotationUnit === "weeks" ? 7 : 1) * DAY_MS
+  );
+}
+
+/**
+ * A shift that starts at or before `at`, close to it: a little before the
+ * estimate, because a DST change moves a start by an hour (one whole shift of an
+ * hourly rotation).
+ */
+function firstShiftBefore({
+  origin,
+  at,
+  approx,
+}: {
+  origin: Date;
+  at: Date;
+  approx: number;
+}): number {
+  return Math.max(
+    0,
+    Math.floor((at.getTime() - origin.getTime()) / approx) - 2,
+  );
+}
+
+/** The number of the shift running at `at`; 0 before the rotation starts. */
+function shiftNumberAt({
+  layer,
+  timeZone,
+  at,
+}: {
+  layer: LayerDefinition;
+  timeZone: string;
+  at: Date;
+}): number {
+  const approx = approxShiftMs({ layer });
+  if (!Number.isFinite(approx) || approx <= 0) return 0;
+  const origin = shiftStart({ layer, timeZone, n: 0 });
+  let n = firstShiftBefore({ origin, at, approx });
+  while (shiftStart({ layer, timeZone, n: n + 1 }) <= at) n += 1;
+  return n;
+}
+
+/**
+ * The layer's participants without `userId`, ordered so that the rotation goes
+ * on from where it is: whoever has the shift at `at` keeps it, and the others
+ * follow in the same order. When the removed person has the shift, the next one
+ * takes over.
+ *
+ * Which participant a shift belongs to depends on how many there are, so just
+ * dropping the name would hand the running shift to somebody else.
+ */
+export function participantsWithout({
+  layer,
+  timeZone,
+  userId,
+  at,
+}: {
+  layer: LayerDefinition;
+  timeZone: string;
+  userId: string;
+  at: Date;
+}): string[] {
+  const { participants } = layer;
+  if (layer.simultaneous) return participants.filter((id) => id !== userId);
+  const n = participants.length === 0 ? 0 : shiftNumberAt({ layer, timeZone, at });
+  const current = n % Math.max(1, participants.length);
+  const upcoming = [
+    ...participants.slice(current),
+    ...participants.slice(0, current),
+  ].filter((id) => id !== userId);
+  // `upcoming[0]` belongs at the position the running shift now points to.
+  const offset = upcoming.length === 0 ? 0 : n % upcoming.length;
+  return upcoming.map(
+    (_, index) =>
+      upcoming[(index - offset + upcoming.length) % upcoming.length] as string,
   );
 }
 
@@ -248,17 +342,13 @@ export function layerSegments({
     const approx = approxShiftMs({ layer });
     // A stored length below 1 would never advance the rotation.
     if (!Number.isFinite(approx) || approx <= 0) return [];
-    // Start a little before the estimate: DST makes shifts a bit longer or
-    // shorter than `approx`, never by a whole shift.
-    let n = Math.max(
-      0,
-      Math.floor((from.getTime() - origin.getTime()) / approx) - 2,
-    );
+    let n = firstShiftBefore({ origin, at: from, approx });
     for (let guard = 0; guard < MAX_SHIFTS_PER_LAYER; guard++) {
       const start = shiftStart({ layer, timeZone, n });
       if (start >= to) break;
       const end = shiftStart({ layer, timeZone, n: n + 1 });
-      if (end > from) {
+      // A shift inside the hour a DST change skips has no length.
+      if (end > from && end > start) {
         raw.push({
           start: laterOf(start, from),
           end: earlierOf(end, to),

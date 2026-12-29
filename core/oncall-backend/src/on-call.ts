@@ -9,6 +9,7 @@ import {
   resolveAttachment,
   segmentsToShifts,
   shiftsAt,
+  type AttachmentTargetKind,
   type OnCallResult,
   type OnCallUser,
   type PolicyDefinition,
@@ -337,6 +338,45 @@ export class OnCallResolver {
     return schedule ? { attachmentId: found.attachment.id, schedule } : null;
   }
 
+  /** Which of these systems have an escalation policy: the same rules as {@link resolveForSystem}, in a few reads for all of them. */
+  async systemsWithPolicy({
+    systemIds,
+  }: {
+    systemIds: string[];
+  }): Promise<Set<string>> {
+    const { service, directory } = this.deps;
+    const attachments = await service.listAllAttachments();
+    if (systemIds.length === 0 || attachments.every((a) => !a.policyId))
+      return new Set();
+    const uses = (kind: AttachmentTargetKind) =>
+      attachments.some((a) => a.targetKind === kind);
+    const [membership, owners] = await Promise.all([
+      uses("group")
+        ? directory.groupMembership()
+        : new Map<string, string[]>(),
+      uses("team")
+        ? directory.ownerTeamIds({ kind: "system", ids: systemIds })
+        : new Map<string, string>(),
+    ]);
+    const groupsOf = new Map<string, string[]>();
+    for (const [groupId, members] of membership) {
+      for (const id of members)
+        groupsOf.set(id, [...(groupsOf.get(id) ?? []), groupId]);
+    }
+    return new Set(
+      systemIds.filter((systemId) => {
+        const team = owners.get(systemId);
+        const precedence = precedenceForSystem({
+          systemId,
+          groupIds: groupsOf.get(systemId) ?? [],
+          teamIds: team ? [team] : [],
+        });
+        return resolveAttachment({ precedence, attachments })?.attachment
+          .policyId;
+      }),
+    );
+  }
+
   async resolveForGroup({
     groupId,
     at,
@@ -393,7 +433,7 @@ export class OnCallResolver {
     // A schedule that cannot be read answers "unknown" with the reason: the
     // rest of the chain (users, teams, other schedules) still resolves, and
     // nothing here may fail the whole system view.
-    const unknownReasons: string[] = [];
+    const unreadable = new Map<string, string>();
     let own: ScheduleShifts = { shifts: [], people: new Map() };
     try {
       own = await this.shiftsOf({
@@ -402,7 +442,7 @@ export class OnCallResolver {
         to: new Date(at.getTime() + NEXT_HORIZON_MS),
       });
     } catch (error) {
-      unknownReasons.push(unknownReasonOf({ schedule, error }));
+      unreadable.set(schedule.id, unknownReasonOf({ schedule, error }));
     }
     const people = new Map(own.people);
 
@@ -411,7 +451,7 @@ export class OnCallResolver {
       policy,
       primary: { schedule, shifts: own.shifts },
       people,
-      unknownReasons,
+      unreadable,
     });
     const chain = buildEscalationChain({
       policy: policy ?? null,
@@ -455,11 +495,16 @@ export class OnCallResolver {
         users: level.userIds.map(
           (id) => named.get(id) ?? { userId: null, name: null },
         ),
+        unknownReason:
+          level.targets
+            .filter((target) => target.kind === "schedule")
+            .map((target) => unreadable.get(target.id))
+            .find((reason) => reason !== undefined) ?? null,
       })),
       repeatCount: chain.repeatCount,
       unknownReason:
-        unknownReasons.length > 0
-          ? unknownReasons.join(" ").slice(0, 300)
+        unreadable.size > 0
+          ? [...unreadable.values()].join(" ").slice(0, 300)
           : null,
     };
   }
@@ -469,14 +514,14 @@ export class OnCallResolver {
     policy,
     primary,
     people,
-    unknownReasons,
+    unreadable,
   }: {
     at: Date;
     policy: PolicyDefinition | undefined;
     primary: { schedule: Schedule; shifts: UserShift[] };
     people: Map<string, OnCallUser>;
-    /** Collects why a schedule of the chain could not be read. */
-    unknownReasons: string[];
+    /** Collects, per schedule of the chain, why it could not be read. */
+    unreadable: Map<string, string>;
   }): Promise<{
     onCallBySchedule: Map<string, string[]>;
     membersByTeam: Map<string, string[]>;
@@ -518,7 +563,7 @@ export class OnCallResolver {
           );
           for (const [key, person] of resolved.people) people.set(key, person);
         } catch (error) {
-          unknownReasons.push(unknownReasonOf({ schedule, error }));
+          unreadable.set(schedule.id, unknownReasonOf({ schedule, error }));
           onCallBySchedule.set(schedule.id, []);
         }
       }),

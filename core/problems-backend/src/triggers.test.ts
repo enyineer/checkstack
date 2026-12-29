@@ -48,7 +48,7 @@ describe("problem automation triggers", () => {
       deescalated: null,
       closed: "resolved",
       muted: null,
-      unmuted: null,
+      unmuted: "unmuted",
       linked: null,
       unlinked: null,
       responder: null,

@@ -275,12 +275,12 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
     await testDb.pool.query("UPDATE system_health_checks SET enabled = true");
   });
 
-  it("a catalog that does not answer is an error, never a removed environment", async () => {
+  it("a catalog that does not answer never looks like a removed environment", async () => {
     const prod = { ...slice, environmentId: "prod" };
     environments = [{ id: "prod", name: "Production" }];
     expect((await recorder.getSliceState({ slice: prod })).kind).toBe("active");
     environments = new Error("catalog down");
-    await expect(recorder.getSliceState({ slice: prod })).rejects.toThrow("catalog down");
+    expect((await recorder.getSliceState({ slice: prod })).kind).toBe("active");
     // An answer without the environment is what removes it.
     environments = [{ id: "dev", name: "Development" }];
     expect(await recorder.getSliceState({ slice: prod })).toEqual({ kind: "unassigned" });

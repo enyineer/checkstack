@@ -43,7 +43,13 @@ import * as schema from "./schema";
 import { createProblemsRegistry } from "./registry";
 import { createProblemsService } from "./service";
 import { createProblemStore, type ProblemsDb } from "./store";
-import { createOutboxStore, dispatchOutbox, outboxIdempotencyKey } from "./outbox";
+import {
+  createOutboxStore,
+  dispatchOutbox,
+  emitRemoved,
+  MAX_OUTBOX_ATTEMPTS,
+  outboxIdempotencyKey,
+} from "./outbox";
 
 const migrationsFolder = resolve(dirname(fileURLToPath(import.meta.url)), "..", "drizzle");
 const MIN = 60_000;
@@ -80,6 +86,8 @@ function setup({ now }: { now: { value: Date } }) {
   const sent: Sent[] = [];
   const triggers: Array<{ event: ProblemTriggerEvent; payload: ProblemTriggerPayload }> = [];
   const timers: Array<{ problemId: string; closeAt: Date }> = [];
+  /** Set to make every notification of a kind fail. */
+  const faults: { notify?: Error } = {};
   const register = <TKey extends ProblemKey, TEvidence extends ProblemEvidence>(
     kind: ProblemKind<TKey, TEvidence>,
   ) => {
@@ -88,6 +96,7 @@ function setup({ now }: { now: { value: Date } }) {
       pluginId: kind.ownerPluginId,
       registration: {
         notify: async ({ message, idempotencyKey, problem, defaultFollowerUserIds }) => {
+          if (faults.notify) throw faults.notify;
           sent.push({ kindId: kind.id, message, idempotencyKey, problemId: problem.id, defaultFollowerUserIds });
         },
       },
@@ -109,10 +118,22 @@ function setup({ now }: { now: { value: Date } }) {
   const mute = service.muteHandle({
     muteKind: registry.addMuteSource({ source: muteSource, pluginId: "fakemaint" }),
   });
+  const emitTrigger = async ({
+    event,
+    payload,
+  }: {
+    event: ProblemTriggerEvent;
+    payload: ProblemTriggerPayload;
+  }) => {
+    triggers.push({ event, payload });
+  };
   const store = createProblemStore({ db });
   const outbox = createOutboxStore({ db });
   service.attachRuntime({
     store,
+    announceRemoved: async ({ tx, rows }) => {
+      await emitRemoved({ tx, rows, registry, emitTrigger, now: now.value });
+    },
     auth: fakeAuth,
     now: () => now.value,
     logger: { warn: () => {}, debug: () => {} },
@@ -129,9 +150,7 @@ function setup({ now }: { now: { value: Date } }) {
       registry,
       now: () => now.value,
       defaultFollowers: async () => ["admin-1"],
-      emitTrigger: async (emitted) => {
-        triggers.push(emitted);
-      },
+      emitTrigger,
       logger: { warn: () => {} },
     });
   /** Advance the clock and fire every due timer (what the timer jobs do). */
@@ -142,7 +161,7 @@ function setup({ now }: { now: { value: Date } }) {
     }
     await drain();
   };
-  return { service, store, outbox, sent, triggers, timers, health, satellite, anomaly, drain, advance, registry, mutedSystems, mute };
+  return { service, store, outbox, sent, faults, triggers, emitTrigger, timers, health, satellite, anomaly, drain, advance, registry, mutedSystems, mute };
 }
 
 const systemKey = { systemId: "sys-1", environmentId: null };
@@ -457,6 +476,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
       evidence: { failingChecks: ["http"] },
       observedAt: now.value,
     });
+    await env.outbox.announceNext({ now: now.value, announce: async () => undefined });
     // "Crash": the row is claimed (and the message sent) but never stamped.
     const claimed = await env.outbox.claim({ now: now.value, leaseMs: 60_000, limit: 10 });
     expect(claimed).toHaveLength(1);
@@ -484,6 +504,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
         observedAt: now.value,
       });
     }
+    while (await env.outbox.announceNext({ now: now.value, announce: async () => undefined }));
     const second = createOutboxStore({ db: testDb.openPool({ max: 2 }).db });
     const [a, b] = await Promise.all([
       env.outbox.claim({ now: now.value, leaseMs: 60_000, limit: 15 }),
@@ -492,6 +513,172 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     const ids = [...a, ...b].map((row) => row.id);
     expect(ids).toHaveLength(20);
     expect(new Set(ids).size).toBe(20);
+  });
+
+  const reportBad = (env: ReturnType<typeof setup>, at: Date, systemId = "sys-1") =>
+    env.health.report({
+      key: { systemId, environmentId: null },
+      condition: "bad",
+      story: fixtureStory(),
+      severity: "error",
+      title: "Down",
+      evidence: { failingChecks: ["http"] },
+      observedAt: at,
+    });
+
+  it("GUARD: a notification that keeps failing neither delays nor loses the triggers", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    env.faults.notify = new Error("mail server down");
+    await reportBad(env, now.value, "sys-1");
+    await reportBad(env, now.value, "sys-2");
+    await env.drain();
+    expect(env.triggers.map((t) => [t.event, t.payload.systemId])).toEqual([
+      ["opened", "sys-1"],
+      ["opened", "sys-2"],
+    ]);
+    // The end is announced too, although the opening is still being retried.
+    now.value = new Date(now.value.getTime() + 1000);
+    await env.health.report({
+      key: systemKey,
+      condition: "clear",
+      title: "Down",
+      evidence: { failingChecks: [] },
+      observedAt: now.value,
+    });
+    await env.advance(2 * MIN);
+    expect(env.triggers.filter((t) => t.payload.systemId === "sys-1").map((t) => t.event)).toEqual([
+      "opened",
+      "recovered",
+      "resolved",
+    ]);
+    for (let i = 0; i < 4 * MAX_OUTBOX_ATTEMPTS; i++) await env.advance(16 * MIN);
+    expect(await env.outbox.pendingCount()).toBe(0);
+    expect(env.triggers).toHaveLength(4);
+    expect(env.sent).toEqual([]);
+  });
+
+  it("GUARD: concurrent dispatchers announce every trigger exactly once, with a slow notification", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    for (let i = 0; i < 12; i++) await reportBad(env, now.value, `sys-${i}`);
+    const other = testDb.openPool({ max: 4 }).db;
+    const drainOn = (database: ProblemsDb) =>
+      dispatchOutbox({
+        db: database,
+        outbox: createOutboxStore({ db: database }),
+        registry: env.registry,
+        now: () => now.value,
+        // Every claim is already expired: another instance may take it again.
+        leaseMs: -1,
+        defaultFollowers: async () => [],
+        emitTrigger: env.emitTrigger,
+        logger: { warn: () => {} },
+      });
+    await Promise.all([drainOn(db), drainOn(other), drainOn(other)]);
+    expect(env.triggers).toHaveLength(12);
+    expect(new Set(env.triggers.map((t) => t.payload.problemId)).size).toBe(12);
+  });
+
+  it("GUARD: a trigger that cannot be recorded stays due and rolls back", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    await reportBad(env, now.value);
+    await dispatchOutbox({
+      db,
+      outbox: env.outbox,
+      registry: env.registry,
+      now: () => now.value,
+      defaultFollowers: async () => [],
+      emitTrigger: async () => {
+        throw new Error("database gone");
+      },
+      logger: { warn: () => {} },
+    });
+    expect(env.triggers).toEqual([]);
+    await env.drain();
+    expect(env.triggers.map((t) => t.event)).toEqual(["opened"]);
+    expect(env.sent.map((s) => s.message)).toEqual(["opened"]);
+  });
+
+  it("GUARD: deleting an open problem announces it as resolved; a closed one is silent", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    await reportBad(env, now.value, "sys-1");
+    await reportBad(env, now.value, "sys-2");
+    await env.drain();
+    env.triggers.length = 0;
+    expect(await env.health.closeActive({ key: { ...systemKey, systemId: "sys-2" }, reason: "Paused" })).toBe(true);
+    await env.drain();
+    expect(env.triggers.map((t) => [t.event, t.payload.systemId])).toEqual([["resolved", "sys-2"]]);
+    expect(env.sent.map((s) => s.message)).toEqual(["opened", "opened", "recovered"]);
+    env.triggers.length = 0;
+    expect(await env.health.deleteForSubject({ systemId: "sys-1" })).toBe(1);
+    expect(await env.health.deleteForSubject({ systemId: "sys-2" })).toBe(1);
+    expect(env.triggers.map((t) => [t.event, t.payload.systemId, t.payload.state])).toEqual([
+      ["resolved", "sys-1", "closed"],
+    ]);
+  });
+
+  it("GUARD: a report from a clock that runs ahead does not hide the reports after it", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    await reportBad(env, new Date(now.value.getTime() + 30 * MIN));
+    const [row] = await db.select().from(schema.problems);
+    expect(row).toMatchObject({ observedAt: now.value, openedAt: now.value });
+    now.value = new Date(now.value.getTime() + MIN);
+    const clear = await env.health.report({
+      key: systemKey,
+      condition: "clear",
+      title: "Down",
+      evidence: { failingChecks: [] },
+      observedAt: now.value,
+    });
+    expect(clear.state).toBe("recovering");
+  });
+
+  it("listActiveProblems tells the times a problem started apart, and leaves out what is over", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const { problemId } = await reportBad(env, now.value);
+    const first = await env.service.listActiveProblems({});
+    expect(first).toEqual([
+      {
+        id: problemId ?? "",
+        systemId: "sys-1",
+        title: "Down",
+        severity: "error",
+        muted: false,
+        episode: 1,
+        noticedAt: now.value,
+        lastBadAt: now.value,
+        recovering: false,
+      },
+    ]);
+    await env.health.report({
+      key: systemKey,
+      condition: "clear",
+      title: "Down",
+      evidence: { failingChecks: [] },
+      observedAt: now.value,
+    });
+    expect((await env.service.listActiveProblems({}))[0]?.recovering).toBe(true);
+    await env.advance(3 * MIN);
+    expect(await env.service.listActiveProblems({ problemIds: [problemId ?? ""] })).toEqual([]);
+    env.mutedSystems.add("sys-1");
+    await reportBad(env, now.value);
+    const [again] = await env.service.listActiveProblems({ problemIds: [problemId ?? ""] });
+    expect(again).toMatchObject({ id: problemId ?? "", muted: true, noticedAt: now.value });
+    expect(again?.episode).toBeGreaterThan(1);
+    // The end of the silence is news, but not another start.
+    env.mutedSystems.delete("sys-1");
+    now.value = new Date(now.value.getTime() + MIN);
+    await env.mute.ended({ muteId: "mw-1" });
+    const [after] = await env.service.listActiveProblems({});
+    expect(after).toMatchObject({ muted: false, episode: again?.episode ?? 0, noticedAt: now.value });
+    expect(await env.service.listActiveProblems({ afterId: problemId ?? "" })).toEqual([]);
+    await env.drain();
+    expect(env.triggers.at(-1)?.event).toBe("unmuted");
   });
 
   it("passes the gate-rule holders as default followers for admin-only kinds", async () => {
@@ -640,7 +827,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     });
     expect(await env.satellite.deleteForSubject({ satelliteId: "sat-1" })).toBe(1);
     expect(await env.satellite.deleteForSubject({ satelliteId: "sat-2" })).toBe(0);
-    expect(await env.store.deleteForSystem({ systemId: "sys-1" })).toBe(1);
+    expect(await env.store.deleteForSystem({ systemId: "sys-1", announce: async () => {} })).toBe(1);
     const rows = await pool.query("SELECT count(*)::int AS n FROM problems");
     expect(rows.rows[0].n).toBe(0);
     const orphans = await pool.query("SELECT count(*)::int AS n FROM problem_outbox");

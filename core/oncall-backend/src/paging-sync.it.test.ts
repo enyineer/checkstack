@@ -57,16 +57,21 @@ describe.skipIf(!isIntegrationEnabled())(
 
     const newPage = async () => {
       const { page } = await pages.openPage({
-        id: crypto.randomUUID(),
-        systemId: `sys-${crypto.randomUUID()}`,
-        problemId: null,
-        incidentId: null,
-        title: "Checkout is down",
-        severity: "critical",
-        source: "manual",
-        policyId: null,
-        scheduleId: null,
-        openedByUserId: null,
+        page: {
+          id: crypto.randomUUID(),
+          problemEpisode: null,
+          openedAt: now(),
+          handoffDueAt: null,
+          systemId: `sys-${crypto.randomUUID()}`,
+          problemId: null,
+          incidentId: null,
+          title: "Checkout is down",
+          severity: "critical",
+          source: "manual",
+          policyId: null,
+          scheduleId: null,
+          openedByUserId: null,
+        },
       });
       return page;
     };
@@ -231,7 +236,8 @@ describe.skipIf(!isIntegrationEnabled())(
         type: "opened",
         payload: { at: now().toISOString() },
       });
-      await pages.deleteForSystem({ systemId: page.systemId });
+      await pages.hideForDeletedSystem({ systemId: page.systemId, at: now() });
+      await pages.purgeDeletedSystems({ giveUpBefore: now() });
       expect(
         await store.nextPending({ pageId: page.id, targetId: other.id }),
       ).toBeUndefined();
@@ -280,17 +286,22 @@ describe.skipIf(!isIntegrationEnabled())(
           await store.updateTarget({ id: row.id, patch: { enabled: false } });
       }
       const page = await newPage();
-      await sync.record({ pageId: page.id, type: "opened", payload: {} });
+      await testDb.db.transaction(async (tx) => {
+        await sync.record({ pageId: page.id, type: "opened", payload: {}, tx });
+      });
       await pages.acknowledge({
         id: page.id,
         userId: "alice",
         via: "ui",
         at: now(),
-      });
-      await sync.record({
-        pageId: page.id,
-        type: "acknowledged",
-        payload: { userId: "alice", via: "ui" },
+        onWritten: async ({ tx }) => {
+          await sync.record({
+            pageId: page.id,
+            type: "acknowledged",
+            payload: { userId: "alice", via: "ui" },
+            tx,
+          });
+        },
       });
       expect(
         await sync.drain({ pageId: page.id, targetId: target.id }),

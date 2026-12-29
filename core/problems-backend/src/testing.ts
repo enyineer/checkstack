@@ -23,7 +23,12 @@ import type * as schema from "./schema";
 import { createProblemsRegistry } from "./registry";
 import { createProblemsService } from "./service";
 import { createProblemStore } from "./store";
-import { createOutboxStore, dispatchOutbox } from "./outbox";
+import {
+  createOutboxStore,
+  dispatchOutbox,
+  emitRemoved,
+  type ProblemTriggerEmitter,
+} from "./outbox";
 import type {
   ProblemKindExtensionPoint,
   ProblemLinkTypeExtensionPoint,
@@ -56,6 +61,9 @@ export function createProblemsTestEnv({
 }) {
   /** Every automation trigger the outbox emitted, in order (`problemHooks`). */
   const triggers: Array<{ event: ProblemTriggerEvent; payload: ProblemTriggerPayload }> = [];
+  const emitTrigger: ProblemTriggerEmitter = async ({ tx: _tx, ...emitted }) => {
+    triggers.push(emitted);
+  };
   const registry = createProblemsRegistry();
   const service = createProblemsService({ registry });
   const store = createProblemStore({ db });
@@ -69,6 +77,9 @@ export function createProblemsTestEnv({
     userNames: async ({ ids }) => new Map(ids.map((id) => [id, id] as const)),
     scheduleTimer: async () => {},
     scheduleDispatch: async () => {},
+    announceRemoved: async ({ tx, rows }) => {
+      await emitRemoved({ tx, rows, registry, emitTrigger, now: now.value });
+    },
   });
 
   /** The extension point as a plugin with id `pluginId` gets it. */
@@ -99,9 +110,7 @@ export function createProblemsTestEnv({
       registry,
       now: () => now.value,
       defaultFollowers: async () => [],
-      emitTrigger: async (emitted) => {
-        triggers.push(emitted);
-      },
+      emitTrigger,
       logger: { warn: () => {} },
     });
 

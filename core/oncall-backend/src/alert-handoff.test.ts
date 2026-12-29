@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createAlertHandoff } from "./alert-handoff";
+import type { PageRow } from "./page-store";
 
 const KEY = "svc-key-SECRET-123";
 const page = {
@@ -7,17 +8,20 @@ const page = {
   systemId: "s1",
   severity: "critical",
   externalAlertId: "ext-1",
-} as never;
+  handoffTarget: null,
+} as unknown as PageRow;
 
 function build({
   kind = "external" as "builtin" | "external",
   secretName = "goalert-key" as string | null,
   alerts = true,
+  closeFails = true,
   pageUrl = "https://checkstack.test/oncall/pages/pg1" as string | null,
 }: {
   kind?: "builtin" | "external";
   secretName?: string | null;
   alerts?: boolean;
+  closeFails?: boolean;
   pageUrl?: string | null;
 } = {}) {
   const created: unknown[] = [];
@@ -34,7 +38,7 @@ function build({
     },
     resolveAlert: async (a: unknown) => {
       resolved.push(a);
-      throw new Error(`boom with ${KEY}`);
+      if (closeFails) throw new Error(`boom with ${KEY}`);
     },
   };
   const handoff = createAlertHandoff({
@@ -66,7 +70,7 @@ function build({
 describe("alert hand-off", () => {
   test("raises an alert keyed by the page id with the service key from the secret", async () => {
     const t = build();
-    const out = await t.handoff.open({ page, summary: "Down" });
+    const out = await t.handoff.open({ page, summary: "Down", onTarget: async () => {} });
     expect(out).toEqual({ externalAlertId: "ext-1", provider: "GoAlert" });
     expect(t.created).toEqual([
       expect.objectContaining({
@@ -79,7 +83,7 @@ describe("alert hand-off", () => {
   });
   test("passes severity, priority, escalation target and a link back to the page", async () => {
     const t = build();
-    await t.handoff.open({ page, summary: "Down" });
+    await t.handoff.open({ page, summary: "Down", onTarget: async () => {} });
     expect(t.created[0]).toMatchObject({
       severity: "critical",
       priority: "P1",
@@ -94,7 +98,7 @@ describe("alert hand-off", () => {
   });
   test("without a public URL there are no links", async () => {
     const t = build({ pageUrl: null });
-    await t.handoff.open({ page, summary: "Down" });
+    await t.handoff.open({ page, summary: "Down", onTarget: async () => {} });
     expect(t.created[0]).toMatchObject({ links: [] });
   });
   test("no hand-off for a builtin schedule, no secret, or a provider without the alerts capability", async () => {
@@ -103,8 +107,50 @@ describe("alert hand-off", () => {
       { secretName: null },
       { alerts: false },
     ]) {
-      expect(await build(opts).handoff.open({ page, summary: "x" })).toBeNull();
+      expect(await build(opts).handoff.open({ page, summary: "x", onTarget: async () => {} })).toBeNull();
     }
+  });
+  test("says where it goes before anything is raised there", async () => {
+    const t = build();
+    const targets: unknown[] = [];
+    await t.handoff.open({
+      page,
+      summary: "Down",
+      onTarget: async (target) => {
+        expect(t.created).toEqual([]);
+        targets.push(target);
+      },
+    });
+    expect(targets).toEqual([
+      {
+        providerId: "oncall-goalert.goalert",
+        connectionId: "conn",
+        secretName: "goalert-key",
+      },
+    ]);
+  });
+  test("closes where it was raised, also when the system uses another schedule or none now", async () => {
+    const t = build({ secretName: null, closeFails: false });
+    await t.handoff.close({
+      page: {
+        ...page,
+        externalAlertId: null,
+        handoffTarget: {
+          providerId: "oncall-goalert.goalert",
+          connectionId: "old-conn",
+          secretName: "old-key",
+        },
+      },
+    });
+    expect(t.resolved).toEqual([
+      // Raised without an answer: known there by the key it was raised with.
+      { connectionId: "old-conn", externalServiceId: KEY, externalAlertId: "pg1" },
+    ]);
+  });
+  test("a place that is not known anymore is a failure, not closed", async () => {
+    const t = build({ secretName: null, closeFails: false });
+    await expect(t.handoff.close({ page })).rejects.toThrow();
+    expect(t.resolved).toEqual([]);
   });
   test("a failing close never logs the key", async () => {
     const t = build();

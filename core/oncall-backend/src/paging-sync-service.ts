@@ -14,6 +14,7 @@ import {
   type SyncOutboxRow,
   type SyncTargetRow,
 } from "./paging-sync-store";
+import type { OncallTransaction } from "./service";
 
 /** Delivery attempts of one event before it is given up on (and the page timeline says so). */
 export const SYNC_MAX_ATTEMPTS = 8;
@@ -110,28 +111,31 @@ export class PagingSyncService {
   }
 
   /**
-   * Queue one lifecycle event for every enabled target. Never throws: the page
-   * transition it follows already happened. A queueing failure is logged and
-   * put on the page timeline.
+   * Queue one lifecycle event for every enabled target, in the transaction of
+   * the page change it reports: a change is never stored without it. Returns
+   * what starts the delivery, to be called once the change is committed.
    */
   async record({
     pageId,
     type,
     payload,
     exceptProviderId = null,
+    tx,
   }: {
     pageId: string;
     type: SyncEventType;
     payload: Omit<SyncEventPayload, "at"> & { at?: Date };
     exceptProviderId?: string | null;
-  }): Promise<void> {
-    try {
-      const rows = await this.deps.store.enqueue({
-        pageId,
-        type,
-        payload: { ...payload, at: (payload.at ?? this.now()).toISOString() },
-        exceptProviderId,
-      });
+    tx: OncallTransaction;
+  }): Promise<() => Promise<void>> {
+    const rows = await this.deps.store.enqueue({
+      pageId,
+      type,
+      payload: { ...payload, at: (payload.at ?? this.now()).toISOString() },
+      exceptProviderId,
+      tx,
+    });
+    return async () => {
       for (const row of rows) {
         try {
           await this.deps.schedule({
@@ -147,26 +151,7 @@ export class PagingSyncService {
           );
         }
       }
-    } catch (error) {
-      const message = extractErrorMessage(error, "unknown error").slice(
-        0,
-        MAX_ERROR_CHARS,
-      );
-      this.deps.logger.error(
-        `Could not queue the ${type} sync of page ${pageId}: ${message}`,
-      );
-      await this.deps.pageStore
-        .addEvents({
-          pageId,
-          events: [
-            {
-              type: "sync_failed",
-              detail: `The ${type} event could not be queued for the external incident systems: ${message}`,
-            },
-          ],
-        })
-        .catch(() => {});
-    }
+    };
   }
 
   /**

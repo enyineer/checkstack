@@ -1,4 +1,18 @@
-import { and, asc, desc, eq, inArray, lte, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  not,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type {
   PageAckVia,
@@ -6,6 +20,7 @@ import type {
   PageSource,
 } from "@checkstack/oncall-common";
 import * as schema from "./schema";
+import type { OncallTransaction } from "./service";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -35,60 +50,121 @@ export interface NewPageEvent {
 }
 
 
+/** Runs in the transaction of a page change: what it writes commits with the change or not at all. */
+export type PageWriteHook = (args: {
+  tx: OncallTransaction;
+  page: PageRow;
+}) => Promise<void>;
+
+/** What is stored together with a change of a page. */
+export interface PageChange {
+  events?: NewPageEvent[];
+  onWritten?: PageWriteHook;
+}
+
+const ACTIVE = ["open", "acknowledged"];
+
+const eventRow = ({
+  pageId,
+  event,
+}: {
+  pageId: string;
+  event: NewPageEvent;
+}): typeof schema.pageEvents.$inferInsert => ({
+  id: crypto.randomUUID(),
+  pageId,
+  at: event.at ?? new Date(),
+  type: event.type,
+  level: event.level ?? null,
+  cycle: event.cycle ?? null,
+  userId: event.userId ?? null,
+  channel: event.channel ?? null,
+  detail: event.detail ?? null,
+  notificationId: event.notificationId ?? null,
+});
+
+/**
+ * The alert in the other tool must end when the page is answered or over: due
+ * at once when it was raised, or may have been, and is not closed yet.
+ */
+const handoffDueWhenEnded = ({ at }: { at: Date }) =>
+  sql`
+    CASE WHEN ${schema.pages.externalClosedAt} IS NULL
+        AND (${schema.pages.externalAlertId} IS NOT NULL OR ${schema.pages.handoffDueAt} IS NOT NULL)
+        THEN ${sql.param(at, schema.pages.handoffDueAt)}::timestamp END
+  `;
+
 /**
  * Durable page state. Every transition is a conditional UPDATE (`WHERE status`
  * and, for escalation, the position the caller saw), so two pods racing on the
  * same page can never both win; the loser gets `false` / `undefined` and does
- * nothing.
+ * nothing. The timeline, the events for other plugins and the messages to other
+ * tools are written in the transaction of the transition: a page never changes
+ * without them, and a failed change can simply be tried again.
  */
 export class PageStore {
   constructor(private readonly db: Db) {}
 
+  /** Run a conditional update and store what belongs to it, when it applied. */
+  private async change({
+    events = [],
+    onWritten,
+    update,
+  }: PageChange & {
+    update: (args: { tx: OncallTransaction }) => Promise<PageRow | undefined>;
+  }): Promise<PageRow | undefined> {
+    return this.db.transaction(async (tx) => {
+      const page = await update({ tx });
+      if (!page) return;
+      if (events.length > 0) {
+        await tx
+          .insert(schema.pageEvents)
+          .values(events.map((event) => eventRow({ pageId: page.id, event })))
+          .onConflictDoNothing();
+      }
+      await onWritten?.({ tx, page });
+      return page;
+    });
+  }
+
   /**
-   * Insert a new open page, or return the active one of the same system and
-   * problem (`created: false`).
+   * Insert a new open page, or return the one that is already there
+   * (`created: false`): the active page of the same system and problem, or the
+   * page of the same time the problem started, whatever became of it.
    */
   async openPage({
-    id,
-    systemId,
-    problemId,
-    incidentId,
-    title,
-    severity,
-    source,
-    policyId,
-    scheduleId,
-    openedByUserId,
-  }: {
-    id: string;
-    systemId: string;
-    problemId: string | null;
-    incidentId: string | null;
-    title: string;
-    severity: string | null;
-    source: PageSource;
-    policyId: string | null;
-    scheduleId: string | null;
-    openedByUserId: string | null;
+    page: input,
+    ...change
+  }: PageChange & {
+    page: {
+      id: string;
+      systemId: string;
+      problemId: string | null;
+      problemEpisode: number | null;
+      incidentId: string | null;
+      title: string;
+      severity: string | null;
+      source: PageSource;
+      policyId: string | null;
+      scheduleId: string | null;
+      openedByUserId: string | null;
+      openedAt: Date;
+      /** When to raise the alert in another tool; null when nothing does that. */
+      handoffDueAt: Date | null;
+    };
   }): Promise<{ page: PageRow; created: boolean }> {
-    const dedupeKey = pageDedupeKey({ systemId, problemId });
-    const [inserted] = await this.db
-      .insert(schema.pages)
-      .values({
-        id,
-        systemId,
-        problemId,
-        incidentId,
-        dedupeKey,
-        title,
-        severity,
-        source,
-        policyId,
-        scheduleId,
-        openedByUserId,
-      })
-      .onConflictDoNothing()
-      .returning();
+    const dedupeKey = pageDedupeKey(input);
+    const inserted = await this.change({
+      ...change,
+      update: async ({ tx }) => {
+        const [row] = await tx
+          .insert(schema.pages)
+          .values({ ...input, dedupeKey })
+          .onConflictDoNothing()
+          .returning();
+        return row;
+      },
+    });
     if (inserted) return { page: inserted, created: true };
     const [existing] = await this.db
       .select()
@@ -96,26 +172,45 @@ export class PageStore {
       .where(
         and(
           eq(schema.pages.dedupeKey, dedupeKey),
-          inArray(schema.pages.status, ["open", "acknowledged"]),
+          or(
+            inArray(schema.pages.status, ACTIVE),
+            input.problemEpisode === null
+              ? undefined
+              : eq(schema.pages.problemEpisode, input.problemEpisode),
+          ),
         ),
       )
+      .orderBy(desc(schema.pages.openedAt))
       .limit(1);
-    if (!existing) {
-      // The active page closed between the insert and the read: retry once.
-      return this.openPage({
-        id,
-        systemId,
-        problemId,
-        incidentId,
-        title,
-        severity,
-        source,
-        policyId,
-        scheduleId,
-        openedByUserId,
-      });
-    }
+    // The active page closed between the insert and the read: retry once.
+    if (!existing) return this.openPage({ page: input, ...change });
     return { page: existing, created: false };
+  }
+
+  /** Every page raised for these problems, whatever its state. */
+  async pagesOfProblems({
+    problemIds,
+  }: {
+    problemIds: string[];
+  }): Promise<PageRow[]> {
+    if (problemIds.length === 0) return [];
+    return this.db
+      .select()
+      .from(schema.pages)
+      .where(inArray(schema.pages.problemId, problemIds));
+  }
+
+  /** Active pages that belong to a problem. */
+  async activeProblemPages(): Promise<PageRow[]> {
+    return this.db
+      .select()
+      .from(schema.pages)
+      .where(
+        and(
+          isNotNull(schema.pages.problemId),
+          inArray(schema.pages.status, ACTIVE),
+        ),
+      );
   }
 
   async getPage({ id }: { id: string }): Promise<PageRow | undefined> {
@@ -138,7 +233,7 @@ export class PageStore {
   }): Promise<PageRow[]> {
     const statusFilter =
       filter === "active"
-        ? inArray(schema.pages.status, ["open", "acknowledged"])
+        ? inArray(schema.pages.status, ACTIVE)
         : filter === "history"
           ? inArray(schema.pages.status, ["resolved", "expired"])
           : undefined;
@@ -151,7 +246,9 @@ export class PageStore {
     return this.db
       .select()
       .from(schema.pages)
-      .where(and(statusFilter, systemFilter))
+      .where(
+        and(statusFilter, systemFilter, isNull(schema.pages.systemDeletedAt)),
+      )
       .orderBy(desc(schema.pages.openedAt), desc(schema.pages.id))
       .limit(limit);
   }
@@ -168,7 +265,7 @@ export class PageStore {
       .where(
         and(
           eq(schema.pages.problemId, problemId),
-          inArray(schema.pages.status, ["open", "acknowledged"]),
+          inArray(schema.pages.status, ACTIVE),
         ),
       );
   }
@@ -185,7 +282,7 @@ export class PageStore {
       .where(
         and(
           eq(schema.pages.incidentId, incidentId),
-          inArray(schema.pages.status, ["open", "acknowledged"]),
+          inArray(schema.pages.status, ACTIVE),
         ),
       );
   }
@@ -224,12 +321,15 @@ export class PageStore {
       .where(
         and(
           eq(schema.pages.systemId, systemId),
-          inArray(schema.pages.status, ["open", "acknowledged"]),
+          inArray(schema.pages.status, ACTIVE),
         ),
       );
   }
 
-  /** Open pages whose escalation timer is overdue (the sweep's backstop). */
+  /**
+   * Open pages whose escalation timer is overdue, and open pages nobody was
+   * alerted for yet, which have no timer (the sweep's backstop).
+   */
   async duePages({
     now,
     graceMs,
@@ -239,13 +339,20 @@ export class PageStore {
     graceMs: number;
     limit: number;
   }): Promise<PageRow[]> {
+    const cutoff = new Date(now.getTime() - graceMs);
     return this.db
       .select()
       .from(schema.pages)
       .where(
         and(
           eq(schema.pages.status, "open"),
-          lte(schema.pages.nextEscalationAt, new Date(now.getTime() - graceMs)),
+          or(
+            lte(schema.pages.nextEscalationAt, cutoff),
+            and(
+              isNull(schema.pages.nextEscalationAt),
+              lte(schema.pages.openedAt, cutoff),
+            ),
+          ),
         ),
       )
       .orderBy(asc(schema.pages.nextEscalationAt))
@@ -253,9 +360,9 @@ export class PageStore {
   }
 
   /**
-   * Move an open page to a position and arm its timer. Conditional on the page
-   * still being open and not already past that position, so a retried or
-   * duplicated step is harmless. Returns the page, or undefined when it no
+   * Move an open page to a position and arm its timer, for the first time:
+   * conditional on the page still being open and not already there or past it,
+   * so of a retried or duplicated step only one does it. Undefined when it no
    * longer applies.
    */
   async enterPosition({
@@ -263,117 +370,302 @@ export class PageStore {
     level,
     cycle,
     nextEscalationAt,
-  }: {
+    ...change
+  }: PageChange & {
     id: string;
     level: number;
     cycle: number;
     nextEscalationAt: Date;
   }): Promise<PageRow | undefined> {
-    const [row] = await this.db
-      .update(schema.pages)
-      .set({
-        currentLevel: level,
-        cycle,
-        nextEscalationAt,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(schema.pages.id, id),
-          eq(schema.pages.status, "open"),
-          // Not past (level, cycle): a position is ordered by cycle, then level.
-          sql`(${schema.pages.cycle}, ${schema.pages.currentLevel}) <= (${cycle}, ${level})`,
-        ),
-      )
-      .returning();
-    return row;
+    return this.change({
+      ...change,
+      update: async ({ tx }) => {
+        const [row] = await tx
+          .update(schema.pages)
+          .set({
+            currentLevel: level,
+            cycle,
+            nextEscalationAt,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(schema.pages.id, id),
+              eq(schema.pages.status, "open"),
+              // A position is ordered by cycle, then level. A page that was just
+              // opened is at the first one without having alerted anybody.
+              or(
+                sql`(${schema.pages.cycle}, ${schema.pages.currentLevel}) < (${cycle}, ${level})`,
+                and(
+                  eq(schema.pages.cycle, cycle),
+                  eq(schema.pages.currentLevel, level),
+                  isNull(schema.pages.nextEscalationAt),
+                ),
+              ),
+            ),
+          )
+          .returning();
+        return row;
+      },
+    });
   }
 
-  /** open -> acknowledged. False when the page was not open. */
+  /**
+   * Start the overdue timer of an open page again, without moving it. Undefined
+   * when the page moved, ended, or somebody else just did it.
+   */
+  async rearm({
+    id,
+    level,
+    cycle,
+    now,
+    nextEscalationAt,
+    ...change
+  }: PageChange & {
+    id: string;
+    level: number;
+    cycle: number;
+    now: Date;
+    nextEscalationAt: Date;
+  }): Promise<PageRow | undefined> {
+    return this.change({
+      ...change,
+      update: async ({ tx }) => {
+        const [row] = await tx
+          .update(schema.pages)
+          .set({ nextEscalationAt, updatedAt: now })
+          .where(
+            and(
+              eq(schema.pages.id, id),
+              eq(schema.pages.status, "open"),
+              eq(schema.pages.currentLevel, level),
+              eq(schema.pages.cycle, cycle),
+              lte(schema.pages.nextEscalationAt, now),
+            ),
+          )
+          .returning();
+        return row;
+      },
+    });
+  }
+
+  /** open -> acknowledged. Undefined when the page was not open. */
   async acknowledge({
     id,
     userId,
     via,
     at,
-  }: {
+    ...change
+  }: PageChange & {
     id: string;
     userId: string;
     via: PageAckVia;
     at: Date;
   }): Promise<PageRow | undefined> {
-    const [row] = await this.db
-      .update(schema.pages)
-      .set({
+    return this.end({
+      ...change,
+      id,
+      from: ["open"],
+      at,
+      set: {
         status: "acknowledged",
         acknowledgedAt: at,
         acknowledgedByUserId: userId,
         acknowledgedVia: via,
-        nextEscalationAt: null,
-        updatedAt: at,
-      })
-      .where(and(eq(schema.pages.id, id), eq(schema.pages.status, "open")))
-      .returning();
-    return row;
+      },
+    });
   }
 
   /** open|acknowledged -> resolved. */
   async resolve({
     id,
     at,
-  }: {
-    id: string;
-    at: Date;
-  }): Promise<PageRow | undefined> {
-    const [row] = await this.db
-      .update(schema.pages)
-      .set({
-        status: "resolved",
-        resolvedAt: at,
-        nextEscalationAt: null,
-        updatedAt: at,
-      })
-      .where(
-        and(
-          eq(schema.pages.id, id),
-          inArray(schema.pages.status, ["open", "acknowledged"]),
-        ),
-      )
-      .returning();
-    return row;
+    ...change
+  }: PageChange & { id: string; at: Date }): Promise<PageRow | undefined> {
+    return this.end({
+      ...change,
+      id,
+      from: ACTIVE,
+      at,
+      set: { status: "resolved", resolvedAt: at },
+    });
   }
 
   /** open -> expired (nobody answered). */
   async expire({
     id,
     at,
+    ...change
+  }: PageChange & { id: string; at: Date }): Promise<PageRow | undefined> {
+    return this.end({
+      ...change,
+      id,
+      from: ["open"],
+      at,
+      set: { status: "expired", expiredAt: at },
+    });
+  }
+
+  /** Leave `from` for a state that needs nobody's answer anymore. */
+  private async end({
+    id,
+    from,
+    at,
+    set,
+    ...change
+  }: PageChange & {
+    id: string;
+    from: string[];
+    at: Date;
+    set: Partial<typeof schema.pages.$inferInsert>;
+  }): Promise<PageRow | undefined> {
+    return this.change({
+      ...change,
+      update: async ({ tx }) => {
+        const [row] = await tx
+          .update(schema.pages)
+          .set({
+            ...set,
+            nextEscalationAt: null,
+            handoffDueAt: handoffDueWhenEnded({ at }),
+            handoffAttempts: 0,
+            updatedAt: at,
+          })
+          .where(and(eq(schema.pages.id, id), inArray(schema.pages.status, from)))
+          .returning();
+        return row;
+      },
+    });
+  }
+
+  // ===========================================================================
+  // The alert in another tool
+  // ===========================================================================
+
+  /**
+   * Take what is left to do for a page's alert in the other tool. The new due
+   * time is the lease: nobody else takes it before then, and a worker that dies
+   * leaves it due again. Undefined when nothing is due.
+   */
+  async claimHandoff({
+    id,
+    now,
+    leaseUntil,
   }: {
     id: string;
-    at: Date;
+    now: Date;
+    leaseUntil: Date;
   }): Promise<PageRow | undefined> {
     const [row] = await this.db
       .update(schema.pages)
       .set({
-        status: "expired",
-        expiredAt: at,
-        nextEscalationAt: null,
-        updatedAt: at,
+        handoffDueAt: leaseUntil,
+        handoffAttempts: sql`${schema.pages.handoffAttempts} + 1`,
       })
-      .where(and(eq(schema.pages.id, id), eq(schema.pages.status, "open")))
+      .where(and(eq(schema.pages.id, id), lte(schema.pages.handoffDueAt, now)))
       .returning();
     return row;
   }
 
-  async setExternalAlert({
+  /** Remember where the alert is about to be raised, before it is. */
+  async setHandoffTarget({
     id,
-    externalAlertId,
+    target,
   }: {
     id: string;
-    externalAlertId: string | null;
+    target: schema.HandoffTarget;
   }): Promise<void> {
     await this.db
       .update(schema.pages)
-      .set({ externalAlertId })
+      .set({ handoffTarget: target })
       .where(eq(schema.pages.id, id));
+  }
+
+  /**
+   * The alert was raised, or there is none to raise. When the page ended in the
+   * meantime, closing it is due at once.
+   */
+  async finishRaise({
+    id,
+    externalAlertId,
+    now,
+    ...change
+  }: PageChange & {
+    id: string;
+    externalAlertId: string | null;
+    now: Date;
+  }): Promise<PageRow | undefined> {
+    return this.change({
+      ...change,
+      update: async ({ tx }) => {
+        const [row] = await tx
+          .update(schema.pages)
+          .set({
+            externalAlertId,
+            externalClosedAt: null,
+            handoffAttempts: 0,
+            handoffDueAt: externalAlertId
+              ? sql`
+                CASE WHEN ${schema.pages.status} <> 'open'
+                                  THEN ${sql.param(now, schema.pages.handoffDueAt)}::timestamp END
+              `
+              : null,
+          })
+          .where(eq(schema.pages.id, id))
+          .returning();
+        return row;
+      },
+    });
+  }
+
+  /**
+   * The rest of an attempt, for whoever still holds the lease: closed there
+   * (`closedAt`), to be tried again (`dueAt`), or given up (neither).
+   */
+  async finishHandoff({
+    id,
+    leaseUntil,
+    closedAt = null,
+    dueAt = null,
+    ...change
+  }: PageChange & {
+    id: string;
+    leaseUntil: Date;
+    closedAt?: Date | null;
+    dueAt?: Date | null;
+  }): Promise<PageRow | undefined> {
+    return this.change({
+      ...change,
+      update: async ({ tx }) => {
+        const [row] = await tx
+          .update(schema.pages)
+          .set({ externalClosedAt: closedAt, handoffDueAt: dueAt })
+          .where(
+            and(
+              eq(schema.pages.id, id),
+              eq(schema.pages.handoffDueAt, leaseUntil),
+            ),
+          )
+          .returning();
+        return row;
+      },
+    });
+  }
+
+  /** Pages with something left to raise or close, whose job was lost. */
+  async dueHandoffs({
+    before,
+    limit,
+  }: {
+    before: Date;
+    limit: number;
+  }): Promise<PageRow[]> {
+    return this.db
+      .select()
+      .from(schema.pages)
+      .where(lte(schema.pages.handoffDueAt, before))
+      .orderBy(asc(schema.pages.handoffDueAt))
+      .limit(limit);
   }
 
   async addEvents({
@@ -384,20 +676,11 @@ export class PageStore {
     events: NewPageEvent[];
   }): Promise<void> {
     if (events.length === 0) return;
-    await this.db.insert(schema.pageEvents).values(
-      events.map((event) => ({
-        id: crypto.randomUUID(),
-        pageId,
-        at: event.at ?? new Date(),
-        type: event.type,
-        level: event.level ?? null,
-        cycle: event.cycle ?? null,
-        userId: event.userId ?? null,
-        channel: event.channel ?? null,
-        detail: event.detail ?? null,
-        notificationId: event.notificationId ?? null,
-      })),
-    );
+    // A person is notified once per position: a repeated step adds nothing.
+    await this.db
+      .insert(schema.pageEvents)
+      .values(events.map((event) => eventRow({ pageId, event })))
+      .onConflictDoNothing();
   }
 
   /** The `notified` event of a platform notification: which page, position and person it paged. */
@@ -436,32 +719,29 @@ export class PageStore {
    * `false` and records nothing.
    */
   async recordCallEvent({
-    pageId,
+    page,
     event,
+    onWritten,
   }: {
-    pageId: string;
+    page: PageRow;
     event: NewPageEvent & {
       type: "declined" | "escalate_requested";
       notificationId: string;
     };
+    onWritten?: PageWriteHook;
   }): Promise<boolean> {
-    const rows = await this.db
-      .insert(schema.pageEvents)
-      .values({
-        id: crypto.randomUUID(),
-        pageId,
-        at: event.at ?? new Date(),
-        type: event.type,
-        level: event.level ?? null,
-        cycle: event.cycle ?? null,
-        userId: event.userId ?? null,
-        channel: event.channel ?? null,
-        detail: event.detail ?? null,
-        notificationId: event.notificationId,
-      })
-      .onConflictDoNothing()
-      .returning({ id: schema.pageEvents.id });
-    return rows.length > 0;
+    const recorded = await this.change({
+      onWritten,
+      update: async ({ tx }) => {
+        const rows = await tx
+          .insert(schema.pageEvents)
+          .values(eventRow({ pageId: page.id, event }))
+          .onConflictDoNothing()
+          .returning({ id: schema.pageEvents.id });
+        return rows.length > 0 ? page : undefined;
+      },
+    });
+    return recorded !== undefined;
   }
 
   /**
@@ -548,8 +828,8 @@ export class PageStore {
 
   /**
    * Record who is on call now. Returns `"first"` when there was no baseline
-   * (nothing to compare), `"changed"` when THIS call changed it (the caller
-   * emits), `"same"` otherwise. The change is a compare-and-set on the old
+   * (nothing to compare), `"changed"` when THIS call changed it (`onChanged`
+   * then runs in the same transaction), `"same"` otherwise. The change is a compare-and-set on the old
    * fingerprint, so of N pods checking at once exactly one sees `"changed"`.
    */
   async advanceOnCallState({
@@ -557,11 +837,13 @@ export class PageStore {
     fingerprint,
     userIds,
     previous,
+    onChanged,
   }: {
     scheduleId: string;
     fingerprint: string;
     userIds: string[];
     previous: { fingerprint: string } | undefined;
+    onChanged?: (args: { tx: OncallTransaction }) => Promise<void>;
   }): Promise<"first" | "changed" | "same"> {
     if (!previous) {
       const [inserted] = await this.db
@@ -572,17 +854,21 @@ export class PageStore {
       return inserted ? "first" : "same";
     }
     if (previous.fingerprint === fingerprint) return "same";
-    const [updated] = await this.db
-      .update(schema.scheduleOnCallState)
-      .set({ fingerprint, userIds, checkedAt: new Date() })
-      .where(
-        and(
-          eq(schema.scheduleOnCallState.scheduleId, scheduleId),
-          eq(schema.scheduleOnCallState.fingerprint, previous.fingerprint),
-        ),
-      )
-      .returning({ id: schema.scheduleOnCallState.scheduleId });
-    return updated ? "changed" : "same";
+    return this.db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(schema.scheduleOnCallState)
+        .set({ fingerprint, userIds, checkedAt: new Date() })
+        .where(
+          and(
+            eq(schema.scheduleOnCallState.scheduleId, scheduleId),
+            eq(schema.scheduleOnCallState.fingerprint, previous.fingerprint),
+          ),
+        )
+        .returning({ id: schema.scheduleOnCallState.scheduleId });
+      if (!updated) return "same";
+      await onChanged?.({ tx });
+      return "changed";
+    });
   }
 
   /** Drop baselines of schedules that are no longer attached anywhere (or deleted). */
@@ -600,11 +886,51 @@ export class PageStore {
           ));
   }
 
-  /** A deleted system takes its pages (and their timelines) with it. */
-  async deleteForSystem({ systemId }: { systemId: string }): Promise<number> {
+  /** Hide the pages of a deleted system. Returns them. */
+  async hideForDeletedSystem({
+    systemId,
+    at,
+  }: {
+    systemId: string;
+    at: Date;
+  }): Promise<PageRow[]> {
+    return this.db
+      .update(schema.pages)
+      .set({ systemDeletedAt: at })
+      .where(eq(schema.pages.systemId, systemId))
+      .returning();
+  }
+
+  /**
+   * Delete the pages (and timelines) of deleted systems, once every other tool
+   * knows that they are over or `giveUpBefore` has passed: the page is what says
+   * where its alert has to be closed.
+   */
+  async purgeDeletedSystems({
+    giveUpBefore,
+  }: {
+    giveUpBefore: Date;
+  }): Promise<number> {
+    const waiting = this.db
+      .select({ id: schema.pageSyncOutbox.id })
+      .from(schema.pageSyncOutbox)
+      .where(
+        and(
+          eq(schema.pageSyncOutbox.pageId, schema.pages.id),
+          eq(schema.pageSyncOutbox.status, "pending"),
+        ),
+      );
     const rows = await this.db
       .delete(schema.pages)
-      .where(eq(schema.pages.systemId, systemId))
+      .where(
+        and(
+          isNotNull(schema.pages.systemDeletedAt),
+          or(
+            and(isNull(schema.pages.handoffDueAt), not(exists(waiting))),
+            lte(schema.pages.systemDeletedAt, giveUpBefore),
+          ),
+        ),
+      )
       .returning({ id: schema.pages.id });
     return rows.length;
   }

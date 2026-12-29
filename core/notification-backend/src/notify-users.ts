@@ -30,6 +30,8 @@ export interface NotifyUsersInput {
   fields?: Array<{ name: string; value: string; inline?: boolean }>;
   collapseKey?: string;
   idempotencyKey: string;
+  /** Ids the caller chose, by user id; the others are generated. */
+  notificationIds?: Record<string, string>;
   acknowledge?: FanOutAcknowledge;
   callFlowId?: string;
 }
@@ -114,6 +116,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
       .insert(schema.notifications)
       .values(
         known.map((userId) => ({
+          id: input.notificationIds?.[userId],
           userId,
           title: input.title,
           body: input.body,

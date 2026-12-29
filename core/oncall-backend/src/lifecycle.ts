@@ -55,7 +55,7 @@ export async function emitAttachmentsChanged({
   });
 }
 
-/** Schedules and policies whose participants or targets changed because a user was deleted. */
+/** Schedules and policies whose participants or targets changed because a user or a team was deleted. */
 export async function emitUserRemoved({
   emitHook,
   scheduleIds,

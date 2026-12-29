@@ -1,5 +1,5 @@
 import { resolveText } from "@checkstack/common";
-import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { extractErrorMessage } from "@checkstack/common";
 import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
 import {
@@ -11,7 +11,7 @@ import {
   type ProblemTriggerPayload,
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
-import type { ProblemsDb } from "./store";
+import type { ProblemRow, ProblemsDb, Tx } from "./store";
 import { LINK_HOOK_EVENT_TYPES, rowToSnapshot } from "./store";
 import type { RawProblemSnapshot } from "./registry";
 import { flapSummary } from "./lifecycle";
@@ -83,7 +83,7 @@ export function createOutboxStore({ db }: { db: ProblemsDb }) {
      * dispatchers (any pod) never take the same row, and a row whose holder
      * crashed is taken again once its lease expired. Only the OLDEST pending
      * row of each problem is claimable, so one problem's messages go out in
-     * order.
+     * order. A row is not claimable before its trigger was announced.
      */
     async claim({
       now,
@@ -108,6 +108,7 @@ export function createOutboxStore({ db }: { db: ProblemsDb }) {
         .where(
           and(
             isNull(o.dispatchedAt),
+            isNotNull(o.triggerEmittedAt),
             or(isNull(o.claimedUntil), lt(o.claimedUntil, now)),
             earlier,
           ),
@@ -145,7 +146,54 @@ export function createOutboxStore({ db }: { db: ProblemsDb }) {
 
     /** Look at a row again later. */
     async defer({ id, until }: { id: number; until: Date }): Promise<void> {
-      await db.update(o).set({ claimedUntil: until }).where(eq(o.id, id));
+      await db.update(o).set({ claimedUntil: until }).where(and(eq(o.id, id), isNull(o.dispatchedAt)));
+    },
+
+    /**
+     * Take the oldest row whose trigger was not announced yet (per problem in
+     * order) and run `announce` in the transaction that stamps it: both happen
+     * or neither does, and never twice. `announce` returns a time to look at
+     * the row again later instead. False when nothing is waiting.
+     */
+    async announceNext({
+      now,
+      announce,
+    }: {
+      now: Date;
+      announce: (args: { tx: Tx; row: ClaimedOutboxRow }) => Promise<Date | undefined>;
+    }): Promise<boolean> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(o)
+          .where(
+            and(
+              isNull(o.dispatchedAt),
+              isNull(o.triggerEmittedAt),
+              or(isNull(o.claimedUntil), lt(o.claimedUntil, now)),
+              sql`
+                NOT EXISTS (
+                                SELECT 1 FROM ${o} AS prior
+                                WHERE prior.problem_id = ${o.problemId}
+                                  AND prior.dispatched_at IS NULL
+                                  AND prior.trigger_emitted_at IS NULL
+                                  AND prior.seq < ${o.seq}
+                              )
+              `,
+            ),
+          )
+          .orderBy(asc(o.id))
+          .limit(1)
+          .for("update", { skipLocked: true });
+        if (!row) return false;
+        const attempts = row.attempts + 1;
+        const until = await announce({ tx, row: { ...row, attempts } });
+        await tx
+          .update(o)
+          .set(until ? { claimedUntil: until, attempts } : { triggerEmittedAt: now })
+          .where(eq(o.id, row.id));
+        return true;
+      });
     },
 
     /** Release a failed row for a later retry (or give it up after too many attempts). */
@@ -169,7 +217,8 @@ export function createOutboxStore({ db }: { db: ProblemsDb }) {
           claimedUntil: giveUp ? null : new Date(now.getTime() + backoffMs),
           ...(giveUp ? { dispatchedAt: now } : {}),
         })
-        .where(eq(o.id, id));
+        // Somebody else may have delivered it after this lease ran out.
+        .where(and(eq(o.id, id), isNull(o.dispatchedAt)));
     },
 
     async pendingCount(): Promise<number> {
@@ -190,6 +239,8 @@ export type ProblemTriggerEmitter = (args: {
   payload: ProblemTriggerPayload;
   /** Set when it is old: automations and paging ignore it then. */
   occurredAt?: Date;
+  /** The transaction that records it as announced. */
+  tx: Tx;
 }) => Promise<void>;
 
 /** The `trigger.payload` an automation sees for one outbox row. */
@@ -225,22 +276,87 @@ export function buildProblemTriggerPayload({
   };
 }
 
+/** The trigger payload carries the key at the kind's CURRENT version. */
+async function triggerPayloadOf({
+  row,
+  event,
+  note,
+  registry,
+}: {
+  row: ProblemRow;
+  event: ProblemTriggerEvent;
+  note: string | null;
+  registry: ProblemsRegistry;
+}): Promise<ProblemTriggerPayload> {
+  const snapshot = rowToSnapshot(row);
+  const kind = registry.kind(row.kindId)?.kind;
+  const key = kind
+    ? await kind
+        .readKey({ version: snapshot.keyVersion, data: snapshot.key })
+        .catch(() => snapshot.key)
+    : snapshot.key;
+  return buildProblemTriggerPayload({
+    event,
+    problem: { ...snapshot, key },
+    kindLabel: kind ? resolveText(kind.label) : row.kindId,
+    note,
+  });
+}
+
+/** Announce open problems that are being deleted as over (see `AnnounceRemoved`). */
+export async function emitRemoved({
+  tx,
+  rows,
+  registry,
+  emitTrigger,
+  now,
+}: {
+  tx: Tx;
+  rows: ProblemRow[];
+  registry: ProblemsRegistry;
+  emitTrigger: ProblemTriggerEmitter;
+  now: Date;
+}): Promise<void> {
+  for (const row of rows) {
+    await emitTrigger({
+      event: "resolved",
+      payload: await triggerPayloadOf({
+        row: { ...row, state: "closed", closedAt: now },
+        event: "resolved",
+        note: "What it was about was removed",
+        registry,
+      }),
+      tx,
+    });
+  }
+}
+
+/** Upper bound for one drain; the next job or the minutely sweep goes on. */
+const MAX_ROWS_PER_DRAIN = 1000;
 /**
- * Drain due outbox rows: run the kind's `notify` (only when the row carries a
- * message), the link hooks and the automation trigger, THEN stamp the row. A
- * crash between the two leaves the row claimed; it is retried after the lease
- * with the SAME idempotency key, which `notifyFollowers` uses to skip what it
- * already sent. The trigger is emitted LAST, so a failing notify or link hook
- * retries the row without having started automations; only a crash between
- * the emit and the stamp emits it twice (at least once).
+ * How long one row may take before another instance delivers it. Longer than an
+ * internal call can last (255 s): a status page may mail thousands of readers.
+ */
+const DELIVERY_LEASE_MS = 5 * 60_000;
+
+/**
+ * Drain due outbox rows in two steps.
+ *
+ * 1. The triggers of ALL waiting rows (automations, on-call paging), each
+ *    announced exactly once, in the transaction that stamps the row. They come
+ *    first so that no message, however slow or broken, holds up a page.
+ * 2. The kind's `notify` (only when the row carries a message) and the link
+ *    hooks, one claimed row at a time, THEN the row is stamped. A crash between
+ *    the two leaves the row claimed; it is retried after the lease with the
+ *    SAME idempotency key, which `notifyFollowers` uses to skip what it
+ *    already sent.
  */
 export async function dispatchOutbox({
   db,
   outbox,
   registry,
   now = () => new Date(),
-  leaseMs = 60_000,
-  limit = 50,
+  leaseMs = DELIVERY_LEASE_MS,
   defaultFollowers,
   emitTrigger,
   logger,
@@ -250,7 +366,6 @@ export async function dispatchOutbox({
   registry: ProblemsRegistry;
   now?: () => Date;
   leaseMs?: number;
-  limit?: number;
   defaultFollowers: DefaultFollowerResolver;
   /** Emits the automation trigger of a row; omitted, no trigger fires. */
   emitTrigger?: ProblemTriggerEmitter;
@@ -258,42 +373,87 @@ export async function dispatchOutbox({
 }): Promise<{ dispatched: number; failed: number }> {
   let dispatched = 0;
   let failed = 0;
-  // Several passes: a problem's next row becomes claimable once the earlier one is stamped.
-  for (let pass = 0; pass < 10; pass++) {
-    const claimed = await outbox.claim({ now: now(), leaseMs, limit });
-    if (claimed.length === 0) break;
-    for (const row of claimed) {
-      try {
-        const outcome = await deliverRow({
-          db,
-          row,
-          registry,
-          defaultFollowers,
-          emitTrigger,
+  const announceWaiting = async () => {
+    try {
+      for (let i = 0; i < MAX_ROWS_PER_DRAIN; i++) {
+        const more = await outbox.announceNext({
           now: now(),
+          announce: ({ tx, row }) => announceRow({ tx, row, registry, emitTrigger, now: now() }),
         });
-        if (outcome === "defer") {
-          await outbox.defer({ id: row.id, until: new Date(now().getTime() + DEFER_MS) });
-          continue;
-        }
-        if (outcome === "dropped") {
-          logger.warn(
-            `[problems] did not send the "${row.message}" message of problem ${row.problemId}: it is from ${row.createdAt.toISOString()}`,
-          );
-        }
-        await outbox.markDispatched({ id: row.id, now: now() });
-        dispatched++;
-      } catch (error) {
-        failed++;
-        const message = extractErrorMessage(error);
-        logger.warn(
-          `[problems] outbox row ${row.problemId}#${row.seq} (${row.eventType}) failed (attempt ${row.attempts}): ${message}`,
-        );
-        await outbox.markFailed({ id: row.id, attempts: row.attempts, error: message, now: now() });
+        if (!more) return;
       }
+    } catch (error) {
+      // Nothing was stamped: the next job or the minutely sweep tries again.
+      failed++;
+      logger.warn(`[problems] announcing a problem event failed: ${extractErrorMessage(error)}`);
+    }
+  };
+  for (let i = 0; i < MAX_ROWS_PER_DRAIN; i++) {
+    // Again before every message: new problems may have opened meanwhile.
+    await announceWaiting();
+    const [row] = await outbox.claim({ now: now(), leaseMs, limit: 1 });
+    if (!row) break;
+    try {
+      const outcome = await deliverRow({ db, row, registry, defaultFollowers, now: now() });
+      if (outcome === "defer") {
+        await outbox.defer({ id: row.id, until: new Date(now().getTime() + DEFER_MS) });
+        continue;
+      }
+      if (outcome === "dropped") {
+        logger.warn(
+          `[problems] did not send the "${row.message}" message of problem ${row.problemId}: it is from ${row.createdAt.toISOString()}`,
+        );
+      }
+      await outbox.markDispatched({ id: row.id, now: now() });
+      dispatched++;
+    } catch (error) {
+      failed++;
+      const message = extractErrorMessage(error);
+      logger.warn(
+        `[problems] outbox row ${row.problemId}#${row.seq} (${row.eventType}) failed (attempt ${row.attempts}): ${message}`,
+      );
+      await outbox.markFailed({ id: row.id, attempts: row.attempts, error: message, now: now() });
     }
   }
   return { dispatched, failed };
+}
+
+/** Announce one row's trigger; returns when to look again if it has to wait. */
+async function announceRow({
+  tx,
+  row,
+  registry,
+  emitTrigger,
+  now,
+}: {
+  tx: Tx;
+  row: ClaimedOutboxRow;
+  registry: ProblemsRegistry;
+  emitTrigger?: ProblemTriggerEmitter;
+  now: Date;
+}): Promise<Date | undefined> {
+  const [problem] = await tx
+    .select()
+    .from(schema.problems)
+    .where(eq(schema.problems.id, row.problemId));
+  if (!problem) return;
+  const fate = fateOfRow({ row, problem, now });
+  if (fate === "defer") return new Date(now.getTime() + DEFER_MS);
+  const event = problemTriggerEventOf({ eventType: row.eventType });
+  if (!emitTrigger || !event) return;
+  const [entry] = await tx
+    .select({ note: schema.problemEvents.note })
+    .from(schema.problemEvents)
+    .where(
+      and(eq(schema.problemEvents.problemId, row.problemId), eq(schema.problemEvents.seq, row.seq)),
+    );
+  await emitTrigger({
+    event,
+    payload: await triggerPayloadOf({ row: problem, event, note: entry?.note ?? null, registry }),
+    // Paging still ends the pages of a problem that closed long ago.
+    ...(fate === "drop" ? { occurredAt: row.createdAt } : {}),
+    tx,
+  });
 }
 
 async function deliverRow({
@@ -301,14 +461,12 @@ async function deliverRow({
   row,
   registry,
   defaultFollowers,
-  emitTrigger,
   now,
 }: {
   db: ProblemsDb;
   row: ClaimedOutboxRow;
   registry: ProblemsRegistry;
   defaultFollowers: DefaultFollowerResolver;
-  emitTrigger?: ProblemTriggerEmitter;
   now: Date;
 }): Promise<"done" | "dropped" | "defer"> {
   const [problem] = await db
@@ -365,25 +523,5 @@ async function deliverRow({
     });
   }
 
-  const triggerEvent = problemTriggerEventOf({ eventType: row.eventType });
-  if (emitTrigger && triggerEvent) {
-    // The trigger payload carries the key at the kind's CURRENT version.
-    const key = registered
-      ? await registered.kind
-          .readKey({ version: snapshot.keyVersion, data: snapshot.key })
-          .catch(() => snapshot.key)
-      : snapshot.key;
-    await emitTrigger({
-      event: triggerEvent,
-      payload: buildProblemTriggerPayload({
-        event: triggerEvent,
-        problem: { ...snapshot, key },
-        kindLabel: registered ? resolveText(registered.kind.label) : problem.kindId,
-        note: event?.note ?? null,
-      }),
-      // Paging still ends the pages of a problem that closed long ago.
-      ...(fate === "drop" ? { occurredAt: row.createdAt } : {}),
-    });
-  }
   return fate === "drop" && row.message !== null ? "dropped" : "done";
 }

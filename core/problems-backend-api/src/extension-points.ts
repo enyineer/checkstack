@@ -276,6 +276,13 @@ export interface ProblemMuteSource {
    * lifecycle lands on the incident timeline.
    */
   linkType?: ProblemLinkType;
+  /**
+   * Who may read one mute object (the mute id is the object id). The problem
+   * timeline names the mute only to them; everybody else reads that the
+   * problem was silenced, not by what. Defaults to the gate of `linkType`;
+   * without either, nobody is shown the name.
+   */
+  gate?: ProblemGate;
 }
 
 export interface ProblemMuteHandle {

@@ -223,7 +223,7 @@ const fingerprintsOf = (
 
 /**
  * What a guest may see of a group: no issue `detail` text (free text a source
- * wrote for operators), no owner team, no acknowledgement or snooze. Titles,
+ * wrote for operators), no owner team, no responder, no acknowledgement or snooze. Titles,
  * severities, statuses and links stay, which is what a status overview shows.
  */
 function redactGroupForGuest({ group }: { group: TriageGroup }): TriageGroup {
@@ -233,6 +233,7 @@ function redactGroupForGuest({ group }: { group: TriageGroup }): TriageGroup {
     ownerSource: null,
     acknowledgement: null,
     snoozedUntil: null,
+    responder: null,
     issues: group.issues.map((issue) => ({ ...issue, detail: undefined })),
   };
 }

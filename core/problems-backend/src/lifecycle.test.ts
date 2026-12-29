@@ -279,6 +279,31 @@ describe("lifecycle: mutes (you hear the end of what you heard the start of)", (
     expect(sim.messages()).toEqual(["still-open", "recovered"]);
   });
 
+  it("(d) a problem that got worse during the mute says so once when the mute ends", () => {
+    const sim = createSim();
+    sim.report(T0, "bad", "warning");
+    sim.setMute(maintenance);
+    sim.report(T0 + MIN, "bad", "critical");
+    sim.report(T0 + 2 * MIN, "bad", "critical");
+    expect(sim.messages()).toEqual(["opened"]);
+    sim.setMute(null);
+    sim.unmute(T0 + 30 * MIN);
+    sim.unmute(T0 + 31 * MIN);
+    expect(sim.messages()).toEqual(["opened", "escalated"]);
+    expect(sim.rows[0]).toMatchObject({ mutedBy: null, announcedSeverity: null });
+  });
+
+  it("(e) a problem that got worse and better again during the mute says nothing", () => {
+    const sim = createSim();
+    sim.report(T0, "bad", "warning");
+    sim.setMute(maintenance);
+    sim.report(T0 + MIN, "bad", "critical");
+    sim.report(T0 + 2 * MIN, "bad", "warning");
+    sim.setMute(null);
+    sim.unmute(T0 + 30 * MIN);
+    expect(sim.messages()).toEqual(["opened"]);
+  });
+
   it("a muted problem that closed during the mute sends nothing at all", () => {
     const sim = createSim();
     sim.setMute(maintenance);
@@ -288,5 +313,33 @@ describe("lifecycle: mutes (you hear the end of what you heard the start of)", (
     sim.setMute(null);
     sim.unmute(T0 + 20 * MIN);
     expect(sim.messages()).toEqual([]);
+  });
+});
+
+describe("a source whose clock ran ahead", () => {
+  it("does not make correct reports look old", () => {
+    const ahead = new Date(T0 + 30 * MIN);
+    const now = new Date(T0 + MIN);
+    const report = (observedAt: Date) => ({
+      condition: "clear" as const,
+      title: "API failing",
+      summary: null,
+      evidence: {},
+      observedAt,
+      recoveryMs: 2 * MIN,
+      flapLookbackMs: undefined,
+    });
+    const kind = { clear: "edge", notifyOnDeescalate: false } as const;
+    const opened = applyReport({
+      current: null,
+      latest: null,
+      report: { ...report(ahead), condition: "bad", severity: "error" },
+      kind,
+      mutedNow: null,
+    });
+    if (opened.action !== "create") throw new Error("expected a new problem");
+    const current: ProblemRecord = { id: "p", ...opened.record };
+    const decision = applyReport({ current, latest: current, report: report(now), kind, mutedNow: null, now });
+    expect(decision).toMatchObject({ action: "update", record: { state: "recovering", observedAt: now } });
   });
 });

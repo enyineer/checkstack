@@ -1,6 +1,8 @@
 import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { z } from "zod";
 import {
+  ActiveProblemSchema,
+  ListActiveProblemsInputSchema,
   ListProblemsInputSchema,
   ListRecurringProblemsInputSchema,
   ListRecurringProblemsOutputSchema,
@@ -148,6 +150,20 @@ export const problemsContract = {
         "List the kinds of problems the installed plugins can raise on this instance (health check failing, anomaly, missed SLO, ...), with each kind's id, description and default recovery time.",
     },
   }).output(z.array(ProblemKindInfoSchema)),
+
+  listActiveProblems: proc({
+    userType: "service",
+    operationType: "query",
+    access: [],
+    docs: {
+      summary: "List the problems that are not over (service only)",
+      description:
+        "What on-call paging works from: whether a problem is still there, whether it is silenced, and which time it came back. Give problem ids, or page through every problem of a system in id order, up to 500 at a time, with afterId.",
+    },
+  })
+    .route({ method: "POST" })
+    .input(ListActiveProblemsInputSchema)
+    .output(z.array(ActiveProblemSchema)),
 
   listLinkedProblems: proc({
     userType: "authenticated",

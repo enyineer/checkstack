@@ -169,8 +169,11 @@ export const ProblemDetailSchema = ProblemSummarySchema.extend({
   recoveryMs: z.number().int(),
   flapLookbackMs: z.number().int(),
   stableMs: z.number().int(),
-  /** Set when the opening was silenced (maintenance, incident suppression). */
-  mutedBy: z.object({ kind: z.string(), id: z.string() }).nullable(),
+  /**
+   * Set while the problem is silenced (maintenance, incident suppression).
+   * `id` is null when the caller may not read what silences it.
+   */
+  mutedBy: z.object({ kind: z.string(), id: z.string().nullable() }).nullable(),
   events: z.array(ProblemEventSchema),
   /** Earlier problems of the same key, newest first. */
   previousOccurrences: z.array(ProblemSummarySchema),
@@ -315,3 +318,38 @@ export const SetProblemResponderOutputSchema = z.object({
   responderUserId: z.string().nullable(),
 });
 export type SetProblemResponderOutput = z.infer<typeof SetProblemResponderOutputSchema>;
+
+/** How many problems one call of `listActiveProblems` returns at most. */
+export const ACTIVE_PROBLEMS_PAGE = 500;
+
+/** One problem that is not closed, as paging needs it (service only). */
+export const ActiveProblemSchema = z.object({
+  id: z.string(),
+  systemId: z.string().nullable(),
+  title: z.string(),
+  severity: ProblemSeveritySchema,
+  /** Silenced right now: nobody is told about it until that ends. */
+  muted: z.boolean(),
+  /**
+   * Counts the times it started: a problem that came back after it closed has
+   * a higher number than before, one that merely goes on keeps it.
+   */
+  episode: z.number().int(),
+  /** When it last started, came back, or stopped being silenced. */
+  noticedAt: z.date(),
+  lastBadAt: z.date(),
+  /** It passed again and closes soon unless it fails again. */
+  recovering: z.boolean(),
+});
+export type ActiveProblem = z.infer<typeof ActiveProblemSchema>;
+
+export const ListActiveProblemsInputSchema = z.object({
+  problemIds: z
+    .array(ResourceIdSchema)
+    .max(ACTIVE_PROBLEMS_PAGE)
+    .optional()
+    .describe("Only these problems; one that closed or was deleted is missing from the answer."),
+  afterId: ResourceIdSchema.optional().describe(
+    "Without problemIds: continue a list after this problem id.",
+  ),
+});

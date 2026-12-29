@@ -16,6 +16,7 @@ describe("a problem with a malformed story", () => {
     });
     const stored = new Error("stored");
     service.attachRuntime({
+      now: () => new Date(0),
       logger: { warn: (message: string) => void warnings.push(message), debug: () => {} },
       store: {
         applyReport: async ({ report }: { report: { story?: unknown } }) => {

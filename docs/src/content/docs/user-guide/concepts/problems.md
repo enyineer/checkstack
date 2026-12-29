@@ -25,7 +25,11 @@ Three rules decide when you are notified:
 
 So a check that keeps failing and recovering for hours sends four messages in all: "opened", "recovered", "flapping" and a final "recovered" that sums up how often it came back.
 
-A problem that gets worse sends an "escalated" message. During a maintenance window or an incident with **Hold back alerts**, the problems they cover are silent: a problem that opens during the silence sends nothing for its whole life, and if the silence ends while it is still open you get one "still open" message. A problem announced before the silence still sends its "recovered" message.
+A problem that gets worse sends an "escalated" message. During a maintenance window or an incident with **Hold back alerts**, the problems they cover are silent: a problem that opens during the silence sends nothing for its whole life, and if the silence ends while it is still open you get one "still open" message. A problem announced before the silence still sends its "recovered" message, and one that got worse during the silence sends its "escalated" message when the silence ends, if it is still that bad.
+
+The timeline says that a problem was silenced or linked to an incident. The name of the maintenance window or incident is shown only to people who may see that record.
+
+A problem also closes when nothing can report its recovery anymore: you pause the health check, or switch it off for a system. That sends no "recovered" message, because nobody saw a recovery; the timeline says why it closed. If the check fails again after you resume it, a new problem opens.
 
 ### First seen
 
@@ -64,7 +68,7 @@ A failing health check opens one problem per check, system and environment, afte
 
 ## React to problems with automations
 
-Five automation triggers follow every problem, whatever plugin opened it. In the automation editor's **Add trigger** dialog they are on the **Outcomes** tab, under **Problems**:
+Six automation triggers follow every problem, whatever plugin opened it. In the automation editor's **Add trigger** dialog they are on the **Outcomes** tab, under **Problems**:
 
 | Trigger | Fires when |
 | --- | --- |
@@ -72,7 +76,8 @@ Five automation triggers follow every problem, whatever plugin opened it. In the
 | **Problem escalated** (`automation.problem_escalated`) | An open problem's severity rises, for example from warning to critical. |
 | **Problem keeps coming back** (`automation.problem_flapping`) | A problem comes back soon after it closed. |
 | **Problem recovered** (`automation.problem_recovered`) | The source passes again and the recovery time starts. It can still fail again before it closes; it does not fire for each pass of a problem that goes on and off. |
-| **Problem resolved** (`automation.problem_resolved`) | The problem stayed healthy for its recovery time and is over. It was called "Problem closed" (`automation.problem_closed`) before 1.0; saved automations were updated automatically. |
+| **Problem no longer silenced** (`automation.problem_unmuted`) | A maintenance window or incident that silenced an open problem ended and the problem is still open. |
+| **Problem resolved** (`automation.problem_resolved`) | The problem stayed healthy for its recovery time and is over, its check was paused or switched off, or its system was deleted. It was called "Problem closed" (`automation.problem_closed`) before 1.0; saved automations were updated automatically. |
 
 They fire even while the problem's notifications are muted (a maintenance window, a suppressing incident). `trigger.payload` carries the problem: `problemId`, `kindId`, `kindLabel`, `title`, `summary`, `severity`, `state`, `systemId` (empty for platform problems), `environmentId`, `href` (the problem page), `openedAt`, `closedAt`, `flapCount`, `occurrence` and `note`. A run is about the problem's system, so a system target narrows the trigger to the systems you pick. Use a filter for the rest:
 

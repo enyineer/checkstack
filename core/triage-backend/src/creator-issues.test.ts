@@ -52,8 +52,8 @@ function serviceWith({ teamGrants }: { teamGrants: string[] }) {
         systemIds.map((id) => ({ id, name: id, href: null, ownerTeam: null })),
     }, owner: meta });
   const resolver: SystemAccessResolver = {
-    accessibleSystemIds: async ({ systemIds }) =>
-      systemIds.filter((id) => teamGrants.includes(id)),
+    accessibleSystemIds: async ({ systemIds, hasGlobalAccess }) =>
+      hasGlobalAccess ? systemIds : systemIds.filter((id) => teamGrants.includes(id)),
   };
   return createTriageService({
     registry,

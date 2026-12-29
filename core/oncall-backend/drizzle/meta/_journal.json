@@ -50,6 +50,13 @@
       "when": 1797646882746,
       "tag": "0006_green_maginty",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798569205640,
+      "tag": "0007_good_phantom_reporter",
+      "breakpoints": true
     }
   ]
 }

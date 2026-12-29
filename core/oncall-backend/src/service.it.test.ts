@@ -20,7 +20,7 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import type { LayerInput } from "@checkstack/oncall-common";
+import { computeScheduleSegments, type LayerInput } from "@checkstack/oncall-common";
 import * as schema from "./schema";
 import { AttachmentReferenceError, OncallService } from "./service";
 
@@ -425,6 +425,87 @@ describe.skipIf(!isIntegrationEnabled())("OncallService", () => {
     expect((await service.getPolicy({ id: p.id }))!.levels[0]!.targets).toEqual(
       [{ kind: "user", id: "stays" }],
     );
+  });
+
+  it("a deleted user does not move the running shift of the others", async () => {
+    const at = new Date("2026-02-11T12:00:00Z");
+    const { id } = await service.createSchedule({
+      input: {
+        name: "P",
+        timeZone: "UTC",
+        providerId: "oncall.native",
+        layers: [
+          { ...layer(["a", "b", "c", "d"], "Days"), restrictions: [] },
+          layer(["d"], "Nights"),
+        ],
+      },
+    });
+    const result = await service.removeUserEverywhere({ userId: "d", at });
+    expect(result.rotations.toSorted((x, y) => x.layerName.localeCompare(y.layerName))).toEqual([
+      { scheduleId: id, scheduleName: "P", layerName: "Days", empty: false },
+      { scheduleId: id, scheduleName: "P", layerName: "Nights", empty: true },
+    ]);
+    const layers = await service.listLayers({ scheduleId: id });
+    const [segment] = computeScheduleSegments({
+      layers,
+      overrides: [],
+      timeZone: "UTC",
+      from: at,
+      to: new Date(at.getTime() + 60_000),
+    }).final;
+    expect(segment?.userIds).toEqual(["b"]);
+  });
+
+  it("a deleted team is on no escalation step anymore, and the empty steps are named", async () => {
+    const team = { kind: "team" as const, id: "t1" };
+    const { id } = await service.createPolicy({
+      input: {
+        name: "Pol",
+        repeatCount: 0,
+        levels: [
+          { timeoutMinutes: 5, callFlowId: null, targets: [team, { kind: "user", id: "u" }] },
+          { timeoutMinutes: 5, callFlowId: null, targets: [team] },
+        ],
+      },
+    });
+    let announced = 0;
+    const onWritten = async () => {
+      announced += 1;
+    };
+    const result = await service.removeTeamFromPolicies({ teamId: "t1", onWritten });
+    expect(result.policies).toEqual([{ policyId: id, policyName: "Pol", emptySteps: [2] }]);
+    const policy = await service.getPolicy({ id });
+    expect(policy?.levels.map((l) => l.targets)).toEqual([[{ kind: "user", id: "u" }], []]);
+    await service.removeTeamFromPolicies({ teamId: "t1", onWritten });
+    expect(announced).toBe(1);
+  });
+
+  it("finds an override that just started when the server runs in another time zone", async () => {
+    const { id } = await service.createSchedule({
+      input: { name: "P", timeZone: "UTC", providerId: "oncall.native", layers: [] },
+    });
+    const now = new Date();
+    await service.addOverride({
+      scheduleId: id,
+      userId: "u",
+      start: new Date(now.getTime() - 3_600_000),
+      end: new Date(now.getTime() + 3_600_000),
+    });
+    const before = process.env.TZ;
+    try {
+      for (const zone of ["America/New_York", "Asia/Tokyo"]) {
+        process.env.TZ = zone;
+        const data = await service.loadNativeData({
+          schedules: [{ id, timeZone: "UTC" }],
+          from: now,
+          to: new Date(now.getTime() + 60_000),
+        });
+        expect(data.get(id)?.overrides).toHaveLength(1);
+      }
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
   });
 
   it("lists schedules with a read scope applied in SQL (counts and rows agree)", async () => {
