@@ -25,6 +25,7 @@ import {
   indexColumn,
   pickOctets,
   totalInterfaces,
+  type CounterColumn,
   type InterfaceSnapshot,
 } from "./snmp-interfaces";
 import {
@@ -220,6 +221,22 @@ async function walkColumn({
   return response.varbinds ?? [];
 }
 
+/** One counter column, with the moment its values stand for. */
+async function readCounterColumn({
+  client,
+  column,
+}: {
+  client: SnmpTransportClient;
+  column: string;
+}): Promise<CounterColumn> {
+  const startedAt = performance.now();
+  const varbinds = await walkColumn({ client, oid: column });
+  return {
+    rows: indexColumn({ varbinds, column }),
+    readAt: (startedAt + performance.now()) / 2,
+  };
+}
+
 /** Read the counter columns (64-bit preferred) into one snapshot. */
 async function readCounters({
   client,
@@ -228,26 +245,21 @@ async function readCounters({
 }): Promise<
   Pick<InterfaceSnapshot, "inOctets" | "outOctets" | "inErrors" | "outErrors">
 > {
+  const read = (column: string) => readCounterColumn({ client, column });
   const [hcIn, hcOut, legacyIn, legacyOut, inErrors, outErrors] =
     await Promise.all([
-      walkColumn({ client, oid: IFX_COLUMNS.hcInOctets }),
-      walkColumn({ client, oid: IFX_COLUMNS.hcOutOctets }),
-      walkColumn({ client, oid: IF_COLUMNS.inOctets }),
-      walkColumn({ client, oid: IF_COLUMNS.outOctets }),
-      walkColumn({ client, oid: IF_COLUMNS.inErrors }),
-      walkColumn({ client, oid: IF_COLUMNS.outErrors }),
+      read(IFX_COLUMNS.hcInOctets),
+      read(IFX_COLUMNS.hcOutOctets),
+      read(IF_COLUMNS.inOctets),
+      read(IF_COLUMNS.outOctets),
+      read(IF_COLUMNS.inErrors),
+      read(IF_COLUMNS.outErrors),
     ]);
   return {
-    inOctets: pickOctets({
-      hc: indexColumn({ varbinds: hcIn, column: IFX_COLUMNS.hcInOctets }),
-      legacy: indexColumn({ varbinds: legacyIn, column: IF_COLUMNS.inOctets }),
-    }),
-    outOctets: pickOctets({
-      hc: indexColumn({ varbinds: hcOut, column: IFX_COLUMNS.hcOutOctets }),
-      legacy: indexColumn({ varbinds: legacyOut, column: IF_COLUMNS.outOctets }),
-    }),
-    inErrors: indexColumn({ varbinds: inErrors, column: IF_COLUMNS.inErrors }),
-    outErrors: indexColumn({ varbinds: outErrors, column: IF_COLUMNS.outErrors }),
+    inOctets: pickOctets({ hc: hcIn, legacy: legacyIn }),
+    outOctets: pickOctets({ hc: hcOut, legacy: legacyOut }),
+    inErrors,
+    outErrors,
   };
 }
 
@@ -324,7 +336,6 @@ export class SnmpInterfacesCollector implements CollectorStrategy<
         names.set(index, name || index);
       }
 
-      const firstReadAt = performance.now();
       const first: InterfaceSnapshot = {
         names,
         operStatus: indexColumn({ varbinds: operStatus, column: IF_COLUMNS.operStatus }),
@@ -332,17 +343,14 @@ export class SnmpInterfacesCollector implements CollectorStrategy<
       };
 
       let second: InterfaceSnapshot | undefined;
-      let seconds = 0;
       if (config.sampleMs > 0) {
         await sleep(config.sampleMs);
         second = { ...first, ...(await readCounters({ client })) };
-        seconds = (performance.now() - firstReadAt) / 1000;
       }
 
       const entries = buildInterfaceEntries({
         first,
         second,
-        seconds,
         only: config.interfaces,
       });
       return {
