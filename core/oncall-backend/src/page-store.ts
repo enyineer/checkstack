@@ -23,6 +23,12 @@ export function pageDedupeKey({
   return `${systemId}:${problemId ?? "-"}`;
 }
 
+/** What a phone call adds to the timeline of a page. */
+export type CallEventType = Extract<
+  PageEventType,
+  "delivered" | "delivery_failed" | "declined" | "escalate_requested"
+>;
+
 export interface NewPageEvent {
   type: PageEventType;
   level?: number | null;
@@ -441,7 +447,7 @@ export class PageStore {
   }: {
     pageId: string;
     event: NewPageEvent & {
-      type: "declined" | "escalate_requested";
+      type: CallEventType;
       notificationId: string;
     };
   }): Promise<boolean> {

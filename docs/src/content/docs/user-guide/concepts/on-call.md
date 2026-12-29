@@ -113,7 +113,7 @@ Being alerted is enough to acknowledge **that alert**: the Acknowledge button, t
 
 ### The timeline
 
-Open an on-call alert to see which step it is on, and what happened: which step was alerted, which people, on which channel and whether the delivery worked, who declined or asked to escalate on a phone call, escalations (and whether the timer or a person caused them), steps skipped because nobody was on call, the acknowledgement and how it came in.
+Open an on-call alert to see which step it is on, and what happened: which step was alerted, which people, on which channel and whether the delivery worked (for a phone call: whether somebody picked up), who declined or asked to escalate on a phone call, escalations (and whether the timer or a person caused them), steps skipped because nobody was on call, the acknowledgement and how it came in.
 
 ### Responders
 

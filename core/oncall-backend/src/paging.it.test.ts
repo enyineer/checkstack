@@ -105,7 +105,8 @@ describe.skipIf(!isIntegrationEnabled())(
         }),
         userNames: async ({ ids }) => new Map(ids.map((id) => [id, id])),
         systemName: async () => "Checkout",
-        owningTeamMembers: async () => [],
+        owningTeam: async () => null,
+        teamMembers: async () => [],
         notifyUsers: async (args) => {
           sent.push({ userIds: args.userIds, key: args.idempotencyKey });
           const fresh = args.userIds.filter(

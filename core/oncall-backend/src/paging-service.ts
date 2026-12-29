@@ -21,7 +21,7 @@ import {
   type PageSource,
   type PagingChain,
 } from "@checkstack/oncall-common";
-import type { PageRow, PageStore } from "./page-store";
+import type { CallEventType, PageRow, PageStore } from "./page-store";
 import type { SyncEventPayload, SyncEventType } from "./paging-sync-store";
 
 /** Fallback title of a page raised without a message. */
@@ -85,8 +85,10 @@ export interface PagingDeps {
   resolveOnCall(args: { systemId: string; at: Date }): Promise<ResolvedOnCall>;
   userNames(args: { ids: string[] }): Promise<Map<string, string | null>>;
   systemName(args: { systemId: string }): Promise<string | null>;
-  /** Members of the team that owns the system, for the "nobody answered" notice. */
-  owningTeamMembers(args: { systemId: string }): Promise<string[]>;
+  /** The team that owns the system. */
+  owningTeam(args: { systemId: string }): Promise<string | null>;
+  /** The people of a team, for the "nobody answered" notice. */
+  teamMembers(args: { teamId: string }): Promise<string[]>;
   /** The platform's page delivery (notification `notifyUsers`). */
   notifyUsers(args: {
     userIds: string[];
@@ -100,6 +102,8 @@ export interface PagingDeps {
     action?: { label: string; url: string };
     acknowledge?: { actionId: string; params: Record<string, unknown> };
     callFlowId?: string;
+    /** The responsible team: its default call flow is used when no flow is named. */
+    teamId?: string;
   }): Promise<
     Array<{
       userId: string;
@@ -172,6 +176,12 @@ export interface FinishedCall {
   notificationId: string;
   /** How the call ended: `acknowledge`, `decline`, or anything else (no answer, hung up). */
   outcome: string | null;
+  /** How the call itself went: `completed`, `busy`, `failed`, ... */
+  status?: string;
+  /** Why nobody was reached, in a sentence. */
+  detail?: string;
+  /** The person is called again: only the last call is recorded. */
+  willRetry?: boolean;
   at?: Date;
 }
 
@@ -367,6 +377,15 @@ export class PagingService {
         : null;
     const names = await this.deps.userNames({ ids: plan.userIds });
     const systemName = await this.deps.systemName({ systemId: page.systemId });
+    // Only picks the text of a phone call: not knowing it must not stop the page.
+    const teamId = await this.deps
+      .owningTeam({ systemId: page.systemId })
+      .catch((error: unknown) => {
+        this.deps.logger.warn(
+          `Could not read the team responsible for a page: ${String(error)}`,
+        );
+        return null;
+      });
     const url = resolveRoute(oncallRoutes.routes.pageDetail, {
       pageId: page.id,
     });
@@ -397,6 +416,7 @@ export class PagingService {
         params: { systemId: page.systemId, pageId: page.id },
       },
       ...(plan.callFlowId ? { callFlowId: plan.callFlowId } : {}),
+      ...(teamId ? { teamId } : {}),
     });
 
     // Send first, then move the page: the platform dedupes the send per user
@@ -874,29 +894,56 @@ export class PagingService {
   }: {
     call: FinishedCall;
   }): Promise<CallFinishedResult> {
-    if (call.outcome !== "decline" && call.outcome !== "escalate") {
-      return "ignored";
-    }
+    if (call.willRetry) return "ignored";
     const { store } = this.deps;
     const reached = await store.findNotified({
       notificationId: call.notificationId,
     });
     if (!reached) return "ignored";
     const page = await store.getPage({ id: reached.pageId });
-    if (!page || page.status !== "open") return "ignored";
+    if (!page) return "ignored";
+
+    const record = ({
+      type,
+      detail,
+    }: {
+      type: CallEventType;
+      detail?: string;
+    }) =>
+      store.recordCallEvent({
+        pageId: page.id,
+        event: {
+          type,
+          level: reached.level,
+          cycle: reached.cycle,
+          userId: reached.userId,
+          channel: "Phone call",
+          detail,
+          notificationId: call.notificationId,
+          at: call.at ?? this.now(),
+        },
+      });
+    // Whether the call got through is part of the page's story, also when it
+    // was closed meanwhile.
+    const delivery =
+      call.status === undefined
+        ? false
+        : await (call.status === "completed"
+            ? record({ type: "delivered" })
+            : record({
+                type: "delivery_failed",
+                detail: call.detail ?? "Nobody was reached",
+              }));
+    if (
+      page.status !== "open" ||
+      (call.outcome !== "decline" && call.outcome !== "escalate")
+    ) {
+      return delivery ? "recorded" : "ignored";
+    }
 
     const declined = call.outcome === "decline";
-    const recorded = await store.recordCallEvent({
-      pageId: page.id,
-      event: {
-        type: declined ? "declined" : "escalate_requested",
-        level: reached.level,
-        cycle: reached.cycle,
-        userId: reached.userId,
-        channel: "Phone call",
-        notificationId: call.notificationId,
-        at: call.at ?? this.now(),
-      },
+    const recorded = await record({
+      type: declined ? "declined" : "escalate_requested",
     });
     if (declined) {
       if (recorded) {
@@ -1047,9 +1094,9 @@ export class PagingService {
     // keep paging people for a page Checkstack gave up on.
     await this.closeHandOff({ page: expired });
     await this.safely("notify the owning team", async () => {
-      const members = await this.deps.owningTeamMembers({
-        systemId: page.systemId,
-      });
+      const teamId = await this.deps.owningTeam({ systemId: page.systemId });
+      if (!teamId) return;
+      const members = await this.deps.teamMembers({ teamId });
       if (members.length === 0) return;
       const systemName = await this.deps.systemName({
         systemId: page.systemId,

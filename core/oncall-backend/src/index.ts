@@ -321,13 +321,14 @@ export default createBackendPlugin({
           userNames: ({ ids }) => directory.userNames({ ids }),
           systemName: ({ systemId }) =>
             directory.targetName({ kind: "system", id: systemId }),
-          owningTeamMembers: async ({ systemId }) => {
+          owningTeam: async ({ systemId }) => {
             const owners = await directory.ownerTeamIds({
               kind: "system",
               ids: [systemId],
             });
-            const teamId = owners.get(systemId);
-            if (!teamId) return [];
+            return owners.get(systemId) ?? null;
+          },
+          teamMembers: async ({ teamId }) => {
             const members = await directory.teamMembers({ teamIds: [teamId] });
             return members.get(teamId) ?? [];
           },
@@ -461,7 +462,14 @@ export default createBackendPlugin({
         // platform's direct acknowledge, a key press in a phone call.
         env
           .getExtensionPoint(notificationAcknowledgeActionExtensionPoint)
-          .register(createAcknowledgePageAction());
+          .register(
+            createAcknowledgePageAction({
+              isPageOpen: async ({ pageId }) => {
+                const page = await pageStore.getPage({ id: pageId });
+                return page?.status === "open";
+              },
+            }),
+          );
 
         rpc.registerRouter({
           router: createOncallRouter({
@@ -778,16 +786,22 @@ export default createBackendPlugin({
           options: { mode: "work-queue", workerGroup: "oncall-triage-ack", staleAfterSeconds: "never" },
         });
 
-        // A phone call of a page notification ended on a Decline or an Escalate
-        // card: record it on the page and, for Escalate, move the page on at
+        // A phone call of a page notification ended: record on the page whether it
+        // reached the person and a Decline, and for Escalate move the page on at
         // once. Once per cluster; the paging service makes the move itself
         // exactly-once.
         onHook({
           hook: voiceHooks.callFinished,
-          listener: async ({ notificationId, outcome }) => {
+          listener: async ({
+            notificationId,
+            outcome,
+            status,
+            detail,
+            willRetry,
+          }) => {
             if (!notificationId) return;
             await paging.handleCallFinished({
-              call: { notificationId, outcome },
+              call: { notificationId, outcome, status, detail, willRetry },
             });
           },
           options: { mode: "work-queue", workerGroup: "oncall-call-finished", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
