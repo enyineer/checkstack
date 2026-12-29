@@ -104,6 +104,19 @@ export function encryptClearProviderSecrets({
   return Object.keys(encrypted).length === 0 ? undefined : { ...config, ...encrypted };
 }
 
+/** The secret fields of `config` that hold a stored value. */
+export function storedSecretFields({
+  type,
+  config,
+}: {
+  type: Pick<GitOpsProviderType, "configForm">;
+  config: unknown;
+}): string[] {
+  return isRecord(config)
+    ? secretFieldsOf({ type }).filter((field) => Boolean(config[field]))
+    : [];
+}
+
 /** The config as a caller may see it: secret fields are dropped, never returned. */
 export function publicProviderConfig({
   type,

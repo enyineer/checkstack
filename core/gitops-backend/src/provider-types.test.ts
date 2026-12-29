@@ -22,7 +22,7 @@ const typeOf = (id: string, label = id): GitOpsProviderType => ({
   label,
   icon: "GitBranch",
   configForm: form,
-  scraper: { discoverFiles: async () => [] },
+  scraper: { discoverFiles: async () => ({ files: [], unread: [] }) },
 });
 
 const seeded = () => {

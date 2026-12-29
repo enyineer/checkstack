@@ -96,7 +96,7 @@ const ALLOWED: ReadonlyArray<{ file: string; reason: string }> = [
   },
   ...[
     "core/auth-backend/src/legacy-api.ts",
-    "core/gitops-backend/src/legacy-api.ts",
+    "core/gitops-backend/src/provider-type-id.ts",
     "core/secrets-backend/src/legacy-api.ts",
   ].map((file) => ({
     file,

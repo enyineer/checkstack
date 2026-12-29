@@ -12,7 +12,7 @@ export const githubProviderForm = gitProviderConfigForm({
   baseUrlDescription: "GitHub Enterprise Server",
   tokenPlaceholder: "ghp_...",
   tokenDescription:
-    "A token that can read the repositories' contents. Needed for private repositories. Stored encrypted, never shown again.",
+    "A token that can read the repositories' contents. Needed for private repositories; those of a user need a token of that user. Stored encrypted, never shown again.",
 });
 
 /**

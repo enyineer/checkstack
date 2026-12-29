@@ -41,8 +41,8 @@ function recordingDb(): { db: never; lookups: number } {
       state.lookups++;
       return [];
     },
-    update: () => chain,
-    set: () => chain,
+    // Storing the outcome of a run is not a lookup.
+    update: () => ({ set: () => ({ where: async () => {} }) }),
   };
   state.db = chain as never;
   return state;

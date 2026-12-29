@@ -46,6 +46,8 @@ spec:
 
 The reconciler builds a dependency graph from these refs and reconciles entities in topological order. A reference must use the kind its field expects (`systemRef` takes `kind: System`); any other kind fails validation.
 
+An unchanged file is applied again when an object it references was deleted and created again. Files that reference each other in a circle are not applied; everything else is.
+
 Each object belongs to one GitOps provider. A document whose kind and name another provider already manages fails with a conflict error and changes nothing.
 
 ## Secret references

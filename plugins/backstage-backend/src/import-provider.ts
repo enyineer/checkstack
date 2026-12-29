@@ -1,5 +1,11 @@
-import { type GitOpsProviderPreviewArgs, type GitOpsProviderType } from "@checkstack/gitops-backend-api";
+import type {
+  GitOpsProviderPreviewArgs,
+  GitOpsProviderType,
+  UnreadSource,
+} from "@checkstack/gitops-backend-api";
+import { z } from "zod";
 import {
+  BACKSTAGE_ANNOTATION_IMPORT,
   BACKSTAGE_ANNOTATION_SYSTEM_ID,
   BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID,
   backstageCatalogEntitySchema,
@@ -50,10 +56,65 @@ function hostOf({ url }: { url: string }): string {
 }
 
 /** The catalog entities an API response carries (an array, or `{ items }`). */
-function entitiesOf({ body }: { body: unknown }): unknown[] {
+function entitiesOf({ body, url }: { body: unknown; url: string }): unknown[] {
   if (Array.isArray(body)) return body;
   if (isRecord(body) && Array.isArray(body.items)) return body.items;
-  return [];
+  // Never an empty catalog: everything imported from it would look removed.
+  throw new Error(`Backstage catalog read failed: ${url} did not return a list of entities`);
+}
+
+/** What is still read of an entity that breaks the rules of the full schema. */
+const rejectedEntitySchema = z.object({
+  kind: z.string(),
+  metadata: z.object({
+    name: z.string(),
+    namespace: z.string().default("default"),
+    annotations: z.object({
+      [BACKSTAGE_ANNOTATION_IMPORT]: z.union([z.string(), z.boolean().transform(String)]),
+    }),
+  }),
+});
+
+/** A catalog item the full schema rejected, and why. */
+interface RejectedItem {
+  item: unknown;
+  reason: string;
+}
+
+/** The rejected items that are marked for import and inside the allow-list. */
+function rejectedImports({
+  rejected,
+  repository,
+  namespaces,
+  kinds,
+}: {
+  rejected: readonly RejectedItem[];
+  repository: string;
+  namespaces: readonly string[];
+  kinds: readonly string[];
+}): UnreadSource[] {
+  return rejected.flatMap(({ item, reason }) => {
+    const parsed = rejectedEntitySchema.safeParse(item);
+    if (!parsed.success) return [];
+    const { kind, metadata } = parsed.data;
+    const entity: BackstageCatalogEntity = {
+      apiVersion: "",
+      kind,
+      metadata: {
+        name: metadata.name,
+        namespace: metadata.namespace,
+        annotations: metadata.annotations,
+      },
+    };
+    if (!isEntityImported({ entity, namespaces, kinds })) return [];
+    return [
+      {
+        repository,
+        filePath: `${kind.toLowerCase()}:${metadata.namespace}/${metadata.name}`,
+        reason,
+      },
+    ];
+  });
 }
 
 /** Read the raw catalog items and the trimmed base URL. */
@@ -76,7 +137,7 @@ async function readCatalogItems({
     throw new Error(`Backstage catalog read failed: HTTP ${response.status} from ${url}`);
   }
   const body: unknown = await response.json();
-  return { base, items: entitiesOf({ body }) };
+  return { base, items: entitiesOf({ body, url }) };
 }
 
 /** Read and parse the catalog entities an API response carries. */
@@ -88,14 +149,24 @@ async function readCatalogEntities({
   target: string;
   authToken?: string;
   fetchFn: NonNullable<GitOpsProviderPreviewArgs["fetch"]> | typeof fetch;
-}): Promise<{ base: string; entities: BackstageCatalogEntity[] }> {
+}): Promise<{ base: string; entities: BackstageCatalogEntity[]; rejected: RejectedItem[] }> {
   const { base, items } = await readCatalogItems({ target, authToken, fetchFn });
   const entities: BackstageCatalogEntity[] = [];
+  const rejected: RejectedItem[] = [];
   for (const item of items) {
     const parsed = backstageCatalogEntitySchema.safeParse(item);
-    if (parsed.success) entities.push(parsed.data);
+    if (parsed.success) {
+      entities.push(parsed.data);
+      continue;
+    }
+    rejected.push({
+      item,
+      reason: parsed.error.issues
+        .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+        .join("; "),
+    });
   }
-  return { base, entities };
+  return { base, entities, rejected };
 }
 
 /**
@@ -211,14 +282,14 @@ export function createBackstageImportScraper(): GitOpsProviderType["scraper"] {
     async discoverFiles(options) {
       const extras = backstageImportExtrasSchema.parse(options.config ?? {});
       const doFetch = options.fetch ?? fetch;
-      const { base, entities } = await readCatalogEntities({
+      const { base, entities, rejected } = await readCatalogEntities({
         target: options.target,
         ...(options.authToken === undefined ? {} : { authToken: options.authToken }),
         fetchFn: doFetch,
       });
       const repository = hostOf({ url: base });
 
-      const files: Awaited<ReturnType<GitOpsProviderType["scraper"]["discoverFiles"]>> = [];
+      const files: Awaited<ReturnType<GitOpsProviderType["scraper"]["discoverFiles"]>>["files"] = [];
       for (const entity of entities) {
         if (
           !isEntityImported({
@@ -236,7 +307,15 @@ export function createBackstageImportScraper(): GitOpsProviderType["scraper"] {
           branch: "catalog",
         });
       }
-      return files;
+      return {
+        files,
+        unread: rejectedImports({
+          rejected,
+          repository,
+          namespaces: extras.namespaces,
+          kinds: extras.kinds,
+        }),
+      };
     },
   };
 }
@@ -251,7 +330,7 @@ export async function previewBackstageImport(
 ): Promise<Record<string, unknown>> {
   const extras = backstageImportExtrasSchema.parse(options.config ?? {});
   const doFetch = options.fetch ?? fetch;
-  const { base, entities } = await readCatalogEntities({
+  const { base, entities, rejected } = await readCatalogEntities({
     target: options.target,
     ...(options.authToken === undefined ? {} : { authToken: options.authToken }),
     fetchFn: doFetch,
@@ -262,6 +341,13 @@ export async function previewBackstageImport(
     kinds: extras.kinds,
     managed: options.managedEntities,
     baseUrl: base,
+    complete:
+      rejectedImports({
+        rejected,
+        repository: hostOf({ url: base }),
+        namespaces: extras.namespaces,
+        kinds: extras.kinds,
+      }).length === 0,
   });
 }
 

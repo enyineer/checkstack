@@ -74,6 +74,7 @@ export const backstageImportProviderForm = defineForm(
         description: "The address you open Backstage with.",
         placeholder: "https://backstage.example.com",
         format: "url",
+        destination: true,
         section: "connection",
       })
       .trim()
@@ -449,6 +450,7 @@ export function planBackstageImport({
   kinds,
   managed: managedSystems,
   baseUrl,
+  complete = true,
 }: {
   entities: readonly BackstageCatalogEntity[];
   namespaces: readonly string[];
@@ -457,6 +459,11 @@ export function planBackstageImport({
   managed: readonly ManagedBackstageSystem[];
   /** The provider's Backstage base URL, for the per-entry deep link. */
   baseUrl?: string;
+  /**
+   * False when an entity marked for import could not be read. A sync then
+   * removes nothing, so the plan lists no orphans.
+   */
+  complete?: boolean;
 }): BackstageImportPlan {
   const managed = new Map(managedSystems.map((system) => [system.name, system]));
   const create: BackstageImportPlanEntry[] = [];
@@ -492,7 +499,7 @@ export function planBackstageImport({
     else update.push(entry);
   }
 
-  const orphan = [...managed.values()]
+  const orphan = (complete ? [...managed.values()] : [])
     .filter((system) => !seen.has(system.name))
     .map((system) => ({ systemName: system.title ?? system.name, systemKey: system.name }))
     .toSorted((a, b) => a.systemName.localeCompare(b.systemName));
@@ -501,6 +508,10 @@ export function planBackstageImport({
     update,
     unchangedCount,
     orphan,
-    summary: `${create.length} new, ${update.length} changed, ${orphan.length} no longer in Backstage`,
+    summary: `${create.length} new, ${update.length} changed, ${
+      complete
+        ? `${orphan.length} no longer in Backstage`
+        : "nothing removed because a component could not be read"
+    }`,
   };
 }

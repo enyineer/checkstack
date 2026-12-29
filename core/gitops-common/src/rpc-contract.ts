@@ -323,7 +323,7 @@ export const gitopsContract = {
           objectIdField: "id",
           secretsKept: true,
         }).describe(
-          "The provider's whole config (its type cannot change). Omit authToken to keep the stored token.",
+          "The provider's whole config (its type cannot change). Omit authToken to keep the stored token; a new server address needs the token again.",
         ),
       }),
     )

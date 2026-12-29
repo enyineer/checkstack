@@ -5,6 +5,7 @@ import {
   configValidationError,
   implementContract,
   notFound,
+  withScopedTransaction,
 } from "@checkstack/backend-api";
 import { gitopsContract, parseProviderConfig } from "@checkstack/gitops-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -23,6 +24,8 @@ import {
   resolveProviderConfig,
   serializeProviderConfig,
 } from "./provider-config";
+import { assertProviderSecretUse } from "./provider-secret-access";
+import { detachObjects } from "./sync/detached-objects";
 import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider } from "./sync/sync-worker";
 import * as schema from "./schema";
 import { managedEntityOf } from "./sync/managed-entity";
@@ -325,7 +328,7 @@ export const createGitOpsRouter = ({
     return { id };
   });
 
-  const updateProvider = os.updateProvider.handler(async ({ input }) => {
+  const updateProvider = os.updateProvider.handler(async ({ input, context }) => {
     const existing = await db
       .select()
       .from(schema.providers)
@@ -341,6 +344,26 @@ export const createGitOpsRouter = ({
       type: current.type,
       config: input.config,
     });
+    // An older stored shape is carried forward first, so the update writes the
+    // whole config at the type's current version.
+    const storedConfig = await migrateStoredConfig({
+      type: providerType,
+      config: current.config,
+      version: current.configVersion,
+    });
+    assertProviderSecretUse({
+      what: `${resolveText(providerType.label)} provider config`,
+      principal: context.user,
+      type: providerType,
+      stored: {
+        target: current.target,
+        baseUrl: current.baseUrl,
+        authToken: current.authToken,
+        config: storedConfig,
+      },
+      incoming: input.config,
+      value,
+    });
     await db
       .update(schema.providers)
       .set({
@@ -354,13 +377,7 @@ export const createGitOpsRouter = ({
           type: providerType,
           extra,
           secrets,
-          // An older stored shape is carried forward first, so the update
-          // writes the whole config at the type's current version.
-          existing: await migrateStoredConfig({
-            type: providerType,
-            config: current.config,
-            version: current.configVersion,
-          }),
+          existing: storedConfig,
         }),
         configVersion: currentConfigVersion({ type: providerType }),
         ...(token.action === "keep"
@@ -390,8 +407,19 @@ export const createGitOpsRouter = ({
       throw notFound({ what: "Provider", id: input.id });
     }
 
-    // Provenance entries are cascade-deleted via FK constraint
-    await db.delete(schema.providers).where(eq(schema.providers.id, input.id));
+    // The provenance rows go with the provider (foreign key), the objects stay:
+    // remember them, so the repository gets them back when it is added again.
+    await withScopedTransaction({
+      db,
+      run: async (tx) => {
+        const rows = await tx
+          .select()
+          .from(schema.provenance)
+          .where(eq(schema.provenance.providerId, input.id));
+        await detachObjects({ db: tx, rows });
+        await tx.delete(schema.providers).where(eq(schema.providers.id, input.id));
+      },
+    });
 
     // Cancel the recurring sync job
     await cancelSyncForProvider({
@@ -520,9 +548,16 @@ export const createGitOpsRouter = ({
       throw notFound({ what: "Provenance entry", id: input.provenanceId });
     }
 
-    await db
-      .delete(schema.provenance)
-      .where(eq(schema.provenance.id, input.provenanceId));
+    // The object stays. Remember it, so a file that comes back continues with it.
+    await withScopedTransaction({
+      db,
+      run: async (tx) => {
+        await detachObjects({ db: tx, rows });
+        await tx
+          .delete(schema.provenance)
+          .where(eq(schema.provenance.id, input.provenanceId));
+      },
+    });
 
     return { success: true };
   });

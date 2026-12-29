@@ -150,12 +150,15 @@ describe.skipIf(!isIntegrationEnabled())(
         withClaim,
         scraper: {
           discoverFiles: async () =>
-            names.map((name) => ({
-              repository: `org/${providerId}`,
-              filePath: `${name}.yaml`,
-              branch: "main",
-              content: manifest(name),
-            })),
+            ({
+              unread: [],
+              files: names.map((name) => ({
+                repository: `org/${providerId}`,
+                filePath: `${name}.yaml`,
+                branch: "main",
+                content: manifest(name),
+              })),
+            }),
         },
       });
 

@@ -51,7 +51,7 @@ describe("backstage import provider type", () => {
     const type = createBackstageImportProviderType();
     let requested = "";
     let authHeader: string | undefined;
-    const files = await type.scraper.discoverFiles({
+    const { files, unread } = await type.scraper.discoverFiles({
       target: "https://backstage.example.com/",
       pathPattern: "catalog",
       authToken: "svc-token",
@@ -65,6 +65,7 @@ describe("backstage import provider type", () => {
     });
     expect(requested).toBe("https://backstage.example.com/api/catalog/entities");
     expect(authHeader).toBe("Bearer svc-token");
+    expect(unread).toEqual([]);
     expect(files).toHaveLength(1);
     expect(files[0]?.repository).toBe("backstage.example.com");
     expect(files[0]?.filePath).toBe("component:default/payments-api");
@@ -83,6 +84,51 @@ describe("backstage import provider type", () => {
         fetch: async () => new Response("nope", { status: 500 }),
       }),
     ).rejects.toThrow(/HTTP 500/);
+  });
+
+  describe("a catalog that cannot be read completely", () => {
+    const type = createBackstageImportProviderType();
+    const read = {
+      target: "https://backstage.example.com",
+      pathPattern: "catalog",
+      config: { namespaces: ["default"], kinds: ["component"] },
+      logger,
+    };
+    // A non-string annotation breaks the schema of the whole entity.
+    const broken = (name: string, imported: unknown) => ({
+      ...IMPORTED,
+      metadata: { name, annotations: { "checkstack.dev/import": imported, owner: 5 } },
+    });
+
+    it("fails when the answer is not a list of entities", async () => {
+      await expect(
+        type.scraper.discoverFiles({ ...read, fetch: async () => Response.json({ hello: 1 }) }),
+      ).rejects.toThrow(/did not return a list/);
+    });
+
+    it("reports an entity marked for import that breaks the schema, and only that", async () => {
+      const { files, unread } = await type.scraper.discoverFiles({
+        ...read,
+        fetch: async () =>
+          catalogResponse([IMPORTED, broken("orders", "true"), broken("other", "false"), 7]),
+      });
+      expect(files).toHaveLength(1);
+      expect(unread).toMatchObject([
+        { repository: "backstage.example.com", filePath: "component:default/orders" },
+      ]);
+    });
+
+    it("previews no removals meanwhile", async () => {
+      const plan = await type.preview?.({
+        ...read,
+        managedEntities: [{ name: "gone", isUnchanged: () => true }],
+        fetch: async () => catalogResponse([broken("orders", true)]),
+      });
+      expect(plan).toMatchObject({
+        orphan: [],
+        summary: expect.stringContaining("nothing removed"),
+      });
+    });
   });
 
   it("previews the import as a readable create/update/orphan plan", async () => {

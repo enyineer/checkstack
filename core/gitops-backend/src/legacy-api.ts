@@ -7,14 +7,7 @@ import {
 } from "@checkstack/backend-api";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-
-/** The provider types of 0.x and their ids since types come from plugins. */
-const PROVIDER_TYPES: Readonly<Record<string, string>> = {
-  github: "gitops-github.github",
-  gitlab: "gitops-gitlab.gitlab",
-};
-const oldTypeOf = (type: unknown): unknown =>
-  Object.entries(PROVIDER_TYPES).find(([, id]) => id === type)?.[0] ?? type;
+import { readProviderTypeId, storedProviderTypeId } from "./provider-type-id";
 
 const providerInputSchema = z.object({ type: z.string(), config: z.unknown().optional() }).loose();
 const providerUpdateSchema = z.object({ id: z.string(), data: z.record(z.string(), z.unknown()) });
@@ -38,7 +31,10 @@ export const legacyApi: LegacyApi = {
       Array.isArray(output)
         ? output.map((provider: Record<string, unknown>) => ({
             ...provider,
-            type: oldTypeOf(provider.type),
+            type:
+              typeof provider.type === "string"
+                ? storedProviderTypeId(provider.type)
+                : provider.type,
           }))
         : output,
   }),
@@ -46,7 +42,7 @@ export const legacyApi: LegacyApi = {
     const { type, config, ...fields } = providerInputSchema.parse(input);
     return call({
       procedure: "createProvider",
-      input: { type: PROVIDER_TYPES[type] ?? type, config: config ?? fields },
+      input: { type: readProviderTypeId(type), config: config ?? fields },
     });
   },
   updateProvider: ({ input, call }) => {

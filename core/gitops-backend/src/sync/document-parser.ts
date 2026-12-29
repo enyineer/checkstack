@@ -116,17 +116,28 @@ export function parseDocumentsDetailed(params: {
       }
     };
     const contentHash = computeHash({
-      input: extractDocumentSource({ content, documentIndex: i }),
+      input: documentSource({ content, range: doc.range, isFirst: i === 0 }),
     });
     const base = { documentIndex: i, line, contentHash, lineOfPath };
 
-    if (doc.errors.length > 0) {
+    const yamlErrors: ParsedDocument["yamlErrors"] = doc.errors.map((e) => ({
+      message: e.message,
+      line: e.linePos?.[0]?.line,
+    }));
+    let raw: unknown;
+    if (yamlErrors.length === 0) {
+      try {
+        // Aliases are resolved only here: an unknown one (`pattern: *.log`) or
+        // an excessive number of them throws, and only breaks this document.
+        raw = doc.toJSON();
+      } catch (error) {
+        yamlErrors.push({ message: extractErrorMessage(error, "Unknown error"), line });
+      }
+    }
+    if (yamlErrors.length > 0) {
       documents.push({
         ...base,
-        yamlErrors: doc.errors.map((e) => ({
-          message: e.message,
-          line: e.linePos?.[0]?.line,
-        })),
+        yamlErrors,
         raw: undefined,
         empty: false,
         envelope: undefined,
@@ -134,7 +145,6 @@ export function parseDocumentsDetailed(params: {
       continue;
     }
 
-    const raw = doc.toJSON();
     if (raw === null || raw === undefined) {
       documents.push({
         ...base,
@@ -209,21 +219,23 @@ export function parseEntityDocuments(params: { content: string }): ParseResult {
 }
 
 /**
- * Extracts the raw YAML source for a single document from a multi-doc string.
- * Uses `---` as the separator.
+ * The raw YAML source of one document, without its `---` marker. It uses the
+ * range the YAML parser found: splitting the text again would disagree with the
+ * parser about a comment before the first `---` or a `--- # comment` line, and
+ * then hash the text of another document.
  */
-function extractDocumentSource(params: {
+function documentSource({
+  content,
+  range,
+  isFirst,
+}: {
   content: string;
-  documentIndex: number;
+  range: Document.Parsed["range"] | null | undefined;
+  /** The first document includes the comments above it. */
+  isFirst: boolean;
 }): string {
-  const { content, documentIndex } = params;
-  // Split on document separators, handling leading `---`
-  const parts = content.split(/^---$/m);
-
-  // If the content starts with `---`, the first part is empty
-  const nonEmptyParts = parts[0].trim() === "" ? parts.slice(1) : parts;
-
-  return (nonEmptyParts[documentIndex] ?? "").trim();
+  if (!range) return content.trim();
+  return content.slice(isFirst ? 0 : range[0], range[2]).replace(/^---/, "").trim();
 }
 
 /**

@@ -7,7 +7,7 @@ import type { QueueManager } from "@checkstack/queue-api";
 import type { InternalEntityKindRegistry } from "../kind-registry";
 import type { SecretStore } from "../secret-resolver";
 import * as schema from "../schema";
-import { reconcileProvider } from "./reconciler";
+import { reconcileProvider, updateProviderSyncStatus } from "./reconciler";
 import type { GitOpsProviderTypeRegistry } from "../provider-types";
 import { migrateStoredConfig, resolveProviderConfig } from "../provider-config";
 import { eq } from "drizzle-orm";
@@ -113,17 +113,23 @@ export function createSyncWorker(
             `created=${result.created} updated=${result.updated} unchanged=${result.unchanged} ` +
             `orphaned=${result.orphaned} deleted=${result.deleted} errors=${result.errors}`,
         );
-        // A sync that READ the repository is healthy even when some manifests in
-        // it were invalid (`result.errors`): "GitOps sync failing" means the
-        // repository could not be read (the transport), exactly like a
-        // collector. Invalid manifests surface per entity (provenance events and
-        // the Providers section), so they never open this problem.
-        await reportOutcome({ providerId, error: null });
+        // "GitOps sync failing" means that the source, or a part of it, could
+        // not be read (the transport), exactly like a collector. A manifest that
+        // is invalid never opens this problem (`result.errors`): it shows on its
+        // object and as the provider's last sync error.
+        await reportOutcome({ providerId, error: result.unreadError ?? null });
         await notifySynced(providerId);
       } catch (error) {
         logger.error(
           `GitOps sync: failed for provider ${providerId}: ${error}`,
         );
+        try {
+          await updateProviderSyncStatus({ db, providerId, error: String(error) });
+        } catch (statusError) {
+          logger.warn(
+            `GitOps sync: storing the sync error of provider ${providerId} failed: ${String(statusError)}`,
+          );
+        }
         await reportOutcome({ providerId, error: String(error) });
       } finally {
         await providerLock.release();

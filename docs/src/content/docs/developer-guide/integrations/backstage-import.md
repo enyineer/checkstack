@@ -25,7 +25,7 @@ An entity creates a system only when it carries the annotation `checkstack.dev/i
 
 The system's DISPLAY name is the entity's `metadata.title`, else its `metadata.name` (for example "payments-api"). The stable provenance identity is separate: it is keyed by a folded, regex-valid entity name derived from `backstage:<namespace>/<kind>/<name>`, so it never collides with a Git-hosted manifest. Renaming an entity's title renames the system in place; the import still recognizes the entity by its folded key.
 
-A system whose entity disappears is handled like any other provider: it is listed as **No longer in Git** until someone decides, or deleted, according to the provider's deletion policy. The provider reads the catalog as a read-only service account; it never writes back to Backstage (the link lives in Checkstack provenance and the Backstage plugin resolves it at render time).
+A system whose entity disappears is handled like any other provider: it is listed as **No longer in Git** until someone decides, or deleted, according to the provider's deletion policy. An answer that is not a list of entities, or an entity marked for import that Checkstack cannot read, never counts as a removal: the sync reports it and removes nothing. Changing the Backstage URL asks for the token again. The provider reads the catalog as a read-only service account; it never writes back to Backstage (the link lives in Checkstack provenance and the Backstage plugin resolves it at render time).
 
 ### Preview an import
 

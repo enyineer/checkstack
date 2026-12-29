@@ -64,6 +64,13 @@
       "when": 1797867990936,
       "tag": "0008_robust_young_avengers",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798565455074,
+      "tag": "0009_narrow_sunspot",
+      "breakpoints": true
     }
   ]
 }

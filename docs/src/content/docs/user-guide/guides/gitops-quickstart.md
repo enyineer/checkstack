@@ -52,7 +52,7 @@ Stay on the **Providers** tab.
      - **Path pattern** - leave the default `.checkstack/**/*.yaml`.
      - **API base URL** (under **More options**) - leave empty for github.com or gitlab.com; set it to your enterprise instance's API URL otherwise.
    - **Access**
-     - **Access token** - paste the token you minted in step 2. When you edit the provider later, leave it empty to keep the stored token, type a new one to replace it, or clear it.
+     - **Access token** - paste the token you minted in step 2. When you edit the provider later, leave it empty to keep the stored token, type a new one to replace it, or clear it. If you change the API base URL, enter the token again: a stored token is not sent to a new address. To scan a GitHub user's private repositories, use a token of that user.
    - **Sync**
      - **Sync every** - how often the reconciler polls for changes, between 1 minute and 24 hours. 5 minutes is a sensible default.
      - **When a file disappears** - **Keep the object for review** (safe default) leaves the entity in Checkstack if its YAML file is deleted; **Delete the object** deletes it.
@@ -60,7 +60,7 @@ Stay on the **Providers** tab.
 
 To change a provider later, use **Edit provider** on its row. The same page opens with the stored values; the type cannot change.
 
-Checkstack immediately attempts a first sync. The provider row updates with a green "synced" indicator if the auth and pattern check out, or a red error indicator with the failure reason otherwise.
+Checkstack immediately attempts a first sync. The provider row updates with a green "synced" indicator if the auth and pattern check out, or a red error indicator with the failure reason otherwise. If only some files could not be read, the others are applied and the error names what is missing.
 
 ## 5. Author a System descriptor
 
@@ -156,7 +156,7 @@ Secrets are only resolved in fields the registering plugin marks as secret in it
 To remove a GitOps-managed entity:
 
 - **With deletion policy `auto`** - delete the YAML file from the repo. The next sync removes the entity. Like a delete in the UI, it also removes the team access granted on it.
-- **With deletion policy `orphan`** (the default) - delete the YAML file. The item stays in Checkstack and is listed as **No longer in Git** on the **Sync status** tab. Choose **Keep in Checkstack** to edit it in the app from then on, or **Delete**.
+- **With deletion policy `orphan`** (the default) - delete the YAML file. The item stays in Checkstack and is listed as **No longer in Git** on the **Sync status** tab. Choose **Keep in Checkstack** to edit it in the app from then on, or **Delete**. If the file comes back later, it manages the object you kept again.
 
 ## See also
 

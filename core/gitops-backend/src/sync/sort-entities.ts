@@ -12,6 +12,24 @@ export interface CollectedEntity {
   secretRefs?: string[];
 }
 
+/** Entities that reference each other in a circle, so no order exists. */
+export class DependencyCycleError extends Error {
+  /** The entities outside the cycle, in dependency order. */
+  readonly sorted: CollectedEntity[];
+  /** The entities in the cycle, and those that depend on one of them. */
+  readonly blocked: CollectedEntity[];
+  constructor({ sorted, blocked }: { sorted: CollectedEntity[]; blocked: CollectedEntity[] }) {
+    super(
+      `Dependency cycle detected among entities: ${blocked
+        .map(({ entity }) => `${entity.kind}::${entity.metadata.name}`)
+        .join(", ")}`,
+    );
+    this.name = "DependencyCycleError";
+    this.sorted = sorted;
+    this.blocked = blocked;
+  }
+}
+
 // ─── Topological Sort ──────────────────────────────────────────────────────
 
 /**
@@ -22,7 +40,7 @@ export interface CollectedEntity {
  * 3. Filter to refs that exist in the collected set (ignore external/unknown refs)
  * 4. Exclude self-references (an entity referencing itself is not a dependency)
  * 5. Build adjacency list and run Kahn's algorithm (BFS topological sort)
- * 6. Throw on cycles with descriptive error
+ * 6. Throw a {@link DependencyCycleError} on cycles
  * 7. Entities at the same depth maintain their original discovery order
  */
 export function sortEntitiesByDependency({
@@ -89,13 +107,10 @@ export function sortEntitiesByDependency({
   }
 
   if (sorted.length !== entities.length) {
-    // Find entities involved in the cycle
-    const cycleEntities = entities
-      .filter((_, i) => inDegree[i] > 0)
-      .map((e) => `${e.entity.kind}::${e.entity.metadata.name}`);
-    throw new Error(
-      `Dependency cycle detected among entities: ${cycleEntities.join(", ")}`,
-    );
+    throw new DependencyCycleError({
+      sorted,
+      blocked: entities.filter((_, i) => inDegree[i] > 0),
+    });
   }
 
   return sorted;
