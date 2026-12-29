@@ -182,8 +182,9 @@ the option it would load again on every other resource's signal.
 
 ### Coalescing is per resource
 
-Invalidations are coalesced through a 300ms trailing debounce, and the
-coalesce bucket is keyed on `pluginId` + `resourceId`. A burst for stream A
+Invalidations are coalesced through a 300ms trailing debounce that waits two
+seconds at most, so a stream of signals that never pauses still refreshes the
+page. The coalesce bucket is keyed on `pluginId` + `resourceId`. A burst for stream A
 and a burst for stream B stay in independent buckets - they neither collapse
 into each other nor degrade into a blanket invalidation.
 

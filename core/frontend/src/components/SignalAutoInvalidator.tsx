@@ -38,6 +38,13 @@ import {
 const INVALIDATION_WINDOW_MS = 300;
 
 /**
+ * The longest an invalidation waits. A large instance completes a health check
+ * run more often than every 300ms, all day: without this limit the window would
+ * never close and an open page would keep its old state.
+ */
+const INVALIDATION_MAX_WAIT_MS = 2000;
+
+/**
  * Subscribes to every incoming signal and invalidates the matching plugin's
  * react-query cache (`[[pluginId]]`).
  *
@@ -63,7 +70,8 @@ const INVALIDATION_WINDOW_MS = 300;
  *
  * Both passes are routed through a per-bucket trailing-debounce coalescer keyed
  * on `pluginId` + `resourceId`, so a burst of signals for the SAME resource
- * triggers a single `invalidateQueries`, while distinct resources stay
+ * triggers a single `invalidateQueries` (a stream that never pauses, one every
+ * two seconds), while distinct resources stay
  * independent (stream A's burst never collapses stream B's, nor degrades into a
  * blanket invalidation). Invalidation is idempotent, so this is
  * correctness-preserving - it only removes redundant, mutually-cancelling
@@ -88,6 +96,7 @@ export function SignalAutoInvalidator(): React.ReactNode {
   if (coalescerRef.current === null) {
     coalescerRef.current = createInvalidationCoalescer({
       windowMs: INVALIDATION_WINDOW_MS,
+      maxWaitMs: INVALIDATION_MAX_WAIT_MS,
       scheduler: globalTimerScheduler,
       keyOf: invalidationBucketKey,
       flush: ({ job }) => {

@@ -1,6 +1,6 @@
 /**
  * Coalesces a burst of invalidation requests for the same target into a single
- * trailing flush.
+ * trailing flush, at the latest `maxWaitMs` after the first of them.
  *
  * `queryClient.invalidateQueries` is idempotent: collapsing many invalidations
  * of the same target within a short window into ONE flush loses no correctness
@@ -44,6 +44,11 @@ export interface CreateInvalidationCoalescerProps<TJob, THandle> {
   keyOf: (job: TJob) => string;
   /** Trailing debounce window, in milliseconds. */
   windowMs: number;
+  /**
+   * The longest a scheduled job waits, in milliseconds. A debounce alone never
+   * flushes while jobs keep arriving faster than `windowMs`.
+   */
+  maxWaitMs: number;
   /** Timer seam; use {@link globalTimerScheduler} in production. */
   scheduler: TimerScheduler<THandle>;
 }
@@ -51,9 +56,9 @@ export interface CreateInvalidationCoalescerProps<TJob, THandle> {
 export interface InvalidationCoalescer<TJob> {
   /**
    * Register an invalidation `job`. Repeated calls whose `keyOf` matches within
-   * `windowMs` reset the timer, so a burst flushes exactly once (after the
-   * burst quiets), with the last scheduled job winning. Distinct keys are
-   * tracked independently.
+   * `windowMs` reset the timer, so a burst flushes once (after the burst
+   * quiets), with the last scheduled job winning. A stream that does not quiet
+   * flushes every `maxWaitMs`. Distinct keys are tracked independently.
    */
   schedule: (props: { job: TJob }) => void;
   /** Cancel every pending flush. Call on unmount to avoid leaked timers. */
@@ -61,7 +66,10 @@ export interface InvalidationCoalescer<TJob> {
 }
 
 interface PendingEntry<TJob, THandle> {
+  /** The trailing timer, restarted by every job. */
   handle: THandle;
+  /** The timer of the first job, which nothing restarts. */
+  deadline: THandle;
   job: TJob;
 }
 
@@ -69,30 +77,40 @@ export function createInvalidationCoalescer<TJob, THandle>({
   flush,
   keyOf,
   windowMs,
+  maxWaitMs,
   scheduler,
 }: CreateInvalidationCoalescerProps<TJob, THandle>): InvalidationCoalescer<TJob> {
   const pending = new Map<string, PendingEntry<TJob, THandle>>();
 
+  const cancel = ({ handle, deadline }: PendingEntry<TJob, THandle>): void => {
+    scheduler.clear({ handle });
+    scheduler.clear({ handle: deadline });
+  };
+
   const schedule = ({ job }: { job: TJob }): void => {
     const key = keyOf(job);
+    const handler = () => {
+      const entry = pending.get(key);
+      if (!entry) return;
+      pending.delete(key);
+      cancel(entry);
+      flush({ job: entry.job });
+    };
     const existing = pending.get(key);
     if (existing !== undefined) {
       scheduler.clear({ handle: existing.handle });
     }
-    const handle = scheduler.set({
-      delayMs: windowMs,
-      handler: () => {
-        const entry = pending.get(key);
-        pending.delete(key);
-        if (entry) flush({ job: entry.job });
-      },
+    pending.set(key, {
+      handle: scheduler.set({ delayMs: windowMs, handler }),
+      deadline:
+        existing?.deadline ?? scheduler.set({ delayMs: maxWaitMs, handler }),
+      job,
     });
-    pending.set(key, { handle, job });
   };
 
   const dispose = (): void => {
     for (const entry of pending.values()) {
-      scheduler.clear({ handle: entry.handle });
+      cancel(entry);
     }
     pending.clear();
   };
