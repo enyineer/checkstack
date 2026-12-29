@@ -648,6 +648,14 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
           // denied range, and direct denied IP literals. The resolved IP is
           // reused only for the best-effort timing probe below.
           const requestUrl = new URL(request.url);
+          // Native `fetch` (used behind a proxy) also reads local and inline
+          // resources; this check only ever talks to web servers. A redirect
+          // to another scheme is refused by `fetch` and by the guarded fetch.
+          if (!isWebUrl({ url: requestUrl })) {
+            throw new Error(
+              `Only http and https URLs can be requested, got ${requestUrl.protocol}`,
+            );
+          }
           assertAllowedHost({ allowedHosts, address: requestUrl.href });
           // Per-run memoized resolver: the pre-flight below and the guarded
           // redirect follower share it, so the first hop is resolved ONCE (the
@@ -900,6 +908,11 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
       },
     };
   }
+}
+
+/** Is this a URL a web server answers (http or https)? */
+export function isWebUrl({ url }: { url: URL }): boolean {
+  return url.protocol === "http:" || url.protocol === "https:";
 }
 
 /**

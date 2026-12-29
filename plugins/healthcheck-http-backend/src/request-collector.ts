@@ -133,7 +133,7 @@ const requestConfigSchema = z.object({
  * render (e.g. an empty environment yielding `/healthz`) surfaces as a clear
  * config error instead of a silent pass.
  */
-const renderedUrlSchema = z.string().url();
+const renderedUrlSchema = z.url({ protocol: /^https?$/ });
 
 export type RequestConfig = z.infer<typeof requestConfigSchema>;
 
@@ -359,7 +359,7 @@ export class RequestCollector implements CollectorStrategy<
           bodyLength: 0,
           success: false,
         },
-        error: `Rendered URL is invalid: ${JSON.stringify(config.url)}`,
+        error: `Rendered URL is invalid (it must start with http:// or https://): ${JSON.stringify(config.url)}`,
       };
     }
 
