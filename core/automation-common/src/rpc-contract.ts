@@ -275,11 +275,11 @@ export const automationContract = {
         "not hold access rules you lack (`isApplicationBindable`), so you cannot " +
         "rewrite what a more-privileged principal runs. A NEWLY added " +
         "${{ secrets.NAME }} reference requires global automation manage OR " +
-        "secrets.secret-reference.operate (write-access.ts). Changing a step's " +
-        "destination (e.g. a webhook URL) while keeping its stored secret " +
-        "requires the same (destination-secret-access.ts); otherwise re-enter " +
-        "the secret. When the definition changes, every outcome target id must " +
-        "be readable by you (target-save-checks.ts); an id that was already " +
+        "secrets.secret-reference.operate (write-access.ts). Using a stored " +
+        "secret in a new way (in another step, with another destination such as " +
+        "a webhook URL, or read by a changed script) requires the same " +
+        "(destination-secret-access.ts); otherwise re-enter the secret. When " +
+        "the definition changes, every outcome target id must be readable by you (target-save-checks.ts); an id that was already " +
         "stored and has since been deleted is tolerated.",
     },
   })
@@ -437,11 +437,10 @@ export const automationContract = {
     },
     userType: "authenticated",
     access: [automationAccess.read],
-    // Scope by the PARENT automation: a team-scoped user may list a given
-    // automation's runs iff they can read that automation. When `automationId`
-    // is omitted (cross-automation "all runs" view) parent fails closed for
-    // team-scoped callers, so only a global-read holder sees every automation's runs.
-    instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "read", idParam: "automationId" },
+    // The handler filters by the caller's read scope on the PARENT automation,
+    // with or without `automationId`: "all runs" are the runs of every
+    // automation the caller may read.
+    instanceAccess: { by: "listFilter" },
   })
     .input(ListRunsInputSchema)
     .output(PaginatedResult(AutomationRunSchema)),
@@ -540,11 +539,11 @@ export const automationContract = {
     },
     userType: "authenticated",
     access: [automationAccess.operate],
-    // Scope by the PARENT automation (MANAGE): the caller passes the owning
-    // `automationId` and the handler filters the run fetch by it, so a caller
-    // cannot cancel another automation's run by pairing its run id with an
-    // automationId they hold a manage grant on.
-    instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "manage", idParam: "automationId" },
+    // Scope by the PARENT automation at the level that also starts a run: the
+    // caller passes the owning `automationId` and the handler filters the run
+    // fetch by it, so a caller cannot cancel another automation's run by
+    // pairing its run id with an automationId they hold a grant on.
+    instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "operate", idParam: "automationId" },
   })
     .input(
       z.object({
@@ -828,10 +827,21 @@ export const automationContract = {
         "Test ONE action of an automation against a fake context (trigger payload and earlier step outputs) without running the whole automation. mode preview renders the exact inputs and runs nothing; mode dryRun simulates the action without side effects (only for actions that support it; the reply carries supportsDryRun and an error saying so otherwise; {{tool:automation.listActions}} lists which); mode execute really runs it and needs confirm true. Prefer preview, then dryRun. Automation ids come from {{tool:automation.listAutomations}}.",
     },
     userType: "authenticated",
-    access: [automationAccess.operate],
-    // The step runs as the automation's service account, so authorize the
-    // caller per automation at the operate level (same as manualRun).
+    // The caller supplies the step, so testing it is the same privilege as
+    // saving it (unlike manualRun, which only runs what is stored).
+    access: [automationAccess.manage],
     instanceAccess: { by: "id", idParam: "automationId" },
+    accessNote: {
+      summary:
+        "additionally, modes dryRun and execute need what saving the same step " +
+        "needs: the automation's service account must not hold access rules you " +
+        "lack (`isApplicationBindable`), and a secret the automation does not " +
+        "already use in the same way (a new ${{ secrets.NAME }} reference, a " +
+        "stored secret with another destination, a changed script that reads " +
+        "it) requires global automation manage OR " +
+        "secrets.secret-reference.operate (write-access.ts, " +
+        "destination-secret-access.ts).",
+    },
   })
     .input(StepTestInputSchema)
     .output(StepTestResultSchema),

@@ -41,7 +41,8 @@ export const StepTestPanel: React.FC<{
   const [result, setResult] = React.useState<StepTestResult | undefined>();
   const [confirming, setConfirming] = React.useState(false);
 
-  const mutation = client.testStep.useMutation({
+  const mutation = client.testStep.useGatedMutation({
+    gateInput: automationId ? { automationId } : undefined,
     toast: { fail: "Could not test the step" },
     onSuccess: (data) => setResult(data),
   });
@@ -54,6 +55,9 @@ export const StepTestPanel: React.FC<{
       </p>
     );
   }
+
+  // Testing a step needs the right to change the automation.
+  if (!mutation.allowed) return null;
 
   const text =
     edited?.key === seedKey

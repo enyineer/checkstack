@@ -31,7 +31,9 @@ import {
 import {
   entityKind,
   testPluginMetadata,
+  configString,
   defineHook,
+  secret,
   Versioned,
 } from "@checkstack/common";
 
@@ -417,6 +419,40 @@ function makeRouter({
     dispatchDeps,
   };
 }
+
+/**
+ * A caller with these global rules and no team grants: an instance is reachable
+ * only through the rules (the real auth service answers `hasGlobalAccess` back
+ * for an object that is not team-private). `teamAction` gives a team grant at
+ * that level on every automation instead.
+ */
+const asUser = (
+  accessRules: string[],
+  { teamAction }: { teamAction?: "read" | "operate" | "manage" } = {},
+) => {
+  const levels = ["read", "operate", "manage"];
+  return createMockRpcContext({
+    user: { type: "user", id: "u-1", accessRules },
+    pluginMetadata: testPluginMetadata({ pluginId: "automation" }),
+    auth: {
+      check: async ({
+        hasGlobalAccess,
+        action,
+      }: {
+        hasGlobalAccess: boolean;
+        action: string;
+      }) => ({
+        hasAccess:
+          hasGlobalAccess ||
+          (teamAction !== undefined &&
+            levels.indexOf(action) <= levels.indexOf(teamAction)),
+      }),
+      listAccessibleObjectIds: async () => [],
+      hasAnyTypeGrant: async () => ({ hasGrant: teamAction !== undefined }),
+    } as unknown as RpcContext["auth"],
+  });
+};
+const FORBIDDEN = /FORBIDDEN|Missing access|Access denied/i;
 
 // ─── Tests ───────────────────────────────────────────────────────────────
 
@@ -1030,22 +1066,6 @@ describe("Automation Router", () => {
   });
 
   describe("manualRun access level (operate)", () => {
-    // No team grants: an instance is reachable only through the caller's
-    // global rules (the real auth service answers `hasGlobalAccess` back for an
-    // object that is not team-private).
-    const asUser = (accessRules: string[]) =>
-      createMockRpcContext({
-        user: { type: "user", id: "u-1", accessRules },
-        pluginMetadata: testPluginMetadata({ pluginId: "automation" }),
-        auth: {
-          check: async ({ hasGlobalAccess }: { hasGlobalAccess: boolean }) => ({
-            hasAccess: hasGlobalAccess,
-          }),
-          listAccessibleObjectIds: async () => [],
-          hasAnyTypeGrant: async () => ({ hasGrant: false }),
-        } as unknown as RpcContext["auth"],
-      });
-
     async function seedAutomation() {
       return h.automationStore.create({
         name: "X",
@@ -1167,6 +1187,31 @@ describe("Automation Router", () => {
           .getRecordedSignalsById(AUTOMATION_RUN_COMPLETED.id)[0]
           ?.payload,
       ).toMatchObject({ runId: "r1", status: "cancelled" });
+    });
+  });
+
+  describe("cancelRun access level (operate)", () => {
+    const cancel = (context: RpcContext) =>
+      call(h.router.cancelRun, { id: "r1", automationId: "a1" }, { context });
+
+    it("lets everyone who may start a run stop it", async () => {
+      for (const context of [
+        asUser(["automation.automation.operate"]),
+        asUser([], { teamAction: "operate" }),
+        asUser(["automation.automation.manage"]),
+      ]) {
+        // Past the access check: no such run in the empty database.
+        await expect(cancel(context)).rejects.toThrow(/not found/i);
+      }
+    });
+
+    it("denies a viewer", async () => {
+      for (const context of [
+        asUser(["automation.automation.read"]),
+        asUser([], { teamAction: "read" }),
+      ]) {
+        await expect(cancel(context)).rejects.toThrow(FORBIDDEN);
+      }
     });
   });
 
@@ -1716,5 +1761,127 @@ describe("outcome targets", () => {
         supportsHeldSince: false,
       }),
     ]);
+  });
+});
+
+describe("testStep access", () => {
+  const REF = "${{ secrets.PROD }}";
+  const MANAGE = "automation.automation.manage";
+  const APP_RULE = "incident.incident.manage";
+  type Mode = "preview" | "dryRun" | "execute";
+
+  /** An automation whose one step uses a secret, run as an account with `appRules`. */
+  async function setup({ appRules = [] }: { appRules?: string[] } = {}) {
+    const h = makeRouter({ appAccessRules: appRules });
+    const ran = mock((_url: string) => {});
+    h.actionRegistry.register(
+      defineAction({
+        id: "send",
+        label: "Send",
+        category: "Test",
+        config: new Versioned({
+          version: 1,
+          schema: z.object({
+            url: configString({ "x-destination": true }).max(200).describe("URL"),
+            token: secret({ id: "token" }).max(200).optional().describe("Token"),
+          }),
+        }),
+        dryRun: async ({ config }) => {
+          ran(config.url);
+          return { ok: true, dryRun: { summary: "would send" } };
+        },
+        execute: async ({ config }) => {
+          ran(config.url);
+          return { ok: true };
+        },
+      }),
+      testPlugin,
+    );
+    const created = await h.automationStore.create({
+      name: "A",
+      status: "enabled",
+      definition: {
+        ...sampleDefinition,
+        actions: [
+          {
+            id: "s",
+            action: "test.send",
+            enabled: true,
+            continue_on_error: false,
+            config: { url: "https://a.example", token: REF },
+          },
+        ],
+      },
+      runAs: "app-test",
+    });
+    const test = (
+      context: RpcContext,
+      { mode, config }: { mode: Mode; config: Record<string, unknown> },
+    ) =>
+      call(
+        h.router.testStep,
+        {
+          automationId: created.id,
+          action: { action: "test.send", config },
+          mode,
+          confirm: true,
+        },
+        { context },
+      );
+    return { ran, test };
+  }
+  const plain = { url: "https://b.example" };
+  const teamManager = asUser([], { teamAction: "manage" });
+
+  it("needs manage in every mode, since the caller supplies the step", async () => {
+    const { ran, test } = await setup();
+    for (const mode of ["preview", "dryRun", "execute"] as const) {
+      for (const context of [
+        asUser(["automation.automation.operate"]),
+        asUser([], { teamAction: "operate" }),
+      ]) {
+        await expect(test(context, { mode, config: plain })).rejects.toThrow(FORBIDDEN);
+      }
+    }
+    expect(ran).not.toHaveBeenCalled();
+    expect((await test(teamManager, { mode: "execute", config: plain })).executed).toBe(true);
+    expect(ran).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs only as an account the caller could choose", async () => {
+    const { ran, test } = await setup({ appRules: [APP_RULE] });
+    for (const mode of ["dryRun", "execute"] as const) {
+      await expect(test(teamManager, { mode, config: plain })).rejects.toThrow(
+        /not allowed to run an automation as/,
+      );
+    }
+    expect(ran).not.toHaveBeenCalled();
+    // A preview runs nothing.
+    expect((await test(teamManager, { mode: "preview", config: plain })).success).toBe(true);
+    const holder = asUser([MANAGE, APP_RULE]);
+    expect((await test(holder, { mode: "execute", config: plain })).executed).toBe(true);
+  });
+
+  it("uses a secret only as the saved automation does", async () => {
+    const { ran, test } = await setup();
+    const refused = [
+      { url: "https://b.example", token: REF },
+      { url: "https://a.example", token: "${{ secrets.OTHER }}" },
+    ];
+    for (const mode of ["dryRun", "execute"] as const) {
+      for (const config of refused) {
+        await expect(test(teamManager, { mode, config })).rejects.toThrow(/PROD|OTHER|token/);
+      }
+    }
+    expect(ran).not.toHaveBeenCalled();
+    // The saved step passes the checks; its secret does not exist here.
+    const saved = await test(teamManager, {
+      mode: "execute",
+      config: { url: "https://a.example", token: REF },
+    });
+    expect(saved.error).toContain("secret");
+    // A global manager may use any secret.
+    const global = await test(asUser([MANAGE]), { mode: "execute", config: refused[0]! });
+    expect(global.error).toContain("secret");
   });
 });

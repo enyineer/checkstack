@@ -80,7 +80,11 @@ import {
 import { runScriptTest } from "./script-test";
 import { runStepTest } from "./step-test";
 import type { ActionConfigSecrets } from "./action-config-secret-store";
-import { assertAutomationDestinationSecretsAllowed } from "./destination-secret-access";
+import {
+  assertStoredSecretUseAllowed,
+  resolveAutomationDestinationSecretAccess,
+  resolveStepSecretAccess,
+} from "./destination-secret-access";
 import { explainRun } from "./explain/explain-run";
 import { resolveRunSubject } from "./dispatch/run-subject";
 import { collectSubjectWarnings } from "./outcomes/subject-checks";
@@ -377,6 +381,9 @@ export function createAutomationRouter(deps: RouterDeps) {
       : Promise.resolve(automation);
 
   const os = implementContract(automationContract);
+
+  const getActionSchema = (id: string) =>
+    actionRegistry.getAction(id)?.config.schema;
 
   /** {@link assertBindable} for an account id the write path did not resolve. */
   async function assertCanBindRunAs(
@@ -722,13 +729,15 @@ export function createAutomationRouter(deps: RouterDeps) {
               previous: existing.definition,
               next: input.definition,
             });
-            // A kept step secret must not follow a changed destination.
-            assertAutomationDestinationSecretsAllowed({
-              user: context.user,
-              stored: existing.definition,
-              incoming: input.definition,
-              getActionSchema: (id) => actionRegistry.getAction(id)?.config.schema,
-            });
+            // A stored step secret must not reach anywhere new.
+            assertStoredSecretUseAllowed(
+              resolveAutomationDestinationSecretAccess({
+                user: context.user,
+                stored: existing.definition,
+                incoming: input.definition,
+                getActionSchema,
+              }),
+            );
             // Save-time target RLAC on a changed definition; ids already stored
             // that have since been deleted are tolerated.
             if (definitionChanged) {
@@ -889,10 +898,17 @@ export function createAutomationRouter(deps: RouterDeps) {
 
     // ─── Runs / history ──────────────────────────────────────────────────
 
-    listRuns: os.listRuns.handler(async ({ input }) => {
+    listRuns: os.listRuns.handler(async ({ input, context }) => {
       const { limit, offset, automationId, status } = input;
 
-      const filters = [];
+      // The caller's read scope on the PARENT automation is part of the query,
+      // so a page and its total only ever cover readable automations.
+      const filters = [
+        readScopeSql({
+          scope: readScopeOf({ context }),
+          column: schema.automationRuns.automationId,
+        }),
+      ];
       if (automationId) {
         filters.push(eq(schema.automationRuns.automationId, automationId));
       }
@@ -907,27 +923,19 @@ export function createAutomationRouter(deps: RouterDeps) {
           filters.push(eq(schema.automationRuns.status, status));
         }
       }
-      const whereClause =
-        filters.length > 0 ? and(...filters) : undefined;
+      const where = and(...filters);
 
-      const baseSelect = db.select().from(schema.automationRuns);
-      const rows = whereClause
-        ? await baseSelect
-            .where(whereClause)
-            .orderBy(desc(schema.automationRuns.startedAt))
-            .limit(limit)
-            .offset(offset)
-        : await baseSelect
-            .orderBy(desc(schema.automationRuns.startedAt))
-            .limit(limit)
-            .offset(offset);
-
-      const baseCount = db
+      const rows = await db
+        .select()
+        .from(schema.automationRuns)
+        .where(where)
+        .orderBy(desc(schema.automationRuns.startedAt))
+        .limit(limit)
+        .offset(offset);
+      const countRows = await db
         .select({ c: sql<number>`count(*)::int` })
-        .from(schema.automationRuns);
-      const countRows = whereClause
-        ? await baseCount.where(whereClause)
-        : await baseCount;
+        .from(schema.automationRuns)
+        .where(where);
 
       const problemOf = await loadRunProblems({ db, runs: rows, displayName: displayNameOf });
       return {
@@ -1578,10 +1586,34 @@ export function createAutomationRouter(deps: RouterDeps) {
       });
     }),
 
-    testStep: os.testStep.handler(async ({ input }) => {
+    testStep: os.testStep.handler(async ({ input, context }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
         throw notFound({ what: "Automation", id: input.automationId });
+      }
+      // The caller hands in the step, and it runs with the service account and
+      // the secrets of the automation. So a test asks for what saving the same
+      // step would ask for. A preview renders text and touches neither.
+      if (input.mode !== "preview") {
+        if (automation.runAs) {
+          await assertCanBindRunAs(automation.runAs, context, {
+            allowMissing: true,
+          });
+        }
+        assertSecretReferencesAllowed({
+          context,
+          previous: automation.definition,
+          next: input.action,
+        });
+        assertStoredSecretUseAllowed(
+          resolveStepSecretAccess({
+            user: context.user,
+            path: "action.config",
+            step: input.action,
+            stored: automation.definition,
+            getActionSchema,
+          }),
+        );
       }
       return runStepTest({
         deps: dispatchDeps,

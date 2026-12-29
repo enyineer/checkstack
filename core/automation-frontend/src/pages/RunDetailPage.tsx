@@ -149,10 +149,9 @@ const RunDetailContent: React.FC = () => {
     loaded?.run.status === "running" || loaded?.run.status === "waiting";
 
   // Fuse the cancel gate onto the mutation: `cancelRun` is `parent`d on the
-  // owning automation (MANAGE), so the verdict derives from THIS page's
-  // `automationId` - a team-scoped manager (grant on this automation, no global
-  // rule) can cancel their own run, which a bare `useAccess(manage)` on the
-  // global rule would wrongly hide.
+  // owning automation (OPERATE), so the verdict derives from THIS page's
+  // `automationId` - a team role on this automation is enough, which a bare
+  // check of the global rule would wrongly hide.
   const cancelMutation = client.cancelRun.useGatedMutation({
     gateInput: automationId ? { automationId } : undefined,
   });
