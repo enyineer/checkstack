@@ -13,6 +13,7 @@
  * Requires CHECKSTACK_IT=1 and a reachable dev Postgres (skipped otherwise).
  */
 
+import { eq } from "drizzle-orm";
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import path from "node:path";
 import {
@@ -274,6 +275,35 @@ describe.skipIf(!isIntegrationEnabled())(
         grain: "minute",
       });
       expect(totals.error).toBe(2);
+    });
+
+    it("stores the lines of a flush in which a sender used unstorable text", async () => {
+      const outcome = await handler.handleTelemetryBatch!({
+        satelliteId: SATELLITE,
+        payload: wireBatch([
+          {
+            streamToken: tokenSecret2,
+            lines: [
+              toWireLogLine(line({ body: "plain failure", ts: NOW })),
+              toWireLogLine({
+                ...line({ body: "nul \u0000 and half \uD83D", ts: NOW }),
+                attributes: { "key\u0000": "value\u0000" },
+              }),
+            ],
+          },
+        ]),
+      });
+      expect(outcome).toMatchObject({ accepted: 2, rejected: 0 });
+      await pipeline.flushNow();
+
+      const rows = await db
+        .select({ body: schema.logEvents.body })
+        .from(schema.logEvents)
+        .where(eq(schema.logEvents.streamId, STREAM2));
+      expect(rows.map((row) => row.body).toSorted()).toEqual([
+        "nul \uFFFD and half \uFFFD",
+        "plain failure",
+      ]);
     });
 
     it("attributes per-group in-transit drops to each stream's OWN activity row", async () => {

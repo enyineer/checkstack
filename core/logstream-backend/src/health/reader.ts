@@ -3,22 +3,31 @@
  * cheap, indexed read over the pre-aggregated buckets / pattern rows - the
  * evaluation tick NEVER touches raw `log_events` and never does per-line work.
  *
- * Reads run against the plugin's scoped db as their own statements; the health
- * evaluation cadence is low (per assignment interval), so a shared read
- * transaction buys nothing. Query FAILURES propagate as thrown errors so the
+ * A window can reach further back than the per-minute counts are kept, so the
+ * bucket reads take both tiers (see {@link readBothTiers}). Query FAILURES propagate as thrown errors so the
  * collector maps them to a transport error (per the collector rule); an empty
  * result is a metric (zero), never an error.
  */
 
-import type { SafeDatabase } from "@checkstack/backend-api";
+import {
+  withScopedTransaction,
+  type SafeDatabase,
+  type ScopedTransaction,
+} from "@checkstack/backend-api";
 import { and, eq, gte, lt, sql } from "drizzle-orm";
-import type {
-  StreamSeverityTotals,
-  PatternVariableWindow,
+import {
+  SEVERITY_BANDS,
+  type StreamSeverityTotals,
+  type PatternVariableWindow,
 } from "@checkstack/logstream-common";
 import * as schema from "../schema";
-import { logStreams, logPatterns, logPatternBuckets } from "../schema";
-import type { Storage } from "../storage";
+import {
+  logStreams,
+  logPatterns,
+  logPatternBuckets,
+  logPatternHourly,
+} from "../schema";
+import { floorToHour, type Storage } from "../storage";
 
 /**
  * One pattern's row as the pattern-occurrence collector reports it: its
@@ -45,8 +54,8 @@ export interface StreamHandle {
 
 /**
  * Windowed reads used by the window-metrics and pattern-occurrence collectors.
- * Bound to a single stream. All windows are half-open `[from, to)` over minute
- * buckets.
+ * Bound to a single stream. All windows are half-open `[from, to)`. The part
+ * that is only kept per hour starts at the full hour before `from`.
  */
 export interface LogStreamHealthReader {
   readonly streamId: string;
@@ -107,6 +116,41 @@ export async function loadStreamHandle({
   return { streamId: row.id, streamCreatedAt: row.createdAt };
 }
 
+/** One bucket tier to read, with the start of the window in it. */
+interface TierWindow {
+  tx: ScopedTransaction<typeof schema>;
+  grain: "minute" | "hour";
+  from: Date;
+}
+
+/**
+ * Read a window from the per-minute buckets and from the hourly ones they are
+ * rolled up into. A line is in exactly one of them at any moment, but the
+ * rollup moves it while we read, so both reads see one snapshot.
+ */
+async function readBothTiers<T>({
+  db,
+  from,
+  read,
+}: {
+  db: SafeDatabase<typeof schema>;
+  from: Date;
+  read: (tier: TierWindow) => Promise<T>;
+}): Promise<[minute: T, hour: T]> {
+  return withScopedTransaction({
+    db,
+    run: async (tx) => {
+      await tx.execute(
+        sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`,
+      );
+      return [
+        await read({ tx, grain: "minute", from }),
+        await read({ tx, grain: "hour", from: floorToHour(from) }),
+      ];
+    },
+  });
+}
+
 /** Build the DB-backed reader for one stream. */
 export function createDbReader({
   db,
@@ -124,17 +168,24 @@ export function createDbReader({
     streamCreatedAt,
 
     async readSeverityTotals({ from, to }) {
-      return storage.sumSeverityBands({
-        runner: db,
-        streamId,
+      const [minute, hour] = await readBothTiers({
+        db,
         from,
-        to,
-        grain: "minute",
-        // Alerting read: muted patterns' lines do not count toward the
-        // window's severity metrics / error rate (and so not toward the
-        // assertions or anomaly detection built on them).
-        excludeMuted: true,
+        read: ({ tx, ...tier }) =>
+          storage.sumSeverityBands({
+            runner: tx,
+            streamId,
+            to,
+            ...tier,
+            // Alerting read: muted patterns' lines do not count toward the
+            // window's severity metrics / error rate (and so not toward the
+            // assertions or anomaly detection built on them).
+            excludeMuted: true,
+          }),
       });
+      const totals = { ...minute };
+      for (const band of SEVERITY_BANDS) totals[band] += hour[band];
+      return totals;
     },
 
     async readNewPatternCount({ from, to }) {
@@ -152,19 +203,25 @@ export function createDbReader({
     },
 
     async readDistinctPatternCount({ from, to }) {
-      const [row] = await db
-        .select({
-          value: sql<string>`count(distinct ${logPatternBuckets.patternId})`,
-        })
-        .from(logPatternBuckets)
-        .where(
-          and(
-            eq(logPatternBuckets.streamId, streamId),
-            gte(logPatternBuckets.bucketStart, from),
-            lt(logPatternBuckets.bucketStart, to),
-          ),
-        );
-      return Number(row?.value ?? 0);
+      const [minute, hour] = await readBothTiers({
+        db,
+        from,
+        read: async (tier) => {
+          const table =
+            tier.grain === "minute" ? logPatternBuckets : logPatternHourly;
+          return tier.tx
+            .selectDistinct({ patternId: table.patternId })
+            .from(table)
+            .where(
+              and(
+                eq(table.streamId, streamId),
+                gte(table.bucketStart, tier.from),
+                lt(table.bucketStart, to),
+              ),
+            );
+        },
+      });
+      return new Set([...minute, ...hour].map((row) => row.patternId)).size;
     },
 
     async readLastReceivedAt() {
@@ -176,18 +233,27 @@ export function createDbReader({
     },
 
     async readPatternOccurrence({ patternId, from, to }) {
-      const [row] = await db
-        .select({ value: sql<string>`coalesce(sum(${logPatternBuckets.count}), 0)` })
-        .from(logPatternBuckets)
-        .where(
-          and(
-            eq(logPatternBuckets.streamId, streamId),
-            eq(logPatternBuckets.patternId, patternId),
-            gte(logPatternBuckets.bucketStart, from),
-            lt(logPatternBuckets.bucketStart, to),
-          ),
-        );
-      return Number(row?.value ?? 0);
+      const [minute, hour] = await readBothTiers({
+        db,
+        from,
+        read: async (tier) => {
+          const table =
+            tier.grain === "minute" ? logPatternBuckets : logPatternHourly;
+          const [row] = await tier.tx
+            .select({ value: sql<string>`coalesce(sum(${table.count}), 0)` })
+            .from(table)
+            .where(
+              and(
+                eq(table.streamId, streamId),
+                eq(table.patternId, patternId),
+                gte(table.bucketStart, tier.from),
+                lt(table.bucketStart, to),
+              ),
+            );
+          return Number(row?.value ?? 0);
+        },
+      });
+      return minute + hour;
     },
 
     async readPatternDetail({ patternId }) {
@@ -210,19 +276,30 @@ export function createDbReader({
     },
 
     async readPatternVariableWindow({ patternId, varIndex, from, to }) {
-      // Health windows are short (complete minutes + the in-progress minute),
-      // always inside the minute-tier retention, so a single minute-grain read
-      // mirrors how `readSeverityTotals` reads its window. A read REJECTION
-      // propagates as a transport failure; an empty window is a metric (0s).
-      return storage.readPatternVariableWindow({
-        runner: db,
-        streamId,
-        patternId,
-        varIndex,
+      // A read REJECTION propagates as a transport failure; an empty window is a
+      // metric (0s).
+      const [minute, hour] = await readBothTiers({
+        db,
         from,
-        to,
-        grain: "minute",
+        read: ({ tx, ...tier }) =>
+          storage.readPatternVariableWindow({
+            runner: tx,
+            streamId,
+            patternId,
+            varIndex,
+            to,
+            ...tier,
+          }),
       });
+      const parts = [minute, hour].filter((part) => part.sampleCount > 0);
+      const mins = parts.flatMap(({ min }) => (min === null ? [] : [min]));
+      const maxs = parts.flatMap(({ max }) => (max === null ? [] : [max]));
+      return {
+        sampleCount: minute.sampleCount + hour.sampleCount,
+        sum: minute.sum + hour.sum,
+        min: mins.length > 0 ? Math.min(...mins) : null,
+        max: maxs.length > 0 ? Math.max(...maxs) : null,
+      };
     },
   };
 }

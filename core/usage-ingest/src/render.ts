@@ -1,11 +1,10 @@
 import { SIZE_BUCKETS } from "@checkstack/usage-reporting-common/report";
 import {
-  K_ANONYMITY_THRESHOLD,
-  OTHER_KEY,
   type BreakdownEntry,
   type Stats,
   type TotalEntry,
 } from "./aggregate";
+import { K_ANONYMITY_THRESHOLD, OTHER_KEY } from "./tally";
 import { APP_DOC_SLUGS, docsUrl } from "@checkstack/common/docs-links";
 import type { DailyPoint } from "./store";
 

@@ -31,12 +31,14 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import {
-  SatelliteLogBatchSchema,
+  ReceivedSatelliteLogBatchSchema,
   applySeverityValueMap,
   clampEventTimestamp,
+  readSatelliteLogLine,
+  resolveSeverity,
   type IngestedLine,
   type LogStreamConfig,
-  type SatelliteLogLine,
+  type ReceivedSatelliteLogLine,
 } from "@checkstack/logstream-common";
 import * as schema from "../schema";
 import { addInTransitDrops } from "../storage/activity";
@@ -53,24 +55,28 @@ function toIngestedLine({
   config,
   observedAt,
 }: {
-  wire: SatelliteLogLine;
+  wire: ReceivedSatelliteLogLine;
   config: LogStreamConfig;
   observedAt: Date;
 }): IngestedLine {
   // The satellite's clock is untrusted: re-clamp `ts` into the trust window
   // around the core's receive time, not the agent's.
   const { ts } = clampEventTimestamp({ ts: new Date(wire.ts), observedAt });
-  // The agent normalized with the built-in banding (no per-stream config); apply
-  // the stream's value map now, keyed on the retained raw severity text.
+  // The agent has no per-stream config; apply the stream's value map now, keyed
+  // on the retained raw severity text.
+  const severity = resolveSeverity({
+    severityNumber: wire.severityNumber,
+    level: wire.severityText,
+  });
   const band = applySeverityValueMap({
-    band: wire.band,
+    band: severity.band,
     rawValue: wire.severityText,
     valueMap: config.severityRules?.valueMap,
   });
   return {
     ts,
     observedAt,
-    severityNumber: wire.severityNumber,
+    severityNumber: severity.severityNumber,
     ...(wire.severityText === undefined
       ? {}
       : { severityText: wire.severityText }),
@@ -97,7 +103,9 @@ export function createLogstreamSatelliteCapabilityHandler({
   pipeline: IngestPipeline;
   logger: Logger;
   now?: () => Date;
-}): SatelliteCapabilityHandler<z.infer<typeof SatelliteLogBatchSchema>> {
+}): SatelliteCapabilityHandler<
+  z.infer<typeof ReceivedSatelliteLogBatchSchema>
+> {
   /**
    * Record one stream's satellite in-transit drops (best-effort: a bookkeeping
    * write must never fail an accepted batch).
@@ -141,7 +149,7 @@ export function createLogstreamSatelliteCapabilityHandler({
         order: 40,
       },
     ],
-    payload: new Versioned({ version: 1, schema: SatelliteLogBatchSchema }),
+    payload: new Versioned({ version: 1, schema: ReceivedSatelliteLogBatchSchema }),
     async handleTelemetryBatch({ satelliteId, payload, droppedByGroup }) {
       let accepted = 0;
       let rejected = 0;
@@ -154,7 +162,12 @@ export function createLogstreamSatelliteCapabilityHandler({
       const verdicts = new Map<string, AuthResult>();
       const byStream = new Map<
         string,
-        { tokenId: string; config: LogStreamConfig; lines: IngestedLine[] }
+        {
+          tokenId: string;
+          config: LogStreamConfig;
+          lines: IngestedLine[];
+          unreadable: number;
+        }
       >();
 
       for (const item of payload) {
@@ -173,11 +186,16 @@ export function createLogstreamSatelliteCapabilityHandler({
         let entry = byStream.get(verdict.streamId);
         if (!entry) {
           const config = await configResolver.resolve(verdict.streamId);
-          entry = { tokenId: verdict.tokenId, config, lines: [] };
+          entry = { tokenId: verdict.tokenId, config, lines: [], unreadable: 0 };
           byStream.set(verdict.streamId, entry);
         }
         const observedAt = now();
-        for (const wire of item.lines) {
+        for (const line of item.lines) {
+          const wire = readSatelliteLogLine(line);
+          if (!wire) {
+            entry.unreadable += 1;
+            continue;
+          }
           entry.lines.push(
             toIngestedLine({ wire, config: entry.config, observedAt }),
           );
@@ -226,6 +244,14 @@ export function createLogstreamSatelliteCapabilityHandler({
       // retry later (transient, like a 429). Because nothing was buffered, the
       // resent batch cannot duplicate. Any partial accept is terminal.
       const retryable = !sawAccept && sawSaturation;
+
+      // Lines that could not be read are lost, and the stream shows it. Counted
+      // once the batch is settled: a batch that comes again brings them again.
+      for (const [streamId, { unreadable }] of byStream) {
+        if (unreadable === 0) continue;
+        rejected += unreadable;
+        if (!retryable) await recordInTransitDrop(streamId, unreadable);
+      }
       return { accepted, rejected, retryable };
     },
   };

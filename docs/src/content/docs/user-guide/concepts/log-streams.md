@@ -46,6 +46,10 @@ A stream keeps data at two fidelities so it can carry full volume without unboun
 
 Because aggregates are complete and raw lines are sampled, a chart or assertion may show 5,000 `info` lines in a minute while the explorer holds only a fraction of them. That is by design: assert on the aggregates, use raw lines to investigate.
 
+A search ends after 5 seconds with a message that asks for a shorter time range. This happens when a rare text has to be looked for in millions of stored lines. A filter by severity or pattern helps as well.
+
+Health checks can look at a window that is longer than the minute buckets are kept. The older part is then read from the hourly buckets, starting at the full hour.
+
 ## Message patterns
 
 Checkstack groups similar log lines into **patterns** using the Drain algorithm. Before a line is grouped, its variable parts (standalone numbers, hex ids, UUIDs, generated ids such as Prisma cuids, IP addresses, timestamps, quoted strings, emails, URLs) are masked to a single wildcard token `<*>`, and the remaining tokens form a template. A digit that is part of a name (`S3`, `utf8`, `sha256`) is kept as-is - only values behind a separator (`user 4821`, `db-9`, `code=500`) are treated as variables. Lines that differ only in those variable parts collapse to one pattern:

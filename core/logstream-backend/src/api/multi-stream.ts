@@ -19,6 +19,7 @@ import {
   type ScopedStream,
   type StreamScopeInput,
 } from "@checkstack/telemetry-common";
+import { searchLogEventRows } from "./search-rows";
 import type * as schema from "../schema";
 import { logEvents, logPatterns, logStreams, logStreamSystemLinks } from "../schema";
 import { mapPatternRow } from "./patterns";
@@ -144,12 +145,11 @@ export function createLogMultiStreamReads({
           )!,
         );
       }
-      const rows = await db
-        .select()
-        .from(logEvents)
-        .where(and(...conditions))
-        .orderBy(desc(logEvents.ts), desc(logEvents.id))
-        .limit(input.limit);
+      const rows = await searchLogEventRows({
+        db,
+        conditions,
+        limit: input.limit,
+      });
       const events = rows.map((row) => mapEventRow(row));
       const last = events.at(-1);
       return {

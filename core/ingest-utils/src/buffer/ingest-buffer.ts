@@ -122,14 +122,9 @@ export class IngestBuffer<TItem> {
         : { accepted: 0, rejected: 0 };
     }
 
-    let bucket = this.keys.get(key);
-    if (!bucket) {
-      bucket = [];
-      this.keys.set(key, bucket);
-    }
+    if (this.dropOldest) return this.pushDropOldest({ key, items });
 
-    if (this.dropOldest) return this.pushDropOldest({ key, items, bucket });
-
+    const bucket = this.bucketOf(key);
     const activeKeys = this.keys.size;
     const perKeyCap = Math.max(1, Math.floor(this.globalCap / activeKeys));
 
@@ -152,6 +147,15 @@ export class IngestBuffer<TItem> {
     return { accepted, rejected: items.length - accepted };
   }
 
+  /** The bucket of a key, created when the key has none. */
+  private bucketOf(key: string): TItem[] {
+    const existing = this.keys.get(key);
+    if (existing) return existing;
+    const created: TItem[] = [];
+    this.keys.set(key, created);
+    return created;
+  }
+
   /**
    * Drop-oldest push: every pushed item is admitted; when the item or byte cap
    * would be breached, the oldest buffered item (across all keys) is evicted
@@ -163,11 +167,9 @@ export class IngestBuffer<TItem> {
   private pushDropOldest({
     key,
     items,
-    bucket,
   }: {
     key: string;
     items: TItem[];
-    bucket: TItem[];
   }): BufferPushResult {
     let dropped = 0;
     const droppedByKey: Record<string, number> = {};
@@ -179,12 +181,13 @@ export class IngestBuffer<TItem> {
           this.totalBytes + itemBytes > this.byteCap)
       ) {
         const evictedKey = this.evictOldest();
-        if (evictedKey !== undefined) {
-          droppedByKey[evictedKey] = (droppedByKey[evictedKey] ?? 0) + 1;
-        }
+        if (evictedKey === undefined) continue;
+        droppedByKey[evictedKey] = (droppedByKey[evictedKey] ?? 0) + 1;
         dropped += 1;
       }
-      bucket.push(item);
+      // Looked up only now: the eviction removes the bucket of a key that lost
+      // its last item, and that key can be this one.
+      this.bucketOf(key).push(item);
       this.order.push(key);
       this.total += 1;
       this.totalBytes += itemBytes;
@@ -201,7 +204,10 @@ export class IngestBuffer<TItem> {
    */
   private evictOldest(): string | undefined {
     const oldestKey = this.order.shift();
-    if (oldestKey === undefined) return undefined;
+    if (oldestKey === undefined) {
+      this.reset();
+      return undefined;
+    }
     const b = this.keys.get(oldestKey);
     if (!b || b.length === 0) return undefined;
     const removed = b.shift() as TItem;
@@ -209,6 +215,17 @@ export class IngestBuffer<TItem> {
     this.totalBytes -= this.estimateBytes(removed);
     if (b.length === 0) this.keys.delete(oldestKey);
     return oldestKey;
+  }
+
+  /**
+   * Nothing is buffered. Also the way out of the loops that run while `total`
+   * is above zero, should it ever disagree with the items that are there.
+   */
+  private reset(): void {
+    this.keys.clear();
+    this.order.length = 0;
+    this.total = 0;
+    this.totalBytes = 0;
   }
 
   /**
@@ -229,15 +246,18 @@ export class IngestBuffer<TItem> {
     let bytes = 0;
     while (this.total > 0 && out.length < maxItems) {
       const oldestKey = this.order[0];
-      const b =
-        oldestKey === undefined ? undefined : this.keys.get(oldestKey);
+      if (oldestKey === undefined) {
+        this.reset();
+        break;
+      }
+      const b = this.keys.get(oldestKey);
       if (b && b.length > 0) {
         const itemBytes = this.estimateBytes(b[0] as TItem);
         // Stop before exceeding the byte budget, but always take at least one.
         if (out.length > 0 && bytes + itemBytes > maxBytes) break;
         this.order.shift();
         const item = b.shift() as TItem;
-        if (b.length === 0) this.keys.delete(oldestKey as string);
+        if (b.length === 0) this.keys.delete(oldestKey);
         this.total -= 1;
         this.totalBytes -= itemBytes;
         out.push(item);
@@ -253,10 +273,7 @@ export class IngestBuffer<TItem> {
   /** Remove and return all buffered items grouped by key, resetting size + bytes. */
   drain(): Map<string, TItem[]> {
     const drained = this.keys.size > 0 ? new Map(this.keys) : new Map<string, TItem[]>();
-    this.keys.clear();
-    this.order.length = 0;
-    this.total = 0;
-    this.totalBytes = 0;
+    this.reset();
     return drained;
   }
 }

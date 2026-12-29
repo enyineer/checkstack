@@ -10,7 +10,7 @@ import {
 } from "./handler";
 import { createFakeD1, type FakeD1 } from "./fake-d1.test-utils";
 import { installationUuid, makeReport, NOW } from "./fixtures";
-import { MAX_BODY_BYTES } from "./validate";
+import { MAX_BODY_BYTES, MAX_NEW_INSTALLATIONS_PER_DAY } from "./validate";
 
 let db: FakeD1;
 beforeEach(() => {
@@ -150,6 +150,24 @@ describe("POST /v1/report", () => {
     expect((await post({ body: makeReport() })).status).toBe(202);
   });
 
+  it("limits the new installations of a day, not the known ones", async () => {
+    const known = installationUuid({ n: 1 });
+    const fresh = installationUuid({ n: 2 });
+    const reportOf = (installationId: string, day: string) =>
+      post({ body: makeReport({ installationId, periodStart: `2026-12-${day}T00:00:00.000Z` }) });
+    expect((await reportOf(known, "07")).status).toBe(202);
+    const counted = db.raw.query("SELECT count FROM rate_limits WHERE installation_id = 'new-installations'");
+    expect(counted.get()).toEqual({ count: 1 });
+
+    db.raw.exec(
+      `UPDATE rate_limits SET count = ${MAX_NEW_INSTALLATIONS_PER_DAY} WHERE installation_id = 'new-installations'`,
+    );
+    expect((await reportOf(fresh, "08")).status).toBe(429);
+    expect((await reportOf(known, "08")).status).toBe(202);
+    // The refused installation keeps its own daily reports for later.
+    expect(db.raw.query("SELECT count FROM rate_limits WHERE installation_id = ?").get(fresh)).toEqual({ count: 0 });
+  });
+
   it("never persists request headers", async () => {
     await post({
       body: makeReport(),
@@ -220,7 +238,7 @@ describe("GET /v1/stats and /", () => {
     const counting = {
       ...db,
       prepare: (query: string) => {
-        if (query.includes("FROM reports WHERE period_start")) scans += 1;
+        if (query.includes("FROM reports")) scans += 1;
         return db.prepare(query);
       },
     };
@@ -232,8 +250,10 @@ describe("GET /v1/stats and /", () => {
         cache,
       });
     const first = await request();
+    const scansOfFirst = scans;
+    expect(scansOfFirst).toBeGreaterThan(0);
     const second = await request();
-    expect(scans).toBe(1);
+    expect(scans).toBe(scansOfFirst);
     expect(await second.json()).toEqual(await first.json());
     expect(cache.entries.size).toBe(1);
     // The page is cached under its own key.
@@ -317,5 +337,32 @@ describe("scheduled", () => {
     // Running twice replaces rather than duplicates.
     await handleScheduled({ env: { DB: db }, now: NOW });
     expect(db.raw.query("SELECT count(*) AS n FROM daily_stats WHERE metric = 'active_installations'").get()).toEqual({ n: 1 });
+  });
+
+  /** The database with every statement that contains `fragment` failing. */
+  const failingOn = (fragment: string) => ({
+    ...db,
+    prepare: (query: string) => {
+      if (query.includes(fragment)) throw new Error("D1 unavailable");
+      return db.prepare(query);
+    },
+  });
+
+  it("deletes old reports although the snapshot fails", async () => {
+    db.raw.exec(
+      `INSERT INTO reports VALUES ('old', '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z', 1, 'basic', '1', 'other', '{}')`,
+    );
+    const run = handleScheduled({ env: { DB: failingOn("SUM(length(payload))") }, now: NOW });
+    await expect(run).rejects.toThrow("The daily run failed.");
+    expect(db.raw.query("SELECT count(*) AS n FROM reports").get()).toEqual({ n: 0 });
+  });
+
+  it("takes the snapshot although retention fails", async () => {
+    await post({ body: makeReport() });
+    const run = handleScheduled({ env: { DB: failingOn("DELETE FROM reports") }, now: NOW });
+    await expect(run).rejects.toThrow("The daily run failed.");
+    expect(
+      db.raw.query("SELECT value FROM daily_stats WHERE metric = 'active_installations'").get(),
+    ).toEqual({ value: 1 });
   });
 });

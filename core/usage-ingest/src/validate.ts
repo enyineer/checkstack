@@ -105,6 +105,12 @@ export function parseReportBody({
 
 /** Max accepted reports per installation per UTC day; the next one is a 429. */
 export const MAX_REPORTS_PER_DAY = 2;
+/**
+ * New installations accepted per UTC day, over all senders. The sender picks
+ * the id, so without this limit the stored data could grow at any speed.
+ * Installations that reported before are not affected.
+ */
+export const MAX_NEW_INSTALLATIONS_PER_DAY = 1000;
 
 /** The rate decision for the number of reports already accepted today. */
 export function isRateLimited({ acceptedToday }: { acceptedToday: number }): boolean {

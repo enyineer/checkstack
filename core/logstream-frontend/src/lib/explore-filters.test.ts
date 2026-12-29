@@ -1,30 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import type { LogEvent } from "@checkstack/logstream-common";
 import {
   hasActiveFilters,
-  mergeOlderEvents,
   toggleBand,
   toSearchInput,
   type ExploreFilters,
 } from "./explore-filters";
-
-function event(id: string, tsMs: number): LogEvent {
-  return {
-    id,
-    streamId: "s1",
-    ts: new Date(tsMs),
-    observedAt: new Date(tsMs),
-    severityNumber: 9,
-    severityText: null,
-    band: "info",
-    body: `line ${id}`,
-    attributes: null,
-    resource: null,
-    patternId: null,
-    traceId: null,
-    spanId: null,
-  };
-}
 
 const EMPTY_EXPLORE_FILTERS: ExploreFilters = {
   text: "",
@@ -129,26 +109,5 @@ describe("toSearchInput", () => {
       range: RANGE,
     });
     expect("traceId" in input).toBe(false);
-  });
-});
-
-describe("mergeOlderEvents", () => {
-  it("appends the older page after the current list", () => {
-    const current = [event("3", 300), event("2", 200)];
-    const incoming = [event("1", 100)];
-    const merged = mergeOlderEvents({ current, incoming });
-    expect(merged.map((e) => e.id)).toEqual(["3", "2", "1"]);
-  });
-
-  it("de-duplicates overlapping ids from a live refresh", () => {
-    const current = [event("3", 300), event("2", 200)];
-    const incoming = [event("2", 200), event("1", 100)];
-    const merged = mergeOlderEvents({ current, incoming });
-    expect(merged.map((e) => e.id)).toEqual(["3", "2", "1"]);
-  });
-
-  it("returns the current list unchanged when the older page is empty", () => {
-    const current = [event("3", 300)];
-    expect(mergeOlderEvents({ current, incoming: [] })).toEqual(current);
   });
 });

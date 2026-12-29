@@ -16,7 +16,8 @@ Everything else is a 404. On `POST /v1/report` the Worker reads the `Content-Typ
 header and nothing else; `Authorization` is read only on `GET /v1/metrics`, which
 reporting instances never call. No IP address, user agent or other header is read
 or stored, and there is no column for one. A daily cron (06:00 UTC, after instances send their report at 03:07 UTC) snapshots yesterday into `daily_stats`
-and deletes raw reports older than 90 days. A test pins the cron to run after the send time. Cloudflare itself still sees
+and deletes raw reports older than 90 days. Either
+step runs even when the other one fails. A test pins the cron to run after the send time. Cloudflare itself still sees
 requests at its edge; enable no request logging on this Worker.
 
 ## Schema versions
@@ -34,8 +35,16 @@ the image build, so it is live before instances upgrade.
 
 The per-installation limit (2 reports per UTC day) is keyed by the installation id
 the report itself carries, so it stops accidental loops but NOT a client that sends
-random ids. The aggregates tolerate that (the active-installation count can be
-inflated by a determined sender, nothing more).
+random ids. Two things keep such a client from harming the service:
+
+- At most 1000 new installations are accepted per UTC day, over all senders
+  (`MAX_NEW_INSTALLATIONS_PER_DAY`); the next one gets 429 and can report again the
+  day after. Installations that reported before are not affected. Raise the number
+  when real growth reaches it.
+- The aggregations read the stored reports in pages of a fixed size and list a
+  fixed number of keys, so their memory does not grow with the stored data.
+
+A determined sender can still inflate the active-installation count.
 
 A Cloudflare rate-limiting rule in front of the Worker blocks floods per IP
 address: more than 10 `POST /v1/report` requests in 10 seconds from one address

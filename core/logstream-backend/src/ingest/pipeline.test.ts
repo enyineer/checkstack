@@ -278,6 +278,51 @@ describe("createIngestPipeline", () => {
     expect(onIngestFlush).not.toHaveBeenCalled();
   });
 
+  it("cleans texts the database cannot store before they are buffered", async () => {
+    const { pipeline, storage } = harness();
+    pipeline.ingest({
+      streamId: "s1",
+      lines: [
+        {
+          ...line("error", "bo\u0000om \uD83D"),
+          severityText: "err\u0000or",
+          attributes: { "k\u0000": { nested: "v\u0000" } },
+        },
+      ],
+      config: DEFAULT_LOG_STREAM_CONFIG,
+    });
+    await pipeline.flushNow();
+
+    const { rows } = (storage.insertLogEventsBatch as ReturnType<typeof mock>)
+      .mock.calls[0]![0] as { rows: unknown[] };
+    expect(JSON.stringify(rows)).not.toContain(String.raw`\u0000`);
+    expect(JSON.stringify(rows)).not.toContain(String.raw`\ud83d`);
+    expect(JSON.stringify(rows)).toContain("nested");
+  });
+
+  it("drops only the line the database refuses, and still reports the errors", async () => {
+    const { pipeline, storage, counters, onIngestFlush } = harness();
+    (storage.insertLogEventsBatch as ReturnType<typeof mock>).mockImplementation(
+      async ({ rows }: { rows: { body: string }[] }) => {
+        if (rows.some((row) => row.body === "refused")) {
+          throw Object.assign(new Error("invalid text"), { code: "22P05" });
+        }
+      },
+    );
+    pipeline.ingest({
+      streamId: "s1",
+      lines: [line("error", "a"), line("error", "refused"), line("error", "b")],
+      config: DEFAULT_LOG_STREAM_CONFIG,
+    });
+    await pipeline.flushNow();
+
+    expect(counters.get("s1").linesDropped).toBe(1);
+    expect(storage.touchStreamActivity).toHaveBeenCalledTimes(1);
+    expect(
+      (onIngestFlush as ReturnType<typeof mock>).mock.calls[0]![0],
+    ).toMatchObject({ errorDelta: 3 });
+  });
+
   it("stamps push-source activity (recordPushSeen) on an admitted push request", async () => {
     const recordPushSeen = mock((_sourceId: string) => {});
     const { pipeline } = harness({ recordPushSeen });

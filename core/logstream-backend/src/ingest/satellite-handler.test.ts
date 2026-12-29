@@ -136,6 +136,64 @@ describe("logstream satellite capability handler", () => {
     expect(call.lines[0]!.observedAt).toBeInstanceOf(Date);
   });
 
+  it("keeps the other lines when some cannot be read, and counts those", async () => {
+    const { pipeline, ingest } = pipelineReturning(accepted(2));
+    const { db, drops } = recordingDb();
+    const handler = createLogstreamSatelliteCapabilityHandler({
+      db,
+      auth: auth(),
+      configResolver: configResolver(),
+      pipeline,
+      logger: createMockLogger(),
+    });
+
+    // As it arrives over the channel: checked by the capability's own schema.
+    const payload = handler.payload.schema.parse([
+      {
+        streamToken: GOOD,
+        lines: [
+          // An older satellite forwards a logger's own severity number.
+          { ...line({ severityText: "50" }), severityNumber: 50, band: "fatal" },
+          { ...line(), body: 7 },
+          line({ body: "world" }),
+          null,
+        ],
+      },
+    ]);
+    const outcome = await handler.handleTelemetryBatch!({
+      satelliteId: "sat-1",
+      payload,
+    });
+
+    expect(outcome).toEqual({ accepted: 2, rejected: 2, retryable: false });
+    const { lines } = ingest.mock.calls[0]![0] as Parameters<
+      IngestPipeline["ingest"]
+    >[0];
+    expect(lines.map((l) => [l.body, l.band, l.severityNumber])).toEqual([
+      ["hello", "error", 18],
+      ["world", "info", 9],
+    ]);
+    expect(drops).toEqual([{ streamId: "s1", dropped: 2 }]);
+  });
+
+  it("does not count unreadable lines of a batch that comes again", async () => {
+    const { pipeline } = pipelineReturning(saturated(1));
+    const { db, drops } = recordingDb();
+    const handler = createLogstreamSatelliteCapabilityHandler({
+      db,
+      auth: auth(),
+      configResolver: configResolver(),
+      pipeline,
+      logger: createMockLogger(),
+    });
+    const outcome = await handler.handleTelemetryBatch!({
+      satelliteId: "sat-1",
+      payload: [{ streamToken: GOOD, lines: [line(), null] }],
+    });
+    expect(outcome.retryable).toBe(true);
+    expect(drops).toEqual([]);
+  });
+
   it("rejects lines authorized by a revoked token WITHOUT feeding the pipeline", async () => {
     const { pipeline, ingest } = pipelineReturning(accepted(0));
     const handler = createLogstreamSatelliteCapabilityHandler({

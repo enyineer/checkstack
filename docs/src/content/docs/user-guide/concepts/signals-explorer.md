@@ -13,6 +13,8 @@ The page has one tab for logs, one for metrics and one for traces. A tab only ap
 - **Metrics** (`/signals/metrics`) lists every metric name in scope. A metric carried by several streams appears once with the number of streams. Pick a metric to chart its average and peak per stream. Click an exemplar marker on a chart to open its trace.
 - **Traces** (`/signals/traces`) lists traces newest first with their root service and operation, status, duration and stream. Click a trace to open its waterfall in place; **Back** returns to the list.
 
+Click **Load older** below a list of lines or traces to go further back. The list then stands still while the page keeps refreshing. When something new arrives, **Show new lines** (or **Show new traces**) takes you back to the newest entries.
+
 The number next to a tab name is what that tab found in the selected time range. When something failed it counts only that, in red, for example "54 errors":
 
 | Tab | Without problems | With problems, in red |

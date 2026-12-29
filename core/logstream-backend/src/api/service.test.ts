@@ -409,7 +409,11 @@ describe("searchEvents", () => {
       },
     ];
     const fakeDb = {
-      select: () => ({ from: () => chain(rows) }),
+      transaction: (run: (tx: unknown) => Promise<unknown>) =>
+        run({
+          execute: async () => ({ rows: [] }),
+          select: () => ({ from: () => chain(rows) }),
+        }),
     };
     const service = createLogstreamService({
       db: asDb(fakeDb),

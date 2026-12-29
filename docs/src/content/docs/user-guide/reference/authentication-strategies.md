@@ -295,8 +295,8 @@ CHECKSTACK_TRUSTED_PROXY_HOPS=1
 
 With `N` trusted hops, Checkstack uses the `N`-th `X-Forwarded-For` entry counted
 from the right (the address your outermost trusted proxy saw) for the sign-in
-rate limiter, the dynamic client registration limiter, and the IP recorded on
-sessions. While it is unset, Checkstack uses the first `X-Forwarded-For` entry,
+rate limiter, the dynamic client registration limiter, the limit on telemetry
+requests with a wrong token or webhook secret, and the IP recorded on sessions. While it is unset, Checkstack uses the first `X-Forwarded-For` entry,
 which the client writes itself, and logs a warning at startup in production. Set
 it too high and clients can again pick their IP; set it too low and all clients
 share the IP of one of your proxies.

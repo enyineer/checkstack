@@ -180,3 +180,7 @@ export type {
   StreamEventVisual,
   StreamTimelineEvent,
 } from "./components/StreamImportantEventsTimeline";
+
+// "Load older" below a list whose newest page refreshes by itself.
+export { useOlderPages, type OlderPages, type ListPage } from "./lib/useOlderPages";
+export { LoadOlderFooter, NewerItemsButton } from "./components/OlderPagesControls";

@@ -389,7 +389,10 @@ export function createDrainEngine({
     severityNumber: number;
     body: string;
   }): void {
-    const sample = body.length > SAMPLE_MAX ? body.slice(0, SAMPLE_MAX) : body;
+    const sample =
+      body.length > SAMPLE_MAX
+        ? body.slice(0, SAMPLE_MAX).toWellFormed()
+        : body;
     const existing = pending.get(patternId);
     if (existing) {
       existing.totalCount = (existing.totalCount ?? 0) + 1;

@@ -79,6 +79,7 @@ import {
   createLogMultiStreamReads,
   type LogMultiStreamReads,
 } from "./multi-stream";
+import { searchLogEventRows } from "./search-rows";
 import * as schema from "../schema";
 import {
   logStreams,
@@ -662,12 +663,11 @@ export function createLogstreamService({
           )!,
         );
       }
-      const rows = await db
-        .select()
-        .from(logEvents)
-        .where(and(...conditions))
-        .orderBy(desc(logEvents.ts), desc(logEvents.id))
-        .limit(input.limit);
+      const rows = await searchLogEventRows({
+        db,
+        conditions,
+        limit: input.limit,
+      });
       const events = rows.map((row) => mapEventRow(row));
       return { events, nextCursor: nextCursorFor(events, input.limit) };
     },
