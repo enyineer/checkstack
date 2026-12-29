@@ -25,6 +25,7 @@ import {
   statusPageVerifiedEmails,
 } from "./schema";
 import {
+  publicPageUrl,
   subscriberUrls,
   type SubscriberMailer,
 } from "./subscriber-mailer";
@@ -56,8 +57,6 @@ export interface SystemsFanoutEvent {
    * are delivered to every page that surfaces the system.
    */
   originEnvironmentId?: string;
-  /** Optional deep link (the notification's primary action URL). */
-  link?: string;
 }
 
 type Db = SafeDatabase<typeof schema>;
@@ -662,6 +661,8 @@ export class SubscriberService {
         publishedEnvironmentIds: statusPages.publishedEnvironmentIds,
         visibility: statusPages.visibility,
         emailSubscriptionsEnabled: statusPages.emailSubscriptionsEnabled,
+        customDomain: statusPages.customDomain,
+        customDomainVerifiedAt: statusPages.customDomainVerifiedAt,
       })
       .from(statusPages);
 
@@ -783,9 +784,11 @@ export class SubscriberService {
           verificationToken: "",
           unsubscribeToken: sub.unsubscribeToken,
         });
-        const body = event.link
-          ? `${event.body}\n\n[View details](${event.link})`
-          : event.body;
+        // The link of the notification itself leads into the signed-in app.
+        const body = `${event.body}\n\n[View the status page](${publicPageUrl({
+          baseUrl: this.deps.baseUrl,
+          page,
+        })})`;
         await this.deps.mailer.sendRaw({
           to: sub.email,
           subject: event.title,

@@ -43,7 +43,11 @@ export interface NotificationAudienceEvent {
    * maintenance) and system-rollup health notifications.
    */
   originEnvironmentId?: string;
-  /** Optional deep link (the notification's primary action URL). */
+  /**
+   * The notification's primary action URL, absolute when Checkstack knows its
+   * public address. It opens the signed-in app: an audience without an account
+   * needs a link of its own.
+   */
   link?: string;
 }
 

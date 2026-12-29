@@ -67,7 +67,7 @@ Visitors need no account and see only what you published. An administrator can c
 
 The status comes from your health checks, open incidents and maintenances, including those of a system it depends on. Internal signals do not change it: a missed SLO, an anomaly, a log, metric or trace alert, or a failed automation stays inside Checkstack. So a system can read **Degraded, SLO missed** for your team while visitors see **Operational**, because the service works and only your own target is missed. If something visitors should know about is not covered by a check, open an incident.
 
-If a visitor subscribes by email, they get a mail with a link to confirm the address, and the page tells them whether the link worked.
+If a visitor subscribes by email, they get a mail with a link to confirm the address, and the page tells them whether the link worked. Every update they get links to this status page, on its own domain when that is verified.
 
 ## Who can see and change a page
 

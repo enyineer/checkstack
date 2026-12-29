@@ -16,7 +16,7 @@ const CATEGORY_OWNER: Record<SubscriptionCategory, string> = {
 /** The qualified id a subscriber stores for a category. */
 const categoryId = (c: SubscriptionCategory) => `${CATEGORY_OWNER[c]}.${c}`;
 import { SubscriberService } from "./subscriber-service";
-import type { SubscriberMailer } from "./subscriber-mailer";
+import { publicPageUrl, type SubscriberMailer } from "./subscriber-mailer";
 import type {
   RegisteredWidgetType,
   WidgetTypeRegistry,
@@ -226,6 +226,43 @@ describe("SubscriberService - a failure is never a success", () => {
 
   test("the unsubscribe link", async () => {
     await expect(service.unsubscribe({ token: "t" })).rejects.toThrow();
+  });
+});
+
+describe("the link in a subscriber mail", () => {
+  test("opens the public page, never the signed-in app", async () => {
+    const bodies: string[] = [];
+    const widgets = [scopedWidget(["sys"])];
+    const service = makeService({
+      pages: [publishedPage(widgets)],
+      subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
+      widgets,
+      mailer: { sendRaw: async ({ body }) => { bodies.push(body); } },
+    });
+    await service.notifyForSystems({
+      systemIds: ["sys"],
+      title: "API down",
+      body: "We are on it.",
+      sourcePluginId: "incident",
+    });
+    expect(bodies).toEqual([
+      "We are on it.\n\n[View the status page](https://status.example.com/statuspage/view/acme)",
+    ]);
+  });
+
+  test("uses the page's own domain once it is verified and public", () => {
+    const page = {
+      slug: "acme",
+      visibility: "public",
+      customDomain: "status.acme.com",
+      customDomainVerifiedAt: new Date(0),
+    };
+    const urlOf = (over: { visibility?: string; customDomainVerifiedAt?: null }) =>
+      publicPageUrl({ baseUrl: "https://cs.example.com/", page: { ...page, ...over } });
+    const own = "https://cs.example.com/statuspage/view/acme";
+    expect(urlOf({})).toBe("https://status.acme.com");
+    expect(urlOf({ customDomainVerifiedAt: null })).toBe(own);
+    expect(urlOf({ visibility: "authenticated" })).toBe(own);
   });
 });
 

@@ -56,6 +56,29 @@ export function createNotificationSubscriberMailer({
   };
 }
 
+/**
+ * The address a reader of the page opens: its own domain when that is verified
+ * and serves the page, otherwise the page's public path in this Checkstack.
+ */
+export function publicPageUrl({
+  baseUrl,
+  page,
+}: {
+  baseUrl: string;
+  page: {
+    slug: string;
+    visibility: string;
+    customDomain: string | null;
+    customDomainVerifiedAt: Date | null;
+  };
+}): string {
+  return page.customDomain &&
+    page.customDomainVerifiedAt &&
+    page.visibility === "public"
+    ? `https://${page.customDomain}`
+    : `${baseUrl.replace(/\/$/, "")}/statuspage/view/${encodeURIComponent(page.slug)}`;
+}
+
 /** Build the public verification / unsubscribe URLs for a page's base origin. */
 export function subscriberUrls({
   baseUrl,

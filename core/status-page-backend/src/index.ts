@@ -213,7 +213,6 @@ export default createBackendPlugin({
               ...(audienceEvent.originEnvironmentId
                 ? { originEnvironmentId: audienceEvent.originEnvironmentId }
                 : {}),
-              ...(audienceEvent.link ? { link: audienceEvent.link } : {}),
             });
           },
         });
