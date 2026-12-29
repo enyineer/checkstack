@@ -93,6 +93,21 @@ type DowntimeCause =
   | { type: "self" }
   | { type: "upstream"; upstreamSystemId: string };
 
+/** Whether a recorded downtime already names this cause. */
+function isAttributedTo({
+  event,
+  cause,
+}: {
+  event: Pick<SloDowntimeEvent, "attributionType" | "upstreamSystemId">;
+  cause: DowntimeCause;
+}): boolean {
+  return (
+    cause.type === event.attributionType &&
+    (cause.type === "upstream" ? cause.upstreamSystemId : null) ===
+      event.upstreamSystemId
+  );
+}
+
 /**
  * Whether a downtime uses up the allowed downtime. A dependency listed under
  * "Never count these dependencies" never does, in every mode.
@@ -396,18 +411,16 @@ export class SloEngine {
     objective,
     at,
     source,
-    readHealth,
   }: {
     objective: SloObjective;
     at: Date;
     source?: DowntimeSource;
-    readHealth?: SloHealthReader;
   }): Promise<boolean> {
     if (await this.service.hasDowntimeAt({ objectiveId: objective.id, at })) {
       return false;
     }
     // Resolved OUTSIDE the lock: both may RPC.
-    const cause = await this.findCause({ objective, readHealth });
+    const cause = await this.findCause({ objective });
     const resolvedSource =
       source ?? (await this.resolveDowntimeSource({ systemId: objective.systemId }));
 
@@ -445,28 +458,20 @@ export class SloEngine {
     objective,
     events,
     at,
-    readHealth,
   }: {
     objective: SloObjective;
     events: SloDowntimeEvent[];
     at: Date;
-    readHealth?: SloHealthReader;
   }): Promise<boolean> {
     let changed = false;
     for (const event of events) {
       const cause = await this.findCause({
         objective,
         current: event.upstreamSystemId,
-        readHealth,
       });
+      if (isAttributedTo({ event, cause })) continue;
       const upstreamSystemId =
         cause.type === "upstream" ? cause.upstreamSystemId : null;
-      if (
-        cause.type === event.attributionType &&
-        upstreamSystemId === event.upstreamSystemId
-      ) {
-        continue;
-      }
       const split = await this.lockedWrite({
         objectiveId: objective.id,
         write: () =>
@@ -522,15 +527,13 @@ export class SloEngine {
     objective,
     at,
     onlyIf,
-    readHealth,
   }: {
-    readHealth?: SloHealthReader;
     objective: SloObjective;
     at?: Date;
     /** Do nothing unless this is what the objective measures right now. */
     onlyIf?: SloMeasuredState;
   }): Promise<void> {
-    const state = await this.measure({ objective, readHealth });
+    const state = await this.measure({ objective });
     if (onlyIf && state !== onlyIf) return;
     const open = await this.service.getOpenDowntimeEventsForObjective({
       objectiveId: objective.id,
@@ -541,8 +544,8 @@ export class SloEngine {
     if (state === "down") {
       changed =
         open.length > 0
-          ? await this.updateCause({ objective, events: open, at: at ?? now, readHealth })
-          : await this.ensureOpen({ objective, at: at ?? now, readHealth });
+          ? await this.updateCause({ objective, events: open, at: at ?? now })
+          : await this.ensureOpen({ objective, at: at ?? now });
     } else if (at) {
       changed = await this.closeEvents({
         // An event that began after this change belongs to a later outage.
@@ -553,6 +556,34 @@ export class SloEngine {
       changed = await this.closeMissedRecoveries({ objective, state, open, now });
     }
     if (changed) await this.announce({ objective });
+  }
+
+  /**
+   * Whether the recorded downtime of an objective already matches the health
+   * that `readHealth` gives.
+   */
+  private async isInLine({
+    objective,
+    readHealth,
+  }: {
+    objective: SloObjective;
+    readHealth: SloHealthReader;
+  }): Promise<boolean> {
+    const state = await this.measure({ objective, readHealth });
+    const open = await this.service.getOpenDowntimeEventsForObjective({
+      objectiveId: objective.id,
+    });
+    if (state !== "down") return open.length === 0;
+    if (open.length === 0) return false;
+    for (const event of open) {
+      const cause = await this.findCause({
+        objective,
+        current: event.upstreamSystemId,
+        readHealth,
+      });
+      if (!isAttributedTo({ event, cause })) return false;
+    }
+    return true;
   }
 
   private async closeMissedRecoveries({
@@ -663,9 +694,10 @@ export class SloEngine {
    * {@link reconcileObjective} for many objectives (the periodic reconcile). One
    * objective's failure never stops the others.
    *
-   * The health of a system is read once for all its objectives. They are handled
-   * together and the next system reads again, so no decision rests on health
-   * from the beginning of a long pass.
+   * The health of a system is read once to find out which of its objectives
+   * need a repair, normally none. A repair reads the health again: the system
+   * may have changed since, and its own change event is already handled. Writing
+   * from the shared health would then record an outage that is over.
    */
   async reconcileObjectives({
     objectives,
@@ -683,7 +715,8 @@ export class SloEngine {
       const readHealth = readOncePerSystem(this._readSystemHealth);
       for (const objective of sameSystem) {
         try {
-          await this.sync({ objective, readHealth });
+          if (await this.isInLine({ objective, readHealth })) continue;
+          await this.sync({ objective });
         } catch (error) {
           onError?.({ objectiveId: objective.id, error });
         }
