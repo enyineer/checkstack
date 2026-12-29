@@ -22,10 +22,13 @@ import * as samlify from "samlify";
 import { installSamlSchemaValidator } from "./schema-validator";
 import {
   answersAuthnRequest,
+  assertionAddressProblem,
+  assertionInResponseTo,
   assertionReplayKey,
   extractAttribute,
   extractGroups,
   fetchIdpMetadata,
+  idpMetadataCacheKey,
   withSamlLinkBindingCleared,
   linkIntentFromRelayState,
   linkIntentRelayState,
@@ -54,6 +57,8 @@ installSamlSchemaValidator();
 
 // SAML Configuration Schema V1
 const SAML_OFF_MESSAGE = "Sign-in with SAML is turned off.";
+const SAML_NOT_FOR_US_MESSAGE =
+  "Your identity provider sent a sign-in that is not for this Checkstack. Ask an administrator to check the audience (entity ID) and the ACS URL there.";
 
 const _samlConfigV1 = z.object({
   // Identity Provider configuration
@@ -553,7 +558,18 @@ export default createBackendPlugin({
         const extensionPoint = env.getExtensionPoint(
           authStrategyExtensionPoint,
         );
-        extensionPoint.register(samlStrategy);
+        extensionPoint.register({
+          ...samlStrategy,
+          // Saving the method reads the metadata again, so an administrator can
+          // pick up a change at the identity provider without waiting for the
+          // cached copy to expire.
+          onConfigChanged: async ({ config }) => {
+            if (!config?.idpMetadataUrl) return;
+            await metadataCache.delete(
+              idpMetadataCacheKey({ url: config.idpMetadataUrl }),
+            );
+          },
+        });
 
         logger.debug("[auth-saml-backend] Initializing SAML authentication...");
 
@@ -574,6 +590,10 @@ export default createBackendPlugin({
             cacheManager
               .getProvider()
               .set<T>({ key: `${pluginMetadata.pluginId}:${key}`, value, ttlMs }),
+          delete: (key: string) =>
+            cacheManager
+              .getProvider()
+              .delete({ key: `${pluginMetadata.pluginId}:${key}` }),
         };
 
         const readSamlConfig = async (): Promise<SamlConfig | undefined> => {
@@ -850,6 +870,29 @@ export default createBackendPlugin({
               return redirectToAuthError({ message: "Missing NameID in SAML assertion" });
             }
 
+            // The signature proves who issued the assertion, not for whom.
+            // Read the audience and recipient from the assertion the signature
+            // covers, never from the document around it.
+            const [, assertionXml] = samlify.SamlLib.verifySignature(
+              parseResult.samlContent,
+              {
+                metadata: idp.entityMeta,
+                signatureAlgorithm: idp.entitySetting.requestSignatureAlgorithm,
+              },
+            );
+            const addressProblem = assertionXml
+              ? assertionAddressProblem({
+                  assertionXml,
+                  responseXml: parseResult.samlContent,
+                  spEntityId: samlConfig.spEntityId,
+                  acsUrl: samlAcsUrl({ baseUrl: resolveSamlBaseUrl() }),
+                })
+              : "the response carries no signed assertion";
+            if (!assertionXml || addressProblem) {
+              logger.warn(`Refused a SAML sign-in: ${addressProblem}.`);
+              return redirectToAuthError({ message: SAML_NOT_FOR_US_MESSAGE });
+            }
+
             // Replay protection: a captured assertion must be usable exactly
             // once. The consumed key lives in shared Postgres until the
             // assertion's NotOnOrAfter, so a replay is caught on ANY pod.
@@ -890,6 +933,9 @@ export default createBackendPlugin({
                 cookieHeader: req.headers.get("cookie"),
               }),
               responseAnswers: (requestId) =>
+                assertionInResponseTo({ assertionXml }).every(
+                  (id) => id === requestId,
+                ) &&
                 answersAuthnRequest({
                   found: readLoginResponseRequestIds({
                     samlContent: parseResult.samlContent,
