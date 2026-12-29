@@ -56,6 +56,30 @@ function makeFakeClient(state: {
 }
 
 describe("relocateLegacyPublicObjects", () => {
+  it("never moves a table of the platform, whatever the plugin calls its own", async () => {
+    const { client, altered } = makeFakeClient({
+      relations: {
+        public: { plugins: "r", hook_outbox: "r", jwt_keys: "r", feeds: "r" },
+        plugin_acme: {},
+      },
+      types: { public: new Set(["plugin_configs"]), plugin_acme: new Set() },
+    });
+
+    const { moved } = await relocateLegacyPublicObjects({
+      client,
+      schema: "plugin_acme",
+      owned: {
+        relations: ["plugins", "hook_outbox", "jwt_keys", "feeds"],
+        types: ["plugin_configs"],
+      },
+    });
+
+    expect(moved).toEqual(["table feeds"]);
+    expect(altered).toEqual([
+      'ALTER TABLE public."feeds" SET SCHEMA "plugin_acme"',
+    ]);
+  });
+
   it("moves tables and enums that live in public into the plugin schema", async () => {
     const { client, altered } = makeFakeClient({
       relations: {

@@ -226,6 +226,7 @@ export async function migratePlugin({
           pool: adminPool,
           migrationsFolder: runtime.folder,
           migrationsSchema: getPluginSchemaName(pluginId),
+          runtimeInstalled: owner?.kind === "installed",
           settleOwnership: (args) => guard(() => settle(args)),
         }),
     });
