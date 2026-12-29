@@ -100,24 +100,28 @@ An **on-call alert** goes to the people on call and must be acknowledged. It is 
 
 ### When an on-call alert opens
 
-- **A problem opens** on a system whose effective attachment has an escalation policy (the system's, else its group's, else its team's). A problem that is muted or silenced by maintenance alerts nobody. With a schedule but no policy nobody is alerted, but the person on call becomes the problem's responder.
+- **A problem opens** on a system whose effective attachment has an escalation policy (the system's, else its group's, else its team's). A problem that is muted or silenced by maintenance alerts nobody while it is silenced; when the mute ends and the problem is still there, the alert opens then. A problem that comes back after it was over alerts again. With a schedule but no policy nobody is alerted, but the person on call becomes the problem's responder.
 - **Someone presses Alert the people on call** on a system page, a problem or an incident. Checkstack asks first and names who is alerted, for which system, and who is next. This needs the **Respond to on-call alerts** capability (or the Responder role of a team on the system) and works with a schedule alone.
 - **An automation** runs the action *Alert the people on call for a system*.
 
-There is one open alert per system and problem: a second problem on the same system opens its own alert, the same problem never opens two.
+There is one open alert per system and problem: a second problem on the same system opens its own alert, the same problem never opens two at a time.
+
+If the schedule of a step cannot be read (another tool is down), the next step is alerted instead, and Checkstack goes back to the missing step before the alert ends. While nobody else is left to alert it tries again every minute for up to a day, and tells the team that owns the system.
 
 ### Answering
 
-Acknowledge the alert itself (**Incidents > On-call alerts**), press the chat button or the phone key, or use **Acknowledge** on Home. All of them do the same: escalation stops, the alert says that you are handling it, you become the problem's **responder**, and the system shows as acknowledged on Home. If the problem recovers, its alerts resolve by themselves.
+Acknowledge the alert itself (**Incidents > On-call alerts**), press the chat button or the phone key, or use **Acknowledge** on Home. Escalation stops, the alert says that you are handling it, you become the problem's **responder**, and the system shows as acknowledged on Home. If the problem recovers, its alerts resolve by themselves.
 
-Being alerted is enough to acknowledge **that alert**: the Acknowledge button, the chat button and the phone key work for everyone the alert was sent to, even without the **Respond to on-call alerts** capability. It grants nothing else. Acknowledging from Home, answering other alerts and resolving still need the capability (or the Responder role of the team).
+Answering one alert never answers another alert of the same system. **Acknowledge** on Home does: it answers every alert of the system that is open at that moment and that you may answer.
+
+Being alerted is enough to acknowledge **that alert**: the Acknowledge button, the chat button and the phone key work for everyone the alert was sent to, even without the **Respond to on-call alerts** capability. It grants nothing else. On Home it covers the alerts sent to you. Answering other alerts and resolving still need the capability (or the Responder role of the team).
 
 > [!IMPORTANT]
-> When you save a policy, and while you edit it, the editor lists the people it alerts who lack the **Respond to on-call alerts** capability. They are still alerted and can acknowledge the alerts sent to them. Give them the capability or the team Responder role if they should also acknowledge from Home or resolve alerts.
+> When you save a policy, and while you edit it, the editor lists the people it alerts who lack the **Respond to on-call alerts** capability. They are still alerted and can acknowledge the alerts sent to them. Give them the capability or the team Responder role if they should also answer other alerts or resolve alerts.
 
 ### The timeline
 
-Open an on-call alert to see which step it is on, and what happened: which step was alerted, which people, on which channel and whether the delivery worked, who declined or asked to escalate on a phone call, escalations (and whether the timer or a person caused them), steps skipped because nobody was on call, the acknowledgement and how it came in.
+Open an on-call alert to see which step it is on, and what happened: which step was alerted, which people, on which channel and whether the delivery worked, who declined or asked to escalate on a phone call, escalations (and whether the timer or a person caused them), steps skipped because nobody was on call or the schedule could not be read, the acknowledgement and how it came in.
 
 ### Responders
 
@@ -125,7 +129,7 @@ A problem can have one **responder**: the person who handles it, shown next to t
 
 ### Sending alerts to GoAlert
 
-If the schedule of a step comes from GoAlert you can also have the alert opened in GoAlert and closed with it. When you add the schedule to a system, choose the **Alert service key**: a secret (Settings > Secrets) that holds the GoAlert service key. The picker lists only secrets you may use, which needs the global **Manage on-call** capability or the secret use permission (`secrets.secret-reference.operate`); a team manager without either sees an empty list and cannot send a secret to GoAlert. Two optional fields, **Alert priority** and **Escalate to**, are sent with the alert when the other tool has a place for them (GoAlert has none, so they are added to the alert text). The key itself is never stored with the attachment or shown in the timeline. The GoAlert alert is closed when the on-call alert is acknowledged, resolved (also when its problem or incident resolves) or ends without an answer.
+If the schedule of a step comes from GoAlert you can also have the alert opened in GoAlert and closed with it. When you add the schedule to a system, choose the **Alert service key**: a secret (Settings > Secrets) that holds the GoAlert service key. The picker lists only secrets you may use, which needs the global **Manage on-call** capability or the secret use permission (`secrets.secret-reference.operate`); a team manager without either sees an empty list and cannot send a secret to GoAlert. Two optional fields, **Alert priority** and **Escalate to**, are sent with the alert when the other tool has a place for them (GoAlert has none, so they are added to the alert text). The key itself is never stored with the attachment or shown in the timeline. The GoAlert alert is closed when the on-call alert is acknowledged, resolved (also when its problem or incident resolves) or ends without an answer, also when the system uses another schedule by then or was deleted. If GoAlert cannot be reached, Checkstack tries again for a while; when it gives up, the timeline asks you to close the alert there yourself.
 
 To read a schedule from another connection, another GoAlert schedule or another tool, edit it and change its **Source**. It cannot become a schedule built in Checkstack.
 

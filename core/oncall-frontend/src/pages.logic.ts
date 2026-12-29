@@ -2,6 +2,8 @@ import type { StatusOrNeutral } from "@checkstack/common";
 import { minutesText } from "./onCallView.logic";
 import {
   ESCALATION_REASON_REQUESTED,
+  EXPIRY_REASON_UNREACHED,
+  SKIP_REASON_UNREADABLE,
   type EscalationPolicy,
   type Page,
   type PageAckVia,
@@ -232,7 +234,10 @@ export function describeEvent({ event }: { event: PageTimelineEvent }): string {
       return `${who ?? "Someone"} asked for the next step on a phone call`;
     }
     case "skipped_level": {
-      return `Step ${(event.level ?? 0) + 1} skipped: nobody is on call there`;
+      const step = `Step ${(event.level ?? 0) + 1}`;
+      return event.detail === SKIP_REASON_UNREADABLE
+        ? `${step} passed over for now: its schedule could not be read`
+        : `${step} skipped: nobody is on call there`;
     }
     case "acknowledged": {
       // The backend stores the raw `via` as the event detail; word it exactly
@@ -244,6 +249,8 @@ export function describeEvent({ event }: { event: PageTimelineEvent }): string {
       return event.detail ?? "Resolved";
     }
     case "expired": {
+      if (event.detail === EXPIRY_REASON_UNREACHED)
+        return "Nobody could be alerted: the alert ended";
       return event.detail === ESCALATION_REASON_REQUESTED
         ? `${who ?? "Someone"} asked for the next step at the last one: the alert ended`
         : "Nobody answered after the last step: the alert ended";

@@ -114,7 +114,7 @@ describe.skipIf(!isIntegrationEnabled())(
           for (const u of fresh) sentKeys.add(`${u}|${args.idempotencyKey}`);
           return fresh.map((userId) => ({
             userId,
-            notificationId: crypto.randomUUID(),
+            notificationId: args.notificationIds?.[userId] ?? "",
             deliveries: [
               {
                 strategyQualifiedId: "in-app",
@@ -313,16 +313,21 @@ describe.skipIf(!isIntegrationEnabled())(
 
     it("enterPosition never moves a page backwards or onto a closed page", async () => {
       const { page } = await store.openPage({
-        id: crypto.randomUUID(),
-        systemId: "s",
-        problemId: null,
-        incidentId: null,
-        title: "t",
-        severity: null,
-        source: "manual",
-        policyId: null,
-        scheduleId: null,
-        openedByUserId: null,
+        page: {
+          id: crypto.randomUUID(),
+          problemEpisode: null,
+          openedAt: new Date(),
+          handoffDueAt: null,
+          systemId: "s",
+          problemId: null,
+          incidentId: null,
+          title: "t",
+          severity: null,
+          source: "manual",
+          policyId: null,
+          scheduleId: null,
+          openedByUserId: null,
+        },
       });
       const at = new Date(Date.now() + 60_000);
       expect(
@@ -342,7 +347,7 @@ describe.skipIf(!isIntegrationEnabled())(
           nextEscalationAt: at,
         }),
       ).toBeUndefined();
-      // The same position again (a retry) is fine.
+      // Only once: a retry of the step finds it done.
       expect(
         await store.enterPosition({
           id: page.id,
@@ -350,7 +355,7 @@ describe.skipIf(!isIntegrationEnabled())(
           cycle: 1,
           nextEscalationAt: at,
         }),
-      ).toBeDefined();
+      ).toBeUndefined();
       await store.resolve({ id: page.id, at: new Date() });
       expect(
         await store.enterPosition({
@@ -360,6 +365,141 @@ describe.skipIf(!isIntegrationEnabled())(
           nextEscalationAt: at,
         }),
       ).toBeUndefined();
+    });
+
+    const insert = async (
+      extra: Partial<
+        Parameters<PageStore["openPage"]>[0]["page"]
+      > = {},
+      change: Omit<Parameters<PageStore["openPage"]>[0], "page"> = {},
+    ) =>
+      store.openPage({
+        ...change,
+        page: {
+          id: crypto.randomUUID(),
+          systemId: "s",
+          problemId: "p",
+          problemEpisode: 1,
+          incidentId: null,
+          title: "t",
+          severity: null,
+          source: "problem",
+          policyId: null,
+          scheduleId: null,
+          openedByUserId: null,
+          openedAt: new Date(),
+          handoffDueAt: null,
+          ...extra,
+        },
+      });
+
+    it("one page per time a problem starts, also after it ended", async () => {
+      const first = await insert();
+      await store.resolve({ id: first.page.id, at: new Date() });
+      const again = await Promise.all([insert(), insert()]);
+      expect(again.map((r) => [r.created, r.page.id])).toEqual([
+        [false, first.page.id],
+        [false, first.page.id],
+      ]);
+      const second = await Promise.all([
+        insert({ problemEpisode: 2 }),
+        insert({ problemEpisode: 2 }),
+      ]);
+      expect(second.filter((r) => r.created)).toHaveLength(1);
+      expect(await store.pagesOfProblems({ problemIds: ["p"] })).toHaveLength(2);
+      expect(await store.activeProblemPages()).toHaveLength(1);
+    });
+
+    it("a change is undone when what announces it cannot be stored", async () => {
+      const broken = async () => {
+        throw new Error("no outbox");
+      };
+      await expect(insert({}, { onWritten: broken })).rejects.toThrow("no outbox");
+      expect(await store.pagesOfProblems({ problemIds: ["p"] })).toEqual([]);
+      const { page } = await insert();
+      await expect(
+        store.acknowledge({
+          id: page.id,
+          userId: "alice",
+          via: "ui",
+          at: new Date(),
+          events: [{ type: "acknowledged" }],
+          onWritten: broken,
+        }),
+      ).rejects.toThrow("no outbox");
+      expect((await store.getPage({ id: page.id }))!.status).toBe("open");
+      expect(await store.listEvents({ pageId: page.id })).toEqual([]);
+    });
+
+    it("the sweep sees an open page nobody was alerted for", async () => {
+      const old = new Date(Date.now() - 120_000);
+      const { page } = await insert({ openedAt: old });
+      await insert({ problemId: "fresh" });
+      const due = await store.duePages({
+        now: new Date(),
+        graceMs: 60_000,
+        limit: 10,
+      });
+      expect(due.map((p) => p.id)).toEqual([page.id]);
+    });
+
+    it("one worker at a time raises or closes the alert in the other tool", async () => {
+      const now = new Date();
+      const later = (seconds: number) => new Date(now.getTime() + seconds * 1000);
+      const { page } = await insert({ handoffDueAt: now });
+      const { id } = page;
+      const claims = await Promise.all(
+        [120, 121, 122].map((s) =>
+          store.claimHandoff({ id, now, leaseUntil: later(s) }),
+        ),
+      );
+      expect(claims.filter(Boolean)).toHaveLength(1);
+      await store.setHandoffTarget({
+        id,
+        target: { providerId: "x.y", connectionId: null, secretName: "s" },
+      });
+      // Answered while it is being raised: closing it is due as soon as it is there.
+      await store.acknowledge({ id, userId: "a", via: "ui", at: now });
+      const raised = await store.finishRaise({
+        id,
+        externalAlertId: "ext",
+        now: later(5),
+      });
+      expect(raised).toMatchObject({
+        externalAlertId: "ext",
+        handoffDueAt: later(5),
+        handoffAttempts: 0,
+        handoffTarget: { providerId: "x.y" },
+      });
+      expect(await store.dueHandoffs({ before: later(5), limit: 5 })).toHaveLength(1);
+
+      const leaseUntil = later(200);
+      await store.claimHandoff({ id, now: later(6), leaseUntil });
+      // A worker that lost its lease does not decide anything anymore.
+      expect(
+        await store.finishHandoff({ id, leaseUntil: later(1), closedAt: now }),
+      ).toBeUndefined();
+      // The pages of a deleted system stay until the other tool knows it.
+      expect(await store.hideForDeletedSystem({ systemId: "s", at: now })).toHaveLength(1);
+      expect(await store.listPages({ filter: "all", limit: 5 })).toEqual([]);
+      expect(await store.purgeDeletedSystems({ giveUpBefore: later(-60) })).toBe(0);
+      expect(
+        await store.finishHandoff({ id, leaseUntil, closedAt: now }),
+      ).toMatchObject({ handoffDueAt: null, externalClosedAt: now });
+      expect(await store.purgeDeletedSystems({ giveUpBefore: later(-60) })).toBe(1);
+      expect(await store.getPage({ id })).toBeUndefined();
+    });
+
+    it("a page that is still open after it was raised has nothing left to do", async () => {
+      const now = new Date();
+      const { page } = await insert({ handoffDueAt: now });
+      expect(
+        await store.finishRaise({ id: page.id, externalAlertId: "ext", now }),
+      ).toMatchObject({ handoffDueAt: null });
+      // Ending it makes closing due.
+      expect(await store.expire({ id: page.id, at: now })).toMatchObject({
+        handoffDueAt: now,
+      });
     });
 
     it("a lost delayed job is recovered by the sweep", async () => {

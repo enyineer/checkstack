@@ -25,6 +25,11 @@ export interface PagingLevel {
   /** Checkstack user ids this level reaches right now (may be empty). */
   userIds: readonly string[];
   callFlowId: string | null;
+  /**
+   * A schedule of this level could not be read, so who is on call is not known.
+   * With no `userIds` that is NOT "nobody is on call".
+   */
+  unreadable?: boolean;
 }
 
 export interface PagingChain {
@@ -42,9 +47,12 @@ export interface PageState extends PagePosition {
   status: PageStatus;
 }
 
+/** Event detail of a skipped level whose schedule could not be read. */
+export const SKIP_REASON_UNREADABLE = "schedule-unreadable";
+
 /** A level the plan stepped over because it reaches nobody right now. */
 export interface SkippedLevel extends PagePosition {
-  reason: "nobody-on-call";
+  reason: "nobody-on-call" | typeof SKIP_REASON_UNREADABLE;
 }
 
 export type PagePlan =
@@ -121,9 +129,53 @@ export function planFrom({
         skipped,
       };
     }
-    skipped.push({ level, cycle, reason: "nobody-on-call" });
+    skipped.push({
+      level,
+      cycle,
+      reason: current.unreadable ? SKIP_REASON_UNREADABLE : "nobody-on-call",
+    });
     level += 1;
   }
+}
+
+/**
+ * What to do when the chain is used up while some levels were never alerted,
+ * because their schedule could not be read when it was their turn: alert the
+ * first of them that can be read now, as an extra pass after the last one, or
+ * wait when none can be read yet. `undefined` when no such level is left.
+ */
+export function planCatchUp({
+  chain,
+  position,
+  missed,
+}: {
+  chain: PagingChain;
+  /** Where the page is. */
+  position: PagePosition;
+  /** Levels that were skipped as unreadable and never alerted. */
+  missed: ReadonlySet<number>;
+}): (PagePlan & { kind: "notify" }) | "wait" | undefined {
+  let waiting = false;
+  for (const [level, current] of chain.levels.entries()) {
+    if (!missed.has(level)) continue;
+    if (current.userIds.length > 0) {
+      const lastCycle = Math.max(0, chain.repeatCount);
+      const inExtraPass = position.cycle > lastCycle && level > position.level;
+      return {
+        kind: "notify",
+        level,
+        cycle: inExtraPass
+          ? position.cycle
+          : Math.max(position.cycle, lastCycle) + 1,
+        userIds: [...new Set(current.userIds)],
+        callFlowId: current.callFlowId,
+        timeoutMinutes: current.timeoutMinutes,
+        skipped: [],
+      };
+    }
+    waiting ||= current.unreadable === true;
+  }
+  return waiting ? "wait" : undefined;
 }
 
 /** The first notification of a new page. */
@@ -250,3 +302,6 @@ export function pageNotificationKey({
  * caused.
  */
 export const ESCALATION_REASON_REQUESTED = "requested";
+
+/** Event detail of an alert that ended without having reached anybody. */
+export const EXPIRY_REASON_UNREACHED = "nobody-reached";

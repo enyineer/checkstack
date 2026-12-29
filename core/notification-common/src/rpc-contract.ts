@@ -766,6 +766,12 @@ export const notificationContract = {
           .min(1)
           .max(300)
           .describe("Dedupe key per recipient (e.g. oncall.page:<pageId>:0:1)."),
+        notificationIds: z
+          .record(ResourceIdSchema, z.uuid())
+          .optional()
+          .describe(
+            "The notification id each user gets, by user id. For a caller that must know the ids before the message is delivered, because an answer can arrive earlier. A user without one gets a generated id.",
+          ),
         acknowledge: z
           .object({
             actionId: z.string().min(1).max(100),

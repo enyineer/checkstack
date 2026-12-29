@@ -81,6 +81,7 @@ function resolverFor(world: World) {
       world.attachments.filter((a) =>
         targets.some((t) => t.kind === a.targetKind && t.id === a.targetId),
       ),
+    listAllAttachments: async () => world.attachments,
     getPolicyDefinition: async ({ id }: { id: string }) =>
       world.policies.find((p) => p.id === id),
   } as unknown as OncallService;
@@ -107,7 +108,7 @@ function resolverFor(world: World) {
     teamMembers: async ({ teamIds }) =>
       new Map(teamIds.map((id) => [id, ["carol", "dave"]])),
     systemNames: async () => new Map(),
-    groupMembership: async () => new Map(),
+    groupMembership: async () => new Map([["group-1", ["sys-1", "sys-2"]]]),
     systemIdsOfTeams: async () => [],
     targetName: async ({ kind, id }) => `${kind}:${id}`,
   };
@@ -130,6 +131,36 @@ const base: World = {
 };
 
 describe("OnCallResolver", () => {
+  test("tells for many systems at once which have an escalation policy, like one by one", async () => {
+    const attach = (
+      targetKind: AttachmentDefinition["targetKind"],
+      targetId: string,
+      policyId: string | null,
+    ): AttachmentDefinition => ({
+      id: `${targetKind}-${targetId}`,
+      targetKind,
+      targetId,
+      scheduleId: "sched-1",
+      policyId,
+    });
+    const systemIds = ["sys-1", "sys-2", "sys-3"];
+    const ask = async (attachments: AttachmentDefinition[]) => [
+      ...(await resolverFor({ ...base, attachments }).systemsWithPolicy({
+        systemIds,
+      })),
+    ];
+    expect(await ask([attach("group", "group-1", "pol")])).toEqual([
+      "sys-1",
+      "sys-2",
+    ]);
+    // The system's own attachment wins, and it only names a schedule.
+    expect(
+      await ask([attach("group", "group-1", "pol"), attach("system", "sys-1", null)]),
+    ).toEqual(["sys-2"]);
+    expect(await ask([attach("team", "team-1", "pol")])).toEqual(systemIds);
+    expect(await ask([attach("system", "sys-1", null)])).toEqual([]);
+  });
+
   test("answers who is on call on many schedules at once: a person, a gap, and unknown", async () => {
     const world: World = {
       ...base,

@@ -5,7 +5,10 @@ import {
 } from "@checkstack/oncall-common";
 import { FakePageStore } from "./page-store-fake";
 import {
+  coversOccurrence,
+  HANDOFF_MAX_ATTEMPTS,
   PagingService,
+  StepStillSendingError,
   type PagingDeps,
   type ResolvedOnCall,
 } from "./paging-service";
@@ -23,14 +26,17 @@ function harness({
   chain,
   policyId = "pol",
   problemId = null as string | null,
+  handoff,
 }: {
   chain: PagingChain;
   policyId?: string | null;
   problemId?: string | null;
+  handoff?: PagingDeps["handoff"];
 }) {
   const store = new FakePageStore();
   let clock = Date.parse("2026-03-01T10:00:00Z");
   const queue = new Map<string, QueuedStep>();
+  const handoffs = new Map<string, { pageId: string; dueAt: number }>();
   const notifications: Array<Parameters<PagingDeps["notifyUsers"]>[0]> = [];
   const sentKeys = new Set<string>();
   const emitted: Array<{ id: string; payload: unknown }> = [];
@@ -40,7 +46,7 @@ function harness({
     onlyIfUnset: boolean;
   }> = [];
   const homeAcks: Array<{ userId: string; systemId: string }> = [];
-  const state = { chain, failNotify: false, problemOpen: true, removedUsers: new Set<string>() };
+  const state = { chain, failNotify: false, namesDown: false, emitDown: false, problemOpen: true, removedUsers: new Set<string>() };
 
   const resolveOnCall = async (): Promise<ResolvedOnCall> => ({
     attached: true,
@@ -59,8 +65,11 @@ function harness({
   const service = new PagingService({
     store: store as never,
     resolveOnCall,
-    userNames: async ({ ids }) =>
-      new Map(ids.map((id) => [id, id.toUpperCase()])),
+    userNames: async ({ ids }) => {
+      if (state.namesDown) throw new Error("auth is down");
+      return new Map(ids.map((id) => [id, id.toUpperCase()]));
+    },
+    handoff,
     systemName: async () => "Checkout",
     owningTeamMembers: async () => ["lead"],
     notifyUsers: async (args) => {
@@ -73,7 +82,7 @@ function harness({
       for (const u of fresh) sentKeys.add(`${u}|${args.idempotencyKey}`);
       return fresh.map((userId) => ({
         userId,
-        notificationId: `n-${userId}-${args.idempotencyKey}`,
+        notificationId: args.notificationIds?.[userId] ?? `n-${userId}`,
         deliveries: [
           {
             strategyQualifiedId: "in-app",
@@ -103,6 +112,7 @@ function harness({
       homeAcks.push(args);
     },
     emit: async (hook, payload) => {
+      if (state.emitDown) throw new Error("the event could not be stored");
       emitted.push({ id: hook.id, payload });
     },
     schedule: {
@@ -118,6 +128,11 @@ function harness({
             dueAt: clock + delaySeconds * 1000,
           });
         }
+      },
+      handoff: async ({ pageId, attempt, delaySeconds }) => {
+        const key = `${pageId}:${attempt}`;
+        if (!handoffs.has(key))
+          handoffs.set(key, { pageId, dueAt: clock + delaySeconds * 1000 });
       },
     },
     logger: { warn: () => {}, debug: () => {} },
@@ -138,10 +153,21 @@ function harness({
     }
   }
 
+  /** Run every due attempt to raise or close an alert in the other tool. */
+  async function runHandoffs() {
+    for (const [key, job] of handoffs) {
+      if (job.dueAt > clock) continue;
+      handoffs.delete(key);
+      await service.runHandoffStep(job);
+    }
+  }
+
   return {
     service,
     store,
     queue,
+    handoffs,
+    runHandoffs,
     notifications,
     emitted,
     responders,
@@ -598,92 +624,360 @@ describe("responder side effects", () => {
   });
 });
 
-describe("external alert hand-off", () => {
-  test("opens an external alert with the page, closes it on acknowledge, and records both", async () => {
-    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
-    const calls: string[] = [];
-    (h.service as never as { deps: PagingDeps }).deps.handoff = {
-      open: async ({ page }) => {
-        calls.push(`open:${page.id}`);
-        return { externalAlertId: "ext-9", provider: "goalert" };
-      },
-      close: async ({ page }) => {
-        calls.push(`close:${page.externalAlertId}`);
-      },
+describe("the alert in another tool", () => {
+  const chain = { levels: [lvl(["alice"], 10)], repeatCount: 0 };
+  /** Another tool that keeps its alerts, and can be down. */
+  function otherTool() {
+    const alerts = new Map<string, "open" | "closed">();
+    const tool = {
+      alerts,
+      down: false,
+      calls: 0,
+      handoff: {
+        open: async ({ page, onTarget }) => {
+          tool.calls += 1;
+          await onTarget({ providerId: "x.y", connectionId: "c", secretName: "s" });
+          if (tool.down) throw new Error("provider down: SECRET-KEY");
+          alerts.set(page.id, "open");
+          return { externalAlertId: page.id, provider: "GoAlert" };
+        },
+        close: async ({ page }) => {
+          tool.calls += 1;
+          if (tool.down) throw new Error("provider down: SECRET-KEY");
+          alerts.set(page.externalAlertId ?? page.id, "closed");
+        },
+      } satisfies PagingDeps["handoff"],
     };
-    const r = await open(h);
+    return tool;
+  }
+  const openWith = async (tool: ReturnType<typeof otherTool>) => {
+    const h = harness({ chain, handoff: tool.handoff });
+    const r = await open(h, { problemId: "p1" });
     if (r.kind !== "opened") throw new Error("expected opened");
-    await h.service.acknowledge({
-      pageId: r.pageId,
-      userId: "alice",
-      via: "ui",
+    const notes = () =>
+      h.store.events
+        .filter((e) => e.type === "note" || e.type === "sync_failed")
+        .map((e) => e.detail);
+    return { h, pageId: r.pageId, notes };
+  };
+  const ack = (h: ReturnType<typeof harness>, pageId: string) =>
+    h.service.acknowledge({ pageId, userId: "alice", via: "ui" });
+
+  test("is raised with the page and closed on acknowledge, and both are on the timeline", async () => {
+    const tool = otherTool();
+    const { h, pageId, notes } = await openWith(tool);
+    await h.runHandoffs();
+    expect(tool.alerts.get(pageId)).toBe("open");
+    await ack(h, pageId);
+    await h.runHandoffs();
+    expect(tool.alerts.get(pageId)).toBe("closed");
+    expect(notes()).toEqual([
+      "Also raised in GoAlert",
+      "Closed in the external provider",
+    ]);
+    expect(h.store.pages.get(pageId)).toMatchObject({
+      handoffDueAt: null,
+      externalClosedAt: expect.any(Date),
     });
-    expect(calls).toEqual([`open:${r.pageId}`, "close:ext-9"]);
-    expect(
-      h.store.eventTypes({ pageId: r.pageId }).filter((t) => t === "note"),
-    ).toHaveLength(2);
   });
 
-  test("an expired page closes the external alert too", async () => {
-    const h = harness({
-      chain: { levels: [lvl(["alice"], 10)], repeatCount: 0 },
-    });
-    const closed: Array<string | null> = [];
-    (h.service as never as { deps: PagingDeps }).deps.handoff = {
-      open: async () => ({ externalAlertId: "ext-7", provider: "goalert" }),
-      close: async ({ page }) => {
-        closed.push(page.externalAlertId);
-      },
-    };
-    const r = await open(h);
-    if (r.kind !== "opened") throw new Error("expected opened");
-    await h.advance({ minutes: 11 });
-    expect(h.store.pages.get(r.pageId)!.status).toBe("expired");
-    expect(closed).toEqual(["ext-7"]);
-    expect(h.store.eventTypes({ pageId: r.pageId })).toContain("expired");
-  });
-
-  test("a failing close on expiry still expires the page and tells the team", async () => {
-    const h = harness({
-      chain: { levels: [lvl(["alice"], 10)], repeatCount: 0 },
-    });
-    (h.service as never as { deps: PagingDeps }).deps.handoff = {
-      open: async () => ({ externalAlertId: "ext-7", provider: "goalert" }),
-      close: async () => {
-        throw new Error("provider down");
-      },
-    };
-    const r = await open(h);
-    if (r.kind !== "opened") throw new Error("expected opened");
-    await h.advance({ minutes: 11 });
-    expect(h.store.pages.get(r.pageId)!.status).toBe("expired");
-    expect(h.notifications.at(-1)!.userIds).toEqual(["lead"]);
-  });
-
-  test("a hand-off that fails never fails the page", async () => {
-    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
-    (h.service as never as { deps: PagingDeps }).deps.handoff = {
-      open: async () => {
-        throw new Error("provider down");
-      },
-      close: async () => {},
-    };
-    const result = await open(h);
-    expect(result.kind).toBe("opened");
+  test("the people on call are alerted without waiting for it", async () => {
+    const tool = otherTool();
+    const { h } = await openWith(tool);
     expect(h.notifications).toHaveLength(1);
-    // Never swallowed: the page timeline says the hand-off failed, without the provider's text.
-    if (result.kind !== "opened") return;
-    const failure = h.store.events.find(
-      (e) => e.pageId === result.pageId && e.type === "sync_failed",
-    );
-    expect(failure?.detail).toBe(
-      "Raising the alert in the other tool failed",
-    );
-    expect(failure?.detail).not.toContain("provider down");
+    expect(tool.calls).toBe(0);
+  });
+
+  test("is closed when the page expires or its problem is over", async () => {
+    for (const end of ["expire", "resolve"]) {
+      const tool = otherTool();
+      const { h, pageId } = await openWith(tool);
+      await h.runHandoffs();
+      if (end === "expire") await h.advance({ minutes: 11 });
+      else await h.service.resolveForProblem({ problemId: "p1" });
+      await h.runHandoffs();
+      expect(tool.alerts.get(pageId)).toBe("closed");
+    }
+  });
+
+  test("a close that fails is not called closed, and is tried again until it works", async () => {
+    const tool = otherTool();
+    const { h, pageId, notes } = await openWith(tool);
+    await h.runHandoffs();
+    tool.down = true;
+    await ack(h, pageId);
+    await h.runHandoffs();
+    expect(notes()).toEqual([
+      "Also raised in GoAlert",
+      "Closing the alert in the external alert provider failed",
+    ]);
+    tool.down = false;
+    await h.advance({ minutes: 1 });
+    await h.runHandoffs();
+    expect(tool.alerts.get(pageId)).toBe("closed");
+    expect(notes().at(-1)).toBe("Closed in the external provider");
+  });
+
+  test("gives up after a number of attempts and asks a person to close it", async () => {
+    const tool = otherTool();
+    const { h, pageId, notes } = await openWith(tool);
+    await h.runHandoffs();
+    tool.down = true;
+    await ack(h, pageId);
+    for (let i = 0; i < 20; i++) {
+      await h.runHandoffs();
+      await h.advance({ minutes: 60 });
+    }
+    expect(tool.calls).toBe(1 + HANDOFF_MAX_ATTEMPTS);
+    expect(notes().at(-1)).toContain("Close it there yourself");
+    expect(notes().join()).not.toContain("SECRET-KEY");
+    expect(h.store.pages.get(pageId)!.handoffDueAt).toBeNull();
+  });
+
+  test("a raise that fails is tried again, and never fails the page", async () => {
+    const tool = otherTool();
+    tool.down = true;
+    const { h, pageId, notes } = await openWith(tool);
+    await h.runHandoffs();
+    expect(h.notifications).toHaveLength(1);
+    expect(notes()).toEqual(["Raising the alert in the other tool failed"]);
+    tool.down = false;
+    await h.advance({ minutes: 1 });
+    await h.runHandoffs();
+    expect(tool.alerts.get(pageId)).toBe("open");
+  });
+
+  test("an alert that may have been raised without an answer is closed too", async () => {
+    const tool = otherTool();
+    tool.down = true;
+    const { h, pageId } = await openWith(tool);
+    await h.runHandoffs();
+    tool.down = false;
+    await ack(h, pageId);
+    await h.runHandoffs();
+    expect(tool.alerts.get(pageId)).toBe("closed");
+  });
+
+  test("a page answered before it was raised raises nothing", async () => {
+    const tool = otherTool();
+    const { h, pageId } = await openWith(tool);
+    await ack(h, pageId);
+    await h.runHandoffs();
+    expect(tool.calls).toBe(0);
+    expect(h.store.pages.get(pageId)!.handoffDueAt).toBeNull();
+  });
+
+  test("the sweep finds an attempt whose job was lost", async () => {
+    const tool = otherTool();
+    const { h, pageId } = await openWith(tool);
+    h.handoffs.clear();
+    await h.advance({ minutes: 2 });
+    expect(await h.service.sweepHandoffs({ graceMs: 30_000, limit: 10 })).toBe(1);
+    await h.runHandoffs();
+    expect(tool.alerts.get(pageId)).toBe("open");
+  });
+
+  test("deleting the system closes it, and keeps the page until that worked", async () => {
+    const tool = otherTool();
+    const { h, pageId } = await openWith(tool);
+    await h.runHandoffs();
+    tool.down = true;
+    await h.service.endForDeletedSystem({ systemId: "sys-1" });
+    expect(h.store.pages.get(pageId)).toMatchObject({
+      status: "resolved",
+      systemDeletedAt: expect.any(Date),
+    });
+    tool.down = false;
+    await h.advance({ minutes: 1 });
+    await h.runHandoffs();
+    expect(tool.alerts.get(pageId)).toBe("closed");
+    expect(await h.service.purgeDeletedSystems()).toBe(1);
+    expect(h.store.pages.size).toBe(0);
+  });
+});
+
+describe("a problem that starts again", () => {
+  const chain = { levels: [lvl(["alice"], 10)], repeatCount: 0 };
+  const at = (minute: number) => new Date(Date.parse("2026-03-01T10:00:00Z") + minute * 60_000);
+  const openFor = (h: ReturnType<typeof harness>, episode: number, since: Date) =>
+    open(h, { problemId: "p1", source: "problem", occurrence: { episode, since } });
+
+  test("gets a page every time it starts, and one per time", async () => {
+    const h = harness({ chain });
+    expect((await openFor(h, 1, at(0))).kind).toBe("opened");
+    expect((await openFor(h, 1, at(0))).kind).toBe("existing");
+    await h.service.resolveForProblem({ problemId: "p1" });
+    // The event of the first time comes late: no second page for it.
+    expect((await openFor(h, 1, at(0))).kind).toBe("existing");
+    expect((await openFor(h, 2, at(5))).kind).toBe("opened");
+    expect(h.notifications).toHaveLength(2);
+  });
+
+  test("ends a page left over from the last time, and keeps the one of this time", async () => {
+    const h = harness({ chain });
+    const first = await openFor(h, 1, at(0));
+    const second = await openFor(h, 2, at(5));
+    if (first.kind !== "opened" || second.kind !== "opened")
+      throw new Error("expected opened");
+    expect(h.store.pages.get(first.pageId)!.status).toBe("resolved");
+    // The event that the first time was over arrives after the second started.
+    expect(
+      await h.service.resolveForProblem({ problemId: "p1", episode: 2 }),
+    ).toBe(0);
+    expect(h.store.pages.get(second.pageId)!.status).toBe("open");
+  });
+
+  test("a page somebody raised for the problem counts for this time", () => {
+    const page = { status: "resolved", problemEpisode: null, openedAt: at(5) };
+    const covers = (since: Date) =>
+      coversOccurrence({ page, occurrence: { episode: 2, since } });
+    expect(covers(at(0))).toBe(true);
+    expect(covers(at(10))).toBe(false);
+  });
+});
+
+describe("a schedule that cannot be read", () => {
+  const unreadable = (timeoutMinutes = 10) => ({
+    ...lvl([], timeoutMinutes),
+    unreadable: true,
+  });
+  const details = (h: ReturnType<typeof harness>) =>
+    h.store.events
+      .filter((e) => e.type === "skipped_level")
+      .map((e) => [e.level, e.detail]);
+
+  test("does not stop a problem from paging the people of the next level", async () => {
+    const h = harness({
+      chain: { levels: [unreadable(), lvl(["bob"])], repeatCount: 0 },
+    });
+    const r = await open(h, { source: "problem", problemId: "p1", requirePolicy: true });
+    expect(r.kind).toBe("opened");
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["bob"]]);
+    expect(details(h)).toEqual([[0, "schedule-unreadable"]]);
+  });
+
+  test("is asked again before the page is given up", async () => {
+    const h = harness({
+      chain: { levels: [lvl(["alice"]), unreadable(), lvl(["carol"])], repeatCount: 0 },
+    });
+    await open(h);
+    await h.advance({ minutes: 10 });
+    expect(h.notifications.at(-1)!.userIds).toEqual(["carol"]);
+    h.state.chain = {
+      levels: [lvl(["alice"]), lvl(["bob"]), lvl(["carol"])],
+      repeatCount: 0,
+    };
+    await h.advance({ minutes: 10 });
+    expect(h.notifications.at(-1)!.userIds).toEqual(["bob"]);
+    expect([...h.store.pages.values()][0]!.status).toBe("open");
+  });
+
+  test("keeps the page open while it is the only one left, tells the team once, and alerts as soon as it can", async () => {
+    const h = harness({
+      chain: { levels: [lvl(["alice"]), unreadable()], repeatCount: 0 },
+    });
+    await open(h, { problemId: "p1" });
+    await h.advance({ minutes: 10 });
+    for (let i = 0; i < 5; i++) await h.advance({ minutes: 1 });
+    expect([...h.store.pages.values()][0]!.status).toBe("open");
+    expect(h.notifications.map((n) => n.userIds.join())).toEqual(["alice", "lead"]);
+    expect(details(h)).toHaveLength(1);
+    h.state.chain = { levels: [lvl(["alice"]), lvl(["bob"])], repeatCount: 0 };
+    await h.advance({ minutes: 1 });
+    expect(h.notifications.at(-1)!.userIds).toEqual(["bob"]);
+  });
+
+  test("on the first level the sweep starts the page once it can be read", async () => {
+    const h = harness({ chain: { levels: [unreadable()], repeatCount: 0 } });
+    await open(h, { source: "problem", problemId: "p1" });
+    const page = [...h.store.pages.values()][0]!;
+    expect(page).toMatchObject({ status: "open", nextEscalationAt: null });
+    h.state.chain = { levels: [lvl(["alice"])], repeatCount: 0 };
+    await h.advance({ minutes: 1 });
+    await h.service.sweepOverdue({ graceMs: 30_000, limit: 10 });
+    await h.advance({ minutes: 0 });
+    expect(h.notifications.at(-1)!.userIds).toEqual(["alice"]);
+    expect(page.nextEscalationAt).not.toBeNull();
+  });
+
+  test("does not keep a page open for ever", async () => {
+    const h = harness({
+      chain: { levels: [lvl(["alice"]), unreadable()], repeatCount: 0 },
+    });
+    await open(h, { problemId: "p1" });
+    for (let i = 0; i < 25 * 4; i++) await h.advance({ minutes: 15 });
+    expect([...h.store.pages.values()][0]!.status).toBe("expired");
+  });
+
+  test("a person who pages is told at once that nobody can be reached", async () => {
+    const h = harness({ chain: { levels: [unreadable()], repeatCount: 0 } });
+    expect((await open(h)).kind).toBe("unknown");
+    expect(h.store.pages.size).toBe(0);
+  });
+});
+
+describe("a change and what announces it", () => {
+  const chain = { levels: [lvl(["alice"], 10), lvl(["bob"], 10)], repeatCount: 0 };
+
+  test("happen together or not at all", async () => {
+    const h = harness({ chain });
+    const r = await open(h);
+    if (r.kind !== "opened") throw new Error("expected opened");
+    h.state.emitDown = true;
+    const ack = () =>
+      h.service.acknowledge({ pageId: r.pageId, userId: "alice", via: "ui" });
+    await expect(ack()).rejects.toThrow("could not be stored");
+    expect(h.store.pages.get(r.pageId)!.status).toBe("open");
+    h.state.emitDown = false;
+    expect(await ack()).toBe("done");
+    expect(h.emitted.map((e) => e.id)).toContain("oncall.page.acknowledged");
+  });
+
+  test("an escalation whose event could not be stored is tried again without alerting anybody twice", async () => {
+    const h = harness({ chain });
+    const r = await open(h);
+    if (r.kind !== "opened") throw new Error("expected opened");
+    h.state.emitDown = true;
+    await expect(h.advance({ minutes: 10 })).rejects.toThrow();
+    h.state.emitDown = false;
+    await h.service.runTimeoutStep({ pageId: r.pageId, level: 0, cycle: 0 });
+    expect(h.store.pages.get(r.pageId)!.currentLevel).toBe(1);
+    expect(
+      h.emitted.filter((e) => e.id === "oncall.page.escalated"),
+    ).toHaveLength(1);
+    expect(
+      h.store.events.filter((e) => e.type === "notified" && e.userId === "bob"),
+    ).toHaveLength(1);
+  });
+
+  test("a failed lookup of a name does not stop an answer", async () => {
+    const h = harness({ chain });
+    const r = await open(h);
+    if (r.kind !== "opened") throw new Error("expected opened");
+    h.state.namesDown = true;
+    expect(
+      await h.service.acknowledge({ pageId: r.pageId, userId: "alice", via: "ui" }),
+    ).toBe("done");
   });
 });
 
 describe("the sweep", () => {
+  test("starts a page whose first notification could never be sent", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
+    h.state.failNotify = true;
+    await open(h, { problemId: "p1" });
+    h.queue.clear(); // the queue gave up on the step
+    h.state.failNotify = false;
+    for (const minutes of [1, 90]) {
+      await h.advance({ minutes });
+      expect(await h.service.sweepOverdue({ graceMs: 30_000, limit: 10 })).toBe(1);
+      if (minutes === 1) h.queue.clear();
+    }
+    // Late, but the problem is still open and nobody knows about it.
+    await h.advance({ minutes: 0 });
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"]]);
+  });
+
   test("re-arms the timeout of an open page whose delayed job was lost", async () => {
     const h = harness({
       chain: { levels: [lvl(["alice"], 10), lvl(["bob"], 10)], repeatCount: 0 },
@@ -769,6 +1063,34 @@ describe("answers given in a phone call", () => {
     if (r.kind !== "opened") throw new Error("expected opened");
     return r.pageId;
   };
+
+  test("somebody who answers while others are still being reached is known to be alerted", async () => {
+    const h = harness({ chain: twoLevels });
+    const deps = (h.service as never as { deps: PagingDeps }).deps;
+    const send = deps.notifyUsers;
+    const outcomes: unknown[] = [];
+    let retry: (() => Promise<unknown>) | undefined;
+    deps.notifyUsers = async (args) => {
+      if (args.urgency === "page" && !retry) {
+        const pageId = [...h.store.pages.keys()][0]!;
+        expect(
+          await h.store.pageIdsNotifiedTo({ userId: "alice", pageIds: [pageId] }),
+        ).toEqual(new Set([pageId]));
+        outcomes.push(await answer(h, { pageId, userId: "alice", outcome: "decline" }));
+        retry = () => answer(h, { pageId, userId: "dave", outcome: "escalate" });
+        await expect(retry()).rejects.toThrow(StepStillSendingError);
+      }
+      return send(args);
+    };
+    await opened(h);
+    expect(outcomes).toEqual(["recorded"]);
+    // The press is delivered again once everybody at the step was reached.
+    expect(await retry!()).toBe("escalated");
+    expect(who(h)).toEqual(["alice,dave", "carol"]);
+    expect(
+      h.store.events.filter((e) => e.type === "escalate_requested"),
+    ).toHaveLength(1);
+  });
 
   test("Escalate pages the next level right away, whoever else is still being reached", async () => {
     const h = harness({ chain: twoLevels });

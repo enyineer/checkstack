@@ -168,6 +168,26 @@ describe.skipIf(!isIntegrationEnabled())(
       ).toBe(true);
     });
 
+    it("a caller that chose the ids gets them, the others are generated", async () => {
+      const notifyUsers = build();
+      const chosen = crypto.randomUUID();
+      const send = () =>
+        notifyUsers({
+          ...page,
+          userIds: ["alice", "bob"],
+          idempotencyKey: "page-ids",
+          notificationIds: { alice: chosen },
+        });
+      const { notified } = await send();
+      const idOf = (userId: string) =>
+        notified.find((n) => n.userId === userId)?.notificationId;
+      expect(idOf("alice")).toBe(chosen);
+      expect(idOf("bob")).toMatch(/^[0-9a-f-]{36}$/);
+      expect(idOf("bob")).not.toBe(chosen);
+      // The same again is no failure and sends nothing.
+      expect((await send()).notified).toEqual([]);
+    });
+
     it("a retried page (same key) sends nothing again and reports no second notification", async () => {
       const notifyUsers = build();
       const before = sends.length;
