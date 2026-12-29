@@ -107,7 +107,7 @@ Leave **All environments** selected (the default). With staging and production a
 > [!NOTE]
 > When you **disable an environment on the assignment** (switch to **Specific** and deselect it, or choose **None**), that environment stops fanning out and its last health value is dropped from the system rollup and badge **immediately** - it no longer keeps the system unhealthy. Its historical per-environment slice is preserved but moves under **Old checks** in the system overview so you can still inspect it.
 >
-> The same applies when you **remove the system from an environment** in the catalog: under **All environments**, that environment stops counting as soon as Checkstack has read the system's environments again, normally at the next run of one of its checks. If the catalog cannot be read, the last known environments keep counting until it can.
+> The same applies when you **remove the system from an environment** in the catalog: under **All environments**, that environment stops counting within seconds, and an outage it held open ends. The same happens when you delete the environment. If the catalog cannot be read, the last known environments keep counting until it can.
 
 ---
 

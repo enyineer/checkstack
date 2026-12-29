@@ -10,7 +10,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { resolve } from "node:path";
 import { z } from "zod";
 import { SYSTEM_ACTOR, Versioned, secret, type InferClient } from "@checkstack/common";
-import type { CatalogApi } from "@checkstack/catalog-common";
+import {
+  catalogResourceTypes,
+  type CatalogApi,
+  type Environment,
+} from "@checkstack/catalog-common";
+import type { QueueManager } from "@checkstack/queue-api";
 import { deriveEntityTriggerEvents, type EntityHandle } from "@checkstack/automation-backend-api";
 import {
   HEALTH_ENTITY_KIND,
@@ -28,6 +33,10 @@ import {
 } from "@checkstack/test-utils-backend";
 import { healthEntityTriggers } from "./automations";
 import { createStubHealthCheckCache } from "./cache-test-stub";
+import {
+  createEnvironmentDeletedListener,
+  createSystemEnvironmentsChangedListener,
+} from "./catalog-changes";
 import { createHealthEntityRead, type HealthEntityState } from "./health-entity";
 import { setHealthProblemHandle } from "./problem-reporter";
 import {
@@ -37,9 +46,10 @@ import {
   type HealthRunReaction,
 } from "./queue-executor";
 import { runRetentionJob } from "./retention-job";
+import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import * as schema from "./schema";
 import { HealthCheckService } from "./service";
-import { recordSystemEnvironments } from "./system-environments";
+import { recordSystemEnvironments, trackSystemEnvironments } from "./system-environments";
 
 const CHECK = "00000000-0000-4000-8000-0000000000b1";
 const SYSTEM = "shop";
@@ -325,9 +335,150 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
       await run({ environmentId: "prod" });
       // Never read from the catalog: nothing may be filtered out.
       expect(await status()).toBe("unhealthy");
-      await recordSystemEnvironments({ db: testDb.db, systemId: SYSTEM, environmentIds: ["prod"] });
+      await recordSystemEnvironments({ db: testDb.db, systemId: SYSTEM, known: undefined, environmentIds: ["prod"] });
       expect(await status()).toBe("healthy");
       expect((await service.getSystemHealthOverview(SYSTEM)).checks[0]?.status).toBe("healthy");
+    });
+
+    describe("the schedule reconcile follows the catalog", () => {
+      const env = (id: string, systemIds: string[]) =>
+        ({ id, name: id, systemIds }) as unknown as Environment;
+      let environments: Environment[] = [];
+      let catalogFails = false;
+      let changed: string[] = [];
+      const jobs = new Map<string, number>();
+      const queue = {
+        listRecurringJobs: async () => [...jobs.keys()],
+        getRecurringJobDetails: async ({ jobId }: { jobId: string }) => ({
+          intervalSeconds: jobs.get(jobId),
+        }),
+        scheduleRecurring: async ({
+          options,
+        }: {
+          options: { jobId: string; intervalSeconds: number };
+        }) => {
+          jobs.set(options.jobId, options.intervalSeconds);
+          return options.jobId;
+        },
+        cancelRecurring: async ({ jobId }: { jobId: string }) => {
+          jobs.delete(jobId);
+        },
+      };
+      const catalogClient = () =>
+        trackSystemEnvironments({
+          client: {
+            listEnvironments: async () => {
+              if (catalogFails) throw new Error("catalog down");
+              return environments;
+            },
+          } as unknown as InferClient<typeof CatalogApi>,
+          db: testDb.db,
+          logger,
+          onChanged: async (systemId) => {
+            changed.push(systemId);
+            await recomputeSystemRollupHealth({ ...deps(), systemId, throwOnFailure: true });
+          },
+        });
+      const reconcile = ({ systemIds }: { systemIds?: readonly string[] } = {}) =>
+        reconcileHealthCheckJobs({
+          db: testDb.db,
+          queueManager: { getQueue: () => queue } as unknown as QueueManager,
+          catalogClient: catalogClient(),
+          logger,
+          registry,
+          ...(systemIds ? { systemIds } : {}),
+        });
+      const listenerDeps = { reconcile, invalidateSystem: async () => {} };
+      const remembered = async () =>
+        Object.fromEntries(
+          (
+            await query(
+              "SELECT system_id, environment_ids FROM health_check_system_environments",
+            )
+          ).map((row) => [row.system_id, row.environment_ids]),
+        );
+
+      /** The check fails in prod (and passes in staging when it runs there). */
+      async function failingInProd({ selection }: { selection: string[] | null }) {
+        await assign();
+        await query("UPDATE system_health_checks SET environment_ids = $1", [
+          selection ? JSON.stringify(selection) : null,
+        ]);
+        environments = [env("prod", [SYSTEM]), env("staging", [SYSTEM, "without-check"])];
+        await reconcile();
+        if (!selection) await run({ environmentId: "staging" });
+        await run({ environmentId: "prod", status: "unhealthy" });
+        await recompute();
+        expect(await status()).toBe("unhealthy");
+        events = [];
+        changed = [];
+      }
+
+      beforeEach(() => {
+        catalogFails = false;
+        changed = [];
+        jobs.clear();
+      });
+
+      it.each<{ selection: string[] | null; to: "unknown" | "healthy" }>([
+        { selection: ["prod"], to: "unknown" },
+        { selection: null, to: "healthy" },
+      ])("a system that left prod is $to when its checks run in $selection", async ({ selection, to }) => {
+        await failingInProd({ selection });
+        environments = [env("prod", []), env("staging", [SYSTEM])];
+        await createSystemEnvironmentsChangedListener(listenerDeps)({
+          resourceType: catalogResourceTypes.system,
+          ids: [SYSTEM],
+          changedFields: ["environments"],
+        });
+        expect(await status()).toBe(to);
+        expect(events).toEqual([{ id: SYSTEM, from: "unhealthy", to }]);
+        await reconcile();
+        expect(changed).toEqual([SYSTEM]);
+      });
+
+      it("a deleted environment no longer counts, also as the only one of the system", async () => {
+        await failingInProd({ selection: null });
+        const deleted = createEnvironmentDeletedListener(listenerDeps);
+        environments = [env("staging", [SYSTEM])];
+        await deleted({ resourceType: catalogResourceTypes.environment, ids: ["prod"] });
+        expect(await status()).toBe("healthy");
+        expect(events).toEqual([{ id: SYSTEM, from: "unhealthy", to: "healthy" }]);
+        environments = [];
+        await deleted({ resourceType: catalogResourceTypes.environment, ids: ["staging"] });
+        expect(await remembered()).toEqual({ [SYSTEM]: [] });
+        expect(changed).toEqual([SYSTEM, SYSTEM]);
+      });
+
+      it("the periodic reconcile notices what no event told", async () => {
+        await failingInProd({ selection: null });
+        environments = [env("staging", [SYSTEM])];
+        await reconcile();
+        expect(events).toEqual([{ id: SYSTEM, from: "unhealthy", to: "healthy" }]);
+      });
+
+      it("a failed or a partial read records nothing", async () => {
+        await failingInProd({ selection: null });
+        environments = [];
+        catalogFails = true;
+        await expect(reconcile()).rejects.toThrow("catalog down");
+        catalogFails = false;
+        await catalogClient().listEnvironments({ query: "sta" });
+        await catalogClient().listEnvironments({ limit: 1 });
+        expect(await remembered()).toEqual({ [SYSTEM]: ["prod", "staging"] });
+        expect(await status()).toBe("unhealthy");
+        expect(changed).toEqual([]);
+      });
+
+      it("an answer that was overtaken by a later one does not replace it", async () => {
+        const record = (known: string[] | undefined, environmentIds: string[]) =>
+          recordSystemEnvironments({ db: testDb.db, systemId: SYSTEM, known, environmentIds });
+        expect(await record(undefined, ["prod", "staging"])).toBe(true);
+        expect(await record(["prod", "staging"], ["staging"])).toBe(true);
+        expect(await record(["prod", "staging"], ["prod"])).toBe(false);
+        expect(await record(undefined, ["prod"])).toBe(false);
+        expect(await remembered()).toEqual({ [SYSTEM]: ["staging"] });
+      });
     });
 
     it("the overview counts as many failures in a row as the status does", async () => {

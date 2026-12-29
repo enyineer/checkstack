@@ -228,9 +228,11 @@ export default createBackendPlugin({
           client: plainCatalogClient,
           db: database,
           logger,
+          // Queued, not computed here: the reconciler can report many systems at
+          // once while it holds its lock, and a queued recompute is retried.
           onChanged: async (systemId) => {
             await cache.invalidateSystem(systemId);
-            await recomputeRollup(systemId);
+            await enqueueRollup({ queueManager, systemId, now: Date.now() });
           },
         });
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
