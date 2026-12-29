@@ -81,6 +81,17 @@ describe("distillStats", () => {
     expect(result.memoryLimitBytes).toBe(1000);
     expect(result.memoryPercent).toBe(20);
   });
+
+  it.each([
+    ["cgroup v2", { inactive_file: 800, active_file: 50 }, 150],
+    ["cgroup v1", { cache: 850, inactive_file: 10, total_inactive_file: 800 }, 150],
+    ["no cache figures", {}, 950],
+    ["more cache than usage", { inactive_file: 2000 }, 950],
+  ])("counts used memory like docker stats: %s", (_name, stats, expected) => {
+    const result = distillStats({ memory_stats: { usage: 950, limit: 1000, stats } });
+    expect(result.memoryUsageBytes).toBe(expected);
+    expect(result.memoryPercent).toBe(expected / 10);
+  });
 });
 
 /** Build a mock fetch returning a fixed status + JSON body per path. */
