@@ -542,7 +542,6 @@ export {
   type SkippedRule,
   TEXT_OPERATORS,
   VALUELESS_OPERATORS,
-  checkRulePattern,
   compileUserPattern,
   createPatternRunner,
   childJsonPath,
