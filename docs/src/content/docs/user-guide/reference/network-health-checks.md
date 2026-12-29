@@ -7,11 +7,14 @@ These check types watch the network layer under your services: names, certificat
 
 ## DNS lookups
 
+The connection's **Name server** and the item's own take an address or a name (`1.1.1.1`, `ns1.example.com:5353`). A name is looked up first; when that fails, the check fails with the reason instead of reporting an empty answer.
+
 The **DNS lookup** item resolves one record and exposes the values and the record count.
 
 | Field | What it does |
 | --- | --- |
 | Record type | `A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`, `SOA`, `SRV`, `CAA` or `PTR`. |
+| Name server | Server to ask for this lookup, as `host` or `host:port`. Empty asks the name server of the check's connection, or the system default. |
 | Report DNSSEC validation | Also asks the resolver for its DNSSEC `AD` flag and exposes it as `dnssecValidated`. |
 
 Values are rendered as the zone file shows them:

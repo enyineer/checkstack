@@ -82,7 +82,7 @@ const lookupConfigSchema = z.object({
     .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Name server to ask. Empty asks the system default.",
+      "Name server to ask, as host or host:port. Empty asks the one of the check's connection.",
     )
     .meta({ title: "Name server" }),
 });
@@ -274,9 +274,11 @@ export class LookupCollector implements CollectorStrategy<
       };
     }
 
+    const nameserver = config.nameserver?.trim();
     const response = await client.exec({
       hostname: hostname.data,
       recordType: config.recordType,
+      ...(nameserver ? { nameserver } : {}),
       ...(config.checkDnssec ? { dnssec: true } : {}),
     });
 

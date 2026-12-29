@@ -31,8 +31,10 @@ import {
   type DnsRecordType,
 } from "./transport-client";
 import {
+  formatServerAddress,
   parseServerAddress,
   queryDns,
+  resolveServer,
   toReverseName,
   type DnsServerAddress,
   type RawDnsQuery,
@@ -61,7 +63,7 @@ export const dnsConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Name server to ask. Empty asks the system default.",
+      "Name server to ask, as host or host:port. Empty asks the system default.",
     )
     .meta({ title: "Name server" }),
 });
@@ -363,11 +365,11 @@ export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
   }: {
     config: DnsConfig;
   }): Promise<ConnectedClient<DnsTransportClient>> {
-    const resolver = this.resolverFactory();
-
-    if (validatedConfig.nameserver) {
-      resolver.setServers([validatedConfig.nameserver]);
-    }
+    const connectionNameserver = validatedConfig.nameserver?.trim();
+    const resolver = await this.resolverFor({
+      nameserver: connectionNameserver,
+      timeout: validatedConfig.timeout,
+    });
 
     // Mutable holder: the DNS lookup happens per-exec (no persistent
     // connection), so the resolution time is measured there and surfaced as
@@ -393,7 +395,7 @@ export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
                   resolver,
                   request,
                   timeout,
-                  nameserver: validatedConfig.nameserver,
+                  nameserver: connectionNameserver,
                 });
 
           const result = await Promise.race([work, timeoutPromise]);
@@ -426,17 +428,42 @@ export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
     };
   }
 
+  /** A resolver that asks `nameserver`, or the system default when there is none. */
+  private async resolverFor({
+    nameserver,
+    timeout,
+  }: {
+    nameserver: string | undefined;
+    timeout: number;
+  }): Promise<DnsResolver> {
+    const resolver = this.resolverFactory();
+    if (nameserver) {
+      // `setServers` only takes addresses.
+      const server = await resolveServer({
+        server: parseServerAddress({ value: nameserver }),
+        timeoutMs: timeout,
+      });
+      resolver.setServers([formatServerAddress({ server })]);
+    }
+    return resolver;
+  }
+
   private async lookup({
-    resolver,
+    resolver: connectionResolver,
     request,
     timeout,
-    nameserver,
+    nameserver: connectionNameserver,
   }: {
     resolver: DnsResolver;
     request: DnsLookupRequest;
     timeout: number;
     nameserver: string | undefined;
   }): Promise<DnsLookupResult> {
+    const nameserver = request.nameserver ?? connectionNameserver;
+    const resolver =
+      request.nameserver === undefined
+        ? connectionResolver
+        : await this.resolverFor({ nameserver: request.nameserver, timeout });
     const hostname =
       request.recordType === "PTR"
         ? (toReverseName({ address: request.hostname }) ?? request.hostname)
