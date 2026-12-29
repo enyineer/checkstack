@@ -25,15 +25,14 @@ import type { K8sEventsConfig } from "./schema";
  * a transport failure). A completed 2xx list with zero events is a SUCCESS. A
  * single item that fails the Event schema is SKIPPED and counted, never fatal.
  *
- * BUDGET vs WINDOW: the Kubernetes list API returns events roughly in
- * resourceVersion (oldest-first) order with NO server-side time filter, so the
- * newest (in-window) events sit on the LAST pages. Two independent budgets keep
- * a pull bounded without starving on the backlog:
- * - `maxEventsPerPull` caps the number of EMITTED (in-window) records. Paging
- *   stops as soon as that many in-window records are collected. It does NOT cap
- *   scanned items - an older version capped scanned items and, on a cluster with
- *   more total events than the cap, spent the whole budget on out-of-window
- *   backlog and emitted ZERO recent events every run.
+ * BUDGET vs WINDOW: the Kubernetes list API returns events in KEY order
+ * (namespace, then name), NOT by time, and has no server-side time filter. The
+ * recent events are therefore spread over ALL pages, so a pull reads every page
+ * and two independent budgets keep it bounded:
+ * - `maxEventsPerPull` caps the number of EMITTED (in-window) records. It never
+ *   stops the scan: stopping at the cap would drop the namespaces that sort last,
+ *   the same ones on every pull. The newest records are kept, and dropping any is
+ *   reported as `truncated: true`.
  * - `K8S_EVENTS_MAX_PAGES` hard-bounds the SCAN so a busy cluster (or a broken
  *   server) can never spin unboundedly. If the budget is hit while a `continue`
  *   token is still pending: a scan that saw at least one item is a BUSY cluster
@@ -47,11 +46,15 @@ export const K8S_EVENTS_PAGE_LIMIT = 500;
 
 /**
  * Hard cap on pages SCANNED per pull: `K8S_EVENTS_MAX_PAGES` x
- * `K8S_EVENTS_PAGE_LIMIT` items (40 x 500 = 20k). Bounds the oldest-first scan
- * so a large backlog or a misbehaving `continue` loop cannot page forever;
- * unlike `maxEventsPerPull` this counts scanned items, not emitted records.
+ * `K8S_EVENTS_PAGE_LIMIT` items (40 x 500 = 20k). Bounds the scan so a large
+ * backlog or a misbehaving `continue` loop cannot page forever; unlike
+ * `maxEventsPerPull` this counts scanned items, not emitted records.
  */
 export const K8S_EVENTS_MAX_PAGES = 40;
+
+/** Operator guidance for a truncated pull, on the server and on a satellite. */
+export const K8S_EVENTS_TRUNCATED_MESSAGE =
+  "The Kubernetes events pull found more events than it may read or emit, so some recent events are missing. Narrow the stream with a namespace or a field selector, or raise the maximum events per pull.";
 
 export interface K8sEventsPullResult {
   /** Records inside the current window, ready for the sink. */
@@ -61,10 +64,10 @@ export interface K8sEventsPullResult {
   /** Events skipped (schema-invalid or no usable timestamp). */
   skipped: number;
   /**
-   * True when the page-scan budget was exhausted while the server still had
-   * more pages (a busy cluster): the returned records are a partial view of the
-   * window. Callers should warn and suggest narrowing the stream (namespace /
-   * fieldSelector). False on a normal complete scan.
+   * True when `records` is a partial view of the window: more in-window events
+   * than `maxEventsPerPull` were found (the newest were kept), or the page-scan
+   * budget ran out while the server still had more pages. Callers should warn
+   * with {@link K8S_EVENTS_TRUNCATED_MESSAGE}.
    */
   truncated: boolean;
 }
@@ -112,11 +115,24 @@ function pageUrl({
   return url.toString();
 }
 
+/** The newest `limit` records, oldest first. */
+function keepNewest({
+  records,
+  limit,
+}: {
+  records: NormalizedLogRecord[];
+  limit: number;
+}): NormalizedLogRecord[] {
+  return records
+    .toSorted((a, b) => a.ts.getTime() - b.ts.getTime())
+    .slice(-limit);
+}
+
 /**
  * List Kubernetes events, paging with `limit`/`continue`, and return the records
- * whose effective timestamp falls in the current window. Paging stops once
- * `maxEventsPerPull` IN-WINDOW records are collected (the emitted cap) or the
- * `K8S_EVENTS_MAX_PAGES` scan budget is exhausted, whichever comes first.
+ * whose effective timestamp falls in the current window: all of them, or the
+ * newest `maxEventsPerPull`. Every page is read, up to the
+ * `K8S_EVENTS_MAX_PAGES` scan budget.
  * `fetchImpl` MUST already apply the SSRF egress guard.
  */
 export async function runK8sEventsPull({
@@ -136,17 +152,14 @@ export async function runK8sEventsPull({
     namespace: config.namespace,
   });
 
-  const records: NormalizedLogRecord[] = [];
+  let records: NormalizedLogRecord[] = [];
   let fetched = 0;
   let skipped = 0;
   let cont: string | undefined;
   let pages = 0;
   let truncated = false;
 
-  // Cap is on EMITTED (in-window) records, not scanned items: the newest events
-  // sit on the last pages, so we must be free to page past an out-of-window
-  // backlog. The scan itself is bounded by K8S_EVENTS_MAX_PAGES below.
-  while (records.length < config.maxEventsPerPull) {
+  for (;;) {
     if (pages >= K8S_EVENTS_MAX_PAGES) {
       // Budget exhausted with a continue token still pending (we only reach here
       // when the previous page returned one). A scan that saw items is a busy
@@ -219,8 +232,12 @@ export async function runK8sEventsPull({
         })
       ) {
         records.push(record);
-        if (records.length >= config.maxEventsPerPull) break;
       }
+    }
+    // Per page, so the memory a pull holds stays bounded by the cap.
+    if (records.length > config.maxEventsPerPull) {
+      records = keepNewest({ records, limit: config.maxEventsPerPull });
+      truncated = true;
     }
 
     cont = list.data.metadata?.continue;

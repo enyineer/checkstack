@@ -24,6 +24,7 @@ export {
 // Shared LIST + pagination + map driver (used by core execute AND the executor)
 export {
   type K8sEventsPullResult,
+  K8S_EVENTS_TRUNCATED_MESSAGE,
   runK8sEventsPull,
 } from "./pull";
 
