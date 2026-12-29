@@ -1,4 +1,5 @@
 import { describe, expect, it, beforeEach } from "bun:test";
+import { z } from "zod";
 
 import { buildSearchJql, createJiraClient } from "./jira-client";
 import { aiTriageFileJiraBug, jiraCommentTransitionOnRecovery } from "./automation-templates";
@@ -836,9 +837,10 @@ describe("buildSearchJql", () => {
 
   it("finds a ticket in any open state for the shipped templates", () => {
     const searches = [aiTriageFileJiraBug, jiraCommentTransitionOnRecovery].flatMap(({ definition }) =>
-      definition.actions.flatMap((step) =>
-        "action" in step && step.action === "integration-jira.search_issues" ? [step.config] : [],
-      ),
+      z
+        .array(z.object({ action: z.string().optional(), config: z.unknown().optional() }))
+        .parse(definition.actions)
+        .flatMap((step) => (step.action === "integration-jira.search_issues" ? [step.config] : [])),
     );
     expect(searches).toHaveLength(2);
     for (const config of searches) {
