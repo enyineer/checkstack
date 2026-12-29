@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Panel, usePerformance } from "@checkstack/ui";
-import type { AssertableFieldDto } from "@checkstack/common";
+import { keptStoredRules, type AssertableFieldDto } from "@checkstack/common";
 import { Plus, Sparkles } from "lucide-react";
 import { GroupBlock } from "./GroupBlock";
 import { RuleRow, type RowFrame } from "./RuleRow";
@@ -52,6 +52,11 @@ export interface RuleEditorProps {
   /** The entry's assertion set (rules + groups), input shape. */
   value: AssertionItemInput[];
   onChange: (next: AssertionItemInput[]) => void;
+  /**
+   * The rules as the server returned them. While `value` is unchanged, a stored
+   * rule the server could not return in full does not block Save.
+   */
+  saved?: AssertionItemInput[];
   /** false on a fresh form; true after the first Save or Test attempt (then validation is live). */
   showAllIssues: boolean;
   /**
@@ -106,6 +111,7 @@ export function RuleEditor({
   assertable,
   value,
   onChange,
+  saved,
   showAllIssues,
   attemptCount = 0,
   onValidChange,
@@ -166,7 +172,13 @@ export function RuleEditor({
     return () => clearTimeout(timer);
   }, [highlightRuleId, isLowPower]);
 
-  const issues = useMemo(() => collectRuleIssues({ items: value, assertable }), [value, assertable]);
+  const issues = useMemo(
+    () =>
+      saved && keptStoredRules({ incoming: value, stored: saved })
+        ? []
+        : collectRuleIssues({ items: value, assertable }),
+    [value, saved, assertable],
+  );
   const valid = issues.length === 0;
   useEffect(() => {
     onValidChange?.(valid);
@@ -341,7 +353,7 @@ export function RuleEditor({
           onChange={(next) => commit(replaceRule({ items: value, location, rule: next }))}
           onBlurControl={(control) => onBlurControl(frame.rowId, control)}
           issues={visibleIssues.get(key) ?? EMPTY_ISSUES}
-          verdict={verdicts?.items.get(key)}
+          verdict={rule.unreadable ? undefined : verdicts?.items.get(key)}
           stale={stale}
           pathSuggestions={pathSuggestions.get(rule.field.replace(/\.\$$/, "")) ?? []}
           canDuplicate={location.member === undefined ? canAddItem(value) : canAddMember({ items: value, index: location.index })}

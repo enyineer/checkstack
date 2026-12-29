@@ -254,6 +254,7 @@ export function createHealthcheckUpdateTool(): RegisteredAiTool<
       input: merged,
       rpcClient,
       existingConfigurationId: input.id,
+      existingCollectors: existing.collectors,
       checkTargets:
         input.body.config !== undefined || input.body.collectors !== undefined,
     });

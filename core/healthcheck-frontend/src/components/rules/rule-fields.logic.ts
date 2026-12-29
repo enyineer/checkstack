@@ -12,6 +12,8 @@ import {
   OPERATOR_LABELS,
   operatorsForKind,
   PATTERN_OPERATORS,
+  RULE_JSON_PATH_MAX,
+  RULE_VALUE_MAX,
   type AssertableFieldDto,
   type RuleExpectedType,
   type RuleMatchMode,
@@ -215,8 +217,8 @@ export function changeRuleJsonPath<R extends AnyRuleInput>({
   jsonPath: string;
   field: AssertableFieldDto | undefined;
 }): R {
-  const { jsonPath: _previous, legacyComparison: _legacy, unreadable: _unreadable, ...rest } = rule;
-  const base = (jsonPath === "" ? rest : { ...rest, jsonPath }) as R;
+  const { jsonPath: _previous, legacyComparison: _legacy, ...rest } = rule;
+  const base = withoutUnreadable((jsonPath === "" ? rest : { ...rest, jsonPath }) as R);
   const trimmed = jsonPath.trim();
   const many = trimmed !== "" && isIndefiniteJsonPath(trimmed);
   if (many && base.match === undefined) return { ...base, match: "every" };
@@ -229,7 +231,21 @@ export function changeRuleJsonPath<R extends AnyRuleInput>({
 
 /** The rule compared the 1.0 way, for a rule kept from (or broken) before 1.0. */
 export function withCurrentComparison<R extends AnyRuleInput>({ rule }: { rule: R }): R {
-  const { legacyComparison: _legacy, unreadable: _unreadable, ...rest } = rule;
+  const { legacyComparison: _legacy, ...rest } = rule;
+  return withoutUnreadable(rest as R);
+}
+
+/**
+ * An edit corrects a stored rule the server could not return as it is, unless
+ * one of its texts is still the cut one: that has to be entered again, or the
+ * save would store the cut text.
+ */
+function withoutUnreadable<R extends AnyRuleInput>(rule: R): R {
+  const stillCut =
+    rule.jsonPath?.length === RULE_JSON_PATH_MAX ||
+    (typeof rule.value === "string" && rule.value.length === RULE_VALUE_MAX);
+  if (stillCut) return rule;
+  const { unreadable: _unreadable, ...rest } = rule;
   return rest as R;
 }
 
@@ -285,5 +301,5 @@ export function withValue<R extends AnyRuleInput>({
   value: AnyRuleInput["value"];
 }): R {
   const { value: _previous, ...rest } = rule;
-  return (value === undefined ? rest : { ...rest, value }) as R;
+  return withoutUnreadable((value === undefined ? rest : { ...rest, value }) as R);
 }

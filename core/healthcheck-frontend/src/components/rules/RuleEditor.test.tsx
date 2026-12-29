@@ -36,6 +36,14 @@ describe("RuleEditor", () => {
     expect(flat).not.toContain("Add group");
   });
 
+  it("a stored rule the server had to cut blocks Save only once the rules change", () => {
+    const cut = { id: "a", field: "body", operator: "equals", value: "x", unreadable: "its expected value is cut" } as const;
+    const edited: AssertionItemInput[] = [cut, { id: "b", field: "statusCode", operator: "equals", value: 200 }];
+    expect(render({ value: [cut], saved: [cut], showAllIssues: true })).toContain("The stored rule cannot be shown as it is");
+    expect(render({ value: edited, saved: [cut], showAllIssues: true })).toContain("Correct or remove this rule");
+    expect(render({ value: [cut], showAllIssues: true })).toContain("Correct or remove this rule");
+  });
+
   it("leaves a new number rule visibly empty, not looking like 'is 0'", () => {
     // Regression (final UX critique M15): an empty number value showed the
     // placeholder "0", so a fresh group read as "Status code is 0".

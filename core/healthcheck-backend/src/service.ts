@@ -43,6 +43,7 @@ import {
 } from "./assignment-inheritance";
 import {
   assertValidAssertionSets,
+  configurationForApi,
   carryLegacyRules,
   newCollectorEntries,
   normalizedEntries,
@@ -637,14 +638,14 @@ export class HealthCheckService {
     id: string,
   ): Promise<HealthCheckConfiguration | undefined> {
     const configuration = await this.getConfiguration(id);
-    return configuration ? this.redactConfiguration(configuration) : undefined;
+    return configuration ? configurationForApi(this.redactConfiguration(configuration)) : undefined;
   }
 
   async getConfigurationsRedacted({
     scope,
   }: { scope?: ReadScope } = {}): Promise<HealthCheckConfiguration[]> {
     const configurations = await this.getConfigurations({ scope });
-    return configurations.map((c) => this.redactConfiguration(c));
+    return configurations.map((c) => configurationForApi(this.redactConfiguration(c)));
   }
 
   async updateConfiguration(
@@ -683,6 +684,7 @@ export class HealthCheckService {
       : requested;
     assertValidAssertionSets({
       collectors: input.collectors,
+      stored: stored?.collectors,
       collectorRegistry: this.collectorRegistry,
     });
     // Check-level defaults may name satellites; a push check has none.
@@ -1570,7 +1572,7 @@ export class HealthCheckService {
     systemId: string,
   ): Promise<HealthCheckConfiguration[]> {
     const configurations = await this.getSystemConfigurations(systemId);
-    return configurations.map((c) => this.redactConfiguration(c));
+    return configurations.map((c) => configurationForApi(this.redactConfiguration(c)));
   }
 
   /**
@@ -3578,9 +3580,8 @@ export class HealthCheckService {
     if (!collectors || collectors.length === 0) return undefined;
     return Promise.all(
       collectors.map(async (stored) => {
-        // A rule 0.x accepted may not fit today's schema. It is returned as a
-        // rule that says so: one such rule must not fail the response, and with
-        // it the list of every check.
+        // A rule 0.x accepted may not fit today's schema: read it leniently.
+        // The answer of the API is cut to its limits in `configurationForApi`.
         const entry: CollectorConfigEntry =
           stored.assertions === undefined
             ? stored

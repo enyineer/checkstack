@@ -388,6 +388,12 @@ export function RuleRow({
         </ul>
       )}
 
+      {rule.unreadable && visibleIssues.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          The stored rule cannot be shown as it is: {rule.unreadable}.
+        </p>
+      )}
+
       {duplicate && visibleIssues.length === 0 && (
         <p className="text-xs text-muted-foreground">Same as an earlier rule here: it adds nothing.</p>
       )}

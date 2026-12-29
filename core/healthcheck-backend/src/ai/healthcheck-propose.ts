@@ -305,6 +305,7 @@ export async function validateHealthcheckDraft({
   input,
   rpcClient,
   existingConfigurationId,
+  existingCollectors,
   checkTargets = true,
 }: {
   input: HealthcheckProposeInput;
@@ -316,6 +317,8 @@ export async function validateHealthcheckDraft({
    * a create draft, where blank secrets stay required.
    */
   existingConfigurationId?: string;
+  /** When validating an UPDATE: the check items as they were read. */
+  existingCollectors?: HealthcheckProposeInput["collectors"];
   /**
    * Run {@link draftTargetIssues} (default true). An update that does not touch
    * `config` or `collectors` skips it, so a name-only edit of an old check is
@@ -392,6 +395,7 @@ export async function validateHealthcheckDraft({
 
   const assertionIssues = validateCollectorAssertions({
     collectors: input.collectors,
+    stored: existingCollectors,
     contractsById,
   });
   if (assertionIssues.length > 0) {

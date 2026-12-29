@@ -47,7 +47,7 @@ function validateRule({
   assertable?: ReadonlyArray<AssertableFieldDto>;
 }): AssertionIssue[] {
   if (rule.unreadable) {
-    return [{ path: [...path, "operator"], message: `This rule cannot run: ${rule.unreadable}.` }];
+    return [{ path: [...path, "operator"], message: `Correct or remove this rule: ${rule.unreadable}.` }];
   }
   // A rule kept from before 1.0 runs as it always did; only a number that is no
   // number (typed in the editor) can make it useless.

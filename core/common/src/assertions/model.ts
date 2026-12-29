@@ -14,6 +14,7 @@
  * could not complete.
  */
 import { z } from "zod";
+import { countLabel } from "../count-label";
 import { stableHash } from "../stable-hash";
 
 // ============================================================================
@@ -210,18 +211,18 @@ export const MAX_RULES_PER_SET = 100;
 export const MAX_RULES_PER_GROUP = 50;
 
 /*
- * Limits of a rule written today. `validateAssertionSet` enforces them on save,
- * never the schemas below: 0.x stored rules without limits, the schemas also
- * describe what the API returns, and one long value must not make the whole
- * list of checks unreadable.
+ * Limits of a rule the API takes and returns. 0.x stored rules without limits:
+ * those are read with the `Stored*` schemas below, run as they are, and are cut
+ * by `rulesForApi` when a check leaves the server.
  */
 export const RULE_FIELD_MAX = 200;
 export const RULE_JSON_PATH_MAX = 500;
 export const RULE_VALUE_MAX = 2000;
+export const RULE_UNREADABLE_MAX = 500;
 
 /** A stored expected value. */
 export const RuleValueSchema = z.union([
-  z.string(),
+  z.string().max(RULE_VALUE_MAX),
   z.number(),
   z.boolean(),
   z.null(),
@@ -239,18 +240,19 @@ const ruleShape = {
     ),
   field: z
     .string()
-    .describe("Result field the rule reads, e.g. statusCode or body (1 to 200 characters)."),
+    .min(1)
+    .max(RULE_FIELD_MAX)
+    .describe("Result field the rule reads, e.g. statusCode or body."),
   jsonPath: z
     .string()
+    .max(RULE_JSON_PATH_MAX)
     .optional()
-    .describe(
-      "JSONPath into a JSON field (e.g. a response body), e.g. $.status. At most 500 characters.",
-    ),
+    .describe("JSONPath into a JSON field (e.g. a response body), e.g. $.status."),
   operator: RuleOperatorSchema.describe(
     "Worded comparison: equals (is), notEquals (is not), lessThan, contains, notContains, matches, exists, notExists, isNull, ...",
   ),
   value: RuleValueSchema.optional().describe(
-    "Expected value, text of at most 2000 characters. Omit for operators without one (exists, isTrue, isEmpty, ...).",
+    "Expected value. Omit for operators without one (exists, isTrue, isEmpty, ...).",
   ),
   expectedType: RuleExpectedTypeSchema.default("any"),
   match: RuleMatchModeSchema.optional(),
@@ -275,9 +277,10 @@ const ruleShape = {
     ),
   unreadable: z
     .string()
+    .max(RULE_UNREADABLE_MAX)
     .optional()
     .describe(
-      "Set by the server on a stored rule it cannot read: what is wrong with it. The rule reports an error until it is corrected or removed. Leave it out when writing a rule.",
+      "Set by the server on a stored rule it cannot return as it is: what is wrong with it. Send all rules of the item back unchanged to keep what is stored; to change any of them, correct or remove this rule first. Leave it out when writing a rule.",
     ),
 };
 
@@ -313,8 +316,9 @@ export type AssertionItem = z.infer<typeof AssertionItemSchema>;
 /** A stored assertion set (top level = All of). */
 export const AssertionSetSchema = z
   .array(AssertionItemSchema)
+  .max(MAX_RULES_PER_SET)
   .describe(
-    "Rules the collector result must satisfy (all must hold), at most 100 items. An item is a rule or a group { kind: group, mode: all|any|none, rules }.",
+    "Rules the collector result must satisfy (all must hold). An item is a rule or a group { kind: group, mode: all|any|none, rules }.",
   );
 export type AssertionSet = z.infer<typeof AssertionSetSchema>;
 
@@ -355,19 +359,52 @@ export const AssertionGroupInputSchema = AssertionGroupSchema.extend({
  */
 export const AssertionSetInputSchema = z
   .array(z.union([AssertionGroupInputSchema, AssertionRuleInputSchema]))
+  .max(MAX_RULES_PER_SET)
   .describe(AssertionSetSchema.description ?? "");
 
-/** Internal: the authored form with defaults FILLED (ids still optional). */
+/** The parts of a rule that have no limit when it is read from storage. */
+const storedTextShape = {
+  field: z.string(),
+  jsonPath: z.string().optional(),
+  value: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional(),
+  unreadable: z.string().optional(),
+};
+
+const StoredRuleSchema = AssertionRuleInputSchema.extend(storedTextShape);
+
+/**
+ * An authored set without the limits on text and on the number of rules. For
+ * rules that do not cross the API: what 0.x stored, and Git manifests, which may
+ * still hold such a rule. `validateAssertionSet` applies the limits to every
+ * rule that is not kept from before 1.0.
+ */
+export const StoredAssertionSetSchema = z
+  .array(
+    z.union([
+      AssertionGroupInputSchema.extend({
+        rules: z
+          .array(GroupMemberRuleInputSchema.extend(storedTextShape))
+          .min(1)
+          .max(MAX_RULES_PER_GROUP),
+      }),
+      StoredRuleSchema,
+    ]),
+  )
+  .describe(AssertionSetSchema.description ?? "");
+
+/** Internal: the stored form with defaults FILLED (ids still optional). */
 const DefaultedSetSchema = z.array(
   z.union([
     AssertionGroupSchema.extend({
       id: ruleShape.id.optional(),
       rules: z
-        .array(GroupMemberRuleSchema.extend({ id: ruleShape.id.optional() }))
+        .array(
+          GroupMemberRuleSchema.extend({ ...storedTextShape, id: ruleShape.id.optional() }),
+        )
         .min(1)
         .max(MAX_RULES_PER_GROUP),
     }),
-    AssertionRuleSchema.extend({ id: ruleShape.id.optional() }),
+    AssertionRuleSchema.extend({ ...storedTextShape, id: ruleShape.id.optional() }),
   ]),
 );
 export type AssertionSetInput = z.input<typeof AssertionSetInputSchema>;
@@ -474,17 +511,17 @@ function readBrokenRule(stored: unknown): AuthoredItem {
   const source = z.record(z.string(), z.unknown()).catch({}).parse(stored);
   const kept: Record<string, unknown> = {};
   for (const key of OPTIONAL_RULE_KEYS) {
-    const part = AssertionRuleInputSchema.shape[key].safeParse(source[key]);
+    const part = StoredRuleSchema.shape[key].safeParse(source[key]);
     if (part.success && part.data !== undefined) kept[key] = part.data;
   }
-  const value = RuleValueSchema.optional().safeParse(source.value);
+  const value = StoredRuleSchema.shape.value.safeParse(source.value);
   const operator = RuleOperatorSchema.safeParse(source.operator);
   let unreadable: string | undefined;
   if ("kind" in source) unreadable = "this group cannot be read; remove it and add its rules again";
   else if (!operator.success) {
     unreadable = `${JSON.stringify(source.operator) ?? "nothing"} is not a comparison; choose one or remove the rule`;
   }
-  return AssertionRuleInputSchema.parse({
+  return StoredRuleSchema.parse({
     ...kept,
     field: typeof source.field === "string" ? source.field : "",
     operator: operator.success ? operator.data : "exists",
@@ -502,7 +539,7 @@ function readBrokenRule(stored: unknown): AuthoredItem {
 export function readStoredRules(stored: unknown): AuthoredItem[] {
   if (!Array.isArray(stored)) return [];
   return stored.map((entry: unknown) => {
-    const parsed = AssertionSetInputSchema.element.safeParse(entry);
+    const parsed = StoredAssertionSetSchema.element.safeParse(entry);
     return parsed.success ? parsed.data : readBrokenRule(entry);
   });
 }
@@ -513,6 +550,92 @@ export function readStoredRules(stored: unknown): AuthoredItem[] {
  */
 export function readAssertionSet(stored: unknown): AssertionSet {
   return normalizeAssertionSet(readStoredRules(stored));
+}
+
+/** Stands in for the field of a returned rule that has none. */
+const NO_FIELD = "(none)";
+
+/** A stored rule within the limits of the API: a rule beyond one is cut and marked. */
+function ruleForApi<R extends z.infer<typeof GroupMemberRuleInputSchema>>(rule: R): R {
+  const problems: string[] = [];
+  const cut = ({ what, text, max }: { what: string; text: string; max: number }): string => {
+    if (text.length <= max) return text;
+    problems.push(
+      `${what} has ${countLabel({ count: text.length, singular: "character" })} and is shown cut (the most is ${max})`,
+    );
+    return text.slice(0, max);
+  };
+  if (rule.unreadable) problems.push(rule.unreadable);
+  if (rule.field === "") problems.push("it names no field; choose one or remove the rule");
+  const field = rule.field === "" ? NO_FIELD : cut({ what: "its field", text: rule.field, max: RULE_FIELD_MAX });
+  const jsonPath =
+    rule.jsonPath && cut({ what: "its JSONPath", text: rule.jsonPath, max: RULE_JSON_PATH_MAX });
+  const value =
+    typeof rule.value === "string"
+      ? cut({ what: "its expected value", text: rule.value, max: RULE_VALUE_MAX })
+      : rule.value;
+  if (problems.length === 0) return rule;
+  return {
+    ...rule,
+    field,
+    ...(jsonPath === undefined ? {} : { jsonPath }),
+    ...(value === undefined ? {} : { value }),
+    unreadable: problems.join("; ").slice(0, RULE_UNREADABLE_MAX),
+  };
+}
+
+/**
+ * Stored rules as the API returns them. The contract limits texts and the
+ * number of rules; what 0.x stored beyond that is cut and marked `unreadable`,
+ * so it is neither hidden nor able to make a check unreadable. For answers only:
+ * a run grades with the full rules ({@link readAssertionSet}).
+ */
+export function rulesForApi(stored: unknown): AuthoredItem[] {
+  const rules = readStoredRules(stored).map((item): AuthoredItem =>
+    "kind" in item ? { ...item, rules: item.rules.map((rule) => ruleForApi(rule)) } : ruleForApi(item),
+  );
+  if (rules.length <= MAX_RULES_PER_SET) return rules;
+  const shown = rules.slice(0, MAX_RULES_PER_SET - 1);
+  const missing = countLabel({ count: rules.length - shown.length, singular: "more rule" });
+  return [
+    ...shown,
+    {
+      id: "rules-not-shown",
+      field: NO_FIELD,
+      operator: "exists",
+      unreadable: `${missing} stored here and not shown (the most is ${MAX_RULES_PER_SET}); changing or removing this entry deletes them`,
+    },
+  ];
+}
+
+function hasUnreadableRule(items: ReadonlyArray<AuthoredItem>): boolean {
+  return items.some((item) =>
+    "kind" in item ? item.rules.some((rule) => rule.unreadable) : item.unreadable,
+  );
+}
+
+/** Text to compare two sets by: the normalized form writes keys and defaults the same way every time. */
+function textOf(rules: unknown): string {
+  return JSON.stringify(readAssertionSet(rules));
+}
+
+/**
+ * The stored rules a save leaves alone although the API cannot return them in
+ * full: `incoming` is what {@link rulesForApi} answered (or the stored rules
+ * themselves), unchanged. Undefined for every other set, which has to be valid.
+ */
+export function keptStoredRules({
+  incoming,
+  stored,
+}: {
+  incoming: unknown;
+  stored: unknown;
+}): AuthoredItem[] | undefined {
+  const full = readStoredRules(stored);
+  const returned = rulesForApi(full);
+  if (!hasUnreadableRule(returned)) return undefined;
+  const text = textOf(incoming);
+  return text === textOf(returned) || text === textOf(full) ? full : undefined;
 }
 
 /** Every rule of a set, flattened (group members included), with its group. */

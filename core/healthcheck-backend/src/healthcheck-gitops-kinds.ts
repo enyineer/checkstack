@@ -14,7 +14,6 @@ import type {
 } from "@checkstack/healthcheck-backend-api";
 import {
   AssignmentDefaultsSchema,
-  CollectorAssertionsSchema,
   CollectorConfigEntrySchema,
   CreateHealthCheckConfigurationSchema,
   healthCheckAccess,
@@ -26,7 +25,7 @@ import {
 import { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
 import { validateVersionedConfigStrict } from "./validate-configuration";
-import { AssertionSetInputSchema, operatorsForKind } from "@checkstack/common";
+import { AssertionSetInputSchema, operatorsForKind, StoredAssertionSetSchema } from "@checkstack/common";
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
@@ -221,7 +220,15 @@ export const healthcheckSpec = toGitOpsSpec({
   rename: { strategyId: "strategy" },
   override: {
     collectors: z
-      .array(CollectorConfigEntrySchema.omit({ id: true }))
+      .array(
+        CollectorConfigEntrySchema.omit({ id: true }).extend({
+          // A manifest from 0.x may hold a rule beyond today's limits that the
+          // check it manages already has. The shared validation refuses any other.
+          assertions: StoredAssertionSetSchema.optional().describe(
+            CollectorConfigEntrySchema.shape.assertions.description ?? "",
+          ),
+        }),
+      )
       .max(50)
       .optional(),
   },
@@ -329,7 +336,7 @@ function readCollectorForValidation(value: unknown) {
     collectorId: readLenient({ schema: z.string(), value: entry.collectorId }) ?? "",
     config: readLenientRecord(entry.config),
     assertions: readLenient({
-      schema: CollectorAssertionsSchema,
+      schema: StoredAssertionSetSchema,
       value: entry.assertions,
     }),
   };

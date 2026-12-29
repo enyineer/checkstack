@@ -234,6 +234,7 @@ export async function collectConfigurationIssues({
         collectors: input.collectors,
         stored: stored?.collectors,
       }),
+      stored: stored?.collectors,
       collectorRegistry,
     }),
   );
