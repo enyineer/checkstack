@@ -1,5 +1,5 @@
 import { TableScroller } from "./TableScroller";
-import { useEffect, useState, type ComponentProps } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentProps } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -128,6 +128,30 @@ function useRehypePlugins(source: string): {
 const urlTransform = (url: string): string =>
   url.startsWith(MENTION_SCHEME) ? url : defaultUrlTransform(url);
 
+/** Whether the content being rendered is already inside a link. */
+const InsideLinkContext = createContext(false);
+
+/**
+ * Images without alt text are decorative: expose an empty alt so assistive
+ * tech skips them instead of reading the file name.
+ */
+const LoadedImage: NonNullable<Components["img"]> = ({ alt, src, title }) => (
+  <img alt={alt ?? ""} {...(src ? { src } : {})} {...(title ? { title } : {})} />
+);
+
+/** An image that is only fetched when the reader opens it. */
+const LinkedImage: NonNullable<Components["img"]> = ({ alt, src }) => {
+  const insideLink = useContext(InsideLinkContext);
+  const label = alt ? `Image: ${alt}` : "Image";
+  // A link cannot hold another link: the outer one stays.
+  if (insideLink || !src) return <span>{label}</span>;
+  return (
+    <a href={src} title={src} className={linkClass} target="_blank" rel="noopener noreferrer">
+      {label}
+    </a>
+  );
+};
+
 /**
  * The anchor renderer, shared by both components.
  *
@@ -163,7 +187,7 @@ function makeAnchorRenderer({
         target="_blank"
         rel="noopener noreferrer"
       >
-        {children}
+        <InsideLinkContext.Provider value>{children}</InsideLinkContext.Provider>
       </a>
     );
   };
@@ -211,6 +235,12 @@ export interface MarkdownProps {
    * reference has no way to know whether the viewer may see it.
    */
   resolveMention?: MentionResolver;
+  /**
+   * `"load"` (default) shows images. `"link"` never requests one: it shows a
+   * link the reader may open. Use it for text nobody in the team wrote, such as
+   * a model's answer: loading an image sends its address to another server.
+   */
+  images?: "load" | "link";
 }
 
 /**
@@ -232,6 +262,7 @@ export function Markdown({
   className,
   size = "md",
   resolveMention,
+  images = "load",
 }: MarkdownProps) {
   const { rehypePlugins, skipHtml } = useRehypePlugins(children);
   const sizeClasses = {
@@ -252,11 +283,7 @@ export function Markdown({
     // Italic text
     em: ({ children }) => <em className="italic">{children}</em>,
 
-    // Images without alt text are decorative: expose an empty alt so assistive
-    // tech skips them instead of reading the file name.
-    img: ({ alt, src, title }) => (
-      <img alt={alt ?? ""} {...(src ? { src } : {})} {...(title ? { title } : {})} />
-    ),
+    img: images === "link" ? LinkedImage : LoadedImage,
 
     // Links (including cross-entity mentions)
     a: makeAnchorRenderer({
@@ -323,6 +350,7 @@ export function MarkdownBlock({
   size = "md",
   prose = true,
   resolveMention,
+  images = "load",
 }: MarkdownBlockProps) {
   const { rehypePlugins, skipHtml } = useRehypePlugins(children);
   const sizeClasses = {
@@ -356,11 +384,7 @@ export function MarkdownBlock({
     // Italic text
     em: ({ children }) => <em className="italic">{children}</em>,
 
-    // Images without alt text are decorative: expose an empty alt so assistive
-    // tech skips them instead of reading the file name.
-    img: ({ alt, src, title }) => (
-      <img alt={alt ?? ""} {...(src ? { src } : {})} {...(title ? { title } : {})} />
-    ),
+    img: images === "link" ? LinkedImage : LoadedImage,
 
     // Links (including cross-entity mentions)
     a: makeAnchorRenderer({
