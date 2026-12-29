@@ -44,17 +44,22 @@ describe.skipIf(!isIntegrationEnabled())("associateSystem keeps omitted fields (
       enabled: false,
       includeLocal: false,
       satelliteIds: ["sat-1"],
+      satelliteEnvironmentIds: { "sat-1": ["env-1"] },
       environmentIds: ["env-1"],
     });
     expect(await service.associateSystem({ ...key, recoverySeconds: 120 })).toEqual({ enabled: false });
 
-    const [stored] = await service.getSystemAssociations("sys-1");
-    expect(stored).toMatchObject({
+    const [bySystem] = await service.getSystemAssociations("sys-1");
+    const [byCheck] = await service.getConfigurationAssignments(CONFIG_ID);
+    const stored = {
       enabled: false,
       includeLocal: false,
       satelliteIds: ["sat-1"],
+      satelliteEnvironmentIds: { "sat-1": ["env-1"] },
       environmentIds: ["env-1"],
       recoverySeconds: 120,
-    });
+    };
+    expect(bySystem).toMatchObject(stored);
+    expect(byCheck).toMatchObject(stored);
   });
 });

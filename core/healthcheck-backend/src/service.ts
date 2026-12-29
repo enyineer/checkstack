@@ -1616,6 +1616,7 @@ export class HealthCheckService {
         enabled: row.enabled,
         stateThresholds: thresholds,
         satelliteIds: row.satelliteIds ?? undefined,
+        satelliteEnvironmentIds: row.satelliteEnvironmentIds ?? undefined,
         // Preserve the null/[]/list distinction (null = all envs, [] = opt
         // out). Do NOT collapse null to undefined via `??`.
         environmentIds: row.environmentIds,
@@ -1666,6 +1667,7 @@ export class HealthCheckService {
         enabled: row.enabled,
         stateThresholds: thresholds,
         satelliteIds: row.satelliteIds ?? undefined,
+        satelliteEnvironmentIds: row.satelliteEnvironmentIds ?? undefined,
         // Preserve the null/[]/list distinction (null = all envs, [] = opt
         // out). Do NOT collapse null to undefined via `??`.
         environmentIds: row.environmentIds,

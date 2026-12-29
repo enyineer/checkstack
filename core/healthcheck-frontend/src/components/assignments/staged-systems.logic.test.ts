@@ -162,6 +162,20 @@ describe("system writes", () => {
     ]);
   });
 
+  it("sends the environments of a satellite only when they were changed", () => {
+    const stored: AssignmentRow = { ...server[0]!, satelliteEnvironmentIds: { sat: ["prod"] } };
+    const bodyOf = (change: Partial<AssignmentRow>) => {
+      const rows = [stored];
+      const staged = stageRow({ staged: NO_STAGED_SYSTEMS, server: rows, row: { ...stored, ...change } });
+      const [write] = systemWrites({ server: rows, staged, configurationId: "c1" });
+      return write?.kind === "associate" ? write.body : undefined;
+    };
+    const paused = bodyOf({ enabled: false });
+    expect(paused?.enabled).toBe(false);
+    expect(paused).not.toHaveProperty("satelliteEnvironmentIds");
+    expect(bodyOf({ satelliteEnvironmentIds: {} })?.satelliteEnvironmentIds).toEqual({});
+  });
+
   it("writes nothing for unchanged systems", () => {
     expect(systemWrites({ server, staged: NO_STAGED_SYSTEMS, configurationId: "c1" })).toEqual([]);
   });
