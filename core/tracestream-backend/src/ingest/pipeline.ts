@@ -49,6 +49,7 @@ import {
   foldAggregates,
   foldOverCap,
   keepPersistedSpans,
+  uniqueUnstored,
 } from "./fold";
 import { createErrorSpikeDetector } from "./error-spike";
 
@@ -239,7 +240,7 @@ export function createIngestPipeline({
           streamId,
           traceIds: [...new Set(spans.map((span) => span.traceId))],
         });
-        const { kept, spanCapDropped } = capStreamSpans({
+        const { kept, overflow } = capStreamSpans({
           spans,
           maxSpansPerTrace: config.maxSpansPerTrace,
           stored,
@@ -247,12 +248,20 @@ export function createIngestPipeline({
         const insertedKeys = await ports.spans.insertSpans({
           spans: buildSpanInserts({ streamId, spans: kept }),
         });
-        // Fold summaries / buckets / catalog over the persisted subset only, so a
-        // duplicate span never inflates a trace's span count or a latency bucket.
+        // Fold only spans that are new, so a duplicate never inflates a trace's
+        // span count or a latency bucket. Spans past the cap are not stored, but
+        // count like the others: a failure among them is still a failure.
         const persisted = keepPersistedSpans({ spans: kept, insertedKeys });
+        const unstored = uniqueUnstored({
+          spans: overflow,
+          storedKeys:
+            overflow.length === 0
+              ? []
+              : await ports.spans.listStoredKeys({ streamId, keys: overflow }),
+        });
         const agg = foldAggregates({
           streamId,
-          spans: persisted,
+          spans: [...persisted, ...unstored],
           receivedAt: flushAt,
         });
         await ports.summaries.upsertFromFlush({ summaries: agg.summaries });
@@ -270,9 +279,14 @@ export function createIngestPipeline({
           streamId,
           receivedAt: flushAt,
           received: spans.length,
-          droppedSpans: spanCapDropped,
+          droppedSpans: unstored.length,
         });
-        return { agg, drops, spanCapDropped, persistedSpans: insertedKeys.length };
+        return {
+          agg,
+          drops,
+          spanCapDropped: unstored.length,
+          countedSpans: persisted.length + unstored.length,
+        };
       });
 
     const { written, dropped, error } = await writeBatch({
@@ -291,29 +305,29 @@ export function createIngestPipeline({
     let spanCapDropped = 0;
     let droppedServices = 0;
     let droppedOperations = 0;
-    let persistedSpanCount = 0;
-    let persistedErrorSpanCount = 0;
+    let countedSpanCount = 0;
+    let errorSpanCount = 0;
     // The freshest minute bucket this flush committed error spans into (a span
     // bucketStart, NOT the wall clock): the spike detector evaluates that minute,
     // so export lag / boundary-straddling bursts are not missed.
-    let persistedErrorMinuteStart: Date | null = null;
+    let errorMinuteStart: Date | null = null;
     for (const part of written) {
       spanCapDropped += part.spanCapDropped;
-      persistedSpanCount += part.persistedSpans;
+      countedSpanCount += part.countedSpans;
       droppedServices += part.drops.droppedServices.size;
       for (const names of part.drops.droppedOperations.values()) {
         droppedOperations += names.size;
       }
       for (const summary of part.agg.summaries) {
-        persistedErrorSpanCount += summary.errorSpanCount;
+        errorSpanCount += summary.errorSpanCount;
       }
       for (const { errorCount, bucketStart } of part.agg.buckets) {
         if (
           errorCount > 0 &&
-          (persistedErrorMinuteStart === null ||
-            bucketStart > persistedErrorMinuteStart)
+          (errorMinuteStart === null ||
+            bucketStart > errorMinuteStart)
         ) {
-          persistedErrorMinuteStart = bucketStart;
+          errorMinuteStart = bucketStart;
         }
       }
     }
@@ -331,8 +345,8 @@ export function createIngestPipeline({
     // when the flush committed error spans into a labeled op bucket - a non-error
     // flush (or one whose errors were all unlabeled, so no op bucket) does zero
     // extra work here.
-    if (persistedErrorSpanCount > 0 && persistedErrorMinuteStart !== null) {
-      await recordErrorSpike(streamId, persistedErrorMinuteStart, flushAt);
+    if (errorSpanCount > 0 && errorMinuteStart !== null) {
+      await recordErrorSpike(streamId, errorMinuteStart, flushAt);
     }
 
     // Health fast-path: fire the debounced re-evaluation hook (it gates on
@@ -340,14 +354,14 @@ export function createIngestPipeline({
     // fan-out never blocks the flush loop). AWAITED so an async implementation's
     // rejection is caught here, never escaping as an unhandled rejection.
     try {
-      await onIngestFlush({ streamId, errorSpanCount: persistedErrorSpanCount });
+      await onIngestFlush({ streamId, errorSpanCount });
     } catch (error) {
       logger.warn(
         `tracestream: onIngestFlush hook failed for ${streamId}: ${String(error)}`,
       );
     }
 
-    maybeBroadcastActivity(streamId, s, flushAt, persistedSpanCount);
+    maybeBroadcastActivity(streamId, s, flushAt, countedSpanCount);
   }
 
   /**

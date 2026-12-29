@@ -232,7 +232,7 @@ export const TraceStreamConfigSchema = z.object({
   maxSpansPerTrace: field
     .number({
       label: "Steps to keep per trace",
-      description: "Steps above it are not stored.",
+      description: "Steps above it are counted, but not stored.",
       unit: "steps",
       integer: true,
       min: 1,
@@ -429,8 +429,8 @@ export const GetTraceResultSchema = z.object({
   summary: TraceSummarySchema,
   spans: z.array(TraceSpanSchema),
   /**
-   * Set when the trace has more spans than one read returns: how many it
-   * returned. The first span and spans with an error come before others.
+   * Set when the trace has more spans than these (`summary.spanCount` counts all
+   * of them): how many are here. The first span and failed ones come before others.
    */
   spanLimit: z.number().optional(),
 });

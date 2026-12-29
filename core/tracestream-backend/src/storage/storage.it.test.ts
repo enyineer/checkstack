@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import path from "node:path";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   withTestDb,
   isIntegrationEnabled,
@@ -8,7 +8,7 @@ import {
 } from "@checkstack/test-utils-backend";
 import { TraceStreamConfigSchema } from "@checkstack/tracestream-common";
 import * as schema from "../schema";
-import { createStorage, type Storage } from ".";
+import { createStorage, MAX_SEARCH_TERMS, type Storage } from ".";
 import { createImportantEventRecorder } from "../events/recorder";
 import { decideStream } from "../health/decision-job";
 import { runHotSweepPass } from "../health/retention";
@@ -45,6 +45,7 @@ function flush(over: Partial<SummaryFlushInput> & { streamId: string; traceId: s
     rootServiceName: null,
     rootSpanName: null,
     receivedAt: over.lastSpanAt,
+    operations: [],
     ...over,
   };
 }
@@ -942,13 +943,30 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
     const traceId = "t";
     await storage.summaries.upsertFromFlush({
       summaries: [
-        flush({ streamId, traceId, startTs: now, lastSpanAt: now, rootServiceName: "gateway", rootSpanName: "GET /" }),
+        flush({
+          streamId, traceId, startTs: now, lastSpanAt: now, rootServiceName: "gateway", rootSpanName: "GET /",
+          operations: [{ serviceName: "gateway", spanName: "GET /" }],
+        }),
       ],
     });
-    await storage.spans.insertSpans({
-      spans: [
-        span({ streamId, traceId, spanId: "1", startTs: now, serviceName: "db", name: "select" }),
-        span({ streamId, traceId, spanId: "2", startTs: now, serviceName: "cache", name: "get" }),
+    // The others arrive later, one of them twice.
+    for (const spanName of ["get", "get", "set"]) {
+      await storage.summaries.upsertFromFlush({
+        summaries: [
+          flush({
+            streamId, traceId, startTs: now, lastSpanAt: now,
+            operations: [{ serviceName: "db", spanName: "select" }, { serviceName: "cache", spanName }],
+          }),
+        ],
+      });
+    }
+    // The same names in another stream are no match for this one.
+    await storage.summaries.upsertFromFlush({
+      summaries: [
+        flush({
+          streamId: "search-other", traceId, startTs: now, lastSpanAt: now,
+          operations: [{ serviceName: "only-there", spanName: "x" }],
+        }),
       ],
     });
     const found = async (filter: { serviceName?: string; spanName?: string }) => {
@@ -964,6 +982,51 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
     // Both conditions are about the same span.
     expect(await found({ serviceName: "db", spanName: "get" })).toBe(0);
     expect(await found({ serviceName: "nothing" })).toBe(0);
+    expect(await found({ serviceName: "only-there" })).toBe(0);
+    expect(await found({ spanName: "set" })).toBe(1);
+    const [row] = await test.db
+      .select({ terms: schema.traceSummaries.searchTerms })
+      .from(schema.traceSummaries)
+      .where(eq(schema.traceSummaries.streamId, streamId));
+    // Three services, four operations and the four pairs, each once.
+    expect(new Set(row!.terms).size).toBe(11);
+    expect(row!.terms).toHaveLength(11);
+
+    // A row from before the terms: found by its first span, also after new ones.
+    await test.db
+      .update(schema.traceSummaries)
+      .set({ searchTerms: null })
+      .where(eq(schema.traceSummaries.streamId, streamId));
+    await storage.summaries.upsertFromFlush({
+      summaries: [
+        flush({ streamId, traceId, startTs: now, lastSpanAt: now, operations: [{ serviceName: "db", spanName: "select" }] }),
+      ],
+    });
+    expect(await found({ serviceName: "gateway" })).toBe(1);
+    expect(await found({ serviceName: "gateway", spanName: "select" })).toBe(0);
+  });
+
+  it("bounds the search terms of one trace over all flushes", async () => {
+    const streamId = "search-bound";
+    const now = new Date();
+    for (const n of [0, 1, 2]) {
+      await storage.summaries.upsertFromFlush({
+        summaries: [
+          flush({
+            streamId, traceId: "t", startTs: now, lastSpanAt: now,
+            operations: Array.from({ length: 200 }, (_, i) => ({ serviceName: "svc", spanName: `op-${n}-${i}` })),
+          }),
+        ],
+      });
+    }
+    const [row] = await test.db
+      .select({ terms: schema.traceSummaries.searchTerms })
+      .from(schema.traceSummaries)
+      .where(eq(schema.traceSummaries.streamId, streamId));
+    expect(row!.terms).toHaveLength(MAX_SEARCH_TERMS);
+    const range = { from: new Date(now.getTime() - 1000), to: new Date(now.getTime() + 1000), limit: 10 };
+    const { traces } = await storage.summaries.searchSummaries({ streamId, ...range, serviceName: "svc", spanName: "op-0-0" });
+    expect(traces).toHaveLength(1);
   });
 
   it("limits the spans of a trace: the first step and failures stay", async () => {

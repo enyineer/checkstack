@@ -14,6 +14,7 @@ import { createSystemLinkStore } from "./postgres/system-links";
 export * from "./ports";
 export * from "./time";
 export * from "./hash";
+export * from "./search-terms";
 export * from "./decision";
 
 /**

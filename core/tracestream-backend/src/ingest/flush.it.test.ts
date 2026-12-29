@@ -153,6 +153,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
       rootServiceName: "svc",
       rootSpanName: "op",
       receivedAt: now,
+      operations: [{ serviceName: "checkout", spanName: "op" }],
     };
     await expect(
       storage.withFlushTransaction(async (ports) => {
@@ -372,7 +373,14 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
     await deliver({ streamId, now, config, spans: [child(1), child(2)] });
     await deliver({ streamId, now, config, spans: [child(3), child(4), child(5)] });
     const summaryOf = () => storage.summaries.getSummary({ streamId, traceId: TRACE_ID });
-    expect((await summaryOf())?.spanCount).toBe(3);
+    const storedIds = async () =>
+      (await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID, limit: 100 })).map((s) => s.spanId);
+    // Five steps ran, three are stored.
+    expect((await summaryOf())?.spanCount).toBe(5);
+    expect(await storedIds()).toHaveLength(3);
+    // Stored steps that are sent again are recognized, also when the trace is full.
+    await deliver({ streamId, now, config, spans: [child(1), child(2), child(3)] });
+    expect((await summaryOf())?.spanCount).toBe(5);
 
     await deliver({
       streamId,
@@ -380,7 +388,53 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
       config,
       spans: [child(6), span({ spanId: "aaaaaaaaaaaaaaff", name: "root", startTs: now })],
     });
-    expect(await summaryOf()).toMatchObject({ spanCount: 4, rootSpanName: "root" });
+    expect(await summaryOf()).toMatchObject({ spanCount: 7, rootSpanName: "root" });
+    expect(await storedIds()).toHaveLength(4);
+    expect(await storedIds()).toContain("aaaaaaaaaaaaaaff");
+  });
+
+  it("counts the failures of a trace that is past the span cap", async () => {
+    const streamId = "cap-late-failures";
+    const now = new Date();
+    const config = { ...DEFAULT_TRACE_STREAM_CONFIG, maxSpansPerTrace: 10 };
+    const batch = (n: number, status: "ok" | "error") =>
+      Array.from({ length: 10 }, (_, i) =>
+        span({
+          spanId: `dddddddddddddd${n}${i}`,
+          parentSpanId: "ddddddddddddddff",
+          startTs: now,
+          status: { code: status },
+        }),
+      );
+    for (const n of [0, 1, 2]) {
+      await deliver({ streamId, now, config, spans: batch(n, "ok") });
+    }
+    // Sampled out while everything was fine: the failure opens it again.
+    await storage.summaries.markDecided({
+      streamId,
+      traceIds: [TRACE_ID],
+      retained: false,
+      decidedAt: now,
+      settledBefore: new Date(Date.now() + 60_000),
+    });
+    await deliver({ streamId, now, config, spans: batch(3, "error") });
+
+    expect(await storage.summaries.getSummary({ streamId, traceId: TRACE_ID })).toMatchObject({
+      spanCount: 40,
+      errorSpanCount: 10,
+      hasError: true,
+      retained: null,
+    });
+    const buckets = await test.db
+      .select()
+      .from(schema.traceOpMinuteBuckets)
+      .where(eq(schema.traceOpMinuteBuckets.streamId, streamId));
+    expect(buckets).toMatchObject([{ spanCount: 40, errorCount: 10 }]);
+    // Ten steps and the first failure are stored, the other 29 are only counted.
+    const stored = await storage.spans.listSpansForTrace({ streamId, traceId: TRACE_ID, limit: 100 });
+    expect(stored).toHaveLength(11);
+    expect(stored.filter((s) => s.statusCode === "error")).toHaveLength(1);
+    expect((await storage.activity.read({ streamId }))?.droppedSpansCount).toBe(29);
   });
 
   it("counts names past the caps under (other), so the totals stay exact", async () => {

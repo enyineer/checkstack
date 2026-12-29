@@ -39,6 +39,7 @@ import type {
   LinkedStreamStatus,
 } from "@checkstack/telemetry-common";
 import type { DecisionCandidate } from "./decision";
+import type { TraceOperationKey } from "./search-terms";
 
 // ===========================================================================
 // SHARED DOMAIN INPUT / ROW TYPES
@@ -90,13 +91,18 @@ export interface SummaryFlushInput {
   rootSpanName: string | null;
   /** When the spans arrived (platform clock). */
   receivedAt: Date;
+  /** The distinct services and operations of these spans (what search finds). */
+  operations: TraceOperationKey[];
 }
 
 /** What is already stored of a trace (see {@link TraceSummaryStore.storedTraces}). */
 export interface StoredTrace {
+  /** Every span that arrived, also those the cap did not store. */
   spanCount: number;
   /** Whether its first (parentless) span arrived. */
   hasRoot: boolean;
+  /** Whether a failed span arrived. */
+  hasError: boolean;
 }
 
 /**
@@ -227,6 +233,11 @@ export interface SpanStore {
    * inserted, so the caller can fold aggregates over exactly the new spans.
    */
   insertSpans(args: { spans: InsertSpanInput[] }): Promise<InsertedSpanKey[]>;
+  /** Which of these spans are stored already. */
+  listStoredKeys(args: {
+    streamId: string;
+    keys: InsertedSpanKey[];
+  }): Promise<InsertedSpanKey[]>;
   /**
    * The spans of a trace, oldest first: at most `limit`, with first steps and
    * failures preferred when there are more.
@@ -600,7 +611,7 @@ export interface SystemLinkStore {
  * port surface (no drizzle runner leaks to the caller).
  */
 export interface FlushPorts {
-  spans: Pick<SpanStore, "insertSpans">;
+  spans: Pick<SpanStore, "insertSpans" | "listStoredKeys">;
   summaries: Pick<TraceSummaryStore, "upsertFromFlush" | "storedTraces">;
   opBuckets: Pick<OpBucketStore, "foldSpans">;
   serviceOps: Pick<ServiceOpCatalogStore, "touch">;

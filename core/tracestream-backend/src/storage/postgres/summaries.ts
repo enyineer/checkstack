@@ -1,10 +1,10 @@
 import { readScopeSql, type ScopedQueryRunner } from "@checkstack/backend-api";
 import {
   and,
+  arrayOverlaps,
   asc,
   desc,
   eq,
-  exists,
   gte,
   inArray,
   isNull,
@@ -14,14 +14,13 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
 import type {
   SearchTraces,
   SearchTracesResult,
   TraceSummary,
 } from "@checkstack/tracestream-common";
 import * as schema from "../../schema";
-import { traceSpans, traceSummaries } from "../../schema";
+import { traceSummaries } from "../../schema";
 import type {
   StoredTrace,
   StreamSummaryCounts,
@@ -29,11 +28,30 @@ import type {
   TraceSummaryStore,
 } from "../ports";
 import type { DecisionCandidate } from "../decision";
+import { MAX_SEARCH_TERMS, searchTerm, searchTermsOf } from "../search-terms";
 import { chunk, floorToHour, STORAGE_CHUNK_SIZE, RETENTION_DELETE_BATCH } from "../time";
 
 type Runner = ScopedQueryRunner<typeof schema>;
 
-type SummaryRow = typeof traceSummaries.$inferSelect;
+/** What a summary is read as: the search terms are only ever compared. */
+const summaryColumns = {
+  streamId: traceSummaries.streamId,
+  traceId: traceSummaries.traceId,
+  rootServiceName: traceSummaries.rootServiceName,
+  rootSpanName: traceSummaries.rootSpanName,
+  startTs: traceSummaries.startTs,
+  durationMs: traceSummaries.durationMs,
+  spanCount: traceSummaries.spanCount,
+  errorSpanCount: traceSummaries.errorSpanCount,
+  hasError: traceSummaries.hasError,
+  retained: traceSummaries.retained,
+  lastSpanAt: traceSummaries.lastSpanAt,
+};
+
+type SummaryRow = Pick<
+  typeof traceSummaries.$inferSelect,
+  keyof typeof summaryColumns
+>;
 
 function mapRow(row: SummaryRow): TraceSummary {
   return {
@@ -74,46 +92,40 @@ function foldBatch(summaries: SummaryFlushInput[]): SummaryFlushInput[] {
     existing.hasError = existing.hasError || s.hasError;
     existing.rootServiceName = existing.rootServiceName ?? s.rootServiceName;
     existing.rootSpanName = existing.rootSpanName ?? s.rootSpanName;
+    existing.operations = [...existing.operations, ...s.operations];
   }
   // In key order, so two pods writing the same traces cannot deadlock.
   return [...byKey.values()].toSorted((a, b) => (a.traceId < b.traceId ? -1 : 1));
 }
 
 /**
- * The trace has a span of this service and operation (one span with both). The
- * first span is also on the summary, which outlives the spans.
+ * The trace has a span of this service and operation (one span with both). Rows
+ * from before the search terms only know their first span. Each side of the `or`
+ * has an index of its own, so a rare name is found without reading the range.
  */
 function containsSpan({
-  runner,
+  streamIds,
   serviceName,
   spanName,
 }: {
-  runner: Runner;
+  streamIds: string[];
   serviceName?: string;
   spanName?: string;
 }): SQL | undefined {
   if (serviceName === undefined && spanName === undefined) return undefined;
-  const matches = ({ service, name }: { service: PgColumn; name: PgColumn }) =>
-    and(
-      serviceName === undefined ? undefined : eq(service, serviceName),
-      spanName === undefined ? undefined : eq(name, spanName),
-    );
   return or(
-    matches({
-      service: traceSummaries.rootServiceName,
-      name: traceSummaries.rootSpanName,
-    }),
-    exists(
-      runner
-        .select({ one: sql`1` })
-        .from(traceSpans)
-        .where(
-          and(
-            eq(traceSpans.streamId, traceSummaries.streamId),
-            eq(traceSpans.traceId, traceSummaries.traceId),
-            matches({ service: traceSpans.serviceName, name: traceSpans.name }),
-          ),
-        ),
+    arrayOverlaps(
+      traceSummaries.searchTerms,
+      streamIds.map((streamId) => searchTerm({ streamId, serviceName, spanName })),
+    ),
+    and(
+      isNull(traceSummaries.searchTerms),
+      serviceName === undefined
+        ? undefined
+        : eq(traceSummaries.rootServiceName, serviceName),
+      spanName === undefined
+        ? undefined
+        : eq(traceSummaries.rootSpanName, spanName),
     ),
   );
 }
@@ -136,6 +148,10 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
       // Sampled out before it was complete: these late spans may be the reason to
       // keep it, so the next decision pass looks again.
       const reopened = sql`${traceSummaries.retained} = false and (excluded.has_error or ${duration} > ${traceSummaries.durationMs})`;
+      // Names not on the row yet go behind those it has, up to the limit. A row
+      // from before the terms stays without: some of its names would read as all.
+      const newTerms = sql`array(select t from unnest(excluded.search_terms) as t where t <> all(${traceSummaries.searchTerms}))`;
+      const searchTerms = sql`case when ${traceSummaries.searchTerms} is null or excluded.search_terms is null or ${traceSummaries.searchTerms} @> excluded.search_terms then ${traceSummaries.searchTerms} else (${traceSummaries.searchTerms} || ${newTerms})[1:${sql.raw(String(MAX_SEARCH_TERMS))}] end`;
       for (const part of chunk({ items: folded, size: STORAGE_CHUNK_SIZE })) {
         await runner
           .insert(traceSummaries)
@@ -158,6 +174,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
               decidedAt: null,
               lastSpanAt: s.lastSpanAt,
               lastReceivedAt: s.receivedAt,
+              searchTerms: searchTermsOf(s),
             })),
           )
           .onConflictDoUpdate({
@@ -174,6 +191,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
               hasError: sql`${traceSummaries.hasError} or excluded.has_error`,
               rootServiceName: sql`coalesce(${traceSummaries.rootServiceName}, excluded.root_service_name)`,
               rootSpanName: sql`coalesce(${traceSummaries.rootSpanName}, excluded.root_span_name)`,
+              searchTerms,
               // A late span re-opens an already-swept trace so the next hot
               // sweep deletes that span too.
               spansSweptAt: null,
@@ -190,6 +208,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
             traceId: traceSummaries.traceId,
             spanCount: traceSummaries.spanCount,
             rootSpanName: traceSummaries.rootSpanName,
+            hasError: traceSummaries.hasError,
           })
           .from(traceSummaries)
           .where(
@@ -198,8 +217,8 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
               inArray(traceSummaries.traceId, part),
             ),
           );
-        for (const { traceId, spanCount, rootSpanName } of rows) {
-          out.set(traceId, { spanCount, hasRoot: rootSpanName !== null });
+        for (const { traceId, spanCount, rootSpanName, hasError } of rows) {
+          out.set(traceId, { spanCount, hasRoot: rootSpanName !== null, hasError });
         }
       }
       return out;
@@ -284,7 +303,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
         lt(traceSummaries.startTs, input.to),
       ];
       const contained = containsSpan({
-        runner,
+        streamIds: [input.streamId],
         serviceName: input.serviceName,
         spanName: input.spanName,
       });
@@ -316,7 +335,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
         );
       }
       const rows = await runner
-        .select()
+        .select(summaryColumns)
         .from(traceSummaries)
         .where(and(...conditions))
         .orderBy(desc(traceSummaries.startTs), desc(traceSummaries.traceId))
@@ -340,7 +359,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
         lt(traceSummaries.startTs, input.to),
       ];
       const contained = containsSpan({
-        runner,
+        streamIds: input.streamIds,
         serviceName: input.serviceName,
         spanName: input.spanName,
       });
@@ -377,7 +396,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
         );
       }
       const rows = await runner
-        .select()
+        .select(summaryColumns)
         .from(traceSummaries)
         .where(and(...conditions))
         .orderBy(
@@ -429,7 +448,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
 
     async getSummary({ streamId, traceId }) {
       const [row] = await runner
-        .select()
+        .select(summaryColumns)
         .from(traceSummaries)
         .where(
           and(
@@ -443,7 +462,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
 
     async findByTraceId({ traceId, scope }) {
       const rows = await runner
-        .select()
+        .select(summaryColumns)
         .from(traceSummaries)
         .where(
           and(
@@ -514,7 +533,7 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
 
     async slowestRetained({ streamId, since, limit }) {
       const rows = await runner
-        .select()
+        .select(summaryColumns)
         .from(traceSummaries)
         .where(
           and(

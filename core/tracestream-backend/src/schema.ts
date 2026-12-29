@@ -134,6 +134,12 @@ export const traceSummaries = pgTable(
      * NULL when a late span arrives, so that span is swept too.
      */
     spansSweptAt: timestamp("spans_swept_at", { withTimezone: true }),
+    /**
+     * The services and operations of the trace's spans as search terms (see
+     * `storage/search-terms.ts`). NULL on rows from before the column: they are
+     * found by their first span alone, until they age out.
+     */
+    searchTerms: bigint("search_terms", { mode: "number" }).array(),
   },
   (t) => [
     primaryKey({ columns: [t.streamId, t.traceId] }),
@@ -151,6 +157,12 @@ export const traceSummaries = pgTable(
     index("trace_summaries_sweep_idx")
       .on(t.streamId, t.lastSpanAt)
       .where(sql`${t.retained} = false and ${t.spansSweptAt} is null`),
+    // The search by service and operation, and the rows without terms (none are
+    // added, so that index only shrinks).
+    index("trace_summaries_search_idx").using("gin", t.searchTerms),
+    index("trace_summaries_no_terms_idx")
+      .on(t.streamId, t.startTs.desc())
+      .where(sql`${t.searchTerms} is null`),
   ],
 );
 

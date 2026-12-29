@@ -7,7 +7,8 @@
  * The fold is split into composable steps so the pipeline can insert first and
  * then fold aggregates over ONLY the spans the store actually persisted:
  *
- * - {@link capStreamSpans} applies the `maxSpansPerTrace` cap.
+ * - {@link capStreamSpans} applies the `maxSpansPerTrace` cap and
+ *   {@link uniqueUnstored} finds the spans past it that nobody counted yet.
  * - {@link buildSpanInserts} turns the kept spans into insert rows.
  * - {@link foldAggregates} folds summaries / op-buckets / catalog sightings from
  *   a given span list.
@@ -16,12 +17,13 @@
  *
  * Two cap policies apply during the fold:
  *
- * - `maxSpansPerTrace`: a trace holds at most this many spans, those of earlier
- *   flushes included. ROOT (parentless) spans are kept first, and the first one is
- *   kept even when the trace is full, so the summary's root service/op is never
- *   sacrificed to a burst of child spans. The excess is counted (surfaced as a
- *   `span_cap_exceeded` important event by the pipeline). Two pods that fill the
- *   same trace at the same moment can exceed the cap by one flush.
+ * - `maxSpansPerTrace` limits what is STORED of a trace, over all flushes. Spans
+ *   past it still fold into every number and into the trace's error state, or a
+ *   long-running trace would look healthy from the cap on. ROOT (parentless) spans
+ *   are stored first, then failed ones; the first of each is stored even when the
+ *   trace is full, so the waterfall shows where it started and why it failed. The
+ *   pipeline surfaces the excess as a `span_cap_exceeded` important event. Two pods
+ *   that fill the same trace at the same moment can exceed the cap by one flush.
  * - service / operation caps are enforced by {@link ServiceOpCatalogStore.touch}.
  *   {@link foldOverCap} then counts what it refused under {@link OTHER_NAME}, so
  *   the totals stay exact and the number of buckets stays bounded.
@@ -35,6 +37,7 @@ import type {
   OpBucketFoldInput,
   StoredTrace,
   SummaryFlushInput,
+  TraceOperationKey,
 } from "../storage";
 import type { PreparedSpan } from "./prepare";
 
@@ -43,10 +46,10 @@ export const OTHER_NAME = "(other)";
 
 /** Result of the per-trace span cap. */
 export interface CappedSpans {
-  /** Spans kept after the cap, roots first (their order is otherwise preserved). */
+  /** Spans to store. Of a trace over the cap: roots, then failures, then others. */
   kept: PreparedSpan[];
-  /** Spans dropped by the `maxSpansPerTrace` cap. */
-  spanCapDropped: number;
+  /** Spans past the cap: not stored, only counted. */
+  overflow: PreparedSpan[];
 }
 
 /** The aggregate writes folded from a span list (summaries + buckets + catalog). */
@@ -82,10 +85,8 @@ function groupByTrace(spans: PreparedSpan[]): Map<string, PreparedSpan[]> {
 
 /**
  * Apply the `maxSpansPerTrace` cap to what a trace still has room for. Within an
- * over-cap trace the ROOT (parentless) spans are kept first, then non-root spans
- * in arrival order, so a burst of child spans can never evict the root that
- * carries the summary's root service/op. The dropped count is the sum of the
- * per-trace overflow.
+ * over-cap trace root spans go first, then failed ones, then the rest in arrival
+ * order. The first root and the first failure of a trace always get in.
  */
 export function capStreamSpans({
   spans,
@@ -94,33 +95,60 @@ export function capStreamSpans({
 }: {
   spans: PreparedSpan[];
   maxSpansPerTrace: number;
-  /** What earlier flushes stored of these traces. */
+  /** What earlier flushes brought of these traces. */
   stored?: ReadonlyMap<string, StoredTrace>;
 }): CappedSpans {
-  const byTrace = groupByTrace(spans);
   const kept: PreparedSpan[] = [];
-  let spanCapDropped = 0;
+  const overflow: PreparedSpan[] = [];
 
-  for (const [traceId, traceSpans] of byTrace) {
-    const { spanCount, hasRoot } = stored.get(traceId) ?? {
-      spanCount: 0,
-      hasRoot: false,
-    };
-    const roots = traceSpans.filter((s) => s.isRoot);
-    const room = Math.max(
-      maxSpansPerTrace - spanCount,
-      !hasRoot && roots.length > 0 ? 1 : 0,
-    );
+  for (const [traceId, traceSpans] of groupByTrace(spans)) {
+    const before = stored.get(traceId);
+    const room = Math.max(maxSpansPerTrace - (before?.spanCount ?? 0), 0);
     if (traceSpans.length <= room) {
       kept.push(...traceSpans);
       continue;
     }
-    const nonRoots = traceSpans.filter((s) => !s.isRoot);
-    kept.push(...[...roots, ...nonRoots].slice(0, room));
-    spanCapDropped += traceSpans.length - room;
+    const reserved = new Set<PreparedSpan>();
+    const firstRoot = traceSpans.find((s) => s.isRoot);
+    if (firstRoot && !before?.hasRoot) reserved.add(firstRoot);
+    const firstFailed = traceSpans.find((s) => s.isError);
+    if (firstFailed && !before?.hasError) reserved.add(firstFailed);
+    // A set keeps the first position of a span that several groups name.
+    const ordered = [
+      ...new Set([
+        ...reserved,
+        ...traceSpans.filter((s) => s.isRoot),
+        ...traceSpans.filter((s) => s.isError),
+        ...traceSpans,
+      ]),
+    ];
+    const count = Math.max(room, reserved.size);
+    kept.push(...ordered.slice(0, count));
+    overflow.push(...ordered.slice(count));
   }
 
-  return { kept, spanCapDropped };
+  return { kept, overflow };
+}
+
+/**
+ * The spans past the cap to count: each once, and none that is stored, which was
+ * counted when it was. A span that was only counted cannot be recognized, so a
+ * sender that repeats such a delivery counts it again.
+ */
+export function uniqueUnstored({
+  spans,
+  storedKeys,
+}: {
+  spans: PreparedSpan[];
+  storedKeys: InsertedSpanKey[];
+}): PreparedSpan[] {
+  const seen = new Set(storedKeys.map((k) => `${k.traceId} ${k.spanId}`));
+  return spans.filter(({ traceId, spanId }) => {
+    const key = `${traceId} ${spanId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /** Count the buckets of names the catalog refused under {@link OTHER_NAME}. */
@@ -186,8 +214,8 @@ export function keepPersistedSpans({
 
 /**
  * Fold a span list into its summary / op-bucket / catalog writes. Callers pass
- * ONLY the spans that were actually persisted so a duplicate span never inflates
- * a trace's span count or an operation's latency aggregate.
+ * ONLY spans that were not counted before (newly stored ones and new ones past the
+ * cap), so a duplicate never inflates a trace's span count or a latency aggregate.
  */
 export function foldAggregates({
   streamId,
@@ -210,6 +238,7 @@ export function foldAggregates({
     let errorSpanCount = 0;
     let rootServiceName: string | null = null;
     let rootSpanName: string | null = null;
+    const operations = new Map<string, TraceOperationKey>();
 
     for (const span of traceSpans) {
       if (span.startTs < minStart) minStart = span.startTs;
@@ -220,6 +249,11 @@ export function foldAggregates({
         rootServiceName = span.serviceName;
         rootSpanName = span.name;
       }
+
+      operations.set(JSON.stringify([span.serviceName, span.name]), {
+        serviceName: span.serviceName,
+        spanName: span.name,
+      });
 
       // Operation aggregates + catalog only for spans that carry a service - an
       // unlabeled span has no service dimension to chart or catalog. It is still
@@ -241,6 +275,7 @@ export function foldAggregates({
       rootServiceName,
       rootSpanName,
       receivedAt,
+      operations: [...operations.values()],
     });
   }
 

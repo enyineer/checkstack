@@ -48,7 +48,7 @@ function fakeStorage(drops: CatalogDrops = {
     withFlushTransaction: mock(async (_a: unknown): Promise<unknown> => undefined),
   };
   const ports = {
-    spans: { insertSpans: calls.insertSpans },
+    spans: { insertSpans: calls.insertSpans, listStoredKeys: async () => [] },
     summaries: {
       upsertFromFlush: calls.upsertFromFlush,
       storedTraces: async () => new Map(),

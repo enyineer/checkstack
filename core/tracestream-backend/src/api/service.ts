@@ -340,15 +340,15 @@ export function createTracestreamService({
         throw notFound({ what: "Trace" });
       }
       const { config } = await getStreamOrThrow(streamId);
-      // One more than the cap: a full trace still takes its first step.
-      const spanLimit = config.maxSpansPerTrace + 1;
       const spans = await storage.spans.listSpansForTrace({
         streamId,
         traceId,
-        limit: spanLimit + 1,
+        // A full trace still takes its first step and its first failure.
+        limit: config.maxSpansPerTrace + 2,
       });
-      return spans.length > spanLimit
-        ? { summary, spans: spans.slice(0, spanLimit), spanLimit }
+      // The summary counts every step, also those that are not stored any more.
+      return spans.length > 0 && summary.spanCount > spans.length
+        ? { summary, spans, spanLimit: spans.length }
         : { summary, spans };
     },
 
