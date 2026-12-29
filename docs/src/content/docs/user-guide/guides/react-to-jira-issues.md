@@ -44,7 +44,7 @@ Checkstack **polls** Jira. Nothing has to be configured on the Jira side, and it
 - Once a minute, Checkstack asks Jira for the issues updated since the last poll in every project that an **enabled** automation watches. Projects nothing watches are not polled.
 - It compares each issue with the state it saw last time to work out what changed, so a trigger fires at most about a minute after the change in Jira.
 - Deleted issues never appear in a search. Every 10 minutes Checkstack re-checks the issues it knows by id, so a deletion fires within about 10 minutes.
-- The first time a project is watched, Checkstack silently records the issues updated in the last 90 days (up to 2,000). Nothing fires for these existing issues; only changes from then on do.
+- The first time a project is watched, Checkstack silently records the issues updated in the last 90 days (the 2,000 most recently updated ones). Nothing fires for these existing issues; only changes from then on do.
 - Changes to fields Checkstack does not track, such as a new comment, never fire a trigger. The tracked fields are labels, components, status, summary, priority, assignee, issue type and project.
 
 ## The triggers
@@ -173,13 +173,13 @@ Use these fields in templates (`{{ trigger.payload.issueKey }}`) and conditions 
 | `issue` | The full current state: `labels`, `components`, `status`, `statusCategory`, `issueType`, `priority`, `assignee`, `createdAt`, `updatedAt`. For a deleted issue, its last known state. |
 | `previous` | The same shape as of the previous poll, or `null` for a new issue. |
 | `changes` | `labelsAdded`, `labelsRemoved`, `componentsAdded`, `componentsRemoved`, `statusChanged`, `statusCategoryChanged`, `summaryChanged`, and `fields` (names of the changed fields). |
-| `connectionId`, `contextKey` | The connection and the per-issue key runs are scoped to. |
+| `connectionId`, `contextKey` | The connection and the per-issue key runs are scoped to. When an issue stops matching because it moved to another project, `contextKey` still names the key it had before the move, while `issueKey` is the new one. |
 
 ## Limits to know about
 
 - **Latency** is up to about one minute for changes and about 10 minutes for deletions.
 - **Lost access looks like a deletion**: if the connection's account can no longer see an issue (permissions changed), Checkstack reports it as deleted. Jira does not distinguish the two.
-- **Old issues**: an issue last updated more than 90 days before the project was first watched is recorded silently on its next change. Only the change after that is compared, so that first change does not fire a trigger.
+- **Old issues**: an issue last updated more than 90 days before the project was first watched, or not among the 2,000 most recently updated ones then, is recorded silently on its next change. Only the change after that is compared, so that first change does not fire a trigger.
 - **Long gaps**: if a project was not polled for more than 24 hours (all its automations were disabled, or Checkstack was down), Checkstack re-records the project silently instead of replaying the changes in between. Deletions from that gap are still reported by the next deletion check.
 - **Delivery** is at-least-once. In rare failure cases (a crash between firing and recording) the same change can fire twice, so design actions to tolerate a repeat.
 

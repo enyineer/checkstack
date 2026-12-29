@@ -10,7 +10,7 @@ import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import { Versioned } from "@checkstack/common";
 import { mergeConfigSecrets, storedSecretFieldsOf } from "@checkstack/backend-api";
-import type { ConfigService } from "@checkstack/backend-api";
+import type { AdvisoryLockService, ConfigService } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 import {
@@ -122,6 +122,8 @@ export class ConnectionNotFoundError extends Error {
 
 interface ConnectionStoreDeps {
   configService: ConfigService;
+  /** Serializes changes of a provider's connection list across replicas. */
+  advisoryLock: Pick<AdvisoryLockService, "withXactLock">;
   providerRegistry: IntegrationProviderRegistry;
   logger: Logger;
   /**
@@ -157,7 +159,7 @@ export interface RawConnectionConfig {
 export function createConnectionStore(
   deps: ConnectionStoreDeps
 ): ConnectionStoreWithMigration {
-  const { configService, providerRegistry, logger, credentials } = deps;
+  const { configService, advisoryLock, providerRegistry, logger, credentials } = deps;
 
   // Cache of connectionId -> providerId for efficient lookups
   const connectionProviderCache = new Map<string, string>();
@@ -172,17 +174,32 @@ export function createConnectionStore(
   }
 
   /**
-   * Save the list of connection IDs for a provider.
+   * Change the list of connection IDs for a provider. The list is one stored
+   * row that is read, changed and written back, so concurrent changes (also on
+   * other replicas) take turns; otherwise the last one would drop the others'.
+   * Answers whether the list changed.
    */
-  async function setConnectionIndex(
-    providerId: string,
-    connectionIds: string[]
-  ): Promise<void> {
+  async function changeConnectionIndex({
+    providerId,
+    change,
+  }: {
+    providerId: string;
+    change: (connectionIds: readonly string[]) => string[];
+  }): Promise<boolean> {
     const key = getConnectionIndexKey(providerId);
-    await configService.set({
-      id: key,
-      config: connectionIndexConfig,
-      data: { connectionIds },
+    return advisoryLock.withXactLock({
+      key: `integration:connection-index:${providerId}`,
+      fn: async () => {
+        const before = await getConnectionIndex(providerId);
+        const connectionIds = change(before);
+        if (connectionIds.length === before.length) return false;
+        await configService.set({
+          id: key,
+          config: connectionIndexConfig,
+          data: { connectionIds },
+        });
+        return true;
+      },
     });
   }
 
@@ -530,9 +547,10 @@ export function createConnectionStore(
       await persistConnectionConfig(providerId, id, config);
 
       // Add to index
-      const connectionIds = await getConnectionIndex(providerId);
-      connectionIds.push(id);
-      await setConnectionIndex(providerId, connectionIds);
+      await changeConnectionIndex({
+        providerId,
+        change: (connectionIds) => [...connectionIds, id],
+      });
 
       connectionProviderCache.set(id, providerId);
       logger.info(
@@ -605,14 +623,12 @@ export function createConnectionStore(
       await deleteConnectionData(providerId, connectionId);
 
       // Remove from index
-      const connectionIds = await getConnectionIndex(providerId);
-      const filtered = connectionIds.filter((id) => id !== connectionId);
-
-      if (filtered.length === connectionIds.length) {
-        return false;
-      }
-
-      await setConnectionIndex(providerId, filtered);
+      const removed = await changeConnectionIndex({
+        providerId,
+        change: (connectionIds) =>
+          connectionIds.filter((id) => id !== connectionId),
+      });
+      if (!removed) return false;
       connectionProviderCache.delete(connectionId);
 
       logger.info(

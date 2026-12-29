@@ -150,7 +150,7 @@ async function seedAutomations({ client }: { client: CheckstackClient }): Promis
 async function seedConnections({ client }: { client: CheckstackClient }): Promise<void> {
   const tries: { providerId: string; name: string; config: Record<string, unknown> }[] = [
     { providerId: "integration-jira.jira", name: "Acme Jira Cloud", config: { baseUrl: "https://acme.atlassian.invalid", email: "ops@acme.dev", apiToken: "demo-token" } },
-    { providerId: "integration-teams.teams", name: "Ops Teams channel", config: { tenantId: "11111111-2222-3333-4444-555555555555", clientId: "66666666-7777-8888-9999-000000000000", clientSecret: "demo-secret" } },
+    { providerId: "integration-teams.teams", name: "Ops Teams channel", config: { webhookUrl: "https://workflows.acme.invalid/hook" } },
     { providerId: "integration-webex.webex", name: "Incident room (Webex)", config: { botToken: "demo-token", roomId: "demo-room" } },
     { providerId: "oncall-goalert.goalert", name: "GoAlert (legacy)", config: { baseUrl: "https://goalert.acme.invalid", apiKey: "demo-token" } },
   ];

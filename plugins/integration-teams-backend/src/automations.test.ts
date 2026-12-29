@@ -1,301 +1,170 @@
 /**
- * Behavior tests for the Teams automation action.
- *
- * The ConnectionStore is faked; fetch is stubbed in-process so we can
- * drive `teams.post_message.execute` through:
- *   1. OAuth client-credentials token fetch
- *   2. Microsoft Graph POST to `/teams/.../channels/.../messages`
- *
- * The action wraps the operator-authored body in a minimal Adaptive
- * Card before posting — we assert that wrapping here.
+ * The Teams action and the connection test against a stand-in for the Teams
+ * workflow. The connection store is faked; the request goes through the real
+ * guarded transport with DNS and `fetch` replaced.
  */
-import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { describe, it, expect } from "bun:test";
 import { toJsonSchema } from "@checkstack/common";
 import type { Logger } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
-import type { RpcClient, ServiceRef } from "@checkstack/backend-api";
+import type { ServiceRef } from "@checkstack/backend-api";
 
-import {
-  createTeamsActions,
-  teamsMessageArtifactType,
-} from "./automations";
+import { createTeamsActions } from "./automations";
+import { createTeamsProvider } from "./provider";
 
-const logger = createMockLogger() as Logger;
+const WEBHOOK_URL = "https://workflows.example.com/triggers/manual/paths/invoke?sig=top-secret";
 
-interface CapturedFetchCall {
-  url: string;
-  init: RequestInit;
-}
-
-interface StagedResponse {
-  body?: unknown;
-  status?: number;
-  raw?: string;
-}
-
-function setupFetchSequence(responses: StagedResponse[]) {
-  const calls: CapturedFetchCall[] = [];
-  const originalFetch = globalThis.fetch;
-  let i = 0;
-  globalThis.fetch = (async (
-    input: string | URL | Request,
-    init?: RequestInit,
-  ) => {
-    calls.push({ url: String(input), init: init ?? {} });
-    const next = responses[i++] ?? { body: {}, status: 200 };
-    return new Response(
-      next.raw !== undefined ? next.raw : JSON.stringify(next.body ?? {}),
-      {
-        status: next.status ?? 200,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
-  }) as typeof fetch;
+function fakeTeams({ respond = () => new Response(null, { status: 202 }) }: { respond?: () => Response } = {}) {
+  const requests: Request[] = [];
   return {
-    calls,
-    restore: () => {
-      globalThis.fetch = originalFetch;
+    requests,
+    transport: {
+      lookupFn: async () => [{ address: "93.184.215.14", family: 4 }],
+      fetchImpl: (async (input: string | URL | Request, init?: RequestInit) => {
+        requests.push(new Request(input, init));
+        return respond();
+      }) as typeof fetch,
     },
   };
 }
 
-function makeConnectionStore(): ConnectionStore {
+function run({
+  teams,
+  config = {},
+  webhookUrl = WEBHOOK_URL,
+  logger = createMockLogger(),
+}: {
+  teams: ReturnType<typeof fakeTeams>;
+  config?: Record<string, unknown>;
+  webhookUrl?: string;
+  logger?: Logger;
+}) {
   const store = {
-    listConnections: mock(async () => []),
-    getConnection: mock(async () => undefined),
-    getConnectionWithCredentials: mock(async (id: string) =>
-      id === "conn-1"
-        ? {
-            id: "conn-1",
-            providerId: "teams",
-            name: "Tenant",
-            config: {
-              tenantId: "tenant-1",
-              clientId: "client-1",
-              clientSecret: "client-secret",
-            },
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          }
+    getConnectionForProvider: async ({ connectionId }: { connectionId: string }) =>
+      connectionId === "conn-1"
+        ? { id: "conn-1", name: "Ops channel", config: { webhookUrl } }
         : undefined,
-    ),
-    createConnection: mock(async () => {
-      throw new Error("not implemented in stub");
-    }),
-    updateConnection: mock(async () => {
-      throw new Error("not implemented in stub");
-    }),
-    deleteConnection: mock(async () => false),
-    findConnectionProvider: mock(async () => undefined),
-  };
-  // The actions read through the typed accessor; the stub resolves it from
-  // the same canned connection (the real store parses it via the schema).
-  return {
-    ...store,
-    getConnectionForProvider: mock(
-      async ({ connectionId }: { connectionId: string }) =>
-        store.getConnectionWithCredentials(connectionId),
-    ),
   } as unknown as ConnectionStore;
-}
-
-let fetchFixture: ReturnType<typeof setupFetchSequence> | undefined;
-
-beforeEach(() => {
-  fetchFixture?.restore();
-  fetchFixture = undefined;
-});
-
-function makeCtx(store: ConnectionStore) {
-  return {
+  return createTeamsActions(teams.transport)[0]!.execute({
     runId: "run-1",
     automationId: "auto-1",
     contextKey: null,
     logger,
     getService: async <T,>(ref: ServiceRef<T>): Promise<T> => {
-      if (ref.id === connectionStoreRef.id) {
-        return store as unknown as T;
-      }
+      if (ref.id === connectionStoreRef.id) return store as unknown as T;
       throw new Error(`Unstubbed service requested: ${ref.id}`);
     },
     rpcClient: createMockRpcClient(),
-  };
+    consumedArtifacts: {},
+    config: { connectionId: "conn-1", body: "Something happened", ...config },
+  });
 }
 
-const ctxBase = makeCtx(makeConnectionStore());
-
-describe("teamsMessageArtifactType", () => {
-  it("validates the canonical artifact shape", () => {
-    const ok = teamsMessageArtifactType.schema.safeValidate({
-      messageId: "msg-1",
-      teamId: "team-1",
-      channelId: "ch-1",
-    });
-    expect(ok.success).toBe(true);
-  });
-
-  it("rejects when teamId is missing", () => {
-    const bad = teamsMessageArtifactType.schema.safeValidate({
-      messageId: "msg-1",
-      channelId: "ch-1",
-    });
-    expect(bad.success).toBe(false);
-  });
-});
-
 describe("teams.post_message", () => {
-  it("posts an adaptive card and emits a teams.message artifact", async () => {
-    fetchFixture = setupFetchSequence([
-      { body: { access_token: "tok-1", expires_in: 3600 } },
-      { body: { id: "msg-42" } },
-    ]);
-    const actions = createTeamsActions();
-    const post = actions[0]!;
-    const result = await post.execute({
-      ...ctxBase,
-      consumedArtifacts: {},
-      config: {
-        connectionId: "conn-1",
-        teamId: "team-1",
-        channelId: "ch-1",
-        title: "Heads up",
-        body: "Something happened",
-      } as never,
+  it("sends an adaptive card to the workflow and produces the message", async () => {
+    const teams = fakeTeams();
+    const result = await run({ teams, config: { title: "Heads up" } });
+    expect(result).toMatchObject({
+      ok: true,
+      artifact: { connectionId: "conn-1", sentAt: expect.any(String) },
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.externalId).toBe("msg-42");
-    const artifact = result.artifact as {
-      messageId: string;
-      teamId: string;
-      channelId: string;
-    };
-    expect(artifact).toEqual({
-      messageId: "msg-42",
-      teamId: "team-1",
-      channelId: "ch-1",
+    expect(teams.requests).toHaveLength(1);
+    const request = teams.requests[0]!;
+    expect(request.method).toBe("POST");
+    expect(request.headers.get("content-type")).toBe("application/json");
+    expect(await request.json()).toEqual({
+      type: "message",
+      attachments: [
+        {
+          contentType: "application/vnd.microsoft.card.adaptive",
+          contentUrl: null,
+          content: {
+            type: "AdaptiveCard",
+            $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+            version: "1.4",
+            body: [
+              { type: "TextBlock", text: "Heads up", weight: "bolder", size: "large", wrap: true },
+              { type: "TextBlock", text: "Something happened", wrap: true },
+            ],
+          },
+        },
+      ],
     });
-
-    // First call: token endpoint.
-    const tokenCall = fetchFixture.calls[0]!;
-    expect(tokenCall.url).toContain(
-      "https://login.microsoftonline.com/tenant-1/oauth2/v2.0/token",
-    );
-    expect(tokenCall.init.method).toBe("POST");
-
-    // Second call: Graph messages endpoint with the bearer token.
-    const graphCall = fetchFixture.calls[1]!;
-    expect(graphCall.url).toBe(
-      "https://graph.microsoft.com/v1.0/teams/team-1/channels/ch-1/messages",
-    );
-    const headers = graphCall.init.headers as Record<string, string>;
-    expect(headers.Authorization).toBe("Bearer tok-1");
-    const body = JSON.parse(graphCall.init.body as string) as {
-      attachments: Array<{ content: string }>;
-    };
-    const card = JSON.parse(body.attachments[0]!.content) as {
-      type: string;
-      body: Array<{ text: string }>;
-    };
-    expect(card.type).toBe("AdaptiveCard");
-    expect(card.body[0]!.text).toBe("Heads up");
-    expect(card.body[1]!.text).toBe("Something happened");
   });
 
-  it("omits the title TextBlock when title is not provided", async () => {
-    fetchFixture = setupFetchSequence([
-      { body: { access_token: "tok-1", expires_in: 3600 } },
-      { body: { id: "msg-99" } },
-    ]);
-    const actions = createTeamsActions();
-    const post = actions[0]!;
-    const result = await post.execute({
-      ...ctxBase,
-      consumedArtifacts: {},
-      config: {
-        connectionId: "conn-1",
-        teamId: "team-1",
-        channelId: "ch-1",
-        body: "Just the body",
-      } as never,
+  it("sends a card without a title", async () => {
+    const teams = fakeTeams();
+    await run({ teams });
+    expect(await teams.requests[0]!.json()).toMatchObject({
+      attachments: [{ content: { body: [{ type: "TextBlock", text: "Something happened", wrap: true }] } }],
     });
-    expect(result.ok).toBe(true);
-    const graphCall = fetchFixture.calls[1]!;
-    const body = JSON.parse(graphCall.init.body as string) as {
-      attachments: Array<{ content: string }>;
-    };
-    const card = JSON.parse(body.attachments[0]!.content) as {
-      body: Array<{ text: string }>;
-    };
-    expect(card.body).toHaveLength(1);
-    expect(card.body[0]!.text).toBe("Just the body");
   });
 
-  it("returns failure when the connection is missing", async () => {
-    const actions = createTeamsActions();
-    const post = actions[0]!;
-    const result = await post.execute({
-      ...ctxBase,
-      consumedArtifacts: {},
-      config: {
-        connectionId: "missing",
-        teamId: "team-1",
-        channelId: "ch-1",
-        body: "x",
-      } as never,
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error).toMatch(/connection not found/i);
+  it("fails when the connection is missing", async () => {
+    const teams = fakeTeams();
+    const result = await run({ teams, config: { connectionId: "missing" } });
+    expect(result).toEqual({ ok: false, error: "Teams connection not found: missing" });
   });
 
-  it("returns failure when the token request fails", async () => {
-    fetchFixture = setupFetchSequence([
-      { status: 401, raw: "invalid_client" },
-    ]);
-    const actions = createTeamsActions();
-    const post = actions[0]!;
-    const result = await post.execute({
-      ...ctxBase,
-      consumedArtifacts: {},
-      config: {
-        connectionId: "conn-1",
-        teamId: "team-1",
-        channelId: "ch-1",
-        body: "x",
-      } as never,
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error).toMatch(/Authentication failed/);
-    expect(result.error).toMatch(/Token request failed \(401\)/);
+  it("says what to do when the connection has no usable workflow URL, and sends nothing", async () => {
+    const teams = fakeTeams();
+    expect((await run({ teams, webhookUrl: "" })).error).toContain("enter its URL in the connection");
+    expect((await run({ teams, webhookUrl: "http://example.com/hook" })).error).toContain("https://");
+    expect(teams.requests).toHaveLength(0);
   });
 
-  it("returns failure when the Graph POST responds non-OK", async () => {
-    fetchFixture = setupFetchSequence([
-      { body: { access_token: "tok-1", expires_in: 3600 } },
-      { status: 403, raw: "forbidden" },
-    ]);
-    const actions = createTeamsActions();
-    const post = actions[0]!;
-    const result = await post.execute({
-      ...ctxBase,
-      consumedArtifacts: {},
-      config: {
-        connectionId: "conn-1",
-        teamId: "team-1",
-        channelId: "ch-1",
-        body: "x",
-      } as never,
+  it("fails with what Teams answered", async () => {
+    const teams = fakeTeams({ respond: () => new Response("no such workflow", { status: 404 }) });
+    const result = await run({ teams });
+    expect(result).toEqual({ ok: false, error: "Teams answered 404: no such workflow", retryAfterMs: undefined });
+  });
+
+  it("asks for a later try when Teams limits the rate", async () => {
+    const teams = fakeTeams({
+      respond: () => new Response("slow down", { status: 429, headers: { "retry-after": "7" } }),
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error).toMatch(/Graph API error \(403\)/);
-    expect(result.error).toMatch(/forbidden/);
+    const result = await run({ teams });
+    expect(result).toMatchObject({ ok: false, retryAfterMs: 7000 });
+  });
+
+  it("does not reach the cloud metadata address, and never logs the URL", async () => {
+    const teams = fakeTeams();
+    const lines: string[] = [];
+    const record = (message: string) => void lines.push(message);
+    const logger = { debug: record, info: record, warn: record, error: record };
+    await run({ teams, logger });
+    const blocked = await run({
+      teams: { ...teams, transport: { ...teams.transport, lookupFn: async () => [{ address: "169.254.169.254", family: 4 }] } },
+      logger,
+    });
+    expect(blocked.ok).toBe(false);
+    expect(teams.requests).toHaveLength(1);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n") + blocked.error).not.toContain("top-secret");
   });
 });
 
+describe("Teams connection test", () => {
+  it("posts a test message and reports the answer", async () => {
+    const teams = fakeTeams();
+    const provider = createTeamsProvider(teams.transport);
+    expect(await provider.testConnection!({ config: { webhookUrl: WEBHOOK_URL } })).toEqual({
+      ok: true,
+      message: "Teams accepted a test message. Check that it appeared in the channel.",
+    });
+    expect(teams.requests).toHaveLength(1);
+  });
+
+  it("reports a refusal", async () => {
+    const teams = fakeTeams({ respond: () => new Response("expired", { status: 401 }) });
+    const provider = createTeamsProvider(teams.transport);
+    expect(await provider.testConnection!({ config: { webhookUrl: WEBHOOK_URL } })).toEqual({
+      ok: false,
+      message: "Teams answered 401: expired",
+    });
+  });
+});
 
 /**
  * The fields of an action's served config JSON Schema that carry no `x-help`

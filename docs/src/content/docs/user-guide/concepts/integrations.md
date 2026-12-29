@@ -40,7 +40,7 @@ An integration never fires on its own. It runs as a step inside an automation:
 3. The action runs as the automation's `runAs` service account, resolves its connection's credentials, and calls the external system.
 4. The result (an external id such as a Jira issue key, plus any errors and retries) is recorded in the automation **run log**, not a separate delivery log.
 
-Retry and queue semantics belong to the automation platform: a slow or failing external call is retried by the run engine, and you inspect what happened in the run detail view. See [Automations](/checkstack/user-guide/concepts/automations/) for triggers, steps, artifacts, and run history.
+Retry and queue semantics belong to the automation platform: when an action reports that the external system can take the call later, for example after a rate limit, the run waits and tries the step again, up to three times. Any other failure ends the step. You inspect what happened in the run detail view. See [Automations](/checkstack/user-guide/concepts/automations/) for triggers, steps, artifacts, and run history.
 
 > [!TIP]
 > Actions can pass results downstream. `integration-jira.create_issue` produces a `jira.issue` artifact that a later step (for example "add a comment" or "transition the issue") can consume, so a single automation can open a ticket and keep it updated.
@@ -52,7 +52,7 @@ The integration plugins shipped with Checkstack at the time of writing:
 | Integration plugin | What it contributes |
 |------------------|--------------|
 | `integration-jira-backend` | A Jira connection plus actions to create, transition, comment on, and search issues. Create produces a `jira.issue` artifact later steps can read. It also contributes issue-lifecycle **triggers** (issue created / updated / started or stopped matching a component and label filter / status changed) - see [React to Jira issues](/checkstack/user-guide/guides/react-to-jira-issues/). |
-| `integration-teams-backend` | A Microsoft Teams connection plus an action to post a message to a channel. |
+| `integration-teams-backend` | A connection to one Microsoft Teams channel plus an action to post a message to it. |
 | `integration-webex-backend` | A Webex connection plus an action to post a message to a space. |
 | `integration-webhook-backend` | A generic HTTP action that POSTs a JSON (or form-encoded) payload to a URL you configure inline. The most flexible option. |
 | `integration-script-backend` | Actions that run a shell command or a TypeScript script for arbitrary custom logic. |
@@ -74,7 +74,7 @@ There is no dedicated Slack integration provider. For Slack, either use the gene
 
 ## Security notes
 
-- Connection configurations are encrypted at rest using your `ENCRYPTION_MASTER_KEY`. Jira credentials, Teams and Webex tokens, and any inline webhook secret live in the database as ciphertext. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
+- Connection configurations are encrypted at rest using your `ENCRYPTION_MASTER_KEY`. Jira credentials, Webex tokens, Teams workflow URLs and any inline webhook secret live in the database as ciphertext. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
 - Integration actions run as the automation's `runAs` service account and are gated by the action's required access rules. Being able to author an automation does not by itself grant the ability to act on a connection: the service account still needs the matching access rule. See [Automations](/checkstack/user-guide/concepts/automations/) for how `runAs` bounds what an automation may do.
 - Errors surfaced from an external call are masked before they reach the run log so a credential echoed in a raw error does not leak.
 - The generic webhook action applies the same egress guard as the HTTP health check: it refuses to send to cloud-metadata, link-local, and IPv6 unique-local addresses (including IPv6 spellings of those IPv4 ranges). Internal RFC1918 and loopback receivers stay reachable. Redirects are still followed, but every hop is re-validated against the same guard and the `Authorization` header is dropped when a redirect crosses to a different origin.

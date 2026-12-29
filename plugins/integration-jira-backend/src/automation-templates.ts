@@ -44,6 +44,12 @@ const WATCHED_SYSTEMS = { groups: ["REPLACE_GROUP"] };
 const SYSTEM_LABEL = "checkstack-sys-{{ trigger.payload.systemId }}";
 
 /**
+ * Every ticket that is not closed. A new one usually starts in "To do", so
+ * looking only for tickets in progress would miss the one just filed.
+ */
+const OPEN_TICKETS = "statusCategory != Done";
+
+/**
  * AI-triage a newly-degraded system, then file a Jira bug only if no open
  * ticket already exists for that system (dedup via search).
  */
@@ -102,7 +108,7 @@ export const aiTriageFileJiraBug = defineAutomationTemplate({
         config: {
           connectionId: "REPLACE_JIRA_CONNECTION",
           projectKey: "REPLACE_PROJECT",
-          statusCategory: "indeterminate",
+          jql: OPEN_TICKETS,
           // `file_bug` below tags the issue with the same label on create.
           labels: SYSTEM_LABEL,
         },
@@ -161,7 +167,7 @@ export const jiraCommentTransitionOnRecovery = defineAutomationTemplate({
         config: {
           connectionId: "REPLACE_JIRA_CONNECTION",
           projectKey: "REPLACE_PROJECT",
-          statusCategory: "indeterminate",
+          jql: OPEN_TICKETS,
           // The label the "AI triage and file Jira bug" template tags with.
           labels: SYSTEM_LABEL,
         },

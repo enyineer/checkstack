@@ -1,32 +1,36 @@
 /**
  * Teams action — post a message to a Microsoft Teams channel.
  *
- * Replaces the legacy `teamsProvider.deliver`. The operator now writes
- * the message body (with markdown/template support handled at the
- * dispatch-engine level); this action just wraps it in a minimal
- * Adaptive Card and posts it via the Graph API.
+ * The operator writes the message body (templates are filled in by the
+ * dispatch engine); this action wraps it in a minimal Adaptive Card and sends
+ * it to the connection's Teams workflow.
  */
 import { defineAction, defineArtifactType, type DefinedAction } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
+import { dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";
 import { connectionStoreRef } from "@checkstack/integration-backend-api";
 import {
   APP_DOC_SLUGS,
   defineAccessRule,
   docsPath,
-  extractErrorMessage,
   configString,
+  migrationChain,
   Versioned,
-  type Logger,
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 import {
-  getAppToken,
   TEAMS_RESOLVERS,
   TEAMS_PROVIDER_QUALIFIED_ID,
   teamsProvider,
 } from "./provider";
+import {
+  buildAdaptiveCard,
+  buildWorkflowMessage,
+  MISSING_WEBHOOK_URL,
+  postTeamsCard,
+  type TeamsTransport,
+} from "./teams-webhook";
 
 /**
  * Access rule a runAs service account must hold to post Teams messages from an
@@ -38,19 +42,39 @@ export const teamsAccess = {
   postMessage: defineAccessRule({ plugin: pluginMetadata, resource: "post_message", label: "Teams message", labelPlural: "Teams messages", level: "manage", description: "Post Microsoft Teams messages from an automation" }),
 };
 
-const GRAPH_API_BASE = "https://graph.microsoft.com/v1.0";
-
 const teamsMessageDataSchema = z.object({
-  messageId: z.string(),
-  teamId: z.string(),
-  channelId: z.string(),
+  connectionId: z
+    .string()
+    .nullable()
+    .describe("The connection it was sent with (null for a message of an earlier version)"),
+  sentAt: z
+    .string()
+    .nullable()
+    .describe("When Teams accepted it, as an ISO timestamp (null for a message of an earlier version)"),
 });
+
+interface TeamsMessageV1 {
+  messageId: string;
+  teamId: string;
+  channelId: string;
+}
 
 export const teamsMessageArtifactType = defineArtifactType({
   id: "message",
   label: "Teams message",
   description: "A message posted to a Teams channel",
-  schema: teamsMessageDataSchema,
+  schema: new Versioned({
+    version: 2,
+    schema: teamsMessageDataSchema,
+    migrations: migrationChain<TeamsMessageV1>({
+      examples: [{ messageId: "1", teamId: "team", channelId: "channel" }],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "A workflow does not tell the id of the message",
+      migrate: () => ({ connectionId: null, sentAt: null }),
+    }),
+  }),
 });
 
 export const teamsPostMessageConfigSchema = z.object({
@@ -59,27 +83,13 @@ export const teamsPostMessageConfigSchema = z.object({
     "x-help": {
       summary: "The saved Microsoft Teams connection this step posts with.",
       details:
-        "Connections are set up once under Settings. The team and channel lists load through it, so choose it first.",
+        "Connections are set up once under Settings. Each one posts to one channel, so this also decides where the message appears.",
       docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
     },
   })
     .min(1)
     .max(128)
     .describe("Teams connection").meta({ title: "Teams connection" }),
-  teamId: configString({
-    "x-options-resolver": TEAMS_RESOLVERS.TEAM_OPTIONS,
-    "x-depends-on": ["connectionId"],
-  })
-    .min(1)
-    .max(512)
-    .describe("Target team").meta({ title: "Team" }),
-  channelId: configString({
-    "x-options-resolver": TEAMS_RESOLVERS.CHANNEL_OPTIONS,
-    "x-depends-on": ["connectionId", "teamId"],
-  })
-    .min(1)
-    .max(512)
-    .describe("Target channel").meta({ title: "Channel" }),
   title: configString({
     "x-editor-types": ["raw"],
     "x-help": {
@@ -104,118 +114,13 @@ export const teamsPostMessageConfigSchema = z.object({
     .describe("Message body — supports markdown"),
 });
 
-function buildAdaptiveCard({
-  title,
-  body,
-}: {
-  title?: string;
-  body: string;
-}): Record<string, unknown> {
-  const elements: Array<Record<string, unknown>> = [];
-  if (title) {
-    elements.push({
-      type: "TextBlock",
-      text: title,
-      weight: "bolder",
-      size: "large",
-      wrap: true,
-    });
-  }
-  elements.push({
-    type: "TextBlock",
-    text: body,
-    wrap: true,
-  });
-  return {
-    type: "AdaptiveCard",
-    $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
-    version: "1.4",
-    body: elements,
-  };
-}
+/** Version 1 also named the team and the channel; now the connection does. */
+type TeamsPostMessageConfigV1 = z.input<typeof teamsPostMessageConfigSchema> & {
+  teamId?: string;
+  channelId?: string;
+};
 
-/**
- * The exact Graph request a Teams post sends. Shared by `execute` and `dryRun`
- * so the dry-run payload cannot drift from the real call.
- */
-export function buildTeamsRequest({
-  token,
-  teamId,
-  channelId,
-  card,
-}: {
-  token: string;
-  teamId: string;
-  channelId: string;
-  card: Record<string, unknown>;
-}): {
-  method: "POST";
-  url: string;
-  headers: Record<string, string>;
-  body: Record<string, unknown>;
-} {
-  return {
-    method: "POST",
-    url: `${GRAPH_API_BASE}/teams/${teamId}/channels/${channelId}/messages`,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: {
-      body: {
-        contentType: "html",
-        content: `<attachment id="adaptiveCard"></attachment>`,
-      },
-      attachments: [
-        {
-          id: "adaptiveCard",
-          contentType: "application/vnd.microsoft.card.adaptive",
-          content: JSON.stringify(card),
-        },
-      ],
-    },
-  };
-}
-
-async function postTeamsMessage(params: {
-  token: string;
-  teamId: string;
-  channelId: string;
-  card: Record<string, unknown>;
-  logger: Logger;
-}): Promise<
-  { success: true; messageId: string } | { success: false; error: string }
-> {
-  try {
-    const request = buildTeamsRequest(params);
-    const response = await fetch(request.url, {
-      method: request.method,
-      headers: request.headers,
-      body: JSON.stringify(request.body),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) {
-      const errorText = await response.text();
-      params.logger.error("Teams Graph API error", {
-        status: response.status,
-        error: errorText.slice(0, 200),
-      });
-      return {
-        success: false,
-        error: `Graph API error (${response.status}): ${errorText.slice(0, 100)}`,
-      };
-    }
-    const data = (await response.json()) as { id: string };
-    return { success: true, messageId: data.id };
-  } catch (error) {
-    return {
-      success: false,
-      error: extractErrorMessage(error, "Unknown error"),
-    };
-  }
-}
-
-export function createTeamsActions(): DefinedAction[] {
+export function createTeamsActions(transport: TeamsTransport = {}): DefinedAction[] {
   const postMessage = defineAction({
     id: "post_message",
     label: "Post Teams message",
@@ -227,13 +132,20 @@ export function createTeamsActions(): DefinedAction[] {
       teamsAccess.postMessage
     ],
     config: new Versioned({
-      version: 1,
+      version: 2,
       schema: teamsPostMessageConfigSchema,
+      migrations: migrationChain<TeamsPostMessageConfigV1>({
+        examples: [{ connectionId: "c", teamId: "team", channelId: "channel", body: "Hello" }],
+      }).step({
+        fromVersion: 1,
+        toVersion: 2,
+        description: "The connection decides the channel",
+        migrate: ({ teamId: _teamId, channelId: _channelId, ...rest }) => rest,
+      }),
     }),
     produces: teamsMessageArtifactType,
-    // Reads only the redacted connection: no credential resolution and no
-    // token request (getAppToken calls Microsoft), so nothing leaves the
-    // platform. Reports the Graph request that would be sent.
+    // Reads only the redacted connection: no credential is resolved and nothing
+    // leaves the platform. Reports the message that would be sent.
     dryRun: async ({ config, getService }) => {
       const connectionStore = await getService(connectionStoreRef);
       const connection = await connectionStore.getConnection(
@@ -251,19 +163,17 @@ export function createTeamsActions(): DefinedAction[] {
           ],
         });
       }
-      const request = buildTeamsRequest({
-        token: "<app token requested at run time>",
-        teamId: config.teamId,
-        channelId: config.channelId,
-        card: buildAdaptiveCard({ title: config.title, body: config.body }),
-      });
+      if (!connection.storedSecretFields.includes("webhookUrl")) {
+        return dryRunProblems({ problems: [MISSING_WEBHOOK_URL] });
+      }
       return dryRunPlan({
-        summary: `Would post a Teams message to channel ${config.channelId} of team ${config.teamId} using connection "${connection.name}". No token was requested and nothing was sent.`,
+        summary: `Would post a Teams message using connection "${connection.name}". Nothing was sent.`,
         payload: {
-          method: request.method,
-          url: request.url,
-          headers: redactHeaders({ headers: request.headers }),
-          body: request.body,
+          method: "POST",
+          url: "<workflow URL of the connection>",
+          body: buildWorkflowMessage({
+            card: buildAdaptiveCard({ title: config.title, body: config.body }),
+          }),
         },
       });
     },
@@ -285,35 +195,21 @@ export function createTeamsActions(): DefinedAction[] {
           error: `Teams connection not found: ${config.connectionId}`,
         };
       }
-      const tokenResult = await getAppToken(connection.config);
-      if (!tokenResult.success) {
-        return {
-          ok: false,
-          error: `Authentication failed: ${tokenResult.error}`,
-        };
-      }
-      const card = buildAdaptiveCard({
-        title: config.title,
-        body: config.body,
-      });
-      const result = await postTeamsMessage({
-        token: tokenResult.token,
-        teamId: config.teamId,
-        channelId: config.channelId,
-        card,
+      const result = await postTeamsCard({
+        webhookUrl: connection.config.webhookUrl,
+        card: buildAdaptiveCard({ title: config.title, body: config.body }),
         logger,
+        transport,
       });
       if (!result.success) {
-        return { ok: false, error: result.error };
+        return { ok: false, error: result.error, retryAfterMs: result.retryAfterMs };
       }
-      logger.info(`Posted Teams message ${result.messageId}`);
+      logger.info(`Posted a Teams message with connection "${connection.name}"`);
       return {
         ok: true,
-        externalId: result.messageId,
         artifact: {
-          messageId: result.messageId,
-          teamId: config.teamId,
-          channelId: config.channelId,
+          connectionId: config.connectionId,
+          sentAt: new Date().toISOString(),
         },
       };
     },

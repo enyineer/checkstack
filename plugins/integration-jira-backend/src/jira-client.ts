@@ -170,13 +170,35 @@ function quoteJqlValue(value: string): string {
   return `"${value.replaceAll("\\", String.raw`\\`).replaceAll('"', String.raw`\"`)}"`;
 }
 
+/** Result cap the search action uses when none is given. */
+export const DEFAULT_SEARCH_MAX_RESULTS = 25;
+
+/** Fields asked for per create-meta page; Jira may answer with fewer. */
+const CREATE_META_PAGE_SIZE = 200;
+/** Stop reading create-meta pages after this many. */
+const CREATE_META_MAX_PAGES = 50;
+
+/**
+ * Split raw JQL into its condition and its `ORDER BY` clause. JQL allows the
+ * clause only at the very end of a query, so it must not end up inside the
+ * parentheses around the condition. The words inside a quoted value are text.
+ */
+function splitOrderBy(jql: string): { condition: string; orderBy: string | undefined } {
+  const quotedOrClause = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\border\s+by\b/gi;
+  for (const match of jql.matchAll(quotedOrClause)) {
+    if (/^["']/.test(match[0])) continue;
+    return {
+      condition: jql.slice(0, match.index).trim(),
+      orderBy: jql.slice(match.index).trim(),
+    };
+  }
+  return { condition: jql.trim(), orderBy: undefined };
+}
+
 /**
  * Compile a structured query (plus optional raw JQL) into a single JQL
  * string. Clauses are ANDed; an empty query yields an empty string.
  */
-/** Result cap the search action uses when none is given. */
-export const DEFAULT_SEARCH_MAX_RESULTS = 25;
-
 export function buildSearchJql(payload: SearchIssuesPayload): string {
   const { jql, projectKey, status, statusCategory, labels, summaryContains } =
     payload;
@@ -200,16 +222,14 @@ export function buildSearchJql(payload: SearchIssuesPayload): string {
   if (summaryContains && summaryContains.trim().length > 0) {
     clauses.push(`summary ~ ${quoteJqlValue(summaryContains.trim())}`);
   }
-  if (jql && jql.trim().length > 0) {
-    clauses.push(`(${jql.trim()})`);
-  }
+  const { condition, orderBy } = splitOrderBy(jql ?? "");
+  if (condition.length > 0) clauses.push(`(${condition})`);
   const compiled = clauses.join(" AND ");
-  if (compiled.length === 0) return compiled;
+  if (compiled.length === 0) return orderBy ?? "";
   // Deterministic ordering so `firstIssueKey` is stable across runs (the
-  // recovery flow comments on / transitions the first match). Skip when the
-  // operator's raw JQL already supplies its own ORDER BY — JQL allows only one.
-  if (/\border\s+by\b/i.test(compiled)) return compiled;
-  return `${compiled} ORDER BY created DESC`;
+  // recovery flow comments on / transitions the first match). The operator's
+  // own ORDER BY wins: JQL allows only one.
+  return `${compiled} ${orderBy ?? "ORDER BY created DESC"}`;
 }
 
 /**
@@ -386,6 +406,9 @@ export function createJiraClient(options: JiraClientOptions) {
      *     `values` key (verified on 9.12).
      * We accept either. Each entry carries the field id under `fieldId` (Cloud
      * may also send `key`); DC entries have no `key`.
+     *
+     * The endpoint is paginated (50 fields by default), so every page is read:
+     * issue creation rejects a mapped field that is missing from this list.
      */
     async getFields(
       projectKey: string,
@@ -420,23 +443,33 @@ export function createJiraClient(options: JiraClientOptions) {
         `Fetching fields for project: ${projectKey}, issueType: ${issueTypeId}`,
       );
 
-      const result = await request<CreateMetaFields>(
-        `/issue/createmeta/${encodeURIComponent(
-          projectKey,
-        )}/issuetypes/${encodeURIComponent(issueTypeId)}`,
-      );
-
-      const fieldList = result.fields ?? result.values;
-      // Neither field-list key present => an unexpected response shape (a Jira
-      // version that changed the contract, or an error body). Surface it loudly
-      // instead of leaving an operator guessing at an empty dropdown.
-      if (fieldList === undefined) {
-        logger.warn(
-          `Jira createmeta response for project "${projectKey}", issueType "${issueTypeId}" had neither a "fields" nor "values" array (response keys: ${
-            Object.keys(result).join(", ") || "none"
-          }). The field-mapping dropdown will be empty.`,
+      const fieldList: FieldMeta[] = [];
+      for (let page = 0; page < CREATE_META_MAX_PAGES; page++) {
+        const result = await request<CreateMetaFields>(
+          `/issue/createmeta/${encodeURIComponent(
+            projectKey,
+          )}/issuetypes/${encodeURIComponent(
+            issueTypeId,
+          )}?startAt=${fieldList.length}&maxResults=${CREATE_META_PAGE_SIZE}`,
         );
-        return [];
+
+        const pageFields = result.fields ?? result.values;
+        // Neither field-list key present => an unexpected response shape (a Jira
+        // version that changed the contract, or an error body). Surface it loudly
+        // instead of leaving an operator guessing at a missing field.
+        if (pageFields === undefined) {
+          logger.warn(
+            `Jira createmeta response for project "${projectKey}", issueType "${issueTypeId}" had neither a "fields" nor "values" array (response keys: ${
+              Object.keys(result).join(", ") || "none"
+            }). The field-mapping dropdown will be incomplete.`,
+          );
+          break;
+        }
+        fieldList.push(...pageFields);
+        const isLast =
+          result.isLast ??
+          (result.total === undefined || fieldList.length >= result.total);
+        if (isLast || pageFields.length === 0) break;
       }
 
       logger.debug(

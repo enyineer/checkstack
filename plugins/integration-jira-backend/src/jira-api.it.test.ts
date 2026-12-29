@@ -459,7 +459,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
       expect(await poll(t0)).toMatchObject({ mode: "baseline", processed: 1, emitted: 0 });
       const search = jira.requests.find((r) => r.path === "/rest/api/3/search/jql")!;
       expect(search.headers.authorization).toBe(cloudAuth);
-      expect((search.json as { jql: string }).jql).toBe('project = "OPS" AND updated >= -90d ORDER BY updated ASC');
+      expect((search.json as { jql: string }).jql).toBe('project = "OPS" AND updated >= -90d ORDER BY updated DESC');
       expect((search.json as { fields: string[] }).fields).toContain("status");
 
       world = [{ ...open, status: "Done", statusCategory: "done", updatedAt: "2026-12-01T12:03:00.000Z" }];
