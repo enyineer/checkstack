@@ -89,17 +89,19 @@ const primaryOf = (rows: readonly RuntimePluginRow[]): RuntimePluginRow =>
 const versionOf = (rows: readonly RuntimePluginRow[]): string =>
   primaryOf(rows).version;
 
+/** The packages and their bytes, as one comparable value. */
+const installKey = (rows: readonly RuntimePluginRow[]): string =>
+  rows
+    .map((row) => `${row.name}@${row.version}#${row.installedDigest ?? ""}`)
+    .toSorted()
+    .join("|");
+
 /** Same packages, same bytes: nothing to do. */
 function sameInstall(
   a: readonly RuntimePluginRow[],
   b: readonly RuntimePluginRow[],
 ): boolean {
-  const key = (rows: readonly RuntimePluginRow[]) =>
-    rows
-      .map((row) => `${row.name}@${row.version}#${row.installedDigest ?? ""}`)
-      .toSorted()
-      .join("|");
-  return key(a) === key(b);
+  return installKey(a) === installKey(b);
 }
 
 /**
@@ -119,7 +121,12 @@ export class RuntimePlugins {
   /** Installs that failed here, so a reconcile does not retry them forever. */
   private readonly failed = new Map<
     string,
-    { rows: readonly RuntimePluginRow[]; waiting: boolean }
+    {
+      rows: readonly RuntimePluginRow[];
+      waiting: boolean;
+      /** What ran here when it failed, see {@link runningInstalls}. */
+      ranWith: string;
+    }
   >();
   /** One change at a time: two would tear down what the other builds. */
   private queue: Promise<unknown> = Promise.resolve();
@@ -144,7 +151,13 @@ export class RuntimePlugins {
     this.failed.set(primaryOf(rows).name, {
       rows,
       waiting: code === MISSING_DEPENDENCY,
+      ranWith: this.runningInstalls(),
     });
+  }
+
+  /** The installed packages running here, as one comparable value. */
+  private runningInstalls(): string {
+    return installKey([...this.running.values()].flatMap(({ rows }) => rows));
   }
 
   /** The version of a package running here, if any. */
@@ -241,11 +254,18 @@ export class RuntimePlugins {
     });
   }
 
-  /** Try again the plugins that only lacked something installed just now. */
+  /**
+   * Try again the plugins that lacked something, if other plugins run here now
+   * than when they failed. An attempt installs and imports the plugin, and an
+   * imported module is never freed, so it must not repeat with every heartbeat.
+   */
   private async startWaiting(): Promise<void> {
     // Collected first: following a plugin changes the map.
     const waiting = [...this.failed.values()].filter((entry) => entry.waiting);
-    for (const { rows } of waiting) await this.follow({ rows }).catch(() => {});
+    for (const { rows, ranWith } of waiting) {
+      if (ranWith === this.runningInstalls()) continue;
+      await this.follow({ rows }).catch(() => {});
+    }
   }
 
   /** {@link apply} without the queue, for callers that hold it. */

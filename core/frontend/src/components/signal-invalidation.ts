@@ -3,9 +3,10 @@ import {
   PLUGIN_SIGNAL_SCOPE,
   SIGNAL_SCOPE_META_KEY,
 } from "@checkstack/signal-common/host";
+import type { QueryClient } from "@tanstack/react-query";
 
 /**
- * Pure decision logic for the {@link SignalAutoInvalidator}. Extracted from the
+ * What a signal invalidates, for the {@link SignalAutoInvalidator}. Extracted from the
  * React component so the "which queries should this signal invalidate?" rules
  * are unit-testable without a DOM or a live query cache.
  *
@@ -129,4 +130,32 @@ export function pluginIdsInCache({
     if (typeof pluginId === "string") ids.add(pluginId);
   }
   return [...ids];
+}
+
+/**
+ * Refresh the queries of `target`. A running refetch is not canceled: signals
+ * can arrive for hours, faster than a slow read answers, and canceling would
+ * keep that read from ever finishing. The app's query client asks it once more
+ * after its answer, which may be older than the signal.
+ */
+export function invalidateTarget({
+  queryClient,
+  target: { pluginId, resourceId },
+}: {
+  queryClient: Pick<QueryClient, "invalidateQueries">;
+  target: InvalidationTarget;
+}): Promise<void> {
+  return queryClient.invalidateQueries(
+    {
+      queryKey: [[pluginId]],
+      ...(resourceId !== undefined && {
+        predicate: (query) =>
+          queryMatchesResource({
+            query: { queryHash: query.queryHash, meta: query.meta },
+            resourceId,
+          }),
+      }),
+    },
+    { cancelRefetch: false },
+  );
 }

@@ -22,6 +22,11 @@ the plugin's `drizzle/meta/`, not just the latest - so a table an early
 migration created and a later one drops is moved into the plugin schema first,
 letting its unqualified `DROP TABLE` resolve under the strict search_path.
 
+Objects are matched by name, so two things are never moved: the tables the
+platform itself keeps in `public`, and anything on behalf of a plugin an
+administrator installed. Such a plugin may call its tables `plugins` or
+`hook_outbox`; they are created in its own schema.
+
 > [!WARNING]
 > Do not reintroduce a `public` fallback in the migration `search_path` to
 > "fix" an object that lives in `public`. That lets a future `CREATE TABLE`

@@ -1,9 +1,12 @@
-import { QueryClient } from "@tanstack/react-query";
-import { pluginIdsInCache } from "./signal-invalidation";
 import { describe, expect, it } from "bun:test";
+import { AppQueryClient } from "@checkstack/frontend-api/host";
 import { signalScopeMeta } from "@checkstack/signal-common/host";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { createInvalidationCoalescer, globalTimerScheduler } from "./invalidation-coalescer";
 import {
+  invalidateTarget,
   invalidationBucketKey,
+  pluginIdsInCache,
   queryMatchesResource,
   resolveEnvelopeResourceId,
   type QueryScopeView,
@@ -127,5 +130,80 @@ describe("pluginIdsInCache", () => {
     queryClient.setQueryData([["slo", "list"], { type: "query" }], []);
     queryClient.setQueryData(["session"], {});
     expect(pluginIdsInCache({ queryClient })).toEqual(["incident", "slo"]);
+  });
+});
+
+describe("invalidateTarget", () => {
+  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  // The times of the app divided by ten; `gapMs` is the time between signals.
+  for (const [what, gapMs] of [
+    ["never pause", 10],
+    ["pause just long enough for the window", 60],
+  ] as const) {
+    it(`updates a read slower than the longest wait while signals ${what}`, async () => {
+      const queryClient = new AppQueryClient();
+      let serverState = 0;
+      let running = 0;
+      let mostAtOnce = 0;
+      let requests = 0;
+      const observer = new QueryObserver(queryClient, {
+        queryKey: [["healthcheck", "getStatus"]],
+        queryFn: async () => {
+          requests += 1;
+          running += 1;
+          mostAtOnce = Math.max(mostAtOnce, running);
+          const answer = serverState;
+          await sleep(250);
+          running -= 1;
+          return answer;
+        },
+      });
+      const seen = new Set<number>();
+      const stop = observer.subscribe(({ data }) => {
+        if (data !== undefined) seen.add(data);
+      });
+      const coalescer = createInvalidationCoalescer({
+        windowMs: 30,
+        maxWaitMs: 200,
+        scheduler: globalTimerScheduler,
+        keyOf: invalidationBucketKey,
+        flush: ({ job }) => void invalidateTarget({ queryClient, target: job }),
+      });
+      try {
+        await sleep(300);
+        seen.clear();
+        const until = Date.now() + 1500;
+        while (Date.now() < until) {
+          serverState += 1;
+          coalescer.schedule({ job: { pluginId: "healthcheck" } });
+          await sleep(gapMs);
+        }
+        expect(seen.size).toBeGreaterThanOrEqual(2);
+        expect(mostAtOnce).toBe(1);
+
+        // The stream stopped: the page ends on the last state, then is quiet.
+        await sleep(1500);
+        expect(observer.getCurrentResult().data).toBe(serverState);
+        const settled = requests;
+        await sleep(400);
+        expect(requests).toBe(settled);
+      } finally {
+        coalescer.dispose();
+        stop();
+      }
+    });
+  }
+
+  it("refreshes only the queries of the resource it names", async () => {
+    const queryClient = new AppQueryClient();
+    const keyOf = (id: string) => [["logstream", "getStream"], { input: { id } }];
+    for (const id of [ID_A, ID_B]) queryClient.setQueryData(keyOf(id), "x");
+    const invalidated = () =>
+      [ID_A, ID_B].map((id) => queryClient.getQueryState(keyOf(id))?.isInvalidated);
+    await invalidateTarget({ queryClient, target: { pluginId: "logstream", resourceId: ID_A } });
+    expect(invalidated()).toEqual([true, false]);
+    await invalidateTarget({ queryClient, target: { pluginId: "logstream" } });
+    expect(invalidated()).toEqual([true, true]);
   });
 });

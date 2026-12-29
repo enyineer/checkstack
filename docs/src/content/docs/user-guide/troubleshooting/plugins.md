@@ -46,9 +46,10 @@ The GitHub installer fetches a release asset by URL. Failures here are almost al
 
 **Fix**:
 
-1. Check the Checkstack container can reach `https://github.com` and `https://objects.githubusercontent.com` outbound.
-2. For private repos, the release asset must be accessible without auth, or you must name the environment variable that holds a GitHub token in the **Token env var name** field of the GitHub release tab on **Settings > Platform > Plugins > Install plugin** (`/settings/plugins/install`).
-3. Verify the release URL points to a `.tgz` asset, not a source archive.
+1. Check the Checkstack container can reach `https://api.github.com`, `https://github.com` and `https://objects.githubusercontent.com` outbound.
+2. For private repos, the release asset must be accessible without auth, or you must name the environment variable that holds a GitHub token in the **Token env var name** field of the GitHub release tab on **Settings > Platform > Plugins > Install plugin** (`/settings/plugins/install`). The variable must be `GITHUB_TOKEN` or start with `GITHUB_TOKEN_`; a token under any other name is refused, so rename the variable.
+3. For GitHub Enterprise, name the host the token belongs to in a second variable with `_HOST` at the end, for example `GITHUB_TOKEN_GHE_HOST=github.example.com` for the token in `GITHUB_TOKEN_GHE`. Without it, Checkstack does not send the token to your host. See [Private GitHub repositories and GitHub Enterprise](/checkstack/user-guide/guides/install-a-plugin/#private-github-repositories-and-github-enterprise).
+4. Verify the release URL points to a `.tgz` asset, not a source archive.
 
 ### Symptom: install warns about install scripts
 

@@ -818,12 +818,13 @@ export class PluginManager {
     if (!runtimePlugins || !instanceStates) return;
     await instanceStates.heartbeat();
     const running: RunningPlugin[] = [];
+    const failed: Array<Parameters<RuntimePlugins["noteFailed"]>[0]> = [];
     for (const rows of groupByBundle(await this.installedRows())) {
       const skipped = rows
         .map((row) => this.skippedPlugins.get(row.name))
         .find((entry) => entry !== undefined);
       if (skipped) {
-        runtimePlugins.noteFailed({ rows, code: skipped.code });
+        failed.push({ rows, code: skipped.code });
       } else {
         const pending = rows
           .map((row) => started.get(row.name))
@@ -856,7 +857,9 @@ export class PluginManager {
         });
       }
     }
+    // In this order: a failure is remembered with what ran at that time.
     runtimePlugins.adopt(running);
+    for (const entry of failed) runtimePlugins.noteFailed(entry);
   }
 
   /** Every installed package that should run, from the shared table. */

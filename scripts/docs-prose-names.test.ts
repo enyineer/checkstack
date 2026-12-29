@@ -26,6 +26,8 @@ const FOREIGN: Record<string, string> = {
   tokenEncryptionSecret: "a setting of the Backstage plugin",
   GITHUB_TOKEN_PUBLIC: "a variable the reader names",
   GITHUB_TOKEN_GHE: "a variable the reader names",
+  GITHUB_TOKEN_: "the prefix of variables the reader names",
+  GITHUB_TOKEN_HOST: "a variable the reader names",
   ENV_NAME: "a variable the reader names",
   someId: "an example of a rejected test query",
   CreateSchema: "the reader's own schema",

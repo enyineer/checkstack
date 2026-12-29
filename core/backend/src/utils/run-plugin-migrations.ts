@@ -52,8 +52,14 @@ export interface RunPluginMigrationsArgs {
     config: { migrationsFolder: string; migrationsSchema: string },
   ) => Promise<void>;
   /**
+   * The plugin was installed by an administrator. Its tables were never in
+   * `public`, so a table there with the same name belongs to somebody else.
+   */
+  runtimeInstalled?: boolean;
+  /**
    * Moves the plugin's objects that earlier deploys left in `public` into the
-   * plugin schema, before migrations run. Injectable for tests.
+   * plugin schema, before migrations run. Not called for a plugin that is
+   * `runtimeInstalled`. Injectable for tests.
    */
   relocateLegacyObjects?: (args: {
     client: PoolClient;
@@ -184,7 +190,8 @@ const defaultRelocateLegacyObjects = async ({
  * fully-qualified `ALTER ... SET SCHEMA` (so it needs no search_path of its
  * own). After it runs, everything the plugin owns lives in the plugin schema
  * and the strict search_path resolves cleanly. It is idempotent, so fresh and
- * already-migrated installs are no-ops.
+ * already-migrated installs are no-ops. A plugin an administrator installed
+ * skips this: objects are matched by name, and it has none in `public`.
  *
  * ## Online index builds and the migration lock
  *
@@ -212,6 +219,7 @@ export async function runPluginMigrations({
   migrationsSchema,
   createMigrationDb = (client) => drizzle(client),
   migrate = defaultMigrate,
+  runtimeInstalled = false,
   relocateLegacyObjects = defaultRelocateLegacyObjects,
   buildIndexesOnline = defaultBuildIndexesOnline,
   migrationLock = advisoryMigrationLock,
@@ -237,11 +245,13 @@ export async function runPluginMigrations({
 
     // Move any of this plugin's objects that earlier deploys left in `public`
     // into the plugin schema, so the strict search_path below resolves them.
-    await relocateLegacyObjects({
-      client,
-      schema: migrationsSchema,
-      migrationsFolder,
-    });
+    if (!runtimeInstalled) {
+      await relocateLegacyObjects({
+        client,
+        schema: migrationsSchema,
+        migrationsFolder,
+      });
+    }
 
     // Strict search_path: plugin schema only, no `public` fallback.
     await client.query(`SET search_path = "${migrationsSchema}"`);

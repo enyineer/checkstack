@@ -42,6 +42,28 @@ const noOnline = {
 };
 
 describe("runPluginMigrations", () => {
+  it("looks for left-over tables in public only for a plugin that ships with the platform", async () => {
+    for (const { runtimeInstalled, expected } of [
+      { runtimeInstalled: true, expected: 0 },
+      { runtimeInstalled: false, expected: 1 },
+    ]) {
+      let relocations = 0;
+      await runPluginMigrations({
+        pool: { connect: async () => makeFakeClient().client },
+        migrationsFolder: "/x",
+        migrationsSchema: "plugin_x",
+        runtimeInstalled,
+        relocateLegacyObjects: async () => {
+          relocations++;
+        },
+        ...noOnline,
+        createMigrationDb: () => ({}) as unknown as MigrationDb,
+        migrate: async () => {},
+      });
+      expect(relocations).toBe(expected);
+    }
+  });
+
   it("runs the migrator on a single pinned connection with a strict search_path set first", async () => {
     const { client, queries, isReleased } = makeFakeClient();
 

@@ -16,9 +16,9 @@ import {
   type InvalidationCoalescer,
 } from "./invalidation-coalescer";
 import {
+  invalidateTarget,
   invalidationBucketKey,
   pluginIdsInCache,
-  queryMatchesResource,
   resolveEnvelopeResourceId,
   type InvalidationTarget,
 } from "./signal-invalidation";
@@ -33,13 +33,19 @@ import {
  *
  * During active health checking, many `healthcheck` signals arrive in a short
  * burst; without coalescing each one invalidates `[["healthcheck"]]` and every
- * catalog subscriber refetches `getBulkSystemHealthStatus`, with rapid
- * successive invalidations cancelling the in-flight fetch (503s) and refetching
- * again. 300ms collapses such a burst into a single trailing refetch while
- * staying well below human-perceptible latency, so an isolated lone signal
- * still refreshes the UI within a third of a second.
+ * catalog subscriber refetches `getBulkSystemHealthStatus` over and over. 300ms
+ * collapses such a burst into a single trailing refetch while staying well below
+ * human-perceptible latency, so an isolated lone signal still refreshes the UI
+ * within a third of a second.
  */
 const INVALIDATION_WINDOW_MS = 300;
+
+/**
+ * The longest an invalidation waits. A large instance completes a health check
+ * run more often than every 300ms, all day: without this limit the window would
+ * never close and an open page would keep its old state.
+ */
+const INVALIDATION_MAX_WAIT_MS = 2000;
 
 /**
  * Subscribes to every incoming signal and invalidates the matching plugin's
@@ -67,11 +73,12 @@ const INVALIDATION_WINDOW_MS = 300;
  *
  * Both passes are routed through a per-bucket trailing-debounce coalescer keyed
  * on `pluginId` + `resourceId`, so a burst of signals for the SAME resource
- * triggers a single `invalidateQueries`, while distinct resources stay
+ * triggers a single `invalidateQueries` (a stream that never pauses, one every
+ * two seconds), while distinct resources stay
  * independent (stream A's burst never collapses stream B's, nor degrades into a
  * blanket invalidation). Invalidation is idempotent, so this is
- * correctness-preserving - it only removes redundant, mutually-cancelling
- * in-flight refetches.
+ * correctness-preserving - it only removes redundant refetches. A refetch that
+ * still runs is never canceled (see {@link invalidateTarget}).
  *
  * When the live connection comes back after an interruption, the queries of
  * every plugin are invalidated the same way.
@@ -95,26 +102,11 @@ export function SignalAutoInvalidator(): React.ReactNode {
   if (coalescerRef.current === null) {
     coalescerRef.current = createInvalidationCoalescer({
       windowMs: INVALIDATION_WINDOW_MS,
+      maxWaitMs: INVALIDATION_MAX_WAIT_MS,
       scheduler: globalTimerScheduler,
       keyOf: invalidationBucketKey,
-      flush: ({ job }) => {
-        const { pluginId, resourceId } = job;
-        if (resourceId === undefined) {
-          queryClientRef.current.invalidateQueries({ queryKey: [[pluginId]] });
-          return;
-        }
-        // Resource-scoped: restrict to the plugin's cache with the queryKey
-        // filter (AND semantics), then keep only queries matching this resource
-        // or the whole-plugin opt-in.
-        queryClientRef.current.invalidateQueries({
-          queryKey: [[pluginId]],
-          predicate: (query) =>
-            queryMatchesResource({
-              query: { queryHash: query.queryHash, meta: query.meta },
-              resourceId,
-            }),
-        });
-      },
+      flush: ({ job }) =>
+        void invalidateTarget({ queryClient: queryClientRef.current, target: job }),
     });
   }
 

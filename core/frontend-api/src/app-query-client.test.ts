@@ -174,6 +174,58 @@ describe("AppQueryClient", () => {
     expect(list.requests()).toBe(2);
   });
 
+  it("cancelRefetch false: shows the running answer, then asks once more", async () => {
+    const client = new AppQueryClient();
+    const list = setup(client);
+    stop = list.stop;
+    await list.answer(["a"]);
+    const changed = () =>
+      void client.invalidateQueries({ queryKey: [["auth"]] }, { cancelRefetch: false });
+    changed();
+    expect(list.requests()).toBe(2);
+    // More changes while the refetch runs: it is neither canceled nor repeated.
+    for (let i = 0; i < 5; i += 1) changed();
+    expect(list.requests()).toBe(2);
+    await list.answer(["b"]);
+    expect(list.observer.getCurrentResult().data).toEqual(["b"]);
+    expect(list.requests()).toBe(3);
+    await list.answer(["c"]);
+    expect(list.observer.getCurrentResult().data).toEqual(["c"]);
+    expect(list.requests()).toBe(3);
+  });
+
+  it("cancelRefetch false: asks again when the running refetch fails", async () => {
+    const client = new AppQueryClient();
+    const list = setup(client);
+    stop = list.stop;
+    await list.answer(["a"]);
+    for (let i = 0; i < 2; i += 1) {
+      void client.invalidateQueries({ queryKey: [["auth"]] }, { cancelRefetch: false });
+    }
+    await list.fail();
+    expect(list.requests()).toBe(3);
+    await list.answer(["b"]);
+    expect(list.observer.getCurrentResult().data).toEqual(["b"]);
+    expect(list.requests()).toBe(3);
+  });
+
+  it("cancelRefetch false: a fetch that replaced the running one is kept", async () => {
+    const client = new AppQueryClient();
+    const list = setup(client);
+    stop = list.stop;
+    await list.answer(["a"]);
+    for (let i = 0; i < 2; i += 1) {
+      void client.invalidateQueries({ queryKey: [["auth"]] }, { cancelRefetch: false });
+    }
+    // A save on the page cancels the running refetch and starts its own.
+    void client.invalidateQueries({ queryKey: [["auth"]] });
+    await list.answer(["canceled"]);
+    expect(list.requests()).toBe(3);
+    await list.answer(["b"]);
+    expect(list.observer.getCurrentResult().data).toEqual(["b"]);
+    expect(list.requests()).toBe(3);
+  });
+
   it("only marks the query stale with refetchType none", async () => {
     const client = new AppQueryClient();
     const list = setup(client);

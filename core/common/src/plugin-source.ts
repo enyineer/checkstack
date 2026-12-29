@@ -69,9 +69,7 @@ export const githubPluginSourceSchema = z.object({
   /**
    * Optional API base URL for GitHub Enterprise installs (e.g.
    * `https://github.example.com/api/v3`). When omitted, the public
-   * `https://api.github.com` endpoint is used. Asset download URLs are
-   * always taken from the release response, so they automatically point
-   * at the same host as the API.
+   * `https://api.github.com` endpoint is used.
    */
   apiBaseUrl: z
     .string()
@@ -84,13 +82,20 @@ export const githubPluginSourceSchema = z.object({
   /**
    * Optional name of an env var holding a Personal Access Token. Defaults
    * to `GITHUB_TOKEN`. Useful when the platform needs to talk to several
-   * different GitHub instances with different tokens.
+   * different GitHub instances with different tokens. Only names made for this
+   * purpose are accepted, so a source cannot name another secret of the server.
    */
   tokenEnvVar: z
     .string()
     .max(200)
+    .regex(
+      /^GITHUB_TOKEN(_[A-Za-z0-9_]+)?$/,
+      "Use GITHUB_TOKEN or a name that starts with GITHUB_TOKEN_.",
+    )
     .optional()
-    .describe("Token env var name (defaults to GITHUB_TOKEN)"),
+    .describe(
+      "Token env var name (GITHUB_TOKEN or GITHUB_TOKEN_<name>, defaults to GITHUB_TOKEN)",
+    ),
 });
 /**
  * The id of an install source: a built-in (`npm`, `tarball`, `github`) or a
