@@ -14,10 +14,10 @@ must follow.
 |----------|---------|--------------|
 | `pr-checks.yml` | Pull request into `main` | Every gate a PR must pass, aggregated into one `Report` check |
 | `release-preflight.yml` | Called first by `release.yml` and `release-candidate.yml`, or manual (`gh workflow run release-preflight.yml --ref <branch>`) | Builds all four images on both platforms, pushes them untagged by digest, then boots and tests the amd64 images (core ready, satellite start, Chromium launch, the browser image end-to-end specs, the upgrade of filled 0.149.0 and candidate instances). Releases nothing |
-| `release.yml` | Push to `main` | The `version` job opens or updates the Version Packages PR without an approval. Once that PR is merged and a package version is missing from npm, the `preflight` job tests the images of that exact commit. Only when it is green does the `release` job (in the `npm-publish` environment) publish to npm and push the git tags, then the tested images are tagged and the GitHub release is created |
+| `release.yml` | Push to `main`, or manual to repeat a release | The `version` job opens or updates the Version Packages PR without an approval. Once that PR is merged and the version has no `v<version>` git tag yet, the `preflight` job tests the images of that exact commit. Only when it is green does the `release` job (in the `npm-publish` environment) publish to npm and push the package git tags. Then the `tag` job creates `v<version>` on that commit, the tested images are tagged and the GitHub release is created |
 | `release-candidate.yml` | Manual (`workflow_dispatch`) | Picks the next `v<version>-rc.<n>`, runs the preflight on the commit, tags the tested images with the candidate version only (never `latest`), creates the git tag, publishes the npm packages under the `rc` dist-tag and creates a GitHub pre-release, so a branch can be deployed and tried before it is merged. The npm job runs in the `npm-publish` environment |
 | `deploy-docs.yml` | Push to `main` touching `docs/` or `core/ui/` | Builds the docs and Storybook, then deploys them to GitHub Pages |
-| `deploy-usage-ingest.yml` | Called by `release.yml` when a stable release was published (never for a release candidate), or manual | Tests the usage-reporting ingest Worker, applies its D1 migrations and deploys it to Cloudflare (environment `usage-ingest`, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), then applies the rate-limiting rules from `core/usage-ingest/edge/rate-limits.ts` |
+| `deploy-usage-ingest.yml` | Called by `release.yml` for the newest stable release (never for a release candidate), or manual | Tests the usage-reporting ingest Worker, applies its D1 migrations and deploys it to Cloudflare (environment `usage-ingest`, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), then applies the rate-limiting rules from `core/usage-ingest/edge/rate-limits.ts` |
 | `security-maintenance.yml` | Daily, 06:00 UTC | Scans the published image and the dependency graph, runs zizmor's online workflow audits, prunes redundant overrides, opens remediation PRs (see [Security maintenance](/checkstack/developer-guide/tooling/security-maintenance/)) |
 | `renovate-changeset.yml` | Renovate lock-file-maintenance PR | Writes the changeset that makes a lockfile refresh release |
 | `sync-backstage-docs.yml` | Daily, 05:17 UTC, manual, or when the Backstage plugin is released | Moves the pin of the [Backstage plugin docs](/checkstack/developer-guide/tooling/backstage-docs-sync/) to its latest release, regenerates the docs index and opens a PR |
@@ -78,17 +78,17 @@ A release must never burn a git tag, an npm publish or an image tag on an image 
 release-candidate.yml                 release.yml (push to main)
   plan (next rc number)                 version (Version Packages PR)
     preflight                             preflight   (only when a release is due)
-      publish-images (tag the digests)      release     (npm publish, git tags)
-        tag (git tag on the tested sha)       docker-merge (tag the digests)
-          npm (rc dist-tag, approval)           deploy-usage-ingest, create-github-release
-            github-prerelease
+      publish-images (tag the digests)      release     (npm publish, approval)
+        tag (git tag on the tested sha)       tag       (v<version> on the released sha)
+          npm (rc dist-tag, approval)           docker-merge (tag the digests), deploy-usage-ingest
+            github-prerelease                     create-github-release
 ```
 
 The preflight runs these jobs:
 
 1. `guards`: the Dockerfile guard tests and `docker build --check` for all four Dockerfiles.
 2. `build`: eight native builds (four images, amd64 on `ubuntu-latest`, arm64 on `ubuntu-24.04-arm`), each pushed **untagged by digest**.
-3. `test-images`: pulls the amd64 digests, boots `checkstack` against Postgres and waits for `/.checkstack/ready`, starts `checkstack-satellite`, and launches the Chromium of both `-browser` images (the installed version goes into the job summary).
+3. `test-images`: pulls the amd64 digests, boots `checkstack` against Postgres and waits for `/.checkstack/ready`, starts `checkstack-satellite`, runs `ping` in all four images, and launches the Chromium of both `-browser` images (the installed version goes into the job summary).
 4. `test-browser-images`: runs `core/e2e/satellite-browser-image.e2e.it.test.ts` and `core/e2e/browser-editor-image.e2e.it.test.ts` against the pushed `-browser` digests.
 5. `test-upgrade`: `core/e2e/upgrade/run.ts` starts the released 0.149.0 image and the last release candidate, fills them through their own APIs, and starts the images under test on that data. Everything must read the same and keep working with no manual step. It also covers a boot that dies halfway, two pods starting at once, an old and a new pod side by side, a large history, the new satellite on the old core, BullMQ jobs that sat in Redis for weeks (`queue-leftovers.ts`), and plugins installed at runtime (`installed-plugins.ts`). Extend a seed (`seed-0.149.ts`, `seed-candidate.ts`) and its `verify` file when you change something that is stored.
 
@@ -99,6 +99,31 @@ The shipped bytes are the tested bytes: the publish stage (the `publish-image-ta
 ```bash
 gh workflow run release-preflight.yml --ref my-branch
 ```
+
+## Repeat or complete a release
+
+The git tag `v<version>` says which commit a version is. `scripts/release-plan.ts` reads it to decide what a run may do:
+
+| `v<version>` | What `release.yml` does |
+|--------------|-------------------------|
+| Does not exist | Everything, however much an earlier attempt finished. Packages that are already on npm are skipped, and package git tags that attempt did not push are pushed |
+| On the commit of the run | The same: it repeats the release of that commit |
+| On another commit | Never touches the images, the GitHub release or the usage worker. A push publishes packages that are new to npm; a manual run fails |
+
+When a release stops halfway, re-run the failed jobs of that run. When that is no longer possible (the tested image digests are kept for 7 days), start the workflow again:
+
+```bash
+# v1.0.0 exists: rebuild, test and tag the images of exactly that commit again
+gh workflow run release.yml --ref v1.0.0
+
+# v1.0.0 does not exist yet: finish the release from main
+gh workflow run release.yml --ref main
+```
+
+A manual run is refused on any other branch, on a commit with pending changesets, and on a commit that is not the released one, so unreleased code can never replace the images of a published version. Every run passes the preflight and the `npm-publish` approval. `latest` only moves to the highest released version, so repeating an older release leaves it alone.
+
+> [!NOTE]
+> GitHub may refuse to let the workflow create the tag when `main` has moved on in the meantime. The `tag` job then prints the `git push` command: run it, then re-run the failed jobs.
 
 ## Release candidates
 

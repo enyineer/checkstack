@@ -20,10 +20,13 @@ const PREFLIGHT_FILE = "./.github/workflows/release-preflight.yml";
 interface Step {
   uses?: string;
   run?: string;
+  env?: Record<string, string>;
   with?: Record<string, unknown>;
 }
 interface Job {
   needs?: string | string[];
+  if?: string;
+  environment?: string;
   uses?: string;
   steps?: Step[];
   strategy?: { matrix?: { image?: string[]; include?: { image?: string }[] } };
@@ -71,7 +74,7 @@ export function irreversibleKind({ job }: { job: Job }): string | undefined {
     if (uses.startsWith("changesets/action") && step.with?.["publish"] !== undefined) {
       return "publishes npm and pushes git tags";
     }
-    if (/git\/refs|git tag\b|git push\b/.test(run)) return "pushes a git tag";
+    if (/create-git-tag\.sh|git\/refs|git tag\b|git push\b/.test(run)) return "pushes a git tag";
     if (uses.startsWith("./.github/actions/publish-image-tags") || /imagetools create/.test(run)) {
       return "tags a release image";
     }
@@ -144,6 +147,7 @@ describe("violations", () => {
 
   it("recognizes every irreversible shape", () => {
     expect(irreversibleKind({ job: { steps: [{ run: "gh api repos/x/git/refs -f ref=refs/tags/v1" }] } })).toBe("pushes a git tag");
+    expect(irreversibleKind({ job: { steps: [{ run: "scripts/create-git-tag.sh" }] } })).toBe("pushes a git tag");
     expect(irreversibleKind({ job: { steps: [{ uses: "./.github/actions/publish-image-tags" }] } })).toBe("tags a release image");
     expect(irreversibleKind({ job: { steps: [{ uses: "changesets/action@x", with: { publish: "bun run p" } }] } })).toBe("publishes npm and pushes git tags");
     expect(irreversibleKind({ job: { steps: [{ uses: "changesets/action@x", with: { version: "v" } }] } })).toBeUndefined();
@@ -162,6 +166,26 @@ describe("release workflows run the preflight first", () => {
   it("the version job of release.yml stays free of the preflight (the Version Packages PR never waits)", () => {
     const { jobs } = load({ file: "release.yml" });
     expect(transitiveNeeds({ jobs, job: "version" }).size).toBe(0);
+  });
+
+  it("release.yml: images, GitHub release and worker follow the approved publish and the tag on the released commit", () => {
+    const { jobs } = load({ file: "release.yml" });
+    expect(jobs["release"]?.environment).toBe("npm-publish");
+    expect(jobs["tag"]?.if).toBe("needs.version.outputs.release == 'true'");
+    const step = jobs["tag"]?.steps?.find((s) => s.run?.includes("create-git-tag.sh"));
+    expect(step?.env?.["SHA"]).toBe("${{ github.sha }}");
+    expect(needsOf({ job: jobs["tag"] ?? {} })).toContain("release");
+    for (const name of ["docker-merge", "create-github-release", "deploy-usage-ingest"]) {
+      expect(needsOf({ job: jobs[name] ?? {} })).toContain("tag");
+    }
+    // A status function (or a dispatch exception) in a condition would run a job
+    // although the approved job before it was skipped or failed.
+    for (const [name, job] of Object.entries(jobs)) {
+      expect({ name, bypass: /always|failure|cancelled|workflow_dispatch/.test(job.if ?? "") }).toEqual({
+        name,
+        bypass: false,
+      });
+    }
   });
 
   it("release-candidate.yml is started by hand, never by a tag push", () => {
@@ -197,6 +221,13 @@ describe("release workflows run the preflight first", () => {
       expect(Object.keys(part)).not.toContain("continue-on-error");
       expect(Object.keys(part)).not.toContain("if");
     }
+  });
+
+  it("the preflight pings with every image", () => {
+    const steps = Object.values(load({ file: "release-preflight.yml" }).jobs).flatMap((job) => job.steps ?? []);
+    const ping = steps.filter((step) => step.run?.includes("smoke-image.sh ping"));
+    expect(ping).toHaveLength(1);
+    expect(ping[0]?.run).toContain("checkstack checkstack-satellite checkstack-browser checkstack-satellite-browser");
   });
 
   it("the jobs that tag images cover every image the preflight builds", () => {

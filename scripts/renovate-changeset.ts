@@ -11,7 +11,7 @@
  * bakes in exactly the resolutions in `bun.lock`. That image is the artifact
  * carrying a vulnerable transitive dependency, and its tag is stamped from
  * `@checkstack/release`'s version. `release.yml` only builds it when
- * `changesets/action` actually PUBLISHED a public package, and
+ * that version is not released yet (it has no `v<version>` git tag), and
  * `scripts/inject-release.ts` only bumps `@checkstack/release` when some
  * changeset exists. Net effect: a lockfile-only PR merges to main, publishes
  * nothing, rebuilds nothing, and the fix never ships. Hence this script.
@@ -78,9 +78,9 @@ export const CHANGESET_STAMPED_PACKAGES = new Set<string>([
 
 /**
  * The public package(s) the changeset bumps purely to TRIGGER the Docker image
- * rebuild. `release.yml` builds the image only when `changesets/action` actually
- * PUBLISHED a public package, so the changeset needs at least one public bump to
- * fire. It does NOT need one per affected package: every workspace publishes RAW
+ * rebuild. `release.yml` builds the image only for a version that is not released
+ * yet, and `scripts/inject-release.ts` bumps that version only when a changeset
+ * exists, so the refresh needs at least one public bump to fire. It does NOT need one per affected package: every workspace publishes RAW
  * SOURCE and resolves its transitive deps from `package.json` ranges at the
  * consumer's install time, so a lock-file refresh changes NO published artifact
  * - only the image, which is built `--frozen-lockfile`. Charging every reachable
