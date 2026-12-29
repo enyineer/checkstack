@@ -35,7 +35,7 @@ const buildContext = (
     ...overrides,
   }) as ReconcileContext;
 
-const stubService = () => {
+const stubService = ({ overridden = [] }: { overridden?: string[] } = {}) => {
   const updateAnomalyConfig = mock(async () => ({}));
   const updateAnomalyAssignmentConfig = mock(async () => ({}));
   return {
@@ -44,6 +44,7 @@ const stubService = () => {
     service: {
       updateAnomalyConfig,
       updateAnomalyAssignmentConfig,
+      listOverriddenConfigurationIds: async () => overridden,
     } as unknown as AnomalyService,
   };
 };
@@ -202,19 +203,29 @@ describe("buildSystemAnomalyExtension", () => {
     ).rejects.toThrow(/Cannot resolve Healthcheck ref "missing"/);
   });
 
-  it("is a no-op for empty/undefined specs", async () => {
-    await extension.reconcile({
-      entity: {} as never,
-      extensionSpec: [],
-      entityId: "sys-1",
-      context: buildContext(),
-    });
-    await extension.reconcile({
-      entity: {} as never,
-      extensionSpec: undefined,
-      entityId: "sys-1",
-      context: buildContext(),
-    });
-    expect(stub.updateAnomalyAssignmentConfig).not.toHaveBeenCalled();
+  it("removes the overrides that are no longer listed, all of them for an empty list", async () => {
+    const sync = async (extensionSpec: Parameters<typeof extension.reconcile>[0]["extensionSpec"]) => {
+      const stored = stubService({ overridden: ["cfg-cpu", "cfg-old"] });
+      await buildSystemAnomalyExtension({
+        getConfigWriter: () => writerOver(stored),
+      }).reconcile({
+        entity: {} as never,
+        extensionSpec,
+        entityId: "sys-1",
+        context: buildContext({ resolveEntityRef: async () => "cfg-cpu" }),
+      });
+      return stored.updateAnomalyAssignmentConfig.mock.calls as unknown[];
+    };
+    expect(
+      await sync([{ healthcheckRef: { kind: "Healthcheck", name: "hc-cpu" }, enabled: false }]),
+    ).toEqual([
+      ["sys-1", "cfg-cpu", { enabled: false }],
+      ["sys-1", "cfg-old", {}],
+    ]);
+    expect(await sync([])).toEqual([
+      ["sys-1", "cfg-cpu", {}],
+      ["sys-1", "cfg-old", {}],
+    ]);
+    expect(await sync(undefined)).toEqual([]);
   });
 });

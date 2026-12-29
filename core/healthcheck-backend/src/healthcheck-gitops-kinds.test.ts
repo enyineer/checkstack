@@ -1176,22 +1176,27 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
     expect(mockService.associations[0]?.notificationPolicy).toBeUndefined();
   });
 
-  it("skips when extensionSpec is empty", async () => {
+  it("an empty list unassigns every check, an omitted one changes nothing", async () => {
     const ext = buildExtension();
+    const sync = (extensionSpec: Parameters<typeof ext.reconcile>[0]["extensionSpec"]) =>
+      ext.reconcile({
+        entity: {
+          apiVersion: CHECKSTACK_API_VERSION,
+          kind: "System",
+          metadata: { name: "my-system" },
+          spec: {},
+        },
+        extensionSpec,
+        entityId: "sys-123",
+        context: contextWithRefs,
+      });
 
-    await ext.reconcile({
-      entity: {
-        apiVersion: CHECKSTACK_API_VERSION,
-        kind: "System",
-        metadata: { name: "my-system" },
-        spec: {},
-      },
-      extensionSpec: [],
-      entityId: "sys-123",
-      context: mockContext,
-    });
+    await sync([{ ref: { kind: "Healthcheck", name: "db-check" } }]);
+    await sync(undefined);
+    expect(mockService.associations).toHaveLength(1);
 
-    expect(mockService.associateSystem).not.toHaveBeenCalled();
+    await sync([]);
+    expect(mockService.associations).toEqual([]);
   });
 });
 
@@ -1432,7 +1437,7 @@ describe("GitOps: check-level assignment defaults", () => {
     });
   });
 
-  it("an update without defaults clears them (declarative)", async () => {
+  it("an update without collectors or defaults clears them (declarative)", async () => {
     const service = createMockService();
     service.configs.push({
       id: "hc-existing",
@@ -1455,5 +1460,6 @@ describe("GitOps: check-level assignment defaults", () => {
       context: mockContext,
     });
     expect(service.updateConfiguration.mock.calls[0]?.[1].assignmentDefaults).toEqual({});
+    expect(service.updateConfiguration.mock.calls[0]?.[1].collectors).toEqual([]);
   });
 });

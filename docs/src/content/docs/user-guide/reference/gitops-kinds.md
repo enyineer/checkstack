@@ -30,7 +30,7 @@ spec:                                  # Required. The fields of the kind.
 
 ## Omitting a field clears it
 
-GitOps is declarative. On every sync the manifest is the whole truth, so removing an optional field from it clears the stored value instead of keeping the last one. This applies to `metadata.description` and `spec.fields` of `System` and `Environment`, to a health check's `assignmentDefaults`, to an Automation's description and group, and to every secret field of a health check. The one exception is an extension namespace under `spec` (for example `groups`, `environments` or `dependencies`): leaving the whole namespace out means "this manifest does not manage it" and leaves the current state alone, while writing it as an empty list (`groups: []`) means "none" and removes everything.
+GitOps is declarative. On every sync the manifest is the whole truth, so removing an optional field from it clears the stored value instead of keeping the last one. This applies to `metadata.description` and `spec.fields` of `System` and `Environment`, to a health check's `collectors` and `assignmentDefaults`, to an Automation's description and group, and to every secret field of a health check. The one exception is an extension namespace under `spec` (for example `groups`, `environments` or `dependencies`): leaving the whole namespace out means "this manifest does not manage it" and leaves the current state alone, while writing it as an empty list (`groups: []`) means "none" and removes everything.
 
 ## References to other files
 
@@ -293,6 +293,9 @@ A field's `sensitivity` is a level, from most to fewest alerts: `very-high`, `hi
 ### `System.healthchecks` (healthcheck)
 
 Bind health checks to a system, with optional threshold and notification overrides.
+The list is the desired set: a check that is no longer listed is unassigned, and
+`healthchecks: []` unassigns every check. Omitting the namespace leaves the
+assignments untouched.
 A field you leave out follows the check's `assignmentDefaults` (see below), or
 the platform default when the check sets none. A field you set is an override
 for this system and survives a change of the defaults.
@@ -386,7 +389,7 @@ The Dependency Map UI disables Add/Edit/Delete for the source system's upstream 
 
 ### `System.anomaly` (anomaly)
 
-Per-assignment anomaly overrides ("exceptions"), keyed by `healthcheckRef`. Each entry maps to one System to Healthcheck assignment and its `AnomalySettings` partial.
+Per-assignment anomaly overrides ("exceptions"), keyed by `healthcheckRef`. Each entry maps to one System to Healthcheck assignment and its `AnomalySettings` partial. The list is the desired set: overrides of a check that is no longer listed are removed, and `anomaly: []` removes them all. Omitting the namespace leaves them untouched.
 
 ```yaml
 apiVersion: checkstack.io/v1

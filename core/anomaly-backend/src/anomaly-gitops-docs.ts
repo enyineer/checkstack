@@ -43,6 +43,7 @@ export const systemAnomalyExtensionDocs: KindExtensionDocs = {
   summary: "Override anomaly detection for one health check on this system.",
   description: [
     "Each entry is an **exception**: it overrides the check's anomaly settings only for this system's assignment of the referenced health check. Only the fields you list are overridden; everything else follows the check's own anomaly settings.",
+    "The list is the desired set: the exceptions of a check that is no longer listed are removed, and an empty list (`anomaly: []`) removes them all. Leaving `anomaly` out keeps them as they are.",
     "Use it for a system that is noisier or stricter than the rest, for example to silence notifications for a batch job while keeping the check for everyone else.",
   ].join("\n\n"),
   example: `apiVersion: checkstack.io/v1
