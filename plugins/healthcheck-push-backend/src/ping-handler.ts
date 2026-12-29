@@ -227,7 +227,7 @@ export function createPingHandler(deps: PingHandlerDeps) {
       id,
       at: now,
       // Only a check that expects start pings watches the run.
-      nextDeadline: config.expectStartPing
+      finishBy: config.expectStartPing
         ? runDeadline({ config, startedAt: now })
         : undefined,
     });

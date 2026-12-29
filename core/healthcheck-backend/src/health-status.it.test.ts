@@ -1,0 +1,449 @@
+/**
+ * Real-Postgres test of the path from a run to the status, the change events
+ * and the problem: the queue executor, the post-run path and the rollup
+ * recompute against real tables. Only the event transport is a stand-in (it
+ * compares and sends like the `defineEntity` handle, which has its own tests).
+ *
+ * Gated on CHECKSTACK_IT.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { resolve } from "node:path";
+import { z } from "zod";
+import { Versioned, secret, type InferClient } from "@checkstack/common";
+import type { CatalogApi } from "@checkstack/catalog-common";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
+import {
+  healthCheckHooks,
+  type CollectorRegistry,
+  type HealthCheckRegistry,
+} from "@checkstack/healthcheck-backend-api";
+import type { StateThresholds } from "@checkstack/healthcheck-common";
+import {
+  createMockLogger,
+  createMockSignalService,
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import { createStubHealthCheckCache } from "./cache-test-stub";
+import { createHealthEntityRead, type HealthEntityState } from "./health-entity";
+import { setHealthProblemHandle } from "./problem-reporter";
+import {
+  persistRunAndReact,
+  recomputeSystemRollupHealth,
+  setupHealthCheckWorker,
+  type HealthRunReaction,
+} from "./queue-executor";
+import { runRetentionJob } from "./retention-job";
+import * as schema from "./schema";
+import { HealthCheckService } from "./service";
+import { recordSystemEnvironments } from "./system-environments";
+
+const CHECK = "00000000-0000-4000-8000-0000000000b1";
+const SYSTEM = "shop";
+const AT_ONCE: StateThresholds = {
+  mode: "consecutive",
+  degraded: { minFailureCount: 1 },
+  unhealthy: { minFailureCount: 1 },
+};
+type WorkerProps = Parameters<typeof setupHealthCheckWorker>[0];
+
+describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real Postgres)", () => {
+  let testDb: TestDb<typeof schema>;
+  let service: HealthCheckService;
+  /** What the check's target does. */
+  let connect: () => Promise<void> = async () => {};
+  let events: Array<{ id: string; from: string | undefined; to: string }> = [];
+  let sendFails = false;
+  const logger = createMockLogger();
+  const cache = createStubHealthCheckCache();
+  const signalService = createMockSignalService();
+  const advisoryLock: WorkerProps["advisoryLock"] = {
+    tryAcquire: async () => ({ release: async () => {} }),
+    withXactLock: ({ fn }) => fn(),
+  };
+
+  const strategy = {
+    id: "it",
+    label: "IT",
+    connectionIsTheCheck: true,
+    config: new Versioned({
+      version: 1,
+      schema: z.object({
+        timeout: z.number().default(30_000),
+        password: secret({ id: "password" }).optional(),
+      }),
+    }),
+    createClient: async () => {
+      await connect();
+      return { client: { exec: async () => ({}) }, close: async () => {} };
+    },
+  };
+  const registry = { getStrategy: () => strategy } as unknown as HealthCheckRegistry;
+  const collectorRegistry = { getCollector: () => undefined } as unknown as CollectorRegistry;
+
+  /** Compares with `previous` (else the state before the write) and sends a change. */
+  const handle = {
+    mutate: async ({
+      id,
+      apply,
+      previous,
+    }: {
+      id: string;
+      apply: () => Promise<HealthEntityState>;
+      previous?: () => Promise<HealthEntityState | undefined>;
+    }) => {
+      const before = (await previous?.()) ?? (await createHealthEntityRead({ service })([id]))[id];
+      const next = await apply();
+      if (before && before.status !== next.status) {
+        if (sendFails) throw new Error("queue unavailable");
+        events.push({ id, from: before.status, to: next.status });
+      }
+      return next;
+    },
+  } as unknown as EntityHandle<HealthEntityState>;
+
+  const deps = () => ({
+    db: testDb.db,
+    service,
+    cache,
+    signalService,
+    getHealthEntity: () => handle,
+    getEmitHook: () => undefined,
+    collectorRegistry,
+    advisoryLock,
+    logger,
+  });
+  const run = (overrides: Partial<HealthRunReaction> = {}) =>
+    persistRunAndReact({
+      ...deps(),
+      systemId: SYSTEM,
+      systemName: "Shop",
+      configId: CHECK,
+      environmentId: null,
+      status: "healthy",
+      result: { status: "healthy" },
+      sourceLabel: "Local",
+      runTimestamp: new Date(),
+      ...overrides,
+    });
+  const recompute = (throwOnFailure = false) =>
+    recomputeSystemRollupHealth({ ...deps(), systemId: SYSTEM, throwOnFailure });
+  const query = async (text: string, values: unknown[] = []) =>
+    (await testDb.pool.query(text, values)).rows;
+  const status = async (environmentId?: string | null) =>
+    (await service.getSystemHealthStatus(SYSTEM, environmentId)).status;
+
+  async function assign({
+    thresholds = AT_ONCE,
+    includeLocal = true,
+    satelliteIds = null,
+    config = {},
+  }: {
+    thresholds?: StateThresholds;
+    includeLocal?: boolean;
+    satelliteIds?: string[] | null;
+    config?: Record<string, unknown>;
+  } = {}) {
+    await query(
+      `INSERT INTO health_check_configurations (id, name, strategy_id, config, interval_seconds)
+       VALUES ($1, 'API', 'it', $2, 60)`,
+      [CHECK, JSON.stringify(config)],
+    );
+    await query(
+      `INSERT INTO system_health_checks (system_id, configuration_id, state_thresholds, include_local, satellite_ids)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        SYSTEM,
+        CHECK,
+        JSON.stringify({ version: 1, data: thresholds }),
+        includeLocal,
+        satelliteIds ? JSON.stringify(satelliteIds) : null,
+      ],
+    );
+  }
+
+  /** The job of one environment, as the queue would hand it to a pod. */
+  async function tick({
+    environmentId = null,
+    environments = [],
+    ...overrides
+  }: Partial<WorkerProps> & {
+    environmentId?: string | null;
+    environments?: Array<{ id: string; name: string }>;
+  } = {}) {
+    let handler: Parameters<WorkerProps["registerWorker"]>[0]["handler"] | undefined;
+    await setupHealthCheckWorker({
+      ...deps(),
+      registry,
+      registerWorker: ((worker) => {
+        handler = worker.handler as typeof handler;
+      }) as WorkerProps["registerWorker"],
+      catalogClient: {
+        getSystem: async () => ({ id: SYSTEM, name: "Shop", metadata: {} }),
+        resolveSystemEnvironments: async () => environments,
+      } as unknown as InferClient<typeof CatalogApi>,
+      slowCheckRuntime: null,
+      ...overrides,
+    });
+    await handler?.({ data: { configId: CHECK, systemId: SYSTEM, environmentId } } as never);
+  }
+
+  beforeAll(async () => {
+    testDb = await withTestDb({ schema, migrationsFolder: resolve(import.meta.dir, "../drizzle") });
+    service = new HealthCheckService(testDb.db, registry, collectorRegistry);
+  });
+  afterAll(async () => {
+    await testDb?.dispose();
+  });
+  beforeEach(async () => {
+    events = [];
+    sendFails = false;
+    connect = async () => {};
+    await query(
+      "TRUNCATE health_check_configurations, health_check_announced_states, health_check_system_environments CASCADE",
+    );
+  });
+  afterEach(() => setHealthProblemHandle(undefined));
+
+  describe("change events", () => {
+    it("announces the system's change although the runs were stored before the recompute", async () => {
+      await assign();
+      await run({ environmentId: "prod" });
+      await recompute();
+      events = [];
+
+      await run({ environmentId: "prod", status: "unhealthy" });
+      await recompute();
+      expect(events).toEqual([
+        { id: "shop::prod", from: "healthy", to: "unhealthy" },
+        { id: "shop", from: "healthy", to: "unhealthy" },
+      ]);
+      // Told once: neither a repeated recompute nor another failing run repeats it.
+      await recompute();
+      await run({ environmentId: "prod", status: "unhealthy" });
+      expect(events).toHaveLength(2);
+    });
+
+    it("sends a change that could not be sent again", async () => {
+      await assign();
+      await run({ environmentId: "prod" });
+      await recompute();
+      await run({ environmentId: "prod", status: "unhealthy" });
+      events = [];
+      sendFails = true;
+      await expect(recompute(true)).rejects.toThrow("queue unavailable");
+      sendFails = false;
+      await recompute(true);
+      expect(events).toEqual([{ id: "shop", from: "healthy", to: "unhealthy" }]);
+    });
+
+    it("tells that a system whose only failing check was paused is no longer down", async () => {
+      await assign();
+      await run({ status: "unhealthy" });
+      await recompute();
+      events = [];
+      await query("UPDATE health_check_configurations SET paused = true");
+      await recompute();
+      expect(events).toEqual([{ id: "shop", from: "unhealthy", to: "unknown" }]);
+    });
+  });
+
+  describe("which runs speak for the status", () => {
+    it("a stored run from the future does not hide a new failure", async () => {
+      await assign();
+      await query(
+        `INSERT INTO health_check_runs (id, configuration_id, system_id, status, timestamp)
+         SELECT gen_random_uuid(), $1, $2, 'healthy', now() + (n || ' minutes')::interval
+         FROM generate_series(10, 120, 10) AS n`,
+        [CHECK, SYSTEM],
+      );
+      await run({ status: "unhealthy" });
+      expect(await status()).toBe("unhealthy");
+      const rows = await query("SELECT status, timestamp FROM health_check_runs ORDER BY timestamp DESC");
+      expect(rows[0].status).toBe("unhealthy");
+      expect(rows).toHaveLength(13);
+      // The same for a run that a satellite reports.
+      await query("UPDATE health_check_runs SET timestamp = timestamp + interval '1 hour'");
+      await service.insertSatelliteRun({
+        configId: CHECK,
+        systemId: SYSTEM,
+        environmentId: null,
+        status: "healthy",
+        result: {},
+        sourceId: "sat-1",
+        sourceLabel: "Berlin",
+        executedAt: new Date().toISOString(),
+      });
+      expect((await query("SELECT source_id FROM health_check_runs ORDER BY timestamp DESC"))[0].source_id).toBe("sat-1");
+    });
+
+    it("an environment the system has left no longer counts", async () => {
+      await assign();
+      await run({ environmentId: "old", status: "unhealthy" });
+      await run({ environmentId: "prod" });
+      // Never read from the catalog: nothing may be filtered out.
+      expect(await status()).toBe("unhealthy");
+      await recordSystemEnvironments({ db: testDb.db, systemId: SYSTEM, environmentIds: ["prod"] });
+      expect(await status()).toBe("healthy");
+      expect((await service.getSystemHealthOverview(SYSTEM)).checks[0]?.status).toBe("healthy");
+    });
+
+    it("the overview sees one failing environment among many, and agrees with the status", async () => {
+      await assign();
+      await run({ environmentId: "env-0", status: "unhealthy" });
+      for (let i = 1; i < 40; i++) await run({ environmentId: `env-${i}` });
+      expect(await status()).toBe("unhealthy");
+      const [check] = (await service.getSystemHealthOverview(SYSTEM)).checks;
+      expect(check?.status).toBe("unhealthy");
+      expect(check?.recentRuns.length).toBeLessThanOrEqual(25);
+    });
+
+    it("a check that needs more than 100 failures in a row can go down", async () => {
+      await assign({
+        thresholds: {
+          mode: "consecutive",
+          degraded: { minFailureCount: 120 },
+          unhealthy: { minFailureCount: 150 },
+        },
+      });
+      await query(
+        `INSERT INTO health_check_runs (id, configuration_id, system_id, status, timestamp)
+         SELECT gen_random_uuid(), $1, $2, 'unhealthy', now() - (n || ' seconds')::interval
+         FROM generate_series(1, 149) AS n`,
+        [CHECK, SYSTEM],
+      );
+      expect(await status()).toBe("degraded");
+      await run({ status: "unhealthy" });
+      expect(await status()).toBe("unhealthy");
+    });
+
+    it("refuses thresholds that can never be reached, but keeps stored ones working", async () => {
+      const impossible: StateThresholds = {
+        mode: "window",
+        windowSize: 5,
+        degraded: { minFailureCount: 2 },
+        unhealthy: { minFailureCount: 9 },
+      };
+      await assign();
+      const write = () =>
+        service.associateSystem({ systemId: SYSTEM, configurationId: CHECK, stateThresholds: impossible });
+      await expect(write()).rejects.toThrow("can never be reached");
+      await query("UPDATE system_health_checks SET state_thresholds = $1", [
+        JSON.stringify({ version: 1, data: impossible }),
+      ]);
+      // Sent back unchanged with another edit, and judged by what can be reached.
+      await write();
+      for (let i = 0; i < 5; i++) await run({ status: "unhealthy" });
+      expect(await status()).toBe("unhealthy");
+    });
+
+    it("counts the runs of each satellite in its own summary", async () => {
+      await assign();
+      for (const sourceId of ["sat-1", "sat-2"]) {
+        await service.insertSatelliteRun({
+          configId: CHECK,
+          systemId: SYSTEM,
+          environmentId: null,
+          status: sourceId === "sat-1" ? "healthy" : "unhealthy",
+          result: { message: "nul \u0000 and half \uD83D" },
+          sourceId,
+          sourceLabel: sourceId,
+          executedAt: new Date().toISOString(),
+        });
+      }
+      expect(
+        await query("SELECT source_id, healthy_count, unhealthy_count FROM health_check_aggregates ORDER BY 1"),
+      ).toEqual([
+        { source_id: "sat-1", healthy_count: 1, unhealthy_count: 0 },
+        { source_id: "sat-2", healthy_count: 0, unhealthy_count: 1 },
+      ]);
+    });
+  });
+
+  describe("the executor", () => {
+    it("records a failure for the environment it belongs to, with a message the database accepts", async () => {
+      await assign();
+      connect = async () => {
+        throw new Error("greeting \u0000 refused");
+      };
+      const emitted: unknown[] = [];
+      await tick({
+        environmentId: "prod",
+        environments: [{ id: "prod", name: "Production" }],
+        getEmitHook: () => async ({ hook, payload }) => {
+          if (hook.id === healthCheckHooks.checkFailed.id) emitted.push(payload);
+        },
+      });
+      // What a "health check failed" automation starts from.
+      expect(emitted).toEqual([
+        expect.objectContaining({ systemId: SYSTEM, configurationId: CHECK, status: "unhealthy", environmentId: "prod" }),
+      ]);
+      const rows = await query("SELECT status, environment_id, result->>'message' AS message FROM health_check_runs");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ status: "unhealthy", environment_id: "prod" });
+      expect(events).toContainEqual({ id: "shop::prod", from: expect.anything(), to: "unhealthy" });
+    });
+
+    it("reports a failure even when the run could not be prepared", async () => {
+      const reports: Array<{ key: unknown; condition: string }> = [];
+      setHealthProblemHandle({
+        report: async (report: { key: unknown; condition: string }) => {
+          reports.push(report);
+        },
+        findActive: async () => undefined,
+      } as never);
+      await assign({ config: { timeout: "soon" } });
+      await tick({ environmentId: "prod", environments: [{ id: "prod", name: "Production" }] });
+      expect(await query("SELECT status, environment_id FROM health_check_runs")).toEqual([
+        { status: "unhealthy", environment_id: "prod" },
+      ]);
+      expect(reports).toEqual([
+        expect.objectContaining({
+          condition: "bad",
+          key: { configurationId: CHECK, systemId: SYSTEM, environmentId: "prod" },
+        }),
+      ]);
+      expect(await query("SELECT to_status, environment_id FROM health_check_state_transitions")).toEqual([
+        { to_status: "unhealthy", environment_id: "prod" },
+      ]);
+    });
+
+    it("a secret store that never answers fails the run at its timeout", async () => {
+      await assign({ config: { timeout: 100, password: "${{ secrets.DB }}" } });
+      const never = () => new Promise<never>(() => {});
+      const silent = new Proxy({}, { get: (_, key) => (key === "then" ? undefined : never) });
+      const started = Date.now();
+      await tick({
+        environmentId: "prod",
+        environments: [{ id: "prod", name: "Production" }],
+        secretResolver: silent as WorkerProps["secretResolver"],
+        internalSecrets: silent as WorkerProps["internalSecrets"],
+      });
+      expect(Date.now() - started).toBeLessThan(5000);
+      const [row] = await query("SELECT status, environment_id, result::text AS result FROM health_check_runs");
+      expect(row).toMatchObject({ status: "unhealthy", environment_id: "prod" });
+      expect(row.result).toContain("timeout");
+    });
+
+    it("a satellite-only check whose satellites are gone stops being healthy", async () => {
+      await assign({ includeLocal: false, satelliteIds: ["sat-1"] });
+      await run({ sourceId: "sat-1", sourceLabel: "Berlin" });
+      expect(await status()).toBe("healthy");
+      await tick({ getOnlineSatelliteIds: async () => [] });
+      expect(await status()).not.toBe("healthy");
+      expect(
+        await query("SELECT source_id, source_label FROM health_check_runs ORDER BY timestamp DESC LIMIT 1"),
+      ).toEqual([{ source_id: "sat-1", source_label: "Berlin" }]);
+    });
+  });
+
+  it("removing the last check removes what was remembered about the system", async () => {
+    await assign();
+    await run();
+    await recompute();
+    await service.removeAllSystemAssociations(SYSTEM);
+    await runRetentionJob({ db: testDb.db, logger });
+    expect(await query("SELECT entity_id FROM health_check_announced_states")).toEqual([]);
+  });
+});

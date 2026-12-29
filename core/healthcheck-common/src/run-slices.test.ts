@@ -278,4 +278,18 @@ describe("selectEffectiveRunSlices", () => {
   test("no runs at all yields no slices", () => {
     expect(selectEffectiveRunSlices({ ...base, presentSlices: [] })).toEqual([]);
   });
+
+  test("drops an environment the system has left, unless nothing is known about it", () => {
+    const presentSlices: RunSliceKey[] = [
+      { environmentId: "prod", sourceId: null },
+      { environmentId: "old", sourceId: null },
+      { environmentId: "old", sourceId: "sat-1" },
+    ];
+    const select = (extra: { systemEnvironmentIds?: string[]; environmentScope?: string }) =>
+      selectEffectiveRunSlices({ ...base, environmentIds: null, presentSlices, ...extra });
+    expect(select({ systemEnvironmentIds: ["prod"] })).toEqual([{ environmentId: "prod", sourceId: null }]);
+    expect(select({})).toHaveLength(3);
+    // Asked for by name, it is still shown.
+    expect(select({ systemEnvironmentIds: ["prod"], environmentScope: "old" })).toHaveLength(2);
+  });
 });

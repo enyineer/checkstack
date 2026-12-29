@@ -42,7 +42,8 @@ export async function recordSystemEnvironments({
   environmentIds: string[];
 }): Promise<boolean> {
   const next = environmentIds.toSorted();
-  const known = (await readSystemEnvironments({ db, systemIds: [systemId] })).get(systemId);
+  const stored = await readSystemEnvironments({ db, systemIds: [systemId] });
+  const known = stored.get(systemId);
   if (known && known.length === next.length && known.every((id, i) => id === next[i])) {
     return false;
   }

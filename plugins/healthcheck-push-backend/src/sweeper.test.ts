@@ -74,6 +74,26 @@ describe("sweepMissedPings", () => {
     expect(recorder.missed[0]!.message).toContain("did not finish within 10 minutes");
   });
 
+  it("names the start of the run that did not finish, not of a later one", async () => {
+    const { store } = fakeStore([miss({ lastStartAt: new Date("2025-01-01T11:04:00Z") })]);
+    const recorder = createFakeRecorder({
+      config: pushConfig({ expectStartPing: true, maxRunSeconds: 600 }),
+    });
+    await sweepMissedPings({ store, recorder, logger });
+    expect(recorder.missed[0]!.message).toContain("started at 2025-01-01T10:55:00.000Z");
+  });
+
+  it("keeps the endpoint when its state cannot be read, and tries again", async () => {
+    const { store, calls } = fakeStore([miss()]);
+    const recorder = createFakeRecorder();
+    recorder.getSliceState = async () => {
+      throw new Error("catalog down");
+    };
+    expect(await sweepMissedPings({ store, recorder, logger })).toEqual({ recorded: 0, skipped: 0 });
+    expect(calls.removed).toEqual([]);
+    expect(calls.unclaimed).toEqual([{ id: "ep-1", deadline: DEADLINE }]);
+  });
+
   it("skips a paused check but still advances, so resuming owes no miss", async () => {
     const { store, calls } = fakeStore([miss()]);
     const recorder = createFakeRecorder();

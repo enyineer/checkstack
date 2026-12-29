@@ -137,6 +137,20 @@ describe("start pings", () => {
     expect(store.row.nextDeadline).toEqual(new Date("2025-01-01T11:08:30Z"));
   });
 
+  it("never push out the deadline of a run that did not finish", async () => {
+    const { token, call, clock, store } = setup({
+      config: pushConfig({ everyMinutes: 5, expectStartPing: true, maxRunSeconds: 3600 }),
+    });
+    // Every run crashes after its start call.
+    for (let minute = 0; minute < 60; minute += 5) {
+      clock.now = new Date(T0.getTime() + minute * 60_000);
+      await call(`/api/push/${token}/start`);
+    }
+    expect(store.row.nextDeadline).toEqual(new Date("2025-01-01T11:00:00Z"));
+    // A run that does finish is measured from its own start.
+    expect(store.row.lastStartAt).toEqual(new Date("2025-01-01T10:55:00Z"));
+  });
+
   it("do not move the deadline when the check does not expect them", async () => {
     const { token, call, store } = setup({
       rowOverrides: { nextDeadline: new Date("2025-01-01T10:30:00Z") },

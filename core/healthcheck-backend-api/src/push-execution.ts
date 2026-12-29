@@ -61,7 +61,8 @@ export type PushSliceState =
   | {
       /** A push check exists for the slice but must not record runs now. */
       kind: "inactive";
-      reason: "paused" | "maintenance";
+      /** `disabled`: paused on this one system only. */
+      reason: "paused" | "disabled" | "maintenance";
       strategyId: string;
       config: Record<string, unknown>;
       collectors: CollectorConfigEntry[];

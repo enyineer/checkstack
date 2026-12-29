@@ -24,6 +24,14 @@ async function collect(overrides: Partial<PushObservation> = {}) {
 }
 
 describe("the push strategy", () => {
+  it("is Down on the first failed or missed run unless the check says otherwise", () => {
+    expect(strategy.defaultStateThresholds).toEqual({
+      mode: "consecutive",
+      degraded: { minFailureCount: 1 },
+      unhealthy: { minFailureCount: 1 },
+    });
+  });
+
   it("declares execution push, so the platform never probes it or puts it on a satellite", () => {
     expect(strategyExecution({ strategy })).toBe("push");
     expect(isPushStrategy({ strategy })).toBe(true);

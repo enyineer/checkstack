@@ -87,7 +87,7 @@ import {
 import type { RecentRun } from "./slow-check-classifier";
 import { evaluateSlowCheckAdmission } from "./slow-check-admission";
 import { checkStatusIn, reportHealthCheckProblem } from "./problem-reporter";
-import { recordStateTransition } from "./state-transitions";
+import { latestTransitionStatus, recordStateTransition } from "./state-transitions";
 import {
   writeHealthEntity,
   createHealthEntitySerializer,
@@ -599,6 +599,17 @@ export async function persistRunAndReact(params: {
   stampRowTimestamp?: boolean;
   /** Unique key of a push-recorded run (see `health_check_runs.idempotency_key`). */
   idempotencyKey?: string;
+  /**
+   * The run is already stored under this id and an earlier attempt did not get
+   * to everything that follows it: store nothing, catch up the rest.
+   */
+  storedRunId?: string;
+  /**
+   * Throw when the change event, the transition or the problem of the run could
+   * not be written, for a caller that tries again (with `storedRunId`).
+   * Omitted, a failure is logged and the next run repairs it.
+   */
+  throwOnFailedReaction?: boolean;
 }): Promise<void> {
   const {
     db,
@@ -624,7 +635,9 @@ export async function persistRunAndReact(params: {
     suppressSubscriberNotification = false,
     stampRowTimestamp = false,
     idempotencyKey,
+    throwOnFailedReaction = false,
   } = params;
+  const catchingUp = params.storedRunId !== undefined;
   // The raw responses captured before ephemeral stripping travel inside the
   // result; lift them out FIRST so neither the run row, the aggregate, the
   // signals nor the hooks ever see a raw body.
@@ -648,7 +661,11 @@ export async function persistRunAndReact(params: {
   // SYSTEM's entity, and other checks of the system may have environments.
   let systemState!: AggregatedHealth;
   // The stored run's id, for the problem story's "Open this run" link.
-  let storedRunId: string | undefined;
+  let storedRunId = params.storedRunId;
+  let failedReaction: unknown;
+  const noteFailure = (error: unknown) => {
+    failedReaction ??= error;
+  };
   await writeHealthEntity({
     handle: getHealthEntity?.(),
     entityId: envEntityId,
@@ -677,58 +694,60 @@ export async function persistRunAndReact(params: {
       previousStatus = previousState.status;
       // Batch the run INSERT + aggregate SELECT/UPSERT under ONE scoped
       // transaction so they commit atomically.
-      await withScopedTransaction({
-        db,
-        run: async (tx) => {
-          await settleFutureRuns({
-            db: tx,
-            configurationId: configId,
-            systemId,
-            environmentId,
-          });
-          const [inserted] = await tx
-            .insert(healthCheckRuns)
-            .values({
+      if (!catchingUp) {
+        await withScopedTransaction({
+          db,
+          run: async (tx) => {
+            await settleFutureRuns({
+              db: tx,
               configurationId: configId,
               systemId,
+              environmentId,
+            });
+            const [inserted] = await tx
+              .insert(healthCheckRuns)
+              .values({
+                configurationId: configId,
+                systemId,
+                environmentId,
+                status,
+                latencyMs,
+                result,
+                sourceId,
+                sourceLabel,
+                ...(stampRowTimestamp ? { timestamp: runTimestamp } : {}),
+                ...(idempotencyKey ? { idempotencyKey } : {}),
+              })
+              .returning({ id: healthCheckRuns.id });
+            storedRunId = inserted?.id;
+            if (captures && inserted) {
+              await storeRunCaptures({
+                db: tx,
+                runId: inserted.id,
+                configurationId: configId,
+                systemId,
+                environmentId,
+                sourceId,
+                status,
+                captures,
+              });
+            }
+            await incrementHourlyAggregate({
+              db: tx,
+              systemId,
+              configurationId: configId,
               environmentId,
               status,
               latencyMs,
+              runTimestamp,
               result,
+              collectorRegistry,
               sourceId,
               sourceLabel,
-              ...(stampRowTimestamp ? { timestamp: runTimestamp } : {}),
-              ...(idempotencyKey ? { idempotencyKey } : {}),
-            })
-            .returning({ id: healthCheckRuns.id });
-          storedRunId = inserted?.id;
-          if (captures && inserted) {
-            await storeRunCaptures({
-              db: tx,
-              runId: inserted.id,
-              configurationId: configId,
-              systemId,
-              environmentId,
-              sourceId,
-              status,
-              captures,
             });
-          }
-          await incrementHourlyAggregate({
-            db: tx,
-            systemId,
-            configurationId: configId,
-            environmentId,
-            status,
-            latencyMs,
-            runTimestamp,
-            result,
-            collectorRegistry,
-            sourceId,
-            sourceLabel,
-          });
-        },
-      });
+          },
+        });
+      }
       newState = await service.getSystemHealthStatus(systemId, environmentId);
       systemState =
         environmentId === null && (await service.hasEnvironments(systemId))
@@ -737,8 +756,10 @@ export async function persistRunAndReact(params: {
       return toHealthEntityView(systemState);
     },
     serialize: serializeEnvWrite,
-    onError: (error) =>
-      logger.warn(`Failed to mirror health entity for ${envEntityId}`, error),
+    onError: (error) => {
+      noteFailure(error);
+      logger.warn(`Failed to mirror health entity for ${envEntityId}`, error);
+    },
   });
 
   logger.debug(
@@ -747,10 +768,15 @@ export async function persistRunAndReact(params: {
 
   // The run is stored. Each reaction below stands on its own: one that fails
   // must not keep the next ones, above all the problem report, from running.
-  const react = async (what: string, run: () => Promise<void>) => {
+  const react = async (
+    what: string,
+    run: () => Promise<void>,
+    onFailure?: (error: unknown) => void,
+  ) => {
     try {
       await run();
     } catch (error) {
+      onFailure?.(error);
       logger.error(
         `Health check ${configId} for system ${systemId}: ${what} failed after the run was stored`,
         error,
@@ -758,13 +784,16 @@ export async function persistRunAndReact(params: {
     }
   };
 
+  // Catching up, both states are from after the run: only a full refresh helps.
   await react("refreshing the cached status", () =>
-    cache.reconcile({
-      systemId,
-      environmentId,
-      previous: previousState,
-      next: newState,
-    }),
+    catchingUp
+      ? cache.invalidateSystem(systemId)
+      : cache.reconcile({
+          systemId,
+          environmentId,
+          previous: previousState,
+          next: newState,
+        }),
   );
 
   await signalService.broadcast({
@@ -783,34 +812,49 @@ export async function persistRunAndReact(params: {
     },
   });
 
-  await react("announcing the completed run", () =>
-    emitCheckCompletedHook({
-      getEmitHook,
-      systemId,
-      configurationId: configId,
-      status,
-      latencyMs,
-      result:
-        (result.metadata as { collectors?: Record<string, unknown> } | undefined)
-          ?.collectors ?? undefined,
-      environmentId,
-      systemName,
-      configurationName: configName,
-    }),
-  );
+  // Not repeated: a consumer counts every one of these as a run of its own.
+  if (!catchingUp) {
+    await react("announcing the completed run", () =>
+      emitCheckCompletedHook({
+        getEmitHook,
+        systemId,
+        configurationId: configId,
+        status,
+        latencyMs,
+        result:
+          (result.metadata as { collectors?: Record<string, unknown> } | undefined)
+            ?.collectors ?? undefined,
+        environmentId,
+        systemName,
+        configurationName: configName,
+      }),
+    );
+  }
 
   // `newState.status` cannot be `unknown` here (a run just completed).
   const newStatus = newState.status;
+  if (catchingUp) {
+    await react(
+      "looking up the last status change",
+      async () => {
+        previousStatus = await latestTransitionStatus({ db, systemId, environmentId });
+      },
+      noteFailure,
+    );
+  }
   if (newStatus !== previousStatus && newStatus !== "unknown") {
-    await react("recording the status change", () =>
-      recordStateTransition({
-        db,
-        systemId,
-        configurationId: configId,
-        environmentId,
-        fromStatus: previousStatus === "unknown" ? undefined : previousStatus,
-        toStatus: newStatus,
-      }),
+    await react(
+      "recording the status change",
+      () =>
+        recordStateTransition({
+          db,
+          systemId,
+          configurationId: configId,
+          environmentId,
+          fromStatus: previousStatus === "unknown" ? undefined : previousStatus,
+          toStatus: newStatus,
+        }),
+      noteFailure,
     );
 
     if (!isFannedOut) {
@@ -841,7 +885,10 @@ export async function persistRunAndReact(params: {
       db,
       logger,
       key: { configurationId: configId, systemId, environmentId },
-      previousCheckStatus: checkStatusIn({ state: previousState, configurationId: configId }),
+      // Catching up, the status before the run is no longer known.
+      previousCheckStatus: catchingUp
+        ? undefined
+        : checkStatusIn({ state: previousState, configurationId: configId }),
       checkStatus: checkStatusIn({ state: newState, configurationId: configId }),
       checkName: configName ?? configId,
       systemName,
@@ -854,8 +901,11 @@ export async function persistRunAndReact(params: {
       collectorRegistry,
       strategyRegistry: service,
       ...(storedRunId ? { runId: storedRunId } : {}),
+      onError: noteFailure,
     });
   }
+
+  if (throwOnFailedReaction && failedReaction !== undefined) throw failedReaction;
 }
 
 /**

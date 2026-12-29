@@ -143,6 +143,32 @@ export function deadlineAfterMiss({
 }
 
 /**
+ * The pending deadline of an endpoint under the check's CURRENT schedule, for
+ * when the schedule was edited. An unchanged schedule gives the same deadline
+ * again. A window that already passed under the new schedule is not held
+ * against the job: it could not know. `null`: nothing is due before the first
+ * call.
+ */
+export function pendingDeadline({
+  config,
+  endpoint,
+  now,
+}: {
+  config: ScheduleConfig & { alertBeforeFirstPing: boolean };
+  endpoint: { createdAt: Date; lastPingAt: Date | null; lastStartAt: Date | null };
+  now: Date;
+}): Date | null {
+  if (config.expectStartPing && endpoint.lastStartAt) {
+    const finishBy = runDeadline({ config, startedAt: endpoint.lastStartAt });
+    if (finishBy > now) return finishBy;
+  }
+  const from = endpoint.lastPingAt ?? (config.alertBeforeFirstPing ? endpoint.createdAt : null);
+  if (!from) return null;
+  const deadline = deadlineAfter({ config, from });
+  return deadline > now ? deadline : deadlineAfterMiss({ config, missedDeadline: deadline, now });
+}
+
+/**
  * The expected gap between two calls in seconds: the interval, or for a cron
  * schedule the distance between the next two occurrences. At least 1 second.
  */

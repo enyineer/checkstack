@@ -23,8 +23,12 @@ Checkstack never connects to your job. A push check has no timer, so its stored 
    - **Every N minutes** when the job runs at a regular interval. The check expects a call within N minutes of the previous one.
    - **Cron expression** when the job runs on a calendar schedule. Enter the five-field expression and the time zone it is read in, for example `0 2 * * *` in `Europe/Berlin`. Daylight saving time is followed.
 3. Set the **grace period**: how long after the expected time a call may still arrive before the check turns unhealthy. Backups that sometimes run long need a longer grace period.
-4. Turn on **Expect a start ping** if the job calls `/start` when it begins. Checkstack then measures the run time and turns the check unhealthy when a started run does not finish within **Longest run**.
+4. Turn on **Expect a start ping** if the job calls `/start` when it begins. Checkstack then measures the run time and turns the check unhealthy when a started run does not finish within **Longest run**. A new start does not reset that limit for a run that never finished, so a job that crashes every time is noticed even when it starts often.
 5. Assign the check to a system, save it, and open that system's settings in the editor. Choose **Create URL**.
+
+The check is unhealthy after the first failed or missed run. If one bad run is nothing to worry about, raise the thresholds under **Alerting**.
+
+When you change the schedule, the next expected call follows the new schedule at once, counted from the last call.
 
 A new URL starts in **Waiting for the first ping**: nothing is overdue and no missed run is recorded until the first call arrives, so you can create the URL before the job is scheduled. After the first call every window is watched. To be alerted when the very first call does not arrive, turn on **Alert if no call arrives in the first window**: the clock then starts when the URL is created.
 
@@ -81,7 +85,7 @@ curl -fsS -m 10 --retry 3 -o /dev/null \
 | `durationMs` (or `duration`) | query or body | Milliseconds. Without it, the time between the start and finish calls is used. |
 | `payload` (or `data`) | JSON or form body, query | Valid JSON up to 16,000 characters, for rules with a JSON path. |
 
-Send an `Idempotency-Key` header to make your own retries safe: calls with the same key record one run. Without it, a retry of a call whose first attempt failed on the server also records one run.
+Send an `Idempotency-Key` header to make your own retries safe: calls with the same key record one run. Without it, a retry of a call whose first attempt failed on the server also records one run. Checkstack answers with a server error when it could not store a failure or open its problem, so `--retry` tries again.
 
 The request body is limited to 64 KB.
 
@@ -169,7 +173,7 @@ Example: alert when a backup is too small or too slow. Add the rules **Data (JSO
 
 ## What does not count as a miss
 
-- A **paused** check records no missed runs, and its URL answers as if it did not exist until you resume it.
+- A **paused** check records no missed runs, and its URL answers as if it did not exist until you resume it. The same goes for a check that is paused on one system only. The URL stays the same.
 - A system in a **maintenance window** records no missed runs. The next expected call after the window is watched normally.
 - A missed window is recorded once, even if the pod that found it crashed halfway: the window is reclaimed after two minutes and recorded under one key.
 - After a long outage Checkstack records **one** missed run, then waits for the next real window. It never backfills a run for every call that was missed.

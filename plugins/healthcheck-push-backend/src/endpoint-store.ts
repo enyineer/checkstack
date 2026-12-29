@@ -181,24 +181,71 @@ export function createEndpointStore({ db }: { db: Db }) {
         .where(eq(pushEndpoints.id, id));
     },
 
-    /** A start ping: remember it, and (when runs are watched) move the deadline. */
+    /**
+     * A start ping: remember it, and (when runs are watched) expect the finish
+     * by `finishBy`. A run that started before and never finished keeps its own
+     * deadline: a job that starts more often than its longest run would
+     * otherwise push the deadline out for ever, and its crash go unnoticed.
+     */
     async applyStart({
       id,
       at,
-      nextDeadline,
+      finishBy,
     }: {
       id: string;
       at: Date;
-      nextDeadline: Date | undefined;
+      finishBy: Date | undefined;
     }): Promise<void> {
       await db
         .update(pushEndpoints)
         .set({
           lastStartAt: at,
-          ...(nextDeadline ? { nextDeadline } : {}),
+          ...(finishBy
+            ? {
+                nextDeadline: sql`
+                  CASE WHEN ${pushEndpoints.lastStartAt} IS NULL
+                    THEN ${sql.param(finishBy, pushEndpoints.nextDeadline)}::timestamptz
+                    ELSE LEAST(${pushEndpoints.nextDeadline}, ${sql.param(finishBy, pushEndpoints.nextDeadline)}::timestamptz) END
+                `,
+              }
+            : {}),
           updatedAt: sql`now()`,
         })
         .where(eq(pushEndpoints.id, id));
+    },
+
+    async listForConfiguration({
+      configurationId,
+    }: {
+      configurationId: string;
+    }): Promise<PushEndpointRow[]> {
+      return db
+        .select()
+        .from(pushEndpoints)
+        .where(eq(pushEndpoints.configurationId, configurationId));
+    },
+
+    /** Replace a pending deadline, unless a ping or a sweep moved it meanwhile. */
+    async moveDeadline({
+      id,
+      from,
+      to,
+    }: {
+      id: string;
+      from: Date | null;
+      to: Date | null;
+    }): Promise<void> {
+      await db
+        .update(pushEndpoints)
+        .set({ nextDeadline: to, updatedAt: sql`now()` })
+        .where(
+          and(
+            eq(pushEndpoints.id, id),
+            from === null
+              ? isNull(pushEndpoints.nextDeadline)
+              : eq(pushEndpoints.nextDeadline, from),
+          ),
+        );
     },
 
     /**

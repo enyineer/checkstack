@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
-import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
+import type { HealthCheckStatus, SystemHealthStatus } from "@checkstack/healthcheck-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { healthCheckStateTransitions } from "./schema";
 import * as schema from "./schema";
@@ -42,6 +42,33 @@ export async function recordStateTransition({
     toStatus,
     transitionedAt: now,
   });
+}
+
+/** The status the last recorded transition of this environment led to. */
+export async function latestTransitionStatus({
+  db,
+  systemId,
+  environmentId,
+}: {
+  db: Db;
+  systemId: string;
+  /** `null` = the env-less runs. */
+  environmentId: string | null;
+}): Promise<SystemHealthStatus> {
+  const [row] = await db
+    .select({ toStatus: healthCheckStateTransitions.toStatus })
+    .from(healthCheckStateTransitions)
+    .where(
+      and(
+        eq(healthCheckStateTransitions.systemId, systemId),
+        environmentId === null
+          ? isNull(healthCheckStateTransitions.environmentId)
+          : eq(healthCheckStateTransitions.environmentId, environmentId),
+      ),
+    )
+    .orderBy(desc(healthCheckStateTransitions.transitionedAt))
+    .limit(1);
+  return row?.toStatus ?? "unknown";
 }
 
 /**

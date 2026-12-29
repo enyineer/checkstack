@@ -107,6 +107,7 @@ import { evaluateHealthStatus } from "./state-evaluator";
 import { computeHealthState, type HealthState } from "./health-state";
 import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
 import { stateThresholds } from "./state-thresholds-migrations";
+import { settleFutureRuns } from "./future-runs";
 import { readSystemEnvironments } from "./system-environments";
 import { deleteHealthCheckProblems } from "./problem-reporter";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
@@ -2020,9 +2021,8 @@ export class HealthCheckService {
 
         // For each association, get recent runs and evaluate status
         const out: SystemCheckStatus[] = [];
-        const systemEnvironmentIds = (
-          await readSystemEnvironments({ db: tx, systemIds: [systemId] })
-        ).get(systemId);
+        const environmentsBySystem = await readSystemEnvironments({ db: tx, systemIds: [systemId] });
+        const systemEnvironmentIds = environmentsBySystem.get(systemId);
 
         // Environment filter for the per-check run window. `undefined` (rollup)
         // adds no predicate; `null` filters to the env-less slice; a string
@@ -2503,9 +2503,8 @@ export class HealthCheckService {
 
         const checks = [];
         const sparklineLimit = 25;
-        const systemEnvironmentIds = (
-          await readSystemEnvironments({ db: tx, systemIds: [systemId] })
-        ).get(systemId);
+        const environmentsBySystem = await readSystemEnvironments({ db: tx, systemIds: [systemId] });
+        const systemEnvironmentIds = environmentsBySystem.get(systemId);
 
         for (const assoc of associations) {
           // Get last 25 runs for sparkline (newest first, then reverse for chronological display)
@@ -3931,6 +3930,12 @@ export class HealthCheckService {
     // response; captures go to health_check_run_captures.
     const { result, captures } = liftRunCaptures(toStorableRecord(props.result));
     await this.db.transaction(async (tx) => {
+      await settleFutureRuns({
+        db: tx,
+        configurationId: configId,
+        systemId,
+        environmentId,
+      });
       const [inserted] = await tx
         .insert(healthCheckRuns)
         .values({

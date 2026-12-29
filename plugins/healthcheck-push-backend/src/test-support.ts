@@ -68,11 +68,14 @@ export function createFakePingStore({
       state.lookups.push(tokenHash);
       return tokenHash === state.row.tokenHash ? state.row : undefined;
     },
-    applyStart: async ({ at, nextDeadline }) => {
+    applyStart: async ({ at, finishBy }) => {
+      // The same rule as the statement in `endpoint-store.ts`.
+      const { lastStartAt, nextDeadline } = state.row;
+      const keeps = lastStartAt && nextDeadline && finishBy && nextDeadline < finishBy;
       state.row = {
         ...state.row,
         lastStartAt: at,
-        ...(nextDeadline ? { nextDeadline } : {}),
+        ...(finishBy && !keeps ? { nextDeadline: finishBy } : {}),
       };
     },
     applyFinish: async ({ observation, at, nextDeadline }) => {

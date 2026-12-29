@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { toStorableRecord, toStorableText } from "@checkstack/healthcheck-common";
 import { PUSH_API_PATH, isPushTokenShape } from "@checkstack/healthcheck-push-common";
 
 /** Largest request body a ping accepts. The platform mount enforces it too. */
@@ -124,6 +125,16 @@ function firstOf({ raw, keys }: { raw: RawFields; keys: string[] }): unknown {
   return undefined;
 }
 
+/**
+ * The payload without the characters the database refuses. They can hide
+ * behind an escape in the JSON text and only appear once a rule reads a value
+ * out of it; a payload without such an escape is kept to the letter.
+ */
+function storablePayload({ text }: { text: string }): string {
+  if (!/\\u(?:0000|d[89a-f])/i.test(text)) return toStorableText(text);
+  return JSON.stringify(toStorableRecord({ payload: JSON.parse(text) }).payload);
+}
+
 /** Validate loosely-typed fields (from the query, a form or JSON) into ping fields. */
 export function readPingFields({ raw }: { raw: RawFields }): PingFields {
   const fields: PingFields = {};
@@ -136,7 +147,10 @@ export function readPingFields({ raw }: { raw: RawFields }): PingFields {
   }
 
   const message = firstOf({ raw, keys: ["message", "msg", "m"] });
-  if (message !== undefined) fields.message = String(message).slice(0, MESSAGE_MAX);
+  if (message !== undefined) {
+    // After the cut: it can split an emoji, which the database refuses.
+    fields.message = toStorableText(String(message).slice(0, MESSAGE_MAX));
+  }
 
   const exit = firstOf({ raw, keys: ["exitCode", "exit", "code"] });
   if (exit !== undefined) {
@@ -170,7 +184,7 @@ export function readPingFields({ raw }: { raw: RawFields }): PingFields {
     if (text.length > PAYLOAD_MAX) {
       throw new PingRequestError(`payload must be at most ${PAYLOAD_MAX} characters of JSON.`);
     }
-    fields.payload = text;
+    fields.payload = storablePayload({ text });
   }
   return fields;
 }

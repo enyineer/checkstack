@@ -196,4 +196,26 @@ describe.skipIf(!isIntegrationEnabled())("push endpoints (shared Postgres)", () 
     const claimed = (await store.claimDue({ limit: 500 })).filter((c) => c.slice.configurationId === "cfg-5000");
     expect(claimed).toHaveLength(0);
   });
+
+  it("a start call keeps the earlier deadline of a run that never finished", async () => {
+    const store = createEndpointStore({ db: testDb.db });
+    const s = slice(2000);
+    await store.create({ slice: s, tokenHash: mintPushToken().tokenHash, deadline: null });
+    const at = (minutes: number) => new Date(Date.UTC(2040, 0, 1, 10, minutes));
+    const start = async (minutes: number) => {
+      const row = await store.find({ slice: s });
+      await store.applyStart({ id: row!.id, at: at(minutes), finishBy: at(minutes + 30) });
+      return store.find({ slice: s });
+    };
+    expect((await start(0))?.nextDeadline).toEqual(at(30));
+    const second = await start(5);
+    expect(second?.nextDeadline).toEqual(at(30));
+    expect(second?.lastStartAt).toEqual(at(5));
+
+    // Moved only while nobody else moved it.
+    await store.moveDeadline({ id: second!.id, from: at(0), to: at(1) });
+    expect((await store.find({ slice: s }))?.nextDeadline).toEqual(at(30));
+    await store.moveDeadline({ id: second!.id, from: at(30), to: null });
+    expect((await store.find({ slice: s }))?.nextDeadline).toBeNull();
+  });
 });
