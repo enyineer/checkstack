@@ -212,6 +212,21 @@ describe("Maintenance editor page: edit", () => {
     );
   });
 
+  it("clears an emptied description", async () => {
+    const view = await renderPlugin({
+      plugin: maintenancePlugin,
+      route: maintenanceRoutes.routes.edit,
+      routeParams: { maintenanceId: "mt-1" },
+      apis: [maintenanceApi()],
+    });
+    typeInto(await view.findByLabelText("Description", { exact: false }), "");
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(callsTo(view.calls, "updateMaintenance")).toHaveLength(1));
+    expect(view.calls.find((call) => call.procedure === "updateMaintenance")?.input).toMatchObject({
+      description: null,
+    });
+  });
+
   it("shows a failed load as an error, never as an empty form", async () => {
     const view = await renderPlugin({
       plugin: maintenancePlugin,

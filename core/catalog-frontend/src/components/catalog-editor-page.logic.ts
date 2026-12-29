@@ -114,7 +114,7 @@ export function catalogDraftIssues<Section extends string>({
   return issues;
 }
 
-/** The create/update body of a draft (trimmed name, empty description omitted). */
+/** The create body of a draft (trimmed name, empty description omitted). */
 export function catalogDraftPayload({ draft }: { draft: CatalogDraft }): {
   name: string;
   description?: string;
@@ -126,6 +126,15 @@ export function catalogDraftPayload({ draft }: { draft: CatalogDraft }): {
     ...(description === "" ? {} : { description }),
     metadata: rowsToMetadata(draft.fields),
   };
+}
+
+/**
+ * The update body of a draft. An emptied description must CLEAR the stored one:
+ * leaving it out means "unchanged", `null` means "clear".
+ */
+export function catalogUpdatePayload({ draft }: { draft: CatalogDraft }) {
+  const payload = catalogDraftPayload({ draft });
+  return { ...payload, description: payload.description ?? null };
 }
 
 /** Which template namespace a custom field is read through. */

@@ -273,7 +273,8 @@ export function updateIncidentInput({
   return {
     id,
     title: draft.title.trim(),
-    description: draft.description || undefined,
+    // `null` clears it; leaving it out would keep the stored text.
+    description: draft.description.trim() || null,
     severity: draft.severity,
     healthOverride: draft.healthOverride === "none" ? null : draft.healthOverride,
     suppressNotifications: draft.suppressNotifications,

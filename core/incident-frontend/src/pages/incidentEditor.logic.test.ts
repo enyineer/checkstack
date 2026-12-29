@@ -190,7 +190,8 @@ describe("mutation inputs", () => {
     ).toEqual({
       id: "i1",
       title: "API down",
-      description: undefined,
+      // Cleared, not left as it was.
+      description: null,
       severity: "major",
       healthOverride: "unhealthy",
       suppressNotifications: false,

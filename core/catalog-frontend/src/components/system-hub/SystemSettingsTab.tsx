@@ -41,7 +41,7 @@ import { CustomFieldsEditor } from "../CustomFieldsEditor";
 import { catalogSaveError } from "../catalog-editor.logic";
 import {
   catalogDraftIssues,
-  catalogDraftPayload,
+  catalogUpdatePayload,
   catalogFieldAnchors,
   saveSummaryLine,
   draftFromSource,
@@ -164,7 +164,7 @@ function useSystemAboutEditor({ system }: { system: System }) {
       // Ownership is create-only: an edit never carries teamId.
       await updateSystem.mutateAsync({
         id: system.id,
-        data: catalogDraftPayload({ draft }),
+        data: catalogUpdatePayload({ draft }),
       });
       guard.markSaved();
       setEdits(null);
