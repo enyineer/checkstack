@@ -2,11 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import {
-  createAuditScanner,
-  type SpawnFn,
-  type SpawnOptions,
-} from "./audit-scanner";
+import { createAuditScanner } from "./audit-scanner";
+import type { SpawnFn, SpawnOptions } from "./bun-command";
 
 /**
  * Unit tests for the audit scanner's spawn wiring. We inject a fake `spawn`
@@ -65,8 +62,10 @@ describe("createAuditScanner spawn wiring", () => {
     });
 
     const result = await scanner.scan({
-      packages: [{ name: "lodash", version: "4.17.4", enabled: true }],
-      ignoreScripts: true,
+      manifest: [
+        { name: "lodash", version: "4.17.4", integrity: "sha512-lodash" },
+      ],
+      bunLock: null,
     });
 
     expect(calls).toHaveLength(2);
@@ -82,7 +81,7 @@ describe("createAuditScanner spawn wiring", () => {
     expect(result.advisories[0]!.packageName).toBe("lodash");
   });
 
-  test("short-circuits (no spawn) when there are no enabled packages", async () => {
+  test("short-circuits (no spawn) when there are no installed packages", async () => {
     const { spawnFn, calls } = fakeSpawn([]);
     const scanner = createAuditScanner({
       scratchDir: path.join(work, "scratch"),
@@ -94,8 +93,34 @@ describe("createAuditScanner spawn wiring", () => {
       },
       spawnFn,
     });
-    const result = await scanner.scan({ packages: [], ignoreScripts: true });
+    const result = await scanner.scan({ manifest: [], bunLock: null });
     expect(result.advisories).toEqual([]);
     expect(calls).toHaveLength(0);
+  });
+
+  test("fails with Bun's own words when the registry gave no answer", async () => {
+    const scanner = createAuditScanner({
+      scratchDir: path.join(work, "scratch"),
+      cacheDir: path.join(work, "cache"),
+      registry: {
+        registryUrl: "https://registry.npmjs.org/",
+        scopedRegistries: [],
+      },
+      spawnFn: ({ cmd }) => ({
+        stdout: new Response("").body!,
+        stderr: new Response(
+          cmd.includes("audit") ? "error: ConnectionRefused" : "",
+        ).body!,
+        exited: Promise.resolve(cmd.includes("audit") ? 1 : 0),
+      }),
+    });
+    await expect(
+      scanner.scan({
+        manifest: [
+          { name: "lodash", version: "4.17.4", integrity: "sha512-lodash" },
+        ],
+        bunLock: null,
+      }),
+    ).rejects.toThrow(/did not complete.*ConnectionRefused/);
   });
 });

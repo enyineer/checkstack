@@ -94,6 +94,7 @@ export async function runInstallNow(
     await deps.installState.setReady({
       lockfileHash: result.lockfileHash,
       manifest: result.manifest,
+      bunLock: result.bunLock,
       totalSizeBytes: result.totalSizeBytes,
     });
     // Record the manifest in lockfile history so the blob GC's retained set

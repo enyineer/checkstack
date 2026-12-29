@@ -9,8 +9,8 @@ import type {
  *
  * The `lockfileHash` is the durable desired state every host reconciles to.
  * It is a deterministic digest of the resolved manifest (the ordered set of
- * `{ name, version, integrity }`), so an identical resolution always yields
- * an identical hash and reconciliation is idempotent.
+ * `{ name, version, integrity }`) and its `bun.lock`, so an identical
+ * resolution always yields an identical hash and reconciliation is idempotent.
  */
 
 /** Canonical-order the manifest so the hash is stable across resolutions. */
@@ -23,18 +23,43 @@ export function sortManifest(entries: ManifestEntry[]): ManifestEntry[] {
 }
 
 /**
- * Deterministic hash of a resolved manifest. Order-independent (entries are
- * sorted first) and content-addressed (driven by integrity, not just
- * name@version, so a re-published tarball with a different integrity yields
- * a new hash).
+ * A hash with this prefix stands for a resolution whose `bun.lock` is stored
+ * with it. A host must not build such a tree from the manifest alone: the
+ * manifest does not say which version belongs where in the tree.
  */
-export function computeLockfileHash(entries: ManifestEntry[]): string {
+const LOCKED_HASH_PREFIX = "lock-";
+
+/** Whether the tree of this hash can only be built from its `bun.lock`. */
+export function needsBunLock(lockfileHash: string): boolean {
+  return lockfileHash.startsWith(LOCKED_HASH_PREFIX);
+}
+
+/**
+ * Deterministic hash of a resolution. Order-independent (entries are sorted
+ * first), content-addressed (driven by integrity, not just name@version, so a
+ * re-published tarball gets a new hash) and, with `bunLock`, specific to the
+ * layout of the tree and its top-level packages.
+ */
+export function computeLockfileHash(
+  entries: ManifestEntry[],
+  bunLock: string | null = null,
+): string {
   const sorted = sortManifest(entries);
   const hash = createHash("sha256");
   for (const entry of sorted) {
     hash.update(`${entry.name}\u0000${entry.version}\u0000${entry.integrity}\n`);
   }
-  return hash.digest("hex");
+  if (bunLock === null) return hash.digest("hex");
+  hash.update(bunLock);
+  return LOCKED_HASH_PREFIX + hash.digest("hex");
+}
+
+/**
+ * Whether one package is in the manifest in more than one version. Without its
+ * `bun.lock` such a tree cannot be built with every version in its place.
+ */
+export function hasSeveralVersions(entries: ManifestEntry[]): boolean {
+  return new Set(entries.map(({ name }) => name)).size < entries.length;
 }
 
 /**
@@ -56,19 +81,30 @@ export function buildDependencies(
   );
 }
 
-/** Render the generated store `package.json` contents. */
-export function buildStorePackageJson(
-  packages: PackageSpec[],
+/** Render the `package.json` of a package store project. */
+export function renderPackageJson(
+  dependencies: Record<string, string>,
 ): string {
   return (
     JSON.stringify(
-      {
-        name: "checkstack-script-packages",
-        private: true,
-        dependencies: buildDependencies(packages),
-      },
+      { name: "checkstack-script-packages", private: true, dependencies },
       null,
       2,
     ) + "\n"
+  );
+}
+
+/** Render the generated store `package.json` contents. */
+export function buildStorePackageJson(packages: PackageSpec[]): string {
+  return renderPackageJson(buildDependencies(packages));
+}
+
+/**
+ * The `package.json` of a manifest stored without a `bun.lock`: every package
+ * by its exact version.
+ */
+export function manifestPackageJson(manifest: ManifestEntry[]): string {
+  return buildStorePackageJson(
+    manifest.map(({ name, version }) => ({ name, version, enabled: true })),
   );
 }

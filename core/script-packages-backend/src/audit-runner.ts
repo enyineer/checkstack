@@ -1,11 +1,14 @@
 import type {
   AuditAdvisory,
   AuditRunSummary,
+  ManifestEntry,
 } from "@checkstack/script-packages-common";
 import { extractErrorMessage } from "@checkstack/common";
 import type { InstallerLock } from "./install-state-store";
 import type { AuditStore } from "./stores";
 import { countBySeverity } from "./audit-parse";
+import type { InstalledPackages } from "./audit-scanner";
+import { sortManifest } from "./lockfile";
 import type { VulnerabilityReportSummary } from "./problems";
 
 /**
@@ -32,17 +35,10 @@ export interface AuditRunnerDeps {
     AuditStore,
     "allAdvisories" | "replaceForHash" | "pruneHashesNotIn" | "recordRun" | "recordError"
   >;
-  /** Current desired install state (the tree to audit). */
-  loadCurrent(): Promise<{
-    lockfileHash: string | null;
-    packages: { name: string; version: string; enabled: boolean }[];
-    ignoreScripts: boolean;
-  }>;
-  /** Run the actual `bun audit` scan against the resolved tree. */
-  scan(input: {
-    packages: { name: string; version: string; enabled: boolean }[];
-    ignoreScripts: boolean;
-  }): Promise<{ advisories: AuditAdvisory[] }>;
+  /** What is installed: the state hosts converge to, not the allowlist. */
+  loadCurrent(): Promise<InstalledPackages & { lockfileHash: string | null }>;
+  /** Run the actual `bun audit` scan against the installed packages. */
+  scan(input: InstalledPackages): Promise<{ advisories: AuditAdvisory[] }>;
   /**
    * Report this pass's findings as problems: `previous` is every advisory the
    * store held before the pass, `current` this pass's. Throws when a report
@@ -61,6 +57,16 @@ export interface AuditRunnerDeps {
   logger?: { debug(msg: string): void; error(msg: string): void };
 }
 
+/** The installed version of each package; several are listed together. */
+function versionsByName(manifest: ManifestEntry[]): ReadonlyMap<string, string> {
+  const versions = new Map<string, string>();
+  for (const { name, version } of sortManifest(manifest)) {
+    const known = versions.get(name);
+    versions.set(name, known ? `${known}, ${version}` : version);
+  }
+  return versions;
+}
+
 export function createAuditRunner(
   deps: AuditRunnerDeps,
 ): () => Promise<AuditRunSummary> {
@@ -76,7 +82,7 @@ export function createAuditRunner(
     try {
       const current = await deps.loadCurrent();
       const lockfileHash = current.lockfileHash;
-      const installedVersions = new Map(current.packages.map((p) => [p.name, p.version]));
+      const installedVersions = versionsByName(current.manifest);
       // Every finding the last passes stored, of any hash: what to clear.
       const previous = await deps.auditStore.allAdvisories();
 
@@ -85,8 +91,8 @@ export function createAuditRunner(
       let advisories: AuditAdvisory[] = [];
       if (lockfileHash) {
         const scanned = await deps.scan({
-          packages: current.packages,
-          ignoreScripts: current.ignoreScripts,
+          manifest: current.manifest,
+          bunLock: current.bunLock,
         });
         advisories = scanned.advisories;
         // Persist findings first, so the read path is correct even if a

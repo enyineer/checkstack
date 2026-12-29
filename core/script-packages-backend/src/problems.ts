@@ -145,7 +145,7 @@ export async function reportVulnerabilityProblems({
   handle: Pick<ProblemKindHandle<Key, Evidence>, "report">;
   previous: AuditAdvisory[];
   current: AuditAdvisory[];
-  /** Installed version by package name (direct allowlist entries). */
+  /** Installed version by package name. */
   installedVersions: ReadonlyMap<string, string>;
   now?: () => Date;
 }): Promise<VulnerabilityReportSummary> {

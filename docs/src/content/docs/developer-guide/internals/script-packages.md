@@ -16,7 +16,7 @@ Script packages let an admin curate a global, pinned allowlist of npm packages t
 
 ## Allowlist and resolution
 
-The allowlist is admin-only and pinned to exact versions (`name@exact-version`). On `installNow`, exactly one core instance is elected via a Postgres advisory lock, writes a generated `package.json` + `.npmrc` + a `bunfig.toml` that disables Bun auto-install, runs `bun install` against the (possibly internal) registry, parses `bun.lock` for the manifest, and publishes each package's Bun cache entry as a content-addressed blob.
+The allowlist is admin-only and pinned to exact versions (`name@exact-version`). On `installNow`, exactly one core instance is elected via a Postgres advisory lock, writes a generated `package.json` + `.npmrc` + a `bunfig.toml` that disables Bun auto-install, runs `bun install` against the (possibly internal) registry, parses `bun.lock` for the manifest, and publishes each package's Bun cache entry as a content-addressed blob. Packages that are only wanted as an optional dependency and are made for another system are left out, as Bun does.
 
 ```ts
 import { performInstall } from "@checkstack/script-packages-backend";
@@ -29,23 +29,32 @@ const result = await performInstall({
   blobIndex, // records integrity -> sha256
 });
 // result.lockfileHash is the durable desired state every host reconciles to.
+// result.bunLock is the lockfile every host installs from.
 ```
+
+Bun runs with a short list of environment variables (`PATH`, `HOME`, proxy and certificate settings). The server's own settings are not among them, because Bun fills `${NAME}` in `.npmrc` from the environment and install scripts inherit it.
+
+### The stored lockfile
+
+A tree can hold several versions of one package: your allowed `dup@2.0.0` next to the `dup@1.0.0` another package needs. The manifest does not say which version belongs where, so the installer stores its `bun.lock` with the install state (`script_package_install_state.bun_lock`), and every host installs from it with `--frozen-lockfile`. Tarball addresses are removed from the stored copy, and archives are packed under the name Bun uses for its default registry. A host can so install packages of any registry from its own cache, without knowing that registry.
+
+The lockfile is part of the hash: such a hash starts with `lock-`, and a host that gets it without a lockfile (from a server of an earlier version) waits instead of building a wrong tree. An install stored before the lockfile was kept is built from the manifest. When its manifest has several versions of one package, the next start resolves it again.
 
 > [!IMPORTANT]
 > `--ignore-scripts` is a default-on admin toggle. It is both the RCE mitigation (postinstall is the attack vector) and the size guardrail. Heavy / native / postinstall packages are an explicit non-goal: they will not work and their footprint defeats fan-out. The admin UI enforces a configurable total-size cap (warn at 150 MB, block at 300 MB).
 
 ## Distribution and reconciliation
 
-The unit of distribution is the per-package archive (a gzip tar of the Bun cache entry). It is stored in the storage platform under its SHA-256, and the `script_package_blob` table maps the package `integrity` to that SHA-256. A host reconciles by diffing the desired manifest against its local cache, pulling only the missing blobs, then running `bun install --offline` to materialize `node_modules` into a versioned `trees/<lockfileHash>/` dir and atomically flipping the `current` symlink.
+The unit of distribution is the per-package archive (a gzip tar of the Bun cache entry). It is stored in the storage platform under its SHA-256, and the `script_package_blob` table maps the package `integrity` to that SHA-256. A host reconciles by diffing the desired manifest against its local cache, pulling only the missing blobs, then running `bun install --offline --frozen-lockfile` to materialize `node_modules` and atomically flipping the `current` symlink. The tree is built in `.tree-build/` and moves to `trees/<lockfileHash>/` when it is complete, so an install that fails or is interrupted never leaves a half-filled tree in use.
 
 ```ts
 import { reconcileToHash } from "@checkstack/script-packages-backend";
 
-await reconcileToHash({ lockfileHash, manifest, deps });
+await reconcileToHash({ lockfileHash, manifest, bunLock, deps });
 // Idempotent: a host already at lockfileHash is a no-op.
 ```
 
-Reconciliation is triggered on the `script-packages.package.changed` broadcast hook (every core instance subscribes in `mode: "broadcast"`), and again on startup as a backstop, so a pod that missed the broadcast still converges. The runner's resolution root points at `<store>/current`; new runs follow the new symlink while in-flight runs keep their old tree.
+Reconciliation is triggered on the `script-packages.package.changed` broadcast hook (every core instance subscribes in `mode: "broadcast"`), on startup, and every five minutes, so a pod that missed the broadcast still converges. A pass that fails is tried again after 15 seconds. The stored hash is what is installed whatever the status says: while an install runs, or after one failed, every pod keeps the packages of the last good install. The runner's resolution root points at `<store>/current`; new runs follow the new symlink while in-flight runs keep their old tree.
 
 ### Blob integrity
 
@@ -83,7 +92,7 @@ This layer is **opt-in**: the default policy keeps `filesystem.mode: "off"`. Ena
 
 Satellites are not on the backend event bus, so each core instance's `script-packages.package.changed` broadcast handler pushes a `refresh_script_packages { lockfileHash }` control message to its currently connected satellites over the existing WS channel. The desired hash is also carried in the `authenticated` / `config_updated` assignment payloads as the durable convergence backstop: a satellite that was offline (or missed the push) reconciles on its next connect regardless.
 
-A satellite reconciles with the same reconciler the core instances use (`reconcileToHash` + `createReconcileFsDeps`), differing only in transport - it pulls the manifest and blobs from core over the WS channel, never from the registry. It diffs the desired manifest against its local cache, pulls only the missing blobs (delta), materializes via `bun install --offline`, and atomically flips `current`. After each attempt it reports its sync state back to core, which persists it for the admin UI. Reconciles are serialized, coalesced to the latest desired hash, and idempotent (already-at-hash is a no-op).
+A satellite reconciles with the same reconciler the core instances use (`reconcileToHash` + `createReconcileFsDeps`), differing only in transport - it pulls the manifest and blobs from core over the WS channel, never from the registry. It diffs the desired manifest against its local cache, pulls only the missing blobs (delta), materializes via `bun install --offline`, and atomically flips `current`. After each attempt it reports its sync state back to core, which persists it for the admin UI. Reconciles are serialized, coalesced to the latest desired hash, and idempotent (already-at-hash is a no-op). A satellite tries a failed reconcile again after 30 seconds.
 
 ### Protocol messages
 
@@ -94,7 +103,7 @@ The contract lives in `@checkstack/satellite-common`'s protocol. Script-package 
 | core to satellite | `authenticated` / `config_updated` (`scriptPackagesLockfileHash`) | Carry the desired lockfile hash with assignments - the durable convergence backstop. Optional for version-skew safety. |
 | core to satellite | `refresh_script_packages { lockfileHash }` | Best-effort push telling connected satellites to reconcile to a new hash. |
 | satellite to core | `request_script_package_manifest { lockfileHash }` | Ask core for the manifest to diff against the local cache. |
-| core to satellite | `script_package_manifest { lockfileHash, entries }` | Reply with the manifest entries. |
+| core to satellite | `script_package_manifest { lockfileHash, entries, bunLock? }` | Reply with the manifest entries and the lockfile to install from. |
 | satellite to core | `request_script_package_blob { integrity }` | Ask core for one content-addressed blob. |
 | core to satellite | `script_package_blob { integrity, data }` | Reply with the blob bytes (base64), or `null` if core lacks it. |
 | satellite to core | `script_package_sync_state { lockfileHash, status, errorMessage? }` | Report reconcile state; core persists it for the admin UI. |
@@ -225,6 +234,8 @@ The on-disk package store lives at `<dataDir>/script-packages/`, where `dataDir`
 
 The registry auth token is encrypted at rest (AES-256-GCM via the platform `encrypt`/`decrypt`) and stored as the `auth_secret_ref`. It is decrypted only at install time when rendering `.npmrc`, and is never returned to the client (the DTO carries only `hasAuthToken`) or logged.
 
+A token is only sent to the host it was entered for (scheme, name and port). The main token also covers scoped registries on that host; a scoped registry on another host needs an `authToken` of its own in `setRegistryConfig`. When an address moves to another host, `setRegistryConfig` refuses the change until the token is entered again or cleared. Addresses and tokens with spaces, line breaks or `$` are refused.
+
 The same registry + token resolution is shared by the install path and the live autocomplete RPCs via `resolveRegistryRequestConfig` (registry config → `authSecretRef` → token store), so the two can never drift on how they talk to the registry.
 
 ## Live package autocomplete
@@ -233,8 +244,8 @@ The `searchPackages` and `getPackageVersions` RPCs (both `manage`-gated) are bac
 
 `registry-client.ts` is a small `fetch`-based client that:
 
-- Sends `Authorization: Bearer <token>` only when a token is configured, with an AbortController timeout (~5s) and a capped `size`. Results use the registry's own `-/v1/search` relevance ranking; the endpoint's `popularity` / `quality` / `maintenance` scoring-weight params are intentionally not applied (empirically a no-op on the public npm registry).
-- Validates every registry response with zod (`-/v1/search` objects for search; `versions` keys + `dist-tags` for the packument) and maps to the DTO shape. Output `version`/`versions` are relaxed to plain strings so valid-but-unusual versions surface as suggestions; strict `PackageVersionSchema` validation still applies on `addPackage`.
+- Sends `Authorization: Bearer <token>` only when the registry it asks has a token, with an AbortController timeout (~5s) and a capped `size`. Results use the registry's own `-/v1/search` relevance ranking; the endpoint's `popularity` / `quality` / `maintenance` scoring-weight params are intentionally not applied (empirically a no-op on the public npm registry).
+- Validates every registry response with zod (`-/v1/search` objects for search; `versions` keys + `dist-tags` for the packument) and maps to the DTO shape. Output `version`/`versions` are relaxed to plain strings so valid-but-unusual versions surface as suggestions; strict `PackageVersionSchema` validation still applies on `addPackage`. The manifest accepts what registries hold, too: names such as `JSONStream` and versions such as `1.0.0-rc.1+build.5` are only bounded in length.
 - Selects the scoped registry for a `@scope/x` name from `scopedRegistries` (else the base registry), mirroring the npmrc renderer's scope keys, and URL-encodes the packument path (`@scope%2Fx`).
 - Sorts versions newest-first with a tolerant semver-descending comparator: an unparseable version sorts last rather than discarding the whole response.
 - Never includes the auth token in any error message; failures throw a typed `RegistryClientError` the router maps to `BAD_GATEWAY`.

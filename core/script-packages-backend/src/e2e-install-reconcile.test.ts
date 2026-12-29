@@ -78,7 +78,7 @@ describe.skipIf(!E2E_ENABLED)("e2e: install + reconcile + import", () => {
       });
 
       expect(installResult.manifest.length).toBeGreaterThanOrEqual(1);
-      expect(installResult.lockfileHash.length).toBe(64);
+      expect(installResult.lockfileHash).toMatch(/^lock-[0-9a-f]{64}$/);
       expect(blobs.size).toBeGreaterThanOrEqual(1);
 
       // ── Fresh host reconcile (cold cache, pulls all blobs from the store) ──
@@ -96,6 +96,7 @@ describe.skipIf(!E2E_ENABLED)("e2e: install + reconcile + import", () => {
       const recRes = await reconcileToHash({
         lockfileHash: installResult.lockfileHash,
         manifest: installResult.manifest,
+        bunLock: installResult.bunLock,
         deps,
       });
       expect(recRes.alreadyConverged).toBe(false);
@@ -105,6 +106,7 @@ describe.skipIf(!E2E_ENABLED)("e2e: install + reconcile + import", () => {
       const again = await reconcileToHash({
         lockfileHash: installResult.lockfileHash,
         manifest: installResult.manifest,
+        bunLock: installResult.bunLock,
         deps,
       });
       expect(again.alreadyConverged).toBe(true);

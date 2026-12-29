@@ -395,10 +395,8 @@ export default createBackendPlugin({
             reportSyncState: async (input) => {
               await scriptPackagesClient.reportSatelliteSyncState(input);
             },
-            getManifest: async ({ lockfileHash }) => {
-              const res = await scriptPackagesClient.getManifest({ lockfileHash });
-              return res.entries;
-            },
+            getManifest: ({ lockfileHash }) =>
+              scriptPackagesClient.getManifest({ lockfileHash }),
             getBlobBase64: async ({ integrity }) => {
               try {
                 const res = await scriptPackagesClient.downloadBlob({ integrity });

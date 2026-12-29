@@ -22,6 +22,7 @@ import {
   scriptPackageSatelliteState,
   scriptPackageAuditAdvisory,
   scriptPackageAuditState,
+  type StoredScopedRegistry,
 } from "./schema";
 
 const SINGLETON = "singleton";
@@ -130,7 +131,13 @@ export function createRegistryConfigStore(db: SafeDatabase<RegistrySchema>) {
       }
       return {
         registryUrl: row.registryUrl,
-        scopedRegistries: row.scopedRegistries,
+        scopedRegistries: row.scopedRegistries.map(
+          ({ scope, registryUrl, authSecretRef }) => ({
+            scope,
+            registryUrl,
+            hasAuthToken: Boolean(authSecretRef),
+          }),
+        ),
         hasAuthToken: Boolean(row.authSecretRef),
         ignoreScripts: row.ignoreScripts,
         updatedAt: row.updatedAt,
@@ -144,10 +151,19 @@ export function createRegistryConfigStore(db: SafeDatabase<RegistrySchema>) {
         .limit(1);
       return row?.ref ?? null;
     },
+    /** The scoped registries with the secret refs of their tokens. */
+    async scopedRegistries(): Promise<StoredScopedRegistry[]> {
+      const [row] = await db
+        .select({ scoped: scriptPackageRegistryConfig.scopedRegistries })
+        .from(scriptPackageRegistryConfig)
+        .where(eq(scriptPackageRegistryConfig.id, SINGLETON))
+        .limit(1);
+      return row?.scoped ?? [];
+    },
     async set(input: {
       /** An omitted field keeps its stored value (the column default at first). */
       registryUrl?: string;
-      scopedRegistries?: { scope: string; registryUrl: string }[];
+      scopedRegistries?: StoredScopedRegistry[];
       ignoreScripts?: boolean;
       /** Pass to set; undefined leaves untouched; null clears. */
       authSecretRef?: string | null;

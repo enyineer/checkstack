@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PackageSearchHitSchema } from "@checkstack/script-packages-common";
 import type { RegistryRequestConfig } from "./registry-request-config";
 
 /**
@@ -100,19 +101,27 @@ function trimTrailingSlash(url: string): string {
  * uses its matching `scopedRegistries` entry if present, else the base
  * registry. Mirrors the scope-keyed overrides the npmrc renderer emits.
  */
-export function registryUrlForName({
+export function registryForName({
   name,
   registry,
 }: {
   name: string;
   registry: RegistryRequestConfig;
-}): string {
+}): { registryUrl: string; authToken?: string } {
   if (name.startsWith("@")) {
     const scope = name.slice(0, name.indexOf("/"));
     const match = registry.scopedRegistries.find((s) => s.scope === scope);
-    if (match) return match.registryUrl;
+    if (match) return match;
   }
-  return registry.registryUrl;
+  return registry;
+}
+
+/** The address of {@link registryForName}. */
+export function registryUrlForName(input: {
+  name: string;
+  registry: RegistryRequestConfig;
+}): string {
+  return registryForName(input).registryUrl;
 }
 
 /** URL-encode a package name; `@scope/x` → `@scope%2Fx` (packument path). */
@@ -122,10 +131,10 @@ function encodePackageName(name: string): string {
     : encodeURIComponent(name);
 }
 
-function authHeaders(registry: RegistryRequestConfig): HeadersInit {
+function authHeaders(authToken: string | undefined): HeadersInit {
   const headers: Record<string, string> = { accept: "application/json" };
-  if (registry.authToken && registry.authToken.length > 0) {
-    headers.authorization = `Bearer ${registry.authToken}`;
+  if (authToken) {
+    headers.authorization = `Bearer ${authToken}`;
   }
   return headers;
 }
@@ -137,11 +146,12 @@ function authHeaders(registry: RegistryRequestConfig): HeadersInit {
  */
 async function fetchJson({
   url,
-  registry,
+  authToken,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 }: {
   url: string;
-  registry: RegistryRequestConfig;
+  /** The token of the registry `url` belongs to. */
+  authToken?: string;
   timeoutMs?: number;
 }): Promise<unknown> {
   const controller = new AbortController();
@@ -149,7 +159,7 @@ async function fetchJson({
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: authHeaders(registry),
+      headers: authHeaders(authToken),
       signal: controller.signal,
     });
   } catch {
@@ -211,13 +221,17 @@ export async function searchPackages({
   const cached = searchCache.get(cacheKey, now);
   if (cached) return cached;
 
-  const raw = await fetchJson({ url, registry, timeoutMs });
+  const raw = await fetchJson({
+    url,
+    authToken: registry.authToken,
+    timeoutMs,
+  });
   const parsed = SearchResponseSchema.parse(raw);
-  const items: PackageSearchResult[] = parsed.objects.map((o) => ({
-    name: o.package.name,
-    version: o.package.version,
-    description: o.package.description,
-  }));
+  // One entry the output schema refuses must not fail the whole search.
+  const items = parsed.objects.flatMap((o) => {
+    const hit = PackageSearchHitSchema.safeParse(o.package);
+    return hit.success ? [hit.data] : [];
+  });
   searchCache.set(cacheKey, items, now);
   return items;
 }
@@ -238,16 +252,15 @@ export async function getPackageVersions({
   /** Injectable clock for deterministic cache tests. */
   now?: number;
 }): Promise<{ versions: string[]; distTags?: Record<string, string> }> {
-  const registryUrl = trimTrailingSlash(
-    registryUrlForName({ name, registry }),
-  );
+  const target = registryForName({ name, registry });
+  const registryUrl = trimTrailingSlash(target.registryUrl);
   const url = `${registryUrl}/${encodePackageName(name)}`;
 
   const cacheKey = `${registryUrl}\u0000${name}`;
   const cached = versionsCache.get(cacheKey, now);
   if (cached) return cached;
 
-  const raw = await fetchJson({ url, registry });
+  const raw = await fetchJson({ url, authToken: target.authToken });
   const parsed = PackumentSchema.parse(raw);
   const versions = Object.keys(parsed.versions).toSorted(compareVersionsDesc);
   const distTags = parsed["dist-tags"];

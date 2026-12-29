@@ -67,13 +67,15 @@ export async function reconcileWithSelfHeal({
 /**
  * Startup backstop: bring this pod to the durable desired state.
  *
- * - `ready`: reconcile (with the stale-manifest self-heal).
+ * - A stored lockfile hash is what is installed, also while a newer install
+ *   runs or after one failed, so the pod always reconciles to it.
  * - `error` / `installing`: a previous install failed or its pod died, and
  *   nothing else will ever retry it, so retry once per boot. The installer
  *   advisory lock inside `reinstall` is the stampede guard: with N pods only
  *   one installs, the rest get `started: false` and carry on. After a
  *   successful install the fresh state is reconciled.
- * - otherwise nothing to do.
+ * - `incompleteLockfile`: the stored state does not say which version belongs
+ *   where, so the packages are resolved again, once per boot until it works.
  */
 export async function convergeOnStartup({
   loadStatus,
@@ -81,27 +83,41 @@ export async function convergeOnStartup({
   reinstall,
   logger,
 }: {
-  loadStatus(): Promise<{ status: string; hasLockfile: boolean }>;
+  loadStatus(): Promise<{
+    status: string;
+    hasLockfile: boolean;
+    incompleteLockfile?: boolean;
+  }>;
   reconcile(): Promise<void>;
   reinstall(): Promise<{ started: boolean; reason?: string }>;
   logger?: { warn(msg: string): void; debug?(msg: string): void };
 }): Promise<void> {
-  const { status, hasLockfile } = await loadStatus();
-  if (status === "error" || status === "installing") {
+  const { status, hasLockfile, incompleteLockfile } = await loadStatus();
+  const retryInstall = status === "error" || status === "installing";
+
+  let failure: unknown;
+  if (hasLockfile) {
+    try {
+      await reconcileWithSelfHeal({ reconcile, reinstall, logger });
+    } catch (error) {
+      // A new install below may bring what is missing.
+      failure = error;
+    }
+  }
+  if (retryInstall || incompleteLockfile) {
     logger?.warn(
-      `Script-package install state is "${status}" at startup; retrying the install once.`,
+      retryInstall
+        ? `Script-package install state is "${status}" at startup; retrying the install once.`
+        : "The installed script packages are resolved again, because an earlier version did not store which version of a package belongs where.",
     );
     const outcome = await reinstall();
-    if (!outcome.started) {
-      logger?.debug?.(
-        `Startup install retry skipped: ${outcome.reason ?? "unknown reason"}`,
-      );
+    if (outcome.started) {
+      await reconcileWithSelfHeal({ reconcile, reinstall, logger });
       return;
     }
-    await reconcileWithSelfHeal({ reconcile, reinstall, logger });
-    return;
+    logger?.debug?.(
+      `Startup install retry skipped: ${outcome.reason ?? "unknown reason"}`,
+    );
   }
-  if (status === "ready" && hasLockfile) {
-    await reconcileWithSelfHeal({ reconcile, reinstall, logger });
-  }
+  if (failure !== undefined) throw failure;
 }

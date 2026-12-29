@@ -75,7 +75,9 @@ import { reconcileToHash } from "./reconciler";
 import { createScriptPackageRootService } from "./resolution-root";
 import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
 import { serializeCalls } from "./serialize";
-import { convergeOnStartup } from "./reconcile-self-heal";
+import { createConvergeLoop } from "./converge-loop";
+import { hasSeveralVersions } from "./lockfile";
+import { convergeOnStartup, reconcileWithSelfHeal } from "./reconcile-self-heal";
 import {
   DEFAULT_BLOB_GC_RETAIN_PREVIOUS,
   scriptPackagesChangedHook,
@@ -117,6 +119,7 @@ let storedEmitSandboxPolicyChanged:
 
 // Scripts wait for the packages from init until the sync below has ended.
 let finishStartupSync: (() => void) | undefined;
+let stopConverging: (() => void) | undefined;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -140,6 +143,10 @@ export default createBackendPlugin({
       });
 
     env.registerCapabilities(Object.values(scriptPackagesCapabilities));
+    env.registerCleanup({
+      name: "stop-converging",
+      run: () => stopConverging?.(),
+    });
 
     env.registerInit({
       clients: {
@@ -249,20 +256,11 @@ export default createBackendPlugin({
           installerLock,
           auditStore,
           loadCurrent: async () => {
-            const state = await installState.load();
-            const reg = await registry.get();
-            const list = await packages.list();
-            return {
-              lockfileHash: state.lockfileHash,
-              packages: list.map((p) => ({
-                name: p.name,
-                version: p.version,
-                enabled: p.enabled,
-              })),
-              ignoreScripts: reg.ignoreScripts,
-            };
+            const { lockfileHash, manifest, bunLock } =
+              await installState.load();
+            return { lockfileHash, manifest, bunLock };
           },
-          scan: async ({ packages: pkgs, ignoreScripts }) => {
+          scan: async (installed) => {
             const reqConfig = await resolveRegistryRequestConfig({
               registry,
               registryToken,
@@ -271,23 +269,10 @@ export default createBackendPlugin({
             const paths = storePaths(storeRoot);
             const scanner = createAuditScanner({
               scratchDir: path.join(paths.root, ".audit-scratch"),
-              // Same shared cache the installer's resolver uses, so the audit
-              // reuses already-fetched packages instead of re-downloading.
               cacheDir: paths.cache,
-              registry: {
-                registryUrl: reqConfig.registryUrl,
-                scopedRegistries: reqConfig.scopedRegistries,
-                authToken: reqConfig.authToken,
-              },
+              registry: reqConfig,
             });
-            return scanner.scan({
-              packages: pkgs.map((p) => ({
-                name: p.name,
-                version: p.version,
-                enabled: p.enabled,
-              })),
-              ignoreScripts,
-            });
+            return scanner.scan(installed);
           },
           reportFindings: (input) =>
             reportVulnerabilityProblems({ handle: vulnerabilityProblems, ...input }),
@@ -317,11 +302,7 @@ export default createBackendPlugin({
           const resolver = createCentralResolver({
             scratchDir: path.join(paths.root, ".install-scratch"),
             cacheDir: paths.cache,
-            registry: {
-              registryUrl: reqConfig.registryUrl,
-              scopedRegistries: reqConfig.scopedRegistries,
-              authToken: reqConfig.authToken,
-            },
+            registry: reqConfig,
           });
           return runInstallNow({
             installState,
@@ -498,18 +479,10 @@ export default createBackendPlugin({
             run: async () => {
               const registry = createRegistryConfigStore(database);
               const currentRef = await registry.authSecretRef();
-              const reg = await registry.get();
               const outcome = await migrateRegistryTokenToPlatform({
                 currentRef,
                 tokenStore: registryToken,
-                rewrite: async (marker) => {
-                  await registry.set({
-                    registryUrl: reg.registryUrl,
-                    scopedRegistries: reg.scopedRegistries,
-                    ignoreScripts: reg.ignoreScripts,
-                    authSecretRef: marker,
-                  });
-                },
+                rewrite: (marker) => registry.set({ authSecretRef: marker }),
               });
               if (outcome === "migrated") {
                 logger.debug(
@@ -549,8 +522,7 @@ export default createBackendPlugin({
             });
             // The start below has gone on without them: converge again.
             if (!isRetry) return;
-            const { lockfileHash, manifest } = await installState.load();
-            if (lockfileHash) await reconcileLocal({ lockfileHash, manifest });
+            await reconcileFromState();
           },
         });
 
@@ -572,64 +544,59 @@ export default createBackendPlugin({
           });
         };
 
-        // Reconcile this instance to a desired hash using the shared blob
-        // store (delta pull from whichever backend holds each blob).
-        const reconcileLocal = serializeCalls(async (input: {
-          lockfileHash: string;
-          manifest: Awaited<ReturnType<typeof installState.load>>["manifest"];
-        }) => {
+        // Bring this instance to the durable desired hash, using the shared
+        // blob store (delta pull from whichever backend holds each blob). The
+        // stored hash is what is installed whatever the status says: a failed
+        // or running install leaves it alone. No-op when already there.
+        const reconcileFromState = serializeCalls(async () => {
+          const { lockfileHash, manifest, bunLock } = await installState.load();
+          if (!lockfileHash) return;
           const deps = createReconcileFsDeps({
             storeRoot,
             logger,
             fetchBlob: (input) => archives.fetchBlob(input),
           });
           await packageSync.track({
-            work: reconcileToHash({
-              lockfileHash: input.lockfileHash,
-              manifest: input.manifest,
-              deps,
-            }),
+            work: reconcileToHash({ lockfileHash, manifest, bunLock, deps }),
           });
+        });
+
+        const convergeAgain = createConvergeLoop({
+          converge: () =>
+            reconcileWithSelfHeal({
+              reconcile: reconcileFromState,
+              reinstall: triggerInstall,
+              logger,
+            }),
+          logger,
         });
 
         // Broadcast subscription: EVERY core instance reconciles on change
         // (the deliberate inverse of installer-election). Best-effort
-        // liveness; the startup backstop below guarantees convergence.
+        // liveness; the loop retries a failed pass and picks up a missed one.
         onHook({
           hook: scriptPackagesChangedHook,
-          listener: async ({ lockfileHash }) => {
-            const state = await installState.load();
-            if (state.lockfileHash === lockfileHash) {
-              await reconcileLocal({ lockfileHash, manifest: state.manifest });
-            }
+          listener: async () => {
+            await convergeAgain.run();
           },
           options: { mode: "broadcast" },
         });
 
         // Startup backstop: converge to the durable desired hash regardless
-        // of whether this pod ever saw the broadcast. Idempotent (no-op when
-        // already at the hash).
+        // of whether this pod ever saw the broadcast.
         try {
-          const reconcileFromState = async () => {
-            const state = await installState.load();
-            if (state.lockfileHash && state.status === "ready") {
-              await reconcileLocal({
-                lockfileHash: state.lockfileHash,
-                manifest: state.manifest,
-              });
-            }
-          };
           await convergeOnStartup({
             loadStatus: async () => {
               const state = await installState.load();
               return {
                 status: state.status,
                 hasLockfile: Boolean(state.lockfileHash),
+                incompleteLockfile:
+                  !state.bunLock && hasSeveralVersions(state.manifest),
               };
             },
             reconcile: reconcileFromState,
-            reinstall: async () =>
-              await triggerInstall(),
+            reinstall: triggerInstall,
             logger,
           });
         } catch (error) {
@@ -639,6 +606,8 @@ export default createBackendPlugin({
         } finally {
           finishStartupSync?.();
         }
+        convergeAgain.start();
+        stopConverging = convergeAgain.stop;
 
         // Scheduled recurring vulnerability audit: run `bun audit` against the
         // installed tree, persist advisories (cluster-wide source of truth),
@@ -696,11 +665,12 @@ export {
   RegistryClientError,
   type PackageSearchResult,
 } from "./registry-client";
-export { parseBunLock, splitSpec } from "./parse-bun-lock";
+export { readBunLock, splitSpec, type ReadBunLock } from "./parse-bun-lock";
 export {
   createInstallStateStore,
   createInstallerLock,
   type InstallStateStore,
+  type StoredInstallState,
   type InstallerLock,
 } from "./install-state-store";
 export {
@@ -708,6 +678,7 @@ export {
   type BlobIndex,
   type BlobPublisher,
   type InstallResult,
+  type Resolution,
   type Resolver,
   type ResolvedPackage,
 } from "./install-service";
@@ -724,6 +695,7 @@ export { computeMissingBlobs } from "./reconcile-diff";
 export { atomicSymlinkSwap, readCurrentTarget } from "./atomic-symlink";
 export {
   reconcileToHash,
+  type MaterializeInput,
   type ReconcileDeps,
   type ReconcileResult,
 } from "./reconciler";
@@ -784,7 +756,8 @@ export {
   type AuditScanner,
   type AuditScannerOptions,
   type AuditScanResult,
-  type SpawnFn,
+  type InstalledPackages,
 } from "./audit-scanner";
+export type { SpawnFn } from "./bun-command";
 export { createAuditRunner, type AuditRunnerDeps } from "./audit-runner";
 export * as schema from "./schema";

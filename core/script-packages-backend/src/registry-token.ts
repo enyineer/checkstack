@@ -24,11 +24,16 @@ export function isRegistryTokenMarker(ref: string): boolean {
   return ref === REGISTRY_TOKEN_MARKER;
 }
 
+/** The secret of the main registry, or of one scoped registry. */
+function tokenParts(scope?: string): string[] {
+  return scope === undefined ? [...TOKEN_PARTS] : [...TOKEN_PARTS, scope];
+}
+
 export interface RegistryTokenStore {
-  /** Store / rotate the token; returns the marker to persist in the column. */
-  store(token: string): Promise<string>;
+  /** Store / rotate a token; returns the marker to persist next to its URL. */
+  store(input: { token: string; scope?: string }): Promise<string>;
   /** Clear the stored token. */
-  clear(): Promise<void>;
+  clear(input?: { scope?: string }): Promise<void>;
   /**
    * Resolve the plaintext token from a stored `authSecretRef` value. Handles
    * both the platform marker (resolve via internal secrets) and legacy
@@ -43,19 +48,26 @@ export function createRegistryTokenStore({
   internalSecrets: InternalSecretsService;
 }): RegistryTokenStore {
   return {
-    async store(token) {
-      await internalSecrets.set({ parts: [...TOKEN_PARTS], value: token });
-      return REGISTRY_TOKEN_MARKER;
+    async store({ token, scope }) {
+      const parts = tokenParts(scope);
+      await internalSecrets.set({ parts, value: token });
+      return internalSecretName(...parts);
     },
 
-    async clear() {
-      await internalSecrets.delete({ parts: [...TOKEN_PARTS] });
+    async clear({ scope } = {}) {
+      await internalSecrets.delete({ parts: tokenParts(scope) });
     },
 
     async resolve(ref) {
       if (!ref) return;
       if (isRegistryTokenMarker(ref)) {
-        return internalSecrets.get({ parts: [...TOKEN_PARTS] });
+        return internalSecrets.get({ parts: tokenParts() });
+      }
+      const scopedPrefix = `${REGISTRY_TOKEN_MARKER}:`;
+      if (ref.startsWith(scopedPrefix)) {
+        return internalSecrets.get({
+          parts: tokenParts(ref.slice(scopedPrefix.length)),
+        });
       }
       // Legacy inline ciphertext (pre-migration). Decrypt directly.
       if (isEncrypted(ref)) {
@@ -91,7 +103,7 @@ export async function migrateRegistryTokenToPlatform({
   if (!isEncrypted(currentRef)) return "skipped";
 
   const plaintext = decrypt(currentRef);
-  await tokenStore.store(plaintext);
+  await tokenStore.store({ token: plaintext });
 
   // Verify parity BEFORE rewriting the column (reversible guarantee: we
   // never drop the legacy ref until the platform copy reads back correctly).

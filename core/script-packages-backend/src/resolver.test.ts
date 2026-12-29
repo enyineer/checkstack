@@ -105,7 +105,7 @@ describe("createCentralResolver empty allowlist", () => {
       ignoreScripts: true,
     });
 
-    expect(result).toEqual([]);
+    expect(result).toEqual({ packages: [], bunLock: null });
     // No scratch dir was created (short-circuited before any disk write).
     expect(await exists(scratchDir)).toBe(false);
   });
@@ -127,7 +127,7 @@ describe("createCentralResolver empty allowlist", () => {
       ignoreScripts: true,
     });
 
-    expect(result).toEqual([]);
+    expect(result).toEqual({ packages: [], bunLock: null });
     expect(await exists(scratchDir)).toBe(false);
   });
 });

@@ -15,7 +15,7 @@ function resolved(entry: ManifestEntry, blobLen: number): ResolvedPackage {
 }
 
 function fakeResolver(packages: ResolvedPackage[]): Resolver {
-  return { resolve: async () => packages };
+  return { resolve: async () => ({ packages, bunLock: null }) };
 }
 
 /**

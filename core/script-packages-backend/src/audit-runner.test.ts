@@ -80,8 +80,10 @@ function makeHarness(opts: { lockfileHash: string | null; scanResult: AuditAdvis
     async loadCurrent() {
       return {
         lockfileHash,
-        packages: [{ name: "lodash", version: "4.0.0", enabled: true }],
-        ignoreScripts: true,
+        manifest: [
+          { name: "lodash", version: "4.0.0", integrity: "sha512-lodash" },
+        ],
+        bunLock: null,
       };
     },
     async scan() {
@@ -150,6 +152,29 @@ describe("createAuditRunner", () => {
       expect.objectContaining({ name: "lodash@4.0.0", url: "https://github.com/advisories/1" }),
     ]);
     expect(h.sent[0]!.collapseKey).toContain("lodash 1");
+  });
+
+  it("audits what is installed and keeps the findings when the check fails", async () => {
+    const h = makeHarness({ lockfileHash: "hash-1", scanResult: [adv("lodash", "1", "high")] });
+    await h.run();
+    const scanned: unknown[] = [];
+    const manifest = [
+      { name: "lodash", version: "4.17.21", integrity: "sha512-new" },
+      { name: "lodash", version: "3.0.0", integrity: "sha512-old" },
+    ];
+    const summary = await createAuditRunner({
+      ...h.deps,
+      loadCurrent: async () => ({ lockfileHash: "hash-1", manifest, bunLock: "the lockfile" }),
+      scan: async (input) => {
+        scanned.push(input);
+        throw new Error("bun audit printed no result.");
+      },
+    })();
+    expect(scanned).toEqual([{ manifest, bunLock: "the lockfile" }]);
+    expect(summary).toMatchObject({ ran: false, reason: "bun audit printed no result." });
+    expect(h.getState()?.errorMessage).toBe("bun audit printed no result.");
+    expect(h.rows.get("hash-1")?.size).toBe(1);
+    expect(h.sim.problems()[0]!.state).toBe("open");
   });
 
   it("does not notify an unchanged set again (spam guard)", async () => {

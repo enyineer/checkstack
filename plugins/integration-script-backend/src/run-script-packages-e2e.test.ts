@@ -108,6 +108,7 @@ describe("run_script + npm packages (hermetic, real action path)", () => {
       const reconciled = await reconcileToHash({
         lockfileHash,
         manifest,
+        bunLock: null,
         deps: createReconcileFsDeps({
           storeRoot,
           fetchBlob: async ({ integrity: want }) => {
@@ -194,6 +195,7 @@ describe.skipIf(!E2E_ENABLED)("run_script + npm packages (real action path)", ()
       await reconcileToHash({
         lockfileHash: install.lockfileHash,
         manifest: install.manifest,
+        bunLock: install.bunLock,
         deps: createReconcileFsDeps({
           storeRoot,
           fetchBlob: async ({ integrity }) => {

@@ -509,9 +509,12 @@ describe("SatelliteWsHandler", () => {
           reportSyncState: mock(async (input) => {
             reports.push(input);
           }),
-          getManifest: mock(async () => [
-            { name: "leftpad", version: "0.0.1", integrity: "sha-1" },
-          ]),
+          getManifest: mock(async () => ({
+            entries: [
+              { name: "leftpad", version: "0.0.1", integrity: "sha-1" },
+            ],
+            bunLock: "the lockfile",
+          })),
           getBlobBase64: mock(async () => "YmxvYg=="),
         },
       };
@@ -602,6 +605,7 @@ describe("SatelliteWsHandler", () => {
       const reply = JSON.parse(ws.messages[0]);
       expect(reply.type).toBe("script_package_manifest");
       expect(reply.entries[0].name).toBe("leftpad");
+      expect(reply.bunLock).toBe("the lockfile");
     });
 
     it("answers a blob request over the WS channel", async () => {
