@@ -110,7 +110,7 @@ A team is a read principal of its own (`{ kind: "team", teamId }`), never "the u
 
 ## Delivery
 
-Team delivery runs in the same dispatch as personal delivery, after the follow graph and the team read filter. Each channel gets one delivery row per notification key (idempotent across retries and pods), follow-ups thread under the channel's first message where the strategy supports threads, and `lastDeliveredAt` / `lastError` are stored on the channel for the UI.
+Team delivery runs in the same dispatch as personal delivery, after the follow graph and the team read filter. Each channel gets one delivery row per notification key (idempotent across retries and pods), a message that a newer one of the same thread has overtaken is not sent again, follow-ups thread under the channel's first message where the strategy supports threads, and `lastDeliveredAt` / `lastError` are stored on the channel for the UI.
 
 Team channels reuse the personal delivery machinery rather than a copy of it. The recipient id of a channel in that machinery is `team-channel:<channelId>` (`teamChannelRecipient`), which never collides with a user id:
 

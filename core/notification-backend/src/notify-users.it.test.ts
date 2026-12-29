@@ -18,6 +18,8 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
+import { createUserFanOut, resumeFanOuts } from "./fan-out";
+import { createFanOutStore, FAN_OUT_LEASE_MS } from "./fan-out-store";
 import { createNotifyUsers, IN_APP_DELIVERY_ID } from "./notify-users";
 import * as schema from "./schema";
 
@@ -64,6 +66,8 @@ describe.skipIf(!isIntegrationEnabled())(
       await testDb.dispose();
     });
 
+    const failPreload = { value: false };
+
     function build() {
       const phone = { qualifiedId: "voice.call", label: "Phone call" };
       const chat = { qualifiedId: "chat.send", label: "Chat" };
@@ -74,10 +78,13 @@ describe.skipIf(!isIntegrationEnabled())(
           strategies.find((s) => s.qualifiedId === id),
       } as unknown as NotificationStrategyRegistry;
       const db = testDb.db as unknown as SafeDatabase<typeof schema>;
-      return createNotifyUsers({
+      const store = createFanOutStore({ db });
+      const fanOut = createUserFanOut({
         database: db,
+        store,
         logger,
         strategyRegistry: registry,
+        threads: { hasNewerMessage: async () => false },
         // The real fan-out records one attempt row per channel; do the same
         // through the real schema, failing the phone for "unreachable".
         delivery: {
@@ -105,17 +112,28 @@ describe.skipIf(!isIntegrationEnabled())(
             } finally {
               markFinished(userId);
             }
+            return { failed: [] };
           },
         },
-        preloadStrategyConfigs: async () =>
-          new Map([
+        preloadStrategyConfigs: async () => {
+          if (failPreload.value) throw new Error("db blip");
+          return new Map([
             ["voice.call", { strategyConfig: {}, layoutConfig: {} }],
             ["chat.send", { strategyConfig: {}, layoutConfig: {} }],
-          ]),
+          ]);
+        },
+      });
+      const notifyUsers = createNotifyUsers({
+        database: db,
+        logger,
+        strategyRegistry: registry,
+        store,
+        fanOut,
         userExists: async ({ userId }) => userId !== "ghost",
         onInApp: () => {},
         baseUrl: () => "https://cs.example.com",
       });
+      return { notifyUsers, store, fanOut };
     }
 
     const page = {
@@ -126,7 +144,7 @@ describe.skipIf(!isIntegrationEnabled())(
     };
 
     it("reports each user's channels from the stored attempt rows, failures with their error", async () => {
-      const notifyUsers = build();
+      const { notifyUsers } = build();
       const out = await notifyUsers({
         ...page,
         userIds: ["alice", "unreachable", "ghost"],
@@ -168,8 +186,8 @@ describe.skipIf(!isIntegrationEnabled())(
       ).toBe(true);
     });
 
-    it("a retried page (same key) sends nothing again and reports no second notification", async () => {
-      const notifyUsers = build();
+    it("a retried page (same key) sends nothing again and returns the stored notification", async () => {
+      const { notifyUsers } = build();
       const before = sends.length;
       const first = await notifyUsers({
         ...page,
@@ -183,12 +201,58 @@ describe.skipIf(!isIntegrationEnabled())(
         userIds: ["bob"],
         idempotencyKey: "page-2",
       });
-      expect(retry.notified).toEqual([]);
+      expect(retry.notified).toEqual(first.notified);
       expect(sends.length).toBe(before + 1);
     });
 
+    it("finishes an interrupted page on a retry, and once only", async () => {
+      const { notifyUsers } = build();
+      const args = { ...page, userIds: ["dora"], idempotencyKey: "page-3" };
+      const before = sends.length;
+      failPreload.value = true;
+      await expect(notifyUsers(args)).rejects.toThrow("db blip");
+      failPreload.value = false;
+      const [first, second] = await Promise.all([notifyUsers(args), notifyUsers(args)]);
+      expect(first?.notified).toHaveLength(1);
+      expect(second?.notified).toHaveLength(1);
+      expect(sends.length).toBe(before + 1);
+      expect(await testDb.db.select().from(schema.notificationFanOuts)).toEqual([]);
+    });
+
+    it("hands an abandoned send to exactly one of two pods and skips tried channels", async () => {
+      const { store, fanOut } = build();
+      const start = new Date();
+      const [row] = await store.insertNotifications({
+        notifications: [{ userId: "erik", title: "t", body: "b" }],
+        payload: {
+          message: { title: "t", body: "b", importance: "info", type: "notification" },
+        },
+        claim: { token: "gone", now: start },
+      });
+      if (!row) throw new Error("not inserted");
+      const tick = (now: Date) =>
+        resumeFanOuts({
+          store,
+          users: fanOut,
+          dispatchTeam: async () => ({ failedChannels: 0 }),
+          logger,
+          now: () => now,
+        });
+      const before = sends.length;
+      expect((await tick(start)).resumed).toBe(0);
+      const due = new Date(start.getTime() + FAN_OUT_LEASE_MS + 1);
+      const ticks = await Promise.all([tick(due), tick(due)]);
+      expect(ticks.map((t) => t.resumed).toSorted()).toEqual([0, 1]);
+      expect(sends.length).toBe(before + 1);
+      // The pod that lost its claim cannot go on.
+      expect(await store.renew({ id: row.id, claim: { token: "gone", now: due } })).toBe(false);
+      expect(
+        [...(await store.settledChannels({ notificationId: row.notificationId }))].toSorted(),
+      ).toEqual(["chat.send", "voice.call"]);
+    });
+
     it("a normal (non-page) notification returns no deliveries and reads no attempts", async () => {
-      const notifyUsers = build();
+      const { notifyUsers } = build();
       const out = await notifyUsers({
         ...page,
         urgency: "normal",

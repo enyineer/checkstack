@@ -77,6 +77,12 @@ function fakeDb({ rows }: { rows: Map<unknown, Row[]> }) {
       set: (set: Row) => ({
         where: () => {
           updated.push({ table, set });
+          // An update that reads back is a conditional one: it finds the seed.
+          if (table === schema.notificationTeamDeliveries) {
+            return Object.assign(Promise.resolve(), {
+              returning: () => Promise.resolve(rows.get(table) ?? []),
+            });
+          }
           const current = (rows.get(table) ?? [])[0] ?? {};
           return Object.assign(Promise.resolve(), {
             returning: () => Promise.resolve([{ ...current, ...set }]),
@@ -481,9 +487,9 @@ describe("team channel delivery", () => {
       idempotencyKey: "evt-1",
       payload,
     };
-    expect(await service.dispatch(args)).toEqual({ deliveredChannels: 1 });
+    expect(await service.dispatch(args)).toEqual({ deliveredChannels: 1, failedChannels: 0 });
     expect(sent[0]?.user.userId).toBe("team:t1");
-    expect(await service.dispatch(args)).toEqual({ deliveredChannels: 0 });
+    expect(await service.dispatch(args)).toEqual({ deliveredChannels: 0, failedChannels: 0 });
     expect(sent).toHaveLength(1);
   });
 
@@ -526,7 +532,7 @@ describe("team channel delivery", () => {
       idempotencyKey: undefined,
       payload,
     };
-    expect(await service.dispatch(args)).toEqual({ deliveredChannels: 0 });
+    expect(await service.dispatch(args)).toEqual({ deliveredChannels: 0, failedChannels: 0 });
     const retry = retries.shift();
     expect(retry?.delaySeconds).toBe(15);
     if (retry?.data.kind !== "team-channel") throw new Error("expected a team retry");
@@ -635,6 +641,78 @@ describe("team channel edit (re-verification like create)", () => {
     expect(issued.at(-1)?.subject).toBe(`team-channel:${row.id}`);
   });
 
+  it("withdraws the proof before the new address is stored, so a failure in between is safe", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([[schema.notificationTeamChannels, [row]]]);
+    const { service, db, configService } = await setup({ rows });
+    const order: string[] = [];
+    configService.set = async () => {
+      order.push(db.updated.some((u) => u.set.verifiedAt === null) ? "proof withdrawn" : "still proven");
+      throw new Error("connection lost");
+    };
+    await expect(
+      service.update({
+        user: manager,
+        input: { id: row.id, address: { url: "https://hooks.example/new" } },
+      }),
+    ).rejects.toThrow("connection lost");
+    expect(order).toEqual(["proof withdrawn"]);
+  });
+
+  it("a name with control characters changes nothing", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([[schema.notificationTeamChannels, [row]]]);
+    const { service, db } = await setup({ rows });
+    for (const name of ["ops\u0000", "ops\nalerts"]) {
+      await expect(
+        service.update({
+          user: manager,
+          input: { id: row.id, name, address: { url: "https://hooks.example/new" } },
+        }),
+      ).rejects.toThrow(/control characters/);
+    }
+    expect(db.updated).toHaveLength(0);
+  });
+
+  it("a send that raced a new address does not go to it", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([
+      [schema.notificationTeamChannels, [row]],
+      [
+        schema.notificationTeamFollows,
+        [
+          {
+            teamId: "t1",
+            targetTypeId: "catalog.system",
+            resourceKey: "sys-a",
+            mode: "follow",
+            alertTypeIds: null,
+            minImportance: "info",
+            environmentIds: null,
+            includeUnscoped: true,
+          },
+        ],
+      ],
+    ]);
+    const { service, sent, configService } = await setup({ rows });
+    const read = configService.get;
+    // The manager saves another address while the alert is on its way.
+    configService.get = async (args) => {
+      rows.set(schema.notificationTeamChannels, [{ ...row, verifiedAt: null }]);
+      return read(args);
+    };
+    await service.dispatch({
+      alertTypeId: "healthcheck.status",
+      readRuleIds: [],
+      about: [{ targetTypeId: "catalog.system", resourceKey: "sys-a" }],
+      importance: "critical",
+      environmentId: null,
+      idempotencyKey: "evt-race",
+      payload: { title: "Down", importance: "critical", type: "notification" },
+    });
+    expect(sent).toHaveLength(0);
+  });
+
   it("the same address keeps the verification and sends no code", async () => {
     const row = channelRow();
     const rows = new Map<unknown, Row[]>([[schema.notificationTeamChannels, [row]]]);
@@ -713,7 +791,7 @@ describe("team channel schedule, digests and Acknowledge", () => {
         importance: "warning",
         payload: { title: "Slow", importance: "warning", type: "notification" },
       }),
-    ).toEqual({ deliveredChannels: 0 });
+    ).toEqual({ deliveredChannels: 0, failedChannels: 0 });
     expect(sent).toHaveLength(0);
     expect(held).toHaveLength(1);
     expect(held[0]?.userId).toBe(teamChannelRecipient(row.id));

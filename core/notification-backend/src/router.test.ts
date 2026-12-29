@@ -384,6 +384,11 @@ function createTableDb({
         },
       ),
     })),
+    update: mock(() => ({
+      set: mock(() => ({
+        where: mock(() => ({ returning: mock(async () => [{ id: "claimed" }]) })),
+      })),
+    })),
     delete: mock((table: unknown) => {
       const recorded: { table: unknown; where: unknown[] } = { table, where: [] };
       capture.deletes.push(recorded);
@@ -1393,6 +1398,34 @@ describe("notification router · sendTransactional (strategy fallback)", () => {
     // loop. That's the whole point.
     expect(throwingPrimary).toHaveBeenCalledTimes(1);
     expect(workingSecondary).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("notification router · sendTransactional (account mail)", () => {
+  it("is for services only", async () => {
+    const send = mock(async () => ({ ok: true }));
+    const router = buildRouterForSendTransactional({
+      db: {},
+      strategies: [{ qualifiedId: "primary.send", send }],
+    });
+    await expectOrpcError(
+      call(
+        router.sendTransactional,
+        {
+          userId: "user-1",
+          delivery: "account",
+          notification: { title: "Hello", body: "World" },
+        },
+        {
+          context: createMockRpcContext({
+            pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
+            user: { type: "user", id: "u", accessRules: ["*"] },
+          }),
+        },
+      ),
+      "FORBIDDEN",
+    );
+    expect(send).not.toHaveBeenCalled();
   });
 });
 

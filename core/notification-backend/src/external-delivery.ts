@@ -16,6 +16,7 @@ import type * as schema from "./schema";
 import type { AcknowledgeActionRegistry } from "./acknowledge-actions";
 import {
   dispatchWithAttempt,
+  recordDeliveryAttempt,
   type DispatchAttemptHookSink,
 } from "./delivery-attempts";
 import { decideDelivery, type HeldBy } from "./delivery-schedule";
@@ -100,6 +101,10 @@ export interface ExternalDeliveryDeps {
   enqueueRetry?: EnqueueDeliveryRetry;
   now?: () => Date;
 }
+
+/** Shown to the person and to admins in the delivery log. */
+export const UNREADABLE_USER_CONFIG =
+  "The saved settings of this channel are not valid. Open the notification settings and save the channel again.";
 
 type RichExtras = Pick<
   NotificationPayload,
@@ -312,8 +317,12 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
   /**
    * Deliver one notification to every enabled external channel of one user.
    * Per channel it either sends now (threaded and with buttons when
-   * applicable) or holds the notification for a later digest. Never throws:
-   * external delivery must not block the in-app notification.
+   * applicable) or holds the notification for a later digest. The channels run
+   * side by side, so a slow one never delays the phone call of a page.
+   *
+   * `failed` lists the channels that could NOT be tried (a database or service
+   * error before the send); a send that failed is recorded and retried on its
+   * own. Rejects when the person cannot be looked up.
    */
   const sendToUserChannels = async ({
     userId,
@@ -324,6 +333,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     qualifiedSubjects,
     rich,
     fanOut,
+    skip,
   }: {
     userId: string;
     notificationId: string;
@@ -345,10 +355,12 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     qualifiedSubjects: NotificationPayload["subjects"];
     rich?: RichExtras;
     fanOut: FanOutContext;
-  }): Promise<void> => {
+    /** Channels an earlier, interrupted run already dealt with. */
+    skip?: ReadonlySet<string>;
+  }): Promise<{ failed: Array<{ strategyQualifiedId: string; error: string }> }> => {
     const authClient = rpcApi.forPlugin(AuthApi);
     const user = await authClient.getUserById({ userId });
-    if (!user) return;
+    if (!user) return { failed: [] };
 
     const userSchedule = scheduleForUser({
       schedules: fanOut.schedules,
@@ -361,148 +373,181 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       now: clock(),
     });
 
-    for (const strategy of strategyRegistry.getStrategies()) {
-      try {
-        const prepared = preparedConfigs.get(strategy.qualifiedId);
-        if (!prepared) continue;
-        const { strategyConfig, layoutConfig } = prepared;
+    const deliverTo = async (strategy: RegisteredNotificationStrategy): Promise<void> => {
+      const prepared = preparedConfigs.get(strategy.qualifiedId);
+      if (!prepared || skip?.has(strategy.qualifiedId)) return;
+      const { strategyConfig, layoutConfig } = prepared;
 
-        const pref = await strategyService.getUserPreference(
-          userId,
-          strategy.qualifiedId,
+      const pref = await strategyService.getUserPreference(
+        userId,
+        strategy.qualifiedId,
+      );
+      if (pref && pref.enabled === false) {
+        logger.debug(
+          `[external-delivery] User disabled ${strategy.qualifiedId}, skipping`,
         );
-        if (pref && pref.enabled === false) {
-          logger.debug(
-            `[external-delivery] User disabled ${strategy.qualifiedId}, skipping`,
-          );
-          continue;
-        }
+        return;
+      }
 
-        const contact = await contactFor({
-          strategy,
-          userId,
-          userEmail: user.email,
-          userPreference: pref,
-          loaded: fanOut.identityContacts,
-        });
-        if (!contact) {
-          logger.debug(
-            `[external-delivery] No contact for ${strategy.qualifiedId}, skipping`,
-          );
-          continue;
-        }
+      const contact = await contactFor({
+        strategy,
+        userId,
+        userEmail: user.email,
+        userPreference: pref,
+        loaded: fanOut.identityContacts,
+      });
+      if (!contact) {
+        logger.debug(
+          `[external-delivery] No contact for ${strategy.qualifiedId}, skipping`,
+        );
+        return;
+      }
 
-        const { importance } = notification;
-        const payload: NotificationPayload = {
-          title: notification.title,
-          body,
-          importance,
-          action: qualifiedAction,
-          subjects: qualifiedSubjects,
-          ...rich,
-          type: "notification",
-          ...(notification.alertType ? { alertType: notification.alertType } : {}),
-          ...(notification.urgency === "page" ? { urgency: "page" as const } : {}),
-          ...(notification.callFlowId ? { callFlowId: notification.callFlowId } : {}),
-        };
+      const { importance } = notification;
+      const payload: NotificationPayload = {
+        title: notification.title,
+        body,
+        importance,
+        action: qualifiedAction,
+        subjects: qualifiedSubjects,
+        ...rich,
+        type: "notification",
+        ...(notification.alertType ? { alertType: notification.alertType } : {}),
+        ...(notification.urgency === "page" ? { urgency: "page" as const } : {}),
+        ...(notification.callFlowId ? { callFlowId: notification.callFlowId } : {}),
+      };
 
-        // Quiet hours / digest: hold the notification instead of sending.
-        const decision = decideDelivery({
-          now: clock(),
-          importance,
-          urgency: notification.urgency ?? "normal",
-          quiet: userSchedule.quiet,
-          channel: channelPrefsFor({
-            schedule: userSchedule,
-            strategyQualifiedId: strategy.qualifiedId,
-          }),
-        });
-        if (decision.kind === "hold") {
-          await digests.insert({
-            item: {
-              userId,
-              strategyQualifiedId: strategy.qualifiedId,
-              notificationId,
-              payload: { ...payload },
-              importance,
-              heldBy: decision.heldBy,
-              releaseAt: decision.releaseAt,
-            },
-          });
-          logger.debug(
-            `[external-delivery] Held for ${strategy.qualifiedId} (${decision.heldBy}) until ${decision.releaseAt.toISOString()}`,
-          );
-          continue;
-        }
-
-        // Thread: reply to the stored root, or become it.
-        const root = fanOut.roots.get(userId)?.get(strategy.qualifiedId);
-        if (fanOut.thread) {
-          payload.thread = {
-            event: root
-              ? fanOut.thread.event === "start"
-                ? "update"
-                : fanOut.thread.event
-              : "start",
-            key: fanOut.thread.key,
-            ...(root ? { root } : {}),
-          };
-        }
-        // Interactive button.
-        const ackHandle = fanOut.ackHandles
-          .get(strategy.qualifiedId)
-          ?.get(userId);
-        if (ackHandle) {
-          payload.interactive = {
-            acknowledge: {
-              actionId: ackHandle,
-              ...(fanOut.ackLabel ? { label: fanOut.ackLabel } : {}),
-            },
-          };
-        }
-
-        const userConfig = await resolveStrategyUserConfig({
-          userConfigSchema: strategy.userConfig,
-          storedUserConfig: pref?.userConfig,
-        });
-        // Erased context: the registered strategy's `send` parses each config
-        // through the strategy's own schema before its typed `send` runs.
-        const sendContext: ErasedNotificationSendContext = {
-          user: {
-            userId: user.id,
-            email: user.email,
-            displayName: user.name ?? undefined,
-          },
-          contact,
-          notificationId,
-          notification: payload,
-          strategyConfig,
-          userConfig,
-          layoutConfig,
-          logger,
-        };
-
-        await sendAndSettle({
-          strategy,
-          sendContext,
-          retry: {
-            kind: "user",
+      // Quiet hours / digest: hold the notification instead of sending.
+      const decision = decideDelivery({
+        now: clock(),
+        importance,
+        urgency: notification.urgency ?? "normal",
+        quiet: userSchedule.quiet,
+        channel: channelPrefsFor({
+          schedule: userSchedule,
+          strategyQualifiedId: strategy.qualifiedId,
+        }),
+      });
+      if (decision.kind === "hold") {
+        await digests.insert({
+          item: {
             userId,
             strategyQualifiedId: strategy.qualifiedId,
             notificationId,
-            payload,
-            sent: 1,
-            ...(fanOut.thread ? { threadKey: fanOut.thread.key } : {}),
+            payload: { ...payload },
+            importance,
+            heldBy: decision.heldBy,
+            releaseAt: decision.releaseAt,
           },
         });
-      } catch (error) {
-        // Log and continue: external delivery shouldn't block in-app.
-        logger.error(
-          `[external-delivery] Error sending via ${strategy.qualifiedId}:`,
-          error,
+        logger.debug(
+          `[external-delivery] Held for ${strategy.qualifiedId} (${decision.heldBy}) until ${decision.releaseAt.toISOString()}`,
         );
+        return;
       }
-    }
+
+      // Thread: reply to the stored root, or become it.
+      const root = fanOut.roots.get(userId)?.get(strategy.qualifiedId);
+      if (fanOut.thread) {
+        payload.thread = {
+          event: root
+            ? fanOut.thread.event === "start"
+              ? "update"
+              : fanOut.thread.event
+            : "start",
+          key: fanOut.thread.key,
+          ...(root ? { root } : {}),
+        };
+      }
+      // Interactive button.
+      const ackHandle = fanOut.ackHandles
+        .get(strategy.qualifiedId)
+        ?.get(userId);
+      if (ackHandle) {
+        payload.interactive = {
+          acknowledge: {
+            actionId: ackHandle,
+            ...(fanOut.ackLabel ? { label: fanOut.ackLabel } : {}),
+          },
+        };
+      }
+
+      let userConfig: unknown;
+      try {
+        userConfig = await resolveStrategyUserConfig({
+          userConfigSchema: strategy.userConfig,
+          storedUserConfig: pref?.userConfig,
+        });
+      } catch (error) {
+        // Trying again cannot help: report it where the person's other
+        // deliveries are listed.
+        logger.warn(
+          `[external-delivery] The settings of ${userId} for ${strategy.qualifiedId} are not valid: ${extractErrorMessage(error)}`,
+        );
+        await recordDeliveryAttempt({
+          database,
+          logger,
+          row: {
+            notificationId,
+            strategyQualifiedId: strategy.qualifiedId,
+            status: "failure",
+            errorMessage: UNREADABLE_USER_CONFIG,
+            durationMs: 0,
+          },
+        });
+        return;
+      }
+      // Erased context: the registered strategy's `send` parses each config
+      // through the strategy's own schema before its typed `send` runs.
+      const sendContext: ErasedNotificationSendContext = {
+        user: {
+          userId: user.id,
+          email: user.email,
+          displayName: user.name ?? undefined,
+        },
+        contact,
+        notificationId,
+        notification: payload,
+        strategyConfig,
+        userConfig,
+        layoutConfig,
+        logger,
+      };
+
+      await sendAndSettle({
+        strategy,
+        sendContext,
+        retry: {
+          kind: "user",
+          userId,
+          strategyQualifiedId: strategy.qualifiedId,
+          notificationId,
+          payload,
+          sent: 1,
+          ...(fanOut.thread ? { threadKey: fanOut.thread.key } : {}),
+        },
+      });
+    };
+
+    const failed: Array<{ strategyQualifiedId: string; error: string }> = [];
+    await Promise.all(
+      strategyRegistry.getStrategies().map(async (strategy) => {
+        try {
+          await deliverTo(strategy);
+        } catch (error) {
+          // One channel never stops the others.
+          logger.error(
+            `[external-delivery] Could not send via ${strategy.qualifiedId}:`,
+            error,
+          );
+          failed.push({
+            strategyQualifiedId: strategy.qualifiedId,
+            error: extractErrorMessage(error),
+          });
+        }
+      }),
+    );
+    return { failed };
   };
 
   /**

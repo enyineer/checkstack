@@ -1,3 +1,8 @@
+import {
+  FAN_OUT_LEASE_MS,
+  type ClaimedFanOut,
+  type FanOutStore,
+} from "./fan-out-store";
 import { randomUUID } from "node:crypto";
 import {
   normalizeVerificationCode,
@@ -60,6 +65,13 @@ export function createMemoryDigestStore(): DigestStore & {
         row.claimToken = claimToken;
       }
       return due.map((r) => ({ ...r }));
+    },
+    async renew({ ids, claimToken, now }) {
+      const kept = rows.filter(
+        (r) => ids.includes(r.id) && r.claimToken === claimToken && r.deliveredAt === null,
+      );
+      for (const row of kept) row.claimedAt = now;
+      return new Set(kept.map((r) => r.id));
     },
     async finish({ ids, claimToken, now }) {
       let n = 0;
@@ -359,5 +371,123 @@ export function createFakeVerificationService({
         attemptsLeft,
       };
     },
+  };
+}
+
+type MemoryFanOut = ClaimedFanOut & { token: string | null; nextAttemptAt: Date };
+
+/** The outbox with the same claim rules as the Postgres store. */
+export function createMemoryFanOutStore({
+  settled = async () => new Set<string>(),
+}: {
+  settled?: (args: { notificationId: string }) => Promise<Set<string>>;
+} = {}): FanOutStore & {
+  rows: Map<string, MemoryFanOut>;
+  notifications: Array<{ id: string; userId: string; key: string | null; importance: string }>;
+} {
+  const rows = new Map<string, MemoryFanOut>();
+  const notifications: Array<{
+    id: string;
+    userId: string;
+    key: string | null;
+    importance: string;
+  }> = [];
+  const leaseEnd = (now: Date) => new Date(now.getTime() + FAN_OUT_LEASE_MS);
+  let next = 1;
+  const claim = (row: MemoryFanOut, { token, now }: { token: string; now: Date }) => {
+    row.token = token;
+    row.nextAttemptAt = leaseEnd(now);
+    row.attempts += 1;
+  };
+  return {
+    rows,
+    notifications,
+    async insertNotifications({ notifications: values, payload, claim: { token, now } }) {
+      return values.flatMap((value) => {
+        const key = value.idempotencyKey ?? null;
+        if (key && notifications.some((n) => n.userId === value.userId && n.key === key)) {
+          return [];
+        }
+        const notificationId = `n-${notifications.length + 1}`;
+        notifications.push({
+          id: notificationId,
+          userId: value.userId,
+          key,
+          importance: value.importance ?? "info",
+        });
+        const row = {
+          id: `f-${next++}`,
+          notificationId,
+          userId: value.userId,
+          attempts: 1,
+          createdAt: now,
+        };
+        rows.set(row.id, {
+          ...row,
+          kind: "user",
+          payload,
+          token,
+          nextAttemptAt: leaseEnd(now),
+        });
+        return [row];
+      });
+    },
+    async insertTeam({ payload, claim: { token, now } }) {
+      const id = `f-${next++}`;
+      rows.set(id, {
+        id,
+        kind: "team",
+        payload,
+        attempts: 1,
+        createdAt: now,
+        token,
+        nextAttemptAt: leaseEnd(now),
+      });
+      return { id };
+    },
+    async existing({ idempotencyKey, userIds }) {
+      return notifications
+        .filter((n) => n.key === idempotencyKey && userIds.includes(n.userId))
+        .map((n) => ({
+          notificationId: n.id,
+          userId: n.userId,
+          outstanding: [...rows.values()].some(
+            (row) => row.kind === "user" && row.notificationId === n.id,
+          ),
+        }));
+    },
+    async claimFor({ notificationIds, claim: by }) {
+      return [...rows.values()].flatMap((row) => {
+        if (row.kind !== "user" || !notificationIds.includes(row.notificationId)) return [];
+        if (row.nextAttemptAt > by.now) return [];
+        claim(row, by);
+        return [{ ...row }];
+      });
+    },
+    async claimDue({ claim: by, limit }) {
+      const due = [...rows.values()]
+        .filter((row) => row.nextAttemptAt <= by.now)
+        .slice(0, limit);
+      for (const row of due) claim(row, by);
+      return due.map((row) => ({ ...row }));
+    },
+    async renew({ id, claim: { token, now } }) {
+      const row = rows.get(id);
+      if (row?.token !== token) return false;
+      row.nextAttemptAt = leaseEnd(now);
+      return true;
+    },
+    async finish({ ids, token }) {
+      for (const id of ids) if (rows.get(id)?.token === token) rows.delete(id);
+    },
+    async release({ ids, token, retryAt }) {
+      for (const id of ids) {
+        const row = rows.get(id);
+        if (row?.token !== token) continue;
+        row.token = null;
+        row.nextAttemptAt = retryAt;
+      }
+    },
+    settledChannels: settled,
   };
 }

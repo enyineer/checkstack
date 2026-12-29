@@ -39,7 +39,7 @@ WHERE id IN (SELECT id FROM ... WHERE delivered_at IS NULL AND release_at <= $no
 RETURNING *;
 ```
 
-Two pods therefore receive disjoint sets, and settling (`finish`, `releaseForRetry`) only acts on rows still carrying the caller's claim token, so a pod that stalled past the lease cannot settle rows another pod took over. One digest is delivered per (user, channel). A failed digest is released with exponential backoff and abandoned after three attempts. The one unavoidable window is a crash between the chat platform accepting the message and `finish`; the lease then makes the items due again.
+Two pods therefore receive disjoint sets, and settling (`finish`, `releaseForRetry`) only acts on rows still carrying the caller's claim token, so a pod that stalled past the lease cannot settle rows another pod took over. The lease of a digest is renewed right before it is sent, and a pod that lost it sends nothing. One digest is delivered per (user, channel). A failed digest is released with exponential backoff and abandoned after three attempts. The one unavoidable window is a crash between the chat platform accepting the message and `finish`; the lease then makes the items due again.
 
 ### Rendering a digest natively
 

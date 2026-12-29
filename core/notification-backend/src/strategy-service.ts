@@ -224,6 +224,12 @@ export interface StrategySettings {
   config: unknown;
   /** The stored layout settings (decrypted); `undefined` when none are saved. */
   layoutConfig: unknown;
+  /**
+   * Something stored for this strategy cannot be read (a secret of another
+   * encryption key, a value that no longer validates): it cannot deliver until
+   * an administrator saves its settings again.
+   */
+  unreadable: boolean;
 }
 
 export interface StrategyService {
@@ -245,7 +251,8 @@ export interface StrategyService {
   /**
    * Everything stored for a list of strategies (enabled flag, admin settings,
    * layout settings) in ONE read, instead of three per strategy. Every
-   * strategy is in the result.
+   * strategy is in the result; one whose settings cannot be read is marked
+   * `unreadable` and does not stop the others.
    */
   getStrategySettings(args: {
     strategies: ReadonlyArray<StrategySettingsRef>;
@@ -431,6 +438,8 @@ export function createStrategyService(
           id: strategyMetaId(strategyId),
           config: strategyMetaConfig,
         })),
+        // It counts as switched off; `getStrategySettings` reports it.
+        onUnreadable: () => {},
       });
       return new Map(
         strategyIds.map((strategyId) => [
@@ -442,7 +451,11 @@ export function createStrategyService(
 
     async getStrategySettings({ strategies }) {
       if (strategies.length === 0) return new Map();
+      const unreadable = new Set<string>();
       const stored = await configService.getMany<unknown>({
+        onUnreadable: ({ id }) => {
+          unreadable.add(id);
+        },
         entries: strategies.flatMap((strategy) => [
           { id: strategyMetaId(strategy.qualifiedId), config: strategyMetaConfig },
           { id: strategyConfigId(strategy.qualifiedId), config: strategy.config },
@@ -467,6 +480,11 @@ export function createStrategyService(
               meta: meta.success ? meta.data : { enabled: false },
               config: stored.get(strategyConfigId(strategy.qualifiedId)),
               layoutConfig: stored.get(strategyLayoutConfigId(strategy.qualifiedId)),
+              unreadable: [
+                strategyMetaId(strategy.qualifiedId),
+                strategyConfigId(strategy.qualifiedId),
+                strategyLayoutConfigId(strategy.qualifiedId),
+              ].some((id) => unreadable.has(id)),
             },
           ];
         }),

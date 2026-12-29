@@ -24,6 +24,10 @@ export function isChannelConfigured({
   return strategy.isConfigured?.({ config }) ?? true;
 }
 
+/** Why a channel whose stored settings are broken does not deliver. */
+export const UNREADABLE_CHANNEL_SETTINGS =
+  "The saved settings cannot be read. Enter them again and save.";
+
 /** What the last deliveries of a channel say about it. */
 export type ChannelDeliveryState =
   /** Nothing was sent lately. */

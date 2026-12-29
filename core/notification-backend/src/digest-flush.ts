@@ -1,5 +1,6 @@
 import { isStale } from "@checkstack/backend-api";
 import { extractErrorMessage, type Logger } from "@checkstack/common";
+import { mapWithConcurrency } from "./concurrency";
 import type { DigestDeliveryOutcome } from "./external-delivery";
 import type { DigestStore, HeldItem } from "./delivery-stores";
 import { teamChannelIdOfRecipient } from "./team-channels";
@@ -8,6 +9,8 @@ import { teamChannelIdOfRecipient } from "./team-channels";
 export const DIGEST_CLAIM_LIMIT = 500;
 /** A claim older than this is reclaimable: its pod died mid-delivery. */
 export const DIGEST_CLAIM_LEASE_MS = 5 * 60_000;
+/** Digests sent at the same time by one tick. */
+const DIGEST_CONCURRENCY = 5;
 /** Failed deliveries are retried this many times in all, then given up on. */
 export const DIGEST_MAX_ATTEMPTS = 3;
 
@@ -36,9 +39,11 @@ function groupKey(item: HeldItem): string {
  * then settle the claim.
  *
  * Exactly-once across pods: `claimDue` hands every row to at most one caller
- * (row locks with SKIP LOCKED), and `finish` / `releaseForRetry` only act on
- * rows still carrying THIS tick's claim token, so a pod that stalled past the
- * lease and lost its rows to another pod cannot settle them. The one window
+ * (row locks with SKIP LOCKED). A tick with many digests can outlive the lease,
+ * so the claim of a digest is renewed right before it is sent and only what is
+ * still held goes out; one send is far shorter than the lease. `finish` /
+ * `releaseForRetry` only act on rows still carrying THIS tick's claim token, so
+ * a pod that stalled past the lease cannot settle them. The one window
  * that cannot be closed without two-phase commit with the chat platform is a
  * crash between "chat platform accepted the message" and `finish`; the lease
  * then makes the items due again (at-least-once in that crash case only).
@@ -60,7 +65,8 @@ export async function flushDueDigests({
     items: HeldItem[];
   }) => Promise<DigestDeliveryOutcome>;
   logger: Logger;
-  now: Date;
+  /** The clock; read again before each digest. */
+  now: () => Date;
   /** Unique per tick and pod. */
   claimToken: string;
   limit?: number;
@@ -74,7 +80,8 @@ export async function flushDueDigests({
     digestsFailed: 0,
     itemsGivenUp: 0,
   };
-  const claimed = await store.claimDue({ now, claimToken, limit, leaseMs });
+  const startedAt = now();
+  const claimed = await store.claimDue({ now: startedAt, claimToken, limit, leaseMs });
   result.claimed = claimed.length;
   if (claimed.length === 0) return result;
 
@@ -83,14 +90,14 @@ export async function flushDueDigests({
     isStale({
       since: item.releaseAt,
       staleAfterSeconds: DIGEST_STALE_AFTER_SECONDS,
-      now,
+      now: startedAt,
     }),
   );
   if (late.length > 0) {
     logger.warn(
       `[digest] Did not send ${late.length} held item(s) that should have gone out more than a day ago.`,
     );
-    await store.finish({ ids: late.map((item) => item.id), claimToken, now });
+    await store.finish({ ids: late.map((item) => item.id), claimToken, now: startedAt });
   }
 
   const groups = new Map<string, HeldItem[]>();
@@ -101,9 +108,15 @@ export async function flushDueDigests({
     groups.set(groupKey(item), list);
   }
 
-  for (const items of groups.values()) {
+  const flushGroup = async (group: HeldItem[]): Promise<void> => {
+    const held = await store.renew({
+      ids: group.map((item) => item.id),
+      claimToken,
+      now: now(),
+    });
+    const items = group.filter((item) => held.has(item.id));
     const [first] = items;
-    if (!first) continue;
+    if (!first) return;
     const ids = items.map((i) => i.id);
     let outcome: DigestDeliveryOutcome;
     try {
@@ -118,13 +131,13 @@ export async function flushDueDigests({
 
     if (outcome.outcome === "delivered") {
       result.digestsDelivered += 1;
-      await store.finish({ ids, claimToken, now });
+      await store.finish({ ids, claimToken, now: now() });
     } else if (outcome.outcome === "dropped") {
       result.digestsDropped += 1;
       logger.debug(
         `[digest] Dropped ${items.length} held item(s) of ${first.userId} on ${first.strategyQualifiedId}: ${outcome.reason}`,
       );
-      await store.finish({ ids, claimToken, now });
+      await store.finish({ ids, claimToken, now: now() });
     } else {
       result.digestsFailed += 1;
       // Retry items that still have attempts left; give up on the rest, and on
@@ -137,7 +150,7 @@ export async function flushDueDigests({
         ids: retry.map((i) => i.id),
         claimToken,
         retryAt: new Date(
-          now.getTime() +
+          now().getTime() +
             Math.max(
               digestRetryDelayMs({ attempts: maxSoFar }),
               outcome.retryAfterMs ?? 0,
@@ -152,11 +165,23 @@ export async function flushDueDigests({
         await store.finish({
           ids: giveUp.map((i) => i.id),
           claimToken,
-          now,
+          now: now(),
         });
       }
     }
-  }
+  };
+  await mapWithConcurrency({
+    items: [...groups.values()],
+    limit: DIGEST_CONCURRENCY,
+    fn: async (group) => {
+      try {
+        await flushGroup(group);
+      } catch (error) {
+        // One digest never stops the others; its claim runs out by itself.
+        logger.error(`[digest] Could not settle a digest: ${extractErrorMessage(error)}`);
+      }
+    },
+  });
   return result;
 }
 

@@ -166,3 +166,35 @@ describe("page loads read the settings in batches", () => {
     expect(counts.reads).toBeLessThanOrEqual(1);
   });
 });
+
+describe("setUserDeliveryPreference", () => {
+  it("refuses settings the channel could not send with, and stores nothing", async () => {
+    const { router } = await build();
+    const save = (userConfig: Record<string, unknown>) =>
+      call(
+        router.setUserDeliveryPreference,
+        { strategyId: "test-plugin.channel1", enabled: true, userConfig },
+        { context: context("ada") },
+      );
+    await expect(save({ address: 5 })).rejects.toThrow(/address/);
+    await expect(save({})).rejects.toThrow(/address/);
+    const mine = async () => {
+      const channels = await call(router.getUserDeliveryChannels, undefined, {
+        context: context("ada"),
+      });
+      return channels.find((c) => c.strategyId === "test-plugin.channel1")?.userConfig;
+    };
+    expect(await mine()).toEqual({ address: "ada@example.com" });
+    await save({ address: "new@example.com" });
+    expect(await mine()).toEqual({ address: "new@example.com" });
+  });
+
+  it("switching a channel off needs no settings", async () => {
+    const { router } = await build();
+    await call(
+      router.setUserDeliveryPreference,
+      { strategyId: "test-plugin.channel1", enabled: false },
+      { context: context("ada") },
+    );
+  });
+});

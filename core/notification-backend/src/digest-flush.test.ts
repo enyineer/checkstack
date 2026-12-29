@@ -57,7 +57,7 @@ describe("flushDueDigests", () => {
       flushDueDigests({
         store,
         logger,
-        now: T0,
+        now: () => T0,
         claimToken: crypto.randomUUID(),
         deliver: async ({ items }) => {
           delivered.push(items.length);
@@ -77,7 +77,7 @@ describe("flushDueDigests", () => {
     const result = await flushDueDigests({
       store,
       logger,
-      now: T0,
+      now: () => T0,
       claimToken: "tick-1",
       deliver: async ({ userId, items }) => {
         delivered.push({ userId, n: items.length });
@@ -98,7 +98,7 @@ describe("flushDueDigests", () => {
     const result = await flushDueDigests({
       store,
       logger,
-      now: T0,
+      now: () => T0,
       claimToken: "t",
       deliver: async () => ({ outcome: "delivered" }),
     });
@@ -125,7 +125,7 @@ describe("flushDueDigests", () => {
           await flushDueDigests({
             store,
             logger,
-            now: T0,
+            now: () => T0,
             claimToken: `${pod}-${tick}`,
             limit: 7,
             deliver,
@@ -137,6 +137,36 @@ describe("flushDueDigests", () => {
     expect([...seen.values()].every((n) => n === 1)).toBe(true);
   });
 
+  it("a tick that outlives the lease sends nothing a second tick took over", async () => {
+    const store = createMemoryDigestStore();
+    const people = Array.from({ length: 12 }, (_, i) => `u${i}`);
+    for (const userId of people) await hold({ store, userId });
+    let at = T0;
+    const seen: string[] = [];
+    const flush = (claimToken: string, slow: boolean) =>
+      flushDueDigests({
+        store,
+        logger,
+        now: () => at,
+        claimToken,
+        deliver: async ({ userId }) => {
+          seen.push(userId);
+          if (slow && seen.length === 5) {
+            // The first sends took longer than the lease: another tick starts.
+            at = new Date(T0.getTime() + DIGEST_CLAIM_LEASE_MS + 1);
+            await flush("second", false);
+          }
+          await Bun.sleep(0);
+          return { outcome: "delivered" };
+        },
+      });
+    await flush("first", true);
+    // What was not sent yet went out once, through the second tick.
+    for (const userId of people.slice(5)) {
+      expect(seen.filter((id) => id === userId)).toEqual([userId]);
+    }
+  });
+
   it("a failed delivery is retried with backoff, then given up after max attempts", async () => {
     const store = createMemoryDigestStore();
     await hold({ store });
@@ -146,7 +176,7 @@ describe("flushDueDigests", () => {
     });
 
     let now = T0;
-    const first = await flushDueDigests({ store, logger, now, claimToken: "1", deliver: fail });
+    const first = await flushDueDigests({ store, logger, now: () => now, claimToken: "1", deliver: fail });
     expect(first.digestsFailed).toBe(1);
     expect(store.rows[0]?.deliveredAt).toBeNull();
     expect(store.rows[0]?.attempts).toBe(1);
@@ -156,15 +186,15 @@ describe("flushDueDigests", () => {
 
     // Not due again before the backoff elapsed.
     expect(
-      (await flushDueDigests({ store, logger, now, claimToken: "1b", deliver: fail })).claimed,
+      (await flushDueDigests({ store, logger, now: () => now, claimToken: "1b", deliver: fail })).claimed,
     ).toBe(0);
 
     now = new Date(store.rows[0]!.releaseAt.getTime());
-    await flushDueDigests({ store, logger, now, claimToken: "2", deliver: fail });
+    await flushDueDigests({ store, logger, now: () => now, claimToken: "2", deliver: fail });
     expect(store.rows[0]?.attempts).toBe(2);
 
     now = new Date(store.rows[0]!.releaseAt.getTime());
-    const last = await flushDueDigests({ store, logger, now, claimToken: "3", deliver: fail });
+    const last = await flushDueDigests({ store, logger, now: () => now, claimToken: "3", deliver: fail });
     expect(last.itemsGivenUp).toBe(1);
     expect(store.rows[0]?.deliveredAt).not.toBeNull();
   });
@@ -176,7 +206,7 @@ describe("flushDueDigests", () => {
       const result = await flushDueDigests({
         store,
         logger,
-        now: T0,
+        now: () => T0,
         claimToken: "t",
         deliver: async () => outcome,
       });
@@ -202,7 +232,7 @@ describe("flushDueDigests", () => {
     const result = await flushDueDigests({
       store,
       logger,
-      now: T0,
+      now: () => T0,
       claimToken: "t",
       deliver: async () => {
         throw new Error("network");
@@ -217,7 +247,7 @@ describe("flushDueDigests", () => {
     const result = await flushDueDigests({
       store,
       logger,
-      now: T0,
+      now: () => T0,
       claimToken: "t",
       deliver: async () => ({ outcome: "dropped", reason: "channel disabled" }),
     });
@@ -233,7 +263,7 @@ describe("flushDueDigests", () => {
     const early = await flushDueDigests({
       store,
       logger,
-      now: new Date(T0.getTime() + 60_000),
+      now: () => new Date(T0.getTime() + 60_000),
       claimToken: "b1",
       deliver: async () => ({ outcome: "delivered" }),
     });
@@ -242,7 +272,7 @@ describe("flushDueDigests", () => {
     const later = await flushDueDigests({
       store,
       logger,
-      now: new Date(T0.getTime() + DIGEST_CLAIM_LEASE_MS + 1),
+      now: () => new Date(T0.getTime() + DIGEST_CLAIM_LEASE_MS + 1),
       claimToken: "b2",
       deliver: async () => ({ outcome: "delivered" }),
     });
@@ -268,7 +298,7 @@ describe("releaseNow", () => {
     const result = await flushDueDigests({
       store,
       logger,
-      now: T0,
+      now: () => T0,
       claimToken: "t",
       deliver: async () => ({ outcome: "delivered" }),
     });

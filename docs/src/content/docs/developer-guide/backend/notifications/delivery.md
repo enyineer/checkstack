@@ -51,6 +51,17 @@ async send({ contact, notification, strategyConfig }) {
 - Each send writes its own row. The `notification.delivery.failed` event carries `willRetry: true` while another send follows; an automation that should react to the final failure filters on it.
 - Held digests are repeated by the digest job instead, see [Digests](/checkstack/developer-guide/backend/notifications/digests-threads-interactions/).
 
+## What survives a restart
+
+`notifyFollowers` and `notifyUsers` store who still has to be messaged (`notification_fan_outs`) in the same transaction as the in-app rows, before the first message goes out. A server that stops in the middle leaves the rest behind:
+
+- `fan-out-resume` runs every minute, takes over sends whose server stopped renewing them for three minutes and finishes them. Channels that already have a delivery row are not sent to again.
+- A call that is repeated with the same `idempotencyKey` finishes the open sends itself and returns the same notifications with their deliveries.
+- A message nobody could send is given up after five tries, or when it is too old to help: 15 minutes for a page, one hour for anything else.
+- The people of one notification, and the channels of one person, are messaged side by side, so one slow channel does not hold up the others.
+
+The one window that stays open is a server that stops after a channel accepted the message and before the delivery row was written: that message can arrive twice.
+
 ## Reading attempts
 
 `notification.getDeliveryAttempts` lists the rows newest first. It needs the `notification.notification.manage` access rule.
