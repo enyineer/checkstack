@@ -3,6 +3,7 @@ import type { IncidentWithSystems } from "@checkstack/incident-common";
 import {
   buildIncidentActivity,
   buildIncidentSituation,
+  createIncidentHubContributor,
   INCIDENT_HUB_SOURCE_ID,
 } from "./system-hub";
 
@@ -133,5 +134,18 @@ describe("buildIncidentActivity", () => {
     expect(items[1]?.title).toBe(
       "Incident status changed to Identified: Checkout down",
     );
+  });
+});
+
+describe("change hooks", () => {
+  it("refresh a system the incident no longer affects", () => {
+    const { changeHooks = [] } = createIncidentHubContributor({
+      db: {} as never,
+      getIncidentsForSystem: async () => [],
+    });
+    const updated = changeHooks.find((h) => h.hook.id === "incident.incident.updated");
+    expect(
+      updated?.systemIds({ systemIds: ["sys-1"], removedSystemIds: ["sys-2"] }),
+    ).toEqual(["sys-1", "sys-2"]);
   });
 });

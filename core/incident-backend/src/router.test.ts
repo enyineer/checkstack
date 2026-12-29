@@ -228,7 +228,7 @@ function buildRouter() {
     } as unknown as Parameters<
       typeof createRouter
     >[0]["notificationClient"],
-    authClient: { getUserById } as unknown as Parameters<
+    authClient: { getUserById, listPrivateObjectIds: async () => [] } as unknown as Parameters<
       typeof createRouter
     >[0]["authClient"],
     logger: createMockRpcContext().logger,
@@ -385,6 +385,26 @@ function emittedHooks(
     return { id: emitted.hook.id, payload: emitted.payload };
   });
 }
+
+describe("incident router addUpdate for readers without an account", () => {
+  it("sends the text of a public update, and nothing of a signed-in-only note", async () => {
+    for (const visibility of ["public", "logged_in"] as const) {
+      const { router, notifyFollowers } = buildRouter();
+      await call(
+        router.addUpdate,
+        { incidentId: "inc-ok", message: "Root cause: customer X", visibility },
+        { context: teamScopedContext(["inc-ok"]) },
+      );
+      const [payload] = notifyFollowers.mock.calls[0] as unknown as [
+        { body: string; externalBody: string | null },
+      ];
+      expect(payload.body).toContain("customer X");
+      expect(payload.externalBody).toBe(
+        visibility === "public" ? payload.body : null,
+      );
+    }
+  });
+});
 
 describe("incident lifecycle emission", () => {
   it("an override-only update emits core.resource.updated and incident.incident.updated (SLO reconciles downtime)", async () => {

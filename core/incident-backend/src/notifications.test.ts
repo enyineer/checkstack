@@ -56,6 +56,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "Test Incident",
@@ -77,6 +78,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "Test Incident",
@@ -98,6 +100,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "Test Incident",
@@ -119,6 +122,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "Test Incident",
@@ -142,6 +146,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "API Outage",
@@ -164,6 +169,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "API Outage",
@@ -187,6 +193,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "Test Incident",
@@ -218,6 +225,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "Test Incident",
@@ -248,6 +256,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "Test Incident",
@@ -272,6 +281,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "DB Outage",
@@ -306,6 +316,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "Test Incident",
@@ -327,6 +338,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-42",
         incidentTitle: "Test Incident",
@@ -356,6 +368,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "API Outage",
@@ -374,6 +387,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "API Outage",
@@ -393,6 +407,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "API Outage",
@@ -411,6 +426,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "API Outage",
@@ -427,6 +443,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "API Outage",
@@ -445,6 +462,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "API Outage",
@@ -462,6 +480,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "API Outage",
@@ -483,6 +502,7 @@ describe("notifyAffectedSystems", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "Test Incident",
@@ -521,6 +541,7 @@ describe("notifyAffectedSystems does not leak the mention scheme", () => {
     await notifyAffectedSystems({
       catalogClient: mockCatalog as never,
       notificationClient: mockNotify as never,
+      authClient: { listPrivateObjectIds: async () => [] } as never,
       logger: logger as never,
       incidentId: "inc-1",
       incidentTitle: "Checkout errors",
@@ -544,6 +565,7 @@ describe("notifyAffectedSystems does not leak the mention scheme", () => {
     await notifyAffectedSystems({
       catalogClient: mockCatalog as never,
       notificationClient: mockNotify as never,
+      authClient: { listPrivateObjectIds: async () => [] } as never,
       logger: logger as never,
       incidentId: "inc-1",
       incidentTitle: "Checkout errors",
@@ -573,6 +595,7 @@ describe("incident notification threads", () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
         notificationClient: mockNotificationClient as never,
+        authClient: { listPrivateObjectIds: async () => [] } as never,
         logger: mockLogger as never,
         incidentId: "inc-1",
         incidentTitle: "DB down",
@@ -677,5 +700,59 @@ describe("incident follow resource lifecycle", () => {
       targetTypeId: "incident.incident",
       resource: { resourceKey: "inc-9", displayLabel: "DB down" },
     });
+  });
+});
+
+describe("what readers without an account are told", () => {
+  const externalBody = async ({
+    privateIds = async () => [],
+    ...input
+  }: {
+    action: "updated" | "resolved";
+    updateVisibility?: "public" | "logged_in";
+    privateIds?: () => Promise<string[]>;
+  }) => {
+    const notify = createMockNotificationClient();
+    await notifyAffectedSystems({
+      catalogClient: createMockCatalogClient() as never,
+      notificationClient: notify as never,
+      authClient: { listPrivateObjectIds: privateIds } as never,
+      logger: createMockLogger() as never,
+      incidentId: "x-1",
+      incidentTitle: "Checkout",
+      systemIds: ["sys-1"],
+      severity: "major",
+      updateMessage: "customer X",
+      ...input,
+    });
+    const [payload] = notify.notifyFollowers.mock.calls[0] as unknown as [
+      { body: string; externalBody: string | null },
+    ];
+    // Followers with an account always get the message.
+    expect(payload.body).toContain("customer X");
+    return payload.externalBody;
+  };
+
+  it("the same body for a public update", async () => {
+    expect(await externalBody({ action: "updated" })).toContain("customer X");
+  });
+
+  it("nothing for a signed-in-only note, and only the status when it changed one", async () => {
+    const updateVisibility = "logged_in";
+    expect(await externalBody({ action: "updated", updateVisibility })).toBeNull();
+    const body = await externalBody({ action: "resolved", updateVisibility });
+    expect(body).toContain("has been resolved.");
+    expect(body).not.toContain("customer X");
+  });
+
+  it("nothing about a private incident, or while its privacy cannot be read", async () => {
+    for (const privateIds of [
+      async () => ["x-1"],
+      async () => {
+        throw new Error("auth is down");
+      },
+    ]) {
+      expect(await externalBody({ action: "resolved", privateIds })).toBeNull();
+    }
   });
 });

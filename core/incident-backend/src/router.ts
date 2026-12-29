@@ -101,6 +101,7 @@ export function createRouter({
     signalService,
     catalogClient,
     notificationClient,
+    authClient,
     logger,
     cache,
   });
@@ -620,6 +621,7 @@ export function createRouter({
                   statusChange: input.statusChange,
                 }),
           message: input.message,
+          visibility: input.visibility === "logged_in" ? "logged_in" : "public",
         });
       }
 

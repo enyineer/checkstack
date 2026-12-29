@@ -20,6 +20,7 @@ import {
   incidentResourceTypes,
   incidentRoutes,
   INCIDENT_STATUS_LABELS,
+  systemIdsOfIncidentEvent,
   type IncidentHealthOverride,
   type IncidentWithSystems,
 } from "@checkstack/incident-common";
@@ -271,7 +272,7 @@ export function createIncidentHubContributor({
     changeHooks: Object.values(incidentHooks).map((hook) =>
       defineSystemHubChangeHook({
         hook,
-        systemIds: (payload) => payload.systemIds,
+        systemIds: systemIdsOfIncidentEvent,
       }),
     ),
   };

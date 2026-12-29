@@ -6,7 +6,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { RunAsAccess } from "@checkstack/automation-backend-api";
 import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
-import type { IncidentStatus } from "@checkstack/incident-common";
+import { INCIDENT_UPDATED, type IncidentStatus } from "@checkstack/incident-common";
 import {
   createMockLogger,
   createMockSignalService,
@@ -65,7 +65,7 @@ function setup({
   } as unknown as IncidentService;
   const notifyFollowers = mock(async (_input: { title: string; body: string }) => ({}));
   const upsertNotificationResource = mock(async () => ({}));
-  const invalidateForMutation = mock(async () => {
+  const invalidateForMutation = mock(async (_input: { incidentId: string; systemIds: readonly string[] }) => {
     if (brokenCache) throw new Error("cache is down");
   });
   const signalService = createMockSignalService();
@@ -75,6 +75,7 @@ function setup({
       signalService,
       catalogClient: { getSystem: async () => ({ name: "Checkout" }) } as never,
       notificationClient: { notifyFollowers, upsertNotificationResource } as never,
+      authClient: { listPrivateObjectIds: async () => [] } as never,
       logger: createMockLogger(),
       cache: { invalidateForMutation },
     }),
@@ -220,6 +221,26 @@ describe("incident steps tell the same people as a person's change", () => {
     expect(world.invalidateForMutation).toHaveBeenCalledTimes(1);
     expect(world.signalService.getRecordedSignals()).toHaveLength(1);
   });
+
+  for (const [step, config] of STEPS) {
+    it(`${step} drops the caches, then tells open pages`, async () => {
+      const world = setup();
+      await world.run(step, config, all).execute();
+      expect(world.invalidateForMutation).toHaveBeenCalledWith({
+        incidentId: "inc-1",
+        systemIds: ["sys-1"],
+      });
+      expect(world.signalService.getRecordedSignals()).toEqual([
+        expect.objectContaining({
+          signal: INCIDENT_UPDATED,
+          payload: expect.objectContaining({
+            incidentId: "inc-1",
+            systemIds: ["sys-1"],
+          }),
+        }),
+      ]);
+    });
+  }
 
   it("announces nothing when a step reuses the open incident", async () => {
     const world = setup({ reused: true });

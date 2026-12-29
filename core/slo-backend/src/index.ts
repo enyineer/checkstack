@@ -42,6 +42,7 @@ import { SloService } from "./service";
 import { SloEngine } from "./slo-engine";
 import { createRouter } from "./router";
 import { createSloCache } from "./cache";
+import { createIncidentDowntimeListener } from "./incident-downtime";
 import { setLinksChangedHook } from "./links-changed";
 import { setObjectiveDeletedHook } from "./objective-deleted";
 import { buildSloBreachProblemDispatch, sloBreachProblemReport } from "./problems";
@@ -833,11 +834,7 @@ export default createBackendPlugin({
         for (const [event, hook] of Object.entries(incidentHooks)) {
           await eventBus.subscribe({
             hook,
-            listener: async ({ systemIds }) => {
-              for (const systemId of systemIds) {
-                await engine.reconcileIncidentDowntime({ systemId });
-              }
-            },
+            listener: createIncidentDowntimeListener({ engine }),
             options: {
               mode: "work-queue",
               workerGroup: `slo-incident-downtime-${event}`,
