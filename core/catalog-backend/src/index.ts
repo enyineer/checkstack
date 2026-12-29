@@ -398,6 +398,7 @@ export default createBackendPlugin({
 
         const catalogWrites = createCatalogWriteService({
           store: catalogEntityService,
+          authClient,
           notificationClient,
           cache,
           logger,

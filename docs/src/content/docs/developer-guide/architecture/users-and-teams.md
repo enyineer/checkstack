@@ -144,6 +144,9 @@ section is the architectural map.
 - **`setOwner`** - record ownership after the row is persisted: the resolved
   team gets the `owner` relation, plus (unless `isPrivate`) the object stays
   globally readable.
+- **`keepChildrenPrivate`** - call it before deleting an object others are
+  attached to (a system): what is private only through it becomes private itself
+  and stays reachable for its teams. Do not delete when it fails.
 - **`deleteObjectRelations`** - drop every tuple for a deleted object, so its
   grants do not outlive it. Declare `deletes` on the delete procedure and the
   platform does this for you; call it only for a delete outside a procedure.

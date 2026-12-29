@@ -420,7 +420,7 @@ export const catalogContract = {
       sideEffects: [
         "Deletes the system; its contacts, links and group and environment memberships are removed with it.",
         "Removes the system's team grants and its notification resource.",
-        "Fires the catalog deleted trigger; the incident, maintenance, dependency, SLO, health-check, anomaly, dashboard, stream and problems plugins react by removing their own records for the system. Incidents and maintenance windows that targeted it stay, with one system fewer.",
+        "Fires the catalog deleted trigger; the incident, maintenance, dependency, SLO, health-check, anomaly, dashboard, stream and problems plugins react by removing their own records for the system. Incidents and maintenance windows that targeted it stay, with one system fewer. What was private only through this system becomes private itself, and the teams of the system keep the role they had on it.",
         "Invalidates the topology and contacts caches and broadcasts a realtime `catalog.changed` signal.",
       ],
       notes: [

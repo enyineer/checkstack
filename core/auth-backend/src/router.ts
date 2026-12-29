@@ -25,6 +25,7 @@ import {
   coreHooks,
   notFound,
   containsPattern,
+  credentialCoversRule,
   resourceNamesOf,
 } from "@checkstack/backend-api";
 import {
@@ -316,6 +317,9 @@ function requireRealUser(user: AuthUser | undefined): RealUser {
 async function noCurrentSession(): Promise<string | undefined> {
   return;
 }
+
+/** Private objects a refusal names before it says "and N more". */
+const MAX_NAMED_OBJECTS = 20;
 
 const DEFAULT_LOGGER = {
   info: () => {},
@@ -2868,6 +2872,10 @@ export const createAuthRouter = (
       teamId: id,
       internalDb,
     });
+    await assertNothingLosesItsLastTeam({
+      objects: await tupleStore.listPrivateObjectsOnlyReachedBy({ teamId: id }),
+      nextStep: "delete the team",
+    });
     await internalDb.transaction(async (tx) => {
       await tx.delete(schema.userTeam).where(eq(schema.userTeam.teamId, id));
       await tx
@@ -2984,6 +2992,76 @@ export const createAuthRouter = (
       await authCache.invalidatePrivateObjectIds(childType);
     }
   };
+
+  // Nobody without a team role can open a private object, administrators
+  // included, so taking away its last team would lose it while its checks and
+  // automations keep running. Objects their plugin says no longer exist (or
+  // whose plugin is not installed) do not count.
+  const assertNothingLosesItsLastTeam = async ({
+    objects,
+    nextStep,
+  }: {
+    objects: ReadonlyArray<{ objectType: string; objectId: string }>;
+    /** What the caller wants to do, for the sentence: "delete the team". */
+    nextStep: string;
+  }): Promise<void> => {
+    if (objects.length === 0) return;
+    const kinds = new Map(
+      (accessRuleRegistry.getResourceKinds?.() ?? []).map((kind) => [
+        kind.resourceType,
+        resolveText(kind.label),
+      ]),
+    );
+    const stranded: Array<{ objectType: string; objectId: string; name: string }> = [];
+    for (const objectType of new Set(objects.map((o) => o.objectType))) {
+      const resolver = resourceResolverRegistry?.get(objectType);
+      if (!resolver) continue;
+      const names = await resourceNamesOf({
+        resolver,
+        ids: objects
+          .filter((o) => o.objectType === objectType)
+          .map((o) => o.objectId),
+      });
+      for (const [objectId, name] of names) {
+        stranded.push({ objectType, objectId, name });
+      }
+    }
+    if (stranded.length === 0) return;
+    const shown = stranded.slice(0, MAX_NAMED_OBJECTS);
+    const more = stranded.length - shown.length;
+    throw new ORPCError("CONFLICT", {
+      message:
+        `Nobody could open these private items any more: ${shown
+          .map(({ name, objectType }) => {
+            const kind = kinds.get(objectType);
+            return kind ? `${name} (${kind})` : name;
+          })
+          .join(", ")}${more > 0 ? ` and ${more} more` : ""}. ` +
+        `Give another team access to them, or make them visible to everyone, then ${nextStep}.`,
+      data: {
+        reason: "private_objects_without_team",
+        total: stranded.length,
+        objects: shown,
+      },
+    });
+  };
+
+  /**
+   * The caller's teams, as far as their credential may use what those teams
+   * hold: none when an OAuth token was not granted `rule`.
+   */
+  const callerTeamIdsFor = async ({
+    user,
+    rule,
+  }: {
+    user: AuthUser | undefined;
+    rule: string;
+  }): Promise<string[]> =>
+    user &&
+    (user.type === "user" || user.type === "application") &&
+    credentialCoversRule({ user, rule })
+      ? resolveUserTeamIds(user.id, user.type)
+      : [];
 
   // Resolve a principal's team ids (users and applications use distinct tables).
   const resolveUserTeamIds = async (
@@ -3139,10 +3217,7 @@ export const createAuthRouter = (
       granted: rules,
       rule: `${objectType}.manage`,
     });
-    const userTeamIds =
-      user && (user.type === "user" || user.type === "application")
-        ? await resolveUserTeamIds(user.id, user.type)
-        : [];
+    const userTeamIds = await callerTeamIdsFor({ user, rule: `${objectType}.manage` });
     return tupleStore.check({
       objectType,
       objectId,
@@ -3184,6 +3259,13 @@ export const createAuthRouter = (
   });
 
   const removeRelation = os.removeRelation.handler(async ({ input, context }) => {
+    await assertNothingLosesItsLastTeam({
+      objects: await tupleStore.listPrivateObjectsOnlyReachedBy({
+        teamId: input.teamId,
+        object: { objectType: input.objectType, objectId: input.objectId },
+      }),
+      nextStep: "remove this team",
+    });
     await tupleStore.removeTeamFromObject({
       objectType: input.objectType,
       objectId: input.objectId,
@@ -3305,8 +3387,29 @@ export const createAuthRouter = (
       }),
   );
 
+  // What is attached to an object may be private (and reachable) only through
+  // it, so its privacy and teams move onto those things before it goes.
+  const keepChildrenPrivate = os.keepChildrenPrivate.handler(
+    async ({ input, context }) => {
+      const changes = await tupleStore.keepChildrenPrivate(input);
+      for (const { objectType, objectIds, teamIds } of changes) {
+        await authCache.invalidatePrivateObjectIds(objectType);
+        await authCache.invalidateTeamReadable(objectType);
+        if (teamIds.length === 0) continue;
+        await context.emitHook({
+          hook: authGrantHooks.teamGrantsChanged,
+          payload: { teamIds, objectType, objectIds },
+        });
+      }
+    },
+  );
+
   const deleteObjectRelations = os.deleteObjectRelations.handler(
     async ({ input }) => {
+      // Once more for a deleter that did not ask for it before the delete.
+      for (const { objectType } of await tupleStore.keepChildrenPrivate(input)) {
+        await authCache.invalidateTeamReadable(objectType);
+      }
       await internalDb
         .delete(schema.relationTuple)
         .where(
@@ -3469,9 +3572,14 @@ export const createAuthRouter = (
       // teams.read resolves anything; everyone else only resources granted to
       // a team they are a member/manager of.
       const globalRead = hasGlobalTeamsRead(context.user);
-      const callerTeamIds = globalRead
-        ? new Set<string>()
-        : await scopedTeamIdsFor(context.user);
+      const callerTeamIds =
+        globalRead ||
+        !credentialCoversRule({
+          user: context.user,
+          rule: `${input.resourceType}.read`,
+        })
+          ? new Set<string>()
+          : await scopedTeamIdsFor(context.user);
       const grantsByObject =
         globalRead || callerTeamIds.size === 0
           ? []
@@ -3532,31 +3640,25 @@ export const createAuthRouter = (
       };
     }
     const user = context.user;
-    const teamIds =
-      user && (user.type === "user" || user.type === "application")
-        ? await resolveUserTeamIds(user.id, user.type)
-        : [];
-    const principalFor = (action: PickAction): PickPrincipal => {
+    const principalFor = async (action: PickAction): Promise<PickPrincipal> => {
       if (user?.type === "service") return { kind: "service" };
       if (!user || (user.type !== "user" && user.type !== "application")) {
         return { kind: "anonymous" };
       }
+      const rule = pickRuleId({
+        resourceType: input.resourceType,
+        action,
+        readAccessRuleId: resolver.readAccess?.qualifiedId,
+      });
       return {
         kind: "member",
-        hasGlobalRule: isRuleGranted({
-          granted: user.accessRules ?? [],
-          rule: pickRuleId({
-            resourceType: input.resourceType,
-            action,
-            readAccessRuleId: resolver.readAccess?.qualifiedId,
-          }),
-        }),
-        teamIds,
+        hasGlobalRule: isRuleGranted({ granted: user.accessRules ?? [], rule }),
+        teamIds: await callerTeamIdsFor({ user, rule }),
       };
     };
-    const scopeFor = (action: PickAction) =>
+    const scopeFor = async (action: PickAction) =>
       resolvePickScope({
-        principal: principalFor(action),
+        principal: await principalFor(action),
         readScope: ({ hasGlobalAccess, userTeamIds }) =>
           tupleStore.resolveReadScope({
             objectType: input.resourceType,
@@ -3646,7 +3748,10 @@ export const createAuthRouter = (
           limit: 50,
         });
         if (candidates.length === 0) return { results: [] };
-        const userTeamIds = await resolveUserTeamIds(user.id, user.type);
+        const userTeamIds = await callerTeamIdsFor({
+          user,
+          rule: `${input.resourceType}.manage`,
+        });
         const shareable = new Set(
           await tupleStore.listAccessibleObjectIds({
             objectType: input.resourceType,
@@ -3948,7 +4053,10 @@ export const createAuthRouter = (
       const candidateIds = [...new Set(input.resourceIds)];
       if (candidateIds.length === 0) return { accessibleIds: [] };
 
-      const userTeamIds = await resolveUserTeamIds(user.id, user.type);
+      const userTeamIds = await callerTeamIdsFor({
+        user,
+        rule: `${input.objectType}.${input.action === "share" ? "manage" : input.action}`,
+      });
       if (userTeamIds.length === 0) return { accessibleIds: [] };
 
       const accessibleIds = await tupleStore.listAccessibleObjectIds({
@@ -4498,6 +4606,7 @@ export const createAuthRouter = (
     listObjectsForTeams,
     getObjectOwners,
     listPrivateObjectIds,
+    keepChildrenPrivate,
     deleteObjectRelations,
     hasAnyTypeGrant,
     isTeamManager,

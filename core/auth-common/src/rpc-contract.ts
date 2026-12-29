@@ -2341,6 +2341,7 @@ export const authContract = {
       notes: [
         "Resources the team owned lose that owner relation.",
         "Needs the global team manage rule or being a manager of this team.",
+        "Refused with CONFLICT while the team is the only one that can open a private resource; the error names them. Give another team access or end the privacy first.",
       ],
       idempotent: true,
     },
@@ -2643,6 +2644,9 @@ export const authContract = {
       summary: "Remove a team's access to one resource",
       sideEffects: [
         "Deletes all of the team's relations on the resource.",
+      ],
+      notes: [
+        "Refused with CONFLICT when the resource is private and no other team could open it any more. Give another team access or call auth.setObjectPublic first.",
       ],
       idempotent: true,
     },
@@ -3321,6 +3325,28 @@ export const authContract = {
   })
     .input(z.object({ objectType: ResourceIdSchema }))
     .output(z.array(z.string())),
+
+  // Called BEFORE an object other things are attached to (a system) is deleted.
+  keepChildrenPrivate: proc({
+    docs: {
+      summary: "Keep what is attached to an object private when it is deleted (service only)",
+      description: "An attached object can be private, and reachable for its teams, only through its parent. Call this before deleting a parent object, while its links still exist, and do not delete it when this fails.",
+      sideEffects: [
+        "Marks every attached object that is private right now as private itself.",
+        "Gives the parent's teams, directly, the role they reach on it through the parent. A role a team already holds is never lowered.",
+      ],
+      idempotent: true,
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."), objectId: ResourceIdSchema }))
+    .output(z.void()),
 
   // Delete every tuple for an object (called when a resource is deleted, to
   // clean up its grants). Replaces deleteResourceGrants.

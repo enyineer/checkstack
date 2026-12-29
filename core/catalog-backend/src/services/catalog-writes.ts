@@ -15,6 +15,7 @@ import {
   type InferClient,
   type Logger,
 } from "@checkstack/common";
+import type { AuthApi } from "@checkstack/auth-common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { CatalogCache } from "../cache";
@@ -104,8 +105,15 @@ export type CatalogNotificationClient = Pick<
   | "setNotificationResourceParents"
 >;
 
+/** The auth call a system delete makes first (a fake in tests). */
+export type CatalogGrantClient = Pick<
+  InferClient<typeof AuthApi>,
+  "keepChildrenPrivate"
+>;
+
 export interface CatalogWriteDeps {
   store: CatalogWriteStore;
+  authClient: CatalogGrantClient;
   notificationClient: CatalogNotificationClient;
   cache: Pick<CatalogCache, "invalidateTopology" | "invalidateContacts">;
   logger: Logger;
@@ -144,6 +152,7 @@ const changedKeys = (data: object): string[] =>
 
 export function createCatalogWriteService({
   store,
+  authClient,
   notificationClient,
   cache,
   logger,
@@ -453,6 +462,13 @@ export function createCatalogWriteService({
     emitHook?: EmitHookFn;
   }) => {
     let deleted = true;
+    // What is attached to a private system can be private only through it, so
+    // that privacy is written onto it first. A failure stops the delete: the
+    // system can be deleted again, disclosed incidents cannot be taken back.
+    await authClient.keepChildrenPrivate({
+      objectType: catalogResourceTypes.system,
+      objectId: id,
+    });
     // The REAL delete runs INSIDE `apply`; the tombstone fires
     // `catalog.deleted` and the cross-plugin cleanup reactors
     // (incident/dependency/slo/healthcheck/dashboards) via onEntityChanged.
