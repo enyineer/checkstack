@@ -63,6 +63,8 @@ export async function openWebSocket({
   options: WsConnectOptions;
 }): Promise<WsSession> {
   const messages: Received[] = [];
+  /** Messages an earlier message item has already seen. */
+  let taken = 0;
   const waiters = new Set<() => void>();
   let closed: { code: number; reason: string; at: number } | undefined;
   let socket: RawSocket | undefined;
@@ -218,7 +220,7 @@ export async function openWebSocket({
     ready: () => boolean;
     waitMs: number;
   }): Promise<boolean> => {
-    if (ready()) return true;
+    if (ready() || closed) return ready();
     return new Promise<boolean>((resolve) => {
       const done = (value: boolean) => {
         clearTimeout(timer);
@@ -240,12 +242,14 @@ export async function openWebSocket({
         return { received: false, message: undefined, messageBytes: undefined, firstMessageMs: undefined, closeCode: undefined };
       }
       // With a message to send, only a reply AFTER the send counts; without
-      // one, a greeting the server sent on connect counts.
-      const baseline = send === undefined ? 0 : messages.length;
+      // one, the first message no earlier item has taken (a greeting the server
+      // sent on connect).
+      const baseline = send === undefined ? taken : messages.length;
       const origin = send === undefined ? openedAt : performance.now();
       if (send !== undefined) socket?.send(send);
       const got = await waitUntil({ ready: () => messages.length > baseline, waitMs });
       const first = got ? messages[baseline] : undefined;
+      if (first) taken = baseline + 1;
       return {
         received: first !== undefined,
         message: first?.text,
@@ -306,7 +310,9 @@ async function probeTlsPeer({
       clearTimeout(timer);
       resolve(probe);
     });
-    probe.once("error", () => {
+    // `on`, not `once`: the socket stays open for the certificate, and a later
+    // error without a listener would end the process.
+    probe.on("error", () => {
       clearTimeout(timer);
       resolve(NO_PEER);
     });

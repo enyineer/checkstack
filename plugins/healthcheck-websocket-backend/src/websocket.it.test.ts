@@ -26,9 +26,11 @@ interface Seen {
 async function startServer({
   tlsMaterial,
   greeting,
+  replyAfterMs,
 }: {
   tlsMaterial?: { key: string; cert: string };
   greeting?: string;
+  replyAfterMs?: number;
 } = {}) {
   const port = await freePort();
   const seen: Seen[] = [];
@@ -43,7 +45,8 @@ async function startServer({
       const text = data.toString();
       if (text === "close-4000") socket.close(4000, "bye");
       else if (text === "silent") return;
-      else socket.send(`echo:${text}`);
+      else if (replyAfterMs === undefined) socket.send(`echo:${text}`);
+      else setTimeout(() => socket.send(`echo:${text}`), replyAfterMs);
     });
   });
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
@@ -152,6 +155,44 @@ describeItInProcess("websocket: ws://", () => {
     expect(out.result.closed).toBe(true);
     expect(out.result.closeCode).toBe(1000);
     expect(out.result.closedByServer).toBe(false);
+  });
+
+  it("items that run at the same time each get their own reply, and the close waits for them", async () => {
+    const { port } = await startServer({ replyAfterMs: 30 });
+    const out = await withClient({
+      config: { url: `ws://127.0.0.1:${port}/` },
+      run: (client) =>
+        Promise.all([
+          close({ client }),
+          message({ client, send: "a" }),
+          connection({ client }),
+          message({ client, send: "b" }),
+          message({ client, send: "c" }),
+        ]),
+    });
+    const [closed, a, connected, b, c] = out;
+    expect([a, b, c].map((item) => item.result.message)).toEqual(["echo:a", "echo:b", "echo:c"]);
+    expect(b.result.firstMessageMs).toBeGreaterThanOrEqual(25);
+    expect(connected.result.connected).toBe(true);
+    expect(closed.result).toMatchObject({ closed: true, closeCode: 1000, closedByServer: false });
+  });
+
+  it("two items that only wait take two messages, and none waits on a connection that is gone", async () => {
+    const { port } = await startServer({ greeting: "welcome" });
+    const started = Date.now();
+    const out = await withClient({
+      config: { url: `ws://127.0.0.1:${port}/` },
+      run: (client) =>
+        Promise.all([
+          message({ client }),
+          message({ client, waitMs: 100 }),
+          message({ client, send: "close-4000" }),
+          message({ client, send: "late", waitMs: 10_000 }),
+        ]),
+    });
+    expect(out.map((item) => item.result.message)).toEqual(["welcome", undefined, undefined, undefined]);
+    expect(out[3]?.result.closeCode).toBe(4000);
+    expect(Date.now() - started).toBeLessThan(5000);
   });
 
   it("a refused upgrade (401) is a metric, not an error", async () => {

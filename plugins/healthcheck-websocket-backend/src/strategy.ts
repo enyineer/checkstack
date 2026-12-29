@@ -168,6 +168,34 @@ type WebSocketAggregatedResult = InferAggregatedResult<typeof webSocketAggregate
 // STRATEGY
 // ============================================================================
 
+/**
+ * The items of a check run at the same time but share ONE connection, where a
+ * reply does not say which message it answers. So the message items take turns,
+ * in the order they were asked, and the close waits for all of them.
+ */
+function createExchangeOrder() {
+  let tail: Promise<unknown> = Promise.resolve();
+  const exchange = <T>(run: () => Promise<T>): Promise<T> => {
+    const turn = tail.then(run);
+    // One item's failure is its own; the next one still gets its turn.
+    tail = turn.catch(() => {});
+    return turn;
+  };
+  return {
+    exchange,
+    async last<T>(run: () => Promise<T>): Promise<T> {
+      // Items start in the same tick; let those listed after the close ask first.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      let seen: Promise<unknown> | undefined;
+      while (seen !== tail) {
+        seen = tail;
+        await seen;
+      }
+      return exchange(run);
+    },
+  };
+}
+
 const MAX_MESSAGE_BYTES = 64 * 1024;
 
 export class WebSocketHealthCheckStrategy extends HealthCheckStrategyBase<
@@ -308,29 +336,35 @@ export class WebSocketHealthCheckStrategy extends HealthCheckStrategyBase<
       connectMs: Math.max(0, Math.round(performance.now() - started)),
     };
 
+    const inOrder = createExchangeOrder();
+    const timed = async <T>(run: () => Promise<T>): Promise<T> => {
+      const begun = performance.now();
+      try {
+        return await run();
+      } finally {
+        timings.processingMs = Math.max(0, Math.round(performance.now() - begun));
+      }
+    };
     const client: WebSocketTransportClient = {
       async exec(request: WebSocketRequest): Promise<WebSocketResponse> {
-        const begun = performance.now();
-        try {
-          switch (request.action) {
-            case "session": {
-              return { action: "session", session: session.info };
-            }
-            case "message": {
-              return {
-                action: "message",
-                message: await session.message({ send: request.send, waitMs: request.waitMs }),
-              };
-            }
-            case "close": {
-              return {
-                action: "close",
-                close: await session.closeGracefully({ waitMs: request.waitMs }),
-              };
-            }
+        switch (request.action) {
+          case "session": {
+            return { action: "session", session: session.info };
           }
-        } finally {
-          timings.processingMs = Math.max(0, Math.round(performance.now() - begun));
+          case "message": {
+            const { send, waitMs } = request;
+            return {
+              action: "message",
+              message: await inOrder.exchange(() => timed(() => session.message({ send, waitMs }))),
+            };
+          }
+          case "close": {
+            const { waitMs } = request;
+            return {
+              action: "close",
+              close: await inOrder.last(() => timed(() => session.closeGracefully({ waitMs }))),
+            };
+          }
         }
       },
     };

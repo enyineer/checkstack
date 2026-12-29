@@ -11,9 +11,14 @@ The WebSocket health check plugin (`healthcheck-websocket`) opens a `ws://` or `
 | --- | --- |
 | **WebSocket connection** (`connection`) | `connected`, `upgradeStatus`, `subprotocol`, `viaProxy`, `connectMs` and the TLS fields below. |
 | **WebSocket message** (`message`) | `received`, `message`, `messageBytes`, `firstMessageMs`, `closeCode`. Optionally sends a text message first. |
-| **WebSocket close** (`close`) | `closed`, `closeCode`, `closeReason`, `closedByServer`, `closeMs`. Put it last: it closes the connection. |
+| **WebSocket close** (`close`) | `closed`, `closeCode`, `closeReason`, `closedByServer`, `closeMs`. |
 
 A server that answers the upgrade with `401`, `403` or `404`, no reply within the wait and a close code are completed exchanges: fields to grade (`upgradeStatus`, `received`, `closeCode`). A refused connection, a timeout or an unverifiable certificate fails the run. Check a reply with a rule on `message`, for example `message contains "pong"`.
+
+All items of a check share one connection. The message items run one after the other, in the order of the check, so each one gets the reply to its own message; an item without a message to send takes the first message no earlier item has taken. The close item always runs last, wherever it stands in the list. The waits add up: give the check a timeout that covers all of them.
+
+> [!NOTE]
+> A reply that arrives after its item stopped waiting can still be taken for the reply to the next message. Give each item a wait your server can keep.
 
 ## Configuration
 
