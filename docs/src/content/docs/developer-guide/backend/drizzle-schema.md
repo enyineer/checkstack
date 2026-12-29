@@ -68,6 +68,34 @@ connection than a session-level `SET` ran on.
 
 4. Try it against a database at the previous version, not only an empty one. `bun run dev` keeps its database between runs, so it is one.
 
+## Commit several migrations together
+
+Each migration is committed by itself. Instances of the old version that still run, and a start that stops halfway, see the state between two migrations. That is fine for almost every change and keeps locks short.
+
+When a new migration corrects what an earlier one wrote, and nobody may see the uncorrected rows, name both ends in `drizzle/commit-together.json`, next to the `.sql` files:
+
+```json
+{
+  "ranges": [
+    {
+      "from": "0007_rename_types",
+      "to": "0009_restore_types",
+      "reason": "Older instances cannot read the types that 0007 writes."
+    }
+  ]
+}
+```
+
+- `from` and `to` are tags from `drizzle/meta/_journal.json`. Both ends and everything between them commit in one transaction. If one of them fails, none of them is applied.
+- A database that already has a part of the range runs the rest of it in one transaction.
+- The plugin does not start when a tag is unknown, when `from` does not come before `to`, or when two ranges overlap. Nothing is changed in the database then.
+- Never remove a range you released: databases that have not upgraded yet still need it.
+
+> [!WARNING]
+> Every table the range alters stays locked, for reads too, until its last migration is done. Keep ranges short, and leave out migrations that rewrite large tables. A range cannot use an enum value that it adds itself, because Postgres allows that only after a commit.
+
+Indexes on existing tables are still built online before the range starts, together with a new column they cover.
+
 ## Migration tracking
 
 > [!IMPORTANT]
