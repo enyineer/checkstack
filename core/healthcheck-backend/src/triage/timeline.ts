@@ -1,3 +1,4 @@
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import type { StatusKind } from "@checkstack/common";
 import {
   healthCheckAccess,
@@ -41,6 +42,7 @@ export function createHeartbeatTimelineProvider({
     id: "healthcheck.timeline",
     label: "Health checks",
     accessRule: healthCheckAccess.status,
+    resourceType: catalogResourceTypes.system,
     readTimelines: async ({ systemIds, window, environmentId }) => {
       const strips = await reader.read({
         systemIds,

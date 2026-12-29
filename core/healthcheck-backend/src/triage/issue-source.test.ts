@@ -72,6 +72,8 @@ describe("deriveHealthcheckTriageDrafts", () => {
       systemId: "s1",
       kind: "healthcheck.check",
       href: "/health-checks/c1/systems/s1",
+      // The access gate decides on the check the issue names.
+      gateResourceId: "c1",
       accessRule: "healthcheck.healthcheck.manage",
     });
   });
@@ -158,7 +160,7 @@ describe("createHealthcheckTriageSource", () => {
       cache: { readBulk: async () => ({}) },
       sinceReader: noStreaks,
     });
-    expect(source.resourceType).toBe("catalog.system");
+    expect(source.resourceType).toBe("healthcheck.healthcheck");
   });
 
   it("skips the cache read when no system has checks", async () => {

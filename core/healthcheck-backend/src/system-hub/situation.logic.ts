@@ -112,12 +112,15 @@ export function buildHealthcheckSituation({
   systemId,
   environmentId,
   checks,
+  visibleIds,
   transitions,
   failingRuns,
 }: {
   systemId: string;
   environmentId: string | null;
   checks: OverviewCheck[];
+  /** The checks the caller may see: the others count for the status, unnamed. */
+  visibleIds: ReadonlySet<string>;
   transitions: LatestTransition[];
   failingRuns: FailingRun[];
 }): SystemSituationPart {
@@ -159,6 +162,7 @@ export function buildHealthcheckSituation({
       envStatuses.set(slice.environmentId, list);
     }
     if (kind !== "down" && kind !== "degraded") continue;
+    if (!visibleIds.has(check.configurationId)) continue;
 
     const failingSlices = slices.filter((slice) => slice.status !== "healthy");
     const labels = [
@@ -230,6 +234,7 @@ export function buildHealthcheckActivity({
   transitions,
   changes,
   deletedConfigurationIds,
+  showDeletedNames,
   limit,
 }: {
   systemId: string;
@@ -237,6 +242,11 @@ export function buildHealthcheckActivity({
   changes: ConfigChangeRow[];
   /** Configurations that no longer exist: their changes get no link. */
   deletedConfigurationIds: Set<string>;
+  /**
+   * Nothing says any more whether a deleted check was private to a team, so
+   * its name is only for a caller that may see every check.
+   */
+  showDeletedNames: boolean;
   limit: number;
 }): SystemActivityItem[] {
   const statusItems: SystemActivityItem[] = transitions.map((row) => ({
@@ -258,7 +268,10 @@ export function buildHealthcheckActivity({
     at: row.createdAt,
     title: describeConfigChange({
       action: row.action,
-      configurationName: row.configurationName,
+      configurationName:
+        deletedConfigurationIds.has(row.configurationId) && !showDeletedNames
+          ? "a check that no longer exists"
+          : row.configurationName,
       changes: row.changes,
     }),
     status: null,

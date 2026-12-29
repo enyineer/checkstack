@@ -1,7 +1,7 @@
 import { countLabel, resolveRoute, STATUS_WORD } from "@checkstack/common";
-import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckAccess,
+  healthCheckResourceTypes,
   healthcheckRoutes,
   type HealthcheckSignalStatuses,
   type SystemHealthStatusResponse, pluginMetadata } from "@checkstack/healthcheck-common";
@@ -125,6 +125,7 @@ export function deriveHealthcheckTriageDrafts({
         title: check.configurationName,
         href,
         accessRule: linkRule,
+        gateResourceId: check.configurationId,
         since: null,
       };
 
@@ -222,8 +223,7 @@ export function problemKeyOf({
  * and reports one issue per failing check and environment. Every issue carries
  * `since` (the start of its failing streak, one bulk query) and, when the
  * check has an open problem, links to it (one batched lookup). Access is gated
- * centrally by triage on `healthcheck.status` (global rule or a team grant on
- * the system).
+ * centrally by triage on `healthcheck.status`, decided on each check.
  */
 export function createHealthcheckTriageSource({
   candidateSource,
@@ -253,10 +253,10 @@ export function createHealthcheckTriageSource({
     label: "Health checks",
     kinds: [CHECK_TRIAGE_KIND],
     accessRule: healthCheckAccess.status,
-    // Status is system-attached data with no grants of its own: a caller
-    // without the global status rule is gated on READ access to the system
-    // (a team role on it, or a role inherited by its checks).
-    resourceType: catalogResourceTypes.system,
+    // Each issue names a check, so it is gated on the CHECK (`gateResourceId`):
+    // a check a team marked private stays hidden, and a team role on a system
+    // reaches the checks of that system. Triage narrows by system on top.
+    resourceType: healthCheckResourceTypes.configuration,
     readAll: async () => {
       const systemIds = await candidateSource.getUnhealthyCandidateSystemIds();
       if (systemIds.length === 0) return [];

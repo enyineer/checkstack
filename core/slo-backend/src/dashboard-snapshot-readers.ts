@@ -16,9 +16,9 @@ import {
  * mapping (`@checkstack/slo-common`).
  *
  * Access: the dashboards plugin has already checked that the link's creator
- * can read the query's system, which is what `getObjectivesForSystem`
- * requires. Daily snapshots are gated per objective, so `gate` narrows the
- * objectives to those the creator may read before any history is requested.
+ * can read the query's system. That says nothing about an SLO a team marked
+ * private, so `gate` narrows the objectives to those the creator may read
+ * before any mode draws them.
  */
 export const sloObjectivesSnapshotReader: DashboardSnapshotReader<SloObjectivesQuery> =
   {
@@ -28,9 +28,6 @@ export const sloObjectivesSnapshotReader: DashboardSnapshotReader<SloObjectivesQ
         items: await client.getObjectivesForSystem({ systemId }),
         objectiveId: query.objectiveId,
       });
-      if (query.mode === "status") {
-        return { status: "ok", frames: [buildSloStatusFrame({ items })] };
-      }
       const allowedIds = new Set(
         await gate({
           accessRule: sloAccess.slo.read,
@@ -40,6 +37,9 @@ export const sloObjectivesSnapshotReader: DashboardSnapshotReader<SloObjectivesQ
       const allowed = items.filter((item) => allowedIds.has(item.objective.id));
       if (items.length > 0 && allowed.length === 0) {
         return { status: "restricted" };
+      }
+      if (query.mode === "status") {
+        return { status: "ok", frames: [buildSloStatusFrame({ items: allowed })] };
       }
       const startDate = snapshotRangeStart({ from: timeRange.from });
       const histories = await Promise.all(

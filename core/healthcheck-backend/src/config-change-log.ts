@@ -224,31 +224,37 @@ export type ConfigChangeRow = typeof schema.healthCheckConfigChanges.$inferSelec
 
 /**
  * Changes relevant to one system, newest first: configuration-level changes of
- * the checks CURRENTLY assigned to it, plus its own assign/unassign rows.
+ * the checks CURRENTLY assigned to it, plus its own assign/unassign rows. Only
+ * rows of `visibleIds`, the checks the caller may see.
  * Indexed by (configuration_id, created_at) and (system_id, created_at).
  */
 export async function listConfigChangesForSystem({
   db,
   systemId,
-  configurationIds,
+  assignedIds,
+  visibleIds,
   before,
   limit,
 }: {
   db: SafeDatabase<typeof schema>;
   systemId: string;
-  configurationIds: string[];
+  assignedIds: string[];
+  visibleIds: string[];
   before: Date;
   limit: number;
 }): Promise<ConfigChangeRow[]> {
   const table = schema.healthCheckConfigChanges;
-  const systemRows = eq(table.systemId, systemId);
+  const systemRows = and(
+    eq(table.systemId, systemId),
+    inArray(table.configurationId, visibleIds),
+  );
   const scope =
-    configurationIds.length === 0
+    assignedIds.length === 0
       ? systemRows
       : or(
           systemRows,
           and(
-            inArray(table.configurationId, configurationIds),
+            inArray(table.configurationId, assignedIds),
             // Configuration-level rows only: another system's assignment rows
             // are not this system's history.
             isNull(table.systemId),

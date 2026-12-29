@@ -53,6 +53,13 @@ describe("sloObjectivesSnapshotReader", () => {
     expect(calls).not.toContain("getDailySnapshots");
   });
 
+  it("shows the current status of readable objectives only", async () => {
+    const read = (allowed: string[]) =>
+      sloObjectivesSnapshotReader.read(args({ mode: "status", allowed, calls: [] }));
+    expect(await read([])).toEqual({ status: "restricted" });
+    expect((await read(["obj-1"])).status).toBe("ok");
+  });
+
   it("reads the history of a readable objective", async () => {
     const calls: string[] = [];
     const result = await sloObjectivesSnapshotReader.read(
