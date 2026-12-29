@@ -683,11 +683,23 @@ Two additional fields on the install source:
 | Source field   | Meaning                                                                        |
 |----------------|--------------------------------------------------------------------------------|
 | `apiBaseUrl`   | Your GHE API root, e.g. `https://github.example.com/api/v3`. Defaults to public github.com when omitted. |
-| `tokenEnvVar`  | Name of the env var on the platform that holds the PAT. Defaults to `GITHUB_TOKEN`. |
+| `tokenEnvVar`  | Name of the env var on the platform that holds the PAT: `GITHUB_TOKEN` (the default) or a name that starts with `GITHUB_TOKEN_`. |
 
-Multiple GitHub instances in the same deployment? Set different
-`tokenEnvVar` values per source - e.g. `GITHUB_TOKEN_PUBLIC`,
-`GITHUB_TOKEN_GHE`.
+A token is sent to one host only. That is `api.github.com`, unless the
+operator names another one in the variable with the same name plus `_HOST`:
+
+```env
+# Public GitHub, also for private repositories
+GITHUB_TOKEN=ghp_...
+
+# GitHub Enterprise: set tokenEnvVar to GITHUB_TOKEN_GHE on the source
+GITHUB_TOKEN_GHE=ghp_...
+GITHUB_TOKEN_GHE_HOST=github.example.com
+```
+
+If GitHub Enterprise is the only GitHub you use, set `GITHUB_TOKEN` and
+`GITHUB_TOKEN_HOST`. Write the host as it appears in `apiBaseUrl`, with its port
+if it has one. A host without `https` needs the scheme: `http://github.internal`.
 
 ### File upload (Plugins page)
 

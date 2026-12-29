@@ -19,6 +19,17 @@ You add, upgrade and remove plugins under **Settings > Platform > Plugins**, whi
 5. Read what the plugin brings: its author, its license, whether it runs on your servers or in the browser, and whether it runs programs of its own while it is installed. A plugin can read and change all data in Checkstack, including secrets.
 6. Type the plugin's name to confirm, then click **Install plugin**. No restart is needed. You return to the list of plugins.
 
+### Private GitHub repositories and GitHub Enterprise
+
+Checkstack reads the access token from an environment variable of the server and sends it to `api.github.com` only. For GitHub Enterprise, name your host as well:
+
+```env
+GITHUB_TOKEN_GHE=ghp_...
+GITHUB_TOKEN_GHE_HOST=github.example.com
+```
+
+Then enter `GITHUB_TOKEN_GHE` as the token variable of the GitHub release. A token variable is `GITHUB_TOKEN` (used when you leave the field empty, with its host in `GITHUB_TOKEN_HOST`) or starts with `GITHUB_TOKEN_`.
+
 ## Upgrade a plugin
 
 Install the new version the same way. Checkstack recognizes the plugin and asks "Upgrade ...?" with both versions: "Version 1.1.0 replaces 1.0.0." The new version replaces the old one on every server without a restart, and the plugin's data is kept. If it does not start, the old version keeps running and the list of plugins says why.

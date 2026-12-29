@@ -48,4 +48,6 @@ What you built around Checkstack keeps working too: bookmarks and links in old m
 
 A plugin states which Checkstack versions it supports. One that does not support this version stays switched off and keeps its data; the notice after the upgrade names it, and so does **Settings > Platform > Plugins**. Install a version made for 1.0 when its author publishes one.
 
+If you install plugins from GitHub Enterprise with an access token, name the host the token belongs to in one more environment variable, for example `GITHUB_TOKEN_HOST=github.example.com`. See [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/). Plugins that are already installed are not affected.
+
 If you write plugins or maintain an API client, read [Plugin API overview](/checkstack/developer-guide/getting-started/plugin-api-overview/) and [API changes in 1.0](/checkstack/developer-guide/reference/api-changes-1-0/).

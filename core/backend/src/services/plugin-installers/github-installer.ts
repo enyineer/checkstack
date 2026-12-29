@@ -1,6 +1,7 @@
 
 import { type PluginSource } from "@checkstack/common";
 import { githubPluginSourceSchema } from "@checkstack/common/host";
+import { resolveGithubToken } from "./github-token";
 import { parseInstallerSource } from "./parse-source";
 import { type PluginInstaller, type FetchedTarball, type InstalledArtifact } from "@checkstack/backend-api";
 import { createExternalFetch } from "@checkstack/backend-api/host";
@@ -64,12 +65,14 @@ export class GithubPluginInstaller implements PluginInstaller {
     const releaseUrl = `${apiBase}/repos/${source.owner}/${source.repo}/releases/tags/${source.tag}`;
     rootLogger.info(`📦 Resolving GitHub release: ${releaseUrl}`);
 
-    // Token resolution: configurable env var name (defaults to
-    // `GITHUB_TOKEN`). Different deployments may need to talk to several
-    // GitHub instances (public + enterprise), so we let the source
-    // declare which env var holds the right PAT.
-    const tokenEnvVar = source.tokenEnvVar ?? "GITHUB_TOKEN";
-    const token = process.env[tokenEnvVar];
+    // Different deployments may need to talk to several GitHub instances
+    // (public + enterprise), so the source says which env var holds the right
+    // PAT. Where that PAT may go is for the operator to say, not the source.
+    const { token, tokenEnvVar, withheld } = resolveGithubToken({
+      tokenEnvVar: source.tokenEnvVar,
+      apiUrl: releaseUrl,
+      env: process.env,
+    });
 
     const headers: Record<string, string> = {
       Accept: "application/vnd.github+json",
@@ -95,7 +98,8 @@ export class GithubPluginInstaller implements PluginInstaller {
         throw new PluginInstallError(
           "NOT_FOUND",
           `GitHub release '${repoLabel}' not found. Verify the owner, repo, and tag, ` +
-            `and (for private repos) that the platform's PAT in '${tokenEnvVar}' has access.`,
+            `and (for private repos) that the platform's PAT in '${tokenEnvVar}' has access.` +
+            (withheld ? ` ${withheld}` : ""),
         );
       }
       if (meta.status === 401) {
@@ -103,7 +107,7 @@ export class GithubPluginInstaller implements PluginInstaller {
           "UNAUTHORIZED",
           token
             ? `GitHub rejected the token in '${tokenEnvVar}' (HTTP 401). The token may be expired.`
-            : `GitHub release '${repoLabel}' requires authentication. Set a PAT in '${tokenEnvVar}'.`,
+            : `GitHub release '${repoLabel}' requires authentication. ${withheld ?? `Set a PAT in '${tokenEnvVar}'.`}`,
         );
       }
       if (meta.status === 403) {
@@ -167,11 +171,28 @@ export class GithubPluginInstaller implements PluginInstaller {
       );
     }
 
-    rootLogger.info(`📦 Downloading: ${asset.browser_download_url}`);
+    // The browser address of a private repository needs a signed-in browser and
+    // ignores tokens; a token works on the asset in the API, which redirects to
+    // the storage host (fetch drops the header there). The response names both
+    // addresses, so the token only goes to the host it was sent to before.
+    const apiAssetUrl =
+      token !== undefined &&
+      asset.url !== undefined &&
+      new URL(asset.url).origin === new URL(releaseUrl).origin
+        ? asset.url
+        : undefined;
+    const downloadUrl = apiAssetUrl ?? asset.browser_download_url;
+    rootLogger.info(`📦 Downloading: ${downloadUrl}`);
     let tarResp: Response;
     try {
-      tarResp = await downloadFetch(asset.browser_download_url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      tarResp = await downloadFetch(downloadUrl, {
+        headers: apiAssetUrl
+          ? {
+              Accept: "application/octet-stream",
+              Authorization: `Bearer ${token}`,
+              "X-GitHub-Api-Version": "2022-11-28",
+            }
+          : undefined,
       });
     } catch (error) {
       throw new PluginInstallError(

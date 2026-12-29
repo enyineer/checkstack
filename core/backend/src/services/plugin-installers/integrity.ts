@@ -41,6 +41,8 @@ export const npmVersionMetadataSchema = z.object({
 /** A single GitHub release asset (only fields we consume). `digest` is new-ish. */
 export const githubReleaseAssetSchema = z.object({
   name: z.string(),
+  /** The asset in the API: the only address that accepts a token. */
+  url: z.string().url().optional(),
   browser_download_url: z.string().url(),
   size: z.number(),
   /** e.g. `sha256:9f86d0...`. Optional: older assets / GHES may omit it. */
