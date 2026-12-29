@@ -13,15 +13,15 @@ A problem moves through four states:
 | --- | --- |
 | **Open** | It is failing now. |
 | **Recovering** | It passed again. It closes once it stayed healthy for its recovery time, unless it fails again first. |
-| **On and off** | It closed and came back soon after. It keeps coming back, so you are told once and not about each return. |
+| **On and off** | It recovered, closed and came back soon after. It keeps coming back, so you are told once and not about each return. |
 | **Closed** | It is over. |
 
 Three rules decide when you are notified:
 
 1. **Start.** The first failure opens the problem and you get one "opened" message.
 2. **Recovery time.** When it passes again it is recovering. It closes after it stayed healthy for the recovery time (each kind sets its own; for a periodic check it is about two runs, between 2 and 30 minutes), and you get one "recovered" message. Failing again inside that time continues the same problem: no new message.
-   A problem also closes when nothing checks it anymore: the health check was paused, turned off, removed from the system, or no longer runs for that environment. The message then says that it is no longer checked, not that it recovered.
-3. **On and off.** If it fails again within an hour (or four times the recovery time, whichever is longer) after it closed, the same problem reopens as **On and off** and you get one "flapping" message. You hear nothing more until it stayed healthy for 30 minutes (or three times the recovery time), then one "recovered".
+   A problem also closes when nothing checks it anymore: the health check was paused, turned off, removed from the system, or no longer runs for that environment. It then closes at once, and the message says that it is no longer checked, not that it recovered. See [When nothing checks it anymore](#when-nothing-checks-it-anymore).
+3. **On and off.** If it fails again within an hour (or four times the recovery time, whichever is longer) after it recovered and closed, the same problem reopens as **On and off** and you get one "flapping" message. You hear nothing more until it stayed healthy for 30 minutes (or three times the recovery time), then one "recovered".
 
 So a check that keeps failing and recovering for hours sends four messages in all: "opened", "recovered", "flapping" and a final "recovered" that sums up how often it came back.
 
@@ -29,7 +29,13 @@ A problem that gets worse sends an "escalated" message. During a maintenance win
 
 The timeline says that a problem was silenced or linked to an incident. The name of the maintenance window or incident is shown only to people who may see that record.
 
-A problem also closes when nothing can report its recovery anymore: you pause the health check, or switch it off for a system. That sends no "recovered" message, because nobody saw a recovery; the timeline says why it closed. If the check fails again after you resume it, a new problem opens.
+### When nothing checks it anymore
+
+A problem closes at once when nothing can report its recovery anymore: you pause the health check, switch it off for a system, remove it from the system, or take away the environment it ran for. The same happens to a metric anomaly when you turn its detection off.
+
+People who were told about the problem get one closing message. It says that it is no longer checked, because nobody saw a recovery, and the timeline keeps the reason. An [on-call](/checkstack/user-guide/concepts/on-call/) page for the problem ends.
+
+Such a problem never reopens as **On and off**. If the check fails again after you resume it, even a minute later, a new problem opens: you get a new "opened" message and on-call is paged as for any other problem.
 
 ### First seen
 
@@ -74,7 +80,7 @@ Six automation triggers follow every problem, whatever plugin opened it. In the 
 | --- | --- |
 | **Problem opened** (`automation.problem_opened`) | A new problem opens. |
 | **Problem escalated** (`automation.problem_escalated`) | An open problem's severity rises, for example from warning to critical. |
-| **Problem keeps coming back** (`automation.problem_flapping`) | A problem comes back soon after it closed. |
+| **Problem keeps coming back** (`automation.problem_flapping`) | A problem comes back soon after it recovered and closed. |
 | **Problem recovered** (`automation.problem_recovered`) | The source passes again and the recovery time starts. It can still fail again before it closes; it does not fire for each pass of a problem that goes on and off. |
 | **Problem no longer silenced** (`automation.problem_unmuted`) | A maintenance window or incident that silenced an open problem ended and the problem is still open. |
 | **Problem resolved** (`automation.problem_resolved`) | The problem stayed healthy for its recovery time and is over, its check was paused or switched off, or its system was deleted. It was called "Problem closed" (`automation.problem_closed`) before 1.0; saved automations were updated automatically. |

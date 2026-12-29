@@ -869,6 +869,43 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     ]);
   });
 
+  it("GUARD: a failure after an unwatched close opens a new problem; one after a recovery reopens", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const first = String((await reportBad(env, now.value)).problemId);
+    await env.advance(MIN);
+    const story = fixtureStory({ headline: "Checkout is no longer checked" });
+    expect(await env.health.closeActive({ key: systemKey, reason: "Paused", story })).toBe(true);
+    await env.advance(MIN);
+    const second = String((await reportBad(env, now.value)).problemId);
+    await env.drain();
+    expect(second).not.toBe(first);
+    expect(env.sent.map((s) => [s.message, s.problemId])).toEqual([
+      ["opened", first],
+      ["recovered", first],
+      ["opened", second],
+    ]);
+    // On-call listens to these: the page of the first problem ends, a new one starts.
+    expect(env.triggers.map((t) => [t.event, t.payload.problemId])).toEqual([
+      ["opened", first],
+      ["resolved", first],
+      ["opened", second],
+    ]);
+    const closed = await env.store.getRow({ problemId: first });
+    expect(JSON.stringify(closed?.storyAtClose)).toContain("Checkout is no longer checked");
+
+    await env.health.report({
+      key: systemKey,
+      condition: "clear",
+      title: "Down",
+      evidence: { failingChecks: [] },
+      observedAt: now.value,
+    });
+    await env.advance(10 * MIN);
+    const third = await reportBad(env, now.value);
+    expect(third).toMatchObject({ problemId: second, state: "flapping" });
+  });
+
   it("retention removes closed problems older than the window only", async () => {
     const now = { value: new Date("2026-06-01T00:00:00Z") };
     const env = setup({ now });

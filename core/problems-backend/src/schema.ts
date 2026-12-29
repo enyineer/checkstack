@@ -71,7 +71,10 @@ export const problems = pgTable(
     flapStartedAt: timestamp("flap_started_at", { withTimezone: true }),
     occurrence: integer("occurrence").notNull().default(1),
     recoveryMs: integer("recovery_ms").notNull(),
-    /** A fixed flap lookback (kind or source override); NULL = derived from R. */
+    /**
+     * A fixed flap lookback (kind or source override); NULL = derived from R.
+     * -1 = closed without a recovery, so the next failure is a new problem.
+     */
     flapLookbackMs: integer("flap_lookback_ms"),
     evidenceAtOpen: jsonb("evidence_at_open").$type<Record<string, unknown>>().notNull(),
     evidenceAtClose: jsonb("evidence_at_close").$type<Record<string, unknown>>(),

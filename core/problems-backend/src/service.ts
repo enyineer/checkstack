@@ -443,12 +443,13 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
             ),
           );
         },
-        closeActive: async ({ key, reason }) => {
+        closeActive: async ({ key, reason, story }) => {
           const runtime = await runtimeReady;
           const result = await runtime.store.closeActive({
             kindId: kind.id,
             dedupeKey: kind.dedupeKey(kind.key.validate(key)),
             reason,
+            story: storyOf({ runtime, kindId: kind.id, input: story }),
             now: runtime.now(),
           });
           await afterCommit({ runtime, result });

@@ -19,6 +19,8 @@ import {
 } from "./problems";
 
 const MIN = 60_000;
+/** No open problem to close. */
+const closeActive = async () => false;
 const logger = { warn: mock(() => {}), debug: mock(() => {}) } as never;
 const catalogClient = { getSystem: mock(async () => ({ name: "Payments API" })) } as never;
 
@@ -44,6 +46,23 @@ function harness({ mutedUserIds = [] as string[] } = {}) {
   return { sim, sent, edge };
 }
 
+/** What the detectors do when detection is off for the metric of `edge`. */
+const turnOff = ({ problems }: Pick<Parameters<typeof reportAnomalyProblem>[0], "problems">) =>
+  reportAnomalyProblem({
+    edge: "unwatched",
+    anomalyKind: "spike",
+    systemId: "sys-1",
+    environmentId: "env-prod",
+    configurationId: "cfg-1",
+    fieldPath: "collectors.http.request.responseTimeMs",
+    observedValue: 250,
+    baselineMean: 100,
+    startedAt: new Date(),
+    problems,
+    catalogClient,
+    logger,
+  });
+
 describe("Metric anomaly problem", () => {
   it("opens when an anomaly is confirmed and notifies the system's followers", async () => {
     const { sent, edge } = harness({ mutedUserIds: ["muted-user"] });
@@ -66,14 +85,25 @@ describe("Metric anomaly problem", () => {
   it("does not call a metric normal when its detection was turned off", async () => {
     const { sim, edge } = harness();
     await edge("confirmed");
-    await edge("unwatched");
-    await sim.advance(10 * MIN);
+    await turnOff({ problems: sim.handle });
+    expect(sim.problems()[0]!.state).toBe("closed");
     const closed = sim.messages.at(-1)!.context;
     expect(closed.message).toBe("recovered");
     const sent = buildAnomalyProblemDispatch({ context: closed, mutedUserIds: [], watched: false });
     expect(sent).toMatchObject({ title: "Anomaly closed: Payments API", importance: "info" });
     expect(sent.body).toContain("detection was turned off");
+    expect(JSON.stringify(closed.problem.story)).toContain("Anomaly detection was turned off");
     expect(JSON.stringify([sent, closed.problem.story])).not.toContain("back to normal");
+  });
+
+  it("opens a new problem when detection is turned on again and the metric is still unusual", async () => {
+    const { sim, sent, edge } = harness();
+    await edge("confirmed");
+    await turnOff({ problems: sim.handle });
+    await sim.advance(5 * MIN);
+    await edge("confirmed");
+    expect(sim.problems().map((problem) => problem.state)).toEqual(["closed", "open"]);
+    expect(sent.at(-1)!.title).toBe("Anomaly detected: Payments API");
   });
 
   it("recovers 10 minutes after the metric is back to normal, with one info message", async () => {
@@ -150,12 +180,12 @@ describe("Metric anomaly problem", () => {
       baselineValue: 100,
       startedAt: new Date(),
     };
-    await reportAnomalySuppressionChange({ row, suppressed: true, problems: { report }, catalogClient, logger });
-    await reportAnomalySuppressionChange({ row, suppressed: false, problems: { report }, catalogClient, logger });
+    await reportAnomalySuppressionChange({ row, suppressed: true, problems: { report, closeActive }, catalogClient, logger });
+    await reportAnomalySuppressionChange({ row, suppressed: false, problems: { report, closeActive }, catalogClient, logger });
     await reportAnomalySuppressionChange({
       row: { ...row, state: "suspicious" },
       suppressed: true,
-      problems: { report },
+      problems: { report, closeActive },
       catalogClient,
       logger,
     });
@@ -179,7 +209,7 @@ describe("Metric anomaly problem", () => {
       observedValue: 1,
       baselineMean: 0,
       startedAt: new Date(),
-      problems: { report },
+      problems: { report, closeActive },
       catalogClient,
       logger,
     });

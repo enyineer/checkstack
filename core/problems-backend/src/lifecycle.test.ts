@@ -114,13 +114,50 @@ describe("lifecycle: closing a problem nothing watches anymore", () => {
     expect(sim.messages()).toEqual([]);
   });
 
-  it("continues as the same problem when the trouble shows up again soon after", () => {
+  for (const clear of ["edge", "quiet"] as const) {
+    it(`opens a new problem when the trouble shows up again soon after (${clear})`, () => {
+      const sim = createSim({ clear });
+      sim.report(T0, "bad");
+      sim.close(T0 + MIN, "Paused");
+      sim.report(T0 + MIN, "bad");
+      expect(sim.rows.map((row) => [row.state, row.occurrence, row.flapCount])).toEqual([
+        ["closed", 1, 0],
+        ["open", 2, 0],
+      ]);
+      expect(sim.messages()).toEqual(["opened", "recovered", "opened"]);
+      expect(sim.notes.join(" ")).not.toContain("after it recovered");
+    });
+  }
+
+  it("does not count as a return while it was recovering or going on and off", () => {
+    const sim = createSim();
+    sim.report(T0, "bad");
+    sim.report(T0 + MIN, "clear");
+    sim.fireTimers(T0 + 4 * MIN);
+    sim.report(T0 + 5 * MIN, "bad");
+    sim.report(T0 + 6 * MIN, "clear");
+    expect(sim.rows[0]?.state).toBe("flapping");
+    sim.close(T0 + 7 * MIN, "Paused");
+    sim.report(T0 + 8 * MIN, "bad");
+    expect(sim.rows.map((row) => row.state)).toEqual(["closed", "open"]);
+  });
+
+  it("the new problem goes on and off like any other after a real recovery", () => {
     const sim = createSim();
     sim.report(T0, "bad");
     sim.close(T0 + MIN, "Paused");
-    sim.report(T0 + 5 * MIN, "bad");
-    expect(sim.rows).toHaveLength(1);
-    expect(sim.rows[0]?.state).not.toBe("closed");
+    sim.report(T0 + 2 * MIN, "bad");
+    sim.report(T0 + 3 * MIN, "clear");
+    sim.report(T0 + 10 * MIN, "bad");
+    expect(sim.rows.map((row) => row.state)).toEqual(["closed", "flapping"]);
+  });
+
+  it("ignores a failure that was observed before the close", () => {
+    const sim = createSim();
+    sim.report(T0, "bad");
+    sim.close(T0 + 2 * MIN, "Paused");
+    sim.report(T0 + MIN, "bad");
+    expect(sim.rows.map((row) => row.state)).toEqual(["closed"]);
   });
 });
 

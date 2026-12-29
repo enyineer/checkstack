@@ -366,12 +366,17 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
     },
     listActiveKeys: async () =>
       rows.filter((row) => row.record.state !== "closed").map((row) => row.key),
-    closeActive: async ({ key, reason }) => {
+    closeActive: async ({ key, reason, story }) => {
       const dedupeKey = kind.dedupeKey(kind.key.validate(key));
       const current = activeOf(dedupeKey);
       if (!current) return false;
       apply({
-        decision: applyClose({ current: current.record, now: new Date(clock), reason }),
+        decision: applyClose({
+          current: current.record,
+          now: new Date(clock),
+          reason,
+          ...(story ? { story: normalizeStory({ story }) } : {}),
+        }),
         key: current.key,
         dedupeKey,
       });

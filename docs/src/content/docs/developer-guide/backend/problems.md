@@ -26,6 +26,8 @@ Every kind uses the same three rules, driven by one knob, the recovery time R:
 
 A source that flaps for hours therefore sends four messages in all, on one problem row: `opened`, `recovered` (the first close, before anyone knew it would flap), `flapping`, and one final `recovered` with the flap summary after S. A source that fails again before R ends never closes, so it sends only `opened` and `recovered`.
 
+A problem that its source closes with [`closeActive`](#register-and-report) did not recover, so the third rule does not apply to it: the next `bad` report opens a new problem and sends `opened`, also inside W. A `bad` report observed before that close is ignored.
+
 | Window | Default | Meaning |
 | --- | --- | --- |
 | R | the kind's `recovery.defaultMs`, or the source's `recoveryMs` | Healthy time before it closes. Clamped to 0 .. 24 h. |
@@ -242,7 +244,7 @@ interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEv
   /** Delete every problem of this kind whose key contains `match`; returns the count. */
   deleteForSubject(match: Partial<TKey>): Promise<number>;
   /** Close the open problem of `key` at once, without a recovery time; false when there is none. */
-  closeActive(args: { key: TKey; reason: string }): Promise<boolean>;
+  closeActive(args: { key: TKey; reason: string; story?: ProblemStoryInput }): Promise<boolean>;
   /** The keys of every problem of this kind that is not closed. */
   listActiveKeys(): Promise<TKey[]>;
   /** The problem of `key` that is not closed, if any. */
@@ -254,7 +256,7 @@ interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEv
 }
 ```
 
-Call `closeActive({ key, reason })` when you stop watching something that still exists (it was paused or turned off): no later report would close its problem. People who got the "opened" message get the closing one, and `reason` is kept as the problem's note. Use `listActiveKeys()` to find the problems nothing watches anymore.
+Call `closeActive({ key, reason })` when you stop watching something that still exists (it was paused or turned off): no later report would close its problem. People who got the "opened" message get the closing one, and `reason` is kept as the problem's note. Pass a `story` when the closing state reads differently from the last bad report. Nobody saw a recovery, so do not send a `clear` report for this: after `closeActive` the next `bad` report opens a new problem instead of a flapping one. Use `listActiveKeys()` to find the problems nothing watches anymore.
 
 Call `deleteForSubject({ queueId })` when the subject is deleted. A deleted problem that was still open is announced once through `problems.problem.resolved`, so its followers, such as an on-call page, end too. Problems of a deleted system are deleted for you: problems subscribes to the generic durable `coreHooks.resourceDeleted` hook (`core.resource.deleted`, from `@checkstack/backend-api`) and removes the problems of every deleted id. A plugin that stores a bare system id does the same, in `work-queue` mode so the cleanup runs once per cluster:
 

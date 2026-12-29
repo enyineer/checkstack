@@ -611,11 +611,13 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
       kindId,
       dedupeKey,
       reason,
+      story,
       now,
     }: {
       kindId: string;
       dedupeKey: string;
       reason: string;
+      story?: ProblemStory;
       now: Date;
     }): Promise<ApplyResult> {
       return db.transaction(async (tx) => {
@@ -625,7 +627,7 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
           where: and(eq(t.kindId, kindId), eq(t.dedupeKey, dedupeKey), isNull(t.closedAt)),
         });
         if (!row) return NO_CHANGE;
-        const decision = applyClose({ current: rowToRecord(row), now, reason });
+        const decision = applyClose({ current: rowToRecord(row), now, reason, story });
         return persistDecision({ tx, decision, identity: null });
       });
     },
