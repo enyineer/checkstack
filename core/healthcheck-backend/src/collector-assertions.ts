@@ -6,6 +6,7 @@ import {
   type CollectorResultContract,
   type RuleMatchMode,
   type RuleSeverity,
+  type RuleState,
   type RuleValue,
 } from "@checkstack/common";
 import {
@@ -59,18 +60,22 @@ export function evaluateCollectorAssertionOutcomes({
   derivedCount = 0,
   result,
   contract,
+  settledStates,
 }: {
   assertions: unknown;
   /** The first this many rules / groups come from the item's own settings and are marked `derived`. */
   derivedCount?: number;
   result: Record<string, unknown>;
   contract?: Pick<CollectorResultContract, "describeField">;
+  /** States a collector decided itself on values it masked, by rule id. */
+  settledStates?: Readonly<Record<string, RuleState>>;
 }): CollectorAssertionEvaluation {
   const set: AssertionSet = readAssertionSet(assertions);
   const evaluation = evaluateAssertionSet({
     set,
     result,
     describeField: contract ? (field) => contract.describeField(field) : undefined,
+    ...(settledStates ? { settledStates } : {}),
   });
 
   // Severity of each rule: its own (top level) or its group's.

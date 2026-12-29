@@ -302,3 +302,41 @@ describe("request collector: content hash and body-must-not-contain", () => {
     );
   });
 });
+
+describe("only web URLs are requested", () => {
+  const file = new URL("strategy.ts", import.meta.url).href;
+  const viaProxy = { proxyUrl: "http://127.0.0.1:9" };
+
+  for (const url of [file, "data:text/plain,hi", "s3://bucket/key", "blob:abc"]) {
+    for (const config of [{}, viaProxy]) {
+      it(`refuses ${url.split(":")[0]}: ${"proxyUrl" in config ? "through a proxy" : "directly"}`, async () => {
+        const { client } = await new HttpHealthCheckStrategy(lookup).createClient({ config });
+        await expect(client.exec({ url, method: "GET" })).rejects.toThrow(/Only http and https/);
+        const collector = new RequestCollector();
+        const outcome = await collector.execute({
+          config: collector.config.validate({ url, method: "GET" }),
+          client,
+          pluginId: "healthcheck-http",
+        });
+        expect(outcome.error).toContain("must start with http:// or https://");
+        expect(outcome.result.body).toBe("");
+      });
+    }
+  }
+
+  it("does not follow a proxied redirect to another scheme", async () => {
+    const proxy = http.createServer((_request, response) => {
+      response.writeHead(302, { location: file });
+      response.end();
+    });
+    const port = await listen(proxy);
+    try {
+      const { client } = await new HttpHealthCheckStrategy(lookup).createClient({
+        config: { proxyUrl: `http://127.0.0.1:${port}` },
+      });
+      await expect(client.exec({ url: "http://a.test/", method: "GET" })).rejects.toThrow();
+    } finally {
+      proxy.close();
+    }
+  });
+});

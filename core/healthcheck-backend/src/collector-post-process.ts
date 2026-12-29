@@ -5,7 +5,7 @@ import {
   type AssertionOutcome,
   type CollectorVerdictRecord,
 } from "@checkstack/healthcheck-common";
-import { readAssertionSet } from "@checkstack/common";
+import { readAssertionSet, type AssertionSet, type RuleState } from "@checkstack/common";
 import { maskSecretsDeep } from "@checkstack/secrets-common";
 import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
 import { buildCollectorCapture, type CollectorCapture } from "./run-capture";
@@ -42,6 +42,28 @@ function derivedRules({
   // The config goes through as stored: the collector reads what it needs (a
   // config saved under an older version is its to understand), not the core.
   return compile.call(registered.collector, { config: entry.config, result });
+}
+
+/** The states the collector reports for its derived rules; never for a rule somebody wrote. */
+function settledStates({
+  entry,
+  registered,
+  result,
+  derived,
+}: {
+  entry: { config?: unknown };
+  registered: RegisteredCollector | undefined;
+  result: Record<string, unknown>;
+  derived: AssertionSet;
+}): Record<string, RuleState> {
+  if (derived.length === 0 || !registered?.collector.settledRuleStates) return {};
+  const states = registered.collector.settledRuleStates({ config: entry.config, result });
+  return Object.fromEntries(
+    derived.flatMap(({ id }) => {
+      const state = states[id];
+      return state === undefined ? [] : [[id, state]];
+    }),
+  );
 }
 
 /**
@@ -81,9 +103,10 @@ export function postProcessCollectorResult({
   /** Every secret value resolved for this run (an empty set: none). */
   secretValues: ReadonlySet<string>;
 }): PostProcessedCollector {
+  const derived = readAssertionSet(derivedRules({ entry, registered, result }));
   const deciding = decidingRules<unknown>({
     written: Array.isArray(entry.assertions) ? entry.assertions : [],
-    derived: readAssertionSet(derivedRules({ entry, registered, result })),
+    derived,
     defaults: registered?.collector.resultContract.defaults ?? [],
     defaultRulesWhenUnruled: registered?.collector.defaultRulesWhenUnruled ?? false,
   });
@@ -92,6 +115,7 @@ export function postProcessCollectorResult({
     derivedCount: deciding.derivedCount,
     result,
     contract: registered?.collector.resultContract,
+    settledStates: settledStates({ entry, registered, result, derived }),
   });
   const mask = <T>(value: T): T =>
     maskSecretsDeep({ value, values: secretValues }) as T;

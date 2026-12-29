@@ -229,6 +229,27 @@ describe("config-derived rules (compileAssertions)", () => {
     expect(processed.verdict).toBe("unhealthy");
   });
 
+  it("a state the collector settled wins for its own rules, never for a written one", () => {
+    const settling = {
+      qualifiedId: "demo.flow",
+      collector: {
+        ...(derived as unknown as { collector: object }).collector,
+        settledRuleStates: () => ({ own: "pass", stored: "pass" }),
+      },
+    } as unknown as RegisteredCollector;
+    const grade = (assertions: unknown[]) =>
+      postProcessCollectorResult({
+        entry: { id: "e1", collectorId: "demo.flow", config: { limit: 3 }, assertions },
+        registered: settling,
+        result: { success: 5 },
+        secretValues: new Set(),
+      });
+    expect(grade([]).verdict).toBe("healthy");
+    expect(
+      grade([{ id: "stored", field: "success", operator: "equals", value: 6 }]).verdict,
+    ).toBe("unhealthy");
+  });
+
   it("passes the raw result so a collector can drop rules for work that never ran", () => {
     const processed = postProcessCollectorResult({
       entry: { id: "e1", collectorId: "demo.flow", config: { limit: 9 } },

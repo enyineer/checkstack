@@ -254,7 +254,7 @@ Collectors inherit the shared `RegistryDefinition` metadata (`docsUrl`, `order`,
 
 ## Multi-step collectors
 
-A collector that carries its own checks (the multi-step HTTP request keeps assertions on each step) can derive rules from its config instead of asking the user to repeat them. Three optional members of `CollectorStrategy` support this; all are used by `healthcheck-http.flow`.
+A collector that carries its own checks (the multi-step HTTP request keeps assertions on each step) can derive rules from its config instead of asking the user to repeat them. Four optional members of `CollectorStrategy` support this; all are used by `healthcheck-http.flow`.
 
 ```ts
 class MyFlowCollector implements CollectorStrategy<MyClient, MyConfig, MyResult, typeof fields> {
@@ -263,6 +263,13 @@ class MyFlowCollector implements CollectorStrategy<MyClient, MyConfig, MyResult,
   // run result, so a step that never ran contributes no rule.
   compileAssertions({ config, result }: { config: unknown; result: Record<string, unknown> }) {
     return compileRules({ config, skipped: skippedStepsOf(result) });
+  }
+
+  // How the rules above already ended, by rule id. Needed when `execute` masks
+  // sensitive values in its own result: a rule on such a value can only be
+  // graded on the original, so the state reported here wins.
+  settledRuleStates({ config, result }: { config: unknown; result: Record<string, unknown> }) {
+    return statesOf({ config, result });
   }
 
   // "Run up to this step" in Test now: cut the draft config after `stepId`.

@@ -399,3 +399,35 @@ describe("normalizeAssertionSet", () => {
     expect(new Set(set.map((item) => item.id)).size).toBe(2);
   });
 });
+
+describe("settledStates", () => {
+  const item = {
+    id: "hidden",
+    field: "token",
+    operator: "equals" as const,
+    value: "abc",
+    expectedType: "string" as const,
+    severity: "unhealthy" as const,
+    optional: false,
+  };
+  const grade = (state: "pass" | "fail" | "skipped" | "error" | undefined, token: string) =>
+    evaluateAssertionSet({
+      set: normalizeAssertionSet([item]),
+      result: { token },
+      ...(state === undefined ? {} : { settledStates: { hidden: state, other: "fail" as const } }),
+    });
+
+  it("decides the rule whose shown value is masked", () => {
+    expect(grade(undefined, "••••••").verdict).toBe("unhealthy");
+    const passed = grade("pass", "••••••");
+    expect(passed.verdict).toBe("healthy");
+    expect(passed.rules[0]).not.toHaveProperty("message");
+    for (const state of ["fail", "error"] as const) {
+      const outcome = grade(state, "abc");
+      expect(outcome.verdict).toBe("unhealthy");
+      expect(outcome.rules[0]).toMatchObject({ state });
+      expect(outcome.rules[0]?.message).toContain("value is hidden");
+    }
+    expect(grade("skipped", "••••••").verdict).toBe("healthy");
+  });
+});

@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   defineCollectorResult,
   field,
+  type RuleState,
   Versioned,
   withConfigMeta,
 } from "@checkstack/common";
@@ -39,6 +40,7 @@ import { secretEnvMappingSchema } from "@checkstack/secrets-common";
 import { httpTransportPlugin, type HttpTransportClient } from "./transport-client";
 import { FLOW_FAILURE_CLASS_LABELS, runFlow } from "./flow-runner";
 import { describeFlowField } from "./flow-labels";
+import { FLOW_RULE_STATES_FIELD, readRuleStates } from "./flow-rule-states";
 import { describeFlowResult } from "./flow-words";
 
 // ============================================================================
@@ -175,12 +177,18 @@ const flowResultSchema = healthResultSchema({
     "x-ephemeral": true,
     "x-chart-label": "Step trace",
   }),
-  /** Raw per-step responses the step assertions read; never stored or shown. */
+  /** Masked per-step responses the step assertions read; never stored or shown. */
   responses: healthResultJSONPath({
     "x-ephemeral": true,
     "x-uncaptured": true,
     "x-chart-label": "Step responses",
   }),
+  /** How the step rules ended on the unmasked responses; never stored or shown. */
+  [FLOW_RULE_STATES_FIELD]: healthResultJSONPath({
+    "x-ephemeral": true,
+    "x-uncaptured": true,
+    "x-chart-label": "Step rule states",
+  }).optional(),
 });
 
 export type FlowResult = z.infer<typeof flowResultSchema>;
@@ -341,6 +349,22 @@ export class FlowCollector
     });
   }
 
+  /** The step rules were graded on the unmasked responses while the flow ran. */
+  settledRuleStates({
+    config,
+    result,
+  }: {
+    config: unknown;
+    result: Record<string, unknown>;
+  }): Readonly<Record<string, RuleState>> {
+    const steps = flowStepsSchema.safeParse(isRecord(config) ? config.steps : undefined);
+    if (!steps.success) return {};
+    return readRuleStates({
+      text: result[FLOW_RULE_STATES_FIELD],
+      rules: compileFlowRules({ steps: steps.data }),
+    });
+  }
+
   /** "Run up to this step": keep the steps through `stepId`. */
   limitToStep({
     config,
@@ -417,6 +441,7 @@ export class FlowCollector
         ...(output.failureReason === undefined ? {} : { failureReason: output.failureReason }),
         trace: output.trace,
         [FLOW_RESPONSES_FIELD]: output.responses,
+        [FLOW_RULE_STATES_FIELD]: output.ruleStates,
       },
       ...(output.error ? { error: output.error } : {}),
     };

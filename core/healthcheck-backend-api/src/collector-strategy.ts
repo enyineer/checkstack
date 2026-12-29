@@ -1,6 +1,7 @@
 import type {
   CollectorResultContract,
   RegistryDefinition,
+  RuleState,
   TransportClient,
   TransportPluginRef,
   TransportStageId,
@@ -359,6 +360,19 @@ export interface CollectorStrategy<
     config: unknown;
     result: Record<string, unknown>;
   }): ReadonlyArray<unknown>;
+
+  /**
+   * Optional: the states of the rules from {@link compileAssertions} that this
+   * collector already decided while it ran, by rule id. For a collector that
+   * masks sensitive values in its own result: a rule on such a value can only
+   * be graded on the original, so the state reported here wins over grading the
+   * masked result again. Report a state only for the exact rule that was graded
+   * (the check may have been edited since the run).
+   */
+  settledRuleStates?(params: {
+    config: unknown;
+    result: Record<string, unknown>;
+  }): Readonly<Record<string, RuleState>>;
 
   /**
    * Optional: cut a draft config down to the part that runs "up to" a named

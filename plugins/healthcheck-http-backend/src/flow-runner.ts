@@ -26,6 +26,8 @@ import { renderTemplatePreview, type TemplateContext } from "@checkstack/templat
 import type { HttpResponse, HttpTransportClient } from "./transport-client";
 import { FlowCookieJar } from "./flow-cookie-jar";
 import { describeFlowField } from "./flow-labels";
+import { ruleStateKey, type FlowRuleStates } from "./flow-rule-states";
+import { secretForms } from "./secret-forms";
 
 /** Redirect hops one step follows (each hop is a separate, guarded request). */
 export const MAX_FLOW_REDIRECTS = 10;
@@ -96,8 +98,10 @@ export interface FlowRunOutput {
   failureReason?: string;
   /** Masked, size-capped per-step trace (JSON text) for the run viewer. */
   trace: string;
-  /** Raw per-step responses (JSON text) that step assertions read. */
+  /** Masked per-step responses (JSON text) that step assertions read. */
   responses: string;
+  /** How each step rule ended on the UNMASKED responses (JSON text, no values). */
+  ruleStates: string;
   /** Flattened per-step metrics: `steps.<id>.statusCode` and friends. */
   flat: Record<string, number | boolean>;
   /** Set only when the probe could not complete (a transport or config failure). */
@@ -406,7 +410,17 @@ export async function runFlow({
   const deadline = startedAt + timeoutMs;
   const jar = new FlowCookieJar();
   const variables = new Map<string, string>();
-  const maskValues = new Set<string>(Object.values(envValues));
+  const maskValues = new Set<string>();
+  // The run's masker already knows the plain secrets, but not the forms this
+  // runner turns them into.
+  const hide = (value: string): void => {
+    for (const form of secretForms({ value })) {
+      maskValues.add(form);
+      registerSecretValue?.(form);
+    }
+  };
+  for (const value of Object.values(envValues)) hide(value);
+  const ruleStates: FlowRuleStates = {};
   const records: StepRecord[] = steps.map((step) => ({
     step: step as RequestStep,
     status: "skipped",
@@ -582,19 +596,22 @@ export async function runFlow({
           isSensitiveByDefault({ from: extract.from, variable: extract.variable });
         variables.set(`${step.id}.${extract.variable}`, outcome.value);
         record.extracted.push({ variable: extract.variable, value: outcome.value, sensitive });
-        if (sensitive) {
-          maskValues.add(outcome.value);
-          registerSecretValue?.(outcome.value);
-        }
+        if (sensitive) hide(outcome.value);
       }
 
-      // Grade this step with the SAME evaluator and rules the run is graded
-      // with afterwards, so "stop here" and the stored verdict always agree.
+      // Grade this step on the values as received. The responses leave this
+      // runner masked, so the states travel with them: "stop here" and the
+      // stored verdict always agree.
+      const stepRules = compileStepRules({ step });
       const graded = evaluateAssertionSet({
-        set: normalizeAssertionSet(compileStepRules({ step })),
+        set: normalizeAssertionSet(stepRules),
         result: { ...flat, [FLOW_RESPONSES_FIELD]: JSON.stringify(responses) },
         describeField: (field) => describeFlowField({ field, withStep: false }),
       });
+      for (const [index, outcome] of graded.rules.entries()) {
+        const rule = stepRules[index];
+        if (rule) ruleStates[ruleStateKey({ rule })] = outcome.state;
+      }
       const verdict = graded.verdict;
       if (verdict === "unhealthy") {
         throw new FlowStop(
@@ -665,6 +682,7 @@ export async function runFlow({
     ...(failureReason === undefined ? {} : { failureReason }),
     trace: buildTrace({ records, maskValues }),
     responses: JSON.stringify(maskedResponses),
+    ruleStates: JSON.stringify(ruleStates),
     flat,
     ...(error ? { error } : {}),
   };

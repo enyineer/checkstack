@@ -700,3 +700,85 @@ describe("regex extract", () => {
     expect(performance.now() - started).toBeLessThan(4000);
   });
 });
+
+describe("rules on values that are masked", () => {
+  const loginSteps = ({ operator, value }: { operator: string; value: string }) => [
+    {
+      type: "request",
+      id: "login",
+      name: "Log in",
+      url: "https://api.test/login",
+      extract: [{ from: "jsonPath", expression: "$.access_token", variable: "access_token" }],
+      assertions: [{ field: "body", jsonPath: "$.access_token", operator, value }],
+    },
+  ];
+  const run = (steps: unknown[]) =>
+    runFlowCheck({
+      client: scripted(() => jsonResponse({ access_token: "eyJhbGciOi.secret" })).client,
+      config: flowConfig({ steps }),
+    });
+
+  it("grades them on the received value and still hides it", async () => {
+    const passing = await run(loginSteps({ operator: "startsWith", value: "eyJ" }));
+    expect(passing.result.success).toBe(true);
+    expect(passing.verdict).toBe("healthy");
+    expect(passing.evaluation.rules[0]).toMatchObject({ state: "pass", actual: "****" });
+    expect(JSON.stringify(passing.result)).not.toContain("eyJhbGciOi");
+  });
+
+  it("a rule the mask would satisfy still fails", async () => {
+    const failing = await run(loginSteps({ operator: "notContains", value: "eyJ" }));
+    expect(failing.verdict).toBe("unhealthy");
+    expect(failing.evaluation.rules[0]?.state).toBe("fail");
+    expect(failing.evaluation.rules[0]?.message).toContain("its value is hidden");
+    expect(JSON.stringify(failing.evaluation)).not.toContain("eyJhbGciOi");
+  });
+
+  it("a rule edited after the run is not graded with the old rule's state", async () => {
+    const { result } = await run(loginSteps({ operator: "startsWith", value: "eyJ" }));
+    const edited = flowConfig({ steps: loginSteps({ operator: "equals", value: "other" }) });
+    expect(new FlowCollector().settledRuleStates({ config: edited, result })).toEqual({});
+  });
+
+  it("ignores unreadable states", () => {
+    const config = flowConfig({ steps: loginSteps({ operator: "exists", value: "" }) });
+    const collector = new FlowCollector();
+    expect(collector.settledRuleStates({ config, result: { ruleStates: "{" } })).toEqual({});
+    expect(collector.settledRuleStates({ config, result: { ruleStates: '{"a":"maybe"}' } })).toEqual({});
+    expect(collector.settledRuleStates({ config, result: {} })).toEqual({});
+  });
+});
+
+describe("secrets in a URL", () => {
+  it("masks every encoding this check gives them, in the trace, the errors and the run's masker", async () => {
+    const secret = "p@ss/it's \"word\"+1";
+    const registered: string[] = [];
+    const steps = [
+      {
+        type: "request",
+        id: "a",
+        name: "A",
+        method: "POST",
+        url: "https://api.test/x?key=${{ env.API_KEY }}",
+        body: "k=${{ env.API_KEY }}",
+      },
+    ];
+    const secretEnv = { API_KEY: "${{ secrets.key }}" };
+    const ok = await runFlowCheck({
+      client: scripted((request) => ({ body: `asked ${request.url}` })).client,
+      config: flowConfig({ steps, secretEnv }),
+      secretEnv: { API_KEY: secret },
+      registered,
+    });
+    const broken = await runFlowCheck({
+      client: scripted((request) => new Error(`cannot reach ${new URL(request.url).href}`)).client,
+      config: flowConfig({ steps, secretEnv }),
+      secretEnv: { API_KEY: secret },
+    });
+    const text = JSON.stringify([ok.result, broken.result, broken.error]);
+    expect(text).toContain("key=****");
+    expect(text).not.toContain("p%40ss");
+    expect(text).not.toContain("p@ss");
+    expect(registered).toContain(encodeURIComponent(secret));
+  });
+});
