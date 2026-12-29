@@ -77,12 +77,12 @@ describe("TlsHealthCheckStrategy", () => {
         config: { host: "example.com", ...(minDays === undefined ? {} : { minDaysUntilExpiry: minDays }) },
       });
 
-    it("reports a certificate that ends too soon, also with the default of 30 days", async () => {
+    it("reports a certificate that ends too soon, also with the default of 7 days", async () => {
       expect((await connect({ days: 4, minDays: 30 })).connectionProblem).toBe(
         "The certificate expires in 4 days, but this check needs at least 30 days",
       );
-      expect((await connect({ days: 29 })).connectionProblem).toBeDefined();
-      expect((await connect({ days: 30 })).connectionProblem).toBeUndefined();
+      expect((await connect({ days: 6 })).connectionProblem).toBeDefined();
+      expect((await connect({ days: 7 })).connectionProblem).toBeUndefined();
       expect((await connect({ days: -3, minDays: 0 })).connectionProblem).toBe("The certificate has expired");
     });
 

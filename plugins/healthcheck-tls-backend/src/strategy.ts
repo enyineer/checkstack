@@ -63,7 +63,9 @@ export const tlsConfigSchema = baseStrategyConfigSchema.extend({
     .int()
     .min(0)
     .max(3650)
-    .default(30)
+    // Below the usual renewal point (30 days before the end), and below the
+    // certificate item's own warning at 14 days, so a check warns before it fails.
+    .default(7)
     .describe(
       "Fail when the certificate expires in fewer days than this (0 to 3650)",
     )
