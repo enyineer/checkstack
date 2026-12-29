@@ -71,6 +71,31 @@ export async function scrubSatelliteAndAnnounce({
   });
 }
 
+/**
+ * Take every check off a deleted system and announce those checks. Satellites
+ * follow the announcement: the one of the deletion itself can reach them while
+ * the assignments still exist.
+ */
+export async function removeSystemAndAnnounce({
+  service,
+  emitHook,
+  systemId,
+}: {
+  service: Pick<HealthCheckService, "removeAllSystemAssociations">;
+  emitHook: EmitHookFn;
+  systemId: string;
+}): Promise<void> {
+  await service.removeAllSystemAssociations(systemId, {
+    inTransaction: ({ tx, configurationIds }) =>
+      announceConfigurationsUpdated({
+        emitHook,
+        ids: configurationIds,
+        changedFields: ["assignments"],
+        tx,
+      }),
+  });
+}
+
 /** How many ids one read of the satellites takes. */
 const SATELLITE_READ_LIMIT = 1000;
 

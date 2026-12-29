@@ -15,21 +15,18 @@ import { resolveSatelliteConfigSecrets } from "./satellite-config-secrets";
 
 /**
  * When a satellite ran a check, in the core's own time. A satellite's clock
- * may be wrong, so the age it reports counts; only an agent that sends none is
- * taken by its clock, and never into the future. A run dated ahead would stay
- * the newest one and hide every later result.
+ * may be wrong, so only the age it reports counts. An older agent reports none:
+ * its runs are dated by their arrival. Dated by its clock, a run would sort
+ * behind the runs stored before (slow) or hide every later one (fast).
  */
 export function executionTime({
   result,
   receivedAt,
 }: {
-  result: Pick<ResultMessage, "executedAt" | "ageMs">;
+  result: Pick<ResultMessage, "ageMs">;
   receivedAt: Date;
 }): Date {
-  const time =
-    result.ageMs === undefined
-      ? new Date(result.executedAt).getTime()
-      : receivedAt.getTime() - result.ageMs;
+  const time = receivedAt.getTime() - (result.ageMs ?? 0);
   // Out of the range of a date: no usable time at all.
   if (Number.isNaN(new Date(time).getTime()) || time < 0) return receivedAt;
   return new Date(Math.min(time, receivedAt.getTime()));

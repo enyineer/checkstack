@@ -4,6 +4,7 @@ import type { Hook } from "@checkstack/common";
 import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import {
   announceConfigurationsUpdated,
+  removeSystemAndAnnounce,
   scrubMissingSatellites,
   scrubSatelliteAndAnnounce,
 } from "./configuration-lifecycle";
@@ -59,6 +60,30 @@ describe("configuration lifecycle outside the mutation path", () => {
           resourceType: healthCheckResourceTypes.configuration,
           ids: ["c1", "c2"],
           changedFields: ["config"],
+        },
+        tx: TX,
+      },
+    ]);
+  });
+
+  it("a deleted system announces the checks that were assigned to it", async () => {
+    const { emitted, emitHook } = recorder();
+    await removeSystemAndAnnounce({
+      service: {
+        removeAllSystemAssociations: async (_systemId, options) => {
+          await options?.inTransaction?.({ tx: TX as never, configurationIds: ["c1", "c2"] });
+        },
+      },
+      emitHook,
+      systemId: "s1",
+    });
+    expect(emitted).toEqual([
+      {
+        id: "core.resource.updated",
+        payload: {
+          resourceType: healthCheckResourceTypes.configuration,
+          ids: ["c1", "c2"],
+          changedFields: ["assignments"],
         },
         tx: TX,
       },

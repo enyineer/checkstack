@@ -116,6 +116,7 @@ import type { HealthCheckSecretsDeps } from "./config-secrets";
 import { backfillConfigSecrets } from "./config-secrets-backfill";
 import {
   scrubMissingSatellites,
+  removeSystemAndAnnounce,
   scrubSatelliteAndAnnounce,
 } from "./configuration-lifecycle";
 import { createHealthCheckRouter } from "./router";
@@ -1059,7 +1060,7 @@ export default createBackendPlugin({
             logger.debug(
               `Cleaning up health check associations for deleted system: ${systemId}`,
             );
-            await service.removeAllSystemAssociations(systemId);
+            await removeSystemAndAnnounce({ service, emitHook, systemId });
             await cache.invalidateSystem(systemId);
           },
         });

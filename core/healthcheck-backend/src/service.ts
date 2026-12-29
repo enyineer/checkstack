@@ -1592,18 +1592,29 @@ export class HealthCheckService {
 
   /**
    * Remove all health check associations for a system.
-   * Called when a system is deleted from the catalog.
+   * Called when a system is deleted from the catalog. `inTransaction` gets the
+   * checks that were assigned to it.
    */
-  async removeAllSystemAssociations(systemId: string) {
-    await this.db
-      .delete(systemHealthChecks)
-      .where(eq(systemHealthChecks.systemId, systemId));
-    await this.db
-      .delete(healthCheckAnnouncedStates)
-      .where(eq(healthCheckAnnouncedStates.systemId, systemId));
-    await this.db
-      .delete(healthCheckSystemEnvironments)
-      .where(eq(healthCheckSystemEnvironments.systemId, systemId));
+  async removeAllSystemAssociations(
+    systemId: string,
+    options?: WriteTransactionOptions<{ configurationIds: string[] }>,
+  ) {
+    await this.db.transaction(async (tx) => {
+      const removed = await tx
+        .delete(systemHealthChecks)
+        .where(eq(systemHealthChecks.systemId, systemId))
+        .returning({ configurationId: systemHealthChecks.configurationId });
+      await tx
+        .delete(healthCheckAnnouncedStates)
+        .where(eq(healthCheckAnnouncedStates.systemId, systemId));
+      await tx
+        .delete(healthCheckSystemEnvironments)
+        .where(eq(healthCheckSystemEnvironments.systemId, systemId));
+      await options?.inTransaction?.({
+        tx,
+        configurationIds: removed.map((row) => row.configurationId),
+      });
+    });
     await notifyLinksChanged();
   }
 

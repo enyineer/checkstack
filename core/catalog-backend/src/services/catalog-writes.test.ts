@@ -1,7 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
 import { coreHooks, type EmitHookFn } from "@checkstack/backend-api";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
+import type { CatalogSystemState } from "../catalog-entity";
 import {
   createCatalogWriteService,
   type CatalogWriteStore,
@@ -11,6 +13,8 @@ type Emitted = { id: string; payload: unknown };
 
 function setup({ store: overrides = {} }: { store?: Partial<CatalogWriteStore> } = {}) {
   const emitted: Emitted[] = [];
+  /** Commits, cleared caches and notification calls, in the order they ran. */
+  const order: string[] = [];
   /** The `tx` each emission was recorded through (parallel to `emitted`). */
   const emittedTx: unknown[] = [];
   /** The transaction currently open (undefined outside one). */
@@ -96,6 +100,7 @@ function setup({ store: overrides = {} }: { store?: Partial<CatalogWriteStore> }
       try {
         const result = await run({ tx, store });
         transactions.push({ tx, outcome: "committed" });
+        order.push("commit");
         return result;
       } catch (error) {
         transactions.push({ tx, outcome: "rolled-back" });
@@ -105,6 +110,17 @@ function setup({ store: overrides = {} }: { store?: Partial<CatalogWriteStore> }
       }
     },
   };
+  // Announces a change only after the write finished, like the real handle.
+  const entity = {
+    mutate: async ({ apply }: { apply: () => Promise<unknown> }) => {
+      await apply();
+      order.push("change event");
+    },
+    remove: async ({ apply }: { apply: () => Promise<unknown> }) => {
+      await apply();
+      order.push("change event");
+    },
+  } as unknown as EntityHandle<CatalogSystemState>;
   const keepChildrenPrivate = mock(async () => {});
   const beforeLeave = mock(async (_leaving: unknown) => {});
   const regrouped = mock(async () => {});
@@ -113,23 +129,43 @@ function setup({ store: overrides = {} }: { store?: Partial<CatalogWriteStore> }
     systemRegistration: { beforeLeave, regrouped },
     authClient: { keepChildrenPrivate },
     notificationClient: {
-      upsertNotificationResource: mock(async () => {}),
-      removeNotificationResource: mock(async () => {}),
+      upsertNotificationResource: mock(async () => {
+        order.push("notifications");
+      }),
+      removeNotificationResource: mock(async () => {
+        order.push("notifications");
+      }),
       setNotificationResourceParents: mock(async () => {}),
     } as never,
     cache: {
-      invalidateTopology: async () => 0,
+      invalidateTopology: async () => {
+        order.push("cache");
+        return 0;
+      },
       invalidateContacts: async () => {},
     },
     logger: createMockLogger(),
     getEmitHook: () => emitHook,
+    getSystemEntity: () => entity,
   });
-  return { writes, keepChildrenPrivate, beforeLeave, regrouped, store: mocks, emitted, emittedTx, transactions, writeTx };
+  return { order, writes, keepChildrenPrivate, beforeLeave, regrouped, store: mocks, emitted, emittedTx, transactions, writeTx };
 }
 
 const created = coreHooks.resourceCreated.id;
 const updated = coreHooks.resourceUpdated.id;
 const deleted = coreHooks.resourceDeleted.id;
+
+describe("catalog write service: the cached catalog", () => {
+  it("is cleared right after the commit, before anything reacts to the write", async () => {
+    const updating = setup();
+    await updating.writes.updateSystem({ id: "s1", data: { name: "New" } });
+    expect(updating.order).toEqual(["commit", "cache", "change event", "notifications"]);
+
+    const deleting = setup();
+    await deleting.writes.deleteSystem({ id: "s1" });
+    expect(deleting.order).toEqual(["commit", "cache", "change event", "notifications"]);
+  });
+});
 
 describe("catalog write service: what is attached to a deleted system", () => {
   it("is kept private before anything is deleted", async () => {

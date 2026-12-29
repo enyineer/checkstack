@@ -409,8 +409,8 @@ export function createCatalogWriteService({
       await writeCatalogSystemEntity({
         handle: getSystemEntity?.(),
         systemId: id,
-        apply: () =>
-          store.inTransaction({
+        apply: async () => {
+          const state = await store.inTransaction({
             run: async ({ tx, store: txStore }) => {
               const updated = await txStore.updateSystem(id, data);
               if (!updated) {
@@ -439,7 +439,12 @@ export function createCatalogWriteService({
                 metadata: result.metadata,
               });
             },
-          }),
+          });
+          // Right after the commit: the recorded event can be delivered from
+          // now on, and who reacts to it reads the system through this cache.
+          await cache.invalidateTopology();
+          return state;
+        },
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -448,7 +453,6 @@ export function createCatalogWriteService({
       throw error;
     }
 
-    await cache.invalidateTopology();
     // Refresh the display label in notification-backend on rename.
     if (data.name !== undefined) {
       await upsertResource({
@@ -484,8 +488,8 @@ export function createCatalogWriteService({
     await removeCatalogEntity({
       handle: getSystemEntity?.(),
       id,
-      apply: () =>
-        store.inTransaction({
+      apply: async () => {
+        await store.inTransaction({
           run: async ({ tx, store: txStore }) => {
             deleted = (await txStore.deleteSystem(id)) !== false;
             if (!deleted) return;
@@ -502,17 +506,19 @@ export function createCatalogWriteService({
                 }),
             });
           },
-        }),
+        });
+        // Right after the commit, as for an update.
+        await Promise.all([
+          cache.invalidateTopology(),
+          cache.invalidateContacts(id),
+        ]);
+      },
     });
     await removeResource({
       targetTypeId: catalogSystemTarget.id,
       id,
       label: "system",
     });
-    await Promise.all([
-      cache.invalidateTopology(),
-      cache.invalidateContacts(id),
-    ]);
     await systemRegistration?.regrouped();
     await broadcastChanged({ entity: "system", action: "deleted", id });
     return deleted;

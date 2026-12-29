@@ -159,8 +159,8 @@ describe("when a satellite ran a check", () => {
     );
   });
 
-  it("is the reported time of an agent that sends no age, but never in the future", () => {
-    expect(at({ executedAt: "2026-01-01T11:00:00.000Z" })).toBe("2026-01-01T11:00:00.000Z");
+  it("is the arrival for an agent that sends no age, even when its clock is slow or fast", () => {
+    expect(at({ executedAt: "2026-01-01T11:40:00.000Z" })).toBe(receivedAt.toISOString());
     expect(at({ executedAt: "2031-01-01T00:00:00.000Z" })).toBe(receivedAt.toISOString());
   });
 

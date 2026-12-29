@@ -14,7 +14,9 @@ function serviceWith({ rows = [] as unknown[] }) {
     insert: () => ({
       values: () => ({ onConflictDoUpdate: () => Promise.resolve() }),
     }),
-    delete: () => ({ where: () => Promise.resolve() }),
+    delete: () => ({
+      where: () => Object.assign(Promise.resolve(), { returning: async () => [] }),
+    }),
     select: () => ({
       from: () => ({
         where: () =>

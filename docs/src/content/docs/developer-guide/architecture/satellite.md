@@ -158,8 +158,8 @@ The satellite reports each run with a `result` message:
 ```
 
 The core dates a run by `ageMs`, counted back from the arrival, because a
-satellite's clock may be wrong. Without it `executedAt` counts, but never as a
-time in the future.
+satellite's clock may be wrong. An older agent sends no `ageMs`; its runs are
+dated by their arrival. `executedAt` never decides.
 
 The core forwards accepted results to the health-check plugin through the
 satellite check bridge (`satelliteCheckBridgeExtensionPoint`, owned by
