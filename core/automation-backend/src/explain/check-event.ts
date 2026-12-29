@@ -208,7 +208,7 @@ async function checkTrigger({
     items.push({
       kind: "trigger",
       tone: "info",
-      title: "Access to the objects of the event was not checked",
+      title: "Access to what the event is about was not checked",
       detail:
         "This is a sample event with made-up ids. A real event starts a run only when the service account may read what it is about.",
     });

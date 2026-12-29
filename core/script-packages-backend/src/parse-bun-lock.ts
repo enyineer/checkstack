@@ -137,7 +137,7 @@ export function readBunLock(text: string): ReadBunLock {
     if (!parsed.success || !spec) {
       if (isRequired) {
         throw new Error(
-          `${leafName(treePath)} does not come from an npm registry (${String(tuple[0])}). Only packages from a registry can be installed.`,
+          `${leafName(treePath)} does not come from an npm registry (${JSON.stringify(tuple[0])}). Only packages from a registry can be installed.`,
         );
       }
       portablePackages[treePath] = tuple;

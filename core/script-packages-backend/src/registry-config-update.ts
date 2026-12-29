@@ -24,7 +24,8 @@ interface StoredRegistry {
   scopedRegistries: StoredScopedRegistry[];
 }
 
-const RegistryAccessSchema = z.object({
+/** Exported for the audit that every schema with a secret passes. */
+export const RegistryAccessSchema = z.object({
   registryUrl: configString({ "x-destination": true }),
   authToken: secret().optional(),
 });

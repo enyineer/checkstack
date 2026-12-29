@@ -15,6 +15,9 @@ const ROOT = path.join(import.meta.dir, "..");
 
 /** File -> the table(s) of `CIPHERTEXT_COLUMNS`, or why nothing stays stored. */
 const ENCRYPTING_FILES: Record<string, { tables: string[] } | { notStored: string }> = {
+  "core/ai-backend/src/propose-apply/payload-seal.ts": {
+    notStored: "A change waiting for its confirmation, which expires after some minutes.",
+  },
   // `encryptConfigSecrets`, used by the config service alone.
   "core/backend-api/src/config-secrets.ts": { tables: ["plugin_configs"] },
   "core/gitops-backend/src/provider-config.ts": { tables: ["providers"] },

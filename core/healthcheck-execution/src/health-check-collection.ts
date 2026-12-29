@@ -5,13 +5,13 @@ import type { TemplateContext } from "@checkstack/template-engine";
 import { renderTemplatableConfig } from "@checkstack/backend-api";
 import {
   allowedHostsOf,
-  assertAllowedDestinations,
   collectorErrorMessage,
   type CollectorRunContext,
   type RegisteredCollector,
   type HealthCheckStrategy,
   type TransportTimings,
 } from "@checkstack/healthcheck-backend-api";
+import { assertAllowedDestinations } from "@checkstack/healthcheck-backend-api/host";
 
 /**
  * The shared health-check execution engine used by BOTH the core queue

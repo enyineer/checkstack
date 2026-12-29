@@ -24,6 +24,8 @@ const ALLOWED: Record<string, string> = {
     "Host-level plugin installer (core/backend cannot depend on a platform plugin). Uses createExternalFetch, so the configured proxy and trusted certificates apply; the plugin is chosen by the admin and has no pinned checksum.",
   "core/backend/src/services/plugin-installers/npm-installer.ts":
     "Host-level plugin installer. Uses createExternalFetch (proxy and trusted certificates apply); the tarball is verified against the registry's dist integrity (integrity.ts).",
+  "core/script-packages-backend/src/testing/stub-registry.ts":
+    "Test fixture: a registry served on this machine, never part of a running server.",
   "core/notification-backend/src/identity-login.ts":
     "A sign-in redirect client; the match is a `.zip` string, not a download.",
   "plugins/auth-saml-backend/src/helpers.ts":

@@ -157,10 +157,7 @@ export {
   type ContractRouter,
 } from "./rpc";
 export { releaseDeletedGrants } from "./release-grants";
-export {
-  ACCESS_IDS_PER_CALL,
-  listAccessibleInBatches,
-} from "./access-id-batches";
+export { listAccessibleInBatches } from "./access-id-batches";
 export {
   credentialAllowsEffect,
   credentialCoversRule,

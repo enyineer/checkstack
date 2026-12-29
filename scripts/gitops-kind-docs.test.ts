@@ -234,7 +234,12 @@ describe("GitOps YAML accepted before the form-derived specs", () => {
         failures.push(`${example.kind} ${example.source}: ${issue.code} at ${issue.path}: ${issue.message}`);
       }
     }
-    expect(failures).toEqual([]);
+    // The one manifest 1.0 refuses on purpose: a NEW check that sends a
+    // credential to an address the environment decides must list its hosts. A
+    // check that is already stored keeps syncing.
+    expect(failures).toEqual([
+      expect.stringMatching(/^Healthcheck example\[0\]: spec-semantic at spec\.config\.allowedHosts: /),
+    ]);
   });
 });
 

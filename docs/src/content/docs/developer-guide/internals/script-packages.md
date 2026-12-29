@@ -190,7 +190,8 @@ The audit reuses the installer's exact scratch / `.npmrc` / registry-config setu
 import { createAuditScanner, parseBunAudit } from "@checkstack/script-packages-backend";
 
 const scanner = createAuditScanner({ scratchDir, cacheDir, registry });
-const { advisories } = await scanner.scan({ packages, ignoreScripts: true });
+// What an install stored: the package list and its lockfile.
+const { advisories } = await scanner.scan({ manifest, bunLock });
 ```
 
 `bun audit` reports purely from the resolved lockfile against the advisory DB - no package code runs (`--ignore-scripts` is still applied to the install that produces the lockfile). Its exit code is unreliable (non-zero even on a clean tree in some Bun versions), so the runner ignores it and parses stdout; a clean tree emits `{}` (or `[]` with no deps). `parseBunAudit` normalizes severities to npm's scale (`low` | `moderate` | `high` | `critical`; `medium` maps to `moderate`, unknown values to `low`) and sorts deterministically.

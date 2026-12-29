@@ -17,10 +17,19 @@
  * Supported is everything `new RegExp(pattern)` accepts without flags, inline
  * flag groups such as `(?i:...)` included. Pure module: no IO, browser-safe.
  */
+import { isBrandedInstance } from "../shared-state";
+
+const LIMIT_BRAND = Symbol.for("checkstack.common.PatternLimitError");
 
 /** The pattern needs more work, or more room, than one match may use. */
 export class PatternLimitError extends Error {
   override name = "PatternLimitError";
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [LIMIT_BRAND] = true;
+
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({ self: this, base: PatternLimitError, brand: LIMIT_BRAND, value });
+  }
 }
 
 /** The pattern compiles as a `RegExp` but uses something this matcher lacks. */

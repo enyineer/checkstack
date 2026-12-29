@@ -173,7 +173,7 @@ runs against `https://prod.example.com/healthz` in `production` and `https://sta
 
 Whoever can edit an environment's or a system's fields decides where a templated address points. If the check also has a password or a token, that person could send it to another server. Such a check needs **Allowed hosts**, or it cannot be saved or tested:
 
-```yaml
+```yaml partial
 allowedHosts:
   - api.example.com
   - "*.staging.example.com"
