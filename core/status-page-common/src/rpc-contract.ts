@@ -470,7 +470,7 @@ export const statusPageContract = {
       description: "Anonymous visitor flow. The answer never tells whether the address is subscribed or the page exists. A failure of the server is an error, never a success.",
       sideEffects: [
         "For a published page that accepts subscriptions, stores the subscriber and, when verification is required, sends a verification email; otherwise activates it immediately.",
-        "Re-subscribing an active address only updates its categories and systems.",
+        "For an address that is already active, mails a link that applies the new categories and systems. Nothing changes before it is opened.",
       ],
       notes: [
         "Answers `ok: false` with reason `tryLater` when the page reached its hourly limit of new subscribers.",

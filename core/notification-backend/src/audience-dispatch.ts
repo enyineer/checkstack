@@ -78,19 +78,27 @@ export interface AudienceDispatchResult {
  * caller can retry (a later `notifyFollowers` with the same key attempts the
  * failed sink again instead of losing it). Without a key every call delivers
  * (nothing identifies a retry). A sink failure never stops the other sinks.
+ *
+ * An external audience never hears about something a team keeps private: when
+ * the notification is about a private object, no sink gets it, and when that
+ * cannot be found out, the sinks count as failed. The objects of a sink's own
+ * type are left to the sink, whose owner chose to publish them.
  */
 export async function deliverToAudienceSinksOnce({
   sinks,
   event,
   affected,
+  listPrivateObjectIds,
   idempotencyKey,
   claims,
   logger,
 }: {
   sinks: readonly NotificationAudienceSink[];
   /** The event without `resourceIds`; each sink gets the ids of its own type. */
-  event: Omit<NotificationAudienceEvent, "resourceIds">;
+  event: Omit<NotificationAudienceEvent, "resourceIds" | "deliveryKey">;
   affected: NotificationAffected;
+  /** The private objects of a type (auth). Throws when auth cannot answer. */
+  listPrivateObjectIds: (args: { objectType: string }) => Promise<string[]>;
   idempotencyKey: string | undefined;
   claims: Pick<AudienceDispatchClaims, "claim" | "release">;
   logger: Logger;
@@ -98,8 +106,24 @@ export async function deliverToAudienceSinksOnce({
   if (sinks.length === 0) return { delivered: false, failed: [] };
   let delivered = false;
   const failed: string[] = [];
+  const deliveryKey = idempotencyKey ?? crypto.randomUUID();
   await Promise.all(
     sinks.map(async (sink) => {
+      try {
+        const isPrivate = await isAboutPrivateObject({
+          about: affected.about.filter(
+            (ref) => ref.targetTypeId !== sink.resourceType,
+          ),
+          listPrivateObjectIds,
+        });
+        if (isPrivate) return;
+      } catch (error) {
+        failed.push(sink.id);
+        logger.error(
+          `[audience] could not check what is private, ${sink.id} got nothing: ${extractErrorMessage(error)}`,
+        );
+        return;
+      }
       if (idempotencyKey !== undefined) {
         let fresh: boolean;
         try {
@@ -118,6 +142,7 @@ export async function deliverToAudienceSinksOnce({
         await sink.deliver({
           event: {
             ...event,
+            deliveryKey,
             resourceIds: affectedResourceIds({
               resourceType: sink.resourceType,
               affected,
@@ -141,6 +166,25 @@ export async function deliverToAudienceSinksOnce({
     }),
   );
   return { delivered, failed };
+}
+
+async function isAboutPrivateObject({
+  about,
+  listPrivateObjectIds,
+}: {
+  about: NotificationAffected["about"];
+  listPrivateObjectIds: (args: { objectType: string }) => Promise<string[]>;
+}): Promise<boolean> {
+  const types = [...new Set(about.map((ref) => ref.targetTypeId))];
+  const lists = await Promise.all(
+    types.map(async (objectType) => {
+      const privateIds = new Set(await listPrivateObjectIds({ objectType }));
+      return about.some(
+        (ref) => ref.targetTypeId === objectType && privateIds.has(ref.resourceKey),
+      );
+    }),
+  );
+  return lists.includes(true);
 }
 
 /**

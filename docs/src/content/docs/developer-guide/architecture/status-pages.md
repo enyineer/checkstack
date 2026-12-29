@@ -486,6 +486,10 @@ type SubscriptionLinkResult =
 
 Fan-out (`SubscriberService.notifyForSystems`) is driven by the notification platform's external-audience sink (`NotificationAudienceEvent`), which carries the affected `resourceIds` of the type the sink registered with (`resourceType`; the status page registers its declared parent type, `statusPageParentResource` in `@checkstack/status-page-common`, so these are system ids), the source `sourcePluginId`, and - for a per-environment health transition - the `originEnvironmentId` it happened in. For each published, public, email-enabled page, the fan-out asks every scoping widget for its CURRENT effective system scope via the widget's own `resolveScopedSystems` - the SAME live expansion the widget renders from - so a page can never email about a system it does not surface. status-page-backend never imports the catalog; the owning domain plugin supplies the expansion.
 
+The notification platform does not call the sink at all when the notification is about a team-private object of another type (a private incident on a visible system). When it cannot find out what is private, the sink counts as failed.
+
+The sink only queues a job, so whoever changed the incident does not wait for the mails. That job finds the recipients and queues one mail job per subscriber row, which is retried on its own. `status_page_sent_mails` remembers who got which `deliveryKey`, so a job that runs again mails nobody twice.
+
 Two further gates make delivery reflect exactly what the author placed on the page:
 
 - **Per-category.** Only widgets whose `subscriptionCategory` matches the notification contribute to the surfaced set. A category is declared by the plugin that owns the notifications and stored qualified (`incident.incident`, `maintenance.maintenance`, `healthcheck.health`); a notification belongs to the category its source plugin (`sourcePluginId`) declared, so the platform keeps no source-to-category table. A health status change reaches a page only through a HEALTH widget that shows the affected system, an incident only through an incident widget, and so on - so a page that lists a system's incidents but never its health does NOT email health subscribers about it. An uncategorized source (no widget of its plugin declares a category) falls back to every scoping widget (reaching only legacy NULL-categories subscribers). The public page offers exactly the categories its own blocks feed (`subscriptionCategories` on the published page).
@@ -502,7 +506,7 @@ A deleted system leaves every subscriber filter: status-page subscribes to the d
 
 Defaults for a NEW subscription are all systems and every category whose `defaultEnabled` is not `false` (health is off). A NULL `categories` or NULL `system_ids` means everything.
 
-`subscribe()` CLAMPS its input: invalid categories are dropped (falling back to the defaults), and `systemIds` are filtered to the page's currently-surfaced systems (an all-invalid list falls back to "all systems"). Nothing is ever rejected or reflected back, so the constant, non-enumerable response holds. Re-subscribing an existing address updates its scope in place.
+`subscribe()` CLAMPS its input: invalid categories are dropped (falling back to the defaults), and `systemIds` are filtered to the page's currently-surfaced systems (an all-invalid list falls back to "all systems"). Nothing is ever rejected or reflected back, so the constant, non-enumerable response holds. Subscribing an address that is already active changes nothing at once: the new scope is stored next to the old one (`scope_change_*`) and takes effect when the link mailed to the address is opened, also on a page that does not require verification.
 
 ## Which status pages show a system
 

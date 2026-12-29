@@ -31,6 +31,15 @@ import { createSystemReferenceCache } from "./system-references";
 import { StatusPageService } from "./service";
 import { SubscriberService } from "./subscriber-service";
 import { createNotificationSubscriberMailer } from "./subscriber-mailer";
+import {
+  NoticeSchema,
+  SubscriberMailSchema,
+  noticeWorker,
+  sentMailsCleanupJob,
+  subscriberMailJobId,
+  subscriberMailWorker,
+  type SubscriberQueue,
+} from "./subscriber-jobs";
 import { systemTxtResolver } from "./custom-domain";
 import { createWidgetTypeRegistry } from "./widget-registry";
 import { registerContentWidgets } from "./content-widgets";
@@ -156,10 +165,35 @@ export default createBackendPlugin({
         // Anonymous email subscribers (opt-in per page). Emails go out via the
         // notification-backend `sendRawEmail` primitive using the trusted
         // service client.
+        const notices = env.registerWorker({
+          ...noticeWorker,
+          payload: NoticeSchema,
+          handler: async ({ data }) => {
+            await subscriberService.notifyForSystems(data);
+          },
+        });
+        const mails = env.registerWorker({
+          ...subscriberMailWorker,
+          payload: SubscriberMailSchema,
+          handler: ({ data }) => subscriberService.sendMail({ mail: data }),
+        });
+        env.registerJob({
+          ...sentMailsCleanupJob,
+          run: () => subscriberService.pruneSentMails(),
+        });
+        const subscriberQueue: SubscriberQueue = {
+          enqueueNotice: async ({ notice }) => {
+            await notices.enqueue({ data: notice, jobId: `notice-${notice.deliveryKey}` });
+          },
+          enqueueMail: async ({ mail }) => {
+            await mails.enqueue({ data: mail, jobId: subscriberMailJobId({ mail }) });
+          },
+        };
         const subscriberService = new SubscriberService({
           db,
           logger,
-          mailer: createNotificationSubscriberMailer({ rpcClient, logger }),
+          queue: subscriberQueue,
+          mailer: createNotificationSubscriberMailer({ rpcClient }),
           baseUrl,
           registry,
           rpcClient,
@@ -201,11 +235,15 @@ export default createBackendPlugin({
         // scoped AT SEND TIME to the systems each page currently surfaces
         // (the privacy boundary). The domain plugins stay unchanged; the
         // dependency flows status-page -> notification-backend (both platform).
+        // The sink only queues: whoever changed the incident does not wait for
+        // the mails.
         env.getExtensionPoint(notificationAudienceExtensionPoint).register({
           id: "subscribers",
           resourceType: statusPageParentResource.resourceType,
           deliver: async ({ event: audienceEvent }) => {
-            await subscriberService.notifyForSystems({
+            if (audienceEvent.resourceIds.length === 0) return;
+            await subscriberQueue.enqueueNotice({ notice: {
+              deliveryKey: audienceEvent.deliveryKey,
               title: audienceEvent.title,
               body: audienceEvent.body,
               systemIds: audienceEvent.resourceIds,
@@ -214,7 +252,7 @@ export default createBackendPlugin({
                 ? { originEnvironmentId: audienceEvent.originEnvironmentId }
                 : {}),
               ...(audienceEvent.link ? { link: audienceEvent.link } : {}),
-            });
+            } });
           },
         });
 

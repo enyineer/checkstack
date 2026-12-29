@@ -45,6 +45,11 @@ export interface NotificationAudienceEvent {
   originEnvironmentId?: string;
   /** Optional deep link (the notification's primary action URL). */
   link?: string;
+  /**
+   * The same for every attempt to deliver this notification. A sink that keeps
+   * work for later uses it to reach nobody twice.
+   */
+  deliveryKey: string;
 }
 
 /** What one sink reports back for the delivery log. */

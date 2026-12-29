@@ -98,8 +98,8 @@ export const SubscribeSection: React.FC<{
                 </AlertTitle>
                 <AlertDescription className="[overflow-wrap:anywhere]">
                   {confirmationRequired
-                    ? `If ${email.trim()} still has to be confirmed, you will find a link there.`
-                    : `Updates go to ${email.trim()}.`}
+                    ? `If ${email.trim()} or a new choice still has to be confirmed, you will find a link there.`
+                    : `Updates go to ${email.trim()}. If you got them before, confirm the new choice with the link we sent you.`}
                 </AlertDescription>
               </AlertContent>
             </Alert>
