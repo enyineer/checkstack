@@ -226,6 +226,18 @@ describe("TriageService.getIssues", () => {
     expect(out.groups).toHaveLength(2);
   });
 
+  it("names a failed source separately when its issues count for visitors", async () => {
+    const failing = async (): Promise<TriageIssueDraft[]> => {
+      throw new Error("db down");
+    };
+    const { service, registry } = setup({ incidentRead: failing });
+    const visible = { ...testKind("test.public"), id: "test.public", countsForVisitors: true };
+    registry.addSource({ source: { id: "test.public", label: "Public", kinds: [visible], accessRule: hcRule, readAll: failing }, owner: meta });
+    const out = await service.getIssues({ principal: admin, input: {} });
+    expect(out.failedSources.toSorted()).toEqual(["test.incident", "test.public"]);
+    expect(out.failedSourcesForVisitors).toEqual(["test.public"]);
+  });
+
   it("narrows to given systems and ignores the scope", async () => {
     const { service } = setup();
     const out = await service.getIssues({

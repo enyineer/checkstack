@@ -70,15 +70,21 @@ export function visitorIssues({
  * does not: signed-in pages show it, a status page never does); when the page publishes a specific
  * environment set only the environment-less issues and those of a published
  * environment count (an incident on staging does not darken a prod-only page).
+ *
+ * When not every issue could be read, a system without a known problem is
+ * `unknown`, never `operational`.
  */
 export function resolvePublicSystemStatus({
   health,
   issues,
+  issuesComplete,
   publishedEnvironmentIds,
 }: {
   /** What the checks measure (env-scoped when the page is); `undefined` = no checks answered. */
   health: StatusKind | undefined;
   issues: readonly ScopedIssueStatus[];
+  /** Whether every source of issues that count for visitors answered. */
+  issuesComplete: boolean;
   publishedEnvironmentIds?: readonly string[];
 }): PublicStatus {
   const scoped =
@@ -89,11 +95,12 @@ export function resolvePublicSystemStatus({
             publishedEnvironmentIds.includes(issue.environmentId),
         )
       : issues;
-  return statusKindToPublic({
+  const status = statusKindToPublic({
     kind: resolveSystemStatus({
       issueStatus:
         worstStatus({ statuses: scoped.map((issue) => issue.status) }) ?? null,
       healthStatus: health,
     }),
   });
+  return status === "operational" && !issuesComplete ? "unknown" : status;
 }

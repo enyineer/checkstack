@@ -263,23 +263,26 @@ const TRIAGE_BATCH = 500;
  * Snoozes and acknowledgements are per-person triage state and never hide a
  * problem from the public page.
  *
- * When triage cannot answer (not installed, or it failed) the page falls back
- * to the in-progress maintenances, so it still renders with the health alone.
+ * When triage cannot answer, the in-progress maintenances are still read, so
+ * the page shows what is known. `complete` is false then, and also when a source
+ * that counts for visitors failed: no issue is no proof that a system works.
  */
 async function triageIssues(
   ctx: WidgetResolveContext,
   ids: string[],
-): Promise<Map<string, ScopedIssueStatus[]>> {
+): Promise<{ issues: Map<string, ScopedIssueStatus[]>; complete: boolean }> {
   const out = new Map<string, ScopedIssueStatus[]>();
-  if (ids.length === 0) return out;
+  let complete = true;
+  if (ids.length === 0) return { issues: out, complete };
   try {
     const client = ctx.rpcClient.forPlugin(TriageApi);
     for (let index = 0; index < ids.length; index += TRIAGE_BATCH) {
-      const { groups } = await client.getIssues({
+      const { groups, failedSourcesForVisitors } = await client.getIssues({
         systemIds: ids.slice(index, index + TRIAGE_BATCH),
         includeAcknowledged: true,
         includeSnoozed: true,
       });
+      if (failedSourcesForVisitors?.length) complete = false;
       for (const group of groups) {
         out.set(
           group.systemId,
@@ -294,13 +297,17 @@ async function triageIssues(
         }
       }
     }
-    return out;
+    return { issues: out, complete };
   } catch {
     const maint = await inMaintenance(ctx, ids);
     for (const id of maint) {
-      out.set(id, [{ environmentId: null, status: "maintenance" }]);
+      // What an earlier batch already told about the system stays.
+      out.set(id, [
+        ...(out.get(id) ?? []),
+        { environmentId: null, status: "maintenance" },
+      ]);
     }
-    return out;
+    return { issues: out, complete: false };
   }
 }
 
@@ -315,7 +322,7 @@ async function systemPublicStatuses(
 ): Promise<Map<string, PublicStatus>> {
   const key = `healthcheck.publicStatuses:${[...ids].toSorted().join(",")}`;
   const entries = await ctx.cache({ key, loader: async () => {
-    const [health, issues] = await Promise.all([
+    const [health, { issues, complete }] = await Promise.all([
       measuredHealth(ctx, ids),
       triageIssues(ctx, ids),
     ]);
@@ -326,6 +333,7 @@ async function systemPublicStatuses(
           resolvePublicSystemStatus({
             health: health.get(id),
             issues: issues.get(id) ?? [],
+            issuesComplete: complete,
             publishedEnvironmentIds: ctx.publishedEnvironmentIds,
           }),
         ] as const,

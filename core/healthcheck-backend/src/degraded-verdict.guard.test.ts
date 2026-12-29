@@ -46,7 +46,7 @@ describe("degraded verdict is never collapsed", () => {
 
   it("the status page shows degraded as degraded, not as an outage", () => {
     const status = (health: "up" | "degraded" | "down") =>
-      resolvePublicSystemStatus({ health, issues: [] });
+      resolvePublicSystemStatus({ health, issues: [], issuesComplete: true });
     expect(status("degraded")).toBe("degraded");
     expect(rollupOverallStatus([status("up"), status("degraded")])).toBe("degraded");
     expect(status("down")).toBe("major_outage");
