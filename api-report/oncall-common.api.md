@@ -100,6 +100,11 @@ const CreateScheduleInputSchema: z.ZodObject<{ name: z.ZodString; description: z
 const ESCALATION_REASON_REQUESTED: "requested"
 ```
 
+### EXPIRY_REASON_UNREACHED
+```ts
+const EXPIRY_REASON_UNREACHED: "nobody-reached"
+```
+
 ### EscalationChain
 ```ts
 interface EscalationChain { policyId: string | null; repeatCount: number; levels: ChainLevel[]; }
@@ -277,7 +282,7 @@ type OnCallEscalationLevel = z.infer<typeof OnCallEscalationLevelSchema>;
 
 ### OnCallEscalationLevelSchema
 ```ts
-const OnCallEscalationLevelSchema: z.ZodObject<{ position: z.ZodNumber; timeoutMinutes: z.ZodNumber; callFlowId: z.ZodNullable<z.ZodString>; users: z.ZodArray<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const OnCallEscalationLevelSchema: z.ZodObject<{ position: z.ZodNumber; timeoutMinutes: z.ZodNumber; callFlowId: z.ZodNullable<z.ZodString>; users: z.ZodArray<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; unknownReason: z.ZodOptional<z.ZodNullable<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### OnCallResult
@@ -287,7 +292,7 @@ type OnCallResult = z.infer<typeof OnCallResultSchema>;
 
 ### OnCallResultSchema
 ```ts
-const OnCallResultSchema: z.ZodObject<{ attached: z.ZodBoolean; source: z.ZodNullable<z.ZodObject<{ kind: z.ZodEnum<{ system: "system"; group: "group"; team: "team"; }>; id: z.ZodString; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; schedule: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; policy: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodS ...[len=1204 sha1=6212d624ff97]
+const OnCallResultSchema: z.ZodObject<{ attached: z.ZodBoolean; source: z.ZodNullable<z.ZodObject<{ kind: z.ZodEnum<{ system: "system"; group: "group"; team: "team"; }>; id: z.ZodString; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; schedule: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; policy: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodS ...[len=1262 sha1=a5f2a499d3ea]
 ```
 
 ### OnCallSource
@@ -312,7 +317,7 @@ const OnCallUserSchema: z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: 
 
 ### OncallApi
 ```ts
-const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=40189 sha1=411f244a5835]
+const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=41218 sha1=81a080838300]
 ```
 
 ### OncallContract
@@ -502,7 +507,7 @@ interface PagingChain { levels: readonly PagingLevel[]; repeatCount: number; }
 
 ### PagingLevel
 ```ts
-interface PagingLevel { timeoutMinutes: number; userIds: readonly string[]; callFlowId: string | null; }
+interface PagingLevel { timeoutMinutes: number; userIds: readonly string[]; callFlowId: string | null; unreadable?: boolean; }
 ```
 
 ### PagingSyncProviderInfo
@@ -547,7 +552,7 @@ type PolicySaveResult = z.infer<typeof PolicySaveResultSchema>;
 
 ### PolicySaveResultSchema
 ```ts
-const PolicySaveResultSchema: z.ZodObject<{ id: z.ZodString; warnings: z.ZodArray<z.ZodObject<{ kind: z.ZodLiteral<"cannot-operate-pages">; userId: z.ZodString; name: z.ZodNullable<z.ZodString>; message: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const PolicySaveResultSchema: z.ZodObject<{ id: z.ZodString; warnings: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ "cannot-operate-pages": "cannot-operate-pages"; "no-alert-channel": "no-alert-channel"; }>; userId: z.ZodString; name: z.ZodNullable<z.ZodString>; message: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### PolicyWarning
@@ -557,12 +562,17 @@ type PolicyWarning = z.infer<typeof PolicyWarningSchema>;
 
 ### PolicyWarningSchema
 ```ts
-const PolicyWarningSchema: z.ZodObject<{ kind: z.ZodLiteral<"cannot-operate-pages">; userId: z.ZodString; name: z.ZodNullable<z.ZodString>; message: z.ZodString; }, z.core.$strip>
+const PolicyWarningSchema: z.ZodObject<{ kind: z.ZodEnum<{ "cannot-operate-pages": "cannot-operate-pages"; "no-alert-channel": "no-alert-channel"; }>; userId: z.ZodString; name: z.ZodNullable<z.ZodString>; message: z.ZodString; }, z.core.$strip>
 ```
 
 ### PreviewPolicyWarningsInputSchema
 ```ts
 const PreviewPolicyWarningsInputSchema: z.ZodObject<{ levels: z.ZodArray<z.ZodObject<{ timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; schedule: "schedule"; team: "team"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>; policyId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+```
+
+### PreviewScheduleWarningsInputSchema
+```ts
+const PreviewScheduleWarningsInputSchema: z.ZodObject<{ userIds: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
 ### ProviderConnectionOption
@@ -608,6 +618,11 @@ type RotationUnit = z.infer<typeof RotationUnitSchema>;
 ### RotationUnitSchema
 ```ts
 const RotationUnitSchema: z.ZodEnum<{ hours: "hours"; days: "days"; weeks: "weeks"; }>
+```
+
+### SKIP_REASON_UNREADABLE
+```ts
+const SKIP_REASON_UNREADABLE: "schedule-unreadable"
 ```
 
 ### Schedule
@@ -692,7 +707,7 @@ const ShiftSchema: z.ZodObject<{ user: z.ZodObject<{ userId: z.ZodNullable<z.Zod
 
 ### SkippedLevel
 ```ts
-interface SkippedLevel extends PagePosition { reason: "nobody-on-call"; }
+interface SkippedLevel extends PagePosition { reason: "nobody-on-call" | typeof SKIP_REASON_UNREADABLE; }
 ```
 
 ### TargetKind
@@ -785,6 +800,11 @@ function isValidTimeZone({ timeZone }: { timeZone: string; }): boolean
 function isoWeekday({ year, month, day, }: { year: number; month: number; day: number; }): number
 ```
 
+### keepsWallTime
+```ts
+function keepsWallTime({ hours }: { hours: number; }): boolean
+```
+
 ### nextShifts
 ```ts
 function nextShifts({ shifts, at, }: { shifts: UserShift[]; at: Date; }): UserShift[]
@@ -812,17 +832,17 @@ const oncallCapabilities: Record<"view" | "manage" | "respond", CapabilityDefini
 
 ### oncallContract
 ```ts
-const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=40176 sha1=0a46fd8cf1e2]
+const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=41205 sha1=45f67d56b36f]
 ```
 
 ### oncallPagingSyncProcedures
 ```ts
-const oncallPagingSyncProcedures: { listPagingSyncProviders: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; docsUrl: z.ZodOptional<z.ZodString>; capabilities ...[len=4802 sha1=77c0e204537c]
+const oncallPagingSyncProcedures: { listPagingSyncProviders: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; docsUrl: z.ZodOptional<z.ZodString>; capabilities ...[len=4800 sha1=f4ed554112c3]
 ```
 
 ### oncallProviderProcedures
 ```ts
-const oncallProviderProcedures: { listScheduleProviders: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ external: "external"; builtin: "builtin"; }>; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, u ...[len=3666 sha1=8af87aac4822]
+const oncallProviderProcedures: { listScheduleProviders: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ external: "external"; builtin: "builtin"; }>; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, u ...[len=3664 sha1=5e7a2f38c86b]
 ```
 
 ### oncallResourceTypes
@@ -903,6 +923,16 @@ const pageOpenedPayloadSchema: z.ZodObject<{ source: z.ZodString; userIds: z.Zod
 ### pageSourcePayloadSchema
 ```ts
 const pageSourcePayloadSchema: z.ZodString
+```
+
+### participantsWithout
+```ts
+function participantsWithout({ layer, timeZone, userId, at, }: { layer: LayerDefinition; timeZone: string; userId: string; at: Date; }): string[]
+```
+
+### planCatchUp
+```ts
+function planCatchUp({ chain, position, missed, }: { chain: PagingChain; position: PagePosition; missed: ReadonlySet<number>; }): (PagePlan & { kind: "notify"; }) | "wait" | undefined
 ```
 
 ### planFrom

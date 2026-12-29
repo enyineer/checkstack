@@ -22,7 +22,7 @@ interface EgressPolicy { extraDenyCidrs?: readonly string[]; lookupFn?: LookupFn
 
 ### SocketLineReader
 ```ts
-class SocketLineReader { constructor(socket: Socket); detach(): { leftover: boolean; }; readLine({ timeoutMs }: { timeoutMs: number; }): Promise<string> }
+class SocketLineReader { constructor(socket: Socket); detach(): { leftover: boolean; }; readLine({ timeoutMs }: { timeoutMs: number; }): Promise<string>; readReply({ timeoutMs, isLast, }: { timeoutMs: number; isLast: (line: string) => boolean; }): Promise<string[]> }
 ```
 
 ### TlsPeerInfo
@@ -43,6 +43,11 @@ function connectGuardedTcp({ host, port, timeoutMs, policy, }: { host: string; p
 ### connectGuardedTls
 ```ts
 function connectGuardedTls({ host, port, timeoutMs, trust, policy, }: { host: string; port: number; timeoutMs: number; trust?: TlsTrust; policy?: EgressPolicy; }): Promise<ConnectedTls>
+```
+
+### createSerialQueue
+```ts
+function createSerialQueue(): <T>(task: () => Promise<T>) => Promise<T>
 ```
 
 ### describeTlsPeer

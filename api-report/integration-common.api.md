@@ -47,7 +47,7 @@ const GetConnectionOptionsInputSchema: z.ZodObject<{ providerId: z.ZodString; co
 
 ### IntegrationApi
 ```ts
-const IntegrationApi: ClientDefinition<{ listProviders: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ qualifiedId: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; ownerPluginId: z.ZodString; connectionSchema: z.ZodOptional<z.Zod ...[len=7433 sha1=2d80d1142290]
+const IntegrationApi: ClientDefinition<{ listProviders: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ qualifiedId: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; ownerPluginId: z.ZodString; connectionSchema: z.ZodOptional<z.Zod ...[len=7457 sha1=9fb82da950e0]
 ```
 
 ### IntegrationProviderInfo
@@ -97,7 +97,7 @@ const integrationCapabilities: Record<"view" | "manage" | "test", CapabilityDefi
 
 ### integrationContract
 ```ts
-const integrationContract: { listProviders: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ qualifiedId: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; ownerPluginId: z.ZodString; connectionSchema: z.ZodOptional<z.ZodRecord<z.Zod ...[len=7420 sha1=0cbdc7280b21]
+const integrationContract: { listProviders: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ qualifiedId: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; ownerPluginId: z.ZodString; connectionSchema: z.ZodOptional<z.ZodRecord<z.Zod ...[len=7444 sha1=6c526d79dccc]
 ```
 
 ### integrationProviderRegistry

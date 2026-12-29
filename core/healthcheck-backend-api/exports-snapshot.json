@@ -13,6 +13,7 @@
       "AverageState": "type",
       "AverageStateInput": "type",
       "BaseStrategyConfig": "type",
+      "CheckConfigPart": "interface",
       "CollectorAggregate": "type",
       "CollectorConfigIssue": "interface",
       "CollectorError": "type",
@@ -65,12 +66,16 @@
       "aggregatedCounter": "function",
       "aggregatedMinMax": "function",
       "aggregatedRate": "function",
+      "allowedHostsConfig": "const",
+      "allowedHostsOf": "function",
+      "assertAllowedHost": "function",
       "averageStateSchema": "const",
       "baseStrategyConfigSchema": "const",
       "classifyHealthChange": "function",
       "collectorErrorMessage": "function",
       "counterStateSchema": "const",
       "encodeHealthEntityId": "function",
+      "findMissingAllowedHosts": "function",
       "firstScriptLine": "function",
       "healthCheckCollectorExtensionPoint": "const",
       "healthCheckHooks": "const",
@@ -92,6 +97,9 @@
       "rateStateSchema": "const",
       "strategyExecution": "function",
       "urlForInstanceName": "function"
+    },
+    "./host": {
+      "assertAllowedDestinations": "function"
     }
   },
   "patterns": []

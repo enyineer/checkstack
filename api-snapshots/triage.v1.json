@@ -8,6 +8,13 @@
             "maxLength": 280,
             "type": "string"
           },
+          "source": {
+            "enum": [
+              "home",
+              "alert"
+            ],
+            "type": "string"
+          },
           "systemId": {
             "maxLength": 200,
             "minLength": 1,

@@ -7,7 +7,7 @@
 
 ### CapturedResource
 ```ts
-interface CapturedResource { resource: ResourceDefinition<ResourceLevels>; options: RegisterResourceOptions | undefined; runtime: ResourceRuntime | undefined; linksChangedCount: number; }
+interface CapturedResource { resource: ResourceDefinition<ResourceLevels>; options: RegisterResourceOptions | undefined; runtime: ResourceRuntime | undefined; linksChangedCount: number; linkEdits: Array<{ id: string; parentIds: readonly string[]; }>; }
 ```
 
 ### CapturedRouter

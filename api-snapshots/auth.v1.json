@@ -1,6 +1,29 @@
 {
   "pluginId": "auth",
   "procedures": {
+    "addApplicationToTeam": {
+      "input": {
+        "properties": {
+          "applicationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "applicationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
     "addTeamManager": {
       "input": {
         "properties": {
@@ -2271,6 +2294,7 @@
                     "link-request-reported-not-me",
                     "admin-set-password-removed",
                     "email-deduplicated",
+                    "password-added",
                     "channel-identity-vouched",
                     "channel-identity-disconnected",
                     "team-sync-applied"
@@ -2833,12 +2857,16 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "allowPasswordForProviderUsers": {
+            "type": "boolean"
+          },
           "allowRegistration": {
             "type": "boolean"
           }
         },
         "required": [
-          "allowRegistration"
+          "allowRegistration",
+          "allowPasswordForProviderUsers"
         ],
         "type": "object"
       }
@@ -3277,6 +3305,27 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "applications": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "description": {
             "type": [
               "string",
@@ -3346,7 +3395,8 @@
           "id",
           "name",
           "members",
-          "managers"
+          "managers",
+          "applications"
         ],
         "type": "object"
       }
@@ -3724,6 +3774,29 @@
         ],
         "type": "object"
       }
+    },
+    "keepChildrenPrivate": {
+      "input": {
+        "properties": {
+          "objectId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "objectId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
     },
     "listAccessibleObjectIds": {
       "input": {
@@ -5252,6 +5325,7 @@
               "link-request-reported-not-me",
               "admin-set-password-removed",
               "email-deduplicated",
+              "password-added",
               "channel-identity-vouched",
               "channel-identity-disconnected",
               "team-sync-applied"
@@ -5353,6 +5427,23 @@
         "type": "object"
       }
     },
+    "releaseLoginAttempt": {
+      "input": {
+        "properties": {
+          "subject": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
     "reloadAuth": {
       "input": null,
       "operationType": "mutation",
@@ -5368,6 +5459,29 @@
         ],
         "type": "object"
       }
+    },
+    "removeApplicationFromTeam": {
+      "input": {
+        "properties": {
+          "applicationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "applicationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
     },
     "removeRelation": {
       "input": {
@@ -5473,6 +5587,34 @@
         },
         "required": [
           "outcome"
+        ],
+        "type": "object"
+      }
+    },
+    "reserveLoginAttempt": {
+      "input": {
+        "properties": {
+          "subject": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
         ],
         "type": "object"
       }
@@ -6217,6 +6359,9 @@
     "setRegistrationStatus": {
       "input": {
         "properties": {
+          "allowPasswordForProviderUsers": {
+            "type": "boolean"
+          },
           "allowRegistration": {
             "type": "boolean"
           }
@@ -6227,12 +6372,16 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "allowPasswordForProviderUsers": {
+            "type": "boolean"
+          },
           "allowRegistration": {
             "type": "boolean"
           }
         },
         "required": [
-          "allowRegistration"
+          "allowRegistration",
+          "allowPasswordForProviderUsers"
         ],
         "type": "object"
       }
@@ -6519,6 +6668,9 @@
           "autoUpdateUser": {
             "type": "boolean"
           },
+          "createIfMissing": {
+            "type": "boolean"
+          },
           "email": {
             "format": "email",
             "maxLength": 320,
@@ -6563,6 +6715,15 @@
           "password": {
             "maxLength": 1024,
             "type": "string"
+          },
+          "previousAccountIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
           },
           "providerId": {
             "maxLength": 255,

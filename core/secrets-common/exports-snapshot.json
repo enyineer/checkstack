@@ -25,7 +25,11 @@
       "SecretsApi": "const",
       "SecretsBackendConfigValues": "type",
       "SecretsBackendInfo": "type",
+      "StoredSecretAuthorization": "type",
+      "StoredSecretRedirect": "interface",
+      "StoredSecretScope": "interface",
       "authorizeSecretReferences": "function",
+      "authorizeStoredSecretUse": "function",
       "backendConfigDtoSchema": "const",
       "buildTestSecretEnv": "function",
       "collectSecretNames": "function",
@@ -34,11 +38,14 @@
       "configSecretMarker": "function",
       "countSecretReferences": "function",
       "envNameSchema": "const",
-      "holdsSecretUseRule": "function",
+      "findAddedSecretReferences": "function",
+      "findStoredSecretRedirects": "function",
+      "formatStoredSecretRedirects": "function",
       "internalSecretName": "function",
       "isConfigSecretMarker": "function",
       "isInternalSecretName": "function",
       "isSecretReference": "function",
+      "maskAroundSecretReferences": "function",
       "maskScriptRunOutput": "function",
       "maskSecrets": "function",
       "maskSecretsDeep": "function",
@@ -71,7 +78,9 @@
       "secretsRoutes": "const",
       "secretsSettingsPage": "const",
       "setBackendConfigInputSchema": "const",
-      "testBackendInputSchema": "const"
+      "splitSecretReferences": "function",
+      "testBackendInputSchema": "const",
+      "withStoredSecrets": "function"
     }
   },
   "patterns": []

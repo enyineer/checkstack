@@ -6,6 +6,7 @@
       "CollectionVerdict": "type",
       "CollectorOutcome": "interface",
       "CollectorRegistryStore": "class",
+      "DEFAULT_CHECK_TIMEOUT_MS": "const",
       "EngineCollectorResult": "interface",
       "HealthCheckCollectionHooks": "interface",
       "HealthCheckCollectionOutcome": "interface",

@@ -32,12 +32,12 @@ type BulkIncidentActionResult = z.infer<typeof BulkIncidentActionResultSchema>;
 
 ### BulkIncidentActionResultSchema
 ```ts
-const BulkIncidentActionResultSchema: z.ZodObject<{ id: z.ZodString; status: z.ZodEnum<{ error: "error"; deleted: "deleted"; forbidden: "forbidden"; resolved: "resolved"; notFound: "notFound"; }>; }, z.core.$strip>
+const BulkIncidentActionResultSchema: z.ZodObject<{ id: z.ZodString; status: z.ZodEnum<{ error: "error"; deleted: "deleted"; notFound: "notFound"; forbidden: "forbidden"; resolved: "resolved"; }>; }, z.core.$strip>
 ```
 
 ### BulkIncidentActionStatusEnum
 ```ts
-const BulkIncidentActionStatusEnum: z.ZodEnum<{ error: "error"; deleted: "deleted"; forbidden: "forbidden"; resolved: "resolved"; notFound: "notFound"; }>
+const BulkIncidentActionStatusEnum: z.ZodEnum<{ error: "error"; deleted: "deleted"; notFound: "notFound"; forbidden: "forbidden"; resolved: "resolved"; }>
 ```
 
 ### BulkIncidentIdsInputSchema
@@ -117,7 +117,7 @@ const IncidentActionsSlot: SlotDefinition<{ incident: IncidentWithSystems; }, Sl
 
 ### IncidentApi
 ```ts
-const IncidentApi: ClientDefinition<{ listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.ZodOptional<z.ZodString>; includeRe ...[len=22330 sha1=bfcf11a76402]
+const IncidentApi: ClientDefinition<{ listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; sy ...[len=22375 sha1=f77804f49f0c]
 ```
 
 ### IncidentCreatedPayload
@@ -257,7 +257,7 @@ type ListIncidentsFilters = Omit<z.input<typeof ListIncidentsInputSchema>, "limi
 
 ### ListIncidentsInputSchema
 ```ts
-const ListIncidentsInputSchema: z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.ZodOptional<z.ZodString>; includeResolved: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>; query: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ListIncidentsInputSchema: z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.ZodOptional<z.ZodString>; includeResolved: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>; query: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### SystemHealthOverride
@@ -327,7 +327,7 @@ const incidentCollapseKey: (entityIds_0: string, ...entityIds: string[]) => stri
 
 ### incidentContract
 ```ts
-const incidentContract: { listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.ZodOptional<z.ZodString>; includeResolved: z.Zo ...[len=22317 sha1=f4d41278d9a9]
+const incidentContract: { listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.Zo ...[len=22362 sha1=aea984e09e37]
 ```
 
 ### incidentCreatedPayloadSchema
@@ -352,7 +352,7 @@ function incidentFollowSubject({ incidentId, systemIds, }: { incidentId: string;
 
 ### incidentHooks
 ```ts
-const incidentHooks: { readonly created: Hook<{ incidentId: string; systemIds: string[]; status: "resolved" | "monitoring" | "investigating" | "identified" | "fixing"; severity: "critical" | "major" | "minor"; }>; readonly updated: Hook<{ incidentId: string; systemIds: string[]; status: "resolved" | "monitoring" | "investigating" | "identified" | "fixing"; severity: "critical" | "major" | "minor"; changedFields?: string[] | undefined; }>; readonly resolved: Hook<{ incidentId: string; systemIds: string[]; status: "resolved" | "monitoring" | "investigating" | "identified" | "fixing"; severity: "critical" | "major" | "minor"; }>; readonly deleted: Hook<{ incidentId: string; systemIds: string[]; status: "resolved" | "monitoring" | "investigating" | "identified" | "fixing"; severity: "critical" | "major" | "minor"; }>; }
+const incidentHooks: { readonly created: Hook<{ incidentId: string; systemIds: string[]; status: "resolved" | "monitoring" | "investigating" | "identified" | "fixing"; severity: "critical" | "major" | "minor"; }>; readonly updated: Hook<{ incidentId: string; systemIds: string[]; status: "resolved" | "monitoring" | "investigating" | "identified" | "fixing"; severity: "critical" | "major" | "minor"; changedFields?: string[] | undefined; removedSystemIds?: string[] | undefined; }>; readonly resolved: Hook<{ incidentId: string; systemIds: string[]; status: "resolved" | "monitoring" | "investigating" | "identified" | "fixing"; severity: "critical" | "major" | "minor"; }>; readonly deleted: Hook<{ incidentId: string; systemIds: string[]; status: "resolved" | "monitoring" | "investigating" | "identified" | "fixing"; severity: "critical" | "major" | "minor"; }>; }
 ```
 
 ### incidentInternalRule
@@ -422,7 +422,7 @@ const incidentTourContribution: TourContribution
 
 ### incidentUpdatedPayloadSchema
 ```ts
-const incidentUpdatedPayloadSchema: z.ZodObject<{ changedFields: z.ZodOptional<z.ZodArray<z.ZodString>>; incidentId: z.ZodString; systemIds: z.ZodArray<z.ZodString>; status: z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>; severity: z.ZodEnum<{ critical: "critical"; major: "major"; minor: "minor"; }>; }, z.core.$strip>
+const incidentUpdatedPayloadSchema: z.ZodObject<{ changedFields: z.ZodOptional<z.ZodArray<z.ZodString>>; removedSystemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; incidentId: z.ZodString; systemIds: z.ZodArray<z.ZodString>; status: z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>; severity: z.ZodEnum<{ critical: "critical"; major: "major"; minor: "minor"; }>; }, z.core.$strip>
 ```
 
 ### parseIncidentReference
@@ -443,5 +443,10 @@ function problemEventUpdateText({ eventType, title, href, note, }: { eventType: 
 ### problemLinkedUpdateText
 ```ts
 function problemLinkedUpdateText({ problems, verb, }: { problems: ReadonlyArray<{ title: string; href: string; kindLabel: string; }>; verb: "opened" | "linked"; }): string
+```
+
+### systemIdsOfIncidentEvent
+```ts
+function systemIdsOfIncidentEvent({ systemIds, removedSystemIds, }: { systemIds: readonly string[]; removedSystemIds?: readonly string[]; }): string[]
 ```
 

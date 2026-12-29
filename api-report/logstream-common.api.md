@@ -27,7 +27,7 @@ interface ClampedTimestamp { ts: Date; clamped: boolean; }
 
 ### CompiledTraceExtraction
 ```ts
-interface CompiledTraceExtraction { traceId: CompiledFieldRule | null; spanId: CompiledFieldRule | null; }
+interface CompiledTraceExtraction { traceId: CompiledFieldRule | null; spanId: CompiledFieldRule | null; budget: PatternBudget; linesOverBudget: number; }
 ```
 
 ### CreateLogStream
@@ -197,7 +197,7 @@ const LOGSTREAM_ACTIVITY: Signal<{ streamId: string; linesDelta: number; worstBa
 
 ### LOGSTREAM_IMPORTANT_EVENT
 ```ts
-const LOGSTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; type: "spike" | "new_pattern" | "silence" | "silence_recovered" | "threshold"; title: string; patternId?: string | undefined; }>
+const LOGSTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; type: "spike" | "new_pattern" | "silence" | "silence_recovered" | "threshold"; patternId?: string | undefined; }>
 ```
 
 ### LOGSTREAM_PATTERN_OPTIONS_RESOLVER
@@ -447,7 +447,7 @@ interface LogsWallSummary { frames: TimeSeriesFrame[]; summary?: string; }
 
 ### LogstreamApi
 ```ts
-const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; info ...[len=35442 sha1=baf0a5fe2086]
+const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; info ...[len=35488 sha1=25e9c3a5a2ae]
 ```
 
 ### LogstreamSignalEventType
@@ -643,6 +643,16 @@ type PatternVariableWindow = z.infer<typeof PatternVariableWindowSchema>;
 ### PatternVariableWindowSchema
 ```ts
 const PatternVariableWindowSchema: z.ZodObject<{ sampleCount: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>
+```
+
+### ReceivedSatelliteLogBatchSchema
+```ts
+const ReceivedSatelliteLogBatchSchema: z.ZodArray<z.ZodObject<{ streamToken: z.ZodString; lines: z.ZodArray<z.ZodUnknown>; }, z.core.$strip>>
+```
+
+### ReceivedSatelliteLogLine
+```ts
+type ReceivedSatelliteLogLine = z.infer<typeof ReceivedSatelliteLogLineSchema>;
 ```
 
 ### RecordImportantEventInput
@@ -995,6 +1005,11 @@ function extractIngestToken({ authorization, checkstackToken, }: { authorization
 function findPatternAlerts<T extends PatternAlertCandidate>({ configurations, streamId, patternId, }: { configurations: readonly T[]; streamId: string; patternId: string; }): T[]
 ```
 
+### findTraceExtractionProblem
+```ts
+function findTraceExtractionProblem({ rules, }: { rules: TraceExtractionRules | undefined; }): string | undefined
+```
+
 ### isMuteActive
 ```ts
 function isMuteActive({ until, now, }: { until: Date | null; now: Date; }): boolean
@@ -1052,7 +1067,7 @@ const logstreamCapabilities: Record<"view" | "operate" | "edit", CapabilityDefin
 
 ### logstreamContract
 ```ts
-const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate:  ...[len=35429 sha1=7c1d543a6af4]
+const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate:  ...[len=35475 sha1=a1f6fd77ebe4]
 ```
 
 ### logstreamProblemCollapseKey
@@ -1077,7 +1092,7 @@ const logstreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<"st
 
 ### logstreamSettingsSection
 ```ts
-const logstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "log-streams"; readonly label: "Log streams"; readonly description: "Log streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["logs", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ContractP ...[len=6694 sha1=3c77eb312bc9]
+const logstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "log-streams"; readonly label: "Log streams"; readonly description: "Log streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["logs", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ContractP ...[len=6740 sha1=d221caa83dd2]
 ```
 
 ### logstreamStreamStoryLink
@@ -1148,6 +1163,11 @@ function projectPatternsForModel(output: unknown): unknown
 ### projectTraceCorrelationForModel
 ```ts
 function projectTraceCorrelationForModel(output: unknown): unknown
+```
+
+### readSatelliteLogLine
+```ts
+function readSatelliteLogLine(line: unknown): ReceivedSatelliteLogLine | undefined
 ```
 
 ### resolveSeverity

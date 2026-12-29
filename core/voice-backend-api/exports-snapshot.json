@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "AudioFormat": "type",
+      "CALL_NOT_NEEDED": "const",
       "CallConversationComposeArgs": "type",
       "CallConversationConnection": "interface",
       "CallConversationContext": "interface",

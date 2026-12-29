@@ -20,6 +20,11 @@ interface CollectorOutcome { storageKey: string; success: boolean; error?: strin
 class CollectorRegistryStore { constructor(); getCollector(id: string): RegisteredCollector | undefined; getCollectors(): RegisteredCollector[]; getCollectorsForPlugin({ pluginId, }: { pluginId: string; }): RegisteredCollector[]; register({ collector, owner, }: { collector: CollectorStrategy<TransportClient<unknown, unknown>>; owner: PluginMetadata; }): void; unregisterByOwner({ pluginId }: { pluginId: string; }): string[] }
 ```
 
+### DEFAULT_CHECK_TIMEOUT_MS
+```ts
+const DEFAULT_CHECK_TIMEOUT_MS: 60000
+```
+
 ### EngineCollectorResult
 ```ts
 interface EngineCollectorResult { result: unknown; error?: string; }
@@ -27,7 +32,7 @@ interface EngineCollectorResult { result: unknown; error?: string; }
 
 ### HealthCheckCollectionHooks
 ```ts
-interface HealthCheckCollectionHooks<TEntry> { getCollector(entry: TEntry): RegisteredCollector | undefined; storageKeyOf(entry: TEntry): string; resolveSecretEnv?(entry: TEntry, registered: RegisteredCollector): Promise<Record<string, string> | undefined>; prepareCollectorConfig(entry: TEntry, registered: RegisteredCollector): Promise<Record<string, unknown>>; registerSecretValue?(value: string): void; mapResult(args: { entry: TEntry; registered: RegisteredCollector; collectorResult: EngineCollectorResult; }): CollectorOutcome; mapError(args: { entry: TEntry; registered: RegisteredCollector; error: unknown; }): CollectorOutcome; }
+interface HealthCheckCollectionHooks<TEntry extends CollectionEntry> { getCollector(entry: TEntry): RegisteredCollector | undefined; resolveSecretEnv?(entry: TEntry, registered: RegisteredCollector): Promise<Record<string, string> | undefined>; prepareCollectorConfig(entry: TEntry, registered: RegisteredCollector): Promise<Record<string, unknown>>; registerSecretValue?(value: string): void; mapResult(args: { entry: TEntry; registered: RegisteredCollector; collectorResult: EngineCollectorResult; }): CollectorOutcome; mapError(args: { entry: TEntry; error: unknown; }): CollectorOutcome; }
 ```
 
 ### HealthCheckCollectionOutcome
@@ -37,7 +42,7 @@ interface HealthCheckCollectionOutcome { connected: boolean; aborted: boolean; c
 
 ### RunHealthCheckCollectionParams
 ```ts
-interface RunHealthCheckCollectionParams<TEntry> { strategy: HealthCheckStrategy; closeTimeoutMs?: number; strategyConfig: unknown; collectors: TEntry[]; runContext: CollectorRunContext; pluginId: string; logger: Logger; timeoutMs?: number; hooks: HealthCheckCollectionHooks<TEntry>; }
+interface RunHealthCheckCollectionParams<TEntry extends CollectionEntry> { strategy: HealthCheckStrategy; closeTimeoutMs?: number; strategyConfig: unknown; collectors: TEntry[]; runContext: CollectorRunContext; pluginId: string; logger: Logger; timeoutMs?: number; hooks: HealthCheckCollectionHooks<TEntry>; }
 ```
 
 ### StrategyRegistry
@@ -62,6 +67,6 @@ function createHealthCheckRegistries(): { strategies: StrategyRegistry; collecto
 
 ### runHealthCheckCollection
 ```ts
-function runHealthCheckCollection<TEntry>({ strategy, closeTimeoutMs, strategyConfig, collectors, runContext, pluginId, logger, timeoutMs, hooks, }: RunHealthCheckCollectionParams<TEntry>): Promise<HealthCheckCollectionOutcome>
+function runHealthCheckCollection<TEntry extends CollectionEntry>({ strategy, closeTimeoutMs, strategyConfig, collectors, runContext, pluginId, logger, timeoutMs, hooks, }: RunHealthCheckCollectionParams<TEntry>): Promise<HealthCheckCollectionOutcome>
 ```
 

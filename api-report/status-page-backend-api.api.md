@@ -25,6 +25,11 @@ interface StatusWidgetTypeExtensionPoint { register(definition: WidgetTypeRegist
 type WidgetBindingKind = string;
 ```
 
+### WidgetPublicMessageArgs
+```ts
+interface WidgetPublicMessageArgs { systemName: string; status: "healthy" | "degraded" | "unhealthy"; }
+```
+
 ### WidgetResolveContext
 ```ts
 interface WidgetResolveContext { rpcClient: RpcClient; cache<T>(args: { key: string; loader: () => Promise<T>; }): Promise<T>; locale: string; now: Date; signal?: AbortSignal; publishedEnvironmentIds?: string[]; publicSystemLabels?: Readonly<Record<string, string>>; }
@@ -32,12 +37,12 @@ interface WidgetResolveContext { rpcClient: RpcClient; cache<T>(args: { key: str
 
 ### WidgetSubscriptionCategory
 ```ts
-interface WidgetSubscriptionCategory { id: string; label: Text; defaultEnabled?: boolean; }
+interface WidgetSubscriptionCategory { id: string; label: Text; defaultEnabled?: boolean; publicMessage?(args: WidgetPublicMessageArgs): { title: string; body: string; }; }
 ```
 
 ### WidgetTypeDefinition
 ```ts
-interface WidgetTypeDefinition extends RegistryDefinition<unknown> { id: string; description: Text; category: string; binding: WidgetBindingKind; rendererRemote?: string; previewFromConfig?: boolean; example?: Record<string, unknown>; config: Versioned<unknown>; dtoSchema: z.ZodType<unknown>; dtoVersion: number; boundResources(config: unknown): BoundResource[]; resolvePublic(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<unknown>; resolveDetail?(args: { id: string; config: unknown; ctx: WidgetResolveContext; }): Promise<unknown | null>; mentionType?: string; detailKind?: string; assertBindingsReadable?(args: { userClient: RpcClient; config: unknown; }): Promise<void>; resolveScopedSystems?(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<Set<string>>; publicSystemLabels?(args: { config: unknown; }): Record<string, string>; resolveScopedSystemsDetailed?(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<Array<{ id: string; name: string; }>>; subscriptionCategory?: WidgetSubscriptionCategory; idNamespace?: string; }
+interface WidgetTypeDefinition extends RegistryDefinition<unknown> { id: string; description: Text; category: string; binding: WidgetBindingKind; rendererRemote?: string; previewFromConfig?: boolean; example?: Record<string, unknown>; config: Versioned<unknown>; dtoSchema: z.ZodType<unknown>; dtoVersion: number; boundResources(config: unknown): BoundResource[]; resolvePublic(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<unknown>; resolveDetail?(args: { id: string; config: unknown; ctx: WidgetResolveContext; }): Promise<unknown | null>; resolveSurfacedIds?(args: { ids: string[]; config: unknown; ctx: WidgetResolveContext; }): Promise<string[]>; mentionType?: string; detailKind?: string; assertBindingsReadable?(args: { userClient: RpcClient; config: unknown; }): Promise<void>; resolveScopedSystems?(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<Set<string>>; publicSystemLabels?(args: { config: unknown; }): Record<string, string>; resolveScopedSystemsDetailed?(args: { config: unknown; ctx: WidgetResolveContext; }): Promise<Array<{ id: string; name: string; }>>; subscriptionCategory?: WidgetSubscriptionCategory; idNamespace?: string; }
 ```
 
 ### WidgetTypeRegistration
@@ -47,7 +52,7 @@ type WidgetTypeRegistration = WidgetTypeDefinition & { readonly [widgetTypeBrand
 
 ### WidgetTypeSpec
 ```ts
-interface WidgetTypeSpec<TConfig, TDto, TDetail = never> extends WidgetTypeMeta { config: Versioned<TConfig>; dtoSchema: z.ZodType<TDto>; dtoVersion?: number; boundResources(config: TConfig): BoundResource[]; resolvePublic(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<NoInfer<TDto>>; resolveDetail?(args: { id: string; config: TConfig; ctx: WidgetResolveContext; }): Promise<TDetail | null>; assertBindingsReadable?(args: { userClient: RpcClient; config: TConfig; }): Promise<void>; resolveScopedSystems?(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<Set<string>>; resolveScopedSystemsDetailed?(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<Array<{ id: string; name: string; }>>; publicSystemLabels?(args: { config: TConfig; }): Record<string, string>; }
+interface WidgetTypeSpec<TConfig, TDto, TDetail = never> extends WidgetTypeMeta { config: Versioned<TConfig>; dtoSchema: z.ZodType<TDto>; dtoVersion?: number; boundResources(config: TConfig): BoundResource[]; resolvePublic(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<NoInfer<TDto>>; resolveDetail?(args: { id: string; config: TConfig; ctx: WidgetResolveContext; }): Promise<TDetail | null>; resolveSurfacedIds?(args: { ids: string[]; config: TConfig; ctx: WidgetResolveContext; }): Promise<string[]>; assertBindingsReadable?(args: { userClient: RpcClient; config: TConfig; }): Promise<void>; resolveScopedSystems?(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<Set<string>>; resolveScopedSystemsDetailed?(args: { config: TConfig; ctx: WidgetResolveContext; }): Promise<Array<{ id: string; name: string; }>>; publicSystemLabels?(args: { config: TConfig; }): Record<string, string>; }
 ```
 
 ### defineWidgetType

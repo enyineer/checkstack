@@ -10,6 +10,11 @@
 interface DeferredProblemKindLimits { maxPending?: number; waitMs?: number; }
 ```
 
+### ProblemGateReader
+```ts
+interface ProblemGateReader { gateOf(args: { kindId: string; key: ProblemKey; }): { gate: ProblemGate; gateId: string; } | undefined; }
+```
+
 ### ProblemKindExtensionPoint
 ```ts
 interface ProblemKindExtensionPoint { register<TKey extends ProblemKey, TEvidence extends ProblemEvidence>(input: ProblemKindRegisterInput<TKey, TEvidence>): ProblemKindHandle<TKey, TEvidence>; }
@@ -17,7 +22,7 @@ interface ProblemKindExtensionPoint { register<TKey extends ProblemKey, TEvidenc
 
 ### ProblemKindHandle
 ```ts
-interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>; deleteForSubject(match: Partial<TKey>): Promise<number>; findActive(key: TKey): Promise<ProblemSummary | null>; findActiveMany(keys: readonly TKey[]): Promise<Map<string, ProblemSummary>>; dedupeKeyOf(args: { key: TKey; }): string; }
+interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>; deleteForSubject(match: Partial<TKey>): Promise<number>; listActiveKeys(): Promise<TKey[]>; closeActive(args: { key: TKey; reason: string; }): Promise<boolean>; findActive(key: TKey): Promise<ProblemSummary | null>; findActiveMany(keys: readonly TKey[]): Promise<Map<string, ProblemSummary>>; dedupeKeyOf(args: { key: TKey; }): string; }
 ```
 
 ### ProblemKindRegisterInput
@@ -62,7 +67,7 @@ interface ProblemMuteHandle { ended(args: { muteId: string; }): Promise<void>; }
 
 ### ProblemMuteSource
 ```ts
-interface ProblemMuteSource { id: string; noun: Text; mutedFor(args: { kindId: string; systemId: string | null; environmentId: string | null; }): Promise<{ id: string; label?: string; } | null>; linkType?: ProblemLinkType; }
+interface ProblemMuteSource { id: string; noun: Text; mutedFor(args: { kindId: string; systemId: string | null; environmentId: string | null; }): Promise<{ id: string; label?: string; } | null>; linkType?: ProblemLinkType; gate?: ProblemGate; }
 ```
 
 ### ProblemMuteSourceExtensionPoint
@@ -92,7 +97,12 @@ interface ProblemSnapshot<TKey extends ProblemKey, TEvidence extends ProblemEvid
 
 ### deferProblemKind
 ```ts
-function deferProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence>({ kind, notify, limits, }: { kind: ProblemKind<TKey, TEvidence>; limits?: DeferredProblemKindLimits; } & ProblemKindRegistration<TKey, TEvidence>): { handle: ProblemKindHandle<TKey, TEvidence>; registerOn: ({ extensionPoint, logger, }: { extensionPoint: ProblemKindExtensionPoint; logger: Pick<Logger, "warn" | "error">; }) => ProblemKindHandle<TKey, TEvidence>; report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>; deleteForSubject(match: Partial<TKey>): Promise<number>; findActive(key: TKey): Promise<ProblemSummary | null>; findActiveMany(keys: readonly TKey[]): Promise<Map<string, ProblemSummary>>; dedupeKeyOf(args: { key: TKey; }): string; }
+function deferProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence>({ kind, notify, limits, }: { kind: ProblemKind<TKey, TEvidence>; limits?: DeferredProblemKindLimits; } & ProblemKindRegistration<TKey, TEvidence>): { handle: ProblemKindHandle<TKey, TEvidence>; registerOn: ({ extensionPoint, logger, }: { extensionPoint: ProblemKindExtensionPoint; logger: Pick<Logger, "warn" | "error">; }) => ProblemKindHandle<TKey, TEvidence>; report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>; deleteForSubject(match: Partial<TKey>): Promise<number>; listActiveKeys(): Promise<TKey[]>; closeActive(args: { key: TKey; reason: string; }): Promise<boolean>; findActive(key: TKey): Promise<ProblemSummary | null>; findActiveMany(keys: readonly TKey[]): Promise<Map<string, ProblemSummary>>; dedupeKeyOf(args: { key: TKey; }): string; }
+```
+
+### problemGateReaderRef
+```ts
+const problemGateReaderRef: ServiceRef<ProblemGateReader>
 ```
 
 ### problemKindExtensionPoint

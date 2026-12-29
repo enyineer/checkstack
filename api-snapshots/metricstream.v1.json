@@ -470,6 +470,9 @@
                 "increase": {
                   "type": "number"
                 },
+                "increasePerSecond": {
+                  "type": "number"
+                },
                 "last": {
                   "type": [
                     "number",
@@ -635,6 +638,9 @@
                       "increase": {
                         "type": "number"
                       },
+                      "increasePerSecond": {
+                        "type": "number"
+                      },
                       "last": {
                         "type": [
                           "number",
@@ -713,6 +719,9 @@
                           "type": "number"
                         },
                         "increase": {
+                          "type": "number"
+                        },
+                        "increasePerSecond": {
                           "type": "number"
                         },
                         "last": {

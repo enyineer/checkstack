@@ -1042,7 +1042,7 @@ interface VariantLanguages { id: string; label: string; languages: SpeechLanguag
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=29804 sha1=2293d32d560f]
+const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=29976 sha1=e2ab6b17cc2e]
 ```
 
 ### VoiceContract
@@ -1087,7 +1087,7 @@ type VoiceStatus = z.infer<typeof VoiceStatusSchema>;
 
 ### VoiceStatusSchema
 ```ts
-const VoiceStatusSchema: z.ZodObject<{ tts: z.ZodObject<{ available: z.ZodBoolean; engineId: z.ZodNullable<z.ZodString>; reason: z.ZodOptional<z.ZodString>; }, z.core.$strip>; activeProviderId: z.ZodNullable<z.ZodString>; hasPhoneNumber: z.ZodBoolean; speech: z.ZodObject<{ recognition: z.ZodObject<{ available: z.ZodBoolean; reason: z.ZodOptional<z.ZodString>; }, z.core.$strip>; assistant: z.ZodObject<{ available: z.ZodBoolean; }, z.core.$strip>; }, z.core.$strip>; }, z.core.$strip>
+const VoiceStatusSchema: z.ZodObject<{ tts: z.ZodObject<{ available: z.ZodBoolean; engineId: z.ZodNullable<z.ZodString>; reason: z.ZodOptional<z.ZodString>; }, z.core.$strip>; activeProviderId: z.ZodNullable<z.ZodString>; activeProviderUsesPlatformSpeech: z.ZodBoolean; hasPhoneNumber: z.ZodBoolean; speech: z.ZodObject<{ recognition: z.ZodObject<{ available: z.ZodBoolean; reason: z.ZodOptional<z.ZodString>; }, z.core.$strip>; assistant: z.ZodObject<{ available: z.ZodBoolean; }, z.core.$strip>; }, z.core.$strip>; }, z.core.$strip>
 ```
 
 ### VoiceVariableName
@@ -1342,7 +1342,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=29791 sha1=8d99b631c05d]
+const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=29963 sha1=c39d4ef86dc8]
 ```
 
 ### voiceProviderManageRule
@@ -1357,11 +1357,11 @@ const voiceResourceTypes: { callFlow: ResourceType; }
 
 ### voiceRoutes
 ```ts
-const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=11283 sha1=9ac16d37c90f]
+const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=11343 sha1=e1020e058f39]
 ```
 
 ### voiceSettingsPage
 ```ts
-const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=11257 sha1=01fdf7c1679a]
+const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=11317 sha1=d9674b1cbc88]
 ```
 

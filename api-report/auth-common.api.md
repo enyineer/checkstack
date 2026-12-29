@@ -67,7 +67,7 @@ type AccountSessionKind = z.infer<typeof accountSessionKindSchema>;
 
 ### AuthApi
 ```ts
-const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=70215 sha1=fc2180dbd297]
+const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=76481 sha1=8c4785e10f3d]
 ```
 
 ### AuthClientFlow
@@ -277,7 +277,7 @@ type IdentityAuditAction = z.infer<typeof IdentityAuditActionSchema>;
 
 ### IdentityAuditActionSchema
 ```ts
-const IdentityAuditActionSchema: z.ZodEnum<{ "email-marked-verified": "email-marked-verified"; "link-request-approved": "link-request-approved"; "link-request-denied": "link-request-denied"; "sign-in-method-connected": "sign-in-method-connected"; "linked-invited-user": "linked-invited-user"; "password-login-re-enabled": "password-login-re-enabled"; "link-request-approved-by-owner": "link-request-approved-by-owner"; "link-request-reported-not-me": "link-request-reported-not-me"; "admin-set-password-removed": "admin-set-password-removed"; "email-deduplicated": "email-deduplicated"; "channel-identity-vouched": "channel-identity-vouched"; "channel-identity-disconnected": "channel-identity-disconnected"; "team-sync-applied": "team-sync-applied"; }>
+const IdentityAuditActionSchema: z.ZodEnum<{ "email-marked-verified": "email-marked-verified"; "link-request-approved": "link-request-approved"; "link-request-denied": "link-request-denied"; "sign-in-method-connected": "sign-in-method-connected"; "linked-invited-user": "linked-invited-user"; "password-login-re-enabled": "password-login-re-enabled"; "link-request-approved-by-owner": "link-request-approved-by-owner"; "link-request-reported-not-me": "link-request-reported-not-me"; "admin-set-password-removed": "admin-set-password-removed"; "email-deduplicated": "email-deduplicated"; "password-added": "password-added"; "channel-identity-vouched": "channel-identity-vouched"; "channel-identity-disconnected": "channel-identity-disconnected"; "team-sync-applied": "team-sync-applied"; }>
 ```
 
 ### IdentityAuditEvent
@@ -287,7 +287,7 @@ type IdentityAuditEvent = z.infer<typeof IdentityAuditEventSchema>;
 
 ### IdentityAuditEventSchema
 ```ts
-const IdentityAuditEventSchema: z.ZodObject<{ id: z.ZodString; createdAt: z.ZodCoercedDate<unknown>; actorId: z.ZodString; actorName: z.ZodNullable<z.ZodString>; action: z.ZodEnum<{ "email-marked-verified": "email-marked-verified"; "link-request-approved": "link-request-approved"; "link-request-denied": "link-request-denied"; "sign-in-method-connected": "sign-in-method-connected"; "linked-invited-user": "linked-invited-user"; "password-login-re-enabled": "password-login-re-enabled"; "link-request-approved-by-owner": "link-request-approved-by-owner"; "link-request-reported-not-me": "link-request-reported-not-me"; "admin-set-password-removed": "admin-set-password-removed"; "email-deduplicated": "email-deduplicated"; "channel-identity-vouched": "channel-identity-vouched"; "channel-identity-disconnected": "channel-identity-disconnected"; "team-sync-applied": "team-sync-applied"; }>; targetUserId: z.ZodNullable<z.ZodString>; targetUserName: z.ZodNullable<z.ZodString>; details: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
+const IdentityAuditEventSchema: z.ZodObject<{ id: z.ZodString; createdAt: z.ZodCoercedDate<unknown>; actorId: z.ZodString; actorName: z.ZodNullable<z.ZodString>; action: z.ZodEnum<{ "email-marked-verified": "email-marked-verified"; "link-request-approved": "link-request-approved"; "link-request-denied": "link-request-denied"; "sign-in-method-connected": "sign-in-method-connected"; "linked-invited-user": "linked-invited-user"; "password-login-re-enabled": "password-login-re-enabled"; "link-request-approved-by-owner": "link-request-approved-by-owner"; "link-request-reported-not-me": "link-request-reported-not-me"; "admin-set-password-removed": "admin-set-password-removed"; "email-deduplicated": "email-deduplicated"; "password-added": "password-added"; "channel-identity-vouched": "channel-identity-vouched"; "channel-identity-disconnected": "channel-identity-disconnected"; "team-sync-applied": "team-sync-applied"; }>; targetUserId: z.ZodNullable<z.ZodString>; targetUserName: z.ZodNullable<z.ZodString>; details: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
 ```
 
 ### KNOWN_AUTH_FIELD_TYPES
@@ -687,7 +687,7 @@ const VIEWER_ROLE_ID: "viewer"
 
 ### accessSettingsPage
 ```ts
-const accessSettingsPage: { readonly pluginId: string; readonly id: "access"; readonly group: "organization"; readonly label: "Teams and access"; readonly description: "Teams and what they own, users and their roles, and accounts for other programs."; readonly icon: "Users"; readonly routes: { readonly page: "settings"; readonly section: "accessSection"; }; readonly subRoutes: readonly [{ readonly ...[len=9276 sha1=9da848044174]
+const accessSettingsPage: { readonly pluginId: string; readonly id: "access"; readonly group: "organization"; readonly label: "Teams and access"; readonly description: "Teams and what they own, users and their roles, and accounts for other programs."; readonly icon: "Users"; readonly routes: { readonly page: "settings"; readonly section: "accessSection"; }; readonly subRoutes: readonly [{ readonly ...[len=9725 sha1=3a84bca522e4]
 ```
 
 ### accessTokenTtlSecondsSchema
@@ -712,7 +712,7 @@ const accountSessionSchema: z.ZodObject<{ kind: z.ZodEnum<{ browser: "browser"; 
 
 ### aiToolsSettingsPage
 ```ts
-const aiToolsSettingsPage: { readonly pluginId: string; readonly id: "ai-tools"; readonly group: "organization"; readonly label: "AI tools"; readonly description: "Let Claude and other AI tools connect to Checkstack, and limit what they may change."; readonly icon: "Bot"; readonly routes: { readonly page: "aiTools"; readonly legacy: readonly ["/settings/sign-in/mcp"]; }; readonly keywords: readonl ...[len=3386 sha1=419415d31553]
+const aiToolsSettingsPage: { readonly pluginId: string; readonly id: "ai-tools"; readonly group: "organization"; readonly label: "AI tools"; readonly description: "Let Claude and other AI tools connect to Checkstack, and limit what they may change."; readonly icon: "Bot"; readonly routes: { readonly page: "aiTools"; readonly legacy: readonly ["/settings/sign-in/mcp"]; }; readonly keywords: readonl ...[len=4154 sha1=f0383038922d]
 ```
 
 ### apiTokensSettingsPage
@@ -742,7 +742,7 @@ const authClientFlowSchema: z.ZodType<AuthClientFlow<string>, unknown, z.core.$Z
 
 ### authContract
 ```ts
-const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=70202 sha1=acb29b6a104b]
+const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=76468 sha1=237c809b7563]
 ```
 
 ### authGrantHooks
@@ -778,6 +778,11 @@ const authStrategyRegistry: ConfigRegistryRef
 ### authTourContribution
 ```ts
 const authTourContribution: TourContribution
+```
+
+### consentScopeProblem
+```ts
+function consentScopeProblem({ scope, }: { scope: string | undefined; }): string | undefined
 ```
 
 ### coverRulesWithCapabilities
@@ -837,7 +842,7 @@ function htmlInputTypeOf({ fieldType }: { fieldType: string; }): string
 
 ### isApplicationBindable
 ```ts
-function isApplicationBindable({ appAccessRules, callerAccessRules, }: { appAccessRules: readonly string[]; callerAccessRules: readonly string[]; }): boolean
+function isApplicationBindable({ appAccessRules, callerAccessRules, appTeamIds, callerTeamIds, }: { appAccessRules: readonly string[]; callerAccessRules: readonly string[]; appTeamIds: readonly string[]; callerTeamIds: readonly string[]; }): boolean
 ```
 
 ### isPasswordAccountProvider
@@ -932,7 +937,7 @@ const refreshTokenTtlSecondsSchema: z.ZodNumber
 
 ### registrationSettings
 ```ts
-const registrationSettings: SettingsDefinition<z.ZodObject<{ allowRegistration: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>, "getRegistrationSettings", "setRegistrationStatus">
+const registrationSettings: SettingsDefinition<z.ZodObject<{ allowRegistration: z.ZodDefault<z.ZodBoolean>; allowPasswordForProviderUsers: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>, "getRegistrationSettings", "setRegistrationStatus">
 ```
 
 ### resolveAuthClientFlow
@@ -985,6 +990,11 @@ const revokeSessionOutputSchema: z.ZodObject<{ revoked: z.ZodBoolean; }, z.core.
 function roleKindOf({ roleId }: { roleId: string; }): RoleKind
 ```
 
+### scopesAtWriteLevel
+```ts
+function scopesAtWriteLevel({ scopes, level, }: { scopes: readonly string[]; level: McpWriteToolsPolicy; }): string[]
+```
+
 ### signInMessageCookie
 ```ts
 function signInMessageCookie({ message, secure, }: { message: string; secure: boolean; }): string
@@ -997,7 +1007,7 @@ function signInPathReturningTo({ returnPath, }: { returnPath: string; }): string
 
 ### signInSettingsPage
 ```ts
-const signInSettingsPage: { readonly pluginId: string; readonly id: "sign-in"; readonly group: "organization"; readonly label: "Sign-in"; readonly description: "How people sign in and whether they may create an account themselves."; readonly icon: "LogIn"; readonly routes: { readonly page: "signIn"; readonly section: "signInSection"; }; readonly subRoutes: readonly [{ readonly path: "/strategy/:st ...[len=2440 sha1=9571d57c9652]
+const signInSettingsPage: { readonly pluginId: string; readonly id: "sign-in"; readonly group: "organization"; readonly label: "Sign-in"; readonly description: "How people sign in and whether they may create an account themselves."; readonly icon: "LogIn"; readonly routes: { readonly page: "signIn"; readonly section: "signInSection"; }; readonly subRoutes: readonly [{ readonly path: "/strategy/:st ...[len=2518 sha1=674d604cb165]
 ```
 
 ### validateGuestPresets
@@ -1007,7 +1017,7 @@ function validateGuestPresets({ presets, registry, }: { presets?: readonly Guest
 
 ### validateRoleDraft
 ```ts
-function validateRoleDraft({ draft, registry, knownRuleIds, anonymousUsableRuleIds, existingExtraRules, }: { draft: RoleDraft; registry: CapabilityRegistry; knownRuleIds: ReadonlySet<string>; anonymousUsableRuleIds?: ReadonlySet<string>; existingExtraRules?: readonly string[]; }): RoleDraftIssue[]
+function validateRoleDraft({ draft, registry, knownRuleIds, anonymousUsableRuleIds, existingExtraRules, existingCapabilities, }: { draft: RoleDraft; registry: CapabilityRegistry; knownRuleIds: ReadonlySet<string>; anonymousUsableRuleIds?: ReadonlySet<string>; existingExtraRules?: readonly string[]; existingCapabilities?: Readonly<Record<"added" | "removed", readonly string[]>>; }): RoleDraftIssue[]
 ```
 
 ### writeToolsLevelFromScopes

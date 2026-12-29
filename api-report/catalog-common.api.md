@@ -42,7 +42,7 @@ type CatalogAccessCaller = { type: "user" | "application"; id: string; accessRul
 
 ### CatalogApi
 ```ts
-const CatalogApi: ClientDefinition<{ getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id ...[len=29390 sha1=91f76aa6975c]
+const CatalogApi: ClientDefinition<{ getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id ...[len=29390 sha1=50971a4450f2]
 ```
 
 ### CatalogBrowseDataBoundarySlot
@@ -77,7 +77,7 @@ type CatalogBulkDeleteStatus = z.infer<typeof CatalogBulkDeleteStatusSchema>;
 
 ### CatalogBulkDeleteStatusSchema
 ```ts
-const CatalogBulkDeleteStatusSchema: z.ZodEnum<{ error: "error"; deleted: "deleted"; forbidden: "forbidden"; notFound: "notFound"; managedInGit: "managedInGit"; }>
+const CatalogBulkDeleteStatusSchema: z.ZodEnum<{ error: "error"; deleted: "deleted"; notFound: "notFound"; forbidden: "forbidden"; managedInGit: "managedInGit"; }>
 ```
 
 ### CatalogContract
@@ -532,7 +532,7 @@ function catalogConfigureHref({ create, created, }?: { create?: boolean; created
 
 ### catalogContract
 ```ts
-const catalogContract: { getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id: z.ZodStrin ...[len=29377 sha1=68072d96e742]
+const catalogContract: { getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id: z.ZodStrin ...[len=29377 sha1=bfa0fc47a5a8]
 ```
 
 ### catalogCreateEnvironmentHref

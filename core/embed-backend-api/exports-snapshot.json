@@ -15,6 +15,7 @@
       "EntitySubject": "interface",
       "WidgetExtensionPoint": "interface",
       "chunkIds": "function",
+      "clipLabel": "function",
       "defineEmbedWidget": "function",
       "entityLinkProviderExtensionPoint": "const",
       "widgetExtensionPoint": "const"

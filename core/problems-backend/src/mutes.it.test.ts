@@ -179,7 +179,7 @@ describe.skipIf(!isIntegrationEnabled())("problem mutes (Postgres)", () => {
       null,
       "Opened while silenced; nothing is sent",
     ]);
-    expect(blind.mutedBy).toEqual({ kind: "fakeincident.suppression", id: null });
+    expect(blind.mutedBy).toEqual({ kind: "fakeincident.suppression", id: "" });
     expect(JSON.stringify(blind)).not.toContain("inc-");
     const sighted = await read(["sys-1", "inc-1", "inc-2"]);
     expect(sighted.events.map((event) => event.note).slice(1, 4)).toEqual([

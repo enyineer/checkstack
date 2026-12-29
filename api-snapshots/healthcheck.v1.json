@@ -2734,6 +2734,9 @@
             "minimum": 1,
             "type": "integer"
           },
+          "percentiles": {
+            "type": "boolean"
+          },
           "startDate": {},
           "systemIds": {
             "items": {
@@ -2807,6 +2810,9 @@
                     "type": "object"
                   },
                   "type": "array"
+                },
+                "firstRunAt": {
+                  "type": "string"
                 },
                 "total": {
                   "additionalProperties": false,
@@ -6705,6 +6711,9 @@
             },
             "type": "array"
           },
+          "firstRunAt": {
+            "type": "string"
+          },
           "total": {
             "additionalProperties": false,
             "properties": {
@@ -6778,6 +6787,37 @@
             "maximum": 1000,
             "minimum": 1,
             "type": "integer"
+          },
+          "periods": {
+            "items": {
+              "properties": {
+                "configurationId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "startDate": {},
+                "systemId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "configurationId",
+                "startDate"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100000,
+            "type": "array"
+          },
+          "sample": {
+            "enum": [
+              "latest",
+              "even"
+            ],
+            "type": "string"
           },
           "startDate": {}
         },
@@ -6893,6 +6933,102 @@
             },
             "connectionIsTheCheck": {
               "type": "boolean"
+            },
+            "defaultStateThresholds": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "degraded": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    },
+                    "mode": {
+                      "const": "consecutive",
+                      "type": "string"
+                    },
+                    "unhealthy": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "degraded",
+                    "unhealthy"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "degraded": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    },
+                    "mode": {
+                      "const": "window",
+                      "type": "string"
+                    },
+                    "unhealthy": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "minFailureCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minFailureCount"
+                      ],
+                      "type": "object"
+                    },
+                    "windowSize": {
+                      "maximum": 100,
+                      "minimum": 3,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "windowSize",
+                    "degraded",
+                    "unhealthy"
+                  ],
+                  "type": "object"
+                }
+              ]
             },
             "deprecated": {
               "additionalProperties": false,
@@ -7724,6 +7860,9 @@
                     "type": "object"
                   },
                   "type": "array"
+                },
+                "firstRunAt": {
+                  "type": "string"
                 },
                 "total": {
                   "additionalProperties": false,

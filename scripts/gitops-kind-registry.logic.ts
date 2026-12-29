@@ -115,6 +115,7 @@ export function buildKindRegistry({
   registerSloGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: sloMetadata }),
     getWrites: unused,
+    healthCheckExists: unused,
   });
   registerSatelliteGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: satelliteMetadata }),

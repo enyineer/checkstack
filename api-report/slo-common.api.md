@@ -92,7 +92,7 @@ const SLO_MODE_LABELS: Record<"status" | "budget" | "availability", string>
 
 ### SLO_STATUS_CHANGED
 ```ts
-const SLO_STATUS_CHANGED: Signal<{ systemId: string; objectiveId: string; budgetRemainingPercent: number; isBreaching: boolean; }>
+const SLO_STATUS_CHANGED: Signal<{ systemId: string; objectiveId: string; }>
 ```
 
 ### SLO_STORY_NAMESPACE
@@ -137,7 +137,7 @@ type SloAchievementUnlockedPayload = z.infer<typeof sloAchievementUnlockedPayloa
 
 ### SloApi
 ```ts
-const SloApi: ClientDefinition<{ listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNu ...[len=15786 sha1=34037af3c333]
+const SloApi: ClientDefinition<{ listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNu ...[len=15874 sha1=2bcd04b19d89]
 ```
 
 ### SloAttributionEntrySchema
@@ -377,7 +377,7 @@ function sloCheckLabel({ healthCheckConfigurationId, healthCheckConfigurationNam
 
 ### sloContract
 ```ts
-const sloContract: { listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNumber; depend ...[len=15773 sha1=defe5cd4ed88]
+const sloContract: { listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNumber; depend ...[len=15861 sha1=73c1b8ea7710]
 ```
 
 ### sloDigestAlertType
@@ -402,7 +402,7 @@ function sloDowntimeLeftPercent({ remainingPercent, }: { remainingPercent: numbe
 
 ### sloHooks
 ```ts
-const sloHooks: { readonly achievementUnlocked: Hook<{ systemId: string; achievement: "first_steps" | "iron_uptime" | "diamond_uptime" | "budget_miser" | "clean_sheet" | "nines_club" | "cascade_breaker" | "full_coverage" | "rapid_recovery"; }>; readonly weeklyDigestGenerated: Hook<{ totalObjectives: number; breachingCount: number; atRiskCount: number; healthyCount: number; topPerformers: { systemName: string; availability: number; streakDays: number; }[]; worstPerformers: { systemName: string; availability: number; budgetRemainingPercent: number; }[]; }>; }
+const sloHooks: { readonly achievementUnlocked: Hook<{ systemId: string; achievement: "first_steps" | "iron_uptime" | "diamond_uptime" | "budget_miser" | "clean_sheet" | "nines_club" | "cascade_breaker" | "full_coverage" | "rapid_recovery"; }>; readonly weeklyDigestGenerated: Hook<{ totalObjectives: number; breachingCount: number; atRiskCount: number; healthyCount: number; topPerformers: { systemName: string; availability: number; streakDays: number; systemId?: string | undefined; objectiveId?: string | undefined; }[]; worstPerformers: { systemName: string; availability: number; budgetRemainingPercent: number; systemId?: string | undefined; objectiveId?: string | undefined; }[]; }>; }
 ```
 
 ### sloObjectiveEditForm
@@ -462,7 +462,7 @@ const sloTourContribution: TourContribution
 
 ### sloWeeklyDigestGeneratedPayloadSchema
 ```ts
-const sloWeeklyDigestGeneratedPayloadSchema: z.ZodObject<{ totalObjectives: z.ZodNumber; breachingCount: z.ZodNumber; atRiskCount: z.ZodNumber; healthyCount: z.ZodNumber; topPerformers: z.ZodArray<z.ZodObject<{ systemName: z.ZodString; availability: z.ZodNumber; streakDays: z.ZodNumber; }, z.core.$strip>>; worstPerformers: z.ZodArray<z.ZodObject<{ systemName: z.ZodString; availability: z.ZodNumber; budgetRemainingPercent: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>
+const sloWeeklyDigestGeneratedPayloadSchema: z.ZodObject<{ totalObjectives: z.ZodNumber; breachingCount: z.ZodNumber; atRiskCount: z.ZodNumber; healthyCount: z.ZodNumber; topPerformers: z.ZodArray<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; objectiveId: z.ZodOptional<z.ZodString>; systemName: z.ZodString; availability: z.ZodNumber; streakDays: z.ZodNumber; }, z.core.$strip>>; worstPerformers: z.ZodArray<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; objectiveId: z.ZodOptional<z.ZodString>; systemName: z.ZodString; availability: z.ZodNumber; budgetRemainingPercent: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### snapshotRangeStart

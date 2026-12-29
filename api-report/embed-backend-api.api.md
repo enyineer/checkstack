@@ -65,6 +65,11 @@ interface WidgetExtensionPoint { register(registration: EmbedWidgetRegistration)
 function chunkIds({ ids, size, }: { ids: readonly string[]; size: number; }): string[][]
 ```
 
+### clipLabel
+```ts
+function clipLabel({ text, max, }: { text: string; max?: number; }): string
+```
+
 ### defineEmbedWidget
 ```ts
 function defineEmbedWidget<TDto>(spec: EmbedWidgetSpec<TDto>): EmbedWidgetRegistration

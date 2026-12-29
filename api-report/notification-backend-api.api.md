@@ -10,9 +10,14 @@
 const DIGEST_MAX_ITEMS: 25
 ```
 
+### DeliveryReportService
+```ts
+interface DeliveryReportService { report(args: { notificationId: string; strategyQualifiedId: string; result: { ok: true; } | { ok: true; notNeeded: string; } | { ok: false; error: string; failure?: NotificationFailureKind; }; willRetry?: boolean; durationMs: number; }): Promise<void>; }
+```
+
 ### DirectAcknowledgeService
 ```ts
-interface DirectAcknowledgeService { acknowledge(args: { actionId: string; strategyQualifiedId: string; userId: string; replayKey: string; }): Promise<NotificationInteractionOutcome>; }
+interface DirectAcknowledgeService { acknowledge(args: { actionId: string; strategyQualifiedId: string; userId: string; replayKey: string; }): Promise<NotificationInteractionOutcome>; isStillNeeded(args: { actionId: string; strategyQualifiedId: string; userId: string; }): Promise<boolean>; }
 ```
 
 ### ErasedNotificationSendContext
@@ -27,7 +32,7 @@ interface ErasedNotificationStrategy extends NotificationStrategyBase<unknown, u
 
 ### NotificationAcknowledgeAction
 ```ts
-interface NotificationAcknowledgeAction<TParams = unknown> { id: string; params: Versioned<TParams>; label: Text; execute(args: { params: TParams; userId: string; rpcClient: RpcClient; logger: Logger; }): Promise<NotificationAcknowledgeResult>; }
+interface NotificationAcknowledgeAction<TParams = unknown> { id: string; params: Versioned<TParams>; label: Text; execute(args: { params: TParams; userId: string; rpcClient: RpcClient; logger: Logger; }): Promise<NotificationAcknowledgeResult>; isStillNeeded?(args: { params: TParams; }): Promise<boolean>; }
 ```
 
 ### NotificationAcknowledgeActionExtensionPoint
@@ -42,7 +47,7 @@ interface NotificationAcknowledgeResult { status: "done" | "already-done"; messa
 
 ### NotificationAffected
 ```ts
-interface NotificationAffected { subjects?: ReadonlyArray<{ kind: string; id: string; }>; about: ReadonlyArray<{ targetTypeId: string; resourceKey: string; parents?: ReadonlyArray<{ targetTypeId: string; resourceKey: string; }>; }>; }
+interface NotificationAffected { subjects?: ReadonlyArray<{ kind: string; id: string; status?: SubjectStatus; }>; about: ReadonlyArray<{ targetTypeId: string; resourceKey: string; parents?: ReadonlyArray<{ targetTypeId: string; resourceKey: string; }>; }>; }
 ```
 
 ### NotificationAudienceDeliveryResult
@@ -52,7 +57,7 @@ interface NotificationAudienceDeliveryResult { delivered: number; }
 
 ### NotificationAudienceEvent
 ```ts
-interface NotificationAudienceEvent { title: string; body: string; importance: NotificationImportance; resourceIds: string[]; sourcePluginId: string; originEnvironmentId?: string; link?: string; }
+interface NotificationAudienceEvent { title: string; body: string; importance: NotificationImportance; resourceIds: string[]; resourceStatuses?: Readonly<Record<string, SubjectStatus>>; sourcePluginId: string; originEnvironmentId?: string; link?: string; deliveryKey: string; }
 ```
 
 ### NotificationAudienceExtensionPoint
@@ -107,7 +112,7 @@ interface NotificationContactUser { userId: string; email?: string | null; displ
 
 ### NotificationDeliveryResult
 ```ts
-interface NotificationDeliveryResult { ok: boolean; externalId?: string; threadRoot?: NotificationThreadRef; error?: string; failure?: NotificationFailureKind; retryAfterMs?: number; }
+interface NotificationDeliveryResult { ok: boolean; pending?: true; externalId?: string; threadRoot?: NotificationThreadRef; error?: string; failure?: NotificationFailureKind; retryAfterMs?: number; }
 ```
 
 ### NotificationDigest
@@ -192,7 +197,7 @@ interface NotificationMessageFormat { id: string; syntax: SubjectMarkupSyntax; f
 
 ### NotificationPayload
 ```ts
-interface NotificationPayload { title: string; body?: string; importance: NotificationImportance; action?: { label: string; url: string; }; subjects?: NotificationSubject[]; fields?: NotificationField[]; source?: string; timestamp?: string; imageUrl?: string; type: string; alertType?: string; thread?: NotificationThreadContext; interactive?: NotificationInteractive; urgency?: "normal" | "page"; callFlowId?: string; }
+interface NotificationPayload { title: string; body?: string; importance: NotificationImportance; action?: { label: string; url: string; }; subjects?: NotificationSubject[]; fields?: NotificationField[]; source?: string; timestamp?: string; imageUrl?: string; type: string; alertType?: string; thread?: NotificationThreadContext; interactive?: NotificationInteractive; urgency?: "normal" | "page"; callFlowId?: string; teamId?: string; }
 ```
 
 ### NotificationPersonalChannel
@@ -392,7 +397,7 @@ class WebhookRedirectError { cause?: unknown; constructor(status: number); messa
 
 ### WebhookUrlValidation
 ```ts
-type WebhookUrlValidation = { ok: true; } | { ok: false; error: string; };
+type WebhookUrlValidation = { ok: true; } | { ok: false; error: string; failure: NotificationFailureKind; };
 ```
 
 ### affectedResourceIds
@@ -422,12 +427,17 @@ function createRuleGatedAccessResolver({ targetTypeIds, readRule, authClient, }:
 
 ### createWebhookFetch
 ```ts
-function createWebhookFetch({ logger, lookupFn, fetchImpl, denyCidrs, }: WebhookEgressOptions & { logger: Logger; denyCidrs?: readonly string[]; }): typeof fetch
+function createWebhookFetch({ logger, lookupFn, fetchImpl, denyCidrs, maxResponseBytes, }: WebhookEgressOptions & { logger: Logger; maxResponseBytes?: number; denyCidrs?: readonly string[]; }): typeof fetch
 ```
 
 ### defineNotificationStrategy
 ```ts
 function defineNotificationStrategy<TConfig, TUserConfig = undefined, TLayoutConfig = undefined, TTeamAddress = undefined, TPersonalAddress = unknown>(strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress, TPersonalAddress>): ErasedNotificationStrategy
+```
+
+### deliveryReportServiceRef
+```ts
+const deliveryReportServiceRef: ServiceRef<DeliveryReportService>
 ```
 
 ### directAcknowledgeServiceRef
@@ -535,6 +545,11 @@ function postJson(options: PostJsonOptions): Promise<PostJsonResult>
 function principalKey(principal: NotificationReadPrincipal): string
 ```
 
+### readErrorText
+```ts
+function readErrorText({ response, maxBytes, }: { response: Response; maxBytes?: number; }): Promise<string>
+```
+
 ### resolveNotificationInstructions
 ```ts
 function resolveNotificationInstructions({ instructions, publicBaseUrl, }: { instructions: NotificationInstructions | undefined; publicBaseUrl: string | undefined; }): string | undefined
@@ -568,6 +583,11 @@ function toRichNotification({ notification, now, }: { notification: Notification
 ### truncateText
 ```ts
 function truncateText({ text, max, }: { text: string; max: number; }): string
+```
+
+### urlHostForLog
+```ts
+function urlHostForLog({ url }: { url: string; }): string
 ```
 
 ### validateWebhookUrl

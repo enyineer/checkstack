@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "AmbiguousDirectoryKey": "type",
+      "BACKSTAGE_ANNOTATION_IMPORT": "const",
       "BACKSTAGE_ANNOTATION_SYSTEM_ID": "const",
       "BACKSTAGE_CHANNEL_STRATEGY_ID": "const",
       "BACKSTAGE_DIRECTORY_KEY_OPTIONS": "const",
@@ -99,6 +100,7 @@
       "linkReviewSchema": "const",
       "normalizeGroupRef": "function",
       "normalizeMemberRef": "function",
+      "ownerTeamOf": "function",
       "parseBackstageEntityRef": "function",
       "planBackstageImport": "function",
       "planDirectoryMatches": "function",

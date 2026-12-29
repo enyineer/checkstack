@@ -17,6 +17,7 @@ Import from:
 
 - `@checkstack/automation-backend-api`
 - `@checkstack/automation-backend-api/host`
+- `@checkstack/automation-backend-api/testing`
 
 ## Read on
 

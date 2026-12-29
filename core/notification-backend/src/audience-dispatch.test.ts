@@ -84,6 +84,7 @@ describe("deliverToAudienceSinksOnce", () => {
           { kind: "healthcheck.healthcheck", id: "c1", status: "degraded" },
         ],
       },
+      listPrivateObjectIds,
       idempotencyKey: undefined,
       claims: sharedClaims(),
       logger: createMockLogger(),

@@ -7,7 +7,7 @@
 
 ### ServerToClientMessage
 ```ts
-type ServerToClientMessage = { type: "pong"; } | { type: "connected"; userId: string; } | { type: "signal"; signalId: string; pluginId: string; payload: unknown; timestamp: string; resourceKey?: string; } | { type: "error"; message: string; };
+type ServerToClientMessage = { type: "pong"; } | { type: "connected"; userId: string; } | { type: "signal"; signalId: string; pluginId: string; payload?: unknown; timestamp: string; resourceKey?: string; } | { type: "error"; message: string; };
 ```
 
 ### Signal

@@ -57,7 +57,7 @@ const QUEUE_PLATFORM_SCOPE: "platform"
 
 ### QueueApi
 ```ts
-const QueueApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; id: z.ZodString; description: z.ZodOptional<z.ZodString>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; category: z.ZodOpt ...[len=5678 sha1=2c12ea664c17]
+const QueueApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; id: z.ZodString; description: z.ZodOptional<z.ZodString>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; category: z.ZodOpt ...[len=5704 sha1=d3285206e7f7]
 ```
 
 ### QueueBackendStatusSchema
@@ -177,7 +177,7 @@ const queueCapabilities: Record<"view" | "manage", CapabilityDefinition>
 
 ### queueContract
 ```ts
-const queueContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; id: z.ZodString; description: z.ZodOptional<z.ZodString>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; category: z.ZodOptional<z.ZodS ...[len=5665 sha1=052ab0fc6fd5]
+const queueContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; id: z.ZodString; description: z.ZodOptional<z.ZodString>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; category: z.ZodOptional<z.ZodS ...[len=5691 sha1=42425e155183]
 ```
 
 ### queueLagAlertType

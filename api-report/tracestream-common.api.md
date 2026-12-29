@@ -107,7 +107,7 @@ type GetTraceResult = z.infer<typeof GetTraceResultSchema>;
 
 ### GetTraceResultSchema
 ```ts
-const GetTraceResultSchema: z.ZodObject<{ summary: z.ZodObject<{ traceId: z.ZodString; rootServiceName: z.ZodNullable<z.ZodString>; rootSpanName: z.ZodNullable<z.ZodString>; startTs: z.ZodDate; durationMs: z.ZodNumber; spanCount: z.ZodNumber; errorSpanCount: z.ZodNumber; hasError: z.ZodBoolean; retained: z.ZodNullable<z.ZodBoolean>; lastSpanAt: z.ZodDate; }, z.core.$strip>; spans: z.ZodArray<z.Zod ...[len=1396 sha1=612fda5d16c7]
+const GetTraceResultSchema: z.ZodObject<{ summary: z.ZodObject<{ traceId: z.ZodString; rootServiceName: z.ZodNullable<z.ZodString>; rootSpanName: z.ZodNullable<z.ZodString>; startTs: z.ZodDate; durationMs: z.ZodNumber; spanCount: z.ZodNumber; errorSpanCount: z.ZodNumber; hasError: z.ZodBoolean; retained: z.ZodNullable<z.ZodBoolean>; lastSpanAt: z.ZodDate; }, z.core.$strip>; spans: z.ZodArray<z.Zod ...[len=1435 sha1=7005a603ba6b]
 ```
 
 ### GetTraceSchema
@@ -382,7 +382,7 @@ const TRACESTREAM_ACTIVITY: Signal<{ streamId: string; spansDelta: number; }>
 
 ### TRACESTREAM_IMPORTANT_EVENT
 ```ts
-const TRACESTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; type: "silence" | "silence_recovered" | "rate_limited" | "span_cap_exceeded" | "span_bytes_exceeded" | "service_cap_exceeded" | "operation_cap_exceeded" | "error_spike"; title: string; }>
+const TRACESTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; type: "silence" | "silence_recovered" | "rate_limited" | "span_cap_exceeded" | "span_bytes_exceeded" | "service_cap_exceeded" | "operation_cap_exceeded" | "error_spike"; }>
 ```
 
 ### TRACESTREAM_OPERATION_OPTIONS_RESOLVER
@@ -622,7 +622,7 @@ const TracesQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; mode
 
 ### TracestreamApi
 ```ts
-const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNum ...[len=23002 sha1=51fdb001c160]
+const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNum ...[len=23087 sha1=e1aaf9e1f1f7]
 ```
 
 ### TracestreamSignalEventType
@@ -777,7 +777,7 @@ const tracestreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### tracestreamContract
 ```ts
-const tracestreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNumber>; minute ...[len=22989 sha1=d49d32e2b22d]
+const tracestreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNumber>; minute ...[len=23074 sha1=4f46f9d7d60c]
 ```
 
 ### tracestreamProblemCollapseKey
@@ -802,7 +802,7 @@ const tracestreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<"
 
 ### tracestreamSettingsSection
 ```ts
-const tracestreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "trace-streams"; readonly label: "Trace streams"; readonly description: "Trace streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["traces", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ...[len=5402 sha1=f9ff4170bca4]
+const tracestreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "trace-streams"; readonly label: "Trace streams"; readonly description: "Trace streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["traces", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ...[len=5448 sha1=1a63627eab25]
 ```
 
 ### tracestreamStreamStoryLink

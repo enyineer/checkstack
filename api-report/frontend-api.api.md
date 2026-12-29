@@ -262,7 +262,7 @@ type GatedRead<TData> = ReadControls & ReadState<TData>;
 
 ### GatedReadOptions
 ```ts
-interface GatedReadOptions<TOutput> { enabled?: boolean; staleTime?: number; gcTime?: number; refetchInterval?: number | false | ((data: TOutput | undefined) => number | false); refetchIntervalInBackground?: boolean; keepPrevious?: boolean; retry?: false; signalScope?: "plugin"; }
+interface GatedReadOptions<TOutput> { enabled?: boolean; staleTime?: number; gcTime?: number; refetchInterval?: number | false | ((data: TOutput | undefined) => number | false); refetchIntervalInBackground?: boolean; keepPrevious?: boolean; keepOnError?: boolean; retry?: false; signalScope?: "plugin"; }
 ```
 
 ### GlobalScope
@@ -1130,6 +1130,11 @@ function useBreadcrumbInsert({ crumbs }: { crumbs: PageCrumb[]; }): void
 function useBreadcrumbLabel({ routeId, label, }: { routeId: string; label: string | undefined; }): void
 ```
 
+### useCachedAllPages
+```ts
+function useCachedAllPages<TItem>(input: { pluginId: string; name: string; filters: Record<string, unknown>; }): CachedRead<AllPagesData<TItem>>
+```
+
 ### useCrossAreaLink
 ```ts
 function useCrossAreaLink(): (to: string) => { to: string; state: OriginHistoryState; }
@@ -1262,7 +1267,7 @@ function useReportDefaultEnvironment({ source, environmentId, }: { source: Defau
 
 ### useReportEnvironmentDirectory
 ```ts
-function useReportEnvironmentDirectory({ environments, }: { environments: readonly EnvironmentEntry[]; }): void
+function useReportEnvironmentDirectory({ environments, }: { environments: readonly EnvironmentEntry[] | undefined; }): void
 ```
 
 ### useReportHomeAttention

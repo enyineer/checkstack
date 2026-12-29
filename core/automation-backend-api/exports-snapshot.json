@@ -61,6 +61,7 @@
       "LatestInstanceInput": "interface",
       "MaybePromise": "type",
       "MutateInput": "interface",
+      "NO_RUN_AS_PROBLEM": "const",
       "NumericStateConfig": "type",
       "NumericStatePayloadFields": "interface",
       "OnEntityChanged": "type",
@@ -78,6 +79,9 @@
       "RegisteredOutcome": "type",
       "RegisteredTrigger": "interface",
       "RemoveInput": "interface",
+      "RunAsAccess": "interface",
+      "RunAsRequirement": "interface",
+      "RunAsRule": "type",
       "StateOutcomeDefinition": "interface",
       "StateOutcomeSpec": "interface",
       "StringFieldOf": "type",
@@ -98,6 +102,7 @@
       "automationTemplateExtensionPoint": "const",
       "automationTriggerConfigsRef": "const",
       "automationTriggerExtensionPoint": "const",
+      "createRunAsAccess": "function",
       "defineAction": "function",
       "defineArtifactType": "function",
       "defineEntityTrigger": "function",
@@ -121,6 +126,8 @@
       "readConsumedArtifact": "function",
       "redactHeaders": "function",
       "redactSecretsInText": "function",
+      "refusedBy": "function",
+      "runAsProblems": "function",
       "toNumberOrNull": "function",
       "toTriggerDefinition": "function",
       "triggerPayloadSchema": "function",
@@ -132,6 +139,9 @@
       "AutomationHealthStateExtensionPoint": "interface",
       "AutomationHealthStateProvider": "interface",
       "automationHealthStateExtensionPoint": "const"
+    },
+    "./testing": {
+      "fakeRunAsAccess": "function"
     }
   },
   "patterns": []

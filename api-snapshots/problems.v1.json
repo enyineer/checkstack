@@ -1655,6 +1655,82 @@
         "type": "object"
       }
     },
+    "listActiveProblems": {
+      "input": {
+        "properties": {
+          "afterId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "problemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "episode": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "lastBadAt": {},
+            "muted": {
+              "type": "boolean"
+            },
+            "noticedAt": {},
+            "recovering": {
+              "type": "boolean"
+            },
+            "severity": {
+              "enum": [
+                "info",
+                "warning",
+                "error",
+                "critical"
+              ],
+              "type": "string"
+            },
+            "systemId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "systemId",
+            "title",
+            "severity",
+            "muted",
+            "episode",
+            "noticedAt",
+            "lastBadAt",
+            "recovering"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
     "listLinkedProblems": {
       "input": {
         "properties": {

@@ -955,6 +955,9 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "spanLimit": {
+            "type": "number"
+          },
           "spans": {
             "items": {
               "additionalProperties": false,

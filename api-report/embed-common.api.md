@@ -52,7 +52,7 @@ const ENTITY_LINK_PROVENANCE: readonly ["annotation", "imported", "suggestion"]
 
 ### EmbedApi
 ```ts
-const EmbedApi: ClientDefinition<{ listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAcce ...[len=7025 sha1=03b451688151]
+const EmbedApi: ClientDefinition<{ listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAcce ...[len=9589 sha1=57e119d46768]
 ```
 
 ### EmbedSurfaceToggle
@@ -402,7 +402,7 @@ const embedCapabilities: Record<"view" | "manage", CapabilityDefinition>
 
 ### embedContract
 ```ts
-const embedContract: { listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAccessRule[]; in ...[len=7012 sha1=444f3c39c002]
+const embedContract: { listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAccessRule[]; in ...[len=9576 sha1=2a14e92c0919]
 ```
 
 ### embedResource
@@ -417,12 +417,12 @@ const embedResourceTypes: { widget: ResourceType; }
 
 ### embedRoutes
 ```ts
-const embedRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on the tab and the status card of Backstage components and on the home page."; readonly icon: "Puzzle"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"] ...[len=2836 sha1=5c40280242ed]
+const embedRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on the tab and the status card of Backstage components and on the home page."; readonly icon: "Puzzle"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"] ...[len=3856 sha1=8992c11a658f]
 ```
 
 ### embedSettingsPage
 ```ts
-const embedSettingsPage: { readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on the tab and the status card of Backstage components and on the home page."; readonly icon: "Puzzle"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"]; readonly order: 30; re ...[len=2810 sha1=335640511cd6]
+const embedSettingsPage: { readonly pluginId: string; readonly id: "embeds"; readonly group: "organization"; readonly label: "Embeds"; readonly description: "Choose which widgets appear on the tab and the status card of Backstage components and on the home page."; readonly icon: "Puzzle"; readonly keywords: readonly ["widgets", "backstage", "surfaces", "embed", "home page"]; readonly order: 30; re ...[len=3830 sha1=02501621bfd4]
 ```
 
 ### embedSurfaceToggleSchema

@@ -5,9 +5,19 @@
 
 ## entry .
 
+### AcknowledgeSource
+```ts
+type AcknowledgeSource = z.infer<typeof AcknowledgeSourceSchema>;
+```
+
+### AcknowledgeSourceSchema
+```ts
+const AcknowledgeSourceSchema: z.ZodEnum<{ home: "home"; alert: "alert"; }>
+```
+
 ### AcknowledgeSystemInputSchema
 ```ts
-const AcknowledgeSystemInputSchema: z.ZodObject<{ systemId: z.ZodString; note: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const AcknowledgeSystemInputSchema: z.ZodObject<{ systemId: z.ZodString; note: z.ZodOptional<z.ZodString>; source: z.ZodDefault<z.ZodEnum<{ home: "home"; alert: "alert"; }>>; }, z.core.$strip>
 ```
 
 ### AcknowledgeSystemOutputSchema
@@ -412,7 +422,7 @@ const TriageAcknowledgementSchema: z.ZodObject<{ byUserId: z.ZodString; byName: 
 
 ### TriageApi
 ```ts
-const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19286 sha1=3afa63296963]
+const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19354 sha1=bbdebae1bbae]
 ```
 
 ### TriageCreatorIssueReader
@@ -887,12 +897,12 @@ const triageCapabilities: Record<"viewIssues" | "acknowledgeIssues" | "viewWalls
 
 ### triageContract
 ```ts
-const triageContract: { getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ g ...[len=19273 sha1=50b1dc535b1c]
+const triageContract: { getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ g ...[len=19341 sha1=342076c7a346]
 ```
 
 ### triageHooks
 ```ts
-const triageHooks: { readonly systemAcknowledged: Hook<{ systemId: string; userId: string; userName: string; acknowledgedAt: string; }>; }
+const triageHooks: { readonly systemAcknowledged: Hook<{ systemId: string; userId: string; userName: string; acknowledgedAt: string; source: "home" | "alert"; }>; }
 ```
 
 ### triageRoutes

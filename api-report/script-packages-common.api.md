@@ -187,7 +187,27 @@ type RegistryConfig = z.infer<typeof RegistryConfigSchema>;
 
 ### RegistryConfigSchema
 ```ts
-const RegistryConfigSchema: z.ZodObject<{ registryUrl: z.ZodDefault<z.ZodString>; scopedRegistries: z.ZodDefault<z.ZodArray<z.ZodObject<{ scope: z.ZodString; registryUrl: z.ZodString; }, z.core.$strip>>>; hasAuthToken: z.ZodDefault<z.ZodBoolean>; ignoreScripts: z.ZodDefault<z.ZodBoolean>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$strip>
+const RegistryConfigSchema: z.ZodObject<{ registryUrl: z.ZodDefault<z.ZodString>; scopedRegistries: z.ZodDefault<z.ZodArray<z.ZodObject<{ scope: z.ZodString; registryUrl: z.ZodString; hasAuthToken: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>>; hasAuthToken: z.ZodDefault<z.ZodBoolean>; ignoreScripts: z.ZodDefault<z.ZodBoolean>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$strip>
+```
+
+### RegistryPackageNameSchema
+```ts
+const RegistryPackageNameSchema: z.ZodString
+```
+
+### RegistryPackageVersionSchema
+```ts
+const RegistryPackageVersionSchema: z.ZodString
+```
+
+### RegistryTokenInputSchema
+```ts
+const RegistryTokenInputSchema: z.ZodString
+```
+
+### RegistryUrlInputSchema
+```ts
+const RegistryUrlInputSchema: z.ZodString
 ```
 
 ### SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL
@@ -235,14 +255,19 @@ type SatelliteSyncState = z.infer<typeof SatelliteSyncStateSchema>;
 const SatelliteSyncStateSchema: z.ZodObject<{ satelliteId: z.ZodString; lockfileHash: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ error: "error"; pending: "pending"; ready: "ready"; syncing: "syncing"; }>; errorMessage: z.ZodNullable<z.ZodString>; syncedAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; }, z.core.$strip>
 ```
 
+### ScopedRegistryInputSchema
+```ts
+const ScopedRegistryInputSchema: z.ZodObject<{ scope: z.ZodString; registryUrl: z.ZodString; authToken: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+```
+
 ### ScopedRegistrySchema
 ```ts
-const ScopedRegistrySchema: z.ZodObject<{ scope: z.ZodString; registryUrl: z.ZodString; }, z.core.$strip>
+const ScopedRegistrySchema: z.ZodObject<{ scope: z.ZodString; registryUrl: z.ZodString; hasAuthToken: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### ScriptPackagesApi
 ```ts
-const ScriptPackagesApi: ClientDefinition<{ listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; } ...[len=13429 sha1=03304b82dc79]
+const ScriptPackagesApi: ClientDefinition<{ listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; } ...[len=13676 sha1=a430b2d8253f]
 ```
 
 ### ScriptPackagesChangedPayloadSchema
@@ -272,7 +297,7 @@ const SearchPackagesOutputSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ 
 
 ### SetRegistryConfigInputSchema
 ```ts
-const SetRegistryConfigInputSchema: z.ZodObject<{ registryUrl: z.ZodOptional<z.ZodString>; scopedRegistries: z.ZodOptional<z.ZodArray<z.ZodObject<{ scope: z.ZodString; registryUrl: z.ZodString; }, z.core.$strip>>>; ignoreScripts: z.ZodOptional<z.ZodBoolean>; authToken: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const SetRegistryConfigInputSchema: z.ZodObject<{ registryUrl: z.ZodOptional<z.ZodString>; scopedRegistries: z.ZodOptional<z.ZodArray<z.ZodObject<{ scope: z.ZodString; registryUrl: z.ZodString; authToken: z.ZodOptional<z.ZodString>; }, z.core.$strip>>>; ignoreScripts: z.ZodOptional<z.ZodBoolean>; authToken: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### SizeCapConfig
@@ -335,9 +360,19 @@ function parseTypeAcquisitionPath(pathnameAfterPrefix: string): { lockfileHash: 
 const pluginMetadata: { pluginId: string; title: string; }
 ```
 
+### registryAddress
+```ts
+function registryAddress(url: string): string
+```
+
+### sameRegistryOrigin
+```ts
+function sameRegistryOrigin(a: string, b: string): boolean
+```
+
 ### sandboxFormValueToPolicyInput
 ```ts
-function sandboxFormValueToPolicyInput(value: z.output<typeof sandboxPolicyForm.schema>): SandboxPolicyInput
+function sandboxFormValueToPolicyInput(value: z.output<typeof sandboxPolicyForm.schema>): SandboxPolicyUpdate
 ```
 
 ### sandboxPolicyChangedHook
@@ -392,7 +427,7 @@ const scriptPackagesChangedHook: Hook<{ lockfileHash: string; }>
 
 ### scriptPackagesContract
 ```ts
-const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$st ...[len=13416 sha1=310045530cdc]
+const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$st ...[len=13663 sha1=c04a67818936]
 ```
 
 ### scriptPackagesRoutes

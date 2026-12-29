@@ -17,7 +17,7 @@ interface ActionError { message: string; code?: string; retryable?: boolean; }
 
 ### ActionExecutionContext
 ```ts
-interface ActionExecutionContext<TConfig = unknown> { config: TConfig; consumedArtifacts: Record<string, unknown>; scope?: ActionRunScope; runId: string; automationId: string; contextKey: string | null; runAs?: string | null; logger: Logger; getService: <T>(ref: ServiceRef<T>) => Promise<T>; rpcClient: RpcClient; }
+interface ActionExecutionContext<TConfig = unknown> { config: TConfig; consumedArtifacts: Record<string, unknown>; scope?: ActionRunScope; runId: string; automationId: string; contextKey: string | null; runAs?: string | null; runAsAccess?: RunAsAccess; logger: Logger; getService: <T>(ref: ServiceRef<T>) => Promise<T>; rpcClient: RpcClient; }
 ```
 
 ### ActionResult
@@ -137,7 +137,7 @@ interface DefineEntityInput<TState extends Record<string, unknown>> extends Enti
 
 ### DefineNumericStateTriggerInput
 ```ts
-interface DefineNumericStateTriggerInput<TPayload extends NumericStatePayloadFields> { id: string; label: Text; description?: Text; category: string; icon?: PluginIcon; hook: Hook<NoInfer<TPayload>>; payloadSchema: z.ZodType<TPayload>; readField(args: { payload: TPayload; field: string; }): number | null; describeInvalidField?(args: { field: string; }): string | undefined; contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"]; contextKeyLabel?: Text; aliases?: readonly string[]; }
+interface DefineNumericStateTriggerInput<TPayload extends NumericStatePayloadFields> { id: string; label: Text; description?: Text; category: string; icon?: PluginIcon; hook: Hook<NoInfer<TPayload>>; payloadSchema: z.ZodType<TPayload>; readField(args: { payload: TPayload; field: string; }): number | null; describeInvalidField?(args: { field: string; }): string | undefined; contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"]; contextKeyLabel?: Text; reads?: TriggerDefinition<TPayload, NumericStateConfig>["reads"]; visiblePayload?: TriggerDefinition<TPayload, NumericStateConfig>["visiblePayload"]; aliases?: readonly string[]; }
 ```
 
 ### DefinedAction
@@ -252,12 +252,12 @@ type EntityTriggerPayloadResult = { ok: true; payload: Record<string, unknown>; 
 
 ### EntityTriggerSpec
 ```ts
-interface EntityTriggerSpec<TState extends Record<string, unknown>, TPayload> { entity: EntityType<TState>; id: string; label: Text; description: Text; category: string; icon?: TriggerDefinition["icon"]; payloadSchema: z.ZodType<TPayload>; toPayload(changed: EntityChangeOf<TState>): MaybePromise<NoInfer<TPayload>>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; when(changed: EntityChangeOf<TState>): boolean; }
+interface EntityTriggerSpec<TState extends Record<string, unknown>, TPayload> { entity: EntityType<TState>; id: string; label: Text; description: Text; category: string; icon?: TriggerDefinition["icon"]; payloadSchema: z.ZodType<TPayload>; toPayload(changed: EntityChangeOf<TState>): MaybePromise<NoInfer<TPayload>>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; when(changed: EntityChangeOf<TState>): boolean; stillHolds?(args: { state: TState; payload: NoInfer<TPayload>; }): boolean; }
 ```
 
 ### EntityType
 ```ts
-interface EntityType<TState extends Record<string, unknown>> { readonly kind: EntityKind; readonly state: z.ZodType<TState>; readonly stateVersion?: number; }
+interface EntityType<TState extends Record<string, unknown>> { readonly kind: EntityKind; readonly state: z.ZodType<TState>; readonly stateVersion?: number; readRequires?(args: { id: string; state: TState; deleted: boolean; }): readonly RunAsRequirement[]; }
 ```
 
 ### EventOutcomeDefinition
@@ -292,7 +292,12 @@ type MaybePromise<T> = T | Promise<T>;
 
 ### MutateInput
 ```ts
-interface MutateInput<TState extends Record<string, unknown>> { id: string; opts?: EntityMutationOpts; apply: () => Promise<TState>; }
+interface MutateInput<TState extends Record<string, unknown>> { id: string; opts?: EntityMutationOpts; apply: () => Promise<TState>; previous?: () => Promise<TState | undefined>; }
+```
+
+### NO_RUN_AS_PROBLEM
+```ts
+const NO_RUN_AS_PROBLEM: "The automation has no service account whose permissions can be checked. Pick one under Run as."
 ```
 
 ### NumericStateConfig
@@ -380,6 +385,21 @@ interface RegisteredTrigger<TPayload = unknown, TConfig = unknown> extends Omit<
 interface RemoveInput { id: string; opts?: EntityMutationOpts; apply: () => Promise<void>; }
 ```
 
+### RunAsAccess
+```ts
+interface RunAsAccess { readonly principal: ApplicationUser; holdsRule(args: { rule: string; }): boolean; accessibleIds(requirement: RunAsRequirement): Promise<Set<string>>; }
+```
+
+### RunAsRequirement
+```ts
+interface RunAsRequirement { rule: RunAsRule; ids: readonly string[]; parentType?: ResourceType; creates?: true; globalRule?: true; }
+```
+
+### RunAsRule
+```ts
+type RunAsRule = Pick<AccessRule, "pluginId" | "resource" | "level" | "qualifiedId" | "resourceLabel" | "resourceLabelPlural">;
+```
+
 ### StateOutcomeDefinition
 ```ts
 interface StateOutcomeDefinition<TState extends OutcomeEntityState, TParams> extends OutcomeDefinitionBase<TState, TParams> { shape: "state"; holds: (input: { state: NoInfer<TState>; params: NoInfer<TParams>; }) => boolean; conditionLabel?: Text; conditionOnly?: boolean; heldSince?: (input: { entityId: string; state: NoInfer<TState>; params: NoInfer<TParams>; }) => Promise<Date | undefined>; }
@@ -407,7 +427,7 @@ interface TargetSystemsResolution { systemIds: ReadonlyArray<string>; unknownIds
 
 ### TriggerDefinition
 ```ts
-interface TriggerDefinition<TPayload = unknown, TConfig = void> extends Omit<RegistryDefinition<TConfig>, "config"> { id: string; category: string; pickerGroup?: TriggerPickerGroup; aliases?: readonly string[]; payloadSchema: z.ZodType<TPayload> | Versioned<TPayload>; config?: Versioned<TConfig>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; providesSubject?: "one" | "many"; connectionProviderId?: QualifiedProviderId; hook?: Hook<NoInfer<TPayload>>; setup?(params: Parameters<TriggerSetupFn<TPayload, TConfig>>[0]): Promise<TriggerTeardown>; evaluateConfig?(args: { payload: TPayload; config: TConfig; }): MaybePromise<boolean>; validateConfig?(args: { config: TConfig; }): ReadonlyArray<{ path: ReadonlyArray<string | number>; message: string; }>; projectPayload?(args: { payload: TPayload; config: TConfig; }): MaybePromise<TPayload>; outcome?: TriggerOutcomeDescriptor; }
+interface TriggerDefinition<TPayload = unknown, TConfig = void> extends Omit<RegistryDefinition<TConfig>, "config"> { id: string; category: string; pickerGroup?: TriggerPickerGroup; aliases?: readonly string[]; payloadSchema: z.ZodType<TPayload> | Versioned<TPayload>; config?: Versioned<TConfig>; contextKey?(args: { payload: TPayload; }): MaybePromise<string | undefined>; contextKeyLabel?: Text; p ...[len=1247 sha1=fd3ab1c8ed10]
 ```
 
 ### TriggerOutcomeDescriptor
@@ -457,7 +477,7 @@ const automationOutcomeExtensionPoint: ExtensionPoint<AutomationOutcomeExtension
 
 ### automationPrimitiveIds
 ```ts
-const automationPrimitiveIds: { readonly log: string; readonly notifyUser: string; readonly aiAnalyze: string; readonly openProblem: string; readonly closeProblem: string; readonly cron: string; readonly interval: string; readonly problemOpened: string; readonly problemRecovered: string; readonly problemFlapping: string; readonly problemResolved: string; readonly problemEscalated: string; }
+const automationPrimitiveIds: { readonly log: string; readonly notifyUser: string; readonly aiAnalyze: string; readonly openProblem: string; readonly closeProblem: string; readonly cron: string; readonly interval: string; readonly problemOpened: string; readonly problemRecovered: string; readonly problemFlapping: string; readonly problemResolved: string; readonly problemEscalated: string; readonly problemUnmuted: string; }
 ```
 
 ### automationTargetProviderExtensionPoint
@@ -480,6 +500,11 @@ const automationTriggerConfigsRef: ServiceRef<AutomationTriggerConfigReader>
 const automationTriggerExtensionPoint: ExtensionPoint<AutomationTriggerExtensionPoint>
 ```
 
+### createRunAsAccess
+```ts
+function createRunAsAccess({ principal, auth, }: { principal: ApplicationUser; auth: Pick<AuthService, "listAccessibleObjectIds">; }): RunAsAccess
+```
+
 ### defineAction
 ```ts
 function defineAction<TConfig, TArtifact = never>(definition: ActionDefinition<TConfig, TArtifact>): DefinedActionOf<TConfig, TArtifact>
@@ -497,12 +522,12 @@ function defineEntityTrigger<TState extends Record<string, unknown>, TPayload>(s
 
 ### defineEntityType
 ```ts
-function defineEntityType<TShape extends z.ZodRawShape>({ kind, state, stateVersion, }: { kind: EntityKind; state: z.ZodObject<TShape>; stateVersion?: number; }): EntityType<z.output<z.ZodObject<TShape>>> & { readonly state: z.ZodObject<TShape>; }
+function defineEntityType<TShape extends z.ZodRawShape>({ kind, state, stateVersion, readRequires, }: { kind: EntityKind; state: z.ZodObject<TShape>; stateVersion?: number; readRequires?: EntityType<z.output<z.ZodObject<TShape>>>["readRequires"]; }): EntityType<z.output<z.ZodObject<TShape>>> & { readonly state: z.ZodObject<TShape>; }
 ```
 
 ### defineNumericStateTrigger
 ```ts
-function defineNumericStateTrigger<TPayload extends NumericStatePayloadFields>({ id, label, description, category, icon, hook, payloadSchema, readField, describeInvalidField, contextKey, contextKeyLabel, aliases, }: DefineNumericStateTriggerInput<TPayload>): DefinedTriggerOf<TPayload, NumericStateConfig>
+function defineNumericStateTrigger<TPayload extends NumericStatePayloadFields>({ id, label, description, category, icon, hook, payloadSchema, readField, describeInvalidField, contextKey, contextKeyLabel, reads, visiblePayload, aliases, }: DefineNumericStateTriggerInput<TPayload>): DefinedTriggerOf<TPayload, NumericStateConfig>
 ```
 
 ### defineOutcome
@@ -598,6 +623,16 @@ function redactHeaders({ headers, }: { headers: Record<string, string> | undefin
 function redactSecretsInText({ text, secrets, }: { text: string; secrets: ReadonlyArray<string | undefined>; }): string
 ```
 
+### refusedBy
+```ts
+function refusedBy({ problems, }: { problems: readonly string[]; }): { ok: false; error: string; } | undefined
+```
+
+### runAsProblems
+```ts
+function runAsProblems({ runAsAccess, requires, }: { runAsAccess: RunAsAccess | undefined; requires: readonly RunAsRequirement[]; }): Promise<string[]>
+```
+
 ### toNumberOrNull
 ```ts
 function toNumberOrNull(value: unknown): number | null
@@ -621,5 +656,12 @@ function withEntityRemove<TState extends Record<string, unknown>>(args: { handle
 ### withEntityWrite
 ```ts
 function withEntityWrite<TState extends Record<string, unknown>>(args: { handle: EntityHandle<TState> | undefined; id: string; opts?: EntityMutationOpts; apply: () => Promise<TState>; }): Promise<void>
+```
+
+## entry ./testing
+
+### fakeRunAsAccess
+```ts
+function fakeRunAsAccess({ id, accessRules, roles, privateObjects, }?: { id?: string; accessRules?: string[]; roles?: Record<string, AccessLevel>; privateObjects?: string[]; }): RunAsAccess
 ```
 

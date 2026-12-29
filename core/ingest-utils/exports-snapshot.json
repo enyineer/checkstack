@@ -3,6 +3,7 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "BatchOutcome": "interface",
       "BodyTooLargeError": "class",
       "BufferPushResult": "interface",
       "DEFAULT_BUFFER_BYTE_CAP": "const",
@@ -20,6 +21,7 @@
       "IngestTokenLookup": "type",
       "IngestTokenRow": "interface",
       "MAX_COMPRESSED_BYTES": "const",
+      "MAX_CONCURRENT_LOOKUPS": "const",
       "MAX_INFLATED_BYTES": "const",
       "NEGATIVE_CACHE_MAX": "const",
       "NEGATIVE_CACHE_TTL_MS": "const",
@@ -45,7 +47,12 @@
       "protobufResponse": "function",
       "rateLimited": "function",
       "readCappedBody": "function",
-      "unauthorized": "function"
+      "refuseUnauthenticated": "function",
+      "storableKey": "function",
+      "storableRecord": "function",
+      "storableText": "function",
+      "unauthorized": "function",
+      "writeBatch": "function"
     },
     "./host": {
       "chunkTelemetryBatchItems": "function",

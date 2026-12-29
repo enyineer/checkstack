@@ -5,6 +5,11 @@
 
 ## entry .
 
+### BatchOutcome
+```ts
+interface BatchOutcome<Item, Result> { written: Result[]; dropped: Item[]; error?: unknown; }
+```
+
 ### BodyTooLargeError
 ```ts
 class BodyTooLargeError { cause?: unknown; constructor(message: string); message: string; name: string; readonly [BODY_TOO_LARGE_ERROR_BRAND]: true; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
@@ -90,6 +95,11 @@ interface IngestTokenRow { tokenId: string; resourceId: string; tokenHash: strin
 const MAX_COMPRESSED_BYTES: number
 ```
 
+### MAX_CONCURRENT_LOOKUPS
+```ts
+const MAX_CONCURRENT_LOOKUPS: 4
+```
+
 ### MAX_INFLATED_BYTES
 ```ts
 const MAX_INFLATED_BYTES: number
@@ -157,7 +167,7 @@ function constantTimeHexEqual(a: string, b: string): boolean
 
 ### createFlushLoop
 ```ts
-function createFlushLoop({ runCycle, intervalMs, }: { runCycle: () => Promise<void>; intervalMs: number; }): FlushLoop
+function createFlushLoop({ runCycle, intervalMs, onError, }: { runCycle: () => Promise<void>; intervalMs: number; onError?: (error: unknown) => void; }): FlushLoop
 ```
 
 ### createIngestAuthenticator
@@ -215,8 +225,33 @@ function rateLimited(retryAfterSeconds: number): Response
 function readCappedBody({ request, maxCompressedBytes, maxInflatedBytes, }: { request: Request; maxCompressedBytes?: number; maxInflatedBytes?: number; }): Promise<Uint8Array>
 ```
 
+### refuseUnauthenticated
+```ts
+function refuseUnauthenticated({ limiter, ip, now, reason, }: { limiter: PreAuthRateLimiter; ip: string | undefined; now: Date; reason: string; }): Response
+```
+
+### storableKey
+```ts
+function storableKey({ text, maxBytes, }: { text: string; maxBytes: number; }): string
+```
+
+### storableRecord
+```ts
+function storableRecord(record: Readonly<Record<string, unknown>>): Record<string, unknown>
+```
+
+### storableText
+```ts
+function storableText(text: string): string
+```
+
 ### unauthorized
 ```ts
 function unauthorized(reason: string): Response
+```
+
+### writeBatch
+```ts
+function writeBatch<Item, Result>({ items, write, retryDelaysMs, }: { items: Item[]; write: (items: Item[]) => Promise<Result>; retryDelaysMs?: readonly number[]; }): Promise<BatchOutcome<Item, Result>>
 ```
 

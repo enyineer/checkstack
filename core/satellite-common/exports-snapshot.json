@@ -67,9 +67,15 @@
       "satelliteTarget": "const"
     },
     "./host": {
+      "HANDSHAKE_TIMEOUT_MS": "const",
+      "MAX_FRAME_BYTES": "const",
       "RECONNECT_BASE_MS": "const",
       "RECONNECT_MAX_MS": "const",
+      "RESULT_ACK_TIMEOUT_MS": "const",
       "RESULT_BUFFER_CAPACITY": "const",
+      "RESULT_BUFFER_MAX_BYTES": "const",
+      "RESULT_MAX_ATTEMPTS": "const",
+      "RESULT_MAX_INFLIGHT": "const",
       "TELEMETRY_ACK_TIMEOUT_MS": "const",
       "TELEMETRY_BATCH_MAX_BYTES": "const",
       "TELEMETRY_BATCH_MAX_ITEMS": "const",

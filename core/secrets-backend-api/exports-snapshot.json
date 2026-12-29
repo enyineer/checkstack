@@ -3,6 +3,7 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "AuthorizeSettings": "type",
       "SecretBackend": "interface",
       "SecretBackendCapabilities": "type",
       "SecretBackendConnection": "interface",
@@ -12,7 +13,11 @@
       "SecretReferenceContributor": "interface",
       "SecretReferenceExtensionPoint": "interface",
       "SecretValue": "interface",
+      "SettingsChange": "interface",
+      "SettingsSecretVerdict": "type",
+      "assertSettingsSecretUse": "function",
       "collectSecretReferenceCandidates": "function",
+      "decideSettingsSecretUse": "function",
       "findSecretReferencePaths": "function",
       "secretBackendExtensionPoint": "const",
       "secretReferenceExtensionPoint": "const"

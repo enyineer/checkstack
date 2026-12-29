@@ -708,7 +708,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
                 kind: row.mutedByKind,
                 id: canReadMute({ muteKind: row.mutedByKind, muteId: row.mutedById })
                   ? row.mutedById
-                  : null,
+                  : "",
               }
             : null,
         events: events.rows.map((event) => ({

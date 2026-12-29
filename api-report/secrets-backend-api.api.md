@@ -5,6 +5,11 @@
 
 ## entry .
 
+### AuthorizeSettings
+```ts
+type AuthorizeSettings = (change: SettingsChange) => Promise<void>;
+```
+
 ### SecretBackend
 ```ts
 interface SecretBackend extends Omit<RegistryDefinition<unknown, SecretBackendCapabilities>, "config"> { capabilities: SecretBackendCapabilities; get(input: { name: string; signal?: AbortSignal; }): Promise<SecretValue | undefined>; set?(input: { name: string; value: string; description?: string; createdBy?: string; }): Promise<void>; delete?(input: { name: string; }): Promise<void>; list(input: { cursor?: string; limit: number; signal?: AbortSignal; }): Promise<SecretMetadataPage>; testConnection?(): Promise<ConnectionTestOutcome>; connection?: SecretBackendConnection; dispose?(): Promise<void> | void; }
@@ -50,9 +55,29 @@ interface SecretReferenceExtensionPoint { register(contributor: SecretReferenceC
 interface SecretValue { value: string; version?: string; expiresAt?: Date; }
 ```
 
+### SettingsChange
+```ts
+interface SettingsChange { schema: z.ZodType; stored: Record<string, unknown> | undefined; incoming: Record<string, unknown>; }
+```
+
+### SettingsSecretVerdict
+```ts
+type SettingsSecretVerdict = { allowed: true; } | { allowed: false; reason: "forbidden" | "unreadable"; message: string; } | { allowed: false; reason: "reenter"; fields: string[]; };
+```
+
+### assertSettingsSecretUse
+```ts
+function assertSettingsSecretUse({ context, what, ...change }: SettingsChange & { context: Pick<RpcContext, "auth" | "user">; what: string; }): Promise<void>
+```
+
 ### collectSecretReferenceCandidates
 ```ts
 function collectSecretReferenceCandidates({ objects, objectType, secretNames, }: { objects: ReadonlyArray<{ id: string; name: string; href?: string; value: unknown; }>; objectType: string; secretNames?: readonly string[]; }): SecretReferenceCandidate[]
+```
+
+### decideSettingsSecretUse
+```ts
+function decideSettingsSecretUse({ principal, secretReadScope, schema, stored, incoming, }: SettingsChange & { principal: SecretReferencePrincipal | undefined; secretReadScope: ReadScope; }): Promise<SettingsSecretVerdict>
 ```
 
 ### findSecretReferencePaths

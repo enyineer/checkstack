@@ -162,7 +162,7 @@ const OfflineManifestSchema: z.ZodObject<{ format: z.ZodLiteral<"checkstack-offl
 
 ### OutboundProxyApi
 ```ts
-const OutboundProxyApi: ClientDefinition<{ planDownload: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ url: z.ZodString; }, z.core.$strip>, z.ZodObject<{ original: z.ZodString; candidates: z.ZodArray<z.ZodObject<{ url: z.ZodString; mirrorRuleId: z.ZodOptional<z.ZodString>; mirrorRuleName: z.ZodOptional<z.ZodString>; direct: z.ZodBoolean; sendsCredentials: z.ZodBoolean; }, z.core.$strip>>;  ...[len=12802 sha1=4b3297a1b908]
+const OutboundProxyApi: ClientDefinition<{ planDownload: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ url: z.ZodString; }, z.core.$strip>, z.ZodObject<{ original: z.ZodString; candidates: z.ZodArray<z.ZodObject<{ url: z.ZodString; mirrorRuleId: z.ZodOptional<z.ZodString>; mirrorRuleName: z.ZodOptional<z.ZodString>; direct: z.ZodBoolean; sendsCredentials: z.ZodBoolean; }, z.core.$strip>>;  ...[len=15332 sha1=6017ff1622c0]
 ```
 
 ### OutboundProxySettings
@@ -297,12 +297,12 @@ const outboundProxyCapabilities: Record<"manage", CapabilityDefinition>
 
 ### outboundProxyContract
 ```ts
-const outboundProxyContract: { planDownload: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ url: z.ZodString; }, z.core.$strip>, z.ZodObject<{ original: z.ZodString; candidates: z.ZodArray<z.ZodObject<{ url: z.ZodString; mirrorRuleId: z.ZodOptional<z.ZodString>; mirrorRuleName: z.ZodOptional<z.ZodString>; direct: z.ZodBoolean; sendsCredentials: z.ZodBoolean; }, z.core.$strip>>; proxy: z.Zod ...[len=12789 sha1=a244e2b1150c]
+const outboundProxyContract: { planDownload: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ url: z.ZodString; }, z.core.$strip>, z.ZodObject<{ original: z.ZodString; candidates: z.ZodArray<z.ZodObject<{ url: z.ZodString; mirrorRuleId: z.ZodOptional<z.ZodString>; mirrorRuleName: z.ZodOptional<z.ZodString>; direct: z.ZodBoolean; sendsCredentials: z.ZodBoolean; }, z.core.$strip>>; proxy: z.Zod ...[len=15319 sha1=5b1ade697544]
 ```
 
 ### outboundProxyRoutes
 ```ts
-const outboundProxyRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "outbound-proxy"; readonly group: "platform"; readonly label: "Outbound network"; readonly description: "How Checkstack reaches the internet: proxy, trusted certificates and download mirrors."; readonly icon: "Network"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["pr ...[len=21854 sha1=43ed782f8613]
+const outboundProxyRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "outbound-proxy"; readonly group: "platform"; readonly label: "Outbound network"; readonly description: "How Checkstack reaches the internet: proxy, trusted certificates and download mirrors."; readonly icon: "Network"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["pr ...[len=27566 sha1=6473c40329bc]
 ```
 
 ### outboundProxySettings
@@ -312,7 +312,7 @@ const outboundProxySettings: SettingsDefinition<z.ZodObject<{ proxyUrl: z.ZodOpt
 
 ### outboundProxySettingsPage
 ```ts
-const outboundProxySettingsPage: { readonly pluginId: string; readonly id: "outbound-proxy"; readonly group: "platform"; readonly label: "Outbound network"; readonly description: "How Checkstack reaches the internet: proxy, trusted certificates and download mirrors."; readonly icon: "Network"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["proxy", "egress", "HTTPS_P ...[len=21936 sha1=30544a03ff49]
+const outboundProxySettingsPage: { readonly pluginId: string; readonly id: "outbound-proxy"; readonly group: "platform"; readonly label: "Outbound network"; readonly description: "How Checkstack reaches the internet: proxy, trusted certificates and download mirrors."; readonly icon: "Network"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["proxy", "egress", "HTTPS_P ...[len=29448 sha1=b7ced2e87525]
 ```
 
 ### pemProblemMessage

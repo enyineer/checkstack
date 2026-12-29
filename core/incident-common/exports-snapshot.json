@@ -90,7 +90,8 @@
       "parseIncidentReference": "function",
       "pluginMetadata": "const",
       "problemEventUpdateText": "function",
-      "problemLinkedUpdateText": "function"
+      "problemLinkedUpdateText": "function",
+      "systemIdsOfIncidentEvent": "function"
     }
   },
   "patterns": []

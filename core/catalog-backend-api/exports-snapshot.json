@@ -16,6 +16,7 @@
       "SystemSituationPart": "interface",
       "defineSituationRelay": "function",
       "defineSystemHubChangeHook": "function",
+      "onCatalogResourceDeleted": "function",
       "systemHubExtensionPoint": "const",
       "withSystemSituationRelay": "function"
     }

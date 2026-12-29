@@ -11,6 +11,7 @@
       "TlsTrust": "interface",
       "connectGuardedTcp": "function",
       "connectGuardedTls": "function",
+      "createSerialQueue": "function",
       "describeTlsPeer": "function",
       "resolveGuardedTarget": "function",
       "upgradeToTls": "function"

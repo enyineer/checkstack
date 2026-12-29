@@ -32,7 +32,7 @@ interface CachePlugin<Config = unknown> extends RegistryDefinition<Config, Cache
 
 ### CacheProvider
 ```ts
-interface CacheProvider { get<T>(args: { key: string; }): Promise<T | undefined>; set<T>(args: { key: string; value: T; ttlMs?: number; }): Promise<void>; delete(args: { key: string; }): Promise<void>; deleteByPrefix(args: { prefix: string; }): Promise<number>; has(args: { key: string; }): Promise<boolean>; testConnection?(): Promise<ConnectionTestOutcome>; close?(): Promise<void>; getStats?(): Promise<CacheStats>; listEntries?(args: ListEntriesOptions): Promise<ListEntriesResult>; }
+interface CacheProvider { get<T>(args: { key: string; }): Promise<T | undefined>; set<T>(args: { key: string; value: T; ttlMs?: number; }): Promise<void>; delete(args: { key: string; }): Promise<void>; deleteByPrefix(args: { prefix: string; }): Promise<number>; has(args: { key: string; }): Promise<boolean>; isShared?(): boolean; testConnection?(): Promise<ConnectionTestOutcome>; close?(): Promise<void>; getStats?(): Promise<CacheStats>; listEntries?(args: ListEntriesOptions): Promise<ListEntriesResult>; }
 ```
 
 ### CacheStats

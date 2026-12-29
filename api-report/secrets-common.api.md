@@ -102,7 +102,7 @@ type SecretUsage = z.infer<typeof secretUsageSchema>;
 
 ### SecretsApi
 ```ts
-const SecretsApi: ClientDefinition<{ listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z. ...[len=6987 sha1=20ff2c0d1bbb]
+const SecretsApi: ClientDefinition<{ listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; timesUnknown: z.ZodOptional<z.ZodBoolean>; rotateEveryDays ...[len=7010 sha1=cfacaf7f862b]
 ```
 
 ### SecretsBackendConfigValues
@@ -115,9 +115,29 @@ type SecretsBackendConfigValues = z.infer<typeof secretsBackendConfigValuesSchem
 type SecretsBackendInfo = z.infer<typeof secretsBackendInfoSchema>;
 ```
 
+### StoredSecretAuthorization
+```ts
+type StoredSecretAuthorization = { allowed: true; } | { allowed: false; secretFields: string[]; destinationFields: string[]; message: string; };
+```
+
+### StoredSecretRedirect
+```ts
+interface StoredSecretRedirect { kind: "destination" | "moved" | "code"; secretFields: string[]; changedFields: string[]; }
+```
+
+### StoredSecretScope
+```ts
+interface StoredSecretScope { path: string; schema: z.ZodTypeAny; stored: unknown; incoming: unknown; }
+```
+
 ### authorizeSecretReferences
 ```ts
 function authorizeSecretReferences({ principal, holdsGlobalManage, previous, next, }: { principal: SecretReferencePrincipal | undefined; holdsGlobalManage: boolean; previous: unknown; next: unknown; }): SecretReferenceAuthorization
+```
+
+### authorizeStoredSecretUse
+```ts
+function authorizeStoredSecretUse({ principal, holdsGlobalManage, scopes, isStoredHandle, }: { principal: SecretReferencePrincipal | undefined; holdsGlobalManage: boolean; scopes: readonly StoredSecretScope[]; isStoredHandle?: (value: string) => boolean; }): StoredSecretAuthorization
 ```
 
 ### backendConfigDtoSchema
@@ -160,9 +180,19 @@ function countSecretReferences({ usage, secretName, }: { usage: SecretUsage; sec
 const envNameSchema: z.ZodString
 ```
 
-### holdsSecretUseRule
+### findAddedSecretReferences
 ```ts
-function holdsSecretUseRule(principal: SecretReferencePrincipal | undefined): boolean
+function findAddedSecretReferences({ previous, next, }: { previous: unknown; next: unknown; }): string[]
+```
+
+### findStoredSecretRedirects
+```ts
+function findStoredSecretRedirects({ scopes, isStoredHandle, }: { scopes: readonly StoredSecretScope[]; isStoredHandle?: (value: string) => boolean; }): StoredSecretRedirect[]
+```
+
+### formatStoredSecretRedirects
+```ts
+function formatStoredSecretRedirects({ redirects, }: { redirects: readonly StoredSecretRedirect[]; }): string
 ```
 
 ### internalSecretName
@@ -183,6 +213,11 @@ function isInternalSecretName(name: string): boolean
 ### isSecretReference
 ```ts
 function isSecretReference(value: string): boolean
+```
+
+### maskAroundSecretReferences
+```ts
+function maskAroundSecretReferences({ value, mask, }: { value: string; mask: string; }): { text: string; literals: string[]; }
 ```
 
 ### maskScriptRunOutput
@@ -232,12 +267,12 @@ const secretEnvValueSchema: z.ZodUnion<readonly [z.ZodString, z.ZodString]>
 
 ### secretListItemSchema
 ```ts
-const secretListItemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z.ZodNullable<z.ZodDate>; rotationStatus: z.ZodEnum<{ unknown: "unknown"; none: "none"; ok: "ok"; due: "due"; overdue: "overdue"; }>; nextRotationAt: z.ZodNullable<z.ZodDate>; }, z.core.$strip>
+const secretListItemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; timesUnknown: z.ZodOptional<z.ZodBoolean>; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z.ZodNullable<z.ZodDate>; rotationStatus: z.ZodEnum<{ unknown: "unknown"; none: "none"; ok: "ok"; due: "due"; overdue: "overdue"; }>; nextRotationAt: z.ZodNullable<z.ZodDate>; }, z.core.$strip>
 ```
 
 ### secretMetadataSchema
 ```ts
-const secretMetadataSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>
+const secretMetadataSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; timesUnknown: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### secretNameSchema
@@ -312,7 +347,7 @@ const secretsChangedPayloadSchema: z.ZodObject<{ name: z.ZodString; change: z.Zo
 
 ### secretsContract
 ```ts
-const secretsContract: { listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z.ZodNullable< ...[len=6974 sha1=ab1c573e0b8a]
+const secretsContract: { listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; timesUnknown: z.ZodOptional<z.ZodBoolean>; rotateEveryDays: z.ZodNulla ...[len=6997 sha1=7552368e5787]
 ```
 
 ### secretsReferenceRule
@@ -345,8 +380,18 @@ const secretsSettingsPage: { readonly pluginId: string; readonly id: "secrets"; 
 const setBackendConfigInputSchema: z.ZodObject<{ activeBackend: z.ZodString; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>
 ```
 
+### splitSecretReferences
+```ts
+function splitSecretReferences(value: string): Array<{ text: string; isReference: boolean; }>
+```
+
 ### testBackendInputSchema
 ```ts
 const testBackendInputSchema: z.ZodObject<{ backend: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>
+```
+
+### withStoredSecrets
+```ts
+function withStoredSecrets({ values, storedSecretFields, }: { values: Record<string, unknown>; storedSecretFields: readonly string[]; }): Record<string, unknown>
 ```
 

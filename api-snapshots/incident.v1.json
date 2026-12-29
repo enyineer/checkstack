@@ -1430,6 +1430,15 @@
     "listIncidents": {
       "input": {
         "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
           "includeResolved": {
             "type": "boolean"
           },

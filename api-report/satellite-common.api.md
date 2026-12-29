@@ -22,7 +22,7 @@ type CoreToSatelliteMessage = z.infer<typeof CoreToSatelliteMessageSchema>;
 
 ### CoreToSatelliteMessageSchema
 ```ts
-const CoreToSatelliteMessageSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"authenticated">; satelliteId: z.ZodString; assignments: z.ZodArray<z.ZodObject<{ configId: z.ZodString; systemId: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.Z ...[len=7137 sha1=f3114cae6d63]
+const CoreToSatelliteMessageSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"authenticated">; satelliteId: z.ZodString; assignments: z.ZodArray<z.ZodObject<{ configId: z.ZodString; systemId: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.Z ...[len=7377 sha1=5f15bce4feb4]
 ```
 
 ### CreateSatelliteSchema
@@ -67,7 +67,7 @@ const SATELLITE_PROTOCOL_VERSION: 1
 
 ### SATELLITE_STATUS_CHANGED
 ```ts
-const SATELLITE_STATUS_CHANGED: Signal<{ satelliteId: string; status: "offline" | "online"; name: string; region: string; }>
+const SATELLITE_STATUS_CHANGED: Signal<{ satelliteId: string; status: "offline" | "online"; }>
 ```
 
 ### Satellite
@@ -77,7 +77,7 @@ type Satellite = z.infer<typeof SatelliteSchema>;
 
 ### SatelliteApi
 ```ts
-const SatelliteApi: ClientDefinition<{ listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUni ...[len=8056 sha1=49cb27bf28a5]
+const SatelliteApi: ClientDefinition<{ listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUni ...[len=8144 sha1=7605ccaab947]
 ```
 
 ### SatelliteAssignment
@@ -122,7 +122,7 @@ interface SatelliteResource { satelliteId: string; satelliteName: string; }
 
 ### SatelliteRunResultSchema
 ```ts
-const SatelliteRunResultSchema: z.ZodObject<{ status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; latencyMs: z.ZodNumber; message: z.ZodOptional<z.ZodString>; metadata: z.ZodObject<{ connected: z.ZodBoolean; connectionTimeMs: z.ZodOptional<z.ZodNumber>; timings: z.ZodOptional<z.ZodObject<{ dnsMs: z.ZodOptional<z.ZodNumber>; connectMs: z.ZodOptional<z.ZodNumber>; tlsMs: z.ZodOptional<z.ZodNumber>; waitMs: z.ZodOptional<z.ZodNumber>; transferMs: z.ZodOptional<z.ZodNumber>; processingMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; collectors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; error: z.ZodOptional<z.ZodString>; transport: z.ZodOptional<z.ZodObject<{ stage: z.ZodEnum<{ connect: "connect"; dns: "dns"; tls: "tls"; request: "request"; response: "response"; }>; timedOut: z.ZodBoolean; message: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>; }, z.core.$strip>
+const SatelliteRunResultSchema: z.ZodObject<{ status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; latencyMs: z.ZodNumber; message: z.ZodOptional<z.ZodString>; metadata: z.ZodObject<{ connected: z.ZodBoolean; connectionTimeMs: z.ZodOptional<z.ZodNumber>; timings: z.ZodOptional<z.ZodObject<{ dnsMs: z.ZodOptional<z.ZodNumber>; connectMs: z.ZodOptional<z.ZodNumber>; tlsMs: z.ZodOptional<z.ZodNumber>; waitMs: z.ZodOptional<z.ZodNumber>; transferMs: z.ZodOptional<z.ZodNumber>; processingMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; collectors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; error: z.ZodOptional<z.ZodString>; transport: z.ZodOptional<z.ZodObject<{ stage: z.ZodEnum<{ connect: "connect"; dns: "dns"; tls: "tls"; request: "request"; response: "response"; }>; timedOut: z.ZodBoolean; message: z.ZodString; target: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>; }, z.core.$strip>
 ```
 
 ### SatelliteRunStatusSchema
@@ -177,7 +177,7 @@ type SatelliteToCoreMessage = z.infer<typeof SatelliteToCoreMessageSchema>;
 
 ### SatelliteToCoreMessageSchema
 ```ts
-const SatelliteToCoreMessageSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"authenticate">; clientId: z.ZodString; token: z.ZodString; capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObject<{ ready: z.ZodLiteral<true>; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{  ...[len=5459 sha1=07b81950dfa8]
+const SatelliteToCoreMessageSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"authenticate">; clientId: z.ZodString; token: z.ZodString; capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObject<{ ready: z.ZodLiteral<true>; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{  ...[len=5677 sha1=080ac5cedfb2]
 ```
 
 ### SatelliteWithStatus
@@ -222,7 +222,7 @@ type TestResultMessage = z.infer<typeof TestResultMessageSchema>;
 
 ### TestResultMessageSchema
 ```ts
-const TestResultMessageSchema: z.ZodObject<{ type: z.ZodLiteral<"test_result">; correlationId: z.ZodString; result: z.ZodOptional<z.ZodObject<{ type: z.ZodLiteral<"result">; configId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; latencyMs: z.ZodOptional<z.ZodNumber>; result: z.ZodOptional<z.ZodObject<{ status: z.ZodEn ...[len=1425 sha1=095bb2e4cb11]
+const TestResultMessageSchema: z.ZodObject<{ type: z.ZodLiteral<"test_result">; correlationId: z.ZodString; result: z.ZodOptional<z.ZodObject<{ type: z.ZodLiteral<"result">; configId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; latencyMs: z.ZodOptional<z.ZodNumber>; result: z.ZodOptional<z.ZodObject<{ status: z.ZodEn ...[len=1534 sha1=f02a5d2ab01f]
 ```
 
 ### TestRunMessage
@@ -277,7 +277,7 @@ const satelliteCollapseKey: (entityIds_0: string, ...entityIds: string[]) => str
 
 ### satelliteContract
 ```ts
-const satelliteContract: { listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObj ...[len=8043 sha1=23f0bf61280c]
+const satelliteContract: { listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObj ...[len=8131 sha1=c40b3581d549]
 ```
 
 ### satelliteHooks

@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "DIGEST_MAX_ITEMS": "const",
+      "DeliveryReportService": "interface",
       "DirectAcknowledgeService": "interface",
       "ErasedNotificationSendContext": "type",
       "ErasedNotificationStrategy": "interface",
@@ -88,6 +89,7 @@
       "createRuleGatedAccessResolver": "function",
       "createWebhookFetch": "function",
       "defineNotificationStrategy": "function",
+      "deliveryReportServiceRef": "const",
       "directAcknowledgeServiceRef": "const",
       "escapeHtml": "function",
       "failureOfStatus": "function",
@@ -109,6 +111,7 @@
       "plainTextMessageFormat": "const",
       "postJson": "function",
       "principalKey": "function",
+      "readErrorText": "function",
       "resolveNotificationInstructions": "function",
       "safeHttpUrl": "function",
       "sanitizeEmailHtml": "function",
@@ -116,6 +119,7 @@
       "toRichDigest": "function",
       "toRichNotification": "function",
       "truncateText": "function",
+      "urlHostForLog": "function",
       "validateWebhookUrl": "function"
     }
   },

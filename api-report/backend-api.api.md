@@ -102,7 +102,7 @@ interface ConfigSecretLeaf { path: SecretPathSegment[]; secretId: string | undef
 
 ### ConfigService
 ```ts
-interface ConfigService { set<T>(args: { id: string; config: Versioned<T>; data: T; complete?: boolean; }): Promise<void>; get<T>(args: { id: string; config: Versioned<T>; }): Promise<T | undefined>; getMany<T>(args: { entries: ReadonlyArray<{ id: string; config: Versioned<T>; }>; }): Promise<Map<string, T>>; getRedacted<T>(args: { id: string; config: Versioned<T>; }): Promise<Partial<T> | undefined>; delete(args: { id: string; }): Promise<void>; list(): Promise<string[]>; }
+interface ConfigService { set<T>(args: { id: string; config: Versioned<T>; data: T; complete?: boolean; }): Promise<void>; get<T>(args: { id: string; config: Versioned<T>; }): Promise<T | undefined>; getMany<T>(args: { entries: ReadonlyArray<{ id: string; config: Versioned<T>; }>; onUnreadable?: (args: { id: string; error: unknown; }) => void; }): Promise<Map<string, T>>; getRedacted<T>(args: { id: string; config: Versioned<T>; }): Promise<Partial<T> | undefined>; delete(args: { id: string; }): Promise<void>; list(): Promise<string[]>; }
 ```
 
 ### ConfigValidationIssue
@@ -143,11 +143,6 @@ type CreateOwnedRegistryOptions<TDefinition> = CommonRegistryOptions<TDefinition
 ### DEFAULT_EGRESS_DENY_CIDRS
 ```ts
 const DEFAULT_EGRESS_DENY_CIDRS: readonly string[]
-```
-
-### DEFAULT_MAX_REQUEST_BODY_BYTES
-```ts
-const DEFAULT_MAX_REQUEST_BODY_BYTES: number
 ```
 
 ### DEFAULT_RETRY_AFTER_MS
@@ -445,6 +440,11 @@ interface OwnedRegistryEntry<TDefinition> { id: string; localId: string; definit
 type OwnedRegistryIdMode = "prefix" | "verify" | "legacy" | "global";
 ```
 
+### PEER_IP_HEADER
+```ts
+const PEER_IP_HEADER: "x-checkstack-peer-ip"
+```
+
 ### PlatformInfo
 ```ts
 interface PlatformInfo { readonly releaseVersion: string; listLoadedPlugins(): Promise<LoadedPluginInfo[]>; }
@@ -468,6 +468,11 @@ interface PluginInstallerExtensionPoint { register(installer: PluginInstaller): 
 ### PluginReadinessCheck
 ```ts
 type PluginReadinessCheck = { name: string; label: Text; critical?: boolean; check: (context: { signal: AbortSignal; }) => Promise<{ ok: boolean; message?: string; }>; };
+```
+
+### ProcedureEffect
+```ts
+type ProcedureEffect = (AiReadTool | AiWriteTool)["effect"];
 ```
 
 ### PublicHostMatch
@@ -572,7 +577,7 @@ interface ResolvedTarget { host: string; ip: string; family: 4 | 6; }
 
 ### ResourceInheritanceEdge
 ```ts
-interface ResourceInheritanceEdge { childType: ResourceType; parentType: string; kind: InheritanceKind; parentsOf(args: { childIds: string[]; }): Promise<Map<string, string[]>>; childrenOf(args: { parentIds: string[]; }): Promise<Map<string, string[]>>; }
+interface ResourceInheritanceEdge { childType: ResourceType; parentType: string; kind: InheritanceKind; parentsOf(args: { childIds: string[]; }): Promise<Map<string, string[]>>; childrenOf(args: { parentIds: string[]; }): Promise<Map<string, string[]>>; viaContainers?: ContainerLinks; }
 ```
 
 ### ResourceLifecycleEvent
@@ -582,7 +587,7 @@ type ResourceLifecycleEvent = "created" | "updated" | "deleted";
 
 ### ResourceRegistration
 ```ts
-interface ResourceRegistration { provide: (runtime: ResourceRuntime) => void; linksChanged: () => Promise<void>; }
+interface ResourceRegistration { provide: (runtime: ResourceRuntime) => void; linksChanged: () => Promise<void>; beforeLinksChange: (args: { id: string; parentIds: readonly string[]; }) => Promise<void>; beforeLeave: (args: { container: ParentContainer; ids: string[]; }) => Promise<void>; regrouped: () => Promise<void>; }
 ```
 
 ### ResourceResolver
@@ -592,7 +597,7 @@ interface ResourceResolver { readAccess?: AccessRule; resolve(args: { ids: strin
 
 ### ResourceRuntime
 ```ts
-interface ResourceRuntime { resolver?: Omit<ResourceResolver, "readAccess">; links?: Pick<ResourceInheritanceEdge, "parentsOf" | "childrenOf">; }
+interface ResourceRuntime { resolver?: Omit<ResourceResolver, "readAccess">; links?: Pick<ResourceInheritanceEdge, "parentsOf" | "childrenOf" | "viaContainers">; }
 ```
 
 ### RpcClient
@@ -727,7 +732,7 @@ interface UserRpcContext extends RpcContext { user: RealUser; }
 
 ### UserTokenCredential
 ```ts
-type UserTokenCredential = { kind: "personal-access-token"; tokenId: string; } | { kind: "oauth-token"; scopes: readonly string[]; };
+type UserTokenCredential = { kind: "personal-access-token"; tokenId: string; } | { kind: "oauth-token"; scopes: readonly string[]; grantedRules: readonly string[]; maxEffect: ProcedureEffect; };
 ```
 
 ### VerificationChallengeInfo
@@ -827,7 +832,7 @@ function contributionHandle<T>({ point, handle, plugin, }: { point: Pick<Extensi
 
 ### coreHooks
 ```ts
-const coreHooks: { readonly accessRulesRegistered: Hook<{ pluginId: string; accessRules: { id: string; resource: string; resourceLabel: string; resourceLabelPlural: string; pluginId: string; qualifiedId: string; level: "read" | "operate" | "manage"; description: string; isPublic?: boolean | undefined; teamScopable?: true | undefined; }[]; }>; readonly configUpdated: Hook<{ pluginId: string; key: s ...[len=1583 sha1=170ea554f512]
+const coreHooks: { readonly accessRulesRegistered: Hook<{ pluginId: string; accessRules: { id: string; resource: string; resourceLabel: string; resourceLabelPlural: string; pluginId: string; qualifiedId: string; level: "read" | "operate" | "manage"; description: string; isPublic?: boolean | undefined; teamScopable?: true | undefined; }[]; }>; readonly configUpdated: Hook<{ pluginId: string; key: s ...[len=1637 sha1=6018539931c3]
 ```
 
 ### coreServices
@@ -883,6 +888,16 @@ function createTDigest(): TDigestSketch
 ### createUserScopedRpcClient
 ```ts
 function createUserScopedRpcClient({ internalUrl, forwardHeaders, }: { internalUrl: string; forwardHeaders: Record<string, string>; }): RpcClient
+```
+
+### credentialAllowsEffect
+```ts
+function credentialAllowsEffect({ user, effect, }: { user: AuthUser | undefined; effect: ProcedureEffect; }): boolean
+```
+
+### credentialCoversRule
+```ts
+function credentialCoversRule({ user, rule, }: { user: AuthUser | undefined; rule: string; }): boolean
 ```
 
 ### describeTransportFailure
@@ -945,6 +960,11 @@ function healStoredConfigs({ owner, configService, configs, advisoryLock, logger
 function implementContract<C extends AnyContractRouter>(contract: C): ImplementerInternal<WithoutSettings<C>, RpcContext, RpcContext>
 ```
 
+### isDelegatedCaller
+```ts
+function isDelegatedCaller(user: AuthUser | undefined): boolean
+```
+
 ### isServiceAllowedByScope
 ```ts
 function isServiceAllowedByScope({ pluginId, serviceScope, }: { pluginId: string; serviceScope: readonly string[] | undefined; }): boolean
@@ -998,6 +1018,11 @@ function legacyRename({ to }: { to: string; }): LegacyProcedure
 ### legacyWholeList
 ```ts
 function legacyWholeList({ to, key }: { to: string; key?: string; }): LegacyProcedure
+```
+
+### listAccessibleInBatches
+```ts
+function listAccessibleInBatches({ objectIds, list, }: { objectIds: Iterable<string>; list: (batch: string[]) => Promise<string[]>; }): Promise<string[]>
 ```
 
 ### listConfigSecrets
@@ -1344,7 +1369,7 @@ interface ShellScriptRunOptions { script: string; timeoutMs: number; cwd?: strin
 
 ### ShellScriptRunResult
 ```ts
-interface ShellScriptRunResult { exitCode: number; stdout: string; stderr: string; timedOut: boolean; outputTruncated?: boolean; sandbox?: EffectiveSandbox; }
+interface ShellScriptRunResult { exitCode: number; stdout: string; stderr: string; timedOut: boolean; error?: string; outputTruncated?: boolean; sandbox?: EffectiveSandbox; }
 ```
 
 ### ShellScriptRunner

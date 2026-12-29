@@ -154,6 +154,7 @@
       "describePublicAccessGap": "function",
       "findPublicAccessGaps": "function",
       "framesToTable": "function",
+      "isAdditive": "function",
       "mergePoints": "function",
       "migrateStoredDocument": "function",
       "parseOptions": "function",

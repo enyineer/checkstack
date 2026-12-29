@@ -12,9 +12,13 @@
       "LinkedStreamItem": "interface",
       "LinkedStreamsCard": "function",
       "LinkedStreamsCardProps": "interface",
+      "ListPage": "interface",
       "ListedStream": "interface",
       "ListedStreamSummary": "interface",
+      "LoadOlderFooter": "function",
+      "NewerItemsButton": "function",
       "NoStreamsState": "function",
+      "OlderPages": "interface",
       "SampleRateInput": "function",
       "SampleRateInputProps": "interface",
       "SignalsScopeNotice": "function",
@@ -47,6 +51,7 @@
       "UpdateTelemetrySource": "type",
       "WebhookInfo": "type",
       "default": "const",
+      "useOlderPages": "function",
       "useStreamSettingsPart": "function"
     }
   },

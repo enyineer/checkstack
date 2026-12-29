@@ -228,6 +228,7 @@
       "useApi": "function",
       "useBreadcrumbInsert": "function",
       "useBreadcrumbLabel": "function",
+      "useCachedAllPages": "function",
       "useCrossAreaLink": "function",
       "useDeclarePageSubjects": "function",
       "useDeclarePageWithoutContent": "function",
@@ -319,6 +320,7 @@
       "revealTarget": "function",
       "searchMentions": "function",
       "unregisterDisplayNameNamespace": "function",
+      "useKnownEnvironments": "function",
       "useRuntimeConfigContext": "function",
       "useRuntimeConfigLoading": "function",
       "withRedirectHash": "function"

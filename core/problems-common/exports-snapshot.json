@@ -3,7 +3,10 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "ACTIVE_PROBLEMS_PAGE": "const",
       "ACTIVE_PROBLEM_STATES": "const",
+      "ActiveProblem": "type",
+      "ActiveProblemSchema": "const",
       "DEFAULT_PROBLEM_RETENTION_DAYS": "const",
       "DiffFact": "interface",
       "DiffGroup": "interface",
@@ -19,6 +22,7 @@
       "FindingState": "type",
       "FindingStateSchema": "const",
       "JsonObjectSchema": "const",
+      "ListActiveProblemsInputSchema": "const",
       "ListProblemsInput": "type",
       "ListProblemsInputSchema": "const",
       "ListRecurringProblemsInput": "type",

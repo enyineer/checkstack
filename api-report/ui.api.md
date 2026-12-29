@@ -897,7 +897,7 @@ function EditorBody({ index, children, className, }: { index: EditorSectionIndex
 
 ### EditorForm
 ```ts
-interface EditorForm<TData, TForm> { form: TForm; setForm: (next: TForm | ((previous: TForm) => TForm)) => void; patch: (change: Partial<TForm>) => void; fillDefaults: (fill: (value: TForm) => TForm) => void; data: TData | undefined; isLoading: boolean; isError: boolean; isDenied: boolean; error: unknown; refetch: () => void; isSeeded: boolean; baseline: TForm; dirty: boolean; reset: () => void; markSaved: () => void; isSubmitting: boolean; submit: (run: (form: TForm) => Promise<unknown>) => Promise<boolean>; }
+interface EditorForm<TData, TForm> { form: TForm; setForm: (next: TForm | ((previous: TForm) => TForm)) => void; patch: (change: Partial<TForm>) => void; fillDefaults: (fill: (value: TForm) => TForm) => void; data: TData | undefined; isLoading: boolean; isError: boolean; isDenied: boolean; error: unknown; refetch: () => void; isSeeded: boolean; baseline: TForm; dirty: boolean; reset: () => void; markSaved: (saved?: TForm) => void; isSubmitting: boolean; submit: (run: (form: TForm) => Promise<unknown>) => Promise<boolean>; }
 ```
 
 ### EditorIssue
@@ -912,7 +912,7 @@ interface EditorKeyMeta { dataUpdatedAt: number; }
 
 ### EditorLoaderOptions
 ```ts
-interface EditorLoaderOptions { gcTime: 0; }
+interface EditorLoaderOptions { gcTime: 0; keepOnError: true; }
 ```
 
 ### EditorLoaderResult
@@ -1467,12 +1467,12 @@ type LucideIconName = keyof typeof icons;
 
 ### Markdown
 ```ts
-function Markdown({ children, className, size, resolveMention, }: MarkdownProps): JSX.Element
+function Markdown({ children, className, size, resolveMention, images, }: MarkdownProps): JSX.Element
 ```
 
 ### MarkdownBlock
 ```ts
-function MarkdownBlock({ children, className, size, prose, resolveMention, }: MarkdownBlockProps): JSX.Element
+function MarkdownBlock({ children, className, size, prose, resolveMention, images, }: MarkdownBlockProps): JSX.Element
 ```
 
 ### MarkdownBlockProps
@@ -1497,7 +1497,7 @@ interface MarkdownMentionOption { key: string; label: string; description?: stri
 
 ### MarkdownProps
 ```ts
-interface MarkdownProps { children: string; className?: string; size?: "sm" | "md" | "lg"; resolveMention?: MentionResolver; }
+interface MarkdownProps { children: string; className?: string; size?: "sm" | "md" | "lg"; resolveMention?: MentionResolver; images?: "load" | "link"; }
 ```
 
 ### MentionResolver
@@ -3455,6 +3455,11 @@ function findFieldElement({ id }: { id: string; }): HTMLElement | undefined
 const focusRing: "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 ```
 
+### followLoaded
+```ts
+function followLoaded<T extends Record<string, unknown>>({ draft, before, next, }: { draft: T; before: T; next: T; }): T
+```
+
 ### formatBytes
 ```ts
 function formatBytes(bytes: number, opts?: FormatBytesOptions): string
@@ -4107,7 +4112,7 @@ const usePerformance: () => PerformanceContextValue
 
 ### useSaveShortcut
 ```ts
-function useSaveShortcut({ onSave, enabled, settling, }: { onSave: () => void; enabled?: boolean; settling?: boolean; }): void
+function useSaveShortcut({ onSave, pending, enabled, settling, }: { onSave: () => void; pending: boolean; enabled?: boolean; settling?: boolean; }): void
 ```
 
 ### useSchemaFormSections
@@ -4148,6 +4153,11 @@ function useStepPanelItem({ itemId, rowId, }: { itemId: string; rowId: string; }
 ### useStepper
 ```ts
 function useStepper({ count, initial, }: { count: number; initial?: number; }): UseStepperResult
+```
+
+### useTextDraft
+```ts
+function useTextDraft<T>({ value, toText, parse, onValueChange, }: { value: T; toText: (value: T) => string; parse: (text: string) => T; onValueChange: (value: T) => void; }): { text: string; setText: (text: string) => void; settle: () => void; }
 ```
 
 ### useTheme

@@ -1754,6 +1754,9 @@
               }
             ]
           },
+          "activeProviderUsesPlatformSpeech": {
+            "type": "boolean"
+          },
           "hasPhoneNumber": {
             "type": "boolean"
           },
@@ -1827,6 +1830,7 @@
         "required": [
           "tts",
           "activeProviderId",
+          "activeProviderUsesPlatformSpeech",
           "hasPhoneNumber",
           "speech"
         ],

@@ -32,7 +32,7 @@ interface DuplicateAction { kind: "name" | "href"; value: string; landmark: stri
 
 ### GateHarness
 ```ts
-interface GateHarness { hold: (rules: readonly string[]) => void; holdTeam: (team: { types?: readonly string[]; canCreate?: boolean; }) => void; setQueryData: (data: Record<string, unknown>) => void; setApi: (refId: string, value: unknown) => void; calls: RecordedCall[]; reset: () => void; useApi: (ref: { id: string; }) => unknown; usePluginClient: (definition: ClientDefinitionLike) => unknown; }
+interface GateHarness { hold: (rules: readonly string[]) => void; holdTeam: (team: { types?: readonly string[]; canCreate?: boolean; }) => void; setQueryData: (data: Record<string, unknown>) => void; setMutationErrors: (errors: Record<string, Error>) => void; setApi: (refId: string, value: unknown) => void; calls: RecordedCall[]; reset: () => void; useApi: (ref: { id: string; }) => unknown; usePluginClient: (definition: ClientDefinitionLike) => unknown; }
 ```
 
 ### GateMatrix

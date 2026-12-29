@@ -3,6 +3,8 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "AcknowledgeSource": "type",
+      "AcknowledgeSourceSchema": "const",
       "AcknowledgeSystemInputSchema": "const",
       "AcknowledgeSystemOutputSchema": "const",
       "COVERAGE_GAP_PARAM": "const",

@@ -9,6 +9,7 @@
       "satelliteCapabilityExtensionPoint": "const"
     },
     "./host": {
+      "SatelliteAssignedCheck": "type",
       "SatelliteCheckBridge": "interface",
       "SatelliteCheckBridgeRegistry": "interface",
       "SatelliteConfigSecrets": "interface",

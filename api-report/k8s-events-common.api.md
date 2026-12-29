@@ -50,6 +50,11 @@ const K8S_EVENTS_SELECTOR_MAX_CHARS: 2048
 const K8S_EVENTS_SOURCE_TYPE_ID: string
 ```
 
+### K8S_EVENTS_TRUNCATED_MESSAGE
+```ts
+const K8S_EVENTS_TRUNCATED_MESSAGE: "The Kubernetes events pull found more events than it may read or emit, so some recent events are missing. Narrow the stream with a namespace or a field selector, or raise the maximum events per pull."
+```
+
 ### K8S_EVENTS_TYPE_ID
 ```ts
 const K8S_EVENTS_TYPE_ID: "k8s-events"

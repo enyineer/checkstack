@@ -314,13 +314,11 @@
                 "name": {
                   "maxLength": 214,
                   "minLength": 1,
-                  "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
                   "type": "string"
                 },
                 "version": {
-                  "maxLength": 64,
+                  "maxLength": 256,
                   "minLength": 1,
-                  "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z-.]+)?$",
                   "type": "string"
                 }
               },
@@ -377,6 +375,9 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "bunLock": {
+            "type": "string"
+          },
           "entries": {
             "items": {
               "additionalProperties": false,
@@ -393,13 +394,11 @@
                 "name": {
                   "maxLength": 214,
                   "minLength": 1,
-                  "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
                   "type": "string"
                 },
                 "version": {
-                  "maxLength": 64,
+                  "maxLength": 256,
                   "minLength": 1,
-                  "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z-.]+)?$",
                   "type": "string"
                 }
               },
@@ -480,6 +479,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "hasAuthToken": {
+                  "type": "boolean"
+                },
                 "registryUrl": {
                   "format": "uri",
                   "maxLength": 2000,
@@ -932,7 +934,6 @@
                 "name": {
                   "maxLength": 214,
                   "minLength": 1,
-                  "pattern": "^(?:@[a-z0-9-~][a-z0-9-._~]*\\/)?[a-z0-9-~][a-z0-9-._~]*$",
                   "type": "string"
                 },
                 "version": {
@@ -1026,6 +1027,10 @@
           "scopedRegistries": {
             "items": {
               "properties": {
+                "authToken": {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
                 "registryUrl": {
                   "format": "uri",
                   "maxLength": 2000,
@@ -1067,6 +1072,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "hasAuthToken": {
+                  "type": "boolean"
+                },
                 "registryUrl": {
                   "format": "uri",
                   "maxLength": 2000,
@@ -1190,34 +1198,76 @@
             "additionalProperties": false,
             "properties": {
               "cpuSeconds": {
-                "exclusiveMinimum": 0,
-                "maximum": 3600,
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "maximum": 3600,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "maxFileSizeBytes": {
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991,
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "maxOpenFiles": {
-                "exclusiveMinimum": 0,
-                "maximum": 1048576,
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "maximum": 1048576,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "maxOutputBytes": {
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991,
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "maxProcesses": {
-                "exclusiveMinimum": 0,
-                "maximum": 65536,
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "maximum": 65536,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "memoryBytes": {
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991,
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "type": "object"

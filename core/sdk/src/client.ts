@@ -1550,7 +1550,7 @@ export interface CheckstackClient {
      */
     getRunCaptures: InferClient<typeof HealthCheckApi>["getRunCaptures"];
     /**
-     * Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95).
+     * Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95; p95 is left out where only daily summaries are left,….
      */
     getRunStats: InferClient<typeof HealthCheckApi>["getRunStats"];
     /**
@@ -2037,7 +2037,7 @@ export interface CheckstackClient {
     updateLink: InferClient<typeof MaintenanceApi>["updateLink"];
     /**
      * Change a maintenance window's title, schedule, systems or settings.
-     * Side effects: Fires the maintenance updated trigger when state changed. Invalidates the maintenance caches and broadcasts a realtime refresh signal.
+     * Side effects: Fires the maintenance updated trigger when state changed. Invalidates the maintenance caches and broadcasts a realtime refresh signal. New times can put the window back to scheduled: a running one that now starts later, or a completed one that now ends in the future.
      */
     updateMaintenance: InferClient<typeof MaintenanceApi>["updateMaintenance"];
   };
@@ -2201,7 +2201,7 @@ export interface CheckstackClient {
      */
     unstar: InferClient<typeof NavigationApi>["unstar"];
   };
-  notification: Omit<InferClient<typeof NotificationApi>, "claimChatLink" | "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listChannelIdentities" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "markAsRead" | "notifyFollowers" | "notifyUsers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "testDeliveryStrategy" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources" | "vouchChannelIdentity"> & {
+  notification: Omit<InferClient<typeof NotificationApi>, "claimChatLink" | "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listChannelIdentities" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "listUsersWithoutAlertChannel" | "markAsRead" | "notifyFollowers" | "notifyUsers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "testDeliveryStrategy" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources" | "vouchChannelIdentity"> & {
     /**
      * Claim the chat account of a team channel click for the signed-in user.
      * Side effects: Records the claim for 15 minutes; a later claim on the same chat account replaces it.
@@ -2350,13 +2350,17 @@ export interface CheckstackClient {
      */
     listTeamFollows: InferClient<typeof NotificationApi>["listTeamFollows"];
     /**
+     * Of these users, the ones no channel outside the app can reach (service only).
+     */
+    listUsersWithoutAlertChannel: InferClient<typeof NotificationApi>["listUsersWithoutAlertChannel"];
+    /**
      * Mark one notification or a whole thread as read.
      * Side effects: Updates read state, invalidates the caller's notification caches and sends a realtime read signal to their open clients.
      */
     markAsRead: InferClient<typeof NotificationApi>["markAsRead"];
     /**
      * Notify everyone who follows what a notification is about.
-     * Side effects: Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients. Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule. Also dispatches to the registered audience sinks. With an `idempotencyKey`, a sink that fails makes the call throw after the in-app deliveries, so a retry with the same key reaches only the sinks that did not deliver.
+     * Side effects: Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients. Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule. Also dispatches to the registered audience sinks (readers without an account), unless `externalBody` is null. With an `idempotencyKey`, a sink that fails makes the call throw after the in-app deliveries, so a retry with the same key reaches only the sinks that did not deliver.
      */
     notifyFollowers: InferClient<typeof NotificationApi>["notifyFollowers"];
     /**
@@ -2514,7 +2518,7 @@ export interface CheckstackClient {
      */
     vouchChannelIdentity: InferClient<typeof NotificationApi>["vouchChannelIdentity"];
   };
-  oncall: Omit<InferClient<typeof OncallApi>, "acknowledgeNotifiedPage" | "acknowledgePage" | "addOverride" | "createPagingSyncTarget" | "createPolicy" | "createSchedule" | "deletePagingSyncTarget" | "deletePolicy" | "deleteSchedule" | "getPage" | "getPolicy" | "getSchedule" | "listAttachmentsForSchedule" | "listExternalPeople" | "listPages" | "listPagingSyncConnections" | "listPagingSyncProviders" | "listPagingSyncServices" | "listPagingSyncTargets" | "listPolicies" | "listProviderConnections" | "listProviderSchedules" | "listScheduleProviders" | "listSchedules" | "listShifts" | "listUsableServiceSecrets" | "myShifts" | "pageSystem" | "previewPolicyWarnings" | "removeGroupAttachment" | "removeOverride" | "removeSystemAttachment" | "removeTeamAttachment" | "resolvePage" | "setExternalUserMapping" | "setGroupAttachment" | "setSystemAttachment" | "setTeamAttachment" | "testPagingSyncConnection" | "testScheduleProvider" | "updatePagingSyncTarget" | "updatePolicy" | "updateSchedule" | "whoIsOnCallForGroup" | "whoIsOnCallForGroups" | "whoIsOnCallForSchedules" | "whoIsOnCallForSystem" | "whoIsOnCallForTeam"> & {
+  oncall: Omit<InferClient<typeof OncallApi>, "acknowledgeNotifiedPage" | "acknowledgePage" | "addOverride" | "createPagingSyncTarget" | "createPolicy" | "createSchedule" | "deletePagingSyncTarget" | "deletePolicy" | "deleteSchedule" | "getPage" | "getPolicy" | "getSchedule" | "listAttachmentsForSchedule" | "listExternalPeople" | "listPages" | "listPagingSyncConnections" | "listPagingSyncProviders" | "listPagingSyncServices" | "listPagingSyncTargets" | "listPolicies" | "listProviderConnections" | "listProviderSchedules" | "listScheduleProviders" | "listSchedules" | "listShifts" | "listUsableServiceSecrets" | "myShifts" | "pageSystem" | "previewPolicyWarnings" | "previewScheduleWarnings" | "removeGroupAttachment" | "removeOverride" | "removeSystemAttachment" | "removeTeamAttachment" | "resolvePage" | "setExternalUserMapping" | "setGroupAttachment" | "setSystemAttachment" | "setTeamAttachment" | "testPagingSyncConnection" | "testScheduleProvider" | "updatePagingSyncTarget" | "updatePolicy" | "updateSchedule" | "whoIsOnCallForGroup" | "whoIsOnCallForGroups" | "whoIsOnCallForSchedules" | "whoIsOnCallForSystem" | "whoIsOnCallForTeam"> & {
     /**
      * Acknowledge an on-call alert that was sent to you, without the operate permission..
      * Side effects: Stops the pending escalation, makes the caller the problem's responder and acknowledges the system on Home.
@@ -2638,9 +2642,13 @@ export interface CheckstackClient {
      */
     pageSystem: InferClient<typeof OncallApi>["pageSystem"];
     /**
-     * Who a policy would reach that can only acknowledge the on-call alerts sent to them..
+     * Who a policy would reach that can only acknowledge the on-call alerts sent to them, or that no channel outside Checkstack reaches..
      */
     previewPolicyWarnings: InferClient<typeof OncallApi>["previewPolicyWarnings"];
+    /**
+     * Which people of a rotation no notification channel outside Checkstack reaches..
+     */
+    previewScheduleWarnings: InferClient<typeof OncallApi>["previewScheduleWarnings"];
     /**
      * Remove a group's own attachment..
      * Side effects: Removes or irreversibly changes stored data.
@@ -2828,7 +2836,7 @@ export interface CheckstackClient {
      */
     uninstall: InferClient<typeof PluginManagerApi>["uninstall"];
   };
-  problems: Omit<InferClient<typeof ProblemsApi>, "getProblem" | "getProblemCounts" | "getRetentionSettings" | "listLinkedProblems" | "listProblemKinds" | "listProblems" | "listRecurringProblems" | "setProblemResponder" | "setRetentionSettings"> & {
+  problems: Omit<InferClient<typeof ProblemsApi>, "getProblem" | "getProblemCounts" | "getRetentionSettings" | "listActiveProblems" | "listLinkedProblems" | "listProblemKinds" | "listProblems" | "listRecurringProblems" | "setProblemResponder" | "setRetentionSettings"> & {
     /**
      * Get one problem with its evidence, timeline and links.
      */
@@ -2841,6 +2849,10 @@ export interface CheckstackClient {
      * Get how many days closed problems (with their timeline and links) are kept before they are deleted.
      */
     getRetentionSettings: InferClient<typeof ProblemsApi>["getRetentionSettings"];
+    /**
+     * List the problems that are not over (service only).
+     */
+    listActiveProblems: InferClient<typeof ProblemsApi>["listActiveProblems"];
     /**
      * List problems linked to an object, such as an incident.
      */
@@ -3217,7 +3229,7 @@ export interface CheckstackClient {
     setCustomDomain: InferClient<typeof StatusPageApi>["setCustomDomain"];
     /**
      * Subscribe an email address to a published status page (public).
-     * Side effects: For a published page that accepts subscriptions, stores the subscriber and, when verification is required, sends a verification email; otherwise activates it immediately. Re-subscribing an active address only updates its categories and systems.
+     * Side effects: For a published page that accepts subscriptions, stores the subscriber and, when verification is required, sends a verification email; otherwise activates it immediately. For an address that is already active, mails a link that applies the new categories and systems. Nothing changes before it is opened.
      */
     subscribeToStatusPage: InferClient<typeof StatusPageApi>["subscribeToStatusPage"];
     /**

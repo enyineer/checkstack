@@ -67,7 +67,7 @@ const UpdateOutcomeSchema: z.ZodEnum<{ error: "error"; ok: "ok"; }>
 
 ### UpdatesApi
 ```ts
-const UpdatesApi: ClientDefinition<{ getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, $ZodTypeInternals<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseL ...[len=3541 sha1=8fc9e1ac7866]
+const UpdatesApi: ClientDefinition<{ getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ stable: "stable"; rc: "rc"; }>>; notifyAdmins: ZodDefault<ZodBoolean>; }, $strip>>, SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ st ...[len=4409 sha1=187ce0946e28]
 ```
 
 ### UpdatesFollowResource
@@ -167,7 +167,7 @@ const updatesCollapseKey: (entityIds_0: string, ...entityIds: string[]) => strin
 
 ### updatesContract
 ```ts
-const updatesContract: { getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, $ZodTypeInternals<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable ...[len=3528 sha1=4c66b131c04e]
+const updatesContract: { getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ stable: "stable"; rc: "rc"; }>>; notifyAdmins: ZodDefault<ZodBoolean>; }, $strip>>, SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ stable: "stabl ...[len=4396 sha1=fac39ac22b2b]
 ```
 
 ### updatesRoutes
@@ -182,7 +182,7 @@ const updatesSettings: SettingsDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.
 
 ### updatesSettingsSection
 ```ts
-const updatesSettingsSection: { readonly pageId: "about"; readonly pluginId: string; readonly section: { readonly id: "updates"; readonly label: "Updates"; readonly description: "Whether Checkstack looks for a newer release on GitHub, and which releases count."; readonly keywords: readonly ["update", "upgrade", "release", "version", "notify", "update check", "what changed", "migration"]; readonly  ...[len=1762 sha1=0b3680e7775f]
+const updatesSettingsSection: { readonly pageId: "about"; readonly pluginId: string; readonly section: { readonly id: "updates"; readonly label: "Updates"; readonly description: "Whether Checkstack looks for a newer release on GitHub, and which releases count."; readonly keywords: readonly ["update", "upgrade", "release", "version", "notify", "update check", "what changed", "migration"]; readonly  ...[len=2222 sha1=dd481472dea1]
 ```
 
 ### updatesTarget

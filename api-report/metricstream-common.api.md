@@ -67,7 +67,7 @@ type GetMetricBucketsByLabelResult = z.infer<typeof GetMetricBucketsByLabelResul
 
 ### GetMetricBucketsByLabelResultSchema
 ```ts
-const GetMetricBucketsByLabelResultSchema: z.ZodObject<{ grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; unit: z.ZodOptional<z.ZodNullable<z.ZodString>>; groups: z.ZodArray<z.ZodObject<{ value: z.ZodNullable<z.ZodString>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>>; other: z.ZodNullable<z.ZodObject<{ valueCount: z.ZodNumber; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>>; seriesLimit: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+const GetMetricBucketsByLabelResultSchema: z.ZodObject<{ grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; unit: z.ZodOptional<z.ZodNullable<z.ZodString>>; groups: z.ZodArray<z.ZodObject<{ value: z.ZodNullable<z.ZodString>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; increasePerSecond: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>>; other: z.ZodNullable<z.ZodObject<{ valueCount: z.ZodNumber; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; increasePerSecond: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>>; seriesLimit: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### GetMetricBucketsByLabelSchema
@@ -82,7 +82,7 @@ type GetMetricBucketsResult = z.infer<typeof GetMetricBucketsResultSchema>;
 
 ### GetMetricBucketsResultSchema
 ```ts
-const GetMetricBucketsResultSchema: z.ZodObject<{ grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; unit: z.ZodOptional<z.ZodNullable<z.ZodString>>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; }, z.core.$strip>>; exemplars: z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; }, z.core.$strip>>; seriesLimit: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+const GetMetricBucketsResultSchema: z.ZodObject<{ grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; unit: z.ZodOptional<z.ZodNullable<z.ZodString>>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; increasePerSecond: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; exemplars: z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; }, z.core.$strip>>; seriesLimit: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### GetMetricBucketsSchema
@@ -282,7 +282,7 @@ const METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER: OptionsResolverRef
 
 ### METRICSTREAM_IMPORTANT_EVENT
 ```ts
-const METRICSTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; type: "silence" | "silence_recovered" | "series_cap" | "scrape_failing"; title: string; }>
+const METRICSTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; type: "silence" | "silence_recovered" | "series_cap" | "scrape_failing"; }>
 ```
 
 ### METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER
@@ -367,7 +367,7 @@ type MetricBucketPoint = z.infer<typeof MetricBucketPointSchema>;
 
 ### MetricBucketPointSchema
 ```ts
-const MetricBucketPointSchema: z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; }, z.core.$strip>
+const MetricBucketPointSchema: z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; increasePerSecond: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### MetricKind
@@ -497,7 +497,7 @@ const MetricWindowResultSchema: z.ZodObject<{ lastValue: z.ZodNumber; avgValue: 
 
 ### MetricstreamApi
 ```ts
-const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=18281 sha1=21f41f8e3a9d]
+const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=18468 sha1=785ec07599c6]
 ```
 
 ### MetricstreamForwardBatch
@@ -817,7 +817,7 @@ const metricstreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### metricstreamContract
 ```ts
-const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMin ...[len=18268 sha1=053af89c9f83]
+const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMin ...[len=18455 sha1=9d7f89d59665]
 ```
 
 ### metricstreamProblemCollapseKey
@@ -842,7 +842,7 @@ const metricstreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<
 
 ### metricstreamSettingsSection
 ```ts
-const metricstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "metric-streams"; readonly label: "Metric streams"; readonly description: "Metric streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["metrics", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly proce ...[len=2994 sha1=448f48d02aff]
+const metricstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "metric-streams"; readonly label: "Metric streams"; readonly description: "Metric streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["metrics", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly proce ...[len=3040 sha1=c3714e5659bf]
 ```
 
 ### metricstreamStreamStoryLink

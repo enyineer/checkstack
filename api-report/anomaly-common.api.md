@@ -7,7 +7,7 @@
 
 ### ANOMALY_BASELINE_UPDATED
 ```ts
-const ANOMALY_BASELINE_UPDATED: Signal<{ systemId: string; configurationId: string; environmentId: string | null; fieldPath: string; mean: number; stdDev: number; sampleCount: number; }>
+const ANOMALY_BASELINE_UPDATED: Signal<{ systemId: string; configurationId: string; environmentId: string | null; fieldPath: string; }>
 ```
 
 ### ANOMALY_DIRECTIONS
@@ -67,7 +67,7 @@ const ANOMALY_TREND_DETECTED: Signal<{ systemId: string; anomalyId: string; fiel
 
 ### AnomalyApi
 ```ts
-const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17439 sha1=9ec92b1385bd]
+const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17527 sha1=d049661b14cc]
 ```
 
 ### AnomalyBaselineDto
@@ -162,7 +162,7 @@ type AnomalyMetadata = z.infer<typeof AnomalyMetadataSchema>;
 
 ### AnomalyMetadataSchema
 ```ts
-const AnomalyMetadataSchema: z.ZodObject<{ trendData: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; relatedAnomalies: z.ZodOptional<z.ZodArray<z.ZodString>>; recentSamples: z.ZodOptional<z.ZodArray<z.ZodNumber>>; stableDriftRunCount: z.ZodOptional<z.ZodNumber>; }, z.core.$catchall<z.ZodUnknown>>
+const AnomalyMetadataSchema: z.ZodObject<{ trendData: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; relatedAnomalies: z.ZodOptional<z.ZodArray<z.ZodString>>; recentSamples: z.ZodOptional<z.ZodArray<z.ZodNumber>>; stableDriftRunCount: z.ZodOptional<z.ZodNumber>; settledLevel: z.ZodOptional<z.ZodNumber>; settledDrift: z.ZodOptional<z.ZodBoolean>; }, z.core.$catchall<z.ZodUnknown>>
 ```
 
 ### AnomalyNotificationMuteDtoSchema
@@ -302,7 +302,7 @@ const anomalyCollapseKey: (entityIds_0: string, ...entityIds: string[]) => strin
 
 ### anomalyContract
 ```ts
-const anomalyContract: { getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "dr ...[len=17426 sha1=335e6d2823e7]
+const anomalyContract: { getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "dr ...[len=17514 sha1=15b798c5e280]
 ```
 
 ### anomalyDirectionWord
@@ -360,6 +360,21 @@ const anomalyTourContribution: TourContribution
 function appendRecentSample(existing: number[] | undefined, value: number): number[]
 ```
 
+### baselineWindowMs
+```ts
+function baselineWindowMs({ window }: { window: string | undefined; }): number
+```
+
+### collectorFieldPath
+```ts
+function collectorFieldPath({ collectorId, instanceId, fieldName, }: { collectorId: string; instanceId?: string; fieldName: string; }): string
+```
+
+### collectorPathOwner
+```ts
+function collectorPathOwner({ fieldPath }: { fieldPath: string; }): string
+```
+
 ### computeDominance
 ```ts
 function computeDominance(values: (string | boolean | number)[]): { dominantValue?: string | boolean | number; dominantRatio?: number; }
@@ -393,6 +408,11 @@ function describeAnomalyReading({ fieldPath, observedValue, baselineValue, }: { 
 ### detectDrift
 ```ts
 function detectDrift({ slope, stdDev, sampleCount, direction, sensitivity, threshold, mean, minAbsoluteDelta, minRelativeDelta, }: DriftDetectionInput): DriftDetectionResult
+```
+
+### fieldOverrideFor
+```ts
+function fieldOverrideFor({ fieldOverrides, path, }: { fieldOverrides: Readonly<Record<string, AnomalyFieldConfig>> | undefined; path: string; }): AnomalyFieldConfig | undefined
 ```
 
 ### fieldUnitOf
@@ -445,6 +465,11 @@ function parseFieldPath(fieldPath: string): { label: string; source: string; str
 const pluginMetadata: { pluginId: string; title: string; }
 ```
 
+### resolveAssignmentSettings
+```ts
+function resolveAssignmentSettings({ templateConfig, assignmentConfig, }: { templateConfig: AnomalySettings | undefined; assignmentConfig: PartialAnomalySettings | undefined; }): { notify: boolean; baselineWindowMs: number; }
+```
+
 ### resolveEffectiveConfig
 ```ts
 function resolveEffectiveConfig(path: string, templateConfig?: AnomalySettings, assignmentConfig?: Partial<AnomalySettings>, schemaDefaults?: SchemaDefaults): EffectiveConfig
@@ -468,5 +493,15 @@ function sensitivityLevelOf(multiplier: AnomalySensitivityMultiplier): AnomalySe
 ### sensitivityMultiplier
 ```ts
 function sensitivityMultiplier(level: AnomalySensitivity): AnomalySensitivityMultiplier
+```
+
+### settledLevelOf
+```ts
+function settledLevelOf(samples: readonly number[]): number
+```
+
+### sharedFieldPath
+```ts
+function sharedFieldPath({ fieldPath }: { fieldPath: string; }): string
 ```
 

@@ -74,6 +74,9 @@
       "anomalyStateToKind": "function",
       "anomalyTourContribution": "const",
       "appendRecentSample": "function",
+      "baselineWindowMs": "function",
+      "collectorFieldPath": "function",
+      "collectorPathOwner": "function",
       "computeDominance": "function",
       "computeLinearRegressionSlope": "function",
       "computeMean": "function",
@@ -81,6 +84,7 @@
       "computeThresholds": "function",
       "describeAnomalyReading": "function",
       "detectDrift": "function",
+      "fieldOverrideFor": "function",
       "fieldUnitOf": "function",
       "formatAnomalyValue": "function",
       "hasChangedSinceSuppression": "function",
@@ -91,11 +95,14 @@
       "metricAnomalyProblem": "const",
       "parseFieldPath": "function",
       "pluginMetadata": "const",
+      "resolveAssignmentSettings": "function",
       "resolveEffectiveConfig": "function",
       "roundAnomalyValue": "function",
       "sensitivityFromMultiplier": "function",
       "sensitivityLevelOf": "function",
-      "sensitivityMultiplier": "function"
+      "sensitivityMultiplier": "function",
+      "settledLevelOf": "function",
+      "sharedFieldPath": "function"
     }
   },
   "patterns": []

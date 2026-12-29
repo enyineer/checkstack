@@ -12,6 +12,7 @@
       "K8S_EVENTS_NAMESPACE_MAX_CHARS": "const",
       "K8S_EVENTS_SELECTOR_MAX_CHARS": "const",
       "K8S_EVENTS_SOURCE_TYPE_ID": "const",
+      "K8S_EVENTS_TRUNCATED_MESSAGE": "const",
       "K8S_EVENTS_TYPE_ID": "const",
       "K8sEventsConfig": "type",
       "K8sEventsPullResult": "interface",

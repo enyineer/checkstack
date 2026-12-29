@@ -37,12 +37,12 @@ type BulkMaintenanceActionResult = z.infer<typeof BulkMaintenanceActionResultSch
 
 ### BulkMaintenanceActionResultSchema
 ```ts
-const BulkMaintenanceActionResultSchema: z.ZodObject<{ id: z.ZodString; status: z.ZodEnum<{ error: "error"; deleted: "deleted"; forbidden: "forbidden"; notFound: "notFound"; completed: "completed"; }>; }, z.core.$strip>
+const BulkMaintenanceActionResultSchema: z.ZodObject<{ id: z.ZodString; status: z.ZodEnum<{ error: "error"; deleted: "deleted"; notFound: "notFound"; forbidden: "forbidden"; completed: "completed"; }>; }, z.core.$strip>
 ```
 
 ### BulkMaintenanceActionStatusEnum
 ```ts
-const BulkMaintenanceActionStatusEnum: z.ZodEnum<{ error: "error"; deleted: "deleted"; forbidden: "forbidden"; notFound: "notFound"; completed: "completed"; }>
+const BulkMaintenanceActionStatusEnum: z.ZodEnum<{ error: "error"; deleted: "deleted"; notFound: "notFound"; forbidden: "forbidden"; completed: "completed"; }>
 ```
 
 ### BulkMaintenanceIdsInputSchema
@@ -82,7 +82,7 @@ type ListMaintenancesFilters = Omit<z.input<typeof ListMaintenancesInputSchema>,
 
 ### ListMaintenancesInputSchema
 ```ts
-const ListMaintenancesInputSchema: z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptional<z.ZodString>; includeCompleted: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>; query: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ListMaintenancesInputSchema: z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptional<z.ZodString>; includeCompleted: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>; query: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### MAINTENANCE_MENTION_TYPE
@@ -107,7 +107,7 @@ type Maintenance = z.infer<typeof MaintenanceSchema>;
 
 ### MaintenanceApi
 ```ts
-const MaintenanceApi: ClientDefinition<{ listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptional<z.ZodString>; includeCompleted: z.ZodDefa ...[len=19868 sha1=f5b421a10b30]
+const MaintenanceApi: ClientDefinition<{ listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptio ...[len=19913 sha1=7e3621a9bfb2]
 ```
 
 ### MaintenanceConfigSchema
@@ -262,7 +262,7 @@ const maintenanceCollapseKey: (entityIds_0: string, ...entityIds: string[]) => s
 
 ### maintenanceContract
 ```ts
-const maintenanceContract: { listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptional<z.ZodString>; includeCompleted: z.ZodDefault<z.ZodOpt ...[len=19855 sha1=9b6cf7c8fd26]
+const maintenanceContract: { listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptional<z.ZodStr ...[len=19900 sha1=ef8cc328d84e]
 ```
 
 ### maintenanceFollowSubject

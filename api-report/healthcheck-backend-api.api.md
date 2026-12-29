@@ -55,6 +55,11 @@ type AverageStateInput = Omit<AverageState, "_type">;
 type BaseStrategyConfig = z.infer<typeof baseStrategyConfigSchema>;
 ```
 
+### CheckConfigPart
+```ts
+interface CheckConfigPart { schema: z.ZodTypeAny; config: unknown; }
+```
+
 ### CollectorAggregate
 ```ts
 type CollectorAggregate<TFields extends AggregatedResultShape> = string extends keyof TFields ? Record<string, unknown> : InferAggregatedResult<TFields>;
@@ -112,12 +117,12 @@ interface CollectorRunContext { check: { id: string; name: string; intervalSecon
 
 ### CollectorStrategy
 ```ts
-interface CollectorStrategy<TClient extends TransportClient<unknown, unknown>, TConfig = unknown, TResult = Record<string, unknown>, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig> { supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>; requiresCapabilities?: ReadonlyArray<string>; defaultRulesWhenUnruled?: boolean; instanceNoun: ...[len=2108 sha1=53e701ea2dd1]
+interface CollectorStrategy<TClient extends TransportClient<unknown, unknown>, TConfig = unknown, TResult = Record<string, unknown>, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig> { supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>; requiresCapabilities?: ReadonlyArray<string>; defaultRulesWhenUnruled?: boolean; instanceNoun: ...[len=2228 sha1=96f9ebde271b]
 ```
 
 ### ConnectedClient
 ```ts
-interface ConnectedClient<TClient extends TransportClient<never, unknown>> { client: TClient; close(): Promise<void>; timings?: TransportTimings; }
+interface ConnectedClient<TClient extends TransportClient<never, unknown>> { client: TClient; close(): Promise<void>; timings?: TransportTimings; connectionProblem?: string; }
 ```
 
 ### CounterState
@@ -177,7 +182,7 @@ interface HealthCheckRunForAggregation<TResultMetadata = Record<string, unknown>
 
 ### HealthCheckStrategy
 ```ts
-interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategoryId; categoryLabel?: Text; connectionIsThe ...[len=1354 sha1=4a3160f6cd4c]
+interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategoryId; categoryLabel?: Text; connectionIsThe ...[len=1396 sha1=e91899ca535a]
 ```
 
 ### HealthCheckStrategyBase
@@ -187,7 +192,7 @@ class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { ag
 
 ### HealthCheckStrategyCapabilities
 ```ts
-type HealthCheckStrategyCapabilities = RegistryCapabilities & { satellite?: boolean; egress?: boolean; heavy?: boolean; execution?: HealthCheckExecution; };
+type HealthCheckStrategyCapabilities = RegistryCapabilities & { satellite?: boolean; egress?: boolean; heavy?: boolean; maxConcurrent?: number; execution?: HealthCheckExecution; };
 ```
 
 ### HealthCheckStrategyExtensionPoint
@@ -242,7 +247,7 @@ interface PushSliceInfo { slice: PushSlice; environmentName: string | null; conf
 
 ### PushSliceState
 ```ts
-type PushSliceState = { kind: "active"; strategyId: string; config: Record<string, unknown>; collectors: CollectorConfigEntry[]; } | { kind: "inactive"; reason: "paused" | "maintenance"; strategyId: string; config: Record<string, unknown>; collectors: CollectorConfigEntry[]; } | { kind: "unassigned"; };
+type PushSliceState = { kind: "active"; strategyId: string; config: Record<string, unknown>; collectors: CollectorConfigEntry[]; } | { kind: "inactive"; reason: "paused" | "disabled" | "maintenance"; strategyId: string; config: Record<string, unknown>; collectors: CollectorConfigEntry[]; } | { kind: "unassigned"; };
 ```
 
 ### RateState
@@ -315,6 +320,21 @@ function aggregatedMinMax(meta: ChartMeta): AggregatedMinMaxField
 function aggregatedRate(meta: ChartMeta): AggregatedRateField
 ```
 
+### allowedHostsConfig
+```ts
+const allowedHostsConfig: { allowedHosts: z.ZodOptional<z.ZodArray<z.ZodString>>; }
+```
+
+### allowedHostsOf
+```ts
+function allowedHostsOf({ config }: { config: unknown; }): string[] | undefined
+```
+
+### assertAllowedHost
+```ts
+function assertAllowedHost({ allowedHosts, address, }: { allowedHosts: readonly string[] | undefined; address: string; }): void
+```
+
 ### averageStateSchema
 ```ts
 const averageStateSchema: z.ZodObject<{ _type: z.ZodLiteral<"average">; _sum: z.ZodNumber; _count: z.ZodNumber; avg: z.ZodNumber; }, z.core.$strip>
@@ -343,6 +363,11 @@ const counterStateSchema: z.ZodObject<{ _type: z.ZodLiteral<"counter">; count: z
 ### encodeHealthEntityId
 ```ts
 function encodeHealthEntityId(args: { systemId: string; environmentId?: string | null; }): string
+```
+
+### findMissingAllowedHosts
+```ts
+function findMissingAllowedHosts({ strategy, collectors, }: { strategy: CheckConfigPart; collectors: readonly CheckConfigPart[]; }): string | undefined
 ```
 
 ### firstScriptLine

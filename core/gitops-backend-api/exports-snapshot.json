@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "DiscoveredFile": "interface",
+      "DiscoveryResult": "interface",
       "EntityKindDefinition": "type",
       "EntityKindDefinitionBase": "interface",
       "EntityKindExtensionDefinition": "interface",
@@ -25,6 +26,7 @@
       "ScraperOptions": "interface",
       "SpecSchemaDocumentation": "interface",
       "SpecSchemaDocumentationProvider": "type",
+      "UnreadSource": "interface",
       "entityKindExtensionPoint": "const",
       "gitopsHooks": "const",
       "gitopsProviderTypeExtensionPoint": "const",

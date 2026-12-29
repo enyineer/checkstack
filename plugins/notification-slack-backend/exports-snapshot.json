@@ -7,6 +7,7 @@
       "SLACK_LIMITS": "const",
       "SlackConfig": "type",
       "SlackPayload": "interface",
+      "SlackTarget": "type",
       "SlackTeamAddress": "type",
       "SlackUserConfig": "type",
       "buildSlackDigestPayload": "function",

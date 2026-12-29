@@ -343,7 +343,10 @@
               "additionalProperties": false,
               "properties": {
                 "kind": {
-                  "const": "cannot-operate-pages",
+                  "enum": [
+                    "cannot-operate-pages",
+                    "no-alert-channel"
+                  ],
                   "type": "string"
                 },
                 "message": {
@@ -3091,7 +3094,73 @@
           "additionalProperties": false,
           "properties": {
             "kind": {
-              "const": "cannot-operate-pages",
+              "enum": [
+                "cannot-operate-pages",
+                "no-alert-channel"
+              ],
+              "type": "string"
+            },
+            "message": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "userId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "userId",
+            "name",
+            "message"
+          ],
+          "type": "object"
+        },
+        "maxItems": 500,
+        "type": "array"
+      }
+    },
+    "previewScheduleWarnings": {
+      "input": {
+        "properties": {
+          "userIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "userIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "cannot-operate-pages",
+                "no-alert-channel"
+              ],
               "type": "string"
             },
             "message": {
@@ -4086,7 +4155,10 @@
               "additionalProperties": false,
               "properties": {
                 "kind": {
-                  "const": "cannot-operate-pages",
+                  "enum": [
+                    "cannot-operate-pages",
+                    "no-alert-channel"
+                  ],
                   "type": "string"
                 },
                 "message": {
@@ -4396,6 +4468,17 @@
                   "maximum": 9007199254740991,
                   "minimum": 0,
                   "type": "integer"
+                },
+                "unknownReason": {
+                  "anyOf": [
+                    {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "users": {
                   "items": {
@@ -4727,6 +4810,17 @@
                         "maximum": 9007199254740991,
                         "minimum": 0,
                         "type": "integer"
+                      },
+                      "unknownReason": {
+                        "anyOf": [
+                          {
+                            "maxLength": 300,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "users": {
                         "items": {
@@ -5156,6 +5250,17 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "unknownReason": {
+                  "anyOf": [
+                    {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "users": {
                   "items": {
                     "additionalProperties": false,
@@ -5478,6 +5583,17 @@
                   "maximum": 9007199254740991,
                   "minimum": 0,
                   "type": "integer"
+                },
+                "unknownReason": {
+                  "anyOf": [
+                    {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "users": {
                   "items": {

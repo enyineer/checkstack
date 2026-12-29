@@ -171,9 +171,9 @@ export const ProblemDetailSchema = ProblemSummarySchema.extend({
   stableMs: z.number().int(),
   /**
    * Set while the problem is silenced (maintenance, incident suppression).
-   * `id` is null when the caller may not read what silences it.
+   * `id` is empty when the caller may not read what silences it.
    */
-  mutedBy: z.object({ kind: z.string(), id: z.string().nullable() }).nullable(),
+  mutedBy: z.object({ kind: z.string(), id: z.string() }).nullable(),
   events: z.array(ProblemEventSchema),
   /** Earlier problems of the same key, newest first. */
   previousOccurrences: z.array(ProblemSummarySchema),

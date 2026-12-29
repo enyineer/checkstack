@@ -60,6 +60,11 @@ type ActorType = (typeof ACTOR_TYPES)[number];
 type ActualType = "string" | "number" | "boolean" | "null" | "array" | "object";
 ```
 
+### AiCallEffect
+```ts
+type AiCallEffect = "read" | AiWriteTool["effect"];
+```
+
 ### AiExposedTool
 ```ts
 type AiExposedTool = AiReadTool | AiWriteTool;
@@ -97,7 +102,7 @@ type AiTransport = "chat" | "mcp" | "automation";
 
 ### AiWriteTool
 ```ts
-interface AiWriteTool extends AiExposedToolBase { effect: "mutate" | "destructive"; preview?: AiPreviewSpec; projectResult?: (output: unknown) => unknown; }
+interface AiWriteTool extends AiExposedToolBase { effect: "mutate" | "destructive"; destructiveWhen?: (input: unknown) => boolean; preview?: AiPreviewSpec; projectResult?: (output: unknown) => unknown; }
 ```
 
 ### AnomalySensitivityMultiplier
@@ -177,12 +182,12 @@ type AssertionGroup = z.infer<typeof AssertionGroupSchema>;
 
 ### AssertionGroupInputSchema
 ```ts
-const AssertionGroupInputSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum< ...[len=1537 sha1=b6131dfe2804]
+const AssertionGroupInputSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum< ...[len=1577 sha1=cc53b67dbba0]
 ```
 
 ### AssertionGroupSchema
 ```ts
-const AssertionGroupSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ in ...[len=1499 sha1=e89e3f1b5b0b]
+const AssertionGroupSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ in ...[len=1539 sha1=095b40a8a7ec]
 ```
 
 ### AssertionIssue
@@ -197,7 +202,7 @@ type AssertionItem = z.infer<typeof AssertionItemSchema>;
 
 ### AssertionItemSchema
 ```ts
-const AssertionItemSchema: z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; oper ...[len=2801 sha1=9a1f19a9d41c]
+const AssertionItemSchema: z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; oper ...[len=2881 sha1=7cd3abddd8dd]
 ```
 
 ### AssertionRule
@@ -207,12 +212,12 @@ type AssertionRule = z.infer<typeof AssertionRuleSchema>;
 
 ### AssertionRuleInputSchema
 ```ts
-const AssertionRuleInputSchema: z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "con ...[len=1328 sha1=a27dc7141903]
+const AssertionRuleInputSchema: z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "con ...[len=1368 sha1=9cac9cea448b]
 ```
 
 ### AssertionRuleSchema
 ```ts
-const AssertionRuleSchema: z.ZodObject<{ severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "less ...[len=1305 sha1=bf631c59b3b9]
+const AssertionRuleSchema: z.ZodObject<{ severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "less ...[len=1345 sha1=74ec63c75b6c]
 ```
 
 ### AssertionSet
@@ -232,12 +237,12 @@ type AssertionSetInput = z.input<typeof AssertionSetInputSchema>;
 
 ### AssertionSetInputSchema
 ```ts
-const AssertionSetInputSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=2868 sha1=6c6984a14a00]
+const AssertionSetInputSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=2948 sha1=445c6f0cfe63]
 ```
 
 ### AssertionSetSchema
 ```ts
-const AssertionSetSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodStr ...[len=2812 sha1=b31a4c71b9c3]
+const AssertionSetSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodStr ...[len=2892 sha1=e01286ddb18c]
 ```
 
 ### AssertionVerdict
@@ -247,12 +252,12 @@ type AssertionVerdict = "healthy" | RuleSeverity;
 
 ### AuthorizableMeta
 ```ts
-interface AuthorizableMeta { userType?: string; access?: AccessRule[]; instanceAccess?: InstanceAccess; accessNote?: { summary: string; }; }
+interface AuthorizableMeta { userType?: string; access?: AccessRule[]; instanceAccess?: InstanceAccess; accessNote?: { summary: string; }; interactiveOnly?: true; }
 ```
 
 ### AuthorizationSpec
 ```ts
-interface AuthorizationSpec { authentication: string; globalRules: string[]; instance: AuthzClause[]; handlerNote?: string; summary: string; }
+interface AuthorizationSpec { authentication: string; globalRules: string[]; instance: AuthzClause[]; handlerNote?: string; interactiveOnly?: true; summary: string; }
 ```
 
 ### AuthzClause
@@ -382,12 +387,12 @@ interface CollectorResultContractDto { assertable: AssertableFieldDto[]; viewer?
 
 ### CollectorResultContractDtoSchema
 ```ts
-const CollectorResultContractDtoSchema: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ field: z.ZodString; label: z.ZodString; symptom: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; bytes: "bytes"; duration: "duration"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodStr ...[len=3343 sha1=f1721feaa99d]
+const CollectorResultContractDtoSchema: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ field: z.ZodString; label: z.ZodString; symptom: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; bytes: "bytes"; duration: "duration"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodStr ...[len=3423 sha1=e3c906a0aa51]
 ```
 
 ### ConfigMeta
 ```ts
-interface ConfigMeta { "x-secret"?: boolean; "x-secret-id"?: string; "x-color"?: boolean; "x-hidden"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-searchable"?: boolean; "x-hidden-when"?: Record<string, string[]>; "x-editor-types"?: EditorType[]; "x-script-testable"?: boolean; "x-secret-env"?: boolean; "x-templatable"?: boolean; "x-destination"?: boolean; "x-help"?: { summary: string; details?: string; example?: string; docsPath?: string; }; "x-section"?: string; "x-advanced"?: boolean; "x-order"?: number; "x-placeholder"?: string; "x-messages"?: { title?: string; description?: string; placeholder?: string; help?: string; }; "x-width"?: "sm" | "md" | "full"; "x-enum-labels"?: Record<string, FieldEnumLabel>; "x-enum-style"?: "select" | "segmented" | "cards"; "x-unit"?: string; "x-multiline"?: boolean; "x-duration"?: boolean | FieldDurationHint; "x-secret-reference"?: boolean; "x-key-value"?: { keyLabel?: string; valueLabel?: string; }; "x-resource"?: FieldResourceHint; "x-field-kind"?: string; "x-field-options"?: Record<string, unknown>; "x-sections"?: FormSection[]; "x-registry-config"?: RegistryConfigHint; }
+interface ConfigMeta { "x-secret"?: boolean; "x-secret-id"?: string; "x-color"?: boolean; "x-hidden"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-searchable"?: boolean; "x-hidden-when"?: Record<string, string[]>; "x-editor-types"?: EditorType[]; "x-script-testable"?: boolean; "x-secret-env"?: boolean; "x-templatable"?: boolean; " ...[len=1226 sha1=110db73aa48a]
 ```
 
 ### ConfigRegistryRef
@@ -457,7 +462,7 @@ interface DefineHookInput<S extends z.ZodType> { plugin: DeclaringPlugin; id: st
 
 ### DefineSettingsOptions
 ```ts
-interface DefineSettingsOptions<TSchema extends z.ZodObject, TGet extends string, TUpdate extends string> { id: string; version: number; schema: TSchema; migrations?: MigrationChain<z.input<TSchema>>; default: z.infer<TSchema>; access?: AccessRule | { read: AccessRule; write: AccessRule; }; names?: { get: TGet; update: TUpdate; }; ai?: { get: { title: Text; description: string; }; update: { title: Text; description: string; }; }; readScope?: "global" | "type"; }
+interface DefineSettingsOptions<TSchema extends z.ZodObject, TGet extends string, TUpdate extends string> { id: string; version: number; schema: TSchema; migrations?: MigrationChain<z.input<TSchema>>; default: z.infer<TSchema>; access?: AccessRule | { read: AccessRule; write: AccessRule; }; names?: { get: TGet; update: TUpdate; }; ai?: { get: { title: Text; description: string; }; update: { title: Text; description: string; effect?: AiWriteTool["effect"]; }; }; readScope?: "global" | "type"; updateInteractiveOnly?: true; }
 ```
 
 ### DeletesDeclaration
@@ -562,7 +567,7 @@ type ErrorMap = { [key in ORPCErrorCode]?: ErrorMapItem<AnySchema>; };
 
 ### EvaluateSetInput
 ```ts
-interface EvaluateSetInput { set: AssertionSet; result: Record<string, unknown>; describeField?: DescribeField; }
+interface EvaluateSetInput { set: AssertionSet; result: Record<string, unknown>; describeField?: DescribeField; settledStates?: Readonly<Record<string, RuleState>>; }
 ```
 
 ### ExtractParams
@@ -657,12 +662,12 @@ type GroupMemberRule = z.infer<typeof GroupMemberRuleSchema>;
 
 ### GroupMemberRuleInputSchema
 ```ts
-const GroupMemberRuleInputSchema: z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "c ...[len=1243 sha1=2eed5d9a329a]
+const GroupMemberRuleInputSchema: z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "c ...[len=1283 sha1=e10abef39a16]
 ```
 
 ### GroupMemberRuleSchema
 ```ts
-const GroupMemberRuleSchema: z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual";  ...[len=1221 sha1=3d5a99986bdf]
+const GroupMemberRuleSchema: z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual";  ...[len=1261 sha1=c1f306e586d4]
 ```
 
 ### GroupMode
@@ -810,6 +815,11 @@ const LENGTH_OPERATORS: ReadonlySet<"includes" | "endsWith" | "startsWith" | "ma
 const LIST_OPERATORS: readonly ["includes", "notIncludes", "lengthEquals", "lengthGreaterThan", "lengthLessThan"]
 ```
 
+### LinearRegex
+```ts
+interface LinearRegex { readonly groupCount: number; readonly hasBackreference: boolean; exec(args: { text: string; budget?: PatternBudget; }): PatternMatch | undefined; test(args: { text: string; budget?: PatternBudget; }): boolean; }
+```
+
 ### Logger
 ```ts
 interface Logger { info(message: string, ...args: unknown[]): void; error(message: string, ...args: unknown[]): void; warn(message: string, ...args: unknown[]): void; debug(message: string, ...args: unknown[]): void; child?(meta: Record<string, unknown>): Logger; }
@@ -828,11 +838,6 @@ const MAX_CONNECTION_TEST_DETAILS_CHARS: 8000
 ### MAX_CONNECTION_TEST_MESSAGE_CHARS
 ```ts
 const MAX_CONNECTION_TEST_MESSAGE_CHARS: 2000
-```
-
-### MAX_PATTERN_INPUT_CHARS
-```ts
-const MAX_PATTERN_INPUT_CHARS: number
 ```
 
 ### MAX_QUALIFIED_ID_CHARS
@@ -1056,6 +1061,21 @@ type ParseSuccess<T> = { ok: true; data: T; };
 type PartialUpdateSchema<S extends z.ZodRawShape> = z.ZodObject<{ [K in keyof S]: PatchField<S[K]>; }>;
 ```
 
+### PatternBudget
+```ts
+interface PatternBudget { steps: number; }
+```
+
+### PatternLimitError
+```ts
+class PatternLimitError { cause?: unknown; constructor(message: string | undefined); constructor(message: string | undefined, options: ErrorOptions | undefined); constructor(message: string | undefined, options: ErrorOptions | undefined); message: string; name: string; readonly [LIMIT_BRAND]: true; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+```
+
+### PatternRunner
+```ts
+interface PatternRunner { exec(args: { pattern: string; text: string; }): { match?: PatternMatch; problem?: string; }; testLegacy(args: { pattern: string; text: string; }): boolean; }
+```
+
 ### PlainConfigMeta
 ```ts
 type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
@@ -1213,7 +1233,7 @@ type ProcedureMetadata = ProcedureMetadataBase & ResolvedExposure<ProcedureExpos
 
 ### ProcedureMetadataBase
 ```ts
-interface ProcedureMetadataBase { userType: ProcedureUserType; operationType?: ProcedureOperationType; access: AccessRule[]; instanceAccess?: InstanceAccess; serviceScope?: string[]; accessNote?: { summary: string; }; deletes?: DeletesDeclaration; deprecated?: ProcedureDeprecation; settings?: { id: string; kind: "get" | "update"; }; emits?: ProcedureEmission | readonly ProcedureEmission[]; gitops?: GitOpsLockDeclaration; }
+interface ProcedureMetadataBase { userType: ProcedureUserType; operationType?: ProcedureOperationType; access: AccessRule[]; instanceAccess?: InstanceAccess; interactiveOnly?: true; serviceScope?: string[]; accessNote?: { summary: string; }; deletes?: DeletesDeclaration; deprecated?: ProcedureDeprecation; settings?: { id: string; kind: "get" | "update"; }; emits?: ProcedureEmission | readonly ProcedureEmission[]; gitops?: GitOpsLockDeclaration; }
 ```
 
 ### ProcedureOperationType
@@ -1233,7 +1253,7 @@ interface ProcedureWithMeta { readonly "~orpc": { readonly meta: ProcedureMetada
 
 ### ProceduresOf
 ```ts
-type ProceduresOf<T extends z.ZodObject, TGet extends string, TUpdate extends string> = { [P in TGet]: GetProcedure<RedactedOf<T>>; } & { [P in TUpdate]: UpdateProcedure<UpdateInputOf<T>, RedactedOf<T>>; };
+type ProceduresOf<T extends z.ZodObject, TGet extends string, TUpdate extends string> = { [P in TGet]: GetProcedure<SettingsReadOf<T>>; } & { [P in TUpdate]: UpdateProcedure<UpdateInputOf<T>, SettingsReadOf<T>>; };
 ```
 
 ### QualifiedId
@@ -1261,9 +1281,19 @@ const RESULT_VERDICT_WORD: Readonly<Record<"failed" | "error" | "degraded" | "pa
 const RULE_ID_MAX: 64
 ```
 
+### RULE_JSON_PATH_MAX
+```ts
+const RULE_JSON_PATH_MAX: 500
+```
+
 ### RULE_OPERATORS
 ```ts
 const RULE_OPERATORS: readonly ["equals", "notEquals", "lessThan", "lessThanOrEqual", "greaterThan", "greaterThanOrEqual", "contains", "notContains", "startsWith", "endsWith", "matches", "notMatches", "includes", "notIncludes", "lengthEquals", "lengthGreaterThan", "lengthLessThan", "exists", "notExists", "isNull", "isNotNull", "isEmpty", "isNotEmpty", "isTrue", "isFalse"]
+```
+
+### RULE_VALUE_MAX
+```ts
+const RULE_VALUE_MAX: 2000
 ```
 
 ### ReadScope
@@ -1288,7 +1318,7 @@ type RegistryCapabilities = Readonly<Record<string, boolean | number | string>>;
 
 ### RegistryConfigHint
 ```ts
-interface RegistryConfigHint { registry: string; typeField?: string; objectIdField?: string; typeKey?: string; mode: "replace" | "patch"; secretsKept?: boolean; }
+interface RegistryConfigHint { registry: string; typeField?: string; objectIdField?: string; typeKey?: string; mode: "replace" | "patch"; secretsKept?: boolean; validatedByOwner?: boolean; }
 ```
 
 ### RegistryDefinition
@@ -1666,6 +1696,11 @@ type SandboxPolicy = z.infer<typeof sandboxPolicySchema>;
 type SandboxPolicyInput = z.input<typeof sandboxPolicySchema>;
 ```
 
+### SandboxPolicyUpdate
+```ts
+type SandboxPolicyUpdate = z.input<typeof sandboxPolicyUpdateSchema>;
+```
+
 ### SchemaNode
 ```ts
 interface SchemaNode { kind: SchemaNodeKind; typeLabel: string; description?: string; nullable: boolean; deprecated: boolean; readOnly: boolean; constraints: string[]; hasDefault: boolean; defaultValue?: unknown; example?: unknown; properties?: SchemaProperty[]; items?: SchemaNode; values?: SchemaNode; variants?: SchemaVariant[]; discriminator?: string; enumValues?: unknown[]; constValue?: unknown; refName?: string; addedBy?: string; }
@@ -1731,6 +1766,11 @@ interface SettingsPageDescriptor { pluginId: string; id: string; group: Settings
 interface SettingsPageRouteNames { page?: string; section?: string; legacy?: readonly string[]; }
 ```
 
+### SettingsReadOf
+```ts
+type SettingsReadOf<T extends z.ZodObject> = RedactedOf<T> & { storedSecretFields?: string[]; };
+```
+
 ### SettingsRouteMap
 ```ts
 type SettingsRouteMap<P> = { [K in PageKey<P>]: RouteDefinition<never>; } & { [K in SectionKey<P>]: RouteDefinition<"section">; } & DedicatedSectionRoutes<P> & SubRouteRoutes<P>;
@@ -1789,6 +1829,11 @@ type StatusKind = z.infer<typeof statusKindSchema>;
 ### StatusOrNeutral
 ```ts
 type StatusOrNeutral = StatusKind | NeutralStatus;
+```
+
+### StoredAssertionSetSchema
+```ts
+const StoredAssertionSetSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ operator: z.ZodEnum<{ includes: "includes"; end ...[len=2949 sha1=8f616ea786f6]
 ```
 
 ### StoredText
@@ -1981,6 +2026,16 @@ interface VersionedPluginRecord<T = unknown> extends VersionedRecord<T> { plugin
 interface VersionedRecord<T = unknown> { version: number; data: T; migratedAt?: Date; originalVersion?: number; }
 ```
 
+### aiCallEffect
+```ts
+function aiCallEffect({ tool, input, }: { tool: { effect: AiCallEffect; destructiveWhen?: AiWriteTool["destructiveWhen"]; }; input: unknown; }): AiCallEffect
+```
+
+### aiExposureCallEffect
+```ts
+function aiExposureCallEffect({ exposure, input, }: { exposure: AiProcedureExposure; input: unknown; }): AiCallEffect | undefined
+```
+
 ### applySettingsKeywords
 ```ts
 function applySettingsKeywords({ pages, contributions, }: { pages: readonly ResolvedSettingsPage[]; contributions: readonly SettingsKeywordContribution[]; }): ResolvedSettingsPage[]
@@ -2046,11 +2101,6 @@ function canAccessType({ accessRule, objectType, parentType, principal, }: { acc
 function capabilityLevelRank({ level, }: { level: CapabilityLevel; }): number
 ```
 
-### checkRulePattern
-```ts
-function checkRulePattern(pattern: string): string | undefined
-```
-
 ### childJsonPath
 ```ts
 function childJsonPath({ parent, key, }: { parent: string; key: string | number; }): string
@@ -2069,6 +2119,11 @@ function compareRegistryEntries(a: { id: string; label: Text; order?: number; },
 ### compareStatusWorstFirst
 ```ts
 function compareStatusWorstFirst({ a, b, }: { a: StatusKind; b: StatusKind; }): number
+```
+
+### compileUserPattern
+```ts
+function compileUserPattern({ pattern }: { pattern: string; }): UserPattern
 ```
 
 ### configBoolean
@@ -2104,6 +2159,11 @@ function countLabel({ count, singular, plural, }: { count: number; singular: str
 ### createClientDefinition
 ```ts
 function createClientDefinition<TContract extends AnyContractRouter>({ plugin, contract, version, }: { plugin: PluginMetadata; contract: TContract; version?: number; }): ClientDefinition<TContract>
+```
+
+### createPatternRunner
+```ts
+function createPatternRunner(): PatternRunner
 ```
 
 ### createRoutes
@@ -2273,7 +2333,7 @@ function evaluateAccess({ tuples, userTeamIds, action, hasGlobalAccess, inherite
 
 ### evaluateAssertionSet
 ```ts
-function evaluateAssertionSet({ set, result, describeField, }: EvaluateSetInput): AssertionSetEvaluation
+function evaluateAssertionSet({ set, result, describeField, settledStates, }: EvaluateSetInput): AssertionSetEvaluation
 ```
 
 ### evaluateGate
@@ -2283,7 +2343,7 @@ function evaluateGate({ gate, principal, }: { gate: Gate; principal: GatePrincip
 
 ### evaluateRule
 ```ts
-function evaluateRule({ rule, result, describeField, readSource, }: { rule: GroupMemberRule; result: Record<string, unknown>; describeField?: DescribeField; readSource?: ReturnType<typeof createSourceReader>; }): RuleOutcome
+function evaluateRule({ rule, result, describeField, context, }: { rule: GroupMemberRule; result: Record<string, unknown>; describeField?: DescribeField; context?: EvaluationContext; }): RuleOutcome
 ```
 
 ### expectedPhrase
@@ -2308,7 +2368,7 @@ function extractMentions({ markdown, }: { markdown: string; }): ExtractedMention
 
 ### field
 ```ts
-const field: { text: (ui?: FieldUi & { format?: TextFormat; minLength?: number; maxLength?: number; templatable?: boolean; destination?: boolean; }) => z.ZodString; textarea: (ui?: FieldUi & { maxLength?: number; }) => z.ZodString; number: (ui?: FieldUi & { unit?: string; min?: number; max?: number; integer?: boolean; }) => z.ZodNumber; percent: (ui?: FieldUi) => z.ZodNumber; boolean: (ui?: FieldU ...[len=1610 sha1=1bbb5d6e0483]
+const field: { text: (ui?: FieldUi & { format?: TextFormat; minLength?: number; maxLength?: number; templatable?: boolean; destination?: boolean; }) => z.ZodString; textarea: (ui?: FieldUi & { maxLength?: number; }) => z.ZodString; number: (ui?: FieldUi & { unit?: string; min?: number; max?: number; integer?: boolean; }) => z.ZodNumber; percent: (ui?: FieldUi) => z.ZodNumber; boolean: (ui?: FieldU ...[len=1633 sha1=aa9cc7e33ef6]
 ```
 
 ### filesystemPolicySchema
@@ -2486,6 +2546,11 @@ function isSecretClearSentinel(value: unknown): boolean
 function isSecretSchema(schema: z.ZodTypeAny): boolean
 ```
 
+### isStepDestinationSchema
+```ts
+function isStepDestinationSchema(schema: z.ZodTypeAny): boolean
+```
+
 ### isStoredSecretMarker
 ```ts
 function isStoredSecretMarker(value: unknown): value is string
@@ -2504,6 +2569,11 @@ function isValuelessOperator(op: RuleOperator): boolean
 ### issueText
 ```ts
 function issueText({ place, message }: { place?: string; message: string; }): string
+```
+
+### keptStoredRules
+```ts
+function keptStoredRules({ incoming, stored, }: { incoming: unknown; stored: unknown; }): AuthoredItem[] | undefined
 ```
 
 ### loadErrorText
@@ -2698,7 +2768,7 @@ function qualifyResourceType({ pluginId, resource, }: { pluginId: string; resour
 
 ### queryJsonPath
 ```ts
-function queryJsonPath({ path, json, }: { path: string; json: unknown; }): JsonPathMatch[]
+function queryJsonPath({ path, json, budget, }: { path: string; json: unknown; budget?: JsonPathBudget; }): JsonPathMatch[]
 ```
 
 ### readAssertionSet
@@ -2716,6 +2786,11 @@ function readPreviewPath({ root, path, }: { root: unknown; path: string; }): unk
 function readScopeAllows({ scope, id, }: { scope: ReadScope; id: string; }): boolean
 ```
 
+### readStoredRules
+```ts
+function readStoredRules(stored: unknown): AuthoredItem[]
+```
+
 ### readSystemFilter
 ```ts
 function readSystemFilter({ searchParams, }: { searchParams: URLSearchParams; }): string | undefined
@@ -2728,7 +2803,7 @@ function readSystemFilterName({ searchParams, systemId, }: { searchParams: URLSe
 
 ### registryConfig
 ```ts
-function registryConfig({ registry, typeField, objectIdField, typeKey, mode, secretsKept, }: { registry: ConfigRegistryRef; typeField?: string; objectIdField?: string; typeKey?: string; mode?: "replace" | "patch"; secretsKept?: boolean; }): z.ZodRecord<z.ZodString, z.ZodUnknown>
+function registryConfig({ registry, typeField, objectIdField, typeKey, mode, secretsKept, validatedByOwner, }: { registry: ConfigRegistryRef; typeField?: string; objectIdField?: string; typeKey?: string; mode?: "replace" | "patch"; secretsKept?: boolean; validatedByOwner?: boolean; }): z.ZodRecord<z.ZodString, z.ZodUnknown>
 ```
 
 ### registryEntryName
@@ -2837,6 +2912,11 @@ function ruleSentence(input: RuleSentenceInput): string
 function ruleSubject({ label, jsonPath, match, index, }: { label: string; jsonPath?: string; match?: RuleMatchMode; index?: number; }): string
 ```
 
+### rulesForApi
+```ts
+function rulesForApi(stored: unknown): AuthoredItem[]
+```
+
 ### rulesForCapabilities
 ```ts
 function rulesForCapabilities({ ids, registry, }: { ids: readonly string[]; registry: CapabilityRegistry; }): string[]
@@ -2850,6 +2930,11 @@ function runConnectionTest({ test, now, }: { test: () => Promise<ConnectionTestO
 ### sandboxPolicySchema
 ```ts
 const sandboxPolicySchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: z.ZodPrefault<z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; maxOutputBytes: z.ZodOptional<z.ZodNumb ...[len=1236 sha1=638aab03c11d]
+```
+
+### sandboxPolicyUpdateSchema
+```ts
+const sandboxPolicyUpdateSchema: z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean>; onUnavailable: z.ZodOptional<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; filesystem: z.ZodOptional<PartialUpdateSchema<{ mode: z.ZodDefault<z.ZodEnum<{ off: "off"; "scratch-only": "scratch-only"; "scratch-plus-ro": "scratch-plus-ro"; }>>; scratchBytes: z.ZodOptional<z.ZodNumber>; }>>; network: z.ZodOptional ...[len=1309 sha1=f809f8ed09b8]
 ```
 
 ### schemaAlternatives
@@ -3070,6 +3155,11 @@ function validateCapabilityRegistry({ capabilities, }: { capabilities: readonly 
 ### validateSecretIds
 ```ts
 function validateSecretIds({ schema, label, }: { schema: z.ZodTypeAny; label: string; }): void
+```
+
+### whenInput
+```ts
+function whenInput<T>({ schema, is, }: { schema: z.ZodType<T>; is: (input: T) => boolean; }): (input: unknown) => boolean
 ```
 
 ### wholeValue

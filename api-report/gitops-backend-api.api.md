@@ -10,6 +10,11 @@
 interface DiscoveredFile { repository: string; filePath: string; content: string; branch: string; }
 ```
 
+### DiscoveryResult
+```ts
+interface DiscoveryResult { files: DiscoveredFile[]; unread: UnreadSource[]; }
+```
+
 ### EntityKindDefinition
 ```ts
 type EntityKindDefinition<TSpec = unknown> = EntityKindDefinitionBase<TSpec> & KindDeletion;
@@ -97,7 +102,7 @@ interface ReconcileContext { logger: Logger; resolveEntityRef: (params: { kind: 
 
 ### Scraper
 ```ts
-interface Scraper { discoverFiles(options: ScraperOptions): Promise<DiscoveredFile[]>; }
+interface Scraper { discoverFiles(options: ScraperOptions): Promise<DiscoveryResult>; }
 ```
 
 ### ScraperOptions
@@ -113,6 +118,11 @@ interface SpecSchemaDocumentation { fieldPath: string; variantId?: string; label
 ### SpecSchemaDocumentationProvider
 ```ts
 type SpecSchemaDocumentationProvider = () => Array<{ apiVersion: string; kind: string; } & SpecSchemaDocumentation>;
+```
+
+### UnreadSource
+```ts
+interface UnreadSource { repository: string; filePath?: string; reason: string; }
 ```
 
 ### entityKindExtensionPoint

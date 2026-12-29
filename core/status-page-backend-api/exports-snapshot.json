@@ -7,6 +7,7 @@
       "NO_WIDGET_BINDING": "const",
       "StatusWidgetTypeExtensionPoint": "interface",
       "WidgetBindingKind": "type",
+      "WidgetPublicMessageArgs": "interface",
       "WidgetResolveContext": "interface",
       "WidgetSubscriptionCategory": "interface",
       "WidgetTypeDefinition": "interface",

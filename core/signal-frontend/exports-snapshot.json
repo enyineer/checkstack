@@ -9,6 +9,7 @@
       "useSignalActivity": "function",
       "useSignalConnection": "function",
       "useSignalContext": "const",
+      "useSignalReconnected": "function",
       "useSubscribeAllSignals": "function"
     }
   },

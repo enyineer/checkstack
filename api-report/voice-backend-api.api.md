@@ -10,6 +10,11 @@
 type AudioFormat = KnownAudioFormat | (string & {});
 ```
 
+### CALL_NOT_NEEDED
+```ts
+const CALL_NOT_NEEDED: "not_needed"
+```
+
 ### CallConversationComposeArgs
 ```ts
 type CallConversationComposeArgs = CallConversationContext & { instruction: string; };
@@ -512,7 +517,7 @@ function validateFlowGraph({ graph, nodes, }: { graph: FlowGraph; nodes: FlowNod
 
 ### voiceHooks
 ```ts
-const voiceHooks: { readonly callFinished: Hook<{ callId: string; notificationId: string | null; providerId: string; outcome: string | null; status: "failed" | (string & {}) | "queued" | "completed" | "placing" | "ringing" | "answered" | "no_answer" | "busy"; }>; readonly speechLibraryChanged: Hook<{ originPodId: string; }>; }
+const voiceHooks: { readonly callFinished: Hook<{ callId: string; notificationId: string | null; providerId: string; outcome: string | null; status: "failed" | (string & {}) | "queued" | "completed" | "placing" | "ringing" | "answered" | "no_answer" | "busy"; detail?: string | undefined; willRetry?: boolean | undefined; }>; readonly speechLibraryChanged: Hook<{ originPodId: string; }>; }
 ```
 
 ### voiceProviderExtensionPoint

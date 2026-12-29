@@ -10,6 +10,11 @@
 type AmbiguousDirectoryKey = z.infer<typeof ambiguousDirectoryKeySchema>;
 ```
 
+### BACKSTAGE_ANNOTATION_IMPORT
+```ts
+const BACKSTAGE_ANNOTATION_IMPORT: "checkstack.dev/import"
+```
+
 ### BACKSTAGE_ANNOTATION_SYSTEM_ID
 ```ts
 const BACKSTAGE_ANNOTATION_SYSTEM_ID: "checkstack.dev/system-id"
@@ -77,7 +82,7 @@ const BACKSTAGE_SAME_IDP_SUBJECT_KEYS: readonly ["backstage.io/oidc-sub", "backs
 
 ### BackstageApi
 ```ts
-const BackstageApi: ClientDefinition<{ reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkRevie ...[len=9796 sha1=26f9695c097c]
+const BackstageApi: ClientDefinition<{ reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkRevie ...[len=9847 sha1=a42f16d47636]
 ```
 
 ### BackstageCatalogEntity
@@ -242,7 +247,7 @@ const ambiguousDirectoryKeySchema: z.ZodObject<{ key: z.ZodString; userRefs: z.Z
 
 ### backstageCatalogEntitySchema
 ```ts
-const backstageCatalogEntitySchema: z.ZodObject<{ apiVersion: z.ZodString; kind: z.ZodString; metadata: z.ZodObject<{ name: z.ZodString; namespace: z.ZodDefault<z.ZodString>; title: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; annotations: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>; }, z.core.$strip>
+const backstageCatalogEntitySchema: z.ZodObject<{ apiVersion: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>>>; kind: z.ZodString; metadata: z.ZodObject<{ name: z.ZodString; namespace: z.ZodDefault<z.ZodString>; title: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>>>; description: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>>>; annotations: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodRecord<z.ZodString, z.ZodUnknown>, z.ZodTransform<{ [k: string]: string; }, Record<string, unknown>>>>>; }, z.core.$strip>; spec: z.ZodCatch<z.ZodOptional<z.ZodObject<{ owner: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>>>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### backstageCatalogUrlFromRef
@@ -252,7 +257,7 @@ function backstageCatalogUrlFromRef({ base, entityRef, }: { base: string; entity
 
 ### backstageContract
 ```ts
-const backstageContract: { reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkReview: ContractP ...[len=9783 sha1=2a75d7e6180f]
+const backstageContract: { reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkReview: ContractP ...[len=9834 sha1=a805d48b0960]
 ```
 
 ### backstageDirectoryEntrySchema
@@ -272,7 +277,7 @@ const backstageEntityRefSchema: z.ZodString
 
 ### backstageGroupEntitySchema
 ```ts
-const backstageGroupEntitySchema: z.ZodObject<{ kind: z.ZodString; metadata: z.ZodObject<{ name: z.ZodString; namespace: z.ZodDefault<z.ZodString>; title: z.ZodOptional<z.ZodString>; }, z.core.$strip>; spec: z.ZodOptional<z.ZodObject<{ members: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>; relations: z.ZodOptional<z.ZodArray<z.ZodObject<{ type: z.ZodString; targetRef: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>
+const backstageGroupEntitySchema: z.ZodObject<{ kind: z.ZodString; metadata: z.ZodObject<{ name: z.ZodString; namespace: z.ZodDefault<z.ZodString>; title: z.ZodCatch<z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>>>; }, z.core.$strip>; spec: z.ZodOptional<z.ZodObject<{ members: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>; relations: z.ZodOptional<z.ZodArray<z.ZodObject<{ type: z.ZodString; targetRef: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### backstageGroupTeamsKind
@@ -332,12 +337,12 @@ function backstageProviderName({ config, target, }: { config?: Record<string, un
 
 ### backstageRoutes
 ```ts
-const backstageRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "backstage"; readonly group: "organization"; readonly label: "Backstage"; readonly description: "Import from Backstage, sync its teams and people, and review the links to your systems."; readonly icon: "Link"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly  ...[len=4021 sha1=73bd3a7f0f61]
+const backstageRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "backstage"; readonly group: "organization"; readonly label: "Backstage"; readonly description: "Import from Backstage, sync its teams and people, and review the links to your systems."; readonly icon: "Link"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly  ...[len=4072 sha1=5ba25805f0c5]
 ```
 
 ### backstageSettingsPage
 ```ts
-const backstageSettingsPage: { readonly pluginId: string; readonly id: "backstage"; readonly group: "organization"; readonly label: "Backstage"; readonly description: "Import from Backstage, sync its teams and people, and review the links to your systems."; readonly icon: "Link"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["bac ...[len=3995 sha1=e07061414214]
+const backstageSettingsPage: { readonly pluginId: string; readonly id: "backstage"; readonly group: "organization"; readonly label: "Backstage"; readonly description: "Import from Backstage, sync its teams and people, and review the links to your systems."; readonly icon: "Link"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["bac ...[len=4046 sha1=954fe647d9d9]
 ```
 
 ### backstageSourceRef
@@ -485,6 +490,11 @@ function normalizeGroupRef({ ref }: { ref: string; }): string
 function normalizeMemberRef({ ref }: { ref: string; }): string
 ```
 
+### ownerTeamOf
+```ts
+function ownerTeamOf({ owner, namespace, defaultOwnerGroup, groupRefs, managedTeams, teamIds, options, }: { owner: string | undefined; namespace: string; defaultOwnerGroup: string | undefined; groupRefs: ReadonlySet<string>; managedTeams: ReadonlyMap<string, string>; teamIds: ReadonlySet<string>; options: TeamSyncOptions; }): string | undefined
+```
+
 ### parseBackstageEntityRef
 ```ts
 function parseBackstageEntityRef({ ref, }: { ref: string; }): BackstageEntityRef | undefined
@@ -492,7 +502,7 @@ function parseBackstageEntityRef({ ref, }: { ref: string; }): BackstageEntityRef
 
 ### planBackstageImport
 ```ts
-function planBackstageImport({ entities, namespaces, kinds, managed: managedSystems, baseUrl, }: { entities: readonly BackstageCatalogEntity[]; namespaces: readonly string[]; kinds: readonly string[]; managed: readonly ManagedBackstageSystem[]; baseUrl?: string; }): BackstageImportPlan
+function planBackstageImport({ entities, namespaces, kinds, managed: managedSystems, baseUrl, complete, }: { entities: readonly BackstageCatalogEntity[]; namespaces: readonly string[]; kinds: readonly string[]; managed: readonly ManagedBackstageSystem[]; baseUrl?: string; complete?: boolean; }): BackstageImportPlan
 ```
 
 ### planDirectoryMatches

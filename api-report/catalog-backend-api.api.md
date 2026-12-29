@@ -70,6 +70,11 @@ function defineSituationRelay<T>(relay: SituationRelay<T>): SituationRelay
 function defineSystemHubChangeHook<T>(hook: { hook: Hook<T>; systemIds: (payload: T) => string[]; }): SystemHubChangeHook
 ```
 
+### onCatalogResourceDeleted
+```ts
+function onCatalogResourceDeleted({ onHook, resourceType, workerGroup, handler, }: { onHook: AfterPluginsReadyContext["onHook"]; resourceType: ResourceType; workerGroup: string; handler: (args: { id: string; }) => Promise<void>; }): void
+```
+
 ### systemHubExtensionPoint
 ```ts
 const systemHubExtensionPoint: ExtensionPoint<SystemHubExtensionPoint>
