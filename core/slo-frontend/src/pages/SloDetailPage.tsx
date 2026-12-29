@@ -404,6 +404,7 @@ const SloDetailPageContent: React.FC = () => {
               attribution={status.attribution}
               allowedMinutes={status.errorBudgetTotalMinutes}
               countsDependencies={objective.dependencyExclusion === "strict"}
+              neverCounted={objective.excludedDependencyIds}
               systemNames={systemNames}
             />
           </CardContent>

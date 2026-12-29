@@ -32,7 +32,9 @@ export function createWriteSideEffectFakes() {
   const computeStatus = mock(async ({ objective }: { objective: SloObjective }) =>
     fakeSloStatus({ objective }),
   );
-  const engine: SloWriteEngine = { reconcileObjective, computeStatus };
+  const publishBudget = mock(async (_args: { objectiveId: string }) => {});
+  const logger = { warn: mock((_message: string) => {}) };
+  const engine: SloWriteEngine = { reconcileObjective, computeStatus, publishBudget };
   const invalidateForMutation = mock(
     async (_args: { objectiveId: string; systemId: string }) => {},
   );
@@ -41,6 +43,8 @@ export function createWriteSideEffectFakes() {
     engine,
     reconcileObjective,
     computeStatus,
+    publishBudget,
+    logger,
     cache: { invalidateForMutation },
     invalidateForMutation,
     signalService: { broadcast },

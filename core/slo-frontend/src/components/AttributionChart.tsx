@@ -8,6 +8,8 @@ interface AttributionChartProps {
   allowedMinutes: number;
   /** False when the SLO ignores downtime caused by a dependency. */
   countsDependencies: boolean;
+  /** Dependencies whose downtime never counts, by system id. */
+  neverCounted?: readonly string[];
   /** Names of the systems the person may see, by id. */
   systemNames: ReadonlyMap<string, string>;
 }

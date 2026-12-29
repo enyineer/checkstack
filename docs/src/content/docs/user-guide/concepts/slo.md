@@ -12,9 +12,11 @@ An objective is defined by:
 - A **system** it measures.
 - A **target** percentage (for example `99.9`).
 - A **window** in days (a rolling window, for example the last 30 days). The window always ends "now", so the objective is always evaluated against the most recent N days.
-- Optionally, a **single health check** to measure. Leave it unset to measure the system's overall health across all its checks.
+- Optionally, a **single health check** to measure. Leave it unset to measure the system's overall health across all its checks. An SLO of one check follows only the results of that check: another failing check, or an incident on the system, does not count.
 
-Availability is computed from health state over the window: a system counts as "good" while it is healthy, and as "down" while it is degraded or unhealthy. Each outage is recorded as a downtime event that opens when the system stops being healthy and closes when it recovers.
+Availability is computed from health state over the window: a system counts as "good" while it is healthy, and as "down" while it is degraded or unhealthy. Each outage is recorded as a downtime event that opens when the system goes down and closes when it recovers.
+
+A system that nothing measures (it has no check, its checks are paused, or no result has arrived yet) is not down, so that time uses up no downtime. If you pause the only failing check, the outage ends there. When Checkstack cannot read the health for a moment, it leaves the recorded downtime as it is and tries again.
 
 ## Allowed downtime
 
@@ -48,17 +50,17 @@ A system is often down only because something it depends on is down. Counting th
 - **Count all downtime** (default, `strict` in the API): every outage counts, whoever caused it. Use this for a user-facing promise where the cause does not matter.
 - **Ignore outages of dependencies** (`self-only`): leave out downtime caused by an unhealthy [dependency](/checkstack/user-guide/concepts/systems-and-groups/). The outage is still recorded and attributed, but it does not use up this system's allowed downtime.
 
-You can also name dependencies that never count. **What used up the allowed downtime** on the SLO's page shows the minutes of the system itself and of each dependency, with a mark where the allowed downtime ends.
+You can also name dependencies that never count, even when all other downtime does. **What used up the allowed downtime** on the SLO's page shows the minutes of the system itself and of each dependency, with a mark where the allowed downtime ends.
 
 > [!NOTE]
-> Attribution is decided as outages happen, and can split mid-outage: if a dependency goes down partway through an outage of the system itself, the remaining minutes count as caused by the dependency.
+> Attribution is decided as outages happen, and can split mid-outage: if a dependency goes down partway through an outage of the system itself, the remaining minutes count as caused by the dependency. When the dependency recovers first, the rest counts as downtime of the system again.
 
 ## Incident-forced downtime
 
 An [incident](/checkstack/user-guide/concepts/incidents/) can force a system to
 "degraded" or "unhealthy" with a health override, even while its health checks
 still pass. That forced downtime is real, so it counts against the affected
-system's SLOs the same way a failed check does: while an incident override is
+system's SLOs (not those that measure one check) the same way a failed check does: while an incident override is
 active, an open downtime event is recorded for each of the system's objectives
 and uses up the allowed downtime, and the SLO reads **Losing time now**.
 
@@ -77,7 +79,7 @@ you can tell them apart in the downtime history.
 ## Notifications and history
 
 - A missed or recovered SLO shows on [Home](/checkstack/user-guide/concepts/home/) and feeds the assistant's "what is wrong?" view.
-- An SLO whose allowed downtime is used up opens an "SLO missed" [problem](/checkstack/user-guide/concepts/problems/) on its system. The problem page shows how much of the period the system was healthy, the target, the period and the downtime left. Followers of the system get one message when the SLO is missed and one when it has been on target again for an hour (the **SLO missed** alert type).
+- An SLO whose allowed downtime is used up opens an "SLO missed" [problem](/checkstack/user-guide/concepts/problems/) on its system. The problem page shows how much of the period the system was healthy, the target, the period and the downtime left. Followers of the system get one message when the SLO is missed and one when it has been on target again for an hour (the **SLO missed** alert type). Old downtime that leaves the period, or a change of the target or the period, ends the problem as well.
 - A weekly **digest** (Mondays, 09:00 UTC) summarizes objectives across all systems: how many are missed, at risk and on target, plus the best and worst performers. To receive it, open **SLOs** and click **Follow** in the page header to follow the **SLO digest**. It arrives on your [notification](/checkstack/user-guide/concepts/notifications/) channels and follows your quiet hours and digest schedule. Only users who can read every SLO (the global SLO read rule) receive it, because the digest names systems across all objectives. Automations can also react to it through the `slo.weekly.digest` trigger.
 - Each objective's page keeps a trend chart from daily snapshots, a downtime timeline, what used up the allowed downtime, and the days on target, so you can see reliability over time, not just right now.
 

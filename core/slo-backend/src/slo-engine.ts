@@ -3,11 +3,11 @@ import type {
   SloObjective,
   SloStatus,
   SloDowntimeEvent,
-  AttributionType,
   DowntimeSource,
 } from "@checkstack/slo-common";
 import type { AdvisoryLockService } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
+import type { SystemHealthStatus } from "@checkstack/healthcheck-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { SLO_STATUS_CHANGED } from "@checkstack/slo-common";
 
@@ -21,10 +21,84 @@ export type SloBudgetWriter = (args: {
   write: () => Promise<void>;
 }) => Promise<void>;
 
+/**
+ * When an objective stopped being down, on or after `since`; null when that is
+ * not known. Throws when the history cannot be read.
+ */
+export type SloRecoveryTimeResolver = (args: {
+  systemId: string;
+  /** Set for an SLO that measures one check. */
+  configurationId: string | null;
+  state: Exclude<SloMeasuredState, "down">;
+  since: Date;
+}) => Promise<Date | null>;
+
 /** The names of the health checks assigned to a system, by check id. */
 export type SloCheckNames = (args: {
   systemId: string;
 }) => Promise<Record<string, string>>;
+
+/** A system's live health: the overall status and the status of each check. */
+export interface SloSystemHealth {
+  /** Includes the health overrides of active incidents. */
+  status: SystemHealthStatus;
+  /** Only checks that run: a paused, disabled or removed check is not listed. */
+  checkStatuses: ReadonlyArray<{
+    configurationId: string;
+    status: SystemHealthStatus;
+  }>;
+}
+
+/**
+ * What an SLO measures right now. `unmeasured` means that nothing reports: no
+ * check, only paused checks, or no result yet. It is not an outage.
+ */
+export type SloMeasuredState = "up" | "down" | "unmeasured";
+
+/** A status is an outage only when a check (or an incident) says so. */
+export function toMeasuredState(
+  status: SystemHealthStatus | undefined,
+): SloMeasuredState {
+  if (status === "healthy") return "up";
+  return status === "degraded" || status === "unhealthy" ? "down" : "unmeasured";
+}
+
+/**
+ * How long a recovery must be over before the periodic reconcile closes a
+ * downtime by itself. The recovery event normally closes it within seconds.
+ */
+export const MISSED_RECOVERY_GRACE_MS = 2 * 60 * 1000;
+
+/** The part of an objective that says what it measures. */
+type MeasuredObjective = Pick<
+  SloObjective,
+  "id" | "systemId" | "healthCheckConfigurationId"
+>;
+
+/** Who caused a downtime: the system itself, or a system it depends on. */
+type DowntimeCause =
+  | { type: "self" }
+  | { type: "upstream"; upstreamSystemId: string };
+
+/**
+ * Whether a downtime uses up the allowed downtime. A dependency listed under
+ * "Never count these dependencies" never does, in every mode.
+ */
+export function countsTowardsBudget({
+  objective,
+  attributionType,
+  upstreamSystemId,
+}: {
+  objective: Pick<SloObjective, "dependencyExclusion" | "excludedDependencyIds">;
+  attributionType: string;
+  upstreamSystemId: string | null | undefined;
+}): boolean {
+  if (attributionType === "self") return true;
+  if (objective.dependencyExclusion !== "strict") return false;
+  return !(
+    upstreamSystemId && objective.excludedDependencyIds?.includes(upstreamSystemId)
+  );
+}
 
 /**
  * Core SLO computation engine.
@@ -39,15 +113,13 @@ export class SloEngine {
   private signalService: SignalService;
   private logger: Logger;
   private advisoryLock: AdvisoryLockService | undefined;
-  private _getSystemHealthStatus:
-    | ((systemId: string) => Promise<{ isHealthy: boolean }>)
+  private _readSystemHealth:
+    | ((systemId: string) => Promise<SloSystemHealth>)
     | undefined;
-  private _getRecoveryTimeAfter:
-    | ((args: {
-        systemId: string;
-        since: Date;
-      }) => Promise<Date | null>)
+  private _listUpstreamSystemIds:
+    | ((systemId: string) => Promise<string[]>)
     | undefined;
+  private _getRecoveryTimeAfter: SloRecoveryTimeResolver | undefined;
   private _getMaintenanceWindows:
     | ((args: {
         systemId: string;
@@ -85,26 +157,27 @@ export class SloEngine {
   }
 
   /**
-   * Set the health status callback. Must be called from afterPluginsReady
-   * once the healthcheck RPC client is available.
+   * Set the reader of a system's live health. It must THROW when the health
+   * cannot be read: a failed read says nothing about the system, so every
+   * write below stops on it instead of taking it for "healthy" or "down".
    */
-  setHealthStatusCallback(
-    callback: (systemId: string) => Promise<{ isHealthy: boolean }>,
-  ) {
-    this._getSystemHealthStatus = callback;
+  setHealthReader(reader: (systemId: string) => Promise<SloSystemHealth>) {
+    this._readSystemHealth = reader;
   }
 
   /**
-   * Set the recovery-time resolver: given a system and a start instant, return
-   * the timestamp the system FIRST became healthy on/after `since` (the actual
-   * recovery time), or null if it can't be determined (no healthy point found /
-   * history pruned). Used to CLOSE a missed-recovery orphan at its true recovery
-   * time instead of deleting it (which would erase genuine downtime). Wired in
-   * afterPluginsReady from the healthcheck run history.
+   * Set the lookup of the systems a system depends on. It must throw when the
+   * dependencies cannot be read.
    */
-  setRecoveryTimeResolver(
-    resolver: (args: { systemId: string; since: Date }) => Promise<Date | null>,
-  ) {
+  setUpstreamResolver(resolver: (systemId: string) => Promise<string[]>) {
+    this._listUpstreamSystemIds = resolver;
+  }
+
+  /**
+   * Set the recovery-time resolver, used to close a downtime whose recovery
+   * event never arrived at the moment the outage really ended.
+   */
+  setRecoveryTimeResolver(resolver: SloRecoveryTimeResolver) {
     this._getRecoveryTimeAfter = resolver;
   }
 
@@ -156,7 +229,7 @@ export class SloEngine {
    * `IncidentApi.getActiveHealthOverrides`). Used ONLY to LABEL a new downtime
    * event's `source` when the cause cannot be inferred from the trigger edge
    * (the incident channel and objective-reconcile paths). The open/close
-   * DECISIONS are driven by EFFECTIVE health (`_getSystemHealthStatus`, which
+   * DECISIONS are driven by EFFECTIVE health (`setHealthReader`, which
    * already folds overrides), not by this resolver. Wired in afterPluginsReady
    * from the incident RPC client.
    */
@@ -202,408 +275,87 @@ export class SloEngine {
     return result.value;
   }
 
-  /**
-   * Reconcile a newly created objective with the current system state.
-   * If the system is already degraded, opens an initial downtime event.
-   * Called after createObjective to handle the edge case where a system
-   * was already unhealthy before the SLO existed.
-   */
-  async reconcileObjective({
-    objective,
-  }: {
-    objective: { id: string; systemId: string };
-  }): Promise<void> {
-    if (!this._getSystemHealthStatus) {
-      // Before afterPluginsReady — can't check. Skip gracefully.
-      this.logger.debug(
-        `SLO ${objective.id}: reconcileObjective skipped — no health callback set`,
-      );
-      return;
-    }
-
-    const health = await this._getSystemHealthStatus(objective.systemId);
-    if (health.isHealthy) return;
-
-    // System is already down — check if there's already an event (defensive)
-    const openEvents = await this.service.getOpenDowntimeEventsForObjective({
-      objectiveId: objective.id,
-    });
-    if (openEvents.length > 0) return;
-
-    // Open an initial downtime event attributed to self. The system is
-    // effectively down (checks and/or an incident override); label the cause so
-    // an incident-forced event is not later mishandled by the orphan self-heal.
-    // Source is resolved OUTSIDE the lock (it may RPC); the insert is serialized.
-    const source = await this.resolveDowntimeSource({
-      systemId: objective.systemId,
-    });
-    const opened = await this.openDowntimeEventIfNone({
-      objectiveId: objective.id,
-      systemId: objective.systemId,
-      attributionType: "self",
-      source,
-    });
-
-    if (opened) {
-      this.logger.info(
-        `SLO ${objective.id}: Initial downtime event (source=${source}) — system already degraded at creation time`,
-      );
-    }
-  }
-
-  /**
-   * Reconcile missed-recovery orphans: open downtime events on a system that is
-   * currently healthy. The edge-triggered close (on the health recovery
-   * transition) records real downtime accurately; this is the safety net for
-   * when that transition was never delivered (restart, dropped change, or the
-   * offending check being fixed/paused/deleted - none of which emit a health
-   * edge), which would otherwise leave an event open forever.
-   *
-   * The downtime was REAL, so we must not erase it. We resolve the system's
-   * ACTUAL recovery time from health-check run history (the first healthy point
-   * on/after the event started) and CLOSE the event at that timestamp, so the
-   * genuine downtime is recorded against the budget. We only DELETE as a
-   * fallback when the recovery time can't be determined (no resolver wired, or
-   * history pruned) - an unprovable downtime must not be counted.
-   *
-   * Safe to call from any WRITE-capable context — the daily job, objective
-   * mutations, and the user-facing RPC read HANDLERS (so the dashboard self-
-   * heals a missed recovery the moment it is viewed). It must NOT be called from
-   * the reactive entity `read` accessor / `computeStatus`, which feeds the wake
-   * index and must stay side-effect-free. Idempotent and a cheap no-op when the
-   * objective has no open events (one indexed lookup, no write).
-   */
-  async reconcileOrphanedDowntime({
-    objective,
-  }: {
-    objective: { id: string; systemId: string };
-  }): Promise<void> {
-    const openEvents = await this.service.getOpenDowntimeEventsForObjective({
-      objectiveId: objective.id,
-    });
-    if (openEvents.length === 0) return;
-    if (!this._getSystemHealthStatus) return;
-
-    const health = await this._getSystemHealthStatus(objective.systemId);
-    if (!health.isHealthy) return; // genuinely down — the open event is real
-
-    for (const event of openEvents) {
-      // Incident-sourced events are owned by the incident channel, which closes
-      // them on incident resolve/delete/override-clear. They must NOT be closed
-      // from health-check run history: an incident forces downtime while the
-      // probes stay HEALTHY, so the "first healthy run" resolver would close at
-      // ~the start instant and erase the real incident downtime. Skip them.
-      if (event.source === "incident") continue;
-
-      // Find when the system ACTUALLY became healthy again, on/after this
-      // event started. Closing at that instant preserves the genuine downtime;
-      // deleting (the fallback) would erase it and read a false 100%.
-      const recoveryTime = this._getRecoveryTimeAfter
-        ? await this._getRecoveryTimeAfter({
-            systemId: objective.systemId,
-            since: event.startTime,
-          })
-        : null;
-
-      if (recoveryTime) {
-        await this.withBudgetWrite({
-          objectiveId: objective.id,
-          write: () =>
-            this.service.closeDowntimeEvent({
-              id: event.id,
-              endTime: recoveryTime,
-            }),
-        });
-        this.logger.info(
-          `SLO ${objective.id}: closed orphaned downtime event ${event.id} at its actual recovery time ${recoveryTime.toISOString()} — recovery transition was missed`,
-        );
-      } else {
-        await this.withBudgetWrite({
-          objectiveId: objective.id,
-          write: () => this.service.deleteDowntimeEvent({ id: event.id }),
-        });
-        this.logger.info(
-          `SLO ${objective.id}: voided orphaned downtime event ${event.id} — system is healthy but the recovery time could not be determined`,
-        );
-      }
-    }
-  }
-
   // ===========================================================================
-  // PERSPECTIVE 1: This system's own SLOs
+  // LIVE STATE
   // ===========================================================================
 
   /**
-   * Handle a system transitioning to unhealthy.
-   * Opens new downtime events for all SLO objectives on this system.
+   * What this objective measures right now: its one health check, or the whole
+   * system. An incident that sets a system's health changes the system, never
+   * the result of a single check. Throws when the health cannot be read.
    */
-  async handleSystemDown({
-    systemId,
-    getUpstreamHealthStatus,
+  private async measure({
+    objective,
   }: {
-    systemId: string;
-    getUpstreamHealthStatus: ({
-      upstreamSystemId,
-    }: {
-      upstreamSystemId: string;
-    }) => Promise<{ isHealthy: boolean; systemName: string }>;
-  }): Promise<void> {
-    const objectives = await this.service.getObjectivesForSystem({ systemId });
-
-    for (const objective of objectives) {
-      // Cheap unlocked pre-check: skip the attribution work when an event is
-      // already open. The AUTHORITATIVE idempotency guard is the locked re-check
-      // inside openDowntimeEventIfNone (a concurrent opener may commit between
-      // this read and the insert).
-      const openEvents = await this.service.getOpenDowntimeEventsForObjective({
-        objectiveId: objective.id,
-      });
-      if (openEvents.length > 0) {
-        this.logger.debug(
-          `SLO ${objective.id}: Already has open downtime events, skipping`,
-        );
-        continue;
-      }
-
-      // Compute attribution OUTSIDE the lock: it may issue RPCs, which must
-      // never run inside the advisory-lock transaction.
-      const attribution = await this.determineAttribution({
-        objective,
-        _getUpstreamHealthStatus: getUpstreamHealthStatus,
-      });
-
-      const opened = await this.openDowntimeEventIfNone({
-        objectiveId: objective.id,
-        systemId,
-        attributionType: attribution.type,
-        upstreamSystemId: attribution.upstreamSystemId,
-        upstreamSystemName: attribution.upstreamSystemName,
-        source: "healthcheck",
-      });
-
-      if (opened) {
-        this.logger.info(
-          `SLO ${objective.id}: Downtime started (attribution: ${attribution.type}${attribution.upstreamSystemName ? ` → ${attribution.upstreamSystemName}` : ""})`,
-        );
-      }
+    objective: MeasuredObjective;
+  }): Promise<SloMeasuredState> {
+    if (!this._readSystemHealth) {
+      throw new Error("The SLO engine has no health reader yet");
     }
+    const health = await this._readSystemHealth(objective.systemId);
+    const checkId = objective.healthCheckConfigurationId;
+    if (!checkId) return toMeasuredState(health.status);
+    return toMeasuredState(
+      health.checkStatuses.find((check) => check.configurationId === checkId)
+        ?.status,
+    );
   }
 
   /**
-   * Handle a system whose HEALTH CHECKS recovered.
-   *
-   * Checks recovering does NOT necessarily mean the system is available: an
-   * active incident override may still force it unhealthy/degraded. Closing the
-   * open events here would erase that still-ongoing incident downtime, so this
-   * only closes when the system is EFFECTIVELY healthy (checks AND incidents
-   * clear). The incident channel (`reconcileIncidentDowntime`) performs the
-   * mirror close when the incident later clears while checks are already healthy.
+   * Who caused a downtime of this objective, from the live health of the
+   * systems it depends on. `current` is kept while it is still down, so an
+   * outage does not jump between two failing dependencies.
    */
-  async handleSystemUp({
-    systemId,
+  private async findCause({
+    objective,
+    current,
   }: {
-    systemId: string;
-  }): Promise<void> {
-    await this.closeOpenEventsIfEffectivelyHealthy({ systemId });
+    objective: SloObjective;
+    current?: string | null;
+  }): Promise<DowntimeCause> {
+    const listed = objective.excludedDependencyIds ?? [];
+    const strict = objective.dependencyExclusion === "strict";
+    // Counting everything leaves nothing to find out.
+    if (strict && listed.length === 0) return { type: "self" };
+    if (!this._readSystemHealth || !this._listUpstreamSystemIds) {
+      throw new Error("The SLO engine has no dependency lookup yet");
+    }
+    const readHealth = this._readSystemHealth;
+
+    const upstreams = strict
+      ? []
+      : await this._listUpstreamSystemIds(objective.systemId);
+    const candidates = [
+      ...new Set([...(current ? [current] : []), ...listed, ...upstreams]),
+    ].filter(
+      (id) =>
+        id !== objective.systemId &&
+        (listed.includes(id) || upstreams.includes(id)),
+    );
+    const states = await Promise.all(
+      candidates.map(async (id) => {
+        const { status } = await readHealth(id);
+        return { id, state: toMeasuredState(status) };
+      }),
+    );
+    const failing = states.find(({ state }) => state === "down");
+    return failing
+      ? { type: "upstream", upstreamSystemId: failing.id }
+      : { type: "self" };
   }
 
-  /**
-   * Reconcile a system's downtime after an incident lifecycle change (create,
-   * update — including a health override added / changed / cleared —, resolve,
-   * or delete). Idempotent and driven by EFFECTIVE health (which folds active
-   * incident overrides):
-   *
-   * - effectively healthy (incident cleared/resolved/deleted AND checks healthy)
-   *   → close all open events (the mirror of the health-recovery close), and
-   * - effectively down → ensure ONE open event exists per objective, opening an
-   *   incident-sourced event only when none is open. A concurrent health-check
-   *   outage already owns the event, so this can never double-count.
-   */
-  async reconcileIncidentDowntime({
-    systemId,
-  }: {
-    systemId: string;
-  }): Promise<void> {
-    if (!this._getSystemHealthStatus) {
-      this.logger.debug(
-        `SLO: reconcileIncidentDowntime(${systemId}) skipped — no health callback set`,
-      );
-      return;
-    }
+  // ===========================================================================
+  // DOWNTIME OF ONE OBJECTIVE
+  // ===========================================================================
 
-    const health = await this._getSystemHealthStatus(systemId);
-    if (health.isHealthy) {
-      // Incident cleared/resolved/deleted AND checks healthy → close. Events
-      // close at `now`. For an incident-sourced event this IS the true recovery
-      // (the override lifted at ~this instant). A rare stale healthcheck-sourced
-      // orphan would also close at `now` rather than its true recovery time, but
-      // that is conservative (never under-counts) and matches handleSystemUp's
-      // recovery-edge close; the accurate-recovery-time path lives in
-      // reconcileOrphanedDowntime (SLO-3).
-      await this.closeOpenEventsAndBroadcast({ systemId });
-      return;
-    }
-
-    // Effectively down. Open one incident-sourced event per objective that has
-    // none open. If checks are the real cause, handleSystemDown already opened a
-    // healthcheck-sourced event, so this is a no-op for that objective.
-    const objectives = await this.service.getObjectivesForSystem({ systemId });
-    for (const objective of objectives) {
-      // Cheap unlocked pre-check; the locked re-check inside
-      // openDowntimeEventIfNone is the authoritative guard against a concurrent
-      // health-check `handleSystemDown` opening the same objective's event.
-      const openEvents = await this.service.getOpenDowntimeEventsForObjective({
-        objectiveId: objective.id,
-      });
-      if (openEvents.length > 0) continue;
-
-      // Resolve the cause label OUTSIDE the lock (it issues an RPC).
-      const source = await this.resolveDowntimeSource({ systemId });
-      const opened = await this.openDowntimeEventIfNone({
-        objectiveId: objective.id,
-        systemId,
-        attributionType: "self",
-        source,
-      });
-      if (!opened) continue;
-
-      this.logger.info(
-        `SLO ${objective.id}: incident-forced downtime started (source=${source})`,
-      );
-
-      const status = await this.computeStatus({ objective });
-      await this.signalService.broadcast({
-        signal: SLO_STATUS_CHANGED,
-        payload: {
-          systemId,
-          objectiveId: objective.id,
-          budgetRemainingPercent: status.errorBudgetRemainingPercent,
-          isBreaching: status.isBreaching,
-        },
-      });
-    }
-  }
-
-  /**
-   * Close all open downtime events for a system ONLY when it is EFFECTIVELY
-   * healthy (checks AND incidents clear — `_getSystemHealthStatus` folds active
-   * overrides). No-op while still effectively down, so a recovery edge on one
-   * cause cannot close downtime the other cause is still holding open. When no
-   * health callback is wired (tests / before afterPluginsReady) it falls back to
-   * closing unconditionally, preserving the legacy recovery-edge behavior.
-   */
-  private async closeOpenEventsIfEffectivelyHealthy({
-    systemId,
-  }: {
-    systemId: string;
-  }): Promise<void> {
-    if (this._getSystemHealthStatus) {
-      const health = await this._getSystemHealthStatus(systemId);
-      if (!health.isHealthy) {
-        this.logger.debug(
-          `SLO: system ${systemId} still effectively down (checks or incident) — keeping open downtime events`,
-        );
-        return;
-      }
-    }
-    await this.closeOpenEventsAndBroadcast({ systemId });
-  }
-
-  /**
-   * Close every open downtime event for a system, then recompute + broadcast
-   * `SLO_STATUS_CHANGED` for each affected objective. Source-agnostic: it closes
-   * healthcheck- and incident-sourced events alike (the CALLER decides that the
-   * system is healthy). No-op when there are no open events.
-   */
-  private async closeOpenEventsAndBroadcast({
-    systemId,
-  }: {
-    systemId: string;
-  }): Promise<void> {
-    const openEvents = await this.service.getOpenDowntimeEvents({ systemId });
-
-    for (const event of openEvents) {
-      await this.withBudgetWrite({
-        objectiveId: event.objectiveId,
-        write: () => this.service.closeDowntimeEvent({ id: event.id }),
-      });
-      this.logger.info(
-        `SLO event ${event.id}: Closed (${event.attributionType}, source=${event.source ?? "healthcheck"})`,
-      );
-    }
-
-    // Recompute and broadcast status for all affected objectives
-    const objectiveIds = [...new Set(openEvents.map((e) => e.objectiveId))];
-    for (const objectiveId of objectiveIds) {
-      const objective = await this.service.getObjective({ id: objectiveId });
-      if (!objective) continue;
-
-      const status = await this.computeStatus({ objective });
-      await this.signalService.broadcast({
-        signal: SLO_STATUS_CHANGED,
-        payload: {
-          systemId,
-          objectiveId,
-          budgetRemainingPercent: status.errorBudgetRemainingPercent,
-          isBreaching: status.isBreaching,
-        },
-      });
-    }
-  }
-
-  /**
-   * Label a new downtime event's cause when it is ambiguous (the incident
-   * channel and objective-reconcile paths). The health-check down/creation edges
-   * know their probes are failing and pass "healthcheck" directly. Returns
-   * "incident" when an incident override is active — the safe default, because an
-   * incident-labeled event is skipped by the orphan self-heal and both channels
-   * still close it via effective health — otherwise "healthcheck".
-   */
-  /**
-   * Open a downtime event for an objective IFF none is currently open,
-   * serialized across pods by a per-objective advisory lock so two independent
-   * work-queue consumers (health-check down + incident channel) can never both
-   * observe "no open event" and both INSERT a duplicate overlapping event.
-   *
-   * The re-check + insert run INSIDE the lock: `pg_advisory_xact_lock` blocks
-   * every other holder of this key until this lock transaction commits, so a
-   * racing opener waits at acquire and its re-check cannot observe "none open"
-   * until our insert has committed. Only DB work runs inside the lock (the
-   * caller resolves attribution/source, which may RPC, BEFORE calling this) so
-   * no non-DB await is wrapped in the lock transaction. Returns the opened event,
-   * or undefined when one was already open (idempotent no-op). Falls back to an
-   * unlocked check+insert when no advisory lock is wired (unit tests).
-   */
-  private async openDowntimeEventIfNone({
+  /** Serialize the downtime writes of one objective across pods. */
+  private async lockedWrite<T>({
     objectiveId,
-    systemId,
-    attributionType,
-    upstreamSystemId,
-    upstreamSystemName,
-    source,
+    write,
   }: {
     objectiveId: string;
-    systemId: string;
-    attributionType: AttributionType;
-    upstreamSystemId?: string;
-    upstreamSystemName?: string;
-    source?: DowntimeSource;
-  }): Promise<SloDowntimeEvent | undefined> {
-    const checkThenInsert = async (): Promise<SloDowntimeEvent | undefined> => {
-      const openEvents = await this.service.getOpenDowntimeEventsForObjective({
-        objectiveId,
-      });
-      if (openEvents.length > 0) return undefined;
-      return this.service.openDowntimeEvent({
-        objectiveId,
-        systemId,
-        attributionType,
-        upstreamSystemId,
-        upstreamSystemName,
-        source,
-      });
-    };
-
+    write: () => Promise<T>;
+  }): Promise<T> {
     const advisoryLock = this.advisoryLock;
     // The budget writer wraps the LOCK, never the other way round: it reads
     // the budget (which may RPC), and no non-DB await may run inside the lock
@@ -614,12 +366,239 @@ export class SloEngine {
         advisoryLock
           ? advisoryLock.withXactLock({
               key: `slo.downtime-open:${objectiveId}`,
-              fn: checkThenInsert,
+              fn: write,
             })
-          : checkThenInsert(),
+          : write(),
     });
   }
 
+  /**
+   * Make sure a downtime that began at `at` is recorded. Idempotent: an open
+   * event, or one that already covers `at` (a redelivered change), is left
+   * alone. The check and the insert run under the objective's lock, so the
+   * health and the incident channel can never both open one.
+   */
+  private async ensureOpen({
+    objective,
+    at,
+    source,
+  }: {
+    objective: SloObjective;
+    at: Date;
+    source?: DowntimeSource;
+  }): Promise<boolean> {
+    if (await this.service.hasDowntimeAt({ objectiveId: objective.id, at })) {
+      return false;
+    }
+    // Resolved OUTSIDE the lock: both may RPC.
+    const cause = await this.findCause({ objective });
+    const resolvedSource =
+      source ?? (await this.resolveDowntimeSource({ systemId: objective.systemId }));
+
+    const opened = await this.lockedWrite({
+      objectiveId: objective.id,
+      write: async () => {
+        if (await this.service.hasDowntimeAt({ objectiveId: objective.id, at })) {
+          return false;
+        }
+        await this.service.openDowntimeEvent({
+          objectiveId: objective.id,
+          systemId: objective.systemId,
+          startTime: at,
+          attributionType: cause.type,
+          upstreamSystemId:
+            cause.type === "upstream" ? cause.upstreamSystemId : undefined,
+          source: resolvedSource,
+        });
+        return true;
+      },
+    });
+    if (opened) {
+      this.logger.info(
+        `SLO ${objective.id}: Downtime started (attribution: ${cause.type}, source: ${resolvedSource})`,
+      );
+    }
+    return opened;
+  }
+
+  /**
+   * Attribute an ongoing downtime to whoever causes it now. The part before
+   * `at` keeps its attribution: the open event ends there and a new one starts.
+   */
+  private async updateCause({
+    objective,
+    events,
+    at,
+  }: {
+    objective: SloObjective;
+    events: SloDowntimeEvent[];
+    at: Date;
+  }): Promise<boolean> {
+    let changed = false;
+    for (const event of events) {
+      const cause = await this.findCause({
+        objective,
+        current: event.upstreamSystemId,
+      });
+      const upstreamSystemId =
+        cause.type === "upstream" ? cause.upstreamSystemId : null;
+      if (
+        cause.type === event.attributionType &&
+        upstreamSystemId === event.upstreamSystemId
+      ) {
+        continue;
+      }
+      const split = await this.lockedWrite({
+        objectiveId: objective.id,
+        write: () =>
+          this.service.splitDowntimeEvent({
+            id: event.id,
+            at,
+            attributionType: cause.type,
+            upstreamSystemId,
+          }),
+      });
+      if (!split) continue;
+      changed = true;
+      this.logger.info(
+        `SLO ${objective.id}: downtime is now attributed to ${upstreamSystemId ?? "the system itself"}`,
+      );
+    }
+    return changed;
+  }
+
+  /** Close open events at `endTime` and say whether any was closed. */
+  private async closeEvents({
+    events,
+    endTime,
+  }: {
+    events: SloDowntimeEvent[];
+    endTime: Date;
+  }): Promise<boolean> {
+    let changed = false;
+    for (const event of events) {
+      const closed = await this.lockedWrite({
+        objectiveId: event.objectiveId,
+        write: () => this.service.closeDowntimeEvent({ id: event.id, endTime }),
+      });
+      // Another worker closed it first.
+      if (!closed) continue;
+      changed = true;
+      this.logger.info(
+        `SLO event ${event.id}: Closed (${event.attributionType}, source=${event.source ?? "healthcheck"})`,
+      );
+    }
+    return changed;
+  }
+
+  /**
+   * Bring the recorded downtime of one objective in line with what it measures
+   * right now. `at` is when the change behind this call happened.
+   *
+   * Without `at` this is a repair (the periodic reconcile): the event that
+   * should have closed or opened the downtime never arrived. A downtime is
+   * then closed at the time the outage really ended.
+   */
+  private async sync({
+    objective,
+    at,
+    onlyIf,
+  }: {
+    objective: SloObjective;
+    at?: Date;
+    /** Do nothing unless this is what the objective measures right now. */
+    onlyIf?: SloMeasuredState;
+  }): Promise<void> {
+    const state = await this.measure({ objective });
+    if (onlyIf && state !== onlyIf) return;
+    const open = await this.service.getOpenDowntimeEventsForObjective({
+      objectiveId: objective.id,
+    });
+    const now = new Date();
+
+    let changed: boolean;
+    if (state === "down") {
+      changed =
+        open.length > 0
+          ? await this.updateCause({ objective, events: open, at: at ?? now })
+          : await this.ensureOpen({ objective, at: at ?? now });
+    } else if (at) {
+      changed = await this.closeEvents({
+        // An event that began after this change belongs to a later outage.
+        events: open.filter((event) => event.startTime <= at),
+        endTime: at,
+      });
+    } else {
+      changed = await this.closeMissedRecoveries({ objective, state, open, now });
+    }
+    if (changed) await this.announce({ objective });
+  }
+
+  private async closeMissedRecoveries({
+    objective,
+    state,
+    open,
+    now,
+  }: {
+    objective: SloObjective;
+    state: Exclude<SloMeasuredState, "down">;
+    open: SloDowntimeEvent[];
+    now: Date;
+  }): Promise<boolean> {
+    let changed = false;
+    for (const event of open) {
+      // The end of an incident is not in the check history, where the system
+      // was healthy all along. It ended since the last reconcile at the latest.
+      const recoveredAt =
+        event.source === "incident" || !this._getRecoveryTimeAfter
+          ? null
+          : await this._getRecoveryTimeAfter({
+              systemId: objective.systemId,
+              configurationId: objective.healthCheckConfigurationId,
+              state,
+              since: event.startTime,
+            });
+      const endTime = recoveredAt ?? now;
+      // Leave a fresh recovery to the event that announces it.
+      if (
+        recoveredAt &&
+        now.getTime() - recoveredAt.getTime() < MISSED_RECOVERY_GRACE_MS
+      ) {
+        continue;
+      }
+      if (await this.closeEvents({ events: [event], endTime })) {
+        changed = true;
+        this.logger.info(
+          `SLO ${objective.id}: closed downtime event ${event.id} at ${endTime.toISOString()}, its recovery was missed`,
+        );
+      }
+    }
+    return changed;
+  }
+
+  /** Tell open pages that the numbers of an objective moved. */
+  private async announce({
+    objective,
+  }: {
+    objective: SloObjective;
+  }): Promise<void> {
+    const status = await this.computeStatus({ objective });
+    await this.signalService.broadcast({
+      signal: SLO_STATUS_CHANGED,
+      payload: {
+        systemId: objective.systemId,
+        objectiveId: objective.id,
+        budgetRemainingPercent: status.errorBudgetRemainingPercent,
+        isBreaching: status.isBreaching,
+      },
+    });
+  }
+
+  /**
+   * Label a new downtime event's cause. "incident" when an incident sets the
+   * health of the system, otherwise "healthcheck". Only a label: whether the
+   * system is down is decided from its live health.
+   */
   private async resolveDowntimeSource({
     systemId,
   }: {
@@ -630,135 +609,159 @@ export class SloEngine {
         const { active } = await this._isIncidentOverrideActive({ systemId });
         if (active) return "incident";
       } catch {
-        // Best-effort label, not a decision — fall back to "healthcheck".
+        // Best-effort label, not a decision: fall back to "healthcheck".
       }
     }
     return "healthcheck";
   }
 
   // ===========================================================================
-  // PERSPECTIVE 2: This system as an upstream dependency
+  // ENTRY POINTS
   // ===========================================================================
 
   /**
-   * Handle an upstream dependency going down.
-   * Splits open "self" events on downstream systems into "upstream" events.
+   * Bring one objective in line with the live health: after it was created or
+   * edited, and from the periodic reconcile. Records a downtime that is already
+   * going on, closes one whose recovery was missed, and re-attributes one after
+   * the rules of the objective changed. Throws, and changes nothing, when the
+   * health cannot be read.
    */
-  async handleUpstreamDown({
-    upstreamSystemId,
-    upstreamSystemName,
-    downstreamSystemIds,
+  async reconcileObjective({
+    objective,
   }: {
-    upstreamSystemId: string;
-    upstreamSystemName: string;
-    downstreamSystemIds: string[];
+    objective: SloObjective;
   }): Promise<void> {
-    for (const downstreamId of downstreamSystemIds) {
-      const openSelfEvents = await this.service.getOpenSelfEvents({
-        systemId: downstreamId,
-      });
+    if (!this._readSystemHealth) {
+      // Before afterPluginsReady. The periodic reconcile catches up.
+      this.logger.debug(
+        `SLO ${objective.id}: reconcileObjective skipped, no health reader set`,
+      );
+      return;
+    }
+    await this.sync({ objective });
+  }
 
-      for (const event of openSelfEvents) {
-        // Get the objective to check exclusion mode
-        const objective = await this.service.getObjective({
-          id: event.objectiveId,
+  /**
+   * Handle a health change of a system (or of one of its environments).
+   *
+   * A downtime of the whole system is opened from the change itself, so an
+   * outage that is over before this runs is still recorded; its own recovery
+   * change closes it. Everything else follows the live health, which also
+   * knows about active incidents.
+   */
+  async handleHealthChange({
+    systemId,
+    status,
+    at,
+  }: {
+    systemId: string;
+    /** The new status; undefined when the health record is gone. */
+    status: SystemHealthStatus | undefined;
+    at: Date;
+  }): Promise<void> {
+    const objectives = await this.service.getObjectivesForSystem({ systemId });
+    const isDown = toMeasuredState(status) === "down";
+    for (const objective of objectives) {
+      if (isDown && !objective.healthCheckConfigurationId) {
+        const opened = await this.ensureOpen({
+          objective,
+          at,
+          source: "healthcheck",
         });
-        if (!objective || objective.dependencyExclusion === "strict") continue;
-
-        // Check if this upstream is excluded from the objective
-        if (objective.excludedDependencyIds?.includes(upstreamSystemId))
-          continue;
-
-        // SPLIT: Close "self" event, open "upstream" event
-        await this.withBudgetWrite({
-          objectiveId: event.objectiveId,
-          write: async () => {
-            await this.service.closeDowntimeEvent({ id: event.id });
-            await this.service.openDowntimeEvent({
-              objectiveId: event.objectiveId,
-              systemId: downstreamId,
-              attributionType: "upstream",
-              upstreamSystemId,
-              upstreamSystemName,
-            });
-          },
-        });
-
-        this.logger.info(
-          `SLO ${event.objectiveId}: Split event — self → upstream (${upstreamSystemName})`,
-        );
+        if (opened) await this.announce({ objective });
+        continue;
       }
+      await this.sync({ objective, at });
     }
   }
 
   /**
-   * Handle an upstream dependency recovering.
-   * Splits open "upstream" events on downstream systems back to "self"
-   * (or to another upstream if one is still down).
+   * Handle one finished run of a check, for the objectives that measure only
+   * that check. A check can fail or recover without changing the health of its
+   * system, so system health changes do not cover them.
    */
-  async handleUpstreamUp({
+  async handleCheckRun({
+    systemId,
+    configurationId,
+    runStatus,
+    at,
+  }: {
+    systemId: string;
+    configurationId: string;
+    runStatus: SystemHealthStatus;
+    at: Date;
+  }): Promise<void> {
+    const objectives = await this.service.getObjectivesForCheck({
+      systemId,
+      configurationId,
+    });
+    for (const objective of objectives) {
+      // One result may not be enough to change the check's status. A result
+      // that disagrees with the live status did not cause it.
+      await this.sync({ objective, at, onlyIf: toMeasuredState(runStatus) });
+    }
+  }
+
+  /**
+   * Reconcile a system's downtime after an incident was created, changed,
+   * resolved or deleted. An incident that sets the system's health opens a
+   * downtime; when it ends and nothing else fails, the downtime closes.
+   */
+  async reconcileIncidentDowntime({
+    systemId,
+  }: {
+    systemId: string;
+  }): Promise<void> {
+    if (!this._readSystemHealth) {
+      this.logger.debug(
+        `SLO: reconcileIncidentDowntime(${systemId}) skipped, no health reader set`,
+      );
+      return;
+    }
+    const objectives = await this.service.getObjectivesForSystem({ systemId });
+    for (const objective of objectives) {
+      // An incident says nothing about the result of a single check.
+      if (objective.healthCheckConfigurationId) continue;
+      await this.sync({ objective, at: new Date() });
+    }
+  }
+
+  /**
+   * Handle a health change of a system others depend on: re-attribute every
+   * ongoing downtime it may explain, or no longer explains.
+   */
+  async handleUpstreamChange({
     upstreamSystemId,
     downstreamSystemIds,
-    getUpstreamHealthStatus,
+    at,
   }: {
     upstreamSystemId: string;
     downstreamSystemIds: string[];
-    getUpstreamHealthStatus: ({
-      upstreamSystemId,
-    }: {
-      upstreamSystemId: string;
-    }) => Promise<{ isHealthy: boolean; systemName: string }>;
+    at: Date;
   }): Promise<void> {
-    for (const downstreamId of downstreamSystemIds) {
-      const upstreamEvents = await this.service.getOpenUpstreamEvents({
-        systemId: downstreamId,
-        upstreamSystemId,
+    const downstream = new Set(downstreamSystemIds);
+    for (const objectiveId of await this.service.listObjectiveIdsWithOpenDowntime()) {
+      const objective = await this.service.getObjective({ id: objectiveId });
+      if (!objective) continue;
+      const affected =
+        downstream.has(objective.systemId) ||
+        objective.excludedDependencyIds?.includes(upstreamSystemId);
+      if (!affected) continue;
+
+      const open = await this.service.getOpenDowntimeEventsForObjective({
+        objectiveId,
       });
-
-      for (const event of upstreamEvents) {
-        const objective = await this.service.getObjective({
-          id: event.objectiveId,
-        });
-        if (!objective) continue;
-
-        // Close the upstream event
-        await this.withBudgetWrite({
-          objectiveId: event.objectiveId,
-          write: () => this.service.closeDowntimeEvent({ id: event.id }),
-        });
-
-        // Check if the downstream system is still down
-        // (if it recovered, handleSystemUp already closed everything)
-        const stillOpen = await this.service.getOpenDowntimeEventsForObjective({
-          objectiveId: event.objectiveId,
-        });
-        // If there are other open events for this objective, skip
-        if (stillOpen.length > 0) continue;
-
-        // The downstream is still down — determine new attribution
-        const newAttribution = await this.determineAttribution({
-          objective,
-          _getUpstreamHealthStatus: getUpstreamHealthStatus,
-          _excludeUpstreamId: upstreamSystemId,
-        });
-
-        await this.withBudgetWrite({
-          objectiveId: event.objectiveId,
-          write: () =>
-            this.service.openDowntimeEvent({
-              objectiveId: event.objectiveId,
-              systemId: downstreamId,
-              attributionType: newAttribution.type,
-              upstreamSystemId: newAttribution.upstreamSystemId,
-              upstreamSystemName: newAttribution.upstreamSystemName,
-            }),
-        });
-
-        this.logger.info(
-          `SLO ${event.objectiveId}: Split event — upstream (${upstreamSystemId}) → ${newAttribution.type}${newAttribution.upstreamSystemName ? ` (${newAttribution.upstreamSystemName})` : ""}`,
-        );
+      // The live health may be a moment ahead of this change. An event that
+      // began after it is attributed as a whole.
+      if (await this.updateCause({ objective, events: open, at })) {
+        await this.announce({ objective });
       }
     }
+  }
+
+  /** Re-evaluate and publish an objective's budget without a downtime write. */
+  async publishBudget({ objectiveId }: { objectiveId: string }): Promise<void> {
+    await this.withBudgetWrite({ objectiveId, write: async () => {} });
   }
 
   // ===========================================================================
@@ -771,8 +774,15 @@ export class SloEngine {
    */
   async computeStatus({
     objective,
+    requireComplete = false,
   }: {
     objective: SloObjective;
+    /**
+     * Throw when something the numbers depend on cannot be read. Set it for
+     * numbers that are stored or announced. A page read leaves it off and shows
+     * the best answer from what is recorded.
+     */
+    requireComplete?: boolean;
   }): Promise<SloStatus> {
     const now = new Date();
     const windowStart = new Date(
@@ -790,16 +800,18 @@ export class SloEngine {
     const openEvents = await this.service.getOpenDowntimeEventsForObjective({
       objectiveId: objective.id,
     });
-    let currentlyDown: boolean;
-    if (openEvents.length === 0) {
-      currentlyDown = false;
-    } else if (this._getSystemHealthStatus) {
-      const health = await this._getSystemHealthStatus(objective.systemId);
-      currentlyDown = !health.isHealthy;
-    } else {
-      // Before afterPluginsReady wires the health callback, fall back to
-      // trusting the stored open state (best effort).
-      currentlyDown = true;
+    let currentlyDown = openEvents.length > 0;
+    if (currentlyDown && this._readSystemHealth) {
+      try {
+        currentlyDown = (await this.measure({ objective })) === "down";
+      } catch (error) {
+        if (requireComplete) throw error;
+        // Not known right now: the recorded downtime is the best answer.
+        this.logger.warn(
+          `SLO ${objective.id}: could not read the current health, using the recorded downtime`,
+          { error },
+        );
+      }
     }
 
     // Planned maintenance exclusion (opt-in per objective). Subtract the
@@ -810,14 +822,22 @@ export class SloEngine {
       | Array<{ startAt: Date; endAt: Date }>
       | undefined;
     if (objective.excludeMaintenanceWindows && this._getMaintenanceWindows) {
-      const windows = await this._getMaintenanceWindows({
-        systemId: objective.systemId,
-        from: windowStart,
-        to: now,
-      });
-      maintenanceWindows = windows
-        .filter((w) => w.status !== "cancelled")
-        .map((w) => ({ startAt: w.startAt, endAt: w.endAt }));
+      try {
+        const windows = await this._getMaintenanceWindows({
+          systemId: objective.systemId,
+          from: windowStart,
+          to: now,
+        });
+        maintenanceWindows = windows
+          .filter((w) => w.status !== "cancelled")
+          .map((w) => ({ startAt: w.startAt, endAt: w.endAt }));
+      } catch (error) {
+        if (requireComplete) throw error;
+        this.logger.warn(
+          `SLO ${objective.id}: could not read the planned maintenance of system ${objective.systemId}`,
+          { error },
+        );
+      }
     }
 
     const downtime = await this.service.getDowntimeForWindow({
@@ -832,17 +852,17 @@ export class SloEngine {
     const allowedDowntimeMinutes =
       ((100 - objective.target) / 100) * totalWindowMinutes;
 
-    // What counts depends on the exclusion mode
-    const consumedMinutes =
-      objective.dependencyExclusion === "strict"
-        ? downtime.totalMinutes
-        : downtime.selfMinutes;
+    const consumedMinutes = downtime.entries
+      .filter((entry) => countsTowardsBudget({ objective, ...entry }))
+      .reduce((sum, entry) => sum + entry.totalMinutes, 0);
 
     const remainingMinutes = Math.max(0, allowedDowntimeMinutes - consumedMinutes);
+    // A 100% target allows nothing, so any downtime uses all of it up.
+    const nothingAllowedPercent = consumedMinutes > 0 ? 0 : 100;
     const remainingPercent =
       allowedDowntimeMinutes > 0
         ? (remainingMinutes / allowedDowntimeMinutes) * 100
-        : 100;
+        : nothingAllowedPercent;
 
     const effectiveAvailability =
       totalWindowMinutes > 0
@@ -873,9 +893,7 @@ export class SloEngine {
     // on a now-healthy system (currentlyDown === false) never counts - so the
     // SLO can never read available-and-degraded at once.
     const budgetRelevantOpenEvents = currentlyDown
-      ? objective.dependencyExclusion === "strict"
-        ? openEvents
-        : openEvents.filter((event) => event.attributionType === "self")
+      ? openEvents.filter((event) => countsTowardsBudget({ objective, ...event }))
       : [];
 
     // Build attribution breakdown
@@ -906,47 +924,5 @@ export class SloEngine {
       hasOpenDowntime: budgetRelevantOpenEvents.length > 0,
       attribution,
     };
-  }
-
-  // ===========================================================================
-  // PRIVATE HELPERS
-  // ===========================================================================
-
-  /**
-   * Determine attribution for a new downtime event based on the objective's
-   * dependency exclusion mode and the current health of upstream dependencies.
-   */
-  private async determineAttribution({
-    objective,
-    _getUpstreamHealthStatus,
-    _excludeUpstreamId,
-  }: {
-    objective: SloObjective;
-    _getUpstreamHealthStatus: ({
-      upstreamSystemId,
-    }: {
-      upstreamSystemId: string;
-    }) => Promise<{ isHealthy: boolean; systemName: string }>;
-    _excludeUpstreamId?: string;
-  }): Promise<{
-    type: "self" | "upstream";
-    upstreamSystemId?: string;
-    upstreamSystemName?: string;
-  }> {
-    // Strict mode: always self
-    if (objective.dependencyExclusion === "strict") {
-      return { type: "self" };
-    }
-
-    // For non-strict modes: check upstream dependencies
-    // The caller provides the getUpstreamHealthStatus function, which queries
-    // the dependency map and health check status via RPC
-    // This is injected to keep the engine testable without real RPC calls
-
-    // Note: The engine doesn't query dependencies directly — the plugin index.ts
-    // wires up the actual dependency and health check clients as the callback.
-    // This function signature intentionally takes a callback for testability.
-
-    return { type: "self" };
   }
 }

@@ -185,7 +185,6 @@ export async function writeSloEntity(args: {
   }
 }
 
-/** Per-objective critical section (an advisory xact lock in production). */
 /** One live evaluation of an objective's window. */
 export interface LiveSloBudget {
   /** Error budget left, in percent of the window's budget. */
@@ -194,6 +193,13 @@ export interface LiveSloBudget {
   availability: number | null;
 }
 
+/** A budget evaluation that was just published. */
+export interface PublishedSloBudget extends LiveSloBudget {
+  objectiveId: string;
+  evaluatedAt: Date;
+}
+
+/** Per-objective critical section (an advisory xact lock in production). */
 export type SloEntitySerializer = <T>(args: {
   objectiveId: string;
   fn: () => Promise<T>;
@@ -228,13 +234,7 @@ export async function publishSloBudget(deps: {
    * Called after every published evaluation (the baseline one included), e.g.
    * to report the objective's "SLO breached" problem.
    */
-  onPublished?: (args: {
-    objectiveId: string;
-    budgetRemainingPercent: number;
-    /** Availability over the window, in percent (null for an empty window). */
-    availability: number | null;
-    evaluatedAt: Date;
-  }) => Promise<void>;
+  onPublished?: (args: PublishedSloBudget) => Promise<void>;
 }): Promise<void> {
   const { handle, service, objectiveId, computeLiveBudget, serialize, onPublished } = deps;
   const evaluatedAt = new Date();
@@ -291,13 +291,7 @@ export function createSloBudgetWriter(deps: {
   service: SloService;
   computeLiveBudget: (args: { objectiveId: string }) => Promise<LiveSloBudget | undefined>;
   serialize: SloEntitySerializer;
-  onPublished?: (args: {
-    objectiveId: string;
-    budgetRemainingPercent: number;
-    /** Availability over the window, in percent (null for an empty window). */
-    availability: number | null;
-    evaluatedAt: Date;
-  }) => Promise<void>;
+  onPublished?: (args: PublishedSloBudget) => Promise<void>;
   onError?: (error: unknown) => void;
 }): {
   /** The engine's budget writer (`SloEngine.setBudgetWriter`). */
@@ -328,24 +322,42 @@ export function createSloBudgetWriter(deps: {
 }
 
 /**
- * Re-evaluate every objective with an OPEN downtime event. Its budget falls
- * with the clock while the outage lasts, but no write happens until the
- * downtime closes, so without this job a crossing ("Error budget drops below
- * X%") would only be seen at the close or the daily snapshot. One objective's
- * failure never stops the others.
+ * The periodic repair and re-evaluation of all SLOs.
+ *
+ * First every objective is brought in line with the live health, which records
+ * a downtime (or its end) whose event never arrived. Then the budget is
+ * re-evaluated where it moves without a write: it falls with the clock while a
+ * downtime is open, and it comes back as old downtime leaves the period of a
+ * missed SLO. One objective's failure never stops the others.
  */
-export async function reevaluateOpenDowntimeBudgets(deps: {
-  listObjectiveIds: () => Promise<string[]>;
+export async function reconcileSloObjectives(deps: {
+  service: Pick<
+    SloService,
+    "listObjectives" | "listObjectiveIdsWithOpenDowntime" | "listExhaustedObjectiveIds"
+  >;
+  engine: Pick<SloEngine, "reconcileObjective">;
   publish: (args: { objectiveId: string }) => Promise<void>;
   onError?: (args: { objectiveId: string; error: unknown }) => void;
 }): Promise<{ evaluated: number }> {
-  const objectiveIds = await deps.listObjectiveIds();
-  for (const objectiveId of objectiveIds) {
+  const { service, engine, publish, onError } = deps;
+  for (const objective of await service.listObjectives()) {
     try {
-      await deps.publish({ objectiveId });
+      await engine.reconcileObjective({ objective });
     } catch (error) {
-      deps.onError?.({ objectiveId, error });
+      onError?.({ objectiveId: objective.id, error });
     }
   }
-  return { evaluated: objectiveIds.length };
+
+  const objectiveIds = new Set([
+    ...(await service.listObjectiveIdsWithOpenDowntime()),
+    ...(await service.listExhaustedObjectiveIds()),
+  ]);
+  for (const objectiveId of objectiveIds) {
+    try {
+      await publish({ objectiveId });
+    } catch (error) {
+      onError?.({ objectiveId, error });
+    }
+  }
+  return { evaluated: objectiveIds.size };
 }

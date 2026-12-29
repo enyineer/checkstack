@@ -1,1302 +1,571 @@
-import { describe, it, expect, beforeEach, mock } from "bun:test";
-import { SloEngine } from "./slo-engine";
-import type { SloService } from "./service";
+import { describe, expect, it, mock } from "bun:test";
+import type { SloDowntimeEvent } from "@checkstack/slo-common";
 import { aggregateWindowedDowntime } from "./downtime-window";
-import type { SloObjective, SloDowntimeEvent } from "@checkstack/slo-common";
+import type { SloService } from "./service";
+import { SloEngine } from "./slo-engine";
+import {
+  createEngineHarness,
+  createObjective,
+  silentLogger,
+} from "./slo-engine.test-fakes";
 
-// =============================================================================
-// MOCK FACTORIES
-// =============================================================================
+const MINUTE = 60_000;
+/** `minutes` ago. */
+const ago = (minutes: number) => new Date(Date.now() - minutes * MINUTE);
 
-function createMockSignalService() {
+function openEvent(overrides: Partial<SloDowntimeEvent> = {}): SloDowntimeEvent {
   return {
-    broadcast: mock(() => Promise.resolve()),
-    subscribe: mock(() => () => {}),
-  };
-}
-
-function createMockLogger() {
-  return {
-    debug: mock(() => {}),
-    info: mock(() => {}),
-    warn: mock(() => {}),
-    error: mock(() => {}),
-  };
-}
-
-function createObjective(
-  overrides: Partial<SloObjective> = {},
-): SloObjective {
-  return {
-    id: "obj-1",
-    systemId: "sys-1",
-    // eslint-disable-next-line unicorn/no-null -- Zod schema uses .nullable()
-    healthCheckConfigurationId: null,
-    target: 99.9,
-    windowDays: 30,
-    dependencyExclusion: "self-only",
-    excludedDependencyIds: undefined,
-    excludeMaintenanceWindows: false,
-    burnRateThresholds: {
-      warningPercent: 50,
-      criticalPercent: 80,
-      fastBurnMultiplier: 5,
-    },
-    createdAt: new Date("2026-01-01"),
-    updatedAt: new Date("2026-01-01"),
-    ...overrides,
-  };
-}
-
-function createDowntimeEvent(
-  overrides: Partial<SloDowntimeEvent> = {},
-): SloDowntimeEvent {
-  return {
-    id: "evt-1",
+    id: "evt-open",
     objectiveId: "obj-1",
-    systemId: "sys-1",
-    startTime: new Date(),
-    // eslint-disable-next-line unicorn/no-null -- Zod schema uses .nullable()
+    systemId: "api",
+    startTime: ago(120),
     endTime: null,
-    // eslint-disable-next-line unicorn/no-null -- Zod schema uses .nullable()
     durationSeconds: null,
     attributionType: "self",
-    // eslint-disable-next-line unicorn/no-null -- Zod schema uses .nullable()
     upstreamSystemId: null,
-    // eslint-disable-next-line unicorn/no-null -- Zod schema uses .nullable()
     upstreamSystemName: null,
     source: "healthcheck",
     ...overrides,
   };
 }
 
-function createMockService(
-  options: {
-    objectives?: SloObjective[];
-    openEvents?: SloDowntimeEvent[];
-    openSelfEvents?: SloDowntimeEvent[];
-    openUpstreamEvents?: SloDowntimeEvent[];
-  } = {},
-) {
-  const {
-    objectives = [],
-    openEvents = [],
-    openSelfEvents = [],
-    openUpstreamEvents = [],
-  } = options;
+const apiCheck = (overrides = {}) =>
+  createObjective({ healthCheckConfigurationId: "api-check", ...overrides });
+const ignoresDependencies = (overrides = {}) =>
+  createObjective({ dependencyExclusion: "self-only", ...overrides });
 
-  return {
-    getObjectivesForSystem: mock(() => Promise.resolve(objectives)),
-    getObjective: mock(({ id }: { id: string }) =>
-      Promise.resolve(objectives.find((o) => o.id === id)),
-    ),
-    getOpenDowntimeEventsForObjective: mock(() =>
-      Promise.resolve(openEvents),
-    ),
-    getOpenDowntimeEvents: mock(() => Promise.resolve(openEvents)),
-    getOpenSelfEvents: mock(() => Promise.resolve(openSelfEvents)),
-    getOpenUpstreamEvents: mock(() => Promise.resolve(openUpstreamEvents)),
-    openDowntimeEvent: mock(() =>
-      Promise.resolve(createDowntimeEvent()),
-    ),
-    closeDowntimeEvent: mock(() =>
-      Promise.resolve(createDowntimeEvent({ endTime: new Date(), durationSeconds: 60 })),
-    ),
-    deleteDowntimeEvent: mock(() => Promise.resolve()),
-    getDowntimeForWindow: mock(() =>
-      Promise.resolve({
-        totalMinutes: 0,
-        selfMinutes: 0,
-        upstreamMinutes: 0,
-        entries: [],
-      }),
-    ),
-    listObjectives: mock(() => Promise.resolve(objectives)),
-    getStreak: mock(() => Promise.resolve(undefined)),
-    insertDailySnapshot: mock(() => Promise.resolve()),
-    incrementStreak: mock(() => Promise.resolve()),
-    resetStreak: mock(() => Promise.resolve()),
-    getRecentDowntimeEvents: mock(() => Promise.resolve([])),
-    unlockAchievement: mock(() => Promise.resolve(undefined)),
-    hasAchievement: mock(() => Promise.resolve(false)),
-    getAchievements: mock(() => Promise.resolve([])),
-  } as unknown as SloService;
-}
+describe("downtime of a system", () => {
+  it("runs from the moment it went down to the moment it recovered", async () => {
+    const { engine, world, events, broadcast } = createEngineHarness();
+    const [down, up] = [ago(60), ago(30)];
 
-// =============================================================================
-// TESTS
-// =============================================================================
+    world.status.api = "unhealthy";
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: down });
+    world.status.api = "healthy";
+    await engine.handleHealthChange({ systemId: "api", status: "healthy", at: up });
 
-describe("SloEngine", () => {
-  let engine: SloEngine;
-  let mockService: SloService;
-  let mockSignalService: ReturnType<typeof createMockSignalService>;
-  let mockLogger: ReturnType<typeof createMockLogger>;
-
-  const alwaysHealthy = async () => ({
-    isHealthy: true,
-    systemName: "upstream",
-  });
-  const alwaysUnhealthy = async () => ({
-    isHealthy: false,
-    systemName: "upstream",
-  });
-  // Suppress unused variable lint — kept for future tests
-  void alwaysUnhealthy;
-
-  describe("handleSystemDown", () => {
-    it("should open a downtime event for each objective on the system", async () => {
-      const objective = createObjective();
-      mockService = createMockService({ objectives: [objective] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.handleSystemDown({
-        systemId: "sys-1",
-        getUpstreamHealthStatus: alwaysHealthy,
-      });
-
-      expect(mockService.openDowntimeEvent).toHaveBeenCalledTimes(1);
-      expect(mockService.openDowntimeEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          objectiveId: "obj-1",
-          systemId: "sys-1",
-          attributionType: "self",
-        }),
-      );
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      startTime: down,
+      endTime: up,
+      attributionType: "self",
+      source: "healthcheck",
     });
-
-    it("should skip opening if there is already an open event (idempotent)", async () => {
-      const objective = createObjective();
-      const existingEvent = createDowntimeEvent();
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [existingEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.handleSystemDown({
-        systemId: "sys-1",
-        getUpstreamHealthStatus: alwaysHealthy,
-      });
-
-      expect(mockService.openDowntimeEvent).not.toHaveBeenCalled();
-    });
-
-    it("should open multiple events for multiple objectives", async () => {
-      const obj1 = createObjective({ id: "obj-1" });
-      const obj2 = createObjective({ id: "obj-2" });
-      mockService = createMockService({ objectives: [obj1, obj2] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.handleSystemDown({
-        systemId: "sys-1",
-        getUpstreamHealthStatus: alwaysHealthy,
-      });
-
-      expect(mockService.openDowntimeEvent).toHaveBeenCalledTimes(2);
-    });
-
-    it("should always attribute as 'self' in strict mode", async () => {
-      const objective = createObjective({ dependencyExclusion: "strict" });
-      mockService = createMockService({ objectives: [objective] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.handleSystemDown({
-        systemId: "sys-1",
-        getUpstreamHealthStatus: alwaysUnhealthy,
-      });
-
-      expect(mockService.openDowntimeEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attributionType: "self",
-        }),
-      );
-    });
+    expect(broadcast).toHaveBeenCalledTimes(2);
   });
 
-  describe("handleSystemUp", () => {
-    it("should close all open downtime events for the system", async () => {
-      const evt1 = createDowntimeEvent({ id: "evt-1", objectiveId: "obj-1" });
-      const evt2 = createDowntimeEvent({ id: "evt-2", objectiveId: "obj-1" });
-      const objective = createObjective();
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [evt1, evt2],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
+  it("is recorded even when it is over before the change is handled", async () => {
+    const { engine, world, events } = createEngineHarness();
+    const [down, up] = [ago(60), ago(30)];
+    world.status.api = "healthy";
 
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
+    await engine.handleHealthChange({ systemId: "api", status: "degraded", at: down });
+    await engine.handleHealthChange({ systemId: "api", status: "healthy", at: up });
 
-      await engine.handleSystemUp({ systemId: "sys-1" });
-
-      expect(mockService.closeDowntimeEvent).toHaveBeenCalledTimes(2);
-    });
-
-    it("should broadcast SLO_STATUS_CHANGED for affected objectives", async () => {
-      const evt = createDowntimeEvent({ objectiveId: "obj-1" });
-      const objective = createObjective();
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [evt],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.handleSystemUp({ systemId: "sys-1" });
-
-      expect(mockSignalService.broadcast).toHaveBeenCalledWith({
-        signal: expect.objectContaining({ id: "slo.status.changed" }),
-        payload: expect.objectContaining({
-          systemId: "sys-1",
-          objectiveId: "obj-1",
-        }),
-      });
-    });
-
-    it("should do nothing if no open events exist", async () => {
-      mockService = createMockService();
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.handleSystemUp({ systemId: "sys-1" });
-
-      expect(mockService.closeDowntimeEvent).not.toHaveBeenCalled();
-      expect(mockSignalService.broadcast).not.toHaveBeenCalled();
-    });
+    expect(events).toMatchObject([{ startTime: down, endTime: up }]);
   });
 
-  describe("handleUpstreamDown", () => {
-    it("should split open self events into upstream events", async () => {
-      const selfEvent = createDowntimeEvent({
-        id: "evt-self",
-        objectiveId: "obj-1",
-        attributionType: "self",
-      });
-      const objective = createObjective({ dependencyExclusion: "self-only" });
-      mockService = createMockService({
-        objectives: [objective],
-        openSelfEvents: [selfEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
+  it("is recorded once when a change is delivered twice", async () => {
+    const { engine, world, events } = createEngineHarness();
+    const down = ago(60);
+    world.status.api = "unhealthy";
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: down });
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: down });
+    world.status.api = "healthy";
+    await engine.handleHealthChange({ systemId: "api", status: "healthy", at: ago(30) });
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: down });
 
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.handleUpstreamDown({
-        upstreamSystemId: "upstream-1",
-        upstreamSystemName: "Upstream Service",
-        downstreamSystemIds: ["sys-1"],
-      });
-
-      // Should close the self event
-      expect(mockService.closeDowntimeEvent).toHaveBeenCalledWith({
-        id: "evt-self",
-      });
-
-      // Should open a new upstream event
-      expect(mockService.openDowntimeEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attributionType: "upstream",
-          upstreamSystemId: "upstream-1",
-          upstreamSystemName: "Upstream Service",
-        }),
-      );
-    });
-
-    it("should skip splitting for strict mode objectives", async () => {
-      const selfEvent = createDowntimeEvent({
-        id: "evt-self",
-        attributionType: "self",
-      });
-      const objective = createObjective({ dependencyExclusion: "strict" });
-      mockService = createMockService({
-        objectives: [objective],
-        openSelfEvents: [selfEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.handleUpstreamDown({
-        upstreamSystemId: "upstream-1",
-        upstreamSystemName: "Upstream",
-        downstreamSystemIds: ["sys-1"],
-      });
-
-      expect(mockService.closeDowntimeEvent).not.toHaveBeenCalled();
-      expect(mockService.openDowntimeEvent).not.toHaveBeenCalled();
-    });
-
-    it("should skip splitting if upstream is in excluded dependencies", async () => {
-      const selfEvent = createDowntimeEvent({
-        id: "evt-self",
-        attributionType: "self",
-      });
-      const objective = createObjective({
-        dependencyExclusion: "self-only",
-        excludedDependencyIds: ["upstream-excluded"],
-      });
-      mockService = createMockService({
-        objectives: [objective],
-        openSelfEvents: [selfEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.handleUpstreamDown({
-        upstreamSystemId: "upstream-excluded",
-        upstreamSystemName: "Excluded Upstream",
-        downstreamSystemIds: ["sys-1"],
-      });
-
-      expect(mockService.closeDowntimeEvent).not.toHaveBeenCalled();
-    });
+    expect(events).toHaveLength(1);
   });
 
-  describe("handleUpstreamUp", () => {
-    it("should close upstream events and open new self events when downstream still down", async () => {
-      const upstreamEvent = createDowntimeEvent({
-        id: "evt-upstream",
-        objectiveId: "obj-1",
-        attributionType: "upstream",
-        upstreamSystemId: "upstream-1",
-      });
-      const objective = createObjective();
-      mockService = createMockService({
-        objectives: [objective],
-        openUpstreamEvents: [upstreamEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      // After closing the upstream event, getOpenDowntimeEventsForObjective
-      // should return [] — meaning no other open events remain, so the
-      // downstream must still be down and needs re-attribution
-      (mockService.getOpenDowntimeEventsForObjective as ReturnType<typeof mock>)
-        .mockResolvedValue([]);
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.handleUpstreamUp({
-        upstreamSystemId: "upstream-1",
-        downstreamSystemIds: ["sys-1"],
-        getUpstreamHealthStatus: alwaysHealthy,
-      });
-
-      // Should close the upstream event
-      expect(mockService.closeDowntimeEvent).toHaveBeenCalledWith({
-        id: "evt-upstream",
-      });
-
-      // Should open a new event (re-attributed)
-      expect(mockService.openDowntimeEvent).toHaveBeenCalled();
+  it("opens an event for every objective of the system", async () => {
+    const { engine, events } = createEngineHarness({
+      objectives: [createObjective(), createObjective({ id: "obj-2" })],
     });
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: ago(1) });
+    expect(events.map((event) => event.objectiveId)).toEqual(["obj-1", "obj-2"]);
   });
 
-  describe("computeStatus", () => {
-    it("should calculate correct availability for zero downtime", async () => {
-      const objective = createObjective({ target: 99.9, windowDays: 30 });
-      mockService = createMockService({ objectives: [objective] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      const status = await engine.computeStatus({ objective });
-
-      expect(status.errorBudgetConsumedMinutes).toBe(0);
-      expect(status.errorBudgetRemainingPercent).toBe(100);
-      expect(status.isBreaching).toBe(false);
-    });
-
-    it("should count only selfMinutes for self-only mode", async () => {
-      const objective = createObjective({
-        target: 99.9,
-        windowDays: 30,
-        dependencyExclusion: "self-only",
-      });
-      mockService = createMockService({ objectives: [objective] });
-
-      // Mock downtime: 10 min self + 20 min upstream
-      (mockService.getDowntimeForWindow as ReturnType<typeof mock>).mockResolvedValue({
-        totalMinutes: 30,
-        selfMinutes: 10,
-        upstreamMinutes: 20,
-        entries: [],
-      });
-
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      const status = await engine.computeStatus({ objective });
-
-      // Should only count 10 self minutes
-      expect(status.errorBudgetConsumedMinutes).toBe(10);
-      // Strict should count all 30
-      expect(status.errorBudgetConsumedStrictMinutes).toBe(30);
-    });
-
-    it("should count totalMinutes for strict mode", async () => {
-      const objective = createObjective({
-        target: 99.9,
-        windowDays: 30,
-        dependencyExclusion: "strict",
-      });
-      mockService = createMockService({ objectives: [objective] });
-
-      (mockService.getDowntimeForWindow as ReturnType<typeof mock>).mockResolvedValue({
-        totalMinutes: 30,
-        selfMinutes: 10,
-        upstreamMinutes: 20,
-        entries: [],
-      });
-
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      const status = await engine.computeStatus({ objective });
-
-      // Strict counts all downtime
-      expect(status.errorBudgetConsumedMinutes).toBe(30);
-    });
-
-    it("should flag as breaching when availability is below target", async () => {
-      const objective = createObjective({
-        target: 99.9,
-        windowDays: 30,
-      });
-      mockService = createMockService({ objectives: [objective] });
-
-      // 99.9% of 30 days = 43,200 minutes → allowed downtime = 43.2 min
-      // Set consumed = 50 min → breaching
-      (mockService.getDowntimeForWindow as ReturnType<typeof mock>).mockResolvedValue({
-        totalMinutes: 50,
-        selfMinutes: 50,
-        upstreamMinutes: 0,
-        entries: [],
-      });
-
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      const status = await engine.computeStatus({ objective });
-
-      expect(status.isBreaching).toBe(true);
-    });
-
-    it("should NOT flag hasOpenDowntime for an open upstream event in self-only mode", async () => {
-      // Regression: an open upstream event must not flip a self-only objective
-      // to "degraded" when no self downtime is counted — otherwise the SLO
-      // reads 100% available + degraded at the same time, which must not happen.
-      const objective = createObjective({
-        target: 99.9,
-        windowDays: 30,
-        dependencyExclusion: "self-only",
-      });
-      const openUpstream = createDowntimeEvent({
-        attributionType: "upstream",
-        upstreamSystemId: "up-1",
-      });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [openUpstream],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      const status = await engine.computeStatus({ objective });
-
-      expect(status.currentAvailability).toBe(100);
-      expect(status.errorBudgetRemainingPercent).toBe(100);
-      // Self-only: an upstream-attributed open event is excluded from budget,
-      // so it must not report open (budget-relevant) downtime.
-      expect(status.hasOpenDowntime).toBe(false);
-    });
-
-    it("should flag hasOpenDowntime for an open self event in self-only mode", async () => {
-      const objective = createObjective({ dependencyExclusion: "self-only" });
-      const openSelf = createDowntimeEvent({ attributionType: "self" });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [openSelf],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      const status = await engine.computeStatus({ objective });
-
-      expect(status.hasOpenDowntime).toBe(true);
-    });
-
-    it("should flag hasOpenDowntime for any open event in strict mode", async () => {
-      const objective = createObjective({ dependencyExclusion: "strict" });
-      const openUpstream = createDowntimeEvent({
-        attributionType: "upstream",
-        upstreamSystemId: "up-1",
-      });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [openUpstream],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      const status = await engine.computeStatus({ objective });
-
-      expect(status.hasOpenDowntime).toBe(true);
-    });
-
-    it("live health is authoritative: a HEALTHY system with an open event is not degraded and excludes it from the budget", async () => {
-      // The dashboard "ongoing while healthy" regression: an orphaned open
-      // event (missed recovery) must not flip a currently-healthy SLO to
-      // degraded/breaching. computeStatus must ask the open path NOT to count
-      // open downtime when the system is healthy.
-      const objective = createObjective({ dependencyExclusion: "self-only" });
-      const openSelf = createDowntimeEvent({ attributionType: "self" });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [openSelf],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: true }));
-
-      const status = await engine.computeStatus({ objective });
-
-      expect(status.hasOpenDowntime).toBe(false);
-      expect(mockService.getDowntimeForWindow).toHaveBeenCalledWith(
-        expect.objectContaining({ includeOpen: false }),
-      );
-    });
-
-    it("live health is authoritative: a DOWN system with an open event counts it and is degraded", async () => {
-      const objective = createObjective({ dependencyExclusion: "self-only" });
-      const openSelf = createDowntimeEvent({ attributionType: "self" });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [openSelf],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: false }));
-
-      const status = await engine.computeStatus({ objective });
-
-      expect(status.hasOpenDowntime).toBe(true);
-      expect(mockService.getDowntimeForWindow).toHaveBeenCalledWith(
-        expect.objectContaining({ includeOpen: true }),
-      );
-    });
-
-    it("counts an incident-only open event as ongoing downtime when effectively down", async () => {
-      // An incident forces the system down (effective health = down) with a
-      // single incident-sourced open event and no closed history. It must count
-      // as ongoing downtime in the budget (includeOpen) and read as degraded.
-      const objective = createObjective({ dependencyExclusion: "strict" });
-      const openIncident = createDowntimeEvent({
-        source: "incident",
-        attributionType: "self",
-      });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [openIncident],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      // getSystemHealthStatus folds the incident override -> effectively down.
-      engine.setHealthStatusCallback(async () => ({ isHealthy: false }));
-
-      const status = await engine.computeStatus({ objective });
-
-      expect(status.hasOpenDowntime).toBe(true);
-      expect(mockService.getDowntimeForWindow).toHaveBeenCalledWith(
-        expect.objectContaining({ includeOpen: true }),
-      );
-    });
-
-    it("skips the health check entirely when there are no open events", async () => {
-      const objective = createObjective();
-      mockService = createMockService({ objectives: [objective] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      const healthCallback = mock(async () => ({ isHealthy: true }));
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(healthCallback);
-
-      await engine.computeStatus({ objective });
-
-      expect(healthCallback).not.toHaveBeenCalled();
-      expect(mockService.getDowntimeForWindow).toHaveBeenCalledWith(
-        expect.objectContaining({ includeOpen: false }),
-      );
-    });
+  it("does not end when one environment recovers and another is still down", async () => {
+    const { engine, world, events } = createEngineHarness({ events: [openEvent()] });
+    world.status.api = "unhealthy";
+    await engine.handleHealthChange({ systemId: "api", status: "healthy", at: ago(1) });
+    expect(events[0]?.endTime).toBeNull();
   });
 
-  describe("reconcileOrphanedDowntime", () => {
-    it("closes the orphan at the ACTUAL recovery time when resolvable (preserves real downtime)", async () => {
-      const objective = createObjective();
-      const start = new Date("2026-05-26T11:22:00Z");
-      const recovery = new Date("2026-06-20T13:00:00Z");
-      const orphan = createDowntimeEvent({ id: "orphan-1", startTime: start });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [orphan],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: true }));
-      engine.setRecoveryTimeResolver(async () => recovery);
-
-      await engine.reconcileOrphanedDowntime({ objective });
-
-      // Closed at the real recovery instant, NOT deleted — the genuine downtime
-      // between start and recovery is recorded against the budget.
-      expect(mockService.closeDowntimeEvent).toHaveBeenCalledWith({
-        id: "orphan-1",
-        endTime: recovery,
-      });
-      expect(mockService.deleteDowntimeEvent).not.toHaveBeenCalled();
+  it("is not closed by an older recovery", async () => {
+    const { engine, world, events } = createEngineHarness({
+      events: [openEvent({ startTime: ago(10) })],
     });
-
-    it("deletes the orphan only as a fallback when the recovery time can't be resolved", async () => {
-      const objective = createObjective();
-      const orphan = createDowntimeEvent({ id: "orphan-1" });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [orphan],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: true }));
-      // No recovery resolver (or it returns null) -> unprovable downtime.
-      engine.setRecoveryTimeResolver(async () => null);
-
-      await engine.reconcileOrphanedDowntime({ objective });
-
-      expect(mockService.deleteDowntimeEvent).toHaveBeenCalledWith({
-        id: "orphan-1",
-      });
-      expect(mockService.closeDowntimeEvent).not.toHaveBeenCalled();
-    });
-
-    it("keeps open events when the system is genuinely down", async () => {
-      const objective = createObjective();
-      const openEvent = createDowntimeEvent({ id: "evt-1" });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [openEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: false }));
-
-      await engine.reconcileOrphanedDowntime({ objective });
-
-      expect(mockService.deleteDowntimeEvent).not.toHaveBeenCalled();
-      expect(mockService.closeDowntimeEvent).not.toHaveBeenCalled();
-    });
-
-    it("does nothing when there are no open events", async () => {
-      const objective = createObjective();
-      mockService = createMockService({ objectives: [objective] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      const healthCallback = mock(async () => ({ isHealthy: true }));
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(healthCallback);
-
-      await engine.reconcileOrphanedDowntime({ objective });
-
-      expect(healthCallback).not.toHaveBeenCalled();
-      expect(mockService.deleteDowntimeEvent).not.toHaveBeenCalled();
-    });
-
-    it("leaves source:\"incident\" open events untouched (owned by the incident channel)", async () => {
-      // An incident forces downtime while probes stay HEALTHY. The orphan
-      // self-heal must NOT close/void it from health-check history (it would
-      // close at ~the start instant and erase the incident downtime); the
-      // incident channel closes it when the override clears.
-      const objective = createObjective();
-      const incidentOrphan = createDowntimeEvent({
-        id: "inc-orphan",
-        source: "incident",
-      });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [incidentOrphan],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: true }));
-      engine.setRecoveryTimeResolver(async () => new Date());
-
-      await engine.reconcileOrphanedDowntime({ objective });
-
-      expect(mockService.closeDowntimeEvent).not.toHaveBeenCalled();
-      expect(mockService.deleteDowntimeEvent).not.toHaveBeenCalled();
-    });
+    world.status.api = "healthy";
+    await engine.handleHealthChange({ systemId: "api", status: "healthy", at: ago(20) });
+    expect(events[0]?.endTime).toBeNull();
   });
 
-  describe("reconcileObjective", () => {
-    it("should open a downtime event when system is already unhealthy", async () => {
-      const objective = createObjective();
-      mockService = createMockService({ objectives: [objective] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      engine.setHealthStatusCallback(async () => ({
-        isHealthy: false,
-      }));
-
-      await engine.reconcileObjective({ objective });
-
-      expect(mockService.openDowntimeEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          objectiveId: "obj-1",
-          systemId: "sys-1",
-          attributionType: "self",
-        }),
-      );
-    });
-
-    it("should skip when system is healthy", async () => {
-      const objective = createObjective();
-      mockService = createMockService({ objectives: [objective] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      engine.setHealthStatusCallback(async () => ({
-        isHealthy: true,
-      }));
-
-      await engine.reconcileObjective({ objective });
-
-      expect(mockService.openDowntimeEvent).not.toHaveBeenCalled();
-    });
-
-    it("should skip gracefully when no callback is set", async () => {
-      const objective = createObjective();
-      mockService = createMockService({ objectives: [objective] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      // No setHealthStatusCallback call — should not throw
-      await engine.reconcileObjective({ objective });
-
-      expect(mockService.openDowntimeEvent).not.toHaveBeenCalled();
-    });
-
-    it("should skip when open events already exist (idempotent)", async () => {
-      const objective = createObjective();
-      const existingEvent = createDowntimeEvent();
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [existingEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      engine.setHealthStatusCallback(async () => ({
-        isHealthy: false,
-      }));
-
-      await engine.reconcileObjective({ objective });
-
-      expect(mockService.openDowntimeEvent).not.toHaveBeenCalled();
-    });
-  });
-
-  // ===========================================================================
-  // Incident-forced downtime (reconcileIncidentDowntime + incident-aware close)
-  // ===========================================================================
-  describe("reconcileIncidentDowntime", () => {
-    it("opens an incident-sourced event per objective when effectively down", async () => {
-      const obj1 = createObjective({ id: "obj-1" });
-      const obj2 = createObjective({ id: "obj-2" });
-      mockService = createMockService({ objectives: [obj1, obj2], openEvents: [] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      // Effective health folds the override -> down. Override is the cause.
-      engine.setHealthStatusCallback(async () => ({ isHealthy: false }));
-      engine.setIncidentOverrideResolver(async () => ({ active: true }));
-
-      await engine.reconcileIncidentDowntime({ systemId: "sys-1" });
-
-      expect(mockService.openDowntimeEvent).toHaveBeenCalledTimes(2);
-      expect(mockService.openDowntimeEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          objectiveId: "obj-1",
-          systemId: "sys-1",
-          attributionType: "self",
-          source: "incident",
-        }),
-      );
-    });
-
-    it("is idempotent — does not open a second event when one is already open", async () => {
-      const objective = createObjective();
-      const existing = createDowntimeEvent({ source: "incident" });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [existing],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: false }));
-      engine.setIncidentOverrideResolver(async () => ({ active: true }));
-
-      await engine.reconcileIncidentDowntime({ systemId: "sys-1" });
-
-      expect(mockService.openDowntimeEvent).not.toHaveBeenCalled();
-    });
-
-    it("does NOT double-count with a concurrent health-check outage (event already open)", async () => {
-      // A checks outage already opened a healthcheck-sourced event; an incident
-      // then activates. The incident channel must not open a second event.
-      const objective = createObjective();
-      const checksEvent = createDowntimeEvent({ source: "healthcheck" });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [checksEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: false }));
-      engine.setIncidentOverrideResolver(async () => ({ active: true }));
-
-      await engine.reconcileIncidentDowntime({ systemId: "sys-1" });
-
-      expect(mockService.openDowntimeEvent).not.toHaveBeenCalled();
-    });
-
-    it("closes open events when effectively healthy (incident cleared/resolved/deleted AND checks healthy)", async () => {
-      const objective = createObjective();
-      const openIncident = createDowntimeEvent({ source: "incident" });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [openIncident],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: true }));
-
-      await engine.reconcileIncidentDowntime({ systemId: "sys-1" });
-
-      expect(mockService.closeDowntimeEvent).toHaveBeenCalledWith({
-        id: openIncident.id,
-      });
-    });
-
-    it("does NOT close while checks are still down (incident resolved, checks outage ongoing)", async () => {
-      const objective = createObjective();
-      const checksEvent = createDowntimeEvent({ source: "healthcheck" });
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [checksEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      // Effective health still down (checks), even though the incident is gone.
-      engine.setHealthStatusCallback(async () => ({ isHealthy: false }));
-      engine.setIncidentOverrideResolver(async () => ({ active: false }));
-
-      await engine.reconcileIncidentDowntime({ systemId: "sys-1" });
-
-      expect(mockService.closeDowntimeEvent).not.toHaveBeenCalled();
-      // And it does not fragment the ongoing checks outage with a new event.
-      expect(mockService.openDowntimeEvent).not.toHaveBeenCalled();
-    });
-
-    it("skips gracefully when no health callback is set", async () => {
-      const objective = createObjective();
-      mockService = createMockService({ objectives: [objective] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-
-      await engine.reconcileIncidentDowntime({ systemId: "sys-1" });
-
-      expect(mockService.openDowntimeEvent).not.toHaveBeenCalled();
-      expect(mockService.closeDowntimeEvent).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("concurrent open serialization (SLO-2)", () => {
-    it("opens the downtime event inside a per-objective advisory lock", async () => {
-      const objective = createObjective();
-      mockService = createMockService({ objectives: [objective], openEvents: [] });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      const withXactLock = mock(
-        async ({ fn }: { key: string; fn: () => Promise<unknown> }) => fn(),
-      );
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-        advisoryLock: { withXactLock } as never,
-      });
-
-      await engine.handleSystemDown({
-        systemId: "sys-1",
-        getUpstreamHealthStatus: alwaysHealthy,
-      });
-
-      expect(withXactLock).toHaveBeenCalledTimes(1);
-      const lockArg = withXactLock.mock.calls[0]![0] as { key: string };
-      expect(lockArg.key).toBe("slo.downtime-open:obj-1");
-      expect(mockService.openDowntimeEvent).toHaveBeenCalledTimes(1);
-    });
-
-    it("serializes two concurrent openers so only ONE event is opened", async () => {
-      // The confirmed race: handleSystemDown (checks) and reconcileIncidentDowntime
-      // (incident) are independent consumers whose unlocked pre-checks both read
-      // zero open events. The per-objective advisory lock must serialize the
-      // re-check+insert so only one event is created. Simulated here with a
-      // stateful service + a per-key serializing lock (a single-process proxy for
-      // pg_advisory_xact_lock's cross-pod mutual exclusion).
-      const objective = createObjective();
-      const open: SloDowntimeEvent[] = [];
-      const openDowntimeEvent = mock(
-        async ({ source }: { source?: "healthcheck" | "incident" }) => {
-          const evt = createDowntimeEvent({ id: `evt-${open.length}`, source });
-          open.push(evt);
-          return evt;
+  it("is opened once by two workers at the same time", async () => {
+    const chains = new Map<string, Promise<unknown>>();
+    const keys: string[] = [];
+    const { engine, world, events } = createEngineHarness({
+      advisoryLock: {
+        withXactLock: async <T>({ key, fn }: { key: string; fn: () => Promise<T> }) => {
+          keys.push(key);
+          const run = (chains.get(key) ?? Promise.resolve()).then(fn);
+          chains.set(key, run.catch(() => {}));
+          return run;
         },
-      );
-      const statefulService = {
-        getObjectivesForSystem: async () => [objective],
-        getObjective: async () => objective,
-        getOpenDowntimeEventsForObjective: async () => [...open],
-        openDowntimeEvent,
-        getDowntimeForWindow: async () => ({
-          totalMinutes: 0,
-          selfMinutes: 0,
-          upstreamMinutes: 0,
-          entries: [],
-        }),
-      } as unknown as SloService;
+      } as never,
+    });
+    world.status.api = "unhealthy";
+    await Promise.all([
+      engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: ago(1) }),
+      engine.reconcileIncidentDowntime({ systemId: "api" }),
+    ]);
+    expect(events).toHaveLength(1);
+    expect(new Set(keys)).toEqual(new Set(["slo.downtime-open:obj-1"]));
+  });
+});
 
-      const chains = new Map<string, Promise<unknown>>();
-      const withXactLock = async ({
-        key,
-        fn,
-      }: {
-        key: string;
-        fn: () => Promise<unknown>;
-      }) => {
-        const prev = chains.get(key) ?? Promise.resolve();
-        const run = prev.then(() => fn());
-        chains.set(
-          key,
-          run.catch(() => {}),
-        );
-        return run;
-      };
+describe("a system nothing measures", () => {
+  it.each(["change", "reconcile", "incident"] as const)(
+    "is not down (%s)",
+    async (path) => {
+      const { engine, world, events } = createEngineHarness();
+      world.status.api = "unknown";
+      if (path === "change") {
+        await engine.handleHealthChange({ systemId: "api", status: "unknown", at: ago(1) });
+      } else if (path === "reconcile") {
+        await engine.reconcileObjective({ objective: createObjective() });
+      } else {
+        await engine.reconcileIncidentDowntime({ systemId: "api" });
+      }
+      expect(events).toEqual([]);
+    },
+  );
 
-      engine = new SloEngine({
-        service: statefulService,
-        signalService: createMockSignalService() as never,
-        logger: createMockLogger() as never,
-        advisoryLock: { withXactLock } as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: false }));
+  it("ends the downtime when its only failing check is paused", async () => {
+    const { engine, world, events } = createEngineHarness({ events: [openEvent()] });
+    const paused = ago(5);
+    world.status.api = "unknown";
+    await engine.handleHealthChange({ systemId: "api", status: "unknown", at: paused });
+    expect(events[0]?.endTime).toEqual(paused);
+  });
 
-      await Promise.all([
-        engine.handleSystemDown({
-          systemId: "sys-1",
-          getUpstreamHealthStatus: alwaysHealthy,
-        }),
-        engine.reconcileIncidentDowntime({ systemId: "sys-1" }),
-      ]);
+  it("starts a downtime when its first result is bad", async () => {
+    const { engine, world, events } = createEngineHarness();
+    world.status.api = "unhealthy";
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: ago(1) });
+    expect(events).toHaveLength(1);
+  });
 
-      expect(openDowntimeEvent).toHaveBeenCalledTimes(1);
-      expect(open).toHaveLength(1);
+  it("does not count an open event", async () => {
+    const { engine, world } = createEngineHarness({ events: [openEvent()] });
+    world.status.api = "unknown";
+    const status = await engine.computeStatus({ objective: createObjective() });
+    expect(status).toMatchObject({ errorBudgetConsumedMinutes: 0, hasOpenDowntime: false });
+  });
+});
+
+describe("an SLO of one health check", () => {
+  it("ignores an outage of another check of the system", async () => {
+    const { engine, world, events } = createEngineHarness({ objectives: [apiCheck()] });
+    world.status.api = "unhealthy";
+    world.checks = { "api-check": "healthy", "nightly-batch": "unhealthy" };
+
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: ago(1) });
+    await engine.handleCheckRun({
+      systemId: "api",
+      configurationId: "nightly-batch",
+      runStatus: "unhealthy",
+      at: ago(1),
+    });
+    await engine.reconcileObjective({ objective: apiCheck() });
+    await engine.reconcileIncidentDowntime({ systemId: "api" });
+
+    expect(events).toEqual([]);
+  });
+
+  it("follows its check while the system stays down", async () => {
+    const { engine, world, events } = createEngineHarness({ objectives: [apiCheck()] });
+    const run = { systemId: "api", configurationId: "api-check" };
+    const [down, up] = [ago(60), ago(30)];
+    world.status.api = "unhealthy";
+    world.checks = { "api-check": "unhealthy", "nightly-batch": "unhealthy" };
+    await engine.handleCheckRun({ ...run, runStatus: "unhealthy", at: down });
+    world.checks = { "api-check": "healthy", "nightly-batch": "unhealthy" };
+    await engine.handleCheckRun({ ...run, runStatus: "healthy", at: up });
+
+    expect(events).toMatchObject([{ startTime: down, endTime: up }]);
+  });
+
+  it("waits until the check itself is down, not just one result", async () => {
+    const { engine, world, events } = createEngineHarness({ objectives: [apiCheck()] });
+    world.checks = { "api-check": "healthy" };
+    await engine.handleCheckRun({
+      systemId: "api",
+      configurationId: "api-check",
+      runStatus: "unhealthy",
+      at: ago(1),
+    });
+    expect(events).toEqual([]);
+  });
+
+  it("counts an open event only while its check is down", async () => {
+    const { engine, world } = createEngineHarness({
+      objectives: [apiCheck()],
+      events: [openEvent({ startTime: ago(20) })],
+    });
+    world.status.api = "unhealthy";
+    world.checks = { "api-check": "healthy" };
+    const recovered = await engine.computeStatus({ objective: apiCheck() });
+    expect(recovered.hasOpenDowntime).toBe(false);
+    world.checks = { "api-check": "unhealthy" };
+    const down = await engine.computeStatus({ objective: apiCheck() });
+    expect(down.hasOpenDowntime).toBe(true);
+    expect(down.errorBudgetConsumedMinutes).toBeCloseTo(20, 1);
+  });
+
+  it("asks for the recovery time of its check", async () => {
+    const { engine, world, events, recoveryTime } = createEngineHarness({
+      objectives: [apiCheck()],
+      events: [openEvent()],
+    });
+    world.checks = { "api-check": "healthy" };
+    world.recoveredAt = ago(60);
+    await engine.reconcileObjective({ objective: apiCheck() });
+    expect(recoveryTime).toHaveBeenCalledWith(
+      expect.objectContaining({ systemId: "api", configurationId: "api-check" }),
+    );
+    expect(events[0]?.endTime).toEqual(world.recoveredAt);
+  });
+});
+
+describe("a dependency that is down", () => {
+  const dependencies = { api: ["database", "queue"] };
+
+  it("causes the downtime when it failed first", async () => {
+    const { engine, world, events } = createEngineHarness({
+      objectives: [ignoresDependencies()],
+      dependencies,
+    });
+    world.status = { api: "unhealthy", database: "unhealthy", queue: "healthy" };
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: ago(10) });
+
+    expect(events).toMatchObject([
+      { attributionType: "upstream", upstreamSystemId: "database" },
+    ]);
+    const status = await engine.computeStatus({ objective: ignoresDependencies() });
+    expect(status).toMatchObject({ errorBudgetConsumedMinutes: 0, hasOpenDowntime: false });
+    expect(status.errorBudgetConsumedStrictMinutes).toBeCloseTo(10, 1);
+  });
+
+  it("causes the rest of the downtime when it fails later", async () => {
+    const failed = ago(30);
+    const { engine, world, events } = createEngineHarness({
+      objectives: [ignoresDependencies()],
+      events: [openEvent({ startTime: ago(60), source: "incident" })],
+      dependencies,
+    });
+    world.status = { api: "unhealthy", database: "degraded" };
+    await engine.handleUpstreamChange({
+      upstreamSystemId: "database",
+      downstreamSystemIds: ["api"],
+      at: failed,
+    });
+    expect(events).toMatchObject([
+      { attributionType: "self", endTime: failed },
+      {
+        attributionType: "upstream",
+        upstreamSystemId: "database",
+        startTime: failed,
+        endTime: null,
+        source: "incident",
+      },
+    ]);
+  });
+
+  it("hands over to another failing dependency when it recovers", async () => {
+    const recovered = ago(30);
+    const { engine, world, events } = createEngineHarness({
+      objectives: [ignoresDependencies()],
+      events: [
+        openEvent({ attributionType: "upstream", upstreamSystemId: "database" }),
+      ],
+      dependencies,
+    });
+    world.status = { api: "unhealthy", database: "healthy", queue: "unhealthy" };
+    await engine.handleUpstreamChange({
+      upstreamSystemId: "database",
+      downstreamSystemIds: ["api"],
+      at: recovered,
+    });
+    expect(events.at(-1)).toMatchObject({
+      attributionType: "upstream",
+      upstreamSystemId: "queue",
+      startTime: recovered,
+    });
+
+    world.status.queue = "healthy";
+    const queueRecovered = ago(10);
+    await engine.handleUpstreamChange({
+      upstreamSystemId: "queue",
+      downstreamSystemIds: ["api"],
+      at: queueRecovered,
+    });
+    expect(events.at(-1)).toMatchObject({
+      attributionType: "self",
+      upstreamSystemId: null,
+      startTime: queueRecovered,
     });
   });
 
-  describe("handleSystemUp (incident-aware close)", () => {
-    it("does NOT close open events while an incident override still forces the system down", async () => {
-      const objective = createObjective();
-      const openEvent = createDowntimeEvent();
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [openEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
-
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      // Checks recovered, but effective health is still down (incident override).
-      engine.setHealthStatusCallback(async () => ({ isHealthy: false }));
-
-      await engine.handleSystemUp({ systemId: "sys-1" });
-
-      expect(mockService.closeDowntimeEvent).not.toHaveBeenCalled();
+  it("stays the cause while another one fails too", async () => {
+    const { engine, world, events } = createEngineHarness({
+      objectives: [ignoresDependencies()],
+      events: [openEvent({ attributionType: "upstream", upstreamSystemId: "queue" })],
+      dependencies,
     });
+    world.status = { api: "unhealthy", database: "unhealthy", queue: "unhealthy" };
+    await engine.handleUpstreamChange({
+      upstreamSystemId: "database",
+      downstreamSystemIds: ["api"],
+      at: ago(1),
+    });
+    expect(events).toHaveLength(1);
+  });
 
-    it("closes open events when the system is effectively healthy", async () => {
-      const objective = createObjective();
-      const openEvent = createDowntimeEvent();
-      mockService = createMockService({
-        objectives: [objective],
-        openEvents: [openEvent],
-      });
-      mockSignalService = createMockSignalService();
-      mockLogger = createMockLogger();
+  it("is not a cause while nothing measures it", async () => {
+    const { engine, world, events } = createEngineHarness({
+      objectives: [ignoresDependencies()],
+      dependencies,
+    });
+    world.status = { api: "unhealthy", database: "unknown" };
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: ago(1) });
+    expect(events[0]?.attributionType).toBe("self");
+  });
 
-      engine = new SloEngine({
-        service: mockService,
-        signalService: mockSignalService as never,
-        logger: mockLogger as never,
-      });
-      engine.setHealthStatusCallback(async () => ({ isHealthy: true }));
+  it("does not matter when all downtime counts", async () => {
+    const { engine, world, events } = createEngineHarness({ dependencies });
+    world.status = { api: "unhealthy", database: "unhealthy" };
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: ago(1) });
+    expect(events[0]?.attributionType).toBe("self");
+  });
+});
 
-      await engine.handleSystemUp({ systemId: "sys-1" });
+describe("a dependency that never counts", () => {
+  const strict = createObjective({ excludedDependencyIds: ["payments"] });
+  const dependencies = { api: ["payments", "database"] };
 
-      expect(mockService.closeDowntimeEvent).toHaveBeenCalledWith({
-        id: openEvent.id,
-      });
+  it("does not use up the allowed downtime when everything else counts", async () => {
+    const { engine, world, events } = createEngineHarness({
+      objectives: [strict],
+      events: [openEvent({ startTime: ago(30) })],
+      dependencies,
+    });
+    world.status = { api: "unhealthy", payments: "unhealthy", database: "unhealthy" };
+    await engine.handleUpstreamChange({
+      upstreamSystemId: "payments",
+      downstreamSystemIds: ["api"],
+      at: ago(20),
+    });
+    expect(events.at(-1)?.upstreamSystemId).toBe("payments");
+
+    const status = await engine.computeStatus({ objective: strict });
+    expect(status.errorBudgetConsumedMinutes).toBeCloseTo(10, 1);
+    expect(status.errorBudgetConsumedStrictMinutes).toBeCloseTo(30, 1);
+    expect(status.hasOpenDowntime).toBe(false);
+  });
+
+  it("is not excused for a dependency that is not listed", async () => {
+    const { engine, world, events } = createEngineHarness({
+      objectives: [strict],
+      dependencies,
+    });
+    world.status = { api: "unhealthy", payments: "healthy", database: "unhealthy" };
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: ago(1) });
+    expect(events[0]?.attributionType).toBe("self");
+  });
+
+  it("also does not count when other dependencies are ignored", async () => {
+    const objective = ignoresDependencies({ excludedDependencyIds: ["payments"] });
+    const { engine, world } = createEngineHarness({ objectives: [objective], dependencies });
+    world.status = { api: "unhealthy", payments: "unhealthy" };
+    await engine.handleHealthChange({ systemId: "api", status: "unhealthy", at: ago(9) });
+    const status = await engine.computeStatus({ objective });
+    expect(status.errorBudgetConsumedMinutes).toBe(0);
+  });
+
+  it("applies to an ongoing downtime once it is listed", async () => {
+    const { engine, world, events } = createEngineHarness({
+      objectives: [strict],
+      events: [openEvent()],
+      dependencies,
+    });
+    world.status = { api: "unhealthy", payments: "unhealthy" };
+    await engine.reconcileObjective({ objective: strict });
+    expect(events.at(-1)?.upstreamSystemId).toBe("payments");
+  });
+});
+
+describe("a missed recovery", () => {
+  it("is closed when the outage really ended", async () => {
+    const { engine, world, events } = createEngineHarness({ events: [openEvent()] });
+    world.status.api = "healthy";
+    world.recoveredAt = ago(30);
+    await engine.reconcileObjective({ objective: createObjective() });
+    expect(events[0]?.endTime).toEqual(world.recoveredAt);
+  });
+
+  it("is left to the recovery event while that may still arrive", async () => {
+    const { engine, world, events } = createEngineHarness({ events: [openEvent()] });
+    world.status.api = "healthy";
+    world.recoveredAt = ago(1);
+    await engine.reconcileObjective({ objective: createObjective() });
+    expect(events[0]?.endTime).toBeNull();
+  });
+
+  it("never erases the outage when its end is not known", async () => {
+    const { engine, world, events } = createEngineHarness({ events: [openEvent()] });
+    world.status.api = "healthy";
+    await engine.reconcileObjective({ objective: createObjective() });
+    expect(events).toHaveLength(1);
+    expect(events[0]?.endTime?.getTime()).toBeGreaterThan(ago(1).getTime());
+  });
+
+  it("does not look for the end of an incident in the check history", async () => {
+    const { engine, world, events, recoveryTime } = createEngineHarness({
+      events: [openEvent({ source: "incident" })],
+    });
+    world.status.api = "healthy";
+    world.recoveredAt = ago(119);
+    await engine.reconcileObjective({ objective: createObjective() });
+    expect(recoveryTime).not.toHaveBeenCalled();
+    expect(events[0]?.endTime?.getTime()).toBeGreaterThan(ago(1).getTime());
+  });
+});
+
+describe("health that cannot be read", () => {
+  it("changes nothing and says so", async () => {
+    const event = openEvent();
+    const { engine, world, events } = createEngineHarness({ events: [event] });
+    world.healthFails = true;
+
+    const at = ago(1);
+    const calls = [
+      () => engine.reconcileObjective({ objective: createObjective() }),
+      () => engine.reconcileIncidentDowntime({ systemId: "api" }),
+      () => engine.handleHealthChange({ systemId: "api", status: "healthy", at }),
+    ];
+    for (const call of calls) await expect(call()).rejects.toThrow("not available");
+    expect(events).toEqual([openEvent({ startTime: event.startTime })]);
+  });
+
+  it("does not close a downtime when the history cannot be read", async () => {
+    const { engine, world, events, recoveryTime } = createEngineHarness({
+      events: [openEvent()],
+    });
+    world.status.api = "healthy";
+    recoveryTime.mockRejectedValueOnce(new Error("no history"));
+    await expect(
+      engine.reconcileObjective({ objective: createObjective() }),
+    ).rejects.toThrow("no history");
+    expect(events[0]?.endTime).toBeNull();
+  });
+
+  it("leaves a page with the recorded downtime, but gives no numbers to store", async () => {
+    const { engine, world } = createEngineHarness({
+      events: [openEvent({ startTime: ago(10) })],
+    });
+    world.healthFails = true;
+    const objective = createObjective();
+    const shown = await engine.computeStatus({ objective });
+    expect(shown.hasOpenDowntime).toBe(true);
+    expect(shown.errorBudgetConsumedMinutes).toBeCloseTo(10, 1);
+    await expect(
+      engine.computeStatus({ objective, requireComplete: true }),
+    ).rejects.toThrow("not available");
+  });
+});
+
+describe("an incident that sets the health of a system", () => {
+  it("opens one incident downtime and closes it when it ends", async () => {
+    const { engine, world, events } = createEngineHarness();
+    engine.setIncidentOverrideResolver(async () => ({ active: true }));
+    world.status.api = "unhealthy";
+    await engine.reconcileIncidentDowntime({ systemId: "api" });
+    await engine.reconcileIncidentDowntime({ systemId: "api" });
+    expect(events).toMatchObject([{ source: "incident", endTime: null }]);
+
+    world.status.api = "healthy";
+    await engine.reconcileIncidentDowntime({ systemId: "api" });
+    expect(events).toHaveLength(1);
+    expect(events[0]?.endTime).not.toBeNull();
+  });
+
+  it("does not end a downtime while the checks still fail", async () => {
+    const { engine, world, events } = createEngineHarness({ events: [openEvent()] });
+    world.status.api = "unhealthy";
+    await engine.reconcileIncidentDowntime({ systemId: "api" });
+    expect(events).toHaveLength(1);
+    expect(events[0]?.endTime).toBeNull();
+  });
+});
+
+describe("reconcileObjective", () => {
+  it("records a downtime that is already going on", async () => {
+    const { engine, world, events } = createEngineHarness();
+    world.status.api = "degraded";
+    await engine.reconcileObjective({ objective: createObjective() });
+    expect(events).toMatchObject([{ objectiveId: "obj-1", endTime: null }]);
+  });
+
+  it("does nothing before the engine is wired", async () => {
+    const engine = new SloEngine({
+      service: {} as SloService,
+      signalService: {} as never,
+      logger: silentLogger as never,
+    });
+    await engine.reconcileObjective({ objective: createObjective() });
+  });
+});
+
+describe("computeStatus", () => {
+  const closed = (minutes: number) =>
+    openEvent({ startTime: ago(minutes + 60), endTime: ago(60) });
+
+  it("reports a full budget without downtime and reads no health", async () => {
+    const { engine, readHealth } = createEngineHarness();
+    const status = await engine.computeStatus({ objective: createObjective() });
+    expect(status).toMatchObject({
+      currentAvailability: 100,
+      errorBudgetRemainingPercent: 100,
+      isBreaching: false,
+      hasOpenDowntime: false,
+    });
+    expect(readHealth).not.toHaveBeenCalled();
+  });
+
+  it("is missed when more than the allowed downtime was used", async () => {
+    const { engine } = createEngineHarness({ events: [closed(60)] });
+    const status = await engine.computeStatus({ objective: createObjective() });
+    expect(status).toMatchObject({ errorBudgetRemainingPercent: 0, isBreaching: true });
+  });
+
+  it("has nothing left of a 100% target after any downtime", async () => {
+    const objective = createObjective({ target: 100 });
+    const missed = createEngineHarness({ events: [closed(120)] });
+    expect(await missed.engine.computeStatus({ objective })).toMatchObject({
+      errorBudgetRemainingPercent: 0,
+      isBreaching: true,
+    });
+    const met = createEngineHarness();
+    expect(await met.engine.computeStatus({ objective })).toMatchObject({
+      errorBudgetRemainingPercent: 100,
+      isBreaching: false,
     });
   });
 });
 
-// =============================================================================
-// Maintenance-window exclusion (engine wiring)
-//
-// These exercise the REAL path computeStatus -> maintenance resolver ->
-// getDowntimeForWindow(maintenanceWindows) -> aggregateWindowedDowntime. The
-// service stub's getDowntimeForWindow runs the actual interval math over a
-// single fixed 60-minute closed outage ending at the window end (`now`), so the
-// assertions reflect production behavior rather than a hand-mocked number.
-//
-// The budget window is TRAILING, so the regression these guard is: a COMPLETED
-// maintenance overlapping the window is still subtracted (not just active ones),
-// a CANCELLED one is not, and the consumed value does not jump as a window moves
-// scheduled -> completed (monotonic).
-// =============================================================================
 describe("SloEngine maintenance-window exclusion", () => {
-  const MINUTE = 60 * 1000;
 
   // A service whose getDowntimeForWindow honors the maintenanceWindows arg by
   // running the real aggregation over one 60-minute closed outage ending at the
@@ -1334,8 +603,8 @@ describe("SloEngine maintenance-window exclusion", () => {
   function buildEngine() {
     const engine = new SloEngine({
       service: createMaintenanceAwareService(),
-      signalService: createMockSignalService() as never,
-      logger: createMockLogger() as never,
+      signalService: { broadcast: async () => {} } as never,
+      logger: silentLogger as never,
     });
     return engine;
   }
@@ -1411,5 +680,19 @@ describe("SloEngine maintenance-window exclusion", () => {
       5,
     );
     expect(completed.errorBudgetConsumedMinutes).toBeCloseTo(30, 5);
+  });
+});
+
+describe("planned maintenance that cannot be read", () => {
+  it("is left out of a page, but gives no numbers to store", async () => {
+    const { engine } = createEngineHarness();
+    engine.setMaintenanceWindowsResolver(async () => {
+      throw new Error("no maintenance data");
+    });
+    const objective = createObjective({ excludeMaintenanceWindows: true });
+    expect((await engine.computeStatus({ objective })).currentAvailability).toBe(100);
+    await expect(
+      engine.computeStatus({ objective, requireComplete: true }),
+    ).rejects.toThrow("no maintenance data");
   });
 });

@@ -228,8 +228,8 @@ function build({ world }: { world: World }) {
     getDailySnapshots: mock(async () => []),
   };
   const engine = {
-    reconcileOrphanedDowntime: async () => {},
     reconcileObjective: async () => {},
+    publishBudget: async () => {},
     computeStatus: async () => STATUS,
   };
   const cache = {
@@ -244,6 +244,7 @@ function build({ world }: { world: World }) {
     cache: cache as never,
     writes: createSloObjectiveWrites({
       emitHook: async () => {},
+      logger: { warn: () => {} },
       service: service as never,
       engine: engine as never,
       cache,
