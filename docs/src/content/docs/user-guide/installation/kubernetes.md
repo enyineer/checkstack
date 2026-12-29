@@ -318,7 +318,7 @@ Once `kubectl -n checkstack get pods` shows the pod as `Ready`, open `BASE_URL` 
 ## Upgrades
 
 > [!IMPORTANT]
-> From 0.x to 1.0, stop all old replicas before the new version starts, also when you run several. See [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/#several-replicas).
+> From 0.x to 1.0, stop all old replicas before the new version starts, also when you run several. See [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/#more-than-one-instance).
 
 For a single-replica deployment, upgrades are a brief outage:
 
