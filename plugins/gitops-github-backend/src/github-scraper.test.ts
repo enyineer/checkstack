@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { githubScraper } from "./github-scraper";
+import { githubScraper, MAX_TREE_REQUESTS_PER_REPO } from "./github-scraper";
 import type { ScraperOptions, FetchFn } from "@checkstack/gitops-backend-api";
 import type { Logger } from "@checkstack/common";
 
@@ -466,9 +466,113 @@ describe("githubScraper", () => {
     ]);
   });
 
+  /** Serves a repository as folders whose recursive list is cut off when `huge`. */
+  const largeRepo = (folders: Record<string, { items: string[]; huge?: boolean }>) => {
+    const listed: string[] = [];
+    const fetchFn: FetchFn = async (input) => {
+      const url = new URL(typeof input === "string" ? input : input.toString());
+      const ref = /\/git\/trees\/(.+)$/.exec(url.pathname)?.[1];
+      if (ref === undefined) {
+        return Response.json(
+          url.pathname.includes("/contents/")
+            ? { content: btoa("a: 1"), encoding: "base64" }
+            : REPO,
+        );
+      }
+      const name = ref === "main" ? "root" : ref;
+      const recursive = url.searchParams.has("recursive");
+      if (recursive) listed.push(name);
+      const { items, huge = false } = folders[name]!;
+      return Response.json({
+        sha: name,
+        tree:
+          recursive && huge
+            ? []
+            : items.map((path) =>
+                path in folders
+                  ? { path, sha: path, type: "tree" }
+                  : { path, sha: `sha-${path}`, type: "blob" },
+              ),
+        truncated: recursive && huge,
+      });
+    };
+    return {
+      listed,
+      discover: (pathPattern: string) =>
+        githubScraper.discoverFiles({
+          ...BASE_OPTIONS,
+          target: "my-org/repo",
+          pathPattern,
+          fetch: fetchFn,
+        }),
+    };
+  };
+
+  it("reads a repository that is too large for one list, folder by folder", async () => {
+    const { listed, discover } = largeRepo({
+      root: { items: ["top.yaml", ".checkstack", "src"], huge: true },
+      ".checkstack": { items: ["teams"], huge: true },
+      teams: { items: ["a.yaml", "deep/b.yaml", "readme.md"] },
+      src: { items: ["c.yaml"] },
+    });
+    const narrow = await discover(".checkstack/**/*.yaml");
+    expect(narrow.unread).toEqual([]);
+    expect(narrow.files.map((f) => f.filePath)).toEqual([
+      ".checkstack/teams/a.yaml",
+      ".checkstack/teams/deep/b.yaml",
+    ]);
+    // Folders that cannot hold a match are left alone.
+    expect(listed).toEqual(["root", ".checkstack", "teams"]);
+
+    const wide = await discover("**/*.yaml");
+    expect(wide.unread).toEqual([]);
+    expect(wide.files.map((f) => f.filePath)).toEqual(["top.yaml", "src/c.yaml"]);
+  });
+
+  it("enters every folder for a negated path pattern", async () => {
+    const { discover } = largeRepo({
+      root: { items: ["readme.md", "src"], huge: true },
+      src: { items: ["a.yaml", "b.md"] },
+    });
+    const { files, unread } = await discover("!**/*.md");
+    expect(unread).toEqual([]);
+    expect(files.map((f) => f.filePath)).toEqual(["src/a.yaml"]);
+  });
+
+  it("gives up on a repository that takes too many requests, and says so", async () => {
+    const names = Array.from({ length: MAX_TREE_REQUESTS_PER_REPO }, (_, i) => `d${i}`);
+    const { listed, discover } = largeRepo({
+      root: { items: names, huge: true },
+      ...Object.fromEntries(names.map((name) => [name, { items: [] }])),
+    });
+    const { unread } = await discover("**/*.yaml");
+    expect(unread).toEqual([
+      { repository: "my-org/repo", reason: expect.stringContaining("too large") },
+    ]);
+    expect(listed.length).toBeLessThan(MAX_TREE_REQUESTS_PER_REPO);
+  });
+
+  it("reads a file over 1 MB, which GitHub only sends raw", async () => {
+    const serve = createMockFetch([
+      { pattern: "/contents/", response: { content: "", encoding: "none" } },
+      { pattern: "/git/trees/", response: TREE },
+      { pattern: "/repos/my-org/repo", response: REPO },
+    ]);
+    const { files, unread } = await githubScraper.discoverFiles({
+      ...BASE_OPTIONS,
+      target: "my-org/repo",
+      fetch: async (input, init) =>
+        new Headers(init?.headers).get("Accept") === "application/vnd.github.raw+json"
+          ? new Response("title: Größe\n")
+          : serve(input, init),
+    });
+    expect(unread).toEqual([]);
+    expect(files.map((f) => f.content)).toEqual(["title: Größe\n"]);
+  });
+
   it("reports a file whose content GitHub does not send", async () => {
     const { files, unread } = await discoverRepo([
-      { pattern: "/contents/", response: { content: "", encoding: "none" } },
+      { pattern: "/contents/", response: {} },
       { pattern: "/git/trees/", response: TREE },
       { pattern: "/repos/my-org/repo", response: REPO },
     ]);

@@ -98,6 +98,10 @@ Deletions work the same way: removing a descriptor from the repo flags the corre
 
 Nothing is removed while Checkstack cannot see the whole picture. When a repository or a file cannot be read, or a Checkstack file is not valid YAML, the sync applies everything else, keeps every object, and shows what is wrong as the provider's sync error.
 
+A GitHub repository can be so large that GitHub does not list all its files at once. Checkstack then reads it folder by folder, with up to 100 requests per repository and sync. If the sync error says that the list was cut off, start the path pattern with the folder of your descriptors, for example `.checkstack/**/*.yaml`: only folders that can hold a match are read. GitHub does not send files over 100 MB, so keep the path pattern away from them.
+
+Keep every descriptor file under 1 MB. Checkstack does not apply a larger one: the sync error names it, and nothing is removed until you split it into smaller files. A large file that has nothing to do with Checkstack, such as an API description, is skipped and holds nothing back.
+
 > [!IMPORTANT]
 > Only resources Checkstack created from a GitOps sync are managed in Git. Removing a YAML file does not delete a hand-created resource with the same name. The reconciler tracks provenance per resource.
 

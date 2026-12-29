@@ -384,8 +384,9 @@ export class SubscriberService {
       // globally proven: always tell the owner (courtesy) so a malicious add is
       // caught. An opt-out page sends NOTHING (the operator's trust choice).
       if (globallyVerified && row) {
-        await this.deps.queue.enqueueMail({
+        await this.enqueueOrUndo({
           mail: { kind: "welcome", subscriberId: row.id },
+          before: existing,
         });
       }
       return { ok: true };
@@ -416,11 +417,41 @@ export class SubscriberService {
           })
           .returning({ id: statusPageSubscribers.id }));
     if (pending) {
-      await this.deps.queue.enqueueMail({
+      await this.enqueueOrUndo({
         mail: { kind: "confirm", subscriberId: pending.id },
+        before: existing,
       });
     }
     return { ok: true };
+  }
+
+  /**
+   * Queue the mail about a row that was just written. When that fails the row
+   * goes back to what it was (`before`; none = it is new), so trying again is
+   * not taken for a repeat and sends the mail.
+   */
+  private async enqueueOrUndo({
+    mail,
+    before,
+  }: {
+    mail: SubscriberMail;
+    before: typeof statusPageSubscribers.$inferSelect | undefined;
+  }): Promise<void> {
+    try {
+      await this.deps.queue.enqueueMail({ mail });
+    } catch (error) {
+      const isRow = eq(statusPageSubscribers.id, mail.subscriberId);
+      try {
+        await (before
+          ? this.deps.db.update(statusPageSubscribers).set(before).where(isRow)
+          : this.deps.db.delete(statusPageSubscribers).where(isRow));
+      } catch (undoError) {
+        this.deps.logger.error(
+          `Could not take back a subscription whose mail was not queued: ${extractErrorMessage(undoError)}`,
+        );
+      }
+      throw error;
+    }
   }
 
   /**
@@ -451,8 +482,9 @@ export class SubscriberService {
         scopeChangeRequestedAt: new Date(),
       })
       .where(eq(statusPageSubscribers.id, existing.id));
-    await this.deps.queue.enqueueMail({
+    await this.enqueueOrUndo({
       mail: { kind: "change", subscriberId: existing.id },
+      before: existing,
     });
   }
 

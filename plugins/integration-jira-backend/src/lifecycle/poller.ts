@@ -27,7 +27,7 @@
  * new project key and is diffed like any update (so it stops matching).
  */
 import type { Logger } from "@checkstack/common";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import {
   diffSnapshots,
   normalizeJiraIssue,
@@ -45,6 +45,11 @@ export const BASELINE_LOOKBACK_DAYS = 90;
 export const BASELINE_MAX_ISSUES = 2000;
 /** Cap on changed issues processed by one incremental poll (the rest follow next tick). */
 export const MAX_ISSUES_PER_POLL = 500;
+/**
+ * Cap on result pages (up to 100 issues each) read by one query. Changed issues
+ * are capped above; this ends a query whose pages hold only known issues.
+ */
+export const MAX_PAGES_PER_QUERY = 300;
 /** Overlap added to every incremental window to absorb clock skew. */
 export const WINDOW_OVERLAP_MINUTES = 2;
 /**
@@ -97,31 +102,45 @@ function quoteJql(value: string): string {
   return `"${value.replaceAll("\\", String.raw`\\`).replaceAll('"', String.raw`\"`)}"`;
 }
 
-/** Pages through a JQL query, one page of normalized snapshots at a time. */
+/**
+ * Pages through a JQL query, one page of normalized snapshots at a time. When
+ * the last page says `hasMore`, the query was given up before its end.
+ */
 async function* fetchPages({
   client,
   jql,
-}: {
-  client: IssuePageSource;
+  watch,
+  logger,
+}: Pick<PollWatchArgs, "client" | "watch" | "logger"> & {
   jql: string;
 }): AsyncGenerator<{ snapshots: IssueSnapshot[]; hasMore: boolean }> {
   let next: string | undefined;
-  do {
+  for (let pages = 1; ; pages++) {
     const page = await client.searchIssuesPage({ jql, next });
     const snapshots = page.issues
       .map((raw) => normalizeJiraIssue(raw))
       .filter((s): s is IssueSnapshot => s !== undefined);
-    next = page.issues.length === 0 ? undefined : page.next;
-    yield { snapshots, hasMore: next !== undefined };
-  } while (next);
+    const following = page.issues.length === 0 ? undefined : page.next;
+    yield { snapshots, hasMore: following !== undefined };
+    if (following === undefined) return;
+    if (following === next || pages >= MAX_PAGES_PER_QUERY) {
+      logger.warn(
+        `Jira issue lifecycle: stopped reading ${watch.projectKey} on connection ${watch.connectionId} after ${countLabel({ count: pages, singular: "page" })}: ${
+          following === next ? "Jira answered with the same page again" : "too many results"
+        }`,
+      );
+      return;
+    }
+    next = following;
+  }
 }
 
 async function baseline(args: PollWatchArgs): Promise<PollWatchResult> {
-  const { watch, client, store, now } = args;
+  const { watch, client, store, now, logger } = args;
   // Newest first, so the cap leaves out the issues least likely to change.
   const jql = `project = ${quoteJql(watch.projectKey)} AND updated >= -${BASELINE_LOOKBACK_DAYS}d ORDER BY updated DESC`;
   let processed = 0;
-  for await (const { snapshots } of fetchPages({ client, jql })) {
+  for await (const { snapshots } of fetchPages({ client, jql, watch, logger })) {
     await store.upsertSnapshots({
       connectionId: watch.connectionId,
       snapshots,
@@ -135,7 +154,7 @@ async function baseline(args: PollWatchArgs): Promise<PollWatchResult> {
     baselinedAt: now,
     polledAt: now,
   });
-  args.logger.info(
+  logger.info(
     `Jira issue lifecycle: baselined ${processed} issue(s) of ${watch.projectKey} on connection ${watch.connectionId}`,
   );
   return { mode: "baseline", processed, emitted: 0, deleted: 0 };
@@ -255,7 +274,7 @@ async function incremental(
     lastSweepCompletedAt: Date | null;
   },
 ): Promise<PollWatchResult> {
-  const { watch, client, store, now, cursor, baselinedAt } = args;
+  const { watch, client, store, now, logger, cursor, baselinedAt } = args;
   const minutes =
     Math.max(0, Math.ceil((now.getTime() - cursor.getTime()) / 60_000)) +
     WINDOW_OVERLAP_MINUTES;
@@ -267,7 +286,7 @@ async function incremental(
   let newestSeen = cursor.getTime();
   let capped = false;
 
-  for await (const page of fetchPages({ client, jql })) {
+  for await (const page of fetchPages({ client, jql, watch, logger })) {
     const previousById = await store.getSnapshots({
       connectionId: watch.connectionId,
       issueIds: page.snapshots.map((s) => s.issueId),
@@ -295,17 +314,16 @@ async function incremental(
       newestSeen = Math.max(newestSeen, Date.parse(current.updatedAt));
       processed++;
     }
+    capped = page.hasMore;
     // Only changed issues count. The window overlaps the previous one, so after
     // a mass edit it can start with more already processed issues than one poll
     // may handle; counting those would fetch the same ones on every tick.
-    if (changed >= MAX_ISSUES_PER_POLL && page.hasMore) {
-      capped = true;
-      break;
-    }
+    if (changed >= MAX_ISSUES_PER_POLL) break;
   }
 
-  // Uncapped: everything up to `now` has been seen. Capped (ordered by
-  // `updated` ASC): resume from the newest processed issue next tick.
+  // Uncapped: everything up to `now` has been seen. Capped, here or
+  // in `fetchPages` (ordered by `updated` ASC): resume from the newest processed
+  // issue next tick.
   const nextCursor = capped ? new Date(newestSeen) : now;
   await store.saveCursor({ ...watch, cursor: nextCursor, baselinedAt, polledAt: now });
 

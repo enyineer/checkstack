@@ -6,6 +6,7 @@ import {
   BASELINE_MAX_ISSUES,
   classifyIssue,
   MAX_ISSUES_PER_POLL,
+  MAX_PAGES_PER_QUERY,
   pollWatch,
   runPollTick,
   STALE_WATCH_MS,
@@ -204,6 +205,38 @@ describe("pollWatch with many issues", () => {
     expect(seen).toHaveLength(edited.length + 1);
     expect(seen).toContain("OPS-5000");
     expect(store.cursors.get("conn-1|OPS")?.cursor).toEqual(minutesAfter(T0, 7));
+  });
+
+  it.each([
+    { jira: "repeats a page", next: () => "same", pages: 2 },
+    { jira: "never ends", next: (page: number) => String(page), pages: MAX_PAGES_PER_QUERY },
+  ])("stops when Jira $jira, and goes on from there next time", async ({ next, pages }) => {
+    const store = createFakeStore();
+    await run({ store, issues: [], now: T0 });
+    const known = snapshot({ updatedAt: minutesAfter(T0, 1).toISOString() });
+    const logger = createMockLogger();
+    let asked = 0;
+    await pollWatch({
+      watch: WATCH,
+      client: {
+        getIssuesByIds: async () => ({ issues: [rawIssue(known)] }),
+        searchIssuesPage: async () => {
+          asked++;
+          // Ends the test, not the poll, if nothing else does.
+          if (asked > MAX_PAGES_PER_QUERY + 1) throw new Error("reads on and on");
+          return { issues: [rawIssue(known)], next: next(asked) };
+        },
+      },
+      store,
+      baseUrl: "https://acme.atlassian.net",
+      emit: async () => {},
+      now: minutesAfter(T0, 5),
+      logger,
+    });
+    expect(asked).toBe(pages);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    // Not `now`: what was not read must stay inside the next window.
+    expect(store.cursors.get("conn-1|OPS")?.cursor).toEqual(minutesAfter(T0, 1));
   });
 
   it("baselines the most recently updated issues when there are too many", async () => {
