@@ -480,8 +480,15 @@ async function seedAutomation({
   const roleId = await createLeastPrivilegeRole({
     client,
     name: "Incident responder bot",
-    description: "Opens and updates incidents and sends notifications",
-    capabilities: ["catalog.viewSystems", "healthcheck.viewStatus", "incident.respond", "notification.send"],
+    description: "Runs checks, updates systems and incidents, and sends notifications",
+    capabilities: [
+      "catalog.viewSystems",
+      "catalog.editSystems",
+      "healthcheck.viewStatus",
+      "healthcheck.operateChecks",
+      "incident.respond",
+      "notification.send",
+    ],
   });
   const { application } = await client.auth.createApplication({
     name: "Automation runner",

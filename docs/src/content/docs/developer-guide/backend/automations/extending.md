@@ -240,9 +240,28 @@ triggers.register(
 );
 ```
 
+### What an event needs to be read
+
+An event starts or resumes a run only when the automation's service account may read what it is about. Three declarations decide that, and all of them must be met:
+
+- **Systems in the payload.** Every id marked with `entityRef("catalog.system")` must be readable (`catalog.system.read`, or a team role). Declare `reads` on the trigger to name something else.
+- **The changed entity.** An event fired by an entity change needs what the entity's [`readRequires`](/checkstack/developer-guide/backend/automations/entity-state-machine/#who-may-read-an-entity) asks for.
+- **`requiredAccessRules`.** Access rules the account must hold, for a payload that comes from a source with a rule of its own. A save that adds such a trigger to an account without the rule is refused.
+
+```ts
+defineTrigger({
+  id: "impact_propagated",
+  // ...
+  requiredAccessRules: [fooAccess.searchThings],
+  reads: ({ payload }) => [
+    { rule: catalogAccess.system.read, ids: payload.affected.map((s) => s.systemId) },
+  ],
+});
+```
+
 ### Knowing what to watch (`automationTriggerConfigsRef`)
 
-A trigger that polls an external system should only poll what enabled automations actually reference. The `automationTriggerConfigsRef` service lists the trigger declarations of enabled automations for a set of event ids. It reads the shared `automations` table on every call, so it reflects a create, edit or disable immediately and answers the same on every pod. `config` is the raw stored value; parse it with your own schema.
+A trigger that polls an external system should only poll what enabled automations actually reference. The `automationTriggerConfigsRef` service lists the trigger declarations of enabled automations for a set of event ids. It reads the shared `automations` table on every call, so it reflects a create, edit or disable immediately and answers the same on every pod. `config` is the raw stored value; parse it with your own schema. A trigger with `requiredAccessRules` is listed only while the automation's service account holds them.
 
 ```ts
 import { automationTriggerConfigsRef } from "@checkstack/automation-backend-api";
@@ -306,6 +325,38 @@ actions.register(
   }),
 );
 ```
+
+### Check what the service account may change
+
+An action that writes through its own plugin's service passes no RPC middleware, so nothing checks the service account unless the action does. Ask `runAsAccess` for the same access the matching procedure asks a person for. Do it first in both `execute` and `dryRun`, before you look anything up, so a refused step does not tell what exists.
+
+```ts
+import {
+  dryRunProblems,
+  refusedBy,
+  runAsProblems,
+  type RunAsRequirement,
+} from "@checkstack/automation-backend-api";
+
+const requires = (systemId: string): RunAsRequirement[] => [
+  { rule: catalogAccess.system.manage, ids: [systemId] },
+];
+
+dryRun: async ({ config, runAsAccess }) => {
+  const denied = await runAsProblems({ runAsAccess, requires: requires(config.systemId) });
+  if (denied.length > 0) return dryRunProblems({ problems: denied });
+  // ...
+},
+execute: async ({ config, runAsAccess }) => {
+  const refused = refusedBy({
+    problems: await runAsProblems({ runAsAccess, requires: requires(config.systemId) }),
+  });
+  if (refused) return refused;
+  // ...
+},
+```
+
+A requirement is met by the global rule or by a team role on every id; a private object needs the team role. Set `parentType` for a record that is guarded by its parent (`{ by: "parent" }` in the contract), and `creates: true` when the step creates an object about that parent. A team's right to create objects of a type is not enough on its own: name the objects the new one is about. In tests, use `fakeRunAsAccess` from `@checkstack/automation-backend-api/testing`.
 
 ### Adding a dry run to an action
 
@@ -583,6 +634,7 @@ import {
 export const incidentEntity = defineEntityType({
   kind: entityKind("incident"),
   state: IncidentEntityStateSchema,
+  readRequires: ({ id }) => [{ rule: incidentAccess.incident.read, ids: [id] }],
 });
 
 const entity = env.getExtensionPoint(entityExtensionPoint);

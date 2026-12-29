@@ -69,6 +69,10 @@ export type IncidentEntityState = z.infer<typeof IncidentEntityStateSchema>;
 export const incidentEntityType = defineEntityType({
   kind: INCIDENT_ENTITY_KIND,
   state: IncidentEntityStateSchema,
+  readRequires: ({ id, state, deleted }) =>
+    deleted
+      ? [{ rule: catalogAccess.system.read, ids: state.systemIds }]
+      : [{ rule: incidentAccess.incident.read, ids: [id] }],
 });
 
 export default createBackendPlugin({
@@ -96,6 +100,12 @@ export default createBackendPlugin({
 Call `defineEntity` from `init`, once your service and database exist. `env.getExtensionPoint` is not available in `register`. Keep the returned handle on your service and call it from every site that changes your state. Load order does not matter: a call is buffered until the automation plugin offers the extension point.
 
 A malformed registration hard-fails the loader at startup: a non-`z.object` state, a missing or duplicate `kind`, or a missing / non-function `read`.
+
+### Who may read an entity
+
+`readRequires({ id, state, deleted })` says what a service account needs to read one entity: a list of rules with the ids they apply to, each met by the global rule or a team role. The engine asks it before a change starts or resumes a run, and before a condition or a run's scope shows the entity's state. Declare it for every kind. An entity of a kind without it is unknown to conditions and scopes.
+
+`deleted` is true for the change that removed the entity: `state` is then its last state. Name something that still exists, such as the systems it was about.
 
 ### The handle
 

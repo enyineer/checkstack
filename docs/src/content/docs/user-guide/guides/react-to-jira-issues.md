@@ -8,7 +8,7 @@ The Jira integration can do more than file tickets: it can also watch a Jira pro
 ## Before you start
 
 - A Jira connection under **Settings > Organization > Integrations** (Jira Cloud or Data Center). The connection's account needs **Browse projects** permission on every project you want to watch.
-- An automation service account (`runAs`) with the permissions for the actions you run, for example creating, updating and resolving incidents.
+- An automation service account (`runAs`) with the permission to search Jira issues (every Jira trigger needs it, `integration-jira.search_issues.read`), read access to the systems involved, and the permissions for the actions you run, for example creating, updating and resolving incidents.
 
 ## Quick start: the "Mirror Jira issues as incidents" template
 

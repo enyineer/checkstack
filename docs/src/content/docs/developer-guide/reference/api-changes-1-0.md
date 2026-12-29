@@ -66,7 +66,8 @@ Each entry says what the versioned API does now.
 
 ### automation
 
-- **Access** New `automation.automation.operate` rule: `manualRun` (Run now) and `cancelRun` no longer need manage. Per-automation run history opens with a team grant on the automation.
+- **Access** New `automation.automation.operate` rule: `manualRun` (Run now) and `cancelRun` no longer need manage. Per-automation run history opens with a team grant on the automation. `listRuns` returns only runs of automations the caller may read, with or without `automationId`; an automation the caller may not read gives an empty list. `testStep` needs manage, and its `dryRun` and `execute` modes also need the right to choose the service account and to use the step's secrets.
+- **Access** The built-in steps for incidents, maintenances, health checks, dependencies, systems and problems check what the automation's service account may change. An event starts a run only when the account may read what it is about, and the Jira issue triggers need `integration-jira.search_issues.read`. Give the service account the missing permission or a team role; the failed step or **Check an event** names it.
 - **Data** The `trigger.eventId` scope alias is removed; use `trigger.event`. Stored automations, waiting runs and in-flight run scopes are rewritten on upgrade. An automation declared in Git that still uses the alias is rewritten to `trigger.event` on every sync and its provenance shows a warning until you change `trigger.eventId` to `trigger.event` in your repository. The editor, the API (`validateDefinition`, create, update) and the AI `automation.propose` dry run reject the alias with the field path and the fix.
 
 ### cache and queue
