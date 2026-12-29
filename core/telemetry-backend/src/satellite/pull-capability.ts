@@ -299,7 +299,7 @@ export function createTelemetryPullCapabilityHandler({
       isSecretReference(rawValue) &&
       type !== undefined &&
       listSecretFields(type.config.schema).includes(field)
-        ? { raw: rawValue, schema: type.config.schema }
+        ? { raw: rawValue }
         : null;
     // Written in the clear by an older release and not moved yet (see
     // `clear-secret-backfill.ts`): the read lists it as a secret all the same.
@@ -318,13 +318,19 @@ export function createTelemetryPullCapabilityHandler({
           sourceId: instanceId,
           field,
         });
-      } else if (referenceValue) {
+      }
+      // The reference stands in the row, or (saved by an older release) behind
+      // the marker in the secret store.
+      const reference =
+        referenceValue?.raw ??
+        (value !== undefined && isSecretReference(value) ? value : undefined);
+      if (reference !== undefined && type !== undefined) {
         // Resolve the reference through the schema-aware resolver so multi-
         // reference templates and surrounding text behave exactly as they do
         // for core-side execution.
         const resolved = await secretResolver.resolveBySchema({
-          value: { [field]: referenceValue.raw } as Record<string, unknown>,
-          schema: referenceValue.schema,
+          value: { [field]: reference } as Record<string, unknown>,
+          schema: type.config.schema,
         });
         const resolvedField = resolved.resolved[field];
         value = typeof resolvedField === "string" ? resolvedField : undefined;

@@ -16,7 +16,8 @@ import type { TelemetryService } from "./service";
  * "Test connection" is split so BOTH cases are contract-declared: the fresh
  * -editor dry run (`testSourceConfig`, `type-scoped`) and the secret-reuse dry run
  * (`testExistingSource`, `idParam: "sourceId"`). Neither re-checks a grant by
- * hand - the previous in-handler manage check on `sourceId` was removed.
+ * hand; the service checks which secrets the caller may send where (see
+ * `source-secret-access.ts`).
  */
 export function createTelemetryRouter({
   service,
@@ -76,15 +77,19 @@ export function createTelemetryRouter({
     ),
 
     // Fresh-editor dry run (no stored secrets): type-scoped, middleware-enforced.
-    testSourceConfig: os.testSourceConfig.handler(async ({ input }) =>
-      runSourceConfigTest({ run: () => service.runConfigTest(input) }),
+    testSourceConfig: os.testSourceConfig.handler(async ({ input, context }) =>
+      runSourceConfigTest({
+        run: () => service.runConfigTest({ ...input, user: context.user }),
+      }),
     ),
 
-    // Secret-reuse dry run: MANAGE on `sourceId` is enforced by the `idParam`
-    // instanceAccess mode (see the contract), so this is a thin pass-through -
-    // no hand-rolled per-source check.
-    testExistingSource: os.testExistingSource.handler(async ({ input }) =>
-      runSourceConfigTest({ run: () => service.runConfigTest(input) }),
+    // Secret-reuse dry run: OPERATE on `sourceId` is enforced by the `idParam`
+    // instanceAccess mode (see the contract). The service refuses to send a
+    // stored secret to an address it was not saved with.
+    testExistingSource: os.testExistingSource.handler(async ({ input, context }) =>
+      runSourceConfigTest({
+        run: () => service.runConfigTest({ ...input, user: context.user }),
+      }),
     ),
   });
 }

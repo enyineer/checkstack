@@ -42,8 +42,8 @@ export interface SourceStatusView {
 }
 
 /**
- * "Working" needs proof: a source that is off or that never brought data does
- * not get the green word.
+ * "Working" needs proof: a source that is off or that never ran does not get
+ * the green word. A receiver (syslog) runs while it listens.
  */
 export function deriveSourceStatus(source: TelemetrySource): SourceStatusView {
   const quiet = { status: "neutral", failures: 0, error: null } as const;

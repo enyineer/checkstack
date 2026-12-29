@@ -1,4 +1,4 @@
-import { field } from "@checkstack/common";
+import { configString, field } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -42,8 +42,8 @@ export const K8S_EVENTS_LOOKBACK_MAX = 3600;
 export const K8S_EVENTS_LOOKBACK_DEFAULT = 90;
 
 export const k8sEventsConfigSchema = z.object({
-  apiServerUrl: z
-    .string()
+  // The stored token is not sent to a changed address (see `x-destination`).
+  apiServerUrl: configString({ "x-destination": true })
     .max(2048)
     .url()
     .refine(

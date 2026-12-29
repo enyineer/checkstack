@@ -15,8 +15,18 @@
  *   `payloadDropped`; the pipeline counts it and records a (deduped)
  *   `span_bytes_exceeded` important event so the drop is visible to operators.
  *
+ * All text is made storable first (`@checkstack/ingest-utils`), and the two names
+ * are cut to what an index key can hold: a span the database refuses would take
+ * the whole flush with it.
+ *
  * Pure module: no IO.
  */
+
+import {
+  storableKey,
+  storableRecord,
+  storableText,
+} from "@checkstack/ingest-utils";
 
 import { clampSpanTimes } from "@checkstack/tracestream-common";
 import type {
@@ -25,6 +35,13 @@ import type {
   TelemetrySpanStatusCode,
 } from "@checkstack/telemetry-common";
 import { floorToMinute } from "../storage";
+
+/**
+ * Bytes of a name that are kept. Service and operation are both part of the
+ * primary keys of the buckets and the catalog, which hold 2704 bytes at most.
+ */
+const MAX_SPAN_NAME_BYTES = 1024;
+const MAX_SERVICE_NAME_BYTES = 512;
 
 /** A clamped, byte-capped span plus the fields the fold derives once. */
 export interface PreparedSpan {
@@ -90,15 +107,33 @@ export function prepareSpan({
   });
   const endTs = new Date(startTs.getTime() + durationMs);
 
-  const serviceName = span.resource?.serviceName ?? null;
+  const name = storableKey({ text: span.name, maxBytes: MAX_SPAN_NAME_BYTES });
+  const serviceName =
+    span.resource?.serviceName === undefined
+      ? null
+      : storableKey({
+          text: span.resource.serviceName,
+          maxBytes: MAX_SERVICE_NAME_BYTES,
+        });
   const resourceAttributes =
     span.resource?.attributes && Object.keys(span.resource.attributes).length > 0
-      ? span.resource.attributes
+      ? storableRecord(span.resource.attributes)
       : null;
 
-  let attributes = span.attributes ?? null;
-  let events = span.events ?? null;
-  let links = span.links ?? null;
+  let attributes = span.attributes ? storableRecord(span.attributes) : null;
+  let events =
+    span.events?.map((event) => ({
+      ...event,
+      name: storableText(event.name),
+      ...(event.attributes ? { attributes: storableRecord(event.attributes) } : {}),
+    })) ?? null;
+  let links =
+    span.links?.map((link) => ({
+      ...link,
+      traceId: storableText(link.traceId),
+      spanId: storableText(link.spanId),
+      ...(link.attributes ? { attributes: storableRecord(link.attributes) } : {}),
+    })) ?? null;
   let resAttrs = resourceAttributes;
 
   // Byte cap over the heavy JSON payloads. When over cap, DROP them (documented).
@@ -123,14 +158,15 @@ export function prepareSpan({
     traceId: span.traceId,
     spanId: span.spanId,
     parentSpanId,
-    name: span.name,
+    name,
     kind: span.kind,
     serviceName,
     startTs,
     endTs,
     durationMs,
     statusCode,
-    statusMessage: span.status?.message ?? null,
+    statusMessage:
+      span.status?.message === undefined ? null : storableText(span.status.message),
     attributes,
     events,
     links,
@@ -140,7 +176,7 @@ export function prepareSpan({
     bucketStart: floorToMinute(startTs),
     estimatedBytes:
       96 +
-      span.name.length +
+      name.length +
       (serviceName?.length ?? 0) +
       (payloadDropped ? 0 : payloadBytes),
   };

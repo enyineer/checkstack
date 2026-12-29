@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
-import { toJsonSchema } from "@checkstack/common";
+import { isDestinationSchema, toJsonSchema } from "@checkstack/common";
 import { EMPTY_MASKING_CONTEXT } from "@checkstack/backend-api";
 import { type SecretResolverService } from "@checkstack/secrets-backend";
 import type {
@@ -93,6 +93,21 @@ function textResponse(body: string, status = 200): Response {
   });
 }
 
+/** Sends headers and the first bytes of a body, then nothing more. */
+function stalledServer() {
+  return Bun.serve({
+    port: 0,
+    fetch: () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("up 1\n"));
+          },
+        }),
+      ),
+  });
+}
+
 describe("executePrometheusPull", () => {
   it("parses the exposition and emits mapped metric points (ISO-safe Date ts)", async () => {
     const { sink, emitted } = recordingSink();
@@ -172,6 +187,28 @@ describe("executePrometheusPull", () => {
         secretResolver: echoResolver,
       }),
     ).rejects.toThrow(/HTTP 503/);
+  });
+
+  it("keeps the time limit while the target stalls in the middle of its answer", async () => {
+    const server = stalledServer();
+    try {
+      await expect(
+        executePrometheusPull({
+          ctx: buildCtx({
+            config: { url: "https://target.example/metrics", timeoutMs: 50 },
+            fetchImpl: ((_url: string, init: RequestInit) =>
+              fetch(`http://localhost:${server.port}/`, init)) as typeof fetch,
+          }),
+          secretResolver: echoResolver,
+        }),
+      ).rejects.toThrow("scrape timed out after 50ms");
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  it("the address decides where the stored token goes", () => {
+    expect(isDestinationSchema(PrometheusScrapeConfigSchema.shape.url)).toBe(true);
   });
 
   it("throws when the fetch itself rejects (connect failure)", async () => {

@@ -30,6 +30,7 @@ import {
   type NormalizedDatapoint,
 } from "@checkstack/metricstream-common";
 import { countLabel, type Logger } from "@checkstack/common";
+import { writeBatch } from "@checkstack/ingest-utils";
 import * as schema from "../schema";
 import type { StoredExemplar } from "../schema";
 import {
@@ -238,7 +239,9 @@ export async function writeFlushPlan({
   flushAt: Date;
   received: number;
 }): Promise<FlushOutcome> {
-  const allSeriesIds = [...fold.series.keys()];
+  // Every multi-row write below goes in key order. Two pods that write the same
+  // series then lock the rows in the same order and cannot deadlock.
+  const allSeriesIds = [...fold.series.keys()].toSorted();
   const existing = await storage.selectExistingSeriesIds({
     runner,
     seriesIds: allSeriesIds,
@@ -308,6 +311,7 @@ export async function writeFlushPlan({
   }
   const nameUpserts = [...fold.names.values()]
     .filter((n) => survivingNames.has(n.name))
+    .toSorted((a, b) => (a.name < b.name ? -1 : 1))
     .map((n) => ({
       streamId,
       name: n.name,
@@ -321,9 +325,15 @@ export async function writeFlushPlan({
   await storage.upsertMetricNames({ runner, upserts: nameUpserts });
 
   // Buckets: everything except dropped-series datapoints.
-  const bucketDeltas = [...fold.buckets.values()].filter(
-    (b) => !droppedSet.has(b.seriesId),
-  );
+  const bucketDeltas = [...fold.buckets.values()]
+    .filter((b) => !droppedSet.has(b.seriesId))
+    .toSorted((a, b) =>
+      a.seriesId === b.seriesId
+        ? a.bucketStart.getTime() - b.bucketStart.getTime()
+        : a.seriesId < b.seriesId
+          ? -1
+          : 1,
+    );
   await storage.upsertMinuteBuckets({ runner, deltas: bucketDeltas });
 
   let droppedDatapoints = 0;
@@ -372,6 +382,7 @@ export function createMetricFlusher({
   configResolver,
   logger,
   now = () => new Date(),
+  retryDelaysMs,
 }: {
   db: SafeDatabase<typeof schema>;
   storage: FlushStorage;
@@ -380,6 +391,8 @@ export function createMetricFlusher({
   configResolver: StreamConfigResolver;
   logger: Logger;
   now?: () => Date;
+  /** Waits between attempts of a failed write (tests shorten them). */
+  retryDelaysMs?: readonly number[];
 }): MetricFlusher {
   const state = new Map<string, StreamFlushState>();
 
@@ -404,41 +417,73 @@ export function createMetricFlusher({
     const flushAt = now();
     const s = stateFor(streamId);
 
-    const config = await configResolver.resolve(streamId);
-    const fold = await foldDatapoints({ streamId, items });
+    // Everything that can fail runs inside, the config read too: an error costs
+    // the batch at most, never the flush of the other streams.
+    const { written, dropped, error } = await writeBatch({
+      items,
+      retryDelaysMs,
+      write: async (part) => {
+        const config = await configResolver.resolve(streamId);
+        const fold = await foldDatapoints({ streamId, items: part });
+        const outcome = await withScopedTransaction({
+          db,
+          run: (tx) =>
+            writeFlushPlan({
+              runner: tx,
+              storage,
+              streamId,
+              fold,
+              config,
+              flushAt,
+              received: part.length,
+            }),
+        });
+        return { config, outcome };
+      },
+    });
+    if (dropped.length > 0) {
+      logger.error(
+        `metricstream: flush write failed for ${streamId}, dropping ${countLabel({ count: dropped.length, singular: "datapoint" })}: ${String(error)}`,
+      );
+      await countDropped({ streamId, flushAt, datapoints: dropped.length });
+    }
+    for (const { config, outcome } of written) {
+      // Post-commit: series-cap event (deduped) + debounced activity signal.
+      if (outcome.droppedSeries > 0) {
+        await maybeRecordSeriesCap({ streamId, s, flushAt, outcome, config });
+      }
+      maybeBroadcastActivity({
+        streamId,
+        s,
+        flushAt,
+        delta: outcome.persistedDatapoints,
+      });
+    }
+  }
 
-    let outcome: FlushOutcome;
+  /** Show lost datapoints on the stream (they WERE received). Best effort. */
+  async function countDropped({
+    streamId,
+    flushAt,
+    datapoints,
+  }: {
+    streamId: string;
+    flushAt: Date;
+    datapoints: number;
+  }): Promise<void> {
     try {
-      outcome = await withScopedTransaction({
-        db,
-        run: (tx) =>
-          writeFlushPlan({
-            runner: tx,
-            storage,
-            streamId,
-            fold,
-            config,
-            flushAt,
-            received: items.length,
-          }),
+      await storage.touchStreamActivity({
+        runner: db,
+        streamId,
+        receivedAt: flushAt,
+        received: datapoints,
+        droppedDatapoints: datapoints,
       });
     } catch (error) {
-      logger.error(
-        `metricstream: flush write failed for ${streamId}, dropping ${countLabel({ count: items.length, singular: "datapoint" })}: ${String(error)}`,
+      logger.warn(
+        `metricstream: failed to record dropped datapoints of ${streamId}: ${String(error)}`,
       );
-      return;
     }
-
-    // Post-commit: series-cap event (deduped) + debounced activity signal.
-    if (outcome.droppedSeries > 0) {
-      await maybeRecordSeriesCap({ streamId, s, flushAt, outcome, config });
-    }
-    maybeBroadcastActivity({
-      streamId,
-      s,
-      flushAt,
-      delta: outcome.persistedDatapoints,
-    });
   }
 
   async function maybeRecordSeriesCap({

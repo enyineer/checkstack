@@ -148,7 +148,10 @@ export async function readSeriesExemplars({
       );
     for (const row of rows) {
       for (const e of row.lastExemplars ?? []) {
-        if (e.tsMs >= fromMs && e.tsMs < toMs) collected.push(e);
+        // JSON stores a NaN or an infinite value as null.
+        if (e.tsMs >= fromMs && e.tsMs < toMs && Number.isFinite(e.value)) {
+          collected.push(e);
+        }
       }
     }
   }

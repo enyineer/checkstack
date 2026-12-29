@@ -22,6 +22,21 @@ function textResponse(body: string, init: ResponseInit = {}): Response {
   });
 }
 
+/** Sends headers and the first bytes of a body, then nothing more. */
+function stalledServer() {
+  return Bun.serve({
+    port: 0,
+    fetch: () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("up 1\n"));
+          },
+        }),
+      ),
+  });
+}
+
 describe("executePrometheusPull", () => {
   it("parses an exposition and emits mapped wire metric points", async () => {
     const fetchImpl = (async () =>
@@ -161,6 +176,24 @@ describe("executePrometheusPull", () => {
       }),
     ).rejects.toThrow(/timed out after 10ms/);
     expect(outer.signal.aborted).toBe(false);
+  });
+
+  it("keeps the time limit while the target stalls in the middle of its answer", async () => {
+    const server = stalledServer();
+    try {
+      await expect(
+        executePrometheusPull({
+          config: { url: `http://localhost:${server.port}/metrics`, timeoutMs: 50 },
+          fetchSecret: noBearer,
+          abortSignal: new AbortController().signal,
+          lookupFn: publicLookup,
+          fetchImpl: ((_url: string, init: RequestInit) =>
+            fetch(`http://localhost:${server.port}/metrics`, init)) as typeof fetch,
+        }),
+      ).rejects.toThrow("scrape timed out after 50ms");
+    } finally {
+      await server.stop(true);
+    }
   });
 
   it("rejects a body over the size cap (declared content-length)", async () => {

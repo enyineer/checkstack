@@ -38,19 +38,22 @@ describe("createFlushLoop", () => {
     expect(runs).toBe(2);
   });
 
-  it("clears the in-flight guard even when a cycle rejects", async () => {
+  it("reports a failed cycle and keeps running", async () => {
     let runs = 0;
+    const errors: unknown[] = [];
     const loop = createFlushLoop({
       runCycle: async () => {
         runs += 1;
         throw new Error("boom");
       },
       intervalMs: 1000,
+      onError: (error) => errors.push(error),
     });
 
-    await expect(loop.flushNow()).rejects.toThrow("boom");
-    await expect(loop.flushNow()).rejects.toThrow("boom");
-    expect(runs).toBe(2); // guard reset after the first rejection
+    await loop.flushNow();
+    await loop.flushNow();
+    expect(runs).toBe(2);
+    expect(errors).toEqual([new Error("boom"), new Error("boom")]);
   });
 
   it("start drives periodic cycles and stop halts them", async () => {

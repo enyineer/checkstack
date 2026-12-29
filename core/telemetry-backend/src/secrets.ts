@@ -56,8 +56,8 @@ export const TELEMETRY_SECRET_MARKER_PREFIX = "__tlsecret__:";
  * {@link sourceSecretKeyParts} with this field name) so the platform can recover
  * the plaintext just-in-time to compute an HMAC - the sha256 `webhookSecretHash`
  * alone cannot key an HMAC. Only source types whose webhook seam declares a
- * `signature` descriptor store it; plain-secret types keep hash-only storage.
- * The double-underscore name is deliberately outside the space of ordinary
+ * `signature` descriptor or a `verify` function store it; plain-secret types keep
+ * hash-only storage. The double-underscore name is deliberately outside the space of ordinary
  * config keys so it can never collide with a `listSecretFields` config secret.
  */
 export const WEBHOOK_SECRET_FIELD = "__webhookSecret";
@@ -237,6 +237,7 @@ export function clearSecretValue({
  * - the `SECRET_CLEAR_SENTINEL` (or an explicit `null`) => clear an optional
  *   secret (delete the stored value). The frontend `SecretField` widget emits
  *   the sentinel; `null` is accepted as an equivalent defensive signal.
+ * - a `${{ secrets.NAME }}` reference => kept as it is in the config.
  * - any other string => set a new plaintext secret.
  *
  * On CREATE (`storedConfig` undefined) an omitted secret simply has no value.
@@ -269,6 +270,11 @@ export function partitionSecretsForWrite({
     });
 
     if (incoming === undefined || incoming === "") {
+      const kept = storedConfig?.[field];
+      if (typeof kept === "string" && isSecretReference(kept)) {
+        configToStore[field] = kept;
+        continue;
+      }
       // Keep: re-insert the marker so the persisted config keeps referencing the
       // stored value; absent when nothing was stored. A value still stored in
       // the clear is moved into the secret store on the way.
@@ -287,6 +293,12 @@ export function partitionSecretsForWrite({
       delete configToStore[field];
       continue;
     }
+    if (typeof incoming === "string" && isSecretReference(incoming)) {
+      // A reference names a secret, it is not one. It stays readable in the
+      // row, so secret usage and deletion see it and a run resolves it afresh.
+      if (hadStored) toClear.push(field);
+      continue;
+    }
     if (typeof incoming === "string") {
       toStore.push({ field, value: incoming });
       configToStore[field] = secretMarker({ sourceId, field });
@@ -302,7 +314,7 @@ export function partitionSecretsForWrite({
 
 /**
  * Strip every secret out of a stored config for a read: this row's markers, and
- * a value a secret field still holds in the clear. Returns returning the
+ * a value a secret field still holds in the clear. Returns the
  * safe config plus the list of fields that currently hold a stored value.
  * Recognition is SCOPED to `sourceId`, so a legitimate non-secret value that
  * happens to start with the marker prefix survives the read un-stripped.
@@ -335,6 +347,40 @@ export function stripSecretsForRead({
     if (secretFields !== undefined) config[key] = value;
   }
   return { config, storedSecretFields };
+}
+
+/**
+ * A stored config as a write is compared with: {@link stripSecretsForRead} plus
+ * the `${{ secrets.NAME }}` references an older release put into the secret store,
+ * back in their fields. Any other stored value is only named, never returned.
+ */
+export async function readConfigWithReferences({
+  storedConfig,
+  sourceId,
+  secretFields,
+  secretStore,
+}: {
+  storedConfig: Record<string, unknown>;
+  sourceId: string;
+  secretFields: readonly string[];
+  secretStore: Pick<SourceSecretStore, "resolveField">;
+}): Promise<{ values: Record<string, unknown>; storedSecretFields: string[] }> {
+  const { config, storedSecretFields } = stripSecretsForRead({
+    storedConfig,
+    sourceId,
+    secretFields,
+  });
+  const values = { ...config };
+  const held: string[] = [];
+  for (const field of storedSecretFields) {
+    const marked = isSecretMarkerFor({ value: storedConfig[field], sourceId, field });
+    const value = marked
+      ? await secretStore.resolveField({ sourceId, field })
+      : undefined;
+    if (value !== undefined && isSecretReference(value)) values[field] = value;
+    else held.push(field);
+  }
+  return { values, storedSecretFields: held };
 }
 
 /**

@@ -94,7 +94,7 @@ const SatelliteListPageContent: React.FC = () => {
     const confirmed = await confirm.confirmDelete({
       type: "satellite",
       name: satellite.name,
-      loses: "It is taken out of every health check that runs on it.",
+      loses: "It is taken out of every health check that runs on it. Telemetry sources that run on it stop until you choose where they run.",
     });
     if (confirmed) deleteMutation.mutate({ id: satellite.id });
   };

@@ -377,6 +377,29 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(refused.error).toBeTruthy();
     });
 
+    it("resolves a reference that an older release put into the secret store", async () => {
+      const { handler, secretStore } = buildHandler();
+      await secretStore.apply({
+        sourceId: "a-old",
+        toStore: [{ field: "apiToken", value: "${{ secrets.SCRAPE_BEARER }}" }],
+        toClear: [],
+      });
+      await insertSource({
+        id: "a-old",
+        satelliteId: SAT_A,
+        config: {
+          url: "https://a",
+          apiToken: secretMarker({ sourceId: "a-old", field: "apiToken" }),
+        },
+      });
+      expect(
+        await handler.resolveSecret!({
+          satelliteId: SAT_A,
+          payload: { instanceId: "a-old", field: "apiToken" },
+        }),
+      ).toEqual({ payload: { value: "resolved:SCRAPE_BEARER" } });
+    });
+
     it("refuses to resolve for an instance bound to a different satellite (store untouched)", async () => {
       await insertSource({
         id: "b-secret",

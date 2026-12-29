@@ -24,8 +24,8 @@ describe("clampSpanTimes", () => {
     const r = clampSpanTimes({ startTs: start, endTs: end, observedAt: OBS });
     expect(r.startTs.getTime()).toBe(OBS.getTime() - MAX_PAST_LAG_MS);
     expect(r.clamped).toBe(true);
-    // Duration is derived from the clamped start, so it floors at 0 here.
-    expect(r.durationMs).toBe(0);
+    // How long it took does not depend on when it was.
+    expect(r.durationMs).toBe(10);
   });
 
   it("snaps a far-future start back to the future bound", () => {
@@ -33,6 +33,13 @@ describe("clampSpanTimes", () => {
     const r = clampSpanTimes({ startTs: start, endTs: start, observedAt: OBS });
     expect(r.startTs.getTime()).toBe(OBS.getTime() + MAX_FUTURE_SKEW_MS);
     expect(r.clamped).toBe(true);
+  });
+
+  it("keeps the duration of a span from a clock that runs ahead", () => {
+    const start = new Date(OBS.getTime() + MAX_FUTURE_SKEW_MS + 60_000);
+    const end = new Date(start.getTime() + 250);
+    const r = clampSpanTimes({ startTs: start, endTs: end, observedAt: OBS });
+    expect(r.durationMs).toBe(250);
   });
 
   it("clamps a negative duration (end before start) to 0 and keeps the span", () => {

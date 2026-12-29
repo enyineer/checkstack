@@ -15,6 +15,7 @@ import {
   upsertMinuteBuckets,
   readWindowAggregate,
   readPerSeriesWindowAggregates,
+  readCumulativeBaselines,
   readCumulativePoints,
   rollupMinuteToHourly,
 } from "./buckets";
@@ -52,6 +53,7 @@ export function createStorage({ db }: { db: SafeDatabase<typeof schema> }) {
     upsertMinuteBuckets,
     readWindowAggregate,
     readPerSeriesWindowAggregates,
+    readCumulativeBaselines,
     readCumulativePoints,
     rollupMinuteToHourly,
     // activity

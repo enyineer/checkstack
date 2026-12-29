@@ -1914,6 +1914,7 @@
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -5757,6 +5758,7 @@
       "devDependencies": {
         "@checkstack/tsconfig": "workspace:*",
         "typescript": "^5.7.2",
+        "zod": "^4.2.1",
       },
     },
     "plugins/notification-backstage-backend": {

@@ -1,5 +1,5 @@
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
-import { and, asc, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, between, desc, gte, inArray, lt, sql } from "drizzle-orm";
 import type { BucketGrain } from "@checkstack/metricstream-common";
 import * as schema from "../schema";
 import { metricMinuteBuckets, metricHourlyBuckets } from "../schema";
@@ -25,6 +25,15 @@ export interface MinuteBucketDelta {
 
 function bucketTable(grain: BucketGrain) {
   return grain === "hour" ? metricHourlyBuckets : metricMinuteBuckets;
+}
+
+/**
+ * Condition: the bucket holds real numbers. A NaN or an infinite value makes the
+ * sum of its bucket one too, and no chart, average or rule can use that bucket.
+ * (`NaN` is above every number in PostgreSQL.)
+ */
+export function isFiniteBucket(table: ReturnType<typeof bucketTable>) {
+  return between(table.sum, -Number.MAX_VALUE, Number.MAX_VALUE);
 }
 
 /**
@@ -119,6 +128,7 @@ export async function readWindowAggregate({
       inArray(table.seriesId, part),
       gte(table.bucketStart, from),
       lt(table.bucketStart, to),
+      isFiniteBucket(table),
     );
     const [agg] = await runner
       .select({
@@ -202,6 +212,7 @@ export async function readPerSeriesWindowAggregates({
           inArray(table.seriesId, part),
           gte(table.bucketStart, from),
           lt(table.bucketStart, to),
+          isFiniteBucket(table),
         ),
       )
       .groupBy(table.seriesId);
@@ -303,6 +314,7 @@ export async function countDistinctSeriesWithData({
             inArray(table.seriesId, part),
             gte(table.bucketStart, range.from),
             lt(table.bucketStart, range.to),
+            isFiniteBucket(table),
           ),
         );
       for (const r of rows) found.add(r.seriesId);
@@ -355,6 +367,7 @@ export async function readCumulativePoints({
           inArray(table.seriesId, part),
           gte(table.bucketStart, from),
           lt(table.bucketStart, to),
+          isFiniteBucket(table),
         ),
       )
       .orderBy(asc(table.seriesId), asc(table.bucketStart));
@@ -368,6 +381,60 @@ export async function readCumulativePoints({
     }
   }
   return out;
+}
+
+/** How far before a window its baseline is looked for, per tier. */
+export const BASELINE_LOOKBACK_MS: Record<BucketGrain, number> = {
+  minute: 3_600_000,
+  // An hourly bucket starts up to an hour before its last sample.
+  hour: 2 * 3_600_000,
+};
+
+/**
+ * The last point of every series BEFORE a window, whichever tier holds it: what
+ * the first value inside the window is compared with. A series that reported
+ * nothing in the last hour before the window has none.
+ */
+export async function readCumulativeBaselines({
+  runner,
+  seriesIds,
+  before,
+}: {
+  runner: Runner;
+  seriesIds: string[];
+  before: Date;
+}): Promise<SeriesCumulativePoint[]> {
+  const latest = new Map<string, SeriesCumulativePoint>();
+  for (const part of chunk({ items: seriesIds, size: STORAGE_CHUNK_SIZE })) {
+    for (const grain of ["hour", "minute"] as const) {
+      const table = bucketTable(grain);
+      const rows = await runner
+        .selectDistinctOn([table.seriesId], {
+          seriesId: table.seriesId,
+          bucketStart: table.bucketStart,
+          last: table.last,
+          lastTs: table.lastTs,
+        })
+        .from(table)
+        .where(
+          and(
+            inArray(table.seriesId, part),
+            gte(
+              table.bucketStart,
+              new Date(before.getTime() - BASELINE_LOOKBACK_MS[grain]),
+            ),
+            lt(table.bucketStart, before),
+            isFiniteBucket(table),
+          ),
+        )
+        .orderBy(asc(table.seriesId), desc(table.bucketStart));
+      for (const row of rows) {
+        const known = latest.get(row.seriesId);
+        if (!known || row.lastTs > known.lastTs) latest.set(row.seriesId, row);
+      }
+    }
+  }
+  return [...latest.values()];
 }
 
 /**

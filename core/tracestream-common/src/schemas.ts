@@ -23,8 +23,8 @@ import { TraceStreamIdSchema, TraceIdSchema, ServiceNameSchema, SpanNameSchema }
 
 /**
  * Tail-based sampling policy. Applied by the trace sink once a trace is
- * COMPLETE (root seen, or `completionGraceSeconds` elapsed since the last span):
- * the whole trace is either RETAINED (raw spans kept) or dropped to summary
+ * COMPLETE (`completionGraceSeconds` elapsed since the last span ended and
+ * arrived): the whole trace is either RETAINED (raw spans kept) or dropped to summary
  * only. Every field has a default so an empty object parses to the full policy.
  */
 export const TraceSamplingConfigSchema = z.object({
@@ -175,8 +175,8 @@ export const TraceStreamConfigSchema = z.object({
     .int()
     .default(90),
   /**
-   * Seconds to wait after the last span of a trace before force-completing it
-   * (assembling + sampling) when no root span has arrived.
+   * Seconds to wait after the last span of a trace before it counts as complete
+   * and is sampled. A later span that failed or made it longer re-decides it.
    */
   completionGraceSeconds: field
     .duration({
@@ -208,7 +208,7 @@ export const TraceStreamConfigSchema = z.object({
   serviceCap: field
     .number({
       label: "Services to track",
-      description: "Numbers are kept for at most this many services.",
+      description: "Numbers are kept for at most this many services. The rest is counted together as \"(other)\".",
       unit: "services",
       integer: true,
       min: 1,
@@ -220,7 +220,7 @@ export const TraceStreamConfigSchema = z.object({
   operationCapPerService: field
     .number({
       label: "Operations to track per service",
-      description: "Numbers are kept for at most this many operations of one service.",
+      description: "Numbers are kept for at most this many operations of one service. The rest is counted together as \"(other)\".",
       unit: "operations",
       integer: true,
       min: 1,
@@ -228,11 +228,11 @@ export const TraceStreamConfigSchema = z.object({
       section: "caps",
     })
     .default(500),
-  /** Hard cap on spans assembled into a single trace (overflow dropped). */
+  /** Hard cap on spans stored of one trace, over all deliveries. */
   maxSpansPerTrace: field
     .number({
       label: "Steps to keep per trace",
-      description: "Steps above it are not stored.",
+      description: "Steps above it are counted, but not stored.",
       unit: "steps",
       integer: true,
       min: 1,
@@ -428,6 +428,11 @@ export type GetTrace = z.infer<typeof GetTraceSchema>;
 export const GetTraceResultSchema = z.object({
   summary: TraceSummarySchema,
   spans: z.array(TraceSpanSchema),
+  /**
+   * Set when the trace has more spans than these (`summary.spanCount` counts all
+   * of them): how many are here. The first span and failed ones come before others.
+   */
+  spanLimit: z.number().optional(),
 });
 export type GetTraceResult = z.infer<typeof GetTraceResultSchema>;
 

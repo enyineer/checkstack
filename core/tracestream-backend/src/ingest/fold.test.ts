@@ -4,6 +4,7 @@ import {
   capStreamSpans,
   foldAggregates,
   keepPersistedSpans,
+  uniqueUnstored,
 } from "./fold";
 import type { PreparedSpan } from "./prepare";
 import type { InsertedSpanKey } from "../storage";
@@ -21,12 +22,12 @@ function foldStreamSpans({
   spans: PreparedSpan[];
   maxSpansPerTrace: number;
 }) {
-  const { kept, spanCapDropped } = capStreamSpans({ spans, maxSpansPerTrace });
+  const { kept, overflow } = capStreamSpans({ spans, maxSpansPerTrace });
   const inserts = buildSpanInserts({ streamId, spans: kept });
   return {
     inserts,
-    ...foldAggregates({ streamId, spans: kept }),
-    spanCapDropped,
+    ...foldAggregates({ streamId, spans: kept, receivedAt: T0 }),
+    spanCapDropped: overflow.length,
     persistedSpanCount: inserts.length,
   };
 }
@@ -171,10 +172,10 @@ describe("capStreamSpans root-priority", () => {
       prep({ spanId: "c1", traceId: "t", parentSpanId: "r1" }),
       prep({ spanId: "r1", traceId: "t", parentSpanId: null }),
     ];
-    const { kept, spanCapDropped } = capStreamSpans({ spans, maxSpansPerTrace: 3 });
+    const { kept, overflow } = capStreamSpans({ spans, maxSpansPerTrace: 3 });
     // Both roots kept first, then the first non-root by arrival (c0); c1 dropped.
     expect(kept.map((s) => s.spanId)).toEqual(["r0", "r1", "c0"]);
-    expect(spanCapDropped).toBe(1);
+    expect(overflow.map((s) => s.spanId)).toEqual(["c1"]);
   });
 });
 
@@ -189,7 +190,7 @@ describe("keepPersistedSpans + foldAggregates (idempotent fold)", () => {
     const persisted = keepPersistedSpans({ spans, insertedKeys });
     expect(persisted.map((s) => s.spanId)).toEqual(["a"]);
 
-    const agg = foldAggregates({ streamId: "s1", spans: persisted });
+    const agg = foldAggregates({ streamId: "s1", spans: persisted, receivedAt: T0 });
     // Only the persisted span contributes: spanCount 1, no error, one 10ms sample.
     expect(agg.summaries[0]!.spanCount).toBe(1);
     expect(agg.summaries[0]!.errorSpanCount).toBe(0);
@@ -200,9 +201,49 @@ describe("keepPersistedSpans + foldAggregates (idempotent fold)", () => {
     const spans = [prep({ spanId: "a", traceId: "tr", serviceName: "svc" })];
     const persisted = keepPersistedSpans({ spans, insertedKeys: [] });
     expect(persisted).toHaveLength(0);
-    const agg = foldAggregates({ streamId: "s1", spans: persisted });
+    const agg = foldAggregates({ streamId: "s1", spans: persisted, receivedAt: T0 });
     expect(agg.summaries).toHaveLength(0);
     expect(agg.buckets).toHaveLength(0);
     expect(agg.catalogTouches).toHaveLength(0);
+  });
+});
+
+describe("capStreamSpans over earlier flushes", () => {
+  const children = [1, 2, 3].map((i) => prep({ spanId: `c${i}`, parentSpanId: "r" }));
+  const cap = (
+    args: { spanCount: number; hasRoot: boolean; hasError?: boolean },
+    spans: PreparedSpan[],
+  ) =>
+    capStreamSpans({ spans, maxSpansPerTrace: 5, stored: new Map([["tr", { hasError: false, ...args }]]) });
+
+  it("leaves only the room that is left", () => {
+    const { kept, overflow } = cap({ spanCount: 4, hasRoot: true }, children);
+    expect(kept.map((s) => s.spanId)).toEqual(["c1"]);
+    expect(overflow.map((s) => s.spanId)).toEqual(["c2", "c3"]);
+  });
+
+  it("takes the first failure of a full trace, and no second one", () => {
+    const failed = prep({ spanId: "f", parentSpanId: "r", statusCode: "error" });
+    const full = { spanCount: 9, hasRoot: true };
+    expect(cap(full, [...children, failed]).kept).toEqual([failed]);
+    const later = cap({ ...full, hasError: true }, [...children, failed]);
+    expect(later.kept).toEqual([]);
+    expect(later.overflow).toHaveLength(4);
+  });
+
+  it("counts a span past the cap once, and not when it is stored", () => {
+    const [stored, twice] = children;
+    expect(
+      uniqueUnstored({
+        spans: [stored!, twice!, twice!],
+        storedKeys: [{ traceId: "tr", spanId: stored!.spanId }],
+      }),
+    ).toEqual([twice!]);
+  });
+
+  it("takes the first root of a full trace, and no second one", () => {
+    const root = prep({ spanId: "r" });
+    expect(cap({ spanCount: 9, hasRoot: false }, [...children, root]).kept).toEqual([root]);
+    expect(cap({ spanCount: 9, hasRoot: true }, [root]).kept).toEqual([]);
   });
 });

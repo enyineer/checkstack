@@ -138,6 +138,8 @@ export async function rollupStreamMinuteBuckets({
         // last=latest-lastTs-wins.
         const byBucket = new Map<string, HourlyFold>();
         for (const r of rows) {
+          // One value that is not a finite number would spoil the whole hour.
+          if (!Number.isFinite(r.sum)) continue;
           const hourStart = floorToHour(r.bucketStart);
           const key = `${r.seriesId} ${hourStart.getTime()}`;
           const existing = byBucket.get(key);

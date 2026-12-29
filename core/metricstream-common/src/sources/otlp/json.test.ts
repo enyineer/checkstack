@@ -121,4 +121,25 @@ describe("parseOtlpMetricsJson", () => {
     expect(parseOtlpMetricsJson(null)).toEqual([]);
     expect(parseOtlpMetricsJson(42)).toEqual([]);
   });
+
+  it("leaves out points that carry no value", () => {
+    const dataPoints = [{ flags: 1 }, { flags: 0, asInt: "4", count: "4" }, { flags: "1" }];
+    const payload = parseOtlpMetricsJson({
+      resourceMetrics: [
+        {
+          scopeMetrics: [
+            {
+              metrics: [
+                { name: "a", gauge: { dataPoints } },
+                { name: "b", sum: { dataPoints } },
+                { name: "c", histogram: { dataPoints } },
+                { name: "d", summary: { dataPoints } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(payload[0]?.metrics.map(({ data }) => data?.points.length)).toEqual([1, 1, 1, 1]);
+  });
 });

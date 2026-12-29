@@ -70,6 +70,8 @@ import {
 } from "./multi-stream";
 import {
   chunk,
+  floorToHour,
+  rollupBoundary,
   STORAGE_CHUNK_SIZE,
   listMetricNames as listMetricNamesStorage,
 } from "../storage";
@@ -79,8 +81,6 @@ import {
 } from "./system-links";
 import {
   resolveGrain,
-  rollupBoundary,
-  partitionWindowAtBoundary,
   foldMetricPointsByHour,
   mergeMetricPoints,
   mergeSeriesTotals,
@@ -261,19 +261,44 @@ export function createMetricstreamService({
   type Runner = ScopedQueryRunner<typeof schema>;
 
   /**
+   * The grain a window is answered in. The rollup boundary depends on the stream:
+   * it is where its minute buckets end.
+   */
+  async function grainOfWindow({
+    streamId,
+    from,
+    to,
+    grain,
+  }: {
+    streamId: string;
+    from: Date;
+    to: Date;
+    grain?: BucketGrain;
+  }): Promise<BucketGrain> {
+    const stream = await getStreamRowOrThrow(streamId);
+    const { minuteRetentionHours } = MetricStreamConfigSchema.parse(
+      stream.config ?? {},
+    );
+    return resolveGrain({
+      from,
+      to,
+      explicit: grain,
+      boundary: rollupBoundary({ now: now(), minuteRetentionHours }),
+    });
+  }
+
+  /**
    * Run `read` with the tiers a window at `grain` is stored in. Minute grain is
-   * the minute tier. Hour grain is the hourly tier for the old part and minute
-   * buckets, not yet rolled up, for the recent one; both are read in one
-   * transaction, so a rollup in between cannot count a bucket twice or never.
+   * the minute tier. Hour grain is both, over the whole window: a bucket is in
+   * exactly one of them, and which one depends on when the rollup last ran. They
+   * are read in one transaction, and the hour that contains `from` counts whole.
    */
   async function withTiers<T>({
-    streamId,
     from,
     to,
     grain,
     read,
   }: {
-    streamId: string;
     from: Date;
     to: Date;
     grain: BucketGrain;
@@ -285,24 +310,15 @@ export function createMetricstreamService({
     if (grain === "minute") {
       return read({ runner: db, tiers: [{ grain: "minute", from, to }] });
     }
-    const stream = await getStreamRowOrThrow(streamId);
-    const config = MetricStreamConfigSchema.parse(stream.config ?? {});
-    const { coarse, fine } = partitionWindowAtBoundary({
-      from,
-      to,
-      boundary: rollupBoundary({
-        now: now(),
-        minuteRetentionHours: config.minuteRetentionHours,
-      }),
-    });
+    const fromHour = floorToHour(from);
     return withScopedTransaction({
       db,
       run: (tx) =>
         read({
           runner: tx,
           tiers: [
-            ...(coarse ? [{ grain: "hour" as const, ...coarse }] : []),
-            ...(fine ? [{ grain: "minute" as const, ...fine }] : []),
+            { grain: "hour", from: fromHour, to },
+            { grain: "minute", from: fromHour, to },
           ],
         }),
     });
@@ -322,7 +338,12 @@ export function createMetricstreamService({
   }): Promise<MetricBucketPoint[]> {
     let points: MetricBucketPoint[] = [];
     for (const tier of tiers) {
-      const read = await readBucketPoints({ runner, seriesIds, ...tier });
+      const read = await readBucketPoints({
+        runner,
+        seriesIds,
+        ...tier,
+        pointGrain: grain,
+      });
       points = mergeMetricPoints(
         points,
         tier.grain === grain ? read : foldMetricPointsByHour(read),
@@ -688,11 +709,7 @@ export function createMetricstreamService({
     async getMetricBuckets(input) {
       const { series, seriesLimit } = await selectMatchingSeries(input);
       const seriesIds = series.map((s) => s.id);
-      const grain = resolveGrain({
-        from: input.from,
-        to: input.to,
-        explicit: input.grain,
-      });
+      const grain = await grainOfWindow(input);
       const unit = await readMetricUnit({
         streamId: input.streamId,
         metricName: input.metricName,
@@ -722,11 +739,7 @@ export function createMetricstreamService({
     async getMetricBucketsByLabel(input) {
       const { series, seriesLimit } = await selectMatchingSeries(input);
       const seriesIds = series.map((s) => s.id);
-      const grain = resolveGrain({
-        from: input.from,
-        to: input.to,
-        explicit: input.grain,
-      });
+      const grain = await grainOfWindow(input);
       const unit = await readMetricUnit(input);
       if (seriesIds.length === 0) return { grain, unit, groups: [], other: null };
       return withTiers({

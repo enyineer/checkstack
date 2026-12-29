@@ -1,6 +1,7 @@
 /**
  * The tail-sampling DECISION pass. For each stream it pages the traces that have
- * SETTLED (undecided + no span within the completion grace) and writes the
+ * SETTLED (undecided + no span ended or arrived within the completion grace;
+ * a sampled-out trace with a late error is undecided again) and writes the
  * retain/drop verdict from the pure {@link decideRetention} policy. Because the
  * policy is a deterministic function of the trace's own fields (error, duration,
  * a stable hash of the trace id) and the per-hour retained tally is read back
@@ -69,12 +70,14 @@ export async function decideStream({
       traceIds: keepIds,
       retained: true,
       decidedAt: now,
+      settledBefore: olderThan,
     });
     await storage.summaries.markDecided({
       streamId,
       traceIds: dropIds,
       retained: false,
       decidedAt: now,
+      settledBefore: olderThan,
     });
     retained += keepIds.length;
     dropped += dropIds.length;

@@ -57,6 +57,8 @@ function flush(
     hasError: false,
     rootServiceName: "gateway",
     rootSpanName: "GET /pay",
+    receivedAt: over.lastSpanAt,
+    operations: [],
     ...over,
   };
 }
@@ -249,8 +251,48 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
     });
 
     const result = await service.getTrace({ streamId: stream.id, traceId: "trace-1" });
+    expect(result.spanLimit).toBeUndefined();
     expect(result.summary.traceId).toBe("trace-1");
     expect(result.spans).toHaveLength(2);
+
+    // More steps ran than are stored: the answer says how many it holds.
+    await storage.summaries.upsertFromFlush({
+      summaries: [
+        flush({
+          streamId: stream.id,
+          traceId: "trace-1",
+          startTs: hoursAgo(1),
+          lastSpanAt: hoursAgo(1),
+          spanCount: 7,
+        }),
+      ],
+    });
+    const partial = await service.getTrace({ streamId: stream.id, traceId: "trace-1" });
+    expect(partial).toMatchObject({ spanLimit: 2, summary: { spanCount: 9 } });
+    expect(partial.spans).toHaveLength(2);
+
+    // A lowered cap reads less, and what it leaves out is no first or failed step,
+    // whenever those started.
+    await service.updateStream(
+      { id: stream.id, body: { config: { maxSpansPerTrace: 1 } } },
+      { emitHook: async () => {} },
+    );
+    await storage.spans.insertSpans({
+      spans: [
+        span({
+          streamId: stream.id,
+          traceId: "trace-1",
+          spanId: "failed-last",
+          parentSpanId: "s1",
+          startTs: hoursAgo(0.5),
+          statusCode: "error",
+        }),
+        span({ streamId: stream.id, traceId: "trace-1", spanId: "s3", parentSpanId: "s1", startTs: hoursAgo(1) }),
+      ],
+    });
+    const limited = await service.getTrace({ streamId: stream.id, traceId: "trace-1" });
+    expect(limited.spanLimit).toBe(3);
+    expect(limited.spans.map((s) => s.spanId)).toEqual(["s1", "s2", "failed-last"]);
 
     await expect(
       service.getTrace({ streamId: stream.id, traceId: "nope" }),
@@ -304,13 +346,13 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
       streamId: stream.id,
       traceIds: ["slow", "fast"],
       retained: true,
-      decidedAt: NOW,
+      decidedAt: NOW, settledBefore: new Date("2100-01-01"),
     });
     await storage.summaries.markDecided({
       streamId: stream.id,
       traceIds: ["err"],
       retained: false,
-      decidedAt: NOW,
+      decidedAt: NOW, settledBefore: new Date("2100-01-01"),
     });
     await storage.activity.touch({
       streamId: stream.id,

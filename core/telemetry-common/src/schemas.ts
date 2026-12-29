@@ -380,7 +380,7 @@ export const TestSourceConfigInlineSchema = z.object({
  * Secret-reuse "test connection" input: dry-runs an EXISTING source, filling
  * omitted secret keys from its stored values. `testExistingSource` uses this;
  * `sourceId` is REQUIRED and authorized by the `idParam` instanceAccess mode
- * (MANAGE on that source), so the handler never re-checks the grant.
+ * (operate on that source), so the handler never re-checks the grant.
  */
 export const TestExistingSourceSchema = TestSourceConfigInlineSchema.extend({
   sourceId: ResourceIdSchema.describe(

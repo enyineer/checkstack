@@ -3,6 +3,8 @@ import { hostServices } from "@checkstack/backend-api/host";
 import {
   runUpgradeStep, createBackendPlugin, coreServices, runOnce, type SafeDatabase, containsPattern, configRegistryValidatorExtensionPoint } from "@checkstack/backend-api";
 import { moveClearSourceSecrets } from "./clear-secret-backfill";
+import { markSourcesOfMissingSatellites } from "./satellite/removed";
+import { SatelliteApi } from "@checkstack/satellite-common";
 import { createTelemetryConfigValidator } from "./config-registry-validator";
 import {
   secretReferenceExtensionPoint,
@@ -10,6 +12,7 @@ import {
 import {
   createTelemetrySecretReferenceContributor,
 } from "./secret-usage-contributor";
+import { satelliteHooks } from "@checkstack/satellite-common";
 import {
   satelliteCapabilityExtensionPoint,
 } from "@checkstack/satellite-backend-api";
@@ -352,10 +355,20 @@ export default createBackendPlugin({
         advisoryLock,
         secrets,
         logger,
+        onHook,
         initResult,
       }) => {
         const { internal: internalSecrets } = secrets;
         const { telemetry, inheritance } = initResult;
+        onHook({
+          hook: satelliteHooks.satelliteRemoved,
+          listener: ({ satelliteId }) => telemetry.satelliteRemoved({ satelliteId }),
+          options: {
+            mode: "work-queue",
+            workerGroup: "satellite-cleanup",
+            staleAfterSeconds: "never",
+          },
+        });
         // Every source type is registered now: secrets an older release stored
         // in the clear move into the secret store before the first run.
         await runUpgradeStep({
@@ -368,6 +381,21 @@ export default createBackendPlugin({
               internalSecrets,
               advisoryLock,
               logger,
+            }),
+        });
+        await runUpgradeStep({
+          name: "Marking the telemetry sources of deleted satellites",
+          logger,
+          run: () =>
+            markSourcesOfMissingSatellites({
+              db: database as SafeDatabase<typeof schema>,
+              listSatelliteIds: async () => {
+                const { satellites } = await rpcClient
+                  .forPlugin(SatelliteApi)
+                  .listSatellites();
+                return satellites.map(({ id }) => id);
+              },
+              satelliteRemoved: (input) => telemetry.satelliteRemoved(input),
             }),
         });
         try {

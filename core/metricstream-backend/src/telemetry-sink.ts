@@ -156,7 +156,7 @@ export function createMetricstreamTelemetrySink({
       }));
 
       const result = sink.ingest({ streamId, datapoints, now });
-      return { accepted: result.accepted, rejected: result.rejected };
+      return { accepted: result.accepted, rejected: result.rejected + result.invalid };
     },
   };
 }

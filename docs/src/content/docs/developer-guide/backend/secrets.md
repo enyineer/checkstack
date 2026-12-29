@@ -170,7 +170,7 @@ if (!verdict.allowed) {
 }
 ```
 
-References are collected schema-free: every `${{ secrets.NAME }}` template anywhere in the value, plus bare secret names inside any `secretEnv` mapping. Health checks (`createConfiguration`, `updateConfiguration`, `createAndAssign`) and automations (`createAutomation`, `updateAutomation`, which covers script actions' `secretEnv`) enforce it today. Integration connections are managed with the global `integration.integration.manage` rule only, so their writers always hold global manage.
+References are collected schema-free: every `${{ secrets.NAME }}` template anywhere in the value, plus bare secret names inside any `secretEnv` mapping. Health checks (`createConfiguration`, `updateConfiguration`, `createAndAssign`) and automations (`createAutomation`, `updateAutomation`, which covers script actions' `secretEnv`) enforce it today. Telemetry sources (`createSource`, `updateSource`, `testSourceConfig`, `testExistingSource`) enforce it too, for a test as for a save. Integration connections are managed with the global `integration.integration.manage` rule only, so their writers always hold global manage.
 
 ### Kept secrets and destination changes
 
@@ -194,7 +194,9 @@ export const fooConfigSchema = baseStrategyConfigSchema.extend({
 });
 ```
 
-The decision is a pure function (`resolveDestinationSecretAccess` in `core/healthcheck-backend/src/destination-secret-access.ts`) pinned by behavioral tests, and is documented on the procedure through its `accessNote`.
+Telemetry sources follow the same rule with their own global rule (`telemetry.source.manage`): a source type marks its address with `x-destination`, and a stored secret is neither saved nor tested with another address (`core/telemetry-backend/src/source-secret-access.ts`).
+
+For health checks the decision is a pure function (`resolveDestinationSecretAccess` in `core/healthcheck-backend/src/destination-secret-access.ts`) pinned by behavioral tests, and is documented on the procedure through its `accessNote`.
 
 #### Templated addresses
 

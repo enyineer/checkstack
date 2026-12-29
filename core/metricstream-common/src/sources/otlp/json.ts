@@ -10,6 +10,7 @@
 
 import {
   AGGREGATION_TEMPORALITY,
+  NO_RECORDED_VALUE_FLAG,
   type OtlpExemplar,
   type OtlpHistogramPoint,
   type OtlpMetric,
@@ -83,11 +84,16 @@ function jsonMetricData(rec: Record<string, unknown>): OtlpMetricData | undefine
   return undefined;
 }
 
+/** See {@link NO_RECORDED_VALUE_FLAG}. */
+function hasNoValue(dp: Record<string, unknown>): boolean {
+  return (asNumber(pick(dp, "flags")) & NO_RECORDED_VALUE_FLAG) !== 0;
+}
+
 function numberPoints(data: Record<string, unknown>): OtlpNumberPoint[] {
   const out: OtlpNumberPoint[] = [];
   for (const raw of asArray(pick(data, "dataPoints", "data_points"))) {
     const dp = asRecord(raw);
-    if (!dp) continue;
+    if (!dp || hasNoValue(dp)) continue;
     out.push({
       attributes: kvListToObject(asArray(pick(dp, "attributes"))),
       timeUnixNano: asBigint(pick(dp, "timeUnixNano", "time_unix_nano")),
@@ -102,7 +108,7 @@ function histogramPoints(data: Record<string, unknown>): OtlpHistogramPoint[] {
   const out: OtlpHistogramPoint[] = [];
   for (const raw of asArray(pick(data, "dataPoints", "data_points"))) {
     const dp = asRecord(raw);
-    if (!dp) continue;
+    if (!dp || hasNoValue(dp)) continue;
     const sum = pick(dp, "sum");
     out.push({
       attributes: kvListToObject(asArray(pick(dp, "attributes"))),
@@ -141,7 +147,7 @@ function summaryPoints(data: Record<string, unknown>): OtlpSummaryPoint[] {
   const out: OtlpSummaryPoint[] = [];
   for (const raw of asArray(pick(data, "dataPoints", "data_points"))) {
     const dp = asRecord(raw);
-    if (!dp) continue;
+    if (!dp || hasNoValue(dp)) continue;
     out.push({
       attributes: kvListToObject(asArray(pick(dp, "attributes"))),
       timeUnixNano: asBigint(pick(dp, "timeUnixNano", "time_unix_nano")),

@@ -55,6 +55,7 @@ import { createPullRunner, type PullRunStore } from "./runner";
 import type { TelemetrySourceHealthEvent, TelemetrySourceHealthReporter } from "./problems";
 import { createListenerManager, type ListenerStore } from "./listeners";
 import { createSatelliteBindingAuthorizer } from "./satellite/binding-auth-client";
+import { createSatelliteRemovedHandler } from "./satellite/removed";
 import { registerSatellitePullCapability } from "./satellite/setup";
 import type { TelemetrySinkRegistry, TelemetrySourceRegistry } from "./extension-points";
 
@@ -66,6 +67,8 @@ type Db = SafeDatabase<typeof schema>;
 export interface TelemetryTeardown {
   /** Converge every pull schedule (call after plugins are ready). */
   reconcileAll(): Promise<void>;
+  /** A satellite was deleted: its sources cannot run any more, say so. */
+  satelliteRemoved(input: { satelliteId: string }): Promise<void>;
   /** Start pod-local listeners (call after plugins are ready). */
   startListeners(): Promise<void>;
   /**
@@ -333,6 +336,8 @@ export function registerTelemetry({
           enabled: telemetrySources.enabled,
           config: telemetrySources.config,
           bindings: telemetrySources.bindings,
+          consecutiveFailures: telemetrySources.consecutiveFailures,
+          lastRunAt: telemetrySources.lastRunAt,
         })
         .from(telemetrySources)
         .where(eq(telemetrySources.enabled, true));
@@ -345,6 +350,8 @@ export function registerTelemetry({
           enabled: telemetrySources.enabled,
           config: telemetrySources.config,
           bindings: telemetrySources.bindings,
+          consecutiveFailures: telemetrySources.consecutiveFailures,
+          lastRunAt: telemetrySources.lastRunAt,
         })
         .from(telemetrySources)
         .where(eq(telemetrySources.id, sourceId))
@@ -354,6 +361,9 @@ export function registerTelemetry({
     // The listener store's markFailure is void; drop the shared count return.
     markFailure: async (input) => {
       await markFailure(input);
+    },
+    markListening: async (input) => {
+      await runStore.markSuccess(input);
     },
   };
 
@@ -494,6 +504,7 @@ export function registerTelemetry({
 
   return {
     reconcileAll: () => reconciler.reconcileAll(),
+    satelliteRemoved: createSatelliteRemovedHandler({ db, reportHealth, logger }),
     startListeners: () => listenerManager.start(),
     pushTokenVerifier,
     sourceLifecycle: service,

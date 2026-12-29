@@ -50,6 +50,7 @@ import {
   type TraceMultiStreamReads,
 } from "./multi-stream";
 import { resolveGrain } from "./grain";
+import { rollupBoundary } from "../storage";
 import { notFound } from "@checkstack/backend-api";
 
 /** Overview / streams-list rollups look back this far. */
@@ -338,15 +339,29 @@ export function createTracestreamService({
       if (!summary) {
         throw notFound({ what: "Trace" });
       }
-      const spans = await storage.spans.listSpansForTrace({ streamId, traceId });
-      return { summary, spans };
+      const { config } = await getStreamOrThrow(streamId);
+      const spans = await storage.spans.listSpansForTrace({
+        streamId,
+        traceId,
+        // A full trace still takes its first step and its first failure.
+        limit: config.maxSpansPerTrace + 2,
+      });
+      // The summary counts every step, also those that are not stored any more.
+      return spans.length > 0 && summary.spanCount > spans.length
+        ? { summary, spans, spanLimit: spans.length }
+        : { summary, spans };
     },
 
     async getOpBuckets(input) {
+      const { config } = await getStreamOrThrow(input.streamId);
       const grain = resolveGrain({
         from: input.from,
         to: input.to,
         explicit: input.grain,
+        boundary: rollupBoundary({
+          now: now(),
+          minuteRetentionHours: config.minuteRetentionHours,
+        }),
       });
       const buckets = await storage.opBuckets.queryBuckets({
         streamId: input.streamId,

@@ -82,6 +82,11 @@ export const telemetryContract = {
     userType: "authenticated",
     access: [telemetryAccess.manage],
     instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
+    accessNote: {
+      summary: 
+        "a newly added ${{ secrets.NAME }} reference requires the global telemetry source manage rule or secrets.secret-reference.operate. " +
+        "Every bound stream, and the input stream of a derive source, requires manage on that stream.",
+    },
   })
     .input(CreateTelemetrySourceSchema.extend({ teamId: OwningTeamIdSchema }))
     .output(
@@ -102,6 +107,12 @@ export const telemetryContract = {
     userType: "authenticated",
     access: [telemetryAccess.manage],
     instanceAccess: { by: "id", idParam: "id" },
+    accessNote: {
+      summary: 
+        "a newly added ${{ secrets.NAME }} reference requires the global telemetry source manage rule or secrets.secret-reference.operate, " +
+        "and so does keeping a stored secret while its address changes (re-enter the secret instead). " +
+        "Every bound stream, and a changed input stream of a derive source, requires manage on that stream.",
+    },
   })
     .route({ method: "PATCH" })
     .input(z.object({ id: SourceIdSchema, body: UpdateTelemetrySourceSchema }))
@@ -286,6 +297,10 @@ export const telemetryContract = {
     // stays open to global operators and to teams that can operate, manage or
     // create sources.
     instanceAccess: { by: "type" },
+    accessNote: {
+      summary: 
+        "a newly added ${{ secrets.NAME }} reference requires the global telemetry source manage rule or secrets.secret-reference.operate.",
+    },
   })
     .input(TestSourceConfigInlineSchema)
     .output(TestSourceConfigResultSchema),
@@ -293,8 +308,9 @@ export const telemetryContract = {
   /**
    * Dry-run an EXISTING source's config, filling omitted secret keys from its
    * stored values. `sourceId` is required and authorized by the `idParam`
-   * instanceAccess mode (operate on that source, which a team grant gives at manage level) - the middleware enforces it, so
-   * the handler is a thin pass-through (no hand-rolled per-source check). This
+   * instanceAccess mode (operate on that source) - the middleware enforces it, so
+   * the handler has no per-source check of its own. A stored secret is only
+   * sent to the address it was saved with (see `accessNote`). This
    * split replaced the old "type-scoped + in-handler manage on sourceId" shape so
    * the authorization is contract-declared and self-documenting.
    */
@@ -307,11 +323,16 @@ export const telemetryContract = {
       label: "Test existing source",
       effect: "mutate",
       description:
-        "Test an existing telemetry source's saved config (stored secrets included) without changing it. Find source ids with {{tool:telemetry.listSources}}.",
+        "Test an existing telemetry source's config without changing it. Secrets you leave out are filled from the saved source, as long as the address stays the saved one. Find source ids with {{tool:telemetry.listSources}}.",
     },
     userType: "authenticated",
     access: [telemetryAccess.operate],
     instanceAccess: { by: "id", idParam: "sourceId" },
+    accessNote: {
+      summary: 
+        "a newly added ${{ secrets.NAME }} reference requires the global telemetry source manage rule or secrets.secret-reference.operate, " +
+        "and so does using a stored secret at another address than the saved one (enter the secret instead).",
+    },
   })
     .input(TestExistingSourceSchema)
     .output(TestSourceConfigResultSchema),

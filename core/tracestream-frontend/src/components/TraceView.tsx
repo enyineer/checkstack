@@ -126,8 +126,15 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
         />
         }
       >
-        {() => (
+        {({ summary, spanLimit }) => (
         <>
+          {spanLimit !== undefined && (
+            <p role="status" className="text-sm text-muted-foreground">
+              This trace has{" "}
+              {countLabel({ count: summary.spanCount, singular: "step" })}. You see{" "}
+              {spanLimit} of them: not every step of a very long trace is kept.
+            </p>
+          )}
           <SplitPane
             masterWidth="1/2"
             master={

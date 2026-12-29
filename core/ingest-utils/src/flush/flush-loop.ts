@@ -14,7 +14,7 @@ export interface FlushLoop {
   /**
    * Run one flush cycle now, unless one is already in flight (then the in-flight
    * promise is returned). Also invoked by the periodic timer and the caller's
-   * size trigger.
+   * size trigger. Never rejects: a cycle that throws goes to `onError`.
    */
   flushNow(): Promise<void>;
   /** Start the periodic flush timer (idempotent). */
@@ -26,20 +26,28 @@ export interface FlushLoop {
 export function createFlushLoop({
   runCycle,
   intervalMs,
+  onError = (error) => console.error("A flush cycle failed.", error),
 }: {
   /** The caller's flush orchestration for one cycle (drain + write). */
   runCycle: () => Promise<void>;
   /** Timer period between automatic flush cycles. */
   intervalMs: number;
+  /**
+   * Told when a cycle throws. Nobody awaits a cycle of the timer, so its error
+   * would otherwise end the process.
+   */
+  onError?: (error: unknown) => void;
 }): FlushLoop {
   let inflight: Promise<void> | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
 
   function flushNow(): Promise<void> {
     if (inflight) return inflight;
-    inflight = runCycle().finally(() => {
-      inflight = null;
-    });
+    inflight = runCycle()
+      .catch(onError)
+      .finally(() => {
+        inflight = null;
+      });
     return inflight;
   }
 

@@ -1,5 +1,5 @@
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
-import { and, asc, eq, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { TraceSpan } from "@checkstack/tracestream-common";
 import * as schema from "../../schema";
 import { traceSpans } from "../../schema";
@@ -86,15 +86,43 @@ export function createSpanStore({ runner }: { runner: Runner }): SpanStore {
       return inserted;
     },
 
-    async listSpansForTrace({ streamId, traceId }) {
+    async listStoredKeys({ streamId, keys }) {
+      const found: InsertedSpanKey[] = [];
+      for (const part of chunk({ items: keys, size: STORAGE_CHUNK_SIZE })) {
+        const wanted = new Set(part.map((k) => `${k.traceId} ${k.spanId}`));
+        const rows = await runner
+          .select({ traceId: traceSpans.traceId, spanId: traceSpans.spanId })
+          .from(traceSpans)
+          .where(
+            and(
+              eq(traceSpans.streamId, streamId),
+              inArray(traceSpans.traceId, [...new Set(part.map((k) => k.traceId))]),
+              inArray(traceSpans.spanId, part.map((k) => k.spanId)),
+            ),
+          );
+        found.push(...rows.filter((k) => wanted.has(`${k.traceId} ${k.spanId}`)));
+      }
+      return found;
+    },
+
+    async listSpansForTrace({ streamId, traceId, limit }) {
       const rows = await runner
         .select()
         .from(traceSpans)
         .where(
           and(eq(traceSpans.streamId, streamId), eq(traceSpans.traceId, traceId)),
         )
-        .orderBy(asc(traceSpans.startTs), asc(traceSpans.id));
-      return rows.map((row) => mapRow(row));
+        .orderBy(
+          // `false` sorts first: the first step, then failures, then the oldest.
+          sql`${traceSpans.parentSpanId} is not null`,
+          sql`${traceSpans.statusCode} <> 'error'`,
+          asc(traceSpans.startTs),
+          asc(traceSpans.id),
+        )
+        .limit(limit);
+      return rows
+        .toSorted((a, b) => a.startTs.getTime() - b.startTs.getTime() || a.id - b.id)
+        .map((row) => mapRow(row));
     },
 
     async deleteSpansOfTraces({ streamId, traceIds }) {
