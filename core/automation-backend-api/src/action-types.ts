@@ -28,6 +28,7 @@ import type {
   TriggerSubjectProvision,
 } from "@checkstack/automation-common";
 import type { EntityType } from "./entity/entity-type";
+import type { RunAsAccess } from "./run-as-access";
 
 /** A value or a promise of it. */
 export type MaybePromise<T> = T | Promise<T>;
@@ -710,6 +711,13 @@ export interface ActionExecutionContext<TConfig = unknown> {
    * it; the dispatch engine always provides it.
    */
   runAs?: string | null;
+  /**
+   * What that service account may access. An action that writes through its own
+   * plugin's service instead of `rpcClient` checks its targets with it first
+   * (`runAsProblems`). The dispatch engine always
+   * provides it; the checks refuse when it is missing.
+   */
+  runAsAccess?: RunAsAccess;
 
   /** Scoped logger — log lines surface in the run-detail UI. */
   logger: Logger;
