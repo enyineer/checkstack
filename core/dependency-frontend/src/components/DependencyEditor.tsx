@@ -72,6 +72,15 @@ import {
 
 type Props = { systemId: string; systemName: string };
 
+interface DependencyEdit {
+  dep: Dependency;
+  impactType: ImpactType;
+  transitive: boolean;
+  healthCheckRules?: ScopeCell[];
+  /** Runs once the server has stored the edit. */
+  onSaved: () => void;
+}
+
 /**
  * Dependency editor of the system hub's Dependencies tab, for managing
  * upstream/downstream dependencies. Rendered only for managers of the system
@@ -175,7 +184,9 @@ export const DependencyEditor: React.FC<Props> = ({ systemId, systemName }) => {
     },
   });
 
-  const updateMutation = depClient.updateDependency.useMutation();
+  const updateMutation = depClient.updateDependency.useMutation({
+    toast: { fail: "Could not save the dependency" },
+  });
 
   const createErrors = newDependencyErrors({
     targetSystemId: selectedTargetId ?? undefined,
@@ -218,19 +229,18 @@ export const DependencyEditor: React.FC<Props> = ({ systemId, systemName }) => {
     impactType,
     transitive,
     healthCheckRules,
-  }: {
-    dep: Dependency;
-    impactType: ImpactType;
-    transitive: boolean;
-    healthCheckRules?: ScopeCell[];
-  }) => {
-    updateMutation.mutate({
-      id: dep.id,
-      systemId: dep.sourceSystemId,
-      impactType,
-      transitive,
-      healthCheckRules,
-    });
+    onSaved,
+  }: DependencyEdit) => {
+    updateMutation.mutate(
+      {
+        id: dep.id,
+        systemId: dep.sourceSystemId,
+        impactType,
+        transitive,
+        healthCheckRules,
+      },
+      { onSuccess: onSaved },
+    );
   };
 
   if (!systemId) return;
@@ -462,12 +472,7 @@ function DependencyRow({
   /** The other system's real status (never the impact); undefined while unknown. */
   status?: StatusKind | null;
   onDelete: () => void;
-  onUpdate: (args: {
-    dep: Dependency;
-    impactType: ImpactType;
-    transitive: boolean;
-    healthCheckRules?: ScopeCell[];
-  }) => void;
+  onUpdate: (edit: DependencyEdit) => void;
   isUpdating: boolean;
   /** The last failed save of THIS row, shown inline. */
   updateError: Error | null;
@@ -501,16 +506,18 @@ function DependencyRow({
       transitive: editTransitive,
       healthCheckRules:
         editHealthCheckRules.length > 0 ? editHealthCheckRules : [],
+      // A refused save keeps the form open, with its message and the input.
+      onSaved: () => setIsEditing(false),
     });
-    setIsEditing(false);
   };
 
-  const handleCancel = () => {
+  // Seeded when it opens: the row may have changed since it was first shown.
+  const openEditor = () => {
     setEditImpact(dependency.impactType);
     setEditTransitive(dependency.transitive);
     setEditHealthCheckRules(storedEdgeFields({ dependency }).healthCheckRules);
     setSaveAttempted(false);
-    setIsEditing(false);
+    setIsEditing(true);
   };
 
   if (isEditing && !isLocked && !isReadOnly) {
@@ -543,9 +550,9 @@ function DependencyRow({
             ? "Two rules cover the same check. Change or remove one."
             : undefined}
         </FormError>
-        {updateError && <DependencySaveError error={updateError} />}
+        {saveAttempted && updateError && <DependencySaveError error={updateError} />}
         <div className="flex gap-2 justify-end">
-          <CancelButton size="sm" onClick={handleCancel}>
+          <CancelButton size="sm" onClick={() => setIsEditing(false)}>
             Cancel
           </CancelButton>
           <SaveChangesButton
@@ -614,7 +621,7 @@ function DependencyRow({
           name={`dependency with ${systemName}`}
           disabled={blockedReason !== undefined}
           title={blockedReason}
-          onClick={() => setIsEditing(true)}
+          onClick={openEditor}
         />
         <RowAction
           kind="delete"
