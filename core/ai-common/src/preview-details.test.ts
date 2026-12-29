@@ -107,6 +107,20 @@ describe("collectResourceIds", () => {
   });
 });
 
+describe("a secret that refers to a stored one", () => {
+  const value = "x${{ secrets.PROD_DB }}";
+  const shown = "(secret, hidden)${{ secrets.PROD_DB }}";
+
+  it("names the stored secret and hides the rest", () => {
+    expect(buildPreviewDetails({ value: { token: value }, schema })).toEqual([
+      { label: "Token", value: shown },
+    ]);
+    expect(
+      buildChangeRows({ diff: [{ path: "token", before: "old", after: value }], schema }),
+    ).toEqual([{ label: "Token", before: "(secret, hidden)", after: shown }]);
+  });
+});
+
 describe("a secret in a union", () => {
   it("is hidden whichever branch declares it", () => {
     const union = toJsonSchema(

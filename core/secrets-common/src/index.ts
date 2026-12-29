@@ -24,6 +24,8 @@ export {
   secretTemplateSchema,
   collectSecretNames,
   isSecretReference,
+  maskAroundSecretReferences,
+  splitSecretReferences,
   configSecretMarker,
   isConfigSecretMarker,
   readConfigSecretMarkerId,

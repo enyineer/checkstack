@@ -304,7 +304,9 @@ export function createProposeApplyService({
         }),
         details: maskSecretValues({
           value: await previewDetailsFor({
-            preview,
+            // From the masked payload, which knows the secrets of plugin configs
+            // the tool's own schema does not describe.
+            preview: { ...preview, payload: shownPayload.value },
             input: tool.input,
             rpcClient,
           }),

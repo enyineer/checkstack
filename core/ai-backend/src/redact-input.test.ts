@@ -42,6 +42,59 @@ describe("createToolInputRedactor", () => {
   });
 });
 
+describe("literal text next to a reference", () => {
+  const VALUE = "hunter2-${{ secrets.PROD_DB }}-x";
+  const MASKED = "[REDACTED]${{ secrets.PROD_DB }}[REDACTED]";
+
+  test.each([
+    ["a secret field", z.object({ config: z.object({ authToken: secret() }) })],
+    ["a field matched by name", z.object({ config: z.record(z.string(), z.unknown()) })],
+  ])("%s hides the text and names the stored secret", async (_name, schema) => {
+    const { value, secrets } = await redact({
+      schema,
+      input: { config: { authToken: VALUE } },
+    });
+    expect(value).toEqual({ config: { authToken: MASKED } });
+    // A copy of the draft elsewhere reads the same.
+    expect(maskSecretValues({ value: `authToken: ${VALUE}`, secrets })).toBe(
+      `authToken: ${MASKED}`,
+    );
+    expect(maskSecretValues({ value: "I sent hunter2-", secrets })).not.toContain("hunter2");
+  });
+
+  test("a second pass changes nothing", async () => {
+    const input = { config: { password: MASKED } };
+    const again = await redact({
+      schema: z.object({ config: z.record(z.string(), z.unknown()) }),
+      input,
+    });
+    expect(again).toEqual({ value: input, secrets: [] });
+  });
+
+  test("a value that repeats a secret's name does not hide the name", async () => {
+    const input = {
+      config: {
+        password: "PROD_DB",
+        token: "PROD_DB${{ secrets.PROD_DB }}",
+        secretEnv: { KEY: "OTHER_DB" },
+        apiKey: "OTHER_DB",
+      },
+    };
+    const { value, secrets } = await redact({
+      schema: z.object({ config: z.record(z.string(), z.unknown()) }),
+      input,
+    });
+    expect(maskSecretValues({ value, secrets })).toEqual({
+      config: {
+        password: "[REDACTED]",
+        token: "[REDACTED]${{ secrets.PROD_DB }}",
+        secretEnv: { KEY: "OTHER_DB" },
+        apiKey: "[REDACTED]",
+      },
+    });
+  });
+});
+
 describe("a script's mapping to stored secrets", () => {
   const schema = z.object({ config: z.record(z.string(), z.unknown()) });
 
@@ -73,6 +126,13 @@ describe("maskedValueIssues", () => {
       "config.password",
       "config.headers.0.value",
     ]);
+  });
+
+  test("also when it stands around a reference", () => {
+    const refused = (value: string) => maskedValueIssues({ value }).length > 0;
+    expect(refused("[REDACTED]${{ secrets.DB }}")).toBe(true);
+    expect(refused("Bearer [REDACTED]${{ secrets.A }}[REDACTED]${{ secrets.B }}")).toBe(true);
+    expect(refused("Bearer ${{ secrets.DB }}")).toBe(false);
   });
 
   test("leaves a text that only mentions the mask alone", () => {

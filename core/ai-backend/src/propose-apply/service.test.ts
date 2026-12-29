@@ -411,6 +411,35 @@ describe("secrets in the arguments", () => {
     expect(JSON.stringify([...store.rows.values()])).not.toContain("hunter2");
   });
 
+  test("the card names the stored secret a value refers to, whatever stands next to it", async () => {
+    const { service } = setup(
+      setSecret({
+        input: z.object({
+          token: secret(),
+          config: z.record(z.string(), z.unknown()),
+        }),
+      }),
+    );
+    const { details, payload } = await service.propose({
+      principal: allowed,
+      toolName: "demo_setSecret",
+      input: {
+        token: "x${{ secrets.PROD_DB }}",
+        config: { password: "y${{ secrets.CI }}", apiKey: "abc" },
+      },
+      transport: "chat",
+    });
+    expect(details.map((row) => row.value)).toEqual([
+      "(secret, hidden)${{ secrets.PROD_DB }}",
+      "[REDACTED]${{ secrets.CI }}",
+      "[REDACTED]",
+    ]);
+    expect(payload).toEqual({
+      token: "[REDACTED]${{ secrets.PROD_DB }}",
+      config: { password: "[REDACTED]${{ secrets.CI }}", apiKey: "[REDACTED]" },
+    });
+  });
+
   test("a call that fails is recorded as failed, without the value", async () => {
     const { service, store } = setup(
       setSecret({

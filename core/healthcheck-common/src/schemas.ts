@@ -185,10 +185,6 @@ export type DefinitionNames = z.infer<typeof DefinitionNamesSchema>;
 export const CollectorAssertionsSchema = AssertionSetInputSchema;
 
 /**
- * A collector configuration entry within a health check.
- * Each entry includes a unique ID, the collector type ID, its config, and per-collector assertions.
- */
-/**
  * The check types and check items, whose configs the contract carries opaquely.
  * healthcheck-backend serves their schemas.
  */
@@ -203,6 +199,10 @@ export const healthCheckCollectorRegistry = defineConfigRegistry({
   label: "Check item",
 });
 
+/**
+ * A collector configuration entry within a health check.
+ * Each entry includes a unique ID, the collector type ID, its config, and per-collector assertions.
+ */
 export const CollectorConfigEntrySchema = z.object({
   id: z
     .string()

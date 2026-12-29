@@ -106,6 +106,19 @@ describe("secrets in the plugin configs the assistant sends", () => {
     expect(JSON.stringify(scrubModelMessages(messages))).not.toContain(SECRET);
   });
 
+  test("a check that adds text to a stored secret still names it", async () => {
+    const { value } = await redactInput({
+      schema: TestNow,
+      input: {
+        strategyId: "healthcheck-http.http",
+        config: { clientKey: `${SECRET}\${{ secrets.PROD_DB }}` },
+      },
+    });
+    expect(value).toMatchObject({
+      config: { clientKey: "[REDACTED]${{ secrets.PROD_DB }}" },
+    });
+  });
+
   test("the schema decides, not the name fallback", async () => {
     // `authHeaderValue` says nothing about being a secret to the fallback.
     const { secrets } = await createToolInputRedactor()({

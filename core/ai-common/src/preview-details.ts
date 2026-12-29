@@ -3,6 +3,7 @@ import {
   formatDuration,
   type DurationStorageUnit,
 } from "@checkstack/common";
+import { maskAroundSecretReferences } from "@checkstack/secrets-common";
 import { computeFieldDiff } from "./field-diff";
 import type { AiChangeRow, AiFieldDiff, AiPreviewDetail } from "./tool";
 
@@ -52,6 +53,13 @@ const SILENT_CONTAINERS = new Set(["body", "config", "data", "definition"]);
 
 /** What a value reads as when it is a secret. */
 const HIDDEN_SECRET = "(secret, hidden)";
+
+/** A secret for a reviewer: hidden, but naming the stored secrets it refers to. */
+function secretText(value: unknown): string {
+  return typeof value === "string"
+    ? maskAroundSecretReferences({ value, mask: HIDDEN_SECRET }).text
+    : HIDDEN_SECRET;
+}
 
 /**
  * "intervalSeconds" -> "Interval seconds", "assignToSystemId" -> "Assign to
@@ -160,7 +168,7 @@ function scalarText({
   node: JsonSchemaNode | undefined;
   names: ReadonlyMap<string, string> | undefined;
 }): string {
-  if (isSecretNode(node)) return HIDDEN_SECRET;
+  if (isSecretNode(node)) return secretText(value);
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (value instanceof Date) return value.toISOString();
   if (typeof value === "string") {
@@ -433,7 +441,7 @@ function sideText({
   names: ReadonlyMap<string, string> | undefined;
 }): string | undefined {
   if (isEmpty(value)) return undefined;
-  if (isSecretNode(node)) return HIDDEN_SECRET;
+  if (isSecretNode(node)) return secretText(value);
   const rows: AiPreviewDetail[] = [];
   walk({ value, node, label: "", names, rows });
   if (rows.length === 0) return undefined;

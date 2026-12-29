@@ -4,7 +4,13 @@ import {
   visitConfigSecrets,
 } from "@checkstack/backend-api";
 import { schemaHasSecret } from "@checkstack/common/host";
-import { normalizeSecretEnvValue } from "@checkstack/secrets-common";
+import {
+  isSecretReference,
+  maskAroundSecretReferences,
+  SECRET_NAME_REGEX,
+  SECRET_TEMPLATE_REGEX,
+  splitSecretReferences,
+} from "@checkstack/secrets-common";
 import type { ToolValidationIssue } from "@checkstack/ai-backend-api";
 import {
   locateRegistryConfigs,
@@ -53,16 +59,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Whether a value only POINTS to a secret (`${{ secrets.NAME }}`, also behind an
- * auth scheme). Any other text next to the reference may be a secret itself.
+ * Whether a value is the mask and nothing else of its own: also behind an auth
+ * scheme, or around references to stored secrets.
  */
-function isReference(value: string): boolean {
-  const rest = value.replaceAll(/\$\{\{\s*secrets\.[\w-]+\s*\}\}/g, "");
-  return rest !== value && /^(?:bearer|basic|token)?$/i.test(rest.trim());
+function isMaskedValue(value: string): boolean {
+  if (!value.includes(REDACTED)) return false;
+  const rest = value.replaceAll(SECRET_TEMPLATE_REGEX, "").replaceAll(REDACTED, "");
+  return /^(?:bearer|basic|token)?$/i.test(rest.trim());
 }
-
-/** A value that is nothing but the mask, maybe behind an auth scheme. */
-const MASKED_VALUE = /^(?:(?:bearer|basic|token)\s+)?\[REDACTED\]$/i;
 
 /**
  * The fields of a write that hold the mask instead of a value. A model that
@@ -71,7 +75,7 @@ const MASKED_VALUE = /^(?:(?:bearer|basic|token)\s+)?\[REDACTED\]$/i;
 export function maskedValueIssues(input: unknown): ToolValidationIssue[] {
   const issues: ToolValidationIssue[] = [];
   const visit = (value: unknown, path: string[]): void => {
-    if (typeof value === "string" && MASKED_VALUE.test(value.trim())) {
+    if (typeof value === "string" && isMaskedValue(value)) {
       issues.push({
         path,
         message: `This is the mask "${REDACTED}", not the real value. Ask the user for the value, or leave the field out to keep the stored one.`,
@@ -114,10 +118,14 @@ export function createToolInputRedactor({
 } = {}): ToolInputRedactor {
   return async ({ schema, input }) => {
     const secrets = new Set<string>();
+    /** Names of stored secrets the call uses; hiding one would hide its use. */
+    const names = new Set<string>();
     const mask = (value: string): string => {
-      if (value === "" || value === REDACTED || isReference(value)) return value;
-      secrets.add(value);
-      return REDACTED;
+      const { text, literals } = maskAroundSecretReferences({ value, mask: REDACTED });
+      // The whole value too: its short pieces are not searched for on their own.
+      if (literals.length > 0 && isSecretReference(value)) secrets.add(value);
+      for (const literal of literals) secrets.add(literal);
+      return text;
     };
 
     const bySchema = async (
@@ -163,12 +171,12 @@ export function createToolInputRedactor({
 
     const secretEnv = (mapping: Record<string, unknown>): unknown =>
       Object.fromEntries(
-        Object.entries(mapping).map(([name, value]) => [
-          name,
-          typeof value === "string" && !isReference(normalizeSecretEnvValue(value))
-            ? mask(value)
-            : value,
-        ]),
+        Object.entries(mapping).map(([name, value]) => {
+          if (typeof value !== "string") return [name, value];
+          if (!SECRET_NAME_REGEX.test(value)) return [name, mask(value)];
+          names.add(value);
+          return [name, value];
+        }),
       );
 
     let value = await bySchema(schema, input);
@@ -185,7 +193,11 @@ export function createToolInputRedactor({
         value: await bySchema(config.schema, config.value),
       });
     }
-    return { value: byName(value, new WeakSet()), secrets: [...secrets] };
+    const redacted = byName(value, new WeakSet());
+    return {
+      value: redacted,
+      secrets: [...secrets].filter((secret) => !names.has(secret)),
+    };
   };
 }
 
@@ -234,9 +246,25 @@ export async function redactToolCallInputs({
   };
 }
 
+/** Replace a text everywhere except inside a `${{ secrets.NAME }}`. */
+function hideOutsideReferences({
+  text,
+  secret,
+}: {
+  text: string;
+  secret: string;
+}): string {
+  return splitSecretReferences(text)
+    .map((part) =>
+      part.isReference ? part.text : part.text.replaceAll(secret, REDACTED),
+    )
+    .join("");
+}
+
 /**
  * Replace the given secret values wherever a text repeats them: a rendered
- * preview, a YAML copy of the draft, the model quoting what it sent.
+ * preview, a YAML copy of the draft, the model quoting what it sent. The name of
+ * a stored secret in a reference stays, whatever the values are.
  */
 export function maskSecretValues<T>({
   value,
@@ -253,7 +281,14 @@ export function maskSecretValues<T>({
   const visit = (current: unknown): unknown => {
     if (typeof current === "string") {
       let text = current;
-      for (const secret of searchable) text = text.replaceAll(secret, REDACTED);
+      for (const secret of searchable) {
+        text = isSecretReference(secret)
+          ? text.replaceAll(
+              secret,
+              () => maskAroundSecretReferences({ value: secret, mask: REDACTED }).text,
+            )
+          : hideOutsideReferences({ text, secret });
+      }
       return text;
     }
     if (Array.isArray(current)) return current.map((item) => visit(item));
