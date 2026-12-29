@@ -64,7 +64,7 @@ describe("groupByCommit", () => {
     ).toEqual([[10], [20], [30]]);
   });
 
-  it("keeps a range together, and neighbouring ranges apart", () => {
+  it("keeps a range together, and neighboring ranges apart", () => {
     const ranges = [new Set([20, 30]), new Set([40, 50])];
     expect(
       times(

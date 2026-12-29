@@ -256,6 +256,7 @@ describe("setupRollupConsumer rollup recompute", () => {
     await expect(h.consumeHandler({ data: { systemId: "s1" } })).rejects.toThrow("event bus down");
     // Not remembered as announced: the retried job finds the same change.
     expect(h.stored).not.toHaveBeenCalled();
-    expect(h.broadcast).not.toHaveBeenCalled();
+    // Open pages read the status themselves, so they are told right away.
+    expect(h.broadcast).toHaveBeenCalled();
   });
 });
