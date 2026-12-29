@@ -243,6 +243,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   );
   const satellites = satellitesData?.satellites ?? [];
 
+  const pagination = usePagination({ defaultLimit: 10 });
+  const { setPage } = pagination;
   // Date range state
   const [dateRange, setDateRange] = useState(() =>
     getPresetRange(DateRangePreset.Last24Hours),
@@ -275,8 +277,9 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
         Math.abs(newRange.endDate.getTime() - Date.now()) < 60_000;
       setIsRollingPreset(isNearNow);
       setPendingCustomRange(undefined);
+      setPage(1);
     },
-    [],
+    [setPage],
   );
 
   const [pendingCustomRange, setPendingCustomRange] = useState<
@@ -295,8 +298,9 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
       setDateRange(pendingCustomRange);
       setIsRollingPreset(false);
       setPendingCustomRange(undefined);
+      setPage(1);
     }
-  }, [pendingCustomRange]);
+  }, [pendingCustomRange, setPage]);
 
   // Chart data hook
   const {
@@ -332,8 +336,6 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   const baselines = useMemo(() => readyData(baselinesRead) ?? [], [baselinesRead]);
 
   // Pagination for history table
-  const pagination = usePagination({ defaultLimit: 10 });
-
   // Who may open a run also reads in its row why it failed; everybody else
   // gets the public history, which carries the status alone.
   const historyInput = {
@@ -541,7 +543,10 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                     {canReadSatellites && satellites.length > 0 && (
                       <DataTableFilterBar
                         filters={runFilters}
-                        onFiltersChange={setRunFilters}
+                        onFiltersChange={(next) => {
+                          setRunFilters(next);
+                          setPage(1);
+                        }}
                         facets={[runSourceControl({ satellites })]}
                         noun={{ singular: "run", plural: "runs" }}
                         searchable={false}
@@ -616,7 +621,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
               resource="runs"
             />
           )}
-          {historyRead.state !== "error" && (runs.length > 0 || runsStatusFilter !== undefined) && (
+          {historyRead.state !== "error" && (
             <div className="space-y-3">
               <div className="flex items-center gap-4">
                 <div className="flex-1 h-px bg-border" />
@@ -645,6 +650,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 facets={[runStatusControl]}
                 loading={historyLoading || environmentLabelsLoading}
                 filtered={runsStatusFilter !== undefined || sourceFilter !== undefined}
+                ranged
                 environmentLabels={environmentLabels}
                 pagination={pagination}
                 selectedRunId={detailRunId}

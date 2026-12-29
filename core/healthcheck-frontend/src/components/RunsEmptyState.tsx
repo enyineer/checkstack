@@ -18,7 +18,7 @@ export function RunsEmptyState({
     <EmptyState
       icon={<History className="h-10 w-10" />}
       title="No runs in this time range"
-      description="Choose a longer time range at the top of the page. Runs appear once a check is assigned to a system."
+      description="Choose a longer time range. Runs appear once a check is assigned to a system."
     />
   ) : (
     <ListEmptyState
