@@ -4,7 +4,7 @@ import {
   type WebSocketData,
 } from "../src/websocket-handler";
 import { SIGNAL_BROADCAST_HOOK, SIGNAL_USER_HOOK } from "../src/hooks";
-import type { EventBus } from "@checkstack/backend-api";
+import { coreHooks, type EventBus } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import type { Server, ServerWebSocket } from "bun";
 
@@ -369,6 +369,7 @@ describe("createWebSocketHandler", () => {
       anonymousSocket?: boolean;
     }) {
       const published: string[] = [];
+      const sent: Array<{ channel: string; message: unknown }> = [];
       const lookups: number[] = [];
       const handler = createWebSocketHandler({
         eventBus: mockEventBus,
@@ -379,7 +380,10 @@ describe("createWebSocketHandler", () => {
         },
       });
       handler.setServer({
-        publish: mock((channel: string) => published.push(channel)),
+        publish: mock((channel: string, message: string) => {
+          published.push(channel);
+          sent.push({ channel, message: JSON.parse(message) });
+        }),
       } as unknown as Server<WebSocketData>);
       await new Promise((resolve) => setTimeout(resolve, 10));
       if (anonymousSocket) {
@@ -395,10 +399,11 @@ describe("createWebSocketHandler", () => {
           signalId: "healthcheck.run.completed",
           pluginId: "healthcheck",
           payload: { systemName: "billing-db" },
-          timestamp: new Date().toISOString(),
+          resourceKey: "private-1",
+          timestamp: "2026-01-01T00:00:00.000Z",
           ...(accessRule ? { accessRule } : {}),
         });
-      return { published, lookups, send };
+      return { published, sent, lookups, send };
     }
 
     it("keeps a run signal off anonymous sockets when the Anonymous role lacks the rule", async () => {
@@ -415,6 +420,27 @@ describe("createWebSocketHandler", () => {
       expect(published).toEqual(["signals:broadcast", "signals:broadcast:anonymous"]);
     });
 
+    it("tells them that something changed, never what or where", async () => {
+      const { sent, send } = await setup({
+        anonymousRules: ["healthcheck.healthcheck.status.read"],
+      });
+      await send(statusRule);
+      const [signedIn, anonymous] = sent;
+      expect(signedIn!.message).toMatchObject({
+        payload: { systemName: "billing-db" },
+        resourceKey: "private-1",
+      });
+      expect(anonymous).toEqual({
+        channel: "signals:broadcast:anonymous",
+        message: {
+          type: "signal",
+          signalId: "healthcheck.run.completed",
+          pluginId: "healthcheck",
+          timestamp: "2026-01-01T00:00:00.000Z",
+        },
+      });
+    });
+
     it("never relays a signal without a declared rule to anonymous sockets", async () => {
       const { published, send } = await setup({ anonymousRules: ["*"] });
       await send();
@@ -429,6 +455,107 @@ describe("createWebSocketHandler", () => {
       await send(statusRule);
       expect(published).toEqual(["signals:broadcast"]);
       expect(lookups).toHaveLength(0);
+    });
+  });
+
+  describe("checking sign-ins again", () => {
+    async function setup() {
+      const signedIn = new Map<string, string>();
+      let unavailable = false;
+      const checks: string[] = [];
+      const handler = createWebSocketHandler({
+        eventBus: mockEventBus,
+        logger: mockLogger,
+        resolveUserId: async (request) => {
+          const session = request.headers.get("cookie")!;
+          checks.push(session);
+          await Promise.resolve();
+          if (unavailable) throw new Error("database restart");
+          return signedIn.get(session);
+        },
+      });
+      handler.setServer({ publish: () => 0 } as unknown as Server<WebSocketData>);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      const open = ({ userId, session }: { userId?: string; session: string }) => {
+        const closed: number[] = [];
+        if (userId) signedIn.set(session, userId);
+        const ws = {
+          data: {
+            userId,
+            createdAt: 0,
+            ...(userId
+              ? { request: new Request("http://x", { headers: { cookie: session } }) }
+              : {}),
+          },
+          subscribe: () => {},
+          send: () => 0,
+          close: (code: number) => {
+            closed.push(code);
+            handler.websocket.close(ws, code, "");
+          },
+        } as unknown as ServerWebSocket<WebSocketData>;
+        handler.websocket.open(ws);
+        return closed;
+      };
+      const revoked = subscriptions.find((s) => s.hook === coreHooks.signInsRevoked)!;
+      return {
+        handler,
+        open,
+        checks,
+        signedIn,
+        revoked,
+        setUnavailable: (value: boolean) => (unavailable = value),
+      };
+    }
+
+    it("closes only the sockets of a revoked sign-in, on every instance", async () => {
+      const { open, signedIn, revoked, handler, checks } = await setup();
+      const stolen = open({ userId: "u1", session: "laptop" });
+      const own = open({ userId: "u1", session: "phone" });
+      const guest = open({ session: "none" });
+      expect(revoked.mode).toBe("broadcast");
+
+      signedIn.delete("laptop");
+      await revoked.handler({});
+      expect(stolen).toEqual([1008]);
+      expect(own).toEqual([]);
+      expect(guest).toEqual([]);
+
+      // A closed socket is not asked about again.
+      checks.length = 0;
+      await handler.recheckSignIns();
+      expect(checks).toEqual(["phone"]);
+      handler.stop();
+    });
+
+    it("closes a socket whose session now belongs to someone else", async () => {
+      const { open, signedIn, handler } = await setup();
+      const closed = open({ userId: "u1", session: "s" });
+      signedIn.set("s", "u2");
+      await handler.recheckSignIns();
+      expect(closed).toEqual([1008]);
+      handler.stop();
+    });
+
+    it("keeps the sockets while nobody can answer", async () => {
+      const { open, handler, setUnavailable } = await setup();
+      const closed = open({ userId: "u1", session: "s" });
+      setUnavailable(true);
+      await handler.recheckSignIns();
+      expect(closed).toEqual([]);
+      handler.stop();
+    });
+
+    it("a revocation during a check leads to one more check, not to one each", async () => {
+      const { open, handler, signedIn, checks } = await setup();
+      const closed = open({ userId: "u1", session: "s" });
+      const first = handler.recheckSignIns();
+      signedIn.delete("s");
+      const later = [1, 2, 3].map(() => handler.recheckSignIns());
+      await Promise.all([first, ...later]);
+      expect(closed).toEqual([1008]);
+      expect(checks.length).toBeLessThanOrEqual(2);
+      handler.stop();
     });
   });
 });

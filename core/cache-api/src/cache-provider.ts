@@ -96,6 +96,13 @@ export interface CacheProvider {
   has(args: { key: string }): Promise<boolean>;
 
   /**
+   * Whether other instances see what this one writes. Set on the provider the
+   * platform hands to plugins, from the `distributed` capability of the active
+   * backend; a backend declares the capability and leaves this out.
+   */
+  isShared?(): boolean;
+
+  /**
    * Test the connection to the cache backend. Absent for a backend with
    * nothing to connect to (the in-process one). Answers with an outcome:
    * `ok: false` means the check completed and the backend is not usable.
@@ -159,5 +166,6 @@ export function createScopedCache({
     deleteByPrefix: ({ prefix: innerPrefix }) =>
       provider.deleteByPrefix({ prefix: `${prefix}${innerPrefix}` }),
     has: ({ key }) => provider.has({ key: `${prefix}${key}` }),
+    isShared: () => provider.isShared?.() ?? false,
   };
 }

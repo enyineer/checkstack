@@ -1,4 +1,7 @@
-import { registerSandboxPolicyProvider } from "@checkstack/backend-api/host";
+import {
+  installProcessErrorHandlers,
+  registerSandboxPolicyProvider,
+} from "@checkstack/backend-api/host";
 import type { SatelliteAssignment } from "@checkstack/satellite-common";
 
 import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
@@ -281,21 +284,21 @@ const telemetryReceivers =
 // Start the connection
 void client.connect();
 
-// Graceful shutdown
-process.on("SIGTERM", () => {
-  logger.info("Received SIGTERM, shutting down...");
+const shutDown = (exitCode: number) => {
   scheduler.stop();
   telemetryReceivers?.stop();
   telemetryClient?.stop();
   client.disconnect();
-  process.exit(0);
-});
+  // eslint-disable-next-line unicorn/no-process-exit -- the end of the shutdown
+  process.exit(exitCode);
+};
 
-process.on("SIGINT", () => {
-  logger.info("Received SIGINT, shutting down...");
-  scheduler.stop();
-  telemetryReceivers?.stop();
-  telemetryClient?.stop();
-  client.disconnect();
-  process.exit(0);
-});
+for (const signalName of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signalName, () => {
+    logger.info(`Received ${signalName}, shutting down...`);
+    shutDown(0);
+  });
+}
+
+// Only now: an error while the satellite starts must still end it.
+installProcessErrorHandlers({ logger, onFatal: () => shutDown(1) });

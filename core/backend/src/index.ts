@@ -1,18 +1,23 @@
 import { noBackendExportError } from "./plugin-manager/register-plugin";
-import { hostServices } from "@checkstack/backend-api/host";
+import { hostServices, installProcessErrorHandlers } from "@checkstack/backend-api/host";
 import { parseInstanceNamespace, createInstanceRuntime, type WsConnectionHandlers } from "@checkstack/backend-api/host";
 import type { Server } from "bun";
 import { type Context, Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { TrieRouter } from "hono/router/trie-router";
 import { PluginManager } from "./plugin-manager";
+import {
+  createBodyLimitMiddleware,
+  MAX_PLUGIN_UPLOAD_BYTES,
+} from "./plugin-manager/http-body-limits";
 import { redactTopLevelPath } from "./plugin-manager/top-level-handlers";
 import { runCoreMigrations } from "./utils/run-core-migrations";
+import { checkSessionTimeZone } from "./utils/database-client";
 import { db, adminPool, lockPool } from "./db";
 import {
   createShutdownCoordinator,
   parseShutdownTimeoutMs,
   closeSocketsGoingAway,
+  listenForSelfCallsOnly,
   systemClock,
   waitForDrain,
   type ShutdownStep,
@@ -30,13 +35,11 @@ import { RELEASE_VERSION } from "./generated/release-version";
 import {
   coreServices,
   coreHooks,
-  DEFAULT_MAX_REQUEST_BODY_BYTES,
   publicHostResolverExtensionPoint,
   publicPathExtensionPoint,
   queueBackendExtensionPoint,
   cacheBackendExtensionPoint,
   pluginInstallerExtensionPoint,
-  type PublicHostMatch,
   OUTWARD_STALE_AFTER_SECONDS,
 } from "@checkstack/backend-api";
 import {
@@ -60,6 +63,7 @@ import {
 } from "@checkstack/common/host";
 import {
   createPublicHostRegistry,
+  matchPublicRequest,
   normalizeHost,
   resolveRequestHost,
 } from "./public-host/registry";
@@ -121,10 +125,7 @@ import {
   SignalServiceImpl,
   type WebSocketData,
 } from "@checkstack/signal-backend";
-import type {
-  AuthUser,
-  BackendPlugin,
-} from "@checkstack/backend-api";
+import type { BackendPlugin } from "@checkstack/backend-api";
 import { createDevAuthService } from "./services/dev-auth";
 import {
   findPackageRoot,
@@ -217,20 +218,16 @@ const primaryHost = normalizeHost(
 );
 
 /**
- * Resolve the public surface for this request's `Host`, or null when the host
- * is the primary app host or not a configured public domain. Cached, so the
- * config endpoint and SPA fallback can both consult it cheaply.
+ * The public surface this request belongs to, or null when no host it names is a
+ * configured public domain. Cached, so the config endpoint and SPA fallback can
+ * both consult it cheaply.
  */
-async function matchPublicHost(c: Context): Promise<PublicHostMatch | null> {
-  // Honor X-Forwarded-Host (via resolveRequestHost), consistent with
-  // requestOrigin: behind an edge proxy that rewrites the upstream Host to the
-  // internal service address, the raw Host is NOT the custom domain, so using it
-  // here would resolve to no public match and serve the admin bundle on the
-  // custom domain.
-  const host = resolveRequestHost((n) => c.req.header(n));
-  if (!host || host === primaryHost) return null;
-  return publicHostRegistry.resolve(host);
-}
+const matchPublicHost = (c: Context) =>
+  matchPublicRequest({
+    registry: publicHostRegistry,
+    primaryHost,
+    header: (name) => c.req.header(name),
+  });
 
 /** A proxy may send a comma-list in x-forwarded-*; take the first hop. */
 function firstForwardedHop(v: string | undefined): string | undefined {
@@ -238,17 +235,12 @@ function firstForwardedHop(v: string | undefined): string | undefined {
 }
 
 /**
- * The origin a request actually arrived on (honoring the edge's forwarding
- * headers). On a public host this is the custom domain itself — the public
- * bundle MUST use it as its API base so every call stays on THIS locked-down
- * origin, never the admin origin.
+ * The origin of the public domain a request belongs to. The public bundle MUST
+ * use it as its API base so every call stays on THIS locked-down origin, never
+ * the admin origin.
  */
-function requestOrigin(c: Context): string {
+function publicOrigin({ c, rawHost }: { c: Context; rawHost: string }): string {
   const proto = (firstForwardedHop(c.req.header("x-forwarded-proto")) ?? "https").toLowerCase();
-  const rawHost =
-    firstForwardedHop(c.req.header("x-forwarded-host")) ??
-    c.req.header("host") ??
-    "";
   // Normalize away a REDUNDANT default port so the derived origin is stable
   // across proxy variance (`:443` on https / `:80` on http would otherwise make
   // the bundle's baseUrl differ from the browser origin and re-fire the probe).
@@ -473,27 +465,26 @@ app.get("/.checkstack/ready", async (c) => {
   return c.json(snapshot, snapshot.ready ? 200 : 503);
 });
 
-// SECURITY: Add missing standard security headers across all API responses
-app.use("/api/*", async (c, next) => {
-  await next();
-  c.res.headers.set("X-Content-Type-Options", "nosniff");
-  c.res.headers.set("X-Frame-Options", "DENY");
-  c.res.headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
-  c.res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-});
+// SECURITY: standard security headers across all API responses
+for (const path of ["/api/*", "/rest/*"]) {
+  app.use(path, async (c, next) => {
+    await next();
+    c.res.headers.set("X-Content-Type-Options", "nosniff");
+    c.res.headers.set("X-Frame-Options", "DENY");
+    c.res.headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    c.res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  });
+}
 
 // Request body size. Bun's own limit (`maxRequestBodySize` below) is the host
-// CEILING for the few routes that stream a large upload; every route keeps the
-// previous 128 MiB unless its plugin opted in with
-// `registerHttpHandler(handler, path, { maxBodyBytes })`. Declared lengths over
-// the limit are refused before a byte is read; chunked bodies are counted.
-app.use("/api/*", async (c, next) => {
-  const maxSize = pluginManager.getRequestBodyLimit(new URL(c.req.raw.url).pathname);
-  return bodyLimit({
-    maxSize,
-    onError: (context) => context.json({ error: "Payload Too Large" }, 413),
-  })(c, next);
-});
+// CEILING for the few routes that stream a large upload, so EVERY path is
+// limited here (see `bodyLimitFor` for how much each one accepts).
+app.use(
+  "*",
+  createBodyLimitMiddleware({
+    limitFor: (pathname) => pluginManager.getRequestBodyLimit(pathname),
+  }),
+);
 
 // Runtime config endpoint - returns BASE_URL for frontend. On a custom-domain
 // public host it ALSO returns `publicHost` (the resolver's opaque bootstrap
@@ -506,7 +497,10 @@ app.get("/api/config", async (c) => {
     // CRITICAL: on a public host the bundle must talk ONLY to this (locked-down)
     // origin. Returning the admin BASE_URL here would point the bundle's RPC
     // client at the unrestricted admin origin and defeat the host allow-list.
-    return c.json({ baseUrl: requestOrigin(c), publicHost: match.bootstrap });
+    return c.json({
+      baseUrl: publicOrigin({ c, rawHost: match.rawHost }),
+      publicHost: match.match.bootstrap,
+    });
   }
   const baseUrl = process.env.BASE_URL || "http://localhost:3000";
   // On the primary (admin) origin, advertise the public path prefixes so the
@@ -677,11 +671,14 @@ if (frontendDistPath && fs.existsSync(frontendDistPath)) {
   const serveBootstrappedHtml = async (
     c: Context,
     filePath: string,
-    publicMatch: PublicHostMatch | null,
+    publicMatch: Awaited<ReturnType<typeof matchPublicHost>>,
   ) => {
     const html = await Bun.file(filePath).text();
     const config = publicMatch
-      ? { baseUrl: requestOrigin(c), publicHost: publicMatch.bootstrap }
+      ? {
+          baseUrl: publicOrigin({ c, rawHost: publicMatch.rawHost }),
+          publicHost: publicMatch.match.bootstrap,
+        }
       : {
           baseUrl: process.env.BASE_URL || "http://localhost:3000",
           publicPathPrefixes: publicPathRegistry.prefixes(),
@@ -781,6 +778,7 @@ const init = async () => {
       migrationsFolder: path.join(import.meta.dir, "..", "drizzle"),
     });
     rootLogger.info("✅ Core migrations applied.");
+    await checkSessionTimeZone({ client: adminPool, logger: rootLogger });
   } catch (error) {
     throw new Error("❌ Failed to apply core migrations", {
       cause: error,
@@ -1348,6 +1346,7 @@ const init = async () => {
 
   // 7. Start config polling for multi-instance coordination
   queueManager.startPolling(5000);
+  queueManager.startScheduleWatch();
 
   // 8. The cache backend already serves.
   // Follow backend switches made on other pods (the pointer is shared).
@@ -1455,6 +1454,7 @@ const init = async () => {
       const authService = await pluginManager.getService(coreServices.auth);
       return authService ? authService.getAnonymousAccessRules() : [];
     },
+    resolveUserId: resolveSignalUserId,
   });
 
   // Register the core "init" readiness probe. Plugin-contributed probes are
@@ -1564,6 +1564,13 @@ async function waitForRoutesReady(): Promise<Response | undefined> {
   return undefined;
 }
 
+/** The signed-in person behind a request; only they have a private channel. */
+async function resolveSignalUserId(request: Request): Promise<string | undefined> {
+  const authService = await pluginManager.getService(coreServices.auth);
+  const user = await authService?.authenticate(request);
+  return privateChannelUserId({ user });
+}
+
 // Custom fetch handler that handles WebSocket upgrades
 const fetch = async (
   req: Request,
@@ -1594,16 +1601,15 @@ const fetch = async (
   // sees them. Gate them explicitly: a matched custom-domain public host exposes
   // ONLY its allow-listed HTTP endpoints (status pages declare no WS), so refuse
   // any WS upgrade there. Unknown / primary hosts are unaffected.
-  const wsHost = normalizeHost(req.headers.get("host"));
-  if (
-    wsHost &&
-    wsHost !== primaryHost &&
-    (url.pathname === "/api/signals/ws" || url.pathname.startsWith("/api/ws/"))
-  ) {
-    const match = await publicHostRegistry.resolve(wsHost);
+  if (url.pathname === "/api/signals/ws" || url.pathname.startsWith("/api/ws/")) {
+    const found = await matchPublicRequest({
+      registry: publicHostRegistry,
+      primaryHost,
+      header: (name) => req.headers.get(name),
+    });
     if (
-      match &&
-      !match.allowedApiPaths.includes(
+      found &&
+      !found.match.allowedApiPaths.includes(
         stripApiVersionFromPath({ pathname: url.pathname }),
       )
     ) {
@@ -1614,21 +1620,15 @@ const fetch = async (
   // Handle WebSocket upgrade for signals
   if (url.pathname === "/api/signals/ws") {
     // Try to authenticate, but allow anonymous connections for broadcast signals
-    const authService = await pluginManager.getService(coreServices.auth);
     let userId: string | undefined;
-
-    if (authService) {
-      let user: AuthUser | undefined;
-      try {
-        user = await authService.authenticate(req);
-      } catch (error) {
-        // Refused, so the browser tries again. Connected as a guest it would
-        // miss its private signals until the next page load.
-        const response = authenticationUnavailableResponse({ error, pathname: url.pathname });
-        if (response) return response;
-        throw error;
-      }
-      userId = privateChannelUserId({ user });
+    try {
+      userId = await resolveSignalUserId(req);
+    } catch (error) {
+      // Refused, so the browser tries again. Connected as a guest it would
+      // miss its private signals until the next page load.
+      const response = authenticationUnavailableResponse({ error, pathname: url.pathname });
+      if (response) return response;
+      throw error;
     }
 
     const success = server.upgrade(req, {
@@ -1636,6 +1636,8 @@ const fetch = async (
         connectionType: "signal" as const,
         userId, // undefined for anonymous, set for authenticated users
         createdAt: Date.now(),
+        // A copy: the original belongs to the server and ends with the upgrade.
+        ...(userId ? { request: new Request(req.url, { headers: new Headers(req.headers) }) } : {}),
       },
     });
 
@@ -1699,12 +1701,12 @@ const openSockets = new Set<import("bun").ServerWebSocket<ServerWsData>>();
 /**
  * The host ceiling of one request body (default 2 GiB): what a plugin route may
  * opt into with `maxBodyBytes` (the speech library's model upload is the
- * example). Routes that did not opt in stay at the 128 MiB default (see the
- * body-limit middleware above).
+ * example). Everything else stays at its much lower limit (see the body-limit
+ * middleware above).
  */
 const MAX_UPLOAD_CEILING_BYTES = (() => {
   const raw = Number(process.env.CHECKSTACK_MAX_UPLOAD_BYTES);
-  return Number.isSafeInteger(raw) && raw >= DEFAULT_MAX_REQUEST_BODY_BYTES ? raw : 2 * 1024 * 1024 * 1024;
+  return Number.isSafeInteger(raw) && raw >= MAX_PLUGIN_UPLOAD_BYTES ? raw : 2 * 1024 * 1024 * 1024;
 })();
 
 const server = Bun.serve<ServerWsData>({
@@ -1795,6 +1797,8 @@ const SHUTDOWN_TIMEOUT_MS = parseShutdownTimeoutMs({
 });
 const shutdownDeadline = { at: Number.POSITIVE_INFINITY };
 
+let selfCalls: ReturnType<typeof listenForSelfCallsOnly> | undefined;
+
 const shutdownSteps: ShutdownStep[] = [
   {
     name: "readiness-delay",
@@ -1811,8 +1815,23 @@ const shutdownSteps: ShutdownStep[] = [
   {
     name: "stop-listening",
     run: async () => {
-      // Refuse new HTTP and WebSocket connections; requests in flight continue.
-      void server.stop();
+      // Refuse new HTTP and WebSocket connections; requests in flight continue,
+      // and they and the queue jobs can still call this instance.
+      selfCalls = listenForSelfCallsOnly({
+        server,
+        listen: ({ hostname, port }) =>
+          Bun.serve({
+            hostname,
+            port,
+            maxRequestBodySize: MAX_UPLOAD_CEILING_BYTES,
+            idleTimeout: IDLE_TIMEOUT_SECONDS,
+            fetch: (request, loopback) => app.fetch(request, loopback),
+          }),
+        onError: (error) =>
+          rootLogger.warn(
+            `This instance cannot call itself while it shuts down: ${extractErrorMessage(error)}`,
+          ),
+      });
     },
   },
   {
@@ -1835,6 +1854,7 @@ const shutdownSteps: ShutdownStep[] = [
     run: async () => {
       // A proper close frame (1001) so browsers and satellites reconnect to
       // another pod at once instead of waiting for a connection reset.
+      wsHandler?.stop();
       const count = closeSocketsGoingAway({ sockets: openSockets });
       if (count > 0) {
         rootLogger.info(`Sent close frame 1001 to ${count} WebSocket(s)`);
@@ -1846,7 +1866,7 @@ const shutdownSteps: ShutdownStep[] = [
     timeoutMs: SHUTDOWN_DRAIN_TIMEOUT_MS + 1000,
     run: async () => {
       const pending = await waitForDrain({
-        getPending: () => server.pendingRequests,
+        getPending: () => selfCalls?.pendingRequests() ?? server.pendingRequests,
         timeoutMs: SHUTDOWN_DRAIN_TIMEOUT_MS,
         clock: systemClock,
       });
@@ -1871,8 +1891,7 @@ const shutdownSteps: ShutdownStep[] = [
   {
     name: "close-websockets",
     run: async () => {
-      // Force-close what is left (open sockets, abandoned requests).
-      await server.stop(true);
+      for (const socket of openSockets) socket.terminate();
     },
   },
   {
@@ -1894,6 +1913,13 @@ const shutdownSteps: ShutdownStep[] = [
     timeoutMs: SHUTDOWN_TIMEOUT_MS,
     run: async () => {
       await shutdownTargets.queueManager?.shutdown();
+    },
+  },
+  {
+    name: "close-listener",
+    // After the queues: a job that finishes may still call this instance.
+    run: async () => {
+      await (selfCalls ? selfCalls.close() : server.stop(true));
     },
   },
   {
@@ -1938,5 +1964,14 @@ for (const signalName of ["SIGTERM", "SIGINT"] as const) {
     shutdownCoordinator.handleSignal(signalName);
   });
 }
+
+// `init()` is still running here, but its own catch ends the process.
+installProcessErrorHandlers({
+  logger: { error: (message) => rootLogger.error(message) },
+  onFatal: () => {
+    shutdownDeadline.at = Date.now() + SHUTDOWN_TIMEOUT_MS;
+    shutdownCoordinator.handleFatalError();
+  },
+});
 
 export { jwtService } from "./services/jwt";

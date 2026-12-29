@@ -95,6 +95,9 @@ export class QueueManagerImpl implements QueueManager {
   // Polling
   private pollingInterval: ReturnType<typeof setInterval> | undefined =
     undefined;
+  private scheduleWatch: ReturnType<typeof setInterval> | undefined;
+  /** How often in a row the schedules of a queue could not be checked. */
+  private failedScheduleChecks = new Map<string, number>();
 
   /** Typed reads of the pointer over the same config store. */
   private readonly settings: SettingsService;
@@ -649,6 +652,45 @@ export class QueueManagerImpl implements QueueManager {
     }, intervalMs);
   }
 
+  /**
+   * Restore the schedules of a backend that lost its data. A timer of the
+   * process and not a job: a job would be lost with the rest.
+   */
+  startScheduleWatch(intervalMs: number = 60_000): void {
+    if (this.scheduleWatch) return;
+    let watching = false;
+    this.scheduleWatch = setInterval(async () => {
+      if (watching) return;
+      watching = true;
+      try {
+        await this.watchSchedules();
+      } finally {
+        watching = false;
+      }
+    }, intervalMs);
+  }
+
+  private async watchSchedules(): Promise<void> {
+    for (const [name, proxy] of this.queueProxies) {
+      try {
+        const restored = await proxy.watchSchedules();
+        this.failedScheduleChecks.delete(name);
+        if (restored === 0) continue;
+        this.logger.error(
+          `The queue storage lost its data. Queue '${name}': ${countLabel({ count: restored, singular: "schedule" })} created again. Jobs that waited there are lost: check that the storage keeps its data when it restarts.`,
+        );
+      } catch (error) {
+        // Tried again. One failure is a short interruption; the second in a row
+        // is said once, because lost schedules are not restored meanwhile.
+        const failures = (this.failedScheduleChecks.get(name) ?? 0) + 1;
+        this.failedScheduleChecks.set(name, failures);
+        const message = `Could not check the schedules of queue '${name}': ${extractErrorMessage(error)}`;
+        if (failures === 2) this.logger.warn(message);
+        else this.logger.debug(message);
+      }
+    }
+  }
+
   private async reloadConfiguration(
     pointer: ActivePluginPointer,
   ): Promise<void> {
@@ -687,6 +729,9 @@ export class QueueManagerImpl implements QueueManager {
       clearInterval(this.pollingInterval);
       this.pollingInterval = undefined;
     }
+
+    clearInterval(this.scheduleWatch);
+    this.scheduleWatch = undefined;
 
     // Stop all queues
     this.logger.info("🛑 Shutting down all queues...");

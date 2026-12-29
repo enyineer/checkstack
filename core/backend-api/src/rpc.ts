@@ -1931,9 +1931,10 @@ export interface RpcService {
    * - `handler`: the HTTP request handler
    * - `path`: optional path within the plugin namespace (defaults to "/")
    * - `maxBodyBytes`: accept a request body up to this size on
-   *   this path. Every other route keeps the platform default ({@link DEFAULT_MAX_REQUEST_BODY_BYTES},
-   *   128 MiB), so a large streaming upload (a multi-hundred-MB file) is opted
-   *   into per route and never raises the ceiling of a JSON endpoint. The
+   *   this path. A handler that sets none accepts what a contract procedure
+   *   does, {@link DEFAULT_MAX_REQUEST_BODY_BYTES} (5 MiB). Set a LOWER limit
+   *   for a webhook whose bodies are small. A large streaming upload (a multi-hundred-MB file) is
+   *   opted into per route and never raises the ceiling of a JSON endpoint. Its
    *   handler MUST stream `req.body` (never `arrayBuffer()` / `formData()`) and
    *   verify what it receives. The host's absolute ceiling is
    *   `CHECKSTACK_MAX_UPLOAD_BYTES` (default 2 GiB).
@@ -1950,9 +1951,7 @@ export interface RpcService {
    *   that does not ship with the platform starts with `<pluginId>-`.
    *   `secretPathSegments` says how many path segments
    *   directly after the mount are secrets (a token); the platform replaces
-   *   them with `[redacted]` in its request logs. For a mount `maxBodyBytes`
-   *   may be LOWER than the platform default (a token endpoint accepts a few
-   *   KB, not 128 MiB).
+   *   them with `[redacted]` in its request logs.
    */
   registerHttpHandler(args: {
     handler: (req: Request) => Promise<Response>;
@@ -1979,6 +1978,12 @@ export interface RpcService {
   }): void;
 }
 
-/** The request body size every route accepts unless it opts into more (`registerHttpHandler` option `maxBodyBytes`). */
-export const DEFAULT_MAX_REQUEST_BODY_BYTES = 128 * 1024 * 1024;
+/**
+ * The request body size every route accepts: contract procedures on `/api` and
+ * `/rest`, and raw HTTP handlers that set no other one (`registerHttpHandler`
+ * option `maxBodyBytes`). Move anything larger with a raw handler that streams
+ * it. Small, because a body is often read and parsed before anything knows who
+ * the caller is, and parsed JSON takes many times its size.
+ */
+export const DEFAULT_MAX_REQUEST_BODY_BYTES = 5 * 1024 * 1024;
 

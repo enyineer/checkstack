@@ -92,7 +92,10 @@ import { createLinkCodeChannelProvider } from "./link-code-channels";
 import { createTeamChannelService, TEAM_DELIVERY_RETENTION_MS } from "./team-channels";
 import { createProposeTeamChannelTool } from "./team-channel-propose-tool";
 import { createExternalDelivery } from "./external-delivery";
-import { createInteractionsHandler } from "./interactions-handler";
+import {
+  createInteractionsHandler,
+  MAX_INTERACTION_BODY_BYTES,
+} from "./interactions-handler";
 import {
   flushDueDigests,
   pruneDeliveryState,
@@ -508,6 +511,7 @@ export default createBackendPlugin({
             getBaseUrl,
           }),
           path: "/interactions",
+          maxBodyBytes: MAX_INTERACTION_BODY_BYTES,
         }
         );
 

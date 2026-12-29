@@ -99,7 +99,7 @@ That design has a hard operational consequence:
 > [!CAUTION]
 > The default in-memory backend is **per-pod**. Under horizontal scale it gives each pod its OWN cache, so a mutation on pod A does not evict pod B's entry, and a user load-balanced to pod B can see a stale authorization decision or health status until the short TTL expires. **If you run more than one pod, you MUST select a distributed backend (Redis).** With Redis, every pod shares one store, so an invalidation is seen everywhere at once and the caches stay coherent.
 
-The residual race - an in-flight loader that writes just after a concurrent `delete` - is bounded by the entry TTL (15s for health status, 60s for the auth caches). TTL is a safety net here, never the primary invalidation mechanism.
+A `CachedScope` also covers the load that is running while a mutation invalidates its key (`invalidate` or `invalidatePrefix`): the value it read before the change is not written back. On a distributed backend this works across pods, through a short-lived marker the invalidation leaves in the cache. What remains is the moment between the last look at the marker and the write, bounded by the entry TTL (15s for health status, 60s for the auth caches). TTL is a safety net here, never the primary invalidation mechanism.
 
 When you add a query-heavy read path, prefer indexes plus this shared cache over inventing a new pod-local cache; a pod-local cache reintroduces the per-pod staleness this section warns about.
 

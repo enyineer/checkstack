@@ -113,6 +113,13 @@ describe("an unversioned call written for 0.x", () => {
   });
 
   it("speaks REST: query parameters in, plain JSON out", async () => {
+    const data = encodeURIComponent(JSON.stringify({ json: { id: "a" } }));
+    await call({ procedure: "getThing", method: "GET", query: `?data=${data}` });
+    expect(seen.pop()).toMatchObject({
+      method: "GET",
+      path: "/api/demo/v1/readThing",
+      body: { data: JSON.stringify({ json: { id: "a" } }) },
+    });
     const response = await call({ procedure: "getThing", prefix: "/rest", method: "GET", query: "?id=a" });
     expect(seen[0]).toMatchObject({ method: "GET", path: "/rest/demo/v1/readThing" });
     expect(response).toEqual({ status: 200, json: { got: { id: "a" } } });

@@ -125,7 +125,7 @@ Each card of a voice that runs on your servers has **Details**, and there **Inst
 2. Choose the file under its row. The server streams it into the shared storage and checks the pinned SHA-256 and size while writing. A file that does not match is rejected with a clear message and nothing is stored. The row turns **Uploaded** when the file is accepted.
 3. Click **Install** (or **Switch model**). Every server pulls the files from your storage and never contacts the internet.
 
-You can upload before you install. You need the permission to manage phone providers. A file can be up to 2 GiB (`CHECKSTACK_MAX_UPLOAD_BYTES` raises or lowers that ceiling; every other endpoint keeps its 128 MiB limit).
+You can upload before you install. You need the permission to manage phone providers. A file can be up to 2 GiB (`CHECKSTACK_MAX_UPLOAD_BYTES` raises or lowers that ceiling; every other endpoint keeps its own, lower limit).
 
 ## Prefetch for an init container
 

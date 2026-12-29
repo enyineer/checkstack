@@ -14,6 +14,11 @@ export interface SignalConnectionOptions {
   createSocket?: (url: string) => WebSocket;
   onMessage: (message: ServerToClientMessage) => void;
   onConnectedChange: (connected: boolean) => void;
+  /**
+   * The socket is open after a time without one. Signals are not repeated, so
+   * whatever was sent meanwhile is missing.
+   */
+  onReconnected?: () => void;
   logger?: Pick<Console, "error">;
   random?: () => number;
 }
@@ -43,12 +48,15 @@ export function openSignalConnection({
   createSocket = (target) => new WebSocket(target),
   onMessage,
   onConnectedChange,
+  onReconnected,
   logger = console,
   random,
 }: SignalConnectionOptions): SignalConnection {
   let disposed = false;
   let socket: WebSocket | undefined;
   let attempts = 0;
+  // Also when the very first attempt failed: the page loaded its data before.
+  let missedSignals = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const connect = () => {
@@ -68,11 +76,14 @@ export function openSignalConnection({
       }
       attempts = 0;
       onConnectedChange(true);
+      if (missedSignals) onReconnected?.();
+      missedSignals = false;
     });
 
     ws.addEventListener("close", (event: CloseEvent) => {
       if (disposed || socket !== ws) return;
       onConnectedChange(false);
+      missedSignals = true;
       // A 1001 "going away" close is a planned restart of that pod: reconnect
       // almost at once (another pod is serving). Anything else backs off.
       const { delayMs, nextAttempts } = computeReconnect({

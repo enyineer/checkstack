@@ -82,7 +82,11 @@ async function decodeInput({
   return prefix === "/rest" ? (JSON.parse(text) as unknown) : decodeRpc({ text });
 }
 
-/** The request for one current procedure, in the protocol and method of the legacy one. */
+/**
+ * The request for one current procedure, in the protocol and method of the
+ * legacy one. A GET stays a GET: the current API refuses one that would change
+ * something, which keeps a link on another site from acting as the visitor.
+ */
 function currentRequest({
   request,
   prefix,
@@ -106,7 +110,14 @@ function currentRequest({
   })}/${name}`;
   const headers = new Headers(request.headers);
   headers.delete("content-length");
-  if (prefix === "/rest" && request.method === "GET") {
+  const { method } = request;
+  if (prefix === "/api" && (method === "GET" || method === "HEAD")) {
+    if (input !== undefined) {
+      url.searchParams.set("data", encodeRpc({ value: input }));
+    }
+    return new Request(url, { method, headers });
+  }
+  if (prefix === "/rest" && method === "GET") {
     const query = z.record(z.string(), z.unknown()).parse(input ?? {});
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined) url.searchParams.set(key, String(value));

@@ -88,7 +88,9 @@ On `SIGTERM` or `SIGINT` the backend drains instead of dying mid-request:
 1. `/.checkstack/ready` starts returning `503` (`"reason": "shutting down"`) so
    load balancers stop routing to the pod. Optionally the backend waits
    `CHECKSTACK_SHUTDOWN_READINESS_DELAY_MS` here to let endpoint removal propagate.
-2. The server stops accepting new HTTP and WebSocket connections.
+2. The server stops accepting new HTTP and WebSocket connections from outside.
+   Calls it makes to itself on `localhost` are still answered, so requests and
+   queue jobs in progress can finish.
 3. Plugins stop taking new work: telemetry listeners stop, satellite connections
    get a close frame, and AI chat streams end with a "server restarting" event.
 4. Every open WebSocket receives a close frame with code `1001` ("going away"),
@@ -100,13 +102,19 @@ On `SIGTERM` or `SIGINT` the backend drains instead of dying mid-request:
    lets the job currently running finish; a job that cannot finish in time is
    re-delivered by the queue and is not lost. Script sandbox processes that are
    still running when the process exits are killed.
-8. The metrics exporter, the cache and the database pools close and the process
+8. The listener closes, then the metrics exporter, the cache and the database pools close and the process
    exits with code `0`.
 
 A second signal, or exceeding `CHECKSTACK_SHUTDOWN_TIMEOUT_MS` (default 25
 seconds), forces exit with code `1`. The default stays below the Kubernetes
 `terminationGracePeriodSeconds` default of 30 seconds; if you raise the
 timeout, raise the grace period above it.
+
+An error that no code handled is logged with its stack trace and counted in the
+metric `checkstack_process_unhandled_errors_total`. After a rejected promise or a
+broken connection the process keeps running. After any other error the backend goes
+through the same steps and exits with code `1`, so your orchestrator starts it
+again. A satellite behaves the same way.
 
 ```yaml
 spec:

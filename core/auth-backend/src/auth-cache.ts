@@ -173,9 +173,12 @@ export function createNoopAuthCache(): AuthCache {
 export function createAuthCache({
   cacheManager,
   logger,
+  onSessionsRevoked,
 }: {
   cacheManager: CacheManager;
   logger: Logger;
+  /** Called once the markers are written, so a check then sees them. */
+  onSessionsRevoked?: () => Promise<void>;
 }): AuthCache {
   const scope: CachedScope = createCachedScope({
     cacheManager,
@@ -272,6 +275,7 @@ export function createAuthCache({
           }
         }),
       );
+      if (sessionIds.length > 0) await onSessionsRevoked?.();
     },
     isSessionRevoked: async (sessionId) => {
       try {

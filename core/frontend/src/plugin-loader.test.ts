@@ -246,6 +246,33 @@ describe("frontend plugin loader", () => {
     hostPluginRegistry.reset();
   });
 
+  it("syncRemotePlugins follows installs, upgrades and removals it could not hear about", async () => {
+    const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
+    const { loadSinglePlugin, syncRemotePlugins, unloadPlugin } = await import("./plugin-loader");
+    hostPluginRegistry.reset();
+    // The loader still remembers it from the first test of this file.
+    unloadPlugin({ packageName: "remote-plugin" });
+    const ids = () => hostPluginRegistry.getPlugins().map((p) => p.metadata.pluginId);
+    await loadSinglePlugin({ packageName: "@acme/widget", version: "1.0.0" });
+    registerRemotes.mockClear();
+
+    // No answer: nothing changes.
+    mockFetch.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+    await syncRemotePlugins();
+    expect(ids()).toEqual(["widget"]);
+
+    // The endpoint lists only `remote-plugin`.
+    await syncRemotePlugins();
+    expect(ids()).toEqual(["remote-plugin"]);
+    expect(registerRemotes).toHaveBeenCalledTimes(1);
+
+    // Nothing changed since: nothing is loaded again.
+    await syncRemotePlugins();
+    expect(registerRemotes).toHaveBeenCalledTimes(1);
+    unloadPlugin({ packageName: "remote-plugin" });
+    hostPluginRegistry.reset();
+  });
+
   it("replaces the remote with the new version's entry after a reinstall", async () => {
     const { hostPluginRegistry } = await import("@checkstack/frontend-api/host");
     const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");

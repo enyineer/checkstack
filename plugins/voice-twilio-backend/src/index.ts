@@ -9,7 +9,7 @@ import { createTwilioVoiceProvider } from "./provider";
 import { twilioSpeechEntry } from "./speech-entry";
 import * as schema from "./schema";
 import { CALL_ROW_RETENTION_MS, createTwilioCallStore } from "./store";
-import { createWebhookHandler } from "./webhook";
+import { createWebhookHandler, MAX_WEBHOOK_BODY_BYTES } from "./webhook";
 
 /** Hourly: drop call rows past their retention. */
 export const pruneCallsJob = {
@@ -50,6 +50,7 @@ export default createBackendPlugin({
             },
           }),
           path: "/hooks",
+          maxBodyBytes: MAX_WEBHOOK_BODY_BYTES,
         });
 
         env.registerJob({

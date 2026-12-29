@@ -39,7 +39,12 @@ export {
   dbTransactionDurationHistogram,
 } from "./instrumentation";
 
-export { assertRouterGuarded, findUnguardedProcedures } from "./rpc";
+export { installProcessErrorHandlers } from "./process-errors";
+export {
+  assertRouterGuarded,
+  DEFAULT_MAX_REQUEST_BODY_BYTES,
+  findUnguardedProcedures,
+} from "./rpc";
 // The one environment and the one contract check every plugin goes through,
 // shared by the plugin manager and `createTestPlugin`.
 export {

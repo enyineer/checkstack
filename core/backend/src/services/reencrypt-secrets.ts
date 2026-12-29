@@ -1,4 +1,7 @@
+import { z } from "zod";
 import { decrypt, encrypt, isEncrypted } from "@checkstack/backend-api/host";
+import { getPluginSchemaName } from "@checkstack/drizzle-helper";
+import { quoteIdentifier } from "../utils/online-index-builds";
 
 /**
  * Operator tooling to re-encrypt every stored at-rest secret onto the CURRENT
@@ -11,189 +14,248 @@ import { decrypt, encrypt, isEncrypted } from "@checkstack/backend-api/host";
  * value is still encrypted under an OLD key you can never DROP that old key.
  * This routine walks the stored ciphertext, decrypts it (using whichever
  * configured key authenticates) and re-encrypts it with the primary key, so
- * afterwards the operator can safely remove the demoted key from the previous
- * list.
+ * afterwards the operator can safely remove the demoted key.
  *
  * ## What is covered
  *
- * - The local secret backend (`secrets` table) - the `encryptedValue` column.
- * - Config-service `x-secret` fields (`plugin_configs` table) - every string
- *   value anywhere in the stored JSON that is structurally an
- *   `iv:authTag:ciphertext` value (detected with the strict {@link isEncrypted}
- *   check). This is schema-agnostic on purpose: the walker has no access to each
- *   plugin's Zod schema, but `isEncrypted()` only matches genuine ciphertext, so
- *   re-encrypting exactly those values is safe and never mangles plaintext.
+ * Every column in {@link CIPHERTEXT_COLUMNS}: all values that are structurally
+ * ciphertext (the strict {@link isEncrypted}), at any depth of a JSON column.
+ * The walk knows no plugin's Zod schema and needs none.
+ * `scripts/reencrypt-coverage.test.ts` fails when code that encrypts with this
+ * key appears and its storage was not considered here.
  *
  * ## What is NOT covered
  *
  * - Secrets held in EXTERNAL backends (e.g. HashiCorp Vault). Those are not
  *   encrypted by this module's key at all - rotate them through the backend's
  *   own mechanism.
- * - Any other plugin-owned table that stores ciphertext outside the two stores
- *   above. None exist today; if one is added, extend this walker.
+ * - The `secrets` table of the GitOps plugin. Its rows were copied to the local
+ *   secret backend and nothing reads them anymore, so an unreadable value there
+ *   must not stop a rotation.
  *
  * ## Safety
  *
- * - Pure of I/O: the walk logic here only transforms strings via
- *   {@link decrypt}/{@link encrypt}. Storage access is injected so it is fully
- *   unit-testable with a mock. It never logs key material, ciphertext, or
- *   plaintext.
- * - A value that fails to decrypt under ALL configured keys propagates the
- *   `DecryptionError` from {@link decrypt}; the caller decides whether to abort
- *   or continue, and the row is reported as failed.
+ * - It never logs or returns key material, ciphertext or plaintext.
+ * - A value is only replaced while it is still the one that was read, so a
+ *   change made by a running instance is never overwritten.
  */
 
-/** A re-encryptable secret row from the local `secrets` table. */
-export interface SecretValueRow {
-  id: string;
-  encryptedValue: string;
+/** One database column that holds ciphertext. */
+export interface CiphertextColumn {
+  /** What an operator calls it. */
+  title: string;
+  /** The plugin that owns the table; undefined for a table of the core. */
+  pluginId?: string;
+  table: string;
+  /** The columns that name a row. */
+  key: string[];
+  column: string;
+  type: "text" | "jsonb";
 }
 
-/** A re-encryptable config row from the `plugin_configs` table. */
-export interface PluginConfigRow {
-  pluginId: string;
-  configId: string;
-  data: unknown;
+/**
+ * The plugins are named, not imported: this runs from the command line without
+ * loading a plugin, and the platform must not depend on them.
+ */
+export const CIPHERTEXT_COLUMNS: CiphertextColumn[] = [
+  {
+    title: "Plugin settings",
+    table: "plugin_configs",
+    key: ["plugin_id", "config_id"],
+    column: "data",
+    type: "jsonb",
+  },
+  {
+    title: "Local secret store",
+    pluginId: "secrets-backend-local",
+    table: "secrets",
+    key: ["id"],
+    column: "encrypted_value",
+    type: "text",
+  },
+  {
+    title: "GitOps provider tokens",
+    pluginId: "gitops",
+    table: "providers",
+    key: ["id"],
+    column: "auth_token",
+    type: "text",
+  },
+  {
+    title: "GitOps provider settings",
+    pluginId: "gitops",
+    table: "providers",
+    key: ["id"],
+    column: "config",
+    type: "jsonb",
+  },
+];
+
+export interface ReencryptClient {
+  query: (
+    sql: string,
+    params?: unknown[],
+  ) => Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }>;
 }
 
-/** Storage operations the walker needs. Injected so it is mockable in tests. */
-export interface ReencryptStore {
-  listSecretRows(): Promise<SecretValueRow[]>;
-  updateSecretValue(args: { id: string; encryptedValue: string }): Promise<void>;
-  listPluginConfigRows(): Promise<PluginConfigRow[]>;
-  updatePluginConfigData(args: {
-    pluginId: string;
-    configId: string;
-    data: unknown;
-  }): Promise<void>;
-}
-
-/** Per-store tally of what the walk touched. */
+/** What the walk did to one column. */
 export interface ReencryptCounts {
-  /** Rows scanned. */
+  title: string;
+  /** False when the owning plugin has never run on this database. */
+  installed: boolean;
+  /** Rows with a value. */
   scanned: number;
   /** Rows that had at least one ciphertext re-encrypted onto the primary key. */
   reencrypted: number;
-  /** Rows skipped because they held no (or empty) ciphertext. */
+  /** Rows without ciphertext. */
   skipped: number;
-  /**
-   * Identifiers of rows whose ciphertext could not be decrypted with ANY
-   * configured key. These are surfaced, never silently passed through.
-   */
+  /** Rows with a value that no configured key decrypts. Surfaced, never passed over. */
   failed: string[];
+  /** Rows that changed while this ran; another run takes them along. */
+  changed: string[];
 }
 
-export interface ReencryptResult {
-  secrets: ReencryptCounts;
-  pluginConfigs: ReencryptCounts;
-}
-
-/** Re-encrypt one ciphertext string onto the primary key. */
-const rotateValue = (value: string): string => encrypt(decrypt(value));
+/** Every string literal of a JSON text, with its content as group 1. */
+const JSON_STRING = /"((?:[^"\\]|\\.)*)"/g;
 
 /**
- * Recursively walk a JSON value and re-encrypt every string that is structurally
- * an encrypted value. Returns the transformed value plus whether anything
- * changed and any decrypt failures (by JSON path) encountered.
+ * Re-encrypt the ciphertext in one stored value. A JSON column is edited as
+ * text, which keeps everything else exactly as it was (key order, numbers a
+ * JavaScript number cannot hold); ciphertext needs no escaping in JSON.
  */
-const rotateJsonValue = (
-  value: unknown,
-  path: string
-): { value: unknown; changed: boolean; failures: string[] } => {
-  if (typeof value === "string") {
-    if (!isEncrypted(value)) return { value, changed: false, failures: [] };
-    try {
-      return { value: rotateValue(value), changed: true, failures: [] };
-    } catch {
-      return { value, changed: false, failures: [path || "(root)"] };
-    }
-  }
-
-  if (Array.isArray(value)) {
-    let changed = false;
-    const failures: string[] = [];
-    const next = value.map((item, index) => {
-      const r = rotateJsonValue(item, `${path}[${index}]`);
-      if (r.changed) changed = true;
-      failures.push(...r.failures);
-      return r.value;
-    });
-    return { value: changed ? next : value, changed, failures };
-  }
-
-  if (value !== null && typeof value === "object") {
-    let changed = false;
-    const failures: string[] = [];
-    const entries = Object.entries(value);
-    const next: Record<string, unknown> = {};
-    for (const [key, item] of entries) {
-      const r = rotateJsonValue(item, path ? `${path}.${key}` : key);
-      if (r.changed) changed = true;
-      failures.push(...r.failures);
-      next[key] = r.value;
-    }
-    return { value: changed ? next : value, changed, failures };
-  }
-
-  return { value, changed: false, failures: [] };
-};
-
-/**
- * Re-encrypt every stored secret onto the current primary key. Storage access
- * is injected via {@link ReencryptStore} so this is unit-testable without a DB.
- */
-export const reencryptAllSecrets = async ({
-  store,
+export function rotateStoredValue({
+  value,
+  type,
 }: {
-  store: ReencryptStore;
-}): Promise<ReencryptResult> => {
-  // --- Local secret backend (`secrets` table) ---
-  const secretRows = await store.listSecretRows();
-  const secrets: ReencryptCounts = {
-    scanned: secretRows.length,
+  value: string;
+  type: CiphertextColumn["type"];
+}): { value: string; failed: boolean } {
+  let failed = false;
+  const rotate = (candidate: string): string => {
+    if (!isEncrypted(candidate)) return candidate;
+    try {
+      return encrypt(decrypt(candidate));
+    } catch {
+      failed = true;
+      return candidate;
+    }
+  };
+  const next =
+    type === "text"
+      ? rotate(value)
+      : value.replaceAll(
+          JSON_STRING,
+          (_literal, content: string) => `"${rotate(content)}"`,
+        );
+  return { value: next, failed };
+}
+
+async function exists({
+  client,
+  kind,
+  name,
+}: {
+  client: ReencryptClient;
+  kind: "to_regnamespace" | "to_regclass";
+  name: string;
+}): Promise<boolean> {
+  const { rows } = await client.query(`SELECT ${kind}($1) IS NOT NULL AS present`, [
+    name,
+  ]);
+  return rows[0]?.present === true;
+}
+
+/** Every column is selected as text; a key column is never null. */
+const storedRowsSchema = z.array(z.record(z.string(), z.string()));
+
+async function reencryptColumn({
+  client,
+  target,
+}: {
+  client: ReencryptClient;
+  target: CiphertextColumn;
+}): Promise<ReencryptCounts> {
+  const counts: ReencryptCounts = {
+    title: target.title,
+    installed: true,
+    scanned: 0,
     reencrypted: 0,
     skipped: 0,
     failed: [],
+    changed: [],
   };
-  for (const row of secretRows) {
-    if (!row.encryptedValue || !isEncrypted(row.encryptedValue)) {
-      secrets.skipped += 1;
+  const schema = quoteIdentifier({
+    name:
+      target.pluginId === undefined
+        ? "public"
+        : getPluginSchemaName(target.pluginId),
+  });
+  if (!(await exists({ client, kind: "to_regnamespace", name: schema }))) {
+    return { ...counts, installed: false };
+  }
+  const table = `${schema}.${quoteIdentifier({ name: target.table })}`;
+  // The plugin runs here, so its table must be there: never report success for
+  // a store that was not looked at.
+  if (!(await exists({ client, kind: "to_regclass", name: table }))) {
+    throw new Error(
+      `The table ${table} (${target.title}) does not exist. Start this version of Checkstack once, so its migrations run, and try again.`,
+    );
+  }
+
+  const column = quoteIdentifier({ name: target.column });
+  const key = target.key.map((name) => quoteIdentifier({ name }));
+  const { rows } = await client.query(
+    `SELECT ${key.map((name, index) => `${name}::text AS "k${index}"`).join(", ")}, ${column}::text AS "value"
+       FROM ${table} WHERE ${column} IS NOT NULL`,
+  );
+  counts.scanned = rows.length;
+  for (const row of storedRowsSchema.parse(rows)) {
+    const id = key.map((_, index) => row[`k${index}`]);
+    const before = row.value;
+    const { value, failed } = rotateStoredValue({
+      value: before,
+      type: target.type,
+    });
+    if (failed) counts.failed.push(id.join("/"));
+    if (value === before) {
+      if (!failed) counts.skipped += 1;
       continue;
     }
-    try {
-      const encryptedValue = rotateValue(row.encryptedValue);
-      await store.updateSecretValue({ id: row.id, encryptedValue });
-      secrets.reencrypted += 1;
-    } catch {
-      secrets.failed.push(row.id);
-    }
+    const updated = await client.query(
+      `UPDATE ${table} SET ${column} = $1::${target.type}
+        WHERE ${column}::text = $2 AND ${key.map((name, index) => `${name}::text = $${index + 3}`).join(" AND ")}`,
+      [value, before, ...id],
+    );
+    if (updated.rowCount === 1) counts.reencrypted += 1;
+    else counts.changed.push(id.join("/"));
   }
+  return counts;
+}
 
-  // --- Config-service `x-secret` fields (`plugin_configs` table) ---
-  const configRows = await store.listPluginConfigRows();
-  const pluginConfigs: ReencryptCounts = {
-    scanned: configRows.length,
-    reencrypted: 0,
-    skipped: 0,
-    failed: [],
+/**
+ * Re-encrypt every stored secret onto the current primary key.
+ *
+ * Throws when a store that must be there is not, so a caller never reads
+ * "nothing to do" from a database it could not look into.
+ */
+export async function reencryptAllSecrets({
+  client,
+}: {
+  client: ReencryptClient;
+}): Promise<{ columns: ReencryptCounts[]; complete: boolean }> {
+  const columns: ReencryptCounts[] = [];
+  for (const target of CIPHERTEXT_COLUMNS) {
+    columns.push(await reencryptColumn({ client, target }));
+  }
+  if (!columns.some((column, index) => column.installed && CIPHERTEXT_COLUMNS[index].pluginId)) {
+    throw new Error(
+      "Checkstack has stored nothing in this database. Check that DATABASE_URL names the database Checkstack uses.",
+    );
+  }
+  return {
+    columns,
+    complete: columns.every(
+      ({ failed, changed }) => failed.length === 0 && changed.length === 0,
+    ),
   };
-  for (const row of configRows) {
-    const { value, changed, failures } = rotateJsonValue(row.data, "");
-    const rowKey = `${row.pluginId}/${row.configId}`;
-    if (failures.length > 0) {
-      pluginConfigs.failed.push(rowKey);
-    }
-    if (changed) {
-      await store.updatePluginConfigData({
-        pluginId: row.pluginId,
-        configId: row.configId,
-        data: value,
-      });
-      pluginConfigs.reencrypted += 1;
-    } else if (failures.length === 0) {
-      pluginConfigs.skipped += 1;
-    }
-  }
-
-  return { secrets, pluginConfigs };
-};
+}

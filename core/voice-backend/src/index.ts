@@ -7,7 +7,6 @@ import { hostServices } from "@checkstack/backend-api/host";
 import { runUpgradeStep, isStale,
   createBackendPlugin,
   coreServices,
-  DEFAULT_MAX_REQUEST_BODY_BYTES,
   type EmitHookFn,
   createOwnedRegistry,
   namesToResources,
@@ -539,10 +538,7 @@ export default createBackendPlugin({
             logger,
           }),
           path: SPEECH_UPLOAD_ROUTE,
-          maxBodyBytes: Math.max(
-            SPEECH_UPLOAD_MAX_BYTES,
-            DEFAULT_MAX_REQUEST_BODY_BYTES,
-          ),
+          maxBodyBytes: SPEECH_UPLOAD_MAX_BYTES,
         });
         // The offline bundle lists every pinned artifact of every local entry.
         env.getExtensionPoint(pinnedArtifactExtensionPoint).register({

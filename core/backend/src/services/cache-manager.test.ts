@@ -578,6 +578,7 @@ describe("CacheManagerImpl: following a switch made on another pod", () => {
     await podA.loadConfiguration();
     await podB.loadConfiguration();
     expect(podB.getActivePlugin()).toBe("memory");
+    expect(podB.getProvider().isShared?.()).toBe(false);
     const bMemory = instances[1]!;
 
     await podA.setActiveBackend({ pluginId: "redis", config: {} });
@@ -586,6 +587,7 @@ describe("CacheManagerImpl: following a switch made on another pod", () => {
 
     await podB.pollOnce();
     expect(podB.getActivePlugin()).toBe("redis");
+    expect(podB.getProvider().isShared?.()).toBe(true);
     expect(bMemory.closed).toBe(true);
     await podB.getProvider().set({ key: "k", value: 1 });
     expect(instances.at(-1)?.store.get("k")).toBe(1);
@@ -595,6 +597,44 @@ describe("CacheManagerImpl: following a switch made on another pod", () => {
     const count = instances.length;
     await podB.pollOnce();
     expect(instances).toHaveLength(count);
+  });
+});
+
+describe("CacheManagerImpl: a switch made elsewhere while the database fails", () => {
+  it("keeps the old cache and follows on the next poll", async () => {
+    const registry = new CachePluginRegistryImpl();
+    const instances: ObservableProvider[] = [];
+    registry.register({
+      plugin: observablePlugin({ id: "memory", isDefault: true, instances }),
+      owner: { pluginId: "cache-memory", firstParty: true },
+    });
+    const shared = new StubConfigService();
+    const failing = new StubConfigService();
+    failing.store = shared.store;
+    const podA = new CacheManagerImpl(registry, shared, createMockLogger() as unknown as Logger);
+    const podB = new CacheManagerImpl(registry, failing, createMockLogger() as unknown as Logger);
+    await podA.loadConfiguration();
+    await podB.loadConfiguration();
+    const old = instances[1]!;
+    await podA.setActiveBackend({ pluginId: "memory", config: {} });
+
+    const read = failing.get.bind(failing);
+    let failures = 1;
+    failing.get = async (args) => {
+      if (args.id === "memory" && failures-- > 0) throw new Error("database restart");
+      return read(args);
+    };
+    await podB.pollOnce();
+    expect(failures).toBe(0);
+    await podB.getProvider().set({ key: "k", value: 1 });
+    expect(old.store.get("k")).toBe(1);
+    expect(old.closed).toBe(false);
+
+    await podB.pollOnce();
+    expect(old.closed).toBe(true);
+    await podB.getProvider().set({ key: "k", value: 2 });
+    expect(await podB.getProvider().get<number>({ key: "k" })).toBe(2);
+    expect(old.store.get("k")).toBe(1);
   });
 });
 

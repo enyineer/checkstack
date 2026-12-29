@@ -51,6 +51,12 @@ The two-minute pre-flight check:
 
 Upgrades that add an index to an existing table, such as the health-check run history, build it online automatically while the platform starts. The index is created with `CREATE INDEX CONCURRENTLY`, so writes to the table are not blocked, and the log shows each index with its table and build time. You do not run any SQL beforehand. On very large tables the build can take minutes and startup waits for it. If you run several replicas, one builds the index and the others wait for it to finish.
 
+## Database servers in another time zone
+
+Checkstack works in UTC on every database connection, whatever time zone the PostgreSQL server uses. The reference compose file and most managed databases are on UTC already, so nothing changes there.
+
+Releases before 1.0 stored times in the zone of the server. If your server is not on UTC (`SHOW timezone;` in `psql`), times stored before the upgrade stay shifted by the server's offset. On a server east of UTC the newest of them lie in the future for that many hours after the upgrade, so give a check until then before you rely on its status and history. Times stored after the upgrade are correct.
+
 ## The upgrade itself
 
 ### Docker Compose

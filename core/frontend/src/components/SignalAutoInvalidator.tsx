@@ -6,7 +6,10 @@ import {
   type ForeignSignalsMetadata,
 } from "@checkstack/frontend-api";
 import { getExtensionOwner } from "@checkstack/frontend-api/host";
-import { useSubscribeAllSignals } from "@checkstack/signal-frontend";
+import {
+  useSignalReconnected,
+  useSubscribeAllSignals,
+} from "@checkstack/signal-frontend";
 import {
   createInvalidationCoalescer,
   globalTimerScheduler,
@@ -14,6 +17,7 @@ import {
 } from "./invalidation-coalescer";
 import {
   invalidationBucketKey,
+  pluginIdsInCache,
   queryMatchesResource,
   resolveEnvelopeResourceId,
   type InvalidationTarget,
@@ -68,6 +72,9 @@ const INVALIDATION_WINDOW_MS = 300;
  * blanket invalidation). Invalidation is idempotent, so this is
  * correctness-preserving - it only removes redundant, mutually-cancelling
  * in-flight refetches.
+ *
+ * When the live connection comes back after an interruption, the queries of
+ * every plugin are invalidated the same way.
  *
  * Renders nothing. Mount once near the QueryClientProvider so its useQueryClient
  * call resolves to the same client used by the rest of the app.
@@ -150,6 +157,14 @@ export function SignalAutoInvalidator(): React.ReactNode {
       for (const subscriberPluginId of subscriberPluginIds) {
         coalescer.schedule({ job: { pluginId: subscriberPluginId } });
       }
+    }
+  });
+
+  // Signals sent while the connection was down are not repeated, so every
+  // plugin with data on the page may have changed.
+  useSignalReconnected(() => {
+    for (const pluginId of pluginIdsInCache({ queryClient })) {
+      bufferRef.current?.submit({ pluginId });
     }
   });
 

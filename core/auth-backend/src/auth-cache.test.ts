@@ -327,3 +327,21 @@ describe("AuthCache revoked-session markers", () => {
     expect(await cache.isSessionRevoked("s1")).toBe(false);
   });
 });
+
+describe("AuthCache.markSessionsRevoked", () => {
+  it("announces a revocation after its markers can be read, and nothing when none was", async () => {
+    const provider = createMemoryProvider();
+    const seen: boolean[] = [];
+    const cache = createAuthCache({
+      cacheManager: createManager(provider),
+      logger: silentLogger,
+      onSessionsRevoked: async () => {
+        seen.push(await cache.isSessionRevoked("s1"));
+      },
+    });
+    await cache.markSessionsRevoked([]);
+    expect(seen).toEqual([]);
+    await cache.markSessionsRevoked(["s1", "s2"]);
+    expect(seen).toEqual([true]);
+  });
+});

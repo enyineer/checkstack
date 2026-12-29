@@ -77,7 +77,7 @@ export function declareTopLevelMount({
  * The body limit a top-level mount declared for `pathname`, or undefined when
  * the path is not under a mount (or the mount declared none). Unlike the plugin
  * handler limits this may be LOWER than the platform default: a token endpoint
- * accepts a few KB, never a 128 MiB body.
+ * accepts a few KB, not what a procedure does.
  */
 export function topLevelBodyLimit({
   pathname,

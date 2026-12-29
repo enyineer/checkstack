@@ -564,7 +564,21 @@ export default createBackendPlugin({
         // distributed provider), replacing the old broadcast-hook coherence.
         // Held in a local const too so it can be passed where TS can't narrow the
         // mutable module-level `authCache`.
-        const resolvedAuthCache = createAuthCache({ cacheManager, logger });
+        const resolvedAuthCache = createAuthCache({
+          cacheManager,
+          logger,
+          // Every instance closes the live connections of those sign-ins.
+          onSessionsRevoked: async () => {
+            try {
+              await emitHookRef?.({ hook: coreHooks.signInsRevoked, payload: {} });
+            } catch (error) {
+              // Each instance also checks its connections every few minutes.
+              logger.warn(
+                `Failed to announce revoked sign-ins: ${extractErrorMessage(error)}`,
+              );
+            }
+          },
+        });
         authCache = resolvedAuthCache;
 
         await settleRegistration({

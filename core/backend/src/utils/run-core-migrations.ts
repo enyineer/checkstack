@@ -5,6 +5,7 @@ import {
   advisoryMigrationLock,
   type MigrationLock,
 } from "./run-plugin-migrations";
+import { readPendingMigrations } from "./online-index-builds";
 
 /**
  * Lock key of the core chain. Plugin chains key on their `plugin_*` schema, so
@@ -25,6 +26,11 @@ const CORE_MIGRATION_LOCK_KEY = "core";
  * The lock is a session lock held on ONE pinned connection for the whole pass,
  * and the migrator runs on that same connection. A pod that waits polls
  * (`advisoryMigrationLock`), then finds the chain applied and does nothing.
+ *
+ * Connections run in UTC (see `database-client.ts`), but earlier releases wrote
+ * `now()` in the zone of the server. A pending migration that reads
+ * `current_setting('TimeZone')` converts such values, so it runs in the
+ * server's own zone.
  */
 export async function runCoreMigrations({
   pool,
@@ -40,11 +46,28 @@ export async function runCoreMigrations({
   const client = await pool.connect();
   let lockHeld = false;
   let discardClient = false;
+  let needsServerZone = false;
   try {
     await migrationLock.acquire({ client, schema: CORE_MIGRATION_LOCK_KEY });
     lockHeld = true;
+    const pending = await readPendingMigrations({
+      client,
+      schema: "drizzle",
+      migrationsFolder,
+    });
+    needsServerZone = pending.some(({ statements }) =>
+      statements.some((sql) => sql.includes("current_setting('TimeZone')")),
+    );
+    if (needsServerZone) await client.query("RESET TIME ZONE");
     await migrate(drizzle(client), { migrationsFolder });
   } finally {
+    if (needsServerZone) {
+      try {
+        await client.query("SET TIME ZONE 'UTC'");
+      } catch {
+        discardClient = true;
+      }
+    }
     if (lockHeld) {
       try {
         await migrationLock.release({ client, schema: CORE_MIGRATION_LOCK_KEY });

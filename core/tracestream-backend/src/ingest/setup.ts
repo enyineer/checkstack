@@ -35,6 +35,7 @@ import {
   createIngestTokenCache,
   ingestTokenCacheKey,
   ingestTokenMissKey,
+  MAX_COMPRESSED_BYTES,
   type IngestAuthenticator,
 } from "@checkstack/ingest-utils";
 import {
@@ -200,11 +201,13 @@ export function registerIngest(deps: RegisterIngestDeps): IngestHandle {
   rpc.registerHttpHandler({
     handler: createOtlpTracesHandler({ auth, configResolver, pipeline, recordSeen, logger }),
     path: "/v1/traces",
+    maxBodyBytes: MAX_COMPRESSED_BYTES,
   }
   );
   rpc.registerHttpHandler({
     handler: createNativeTracesHandler({ auth, configResolver, pipeline, recordSeen, logger }),
     path: "/ingest",
+    maxBodyBytes: MAX_COMPRESSED_BYTES,
   }
   );
 

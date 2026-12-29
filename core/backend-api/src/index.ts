@@ -145,7 +145,6 @@ export {
   isServiceAllowedByScope,
   readScopeOf,
   resolveCallerReadScope,
-  DEFAULT_MAX_REQUEST_BODY_BYTES,
   implementContract,
   type EmitHookFn,
   type BroadcastSignalFn,

@@ -802,6 +802,11 @@ export function createMcpRequestHandler({
     const toolset = resolveMcpToolset({ url: req.url });
     const principal: AuthUser | undefined = await auth.authenticate(req);
 
+    // Every MCP request needs a token: the client must authorize first, and
+    // nothing is answered for an anonymous caller. Its body is not even read,
+    // so the answer names no request id.
+    if (!principal) return unauthorized(null);
+
     let payload: JsonRpcRequest;
     try {
       payload = (await req.json()) as JsonRpcRequest;
@@ -813,10 +818,6 @@ export function createMcpRequestHandler({
 
     const id = payload.id ?? null;
     const params = payload.params;
-
-    // Every MCP request needs a token: the client must authorize first, and
-    // nothing is answered for an anonymous caller.
-    if (!principal) return unauthorized(id);
 
     // Notifications carry no id and get no body.
     if (payload.method.startsWith("notifications/")) {

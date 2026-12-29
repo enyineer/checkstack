@@ -43,7 +43,7 @@ Work that was due while Checkstack was not running is caught up when it starts:
 
 To run more than one replica:
 
-1. Select the BullMQ queue (it needs a Redis server) instead of the default in-memory queue, which is per process and does not coordinate work across replicas. Waiting jobs and schedules move over when you save, and the other replicas follow within seconds. Keep Redis' `maxmemory-policy` at `noeviction` (its default), or it may drop jobs.
+1. Select the BullMQ queue (it needs a Redis server) instead of the default in-memory queue, which is per process and does not coordinate work across replicas. Waiting jobs and schedules move over when you save, and the other replicas follow within seconds. Keep Redis' `maxmemory-policy` at `noeviction` (its default), or it may drop jobs. Give Redis a persistent volume (or a replica with the same data) too: the jobs that wait and the schedules live only there. When Redis comes back empty, Checkstack creates the schedules again within about a minute, but the jobs that waited are lost.
 2. Use a multi-instance cache plugin (e.g. Redis) for the same reason. Together the two need four Redis connections per replica: three for the queue, one for the cache. Count twice as many during a rolling update.
 3. Set `INTERNAL_URL` on each replica to a cluster-internal address so internal RPC skips the external load balancer. See [Configuration reference](/checkstack/user-guide/reference/configuration/#core).
 4. Make sure all replicas read from the same Postgres database and use the same `ENCRYPTION_MASTER_KEY` and `BETTER_AUTH_SECRET`.

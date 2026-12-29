@@ -44,6 +44,7 @@ import {
   groupQueuePrefix,
   groupRegistryKey,
   moveLockKey,
+  storageIdKey,
   toBullPriority,
 } from "./keys";
 import type { RedisConnectionPool, RedisConnections } from "./redis-connections";
@@ -923,6 +924,17 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     return scheduler.pattern
       ? { ...details, cronPattern: scheduler.pattern }
       : { ...details, intervalSeconds: (scheduler.every ?? 0) / SECOND };
+  }
+
+  async storageId(): Promise<string> {
+    await this.ready();
+    const { producer } = this.redis;
+    const key = storageIdKey({ keyPrefix: this.config.keyPrefix });
+    // Two commands: `SET` takes `NX` and `GET` together only from Redis 7 on.
+    await producer.set(key, crypto.randomUUID(), "NX");
+    const id = await producer.get(key);
+    if (!id) throw new Error("Redis did not keep the id of its data.");
+    return id;
   }
 
   // ─── Switching to another backend ───────────────────────────────────────

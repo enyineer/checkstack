@@ -106,6 +106,17 @@ describe.skipIf(!process.env.CHECKSTACK_IT)("Redis connections of a pod", () => 
     release();
   }, 60_000);
 
+  it("names its data the same for every pod until Redis loses it", async () => {
+    const [a, b] = [pod()("q"), pod()("other")];
+    const id = await a.storageId?.();
+    expect(id).toBeString();
+    expect(await b.storageId?.()).toBe(id!);
+    await deleteRedisKeys({ start: keyPrefix });
+    const after = await b.storageId?.();
+    expect(after).not.toBe(id);
+    expect(await a.storageId?.()).toBe(after!);
+  });
+
   it("a job reaches an idle worker at once", async () => {
     const open = pod();
     const others = Array.from({ length: 20 }, (_, index) => open(`other${index}`));

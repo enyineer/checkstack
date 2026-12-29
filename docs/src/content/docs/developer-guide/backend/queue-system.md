@@ -273,12 +273,12 @@ Start from the scaffold: `bun run create` (or `bunx create-checkstack-plugin`) h
 A backend is a `QueuePlugin`: metadata, a versioned config, declared capabilities and a factory for `Queue` objects.
 
 ```ts
-import { secret, Versioned } from "@checkstack/common";
+import { field, secret, Versioned } from "@checkstack/common";
 import type { CreateQueueArgs, Queue, QueuePlugin } from "@checkstack/queue-api";
 import { z } from "zod";
 
 const configSchema = z.object({
-  servers: z.string().min(1).max(1000).describe("NATS server addresses"),
+  servers: field.text({ destination: true }).min(1).max(1000).describe("NATS server addresses"),
   password: secret().max(4096).optional().describe("Password"),
   concurrency: z
     .number()
@@ -316,7 +316,7 @@ export class NatsQueuePlugin implements QueuePlugin<NatsConfig> {
 }
 ```
 
-A secret needs `secret()`: a plain string is stored unencrypted. Every string and number needs bounds and a description, or the platform refuses the backend.
+A secret needs `secret()`: a plain string is stored unencrypted. Mark each field that says where the backend connects with `destination: true` (`field.text`) or `"x-destination": true` (`configString`, `configNumber`): the platform then asks for the secret again when that field changes, instead of sending the stored one to another server. Every string and number needs bounds and a description, or the platform refuses the backend.
 
 Register it from an `init` that declares the contribution, so it exists before the first plugin asks for a queue, and fold the [instance namespace](/checkstack/developer-guide/architecture/parallel-instances/) into every name on the server:
 
@@ -343,6 +343,7 @@ register(env) {
 - **Retries belong to the group.** One group's retry must not reach the others. `retryDelaySeconds` gives the waits.
 - **Repeating `scheduleRecurring` is normal.** Every instance does it at every boot. It must not add a run, move the next one, or drop one that is due.
 - **Report a failed connection, do not throw it.** `testConnection` resolves to `{ ok: false, message, details }` when the server cannot be used, and leaves nothing behind there.
+- **`storageId`** (optional) names the data the queue works on. Implement it when the storage can lose its data while the platform keeps running: the platform compares it once a minute and creates the recurring schedules again when it changed. Leave it out when the data ends with the process.
 - **`movePending` and `importPending`** carry the waiting jobs when an administrator changes the backend. Several instances call `movePending` at once.
 - **Schedules are not optional.** The scheduled jobs of every plugin use them. `nextCronRun` gives the next time of a cron pattern when your broker has no schedules.
 - **Keep `dueAt`.** A retry, a restart and a move to another backend do not make a job younger.

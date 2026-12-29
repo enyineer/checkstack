@@ -7,6 +7,7 @@ import { RPCLink } from "@orpc/client/fetch";
 import { proc, testPluginMetadata } from "@checkstack/common";
 import {
   coreServices,
+  legacyRename,
   implementContract,
   type AuthService,
   type RpcContext,
@@ -21,6 +22,7 @@ import {
   registerRestRoute,
 } from "./api-router";
 import { registerVersionedRouter } from "./versioned-router";
+import { clearPluginLegacyApi, setPluginLegacyApi } from "./legacy-api-dispatch";
 import { generateOpenApiSpec } from "../openapi-router";
 import { classifyPublicHostRequest } from "../public-host/routing";
 
@@ -142,6 +144,50 @@ registerVersionedRouter({
   contract: buildContract(),
 });
 
+let flagWrites = 0;
+const flagContract = {
+  setFlag: proc({
+    operationType: "mutation",
+    userType: "public",
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
+    access: [],
+  })
+    .input(z.object({}))
+    .output(z.object({ on: z.boolean() })),
+  getFlag: proc({
+    operationType: "query",
+    userType: "public",
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
+    access: [],
+  })
+    .input(z.object({}))
+    .output(z.object({ on: z.boolean() })),
+};
+const flagOs = implementContract(flagContract);
+metadataRegistry.set("flags", testPluginMetadata({ pluginId: "flags" }));
+registerVersionedRouter({
+  routers,
+  contracts,
+  metadata: testPluginMetadata({ pluginId: "flags" }),
+  router: flagOs.router({
+    setFlag: flagOs.setFlag.handler(async () => {
+      flagWrites += 1;
+      return { on: true };
+    }),
+    getFlag: flagOs.getFlag.handler(async () => ({ on: true })),
+  }),
+  contract: flagContract,
+});
+setPluginLegacyApi({
+  pluginId: "flags",
+  legacyApi: {
+    writeFlag: legacyRename({ to: "setFlag" }),
+    readFlag: legacyRename({ to: "getFlag" }),
+  },
+});
+
 const app = new Hono();
 registerApiRoute(
   app,
@@ -166,6 +212,7 @@ const baseUrl = `http://localhost:${listening.port}`;
 
 afterAll(() => {
   listening.stop(true);
+  clearPluginLegacyApi({ pluginId: "flags" });
 });
 
 function rpcClient(base: string) {
@@ -173,6 +220,35 @@ function rpcClient(base: string) {
     whoami: () => Promise<{ version: number }>;
   };
 }
+
+describe("a GET, which a link on any site can start", () => {
+  const input = encodeURIComponent(JSON.stringify({ json: {} }));
+
+  test("never reaches a mutation, under its current or its 0.x name", async () => {
+    for (const prefix of ["/api", "/rest"]) {
+      for (const path of ["flags/v1/setFlag", "flags/setFlag", "flags/writeFlag"]) {
+        const response = await fetch(`${baseUrl}${prefix}/${path}?data=${input}`, {
+          headers: { "sec-fetch-site": "cross-site" },
+        });
+        expect([404, 405]).toContain(response.status);
+      }
+    }
+    expect(flagWrites).toBe(0);
+
+    const post = await fetch(`${baseUrl}/api/flags/writeFlag`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ json: {} }),
+    });
+    expect(post.status).toBe(200);
+    expect(flagWrites).toBe(1);
+  });
+
+  test("still serves a query under its 0.x name", async () => {
+    const response = await fetch(`${baseUrl}/api/flags/readFlag?data=${input}`);
+    expect(await response.json()).toEqual({ json: { on: true } });
+  });
+});
 
 describe("/api (oRPC wire protocol)", () => {
   test("serves each version at /api/<plugin>/v<N>", async () => {

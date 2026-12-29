@@ -24,6 +24,18 @@ import { extractErrorMessage } from "@checkstack/common";
  *    COPY of the migrations folder, so the transactional migration is a no-op
  *    for them.
  *
+ * A UNIQUE index is the exception when a pending statement writes the table's
+ * rows before the index is created (a renumbering, a de-duplication): the index
+ * belongs AFTER that write, so the transactional migration keeps it. Built
+ * early, it would make a write that swaps values between rows fail, because
+ * Postgres checks a unique index row by row. What an earlier version left behind
+ * by building such an index early is cleaned up first, so a database whose
+ * migration failed that way continues on the next start.
+ *
+ * An index that a pending statement drops or renames before creating it anew is
+ * left alone completely: the one in the database is the released one, which that
+ * statement expects to find.
+ *
  * The committed files are never touched. Drizzle only compares `created_at`
  * (the journal's `when`) of the latest applied migration against each
  * migration's `when` to decide what is pending; the stored `hash` is written but
@@ -63,6 +75,67 @@ const ALTER_TABLE_PATTERN = new RegExp(
 
 /** A statement that drops or renames something: never reorder around it. */
 const DROP_OR_RENAME_PATTERN = /\b(?:DROP\s+COLUMN|RENAME)\b/i;
+
+/** A statement that drops or renames anything at all. */
+const DROP_OR_RENAME_ANY_PATTERN = /\b(?:DROP|RENAME)\b/i;
+
+/** A referential action (`ON DELETE CASCADE`), which is not a write itself. */
+const REFERENTIAL_ACTION_PATTERN = /\bON\s+(?:DELETE|UPDATE)\b/gi;
+
+/** SQL that changes rows, also inside a CTE or a `DO` block. */
+const ROW_WRITE_PATTERN =
+  /\b(?:UPDATE|INSERT\s+INTO|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE)\b/i;
+
+/**
+ * True when `statement` changes rows and names `tableName` anywhere (also in a
+ * string literal of dynamic SQL). A table that is only read counts as well:
+ * being wrong that way costs an online build, never a failed migration.
+ */
+function mayWriteTable({
+  statement,
+  tableName,
+}: {
+  statement: string;
+  tableName: string;
+}): boolean {
+  const sql = withoutComments({ statement }).replaceAll(
+    REFERENTIAL_ACTION_PATTERN,
+    "",
+  );
+  return ROW_WRITE_PATTERN.test(sql) && mentionsName({ sql, name: tableName });
+}
+
+/**
+ * True when `statement` drops or renames something and names `indexName`. Being
+ * wrong costs an online build, never a failed migration.
+ */
+function mayRemoveIndex({
+  statement,
+  indexName,
+}: {
+  statement: string;
+  indexName: string;
+}): boolean {
+  const sql = withoutComments({ statement });
+  return (
+    DROP_OR_RENAME_ANY_PATTERN.test(sql) &&
+    mentionsName({ sql, name: indexName })
+  );
+}
+
+function withoutComments({ statement }: { statement: string }): string {
+  return statement.replaceAll(/--[^\n]*/g, "");
+}
+
+/** True when `sql` names `name` anywhere, also inside a string literal. */
+function mentionsName({ sql, name }: { sql: string; name: string }): boolean {
+  const text = sql.toLowerCase();
+  const wanted = name.toLowerCase();
+  // A name that is not one plain word (quoted, with a space) is matched as text.
+  return /^[a-z0-9_$]+$/.test(wanted)
+    ? new Set<string>(text.match(/[a-z0-9_$]+/g)).has(wanted)
+    : text.includes(wanted);
+}
 
 /** Split off leading `--` comment lines (drizzle never emits them, hand SQL may). */
 function splitLeadingComments({ statement }: { statement: string }): {
@@ -273,6 +346,17 @@ export interface OnlineIndexCandidate {
    * batch order. They are added before the online build.
    */
   addColumns: PendingAddColumn[];
+  /**
+   * True for a UNIQUE index whose table an earlier pending statement writes: it
+   * is not built online, the migration creates it after that write.
+   */
+  afterPendingWrite: boolean;
+  /**
+   * True when an earlier pending statement drops or renames an index of this
+   * name: the migration replaces the index itself, and one that exists now is
+   * not a leftover.
+   */
+  replacesExisting: boolean;
 }
 
 interface StatementRef {
@@ -355,6 +439,20 @@ export function selectOnlineIndexCandidates({
           mode: "if-not-exists",
         }),
         addColumns,
+        afterPendingWrite:
+          parsed.unique &&
+          earlier.some((other) =>
+            mayWriteTable({
+              statement: other.statement,
+              tableName: parsed.tableName,
+            }),
+          ),
+        replacesExisting: earlier.some((other) =>
+          mayRemoveIndex({
+            statement: other.statement,
+            indexName: parsed.indexName,
+          }),
+        ),
       });
     }
   }
@@ -514,7 +612,7 @@ async function indexValidity({
   return result.rows[0].indisvalid ? "valid" : "invalid";
 }
 
-async function dropInvalidIndex({
+async function dropIndexOnline({
   client,
   schema,
   indexName,
@@ -596,6 +694,47 @@ async function addColumnsEarly({
 }
 
 /**
+ * Take back what an earlier attempt left of an index that the migration creates
+ * itself, after a pending write. The migration is still pending, so an index of
+ * that name can only be such a leftover, which would make the write fail, unless
+ * the migration replaces an older index of the same name: that one stays.
+ * Resolves the ADD COLUMN statements whose column is already there, for the
+ * caller to make idempotent.
+ */
+async function cleanUpEarlyBuild({
+  client,
+  candidate,
+  logger,
+}: {
+  client: Pick<PoolClient, "query">;
+  candidate: OnlineIndexCandidate;
+  logger: BuildLogger;
+}): Promise<PendingAddColumn[]> {
+  const { tableSchema: schema, tableName, indexName } = candidate;
+  if (
+    !candidate.replacesExisting &&
+    (await indexValidity({ client, schema, indexName })) !== "missing"
+  ) {
+    logger.warn(
+      `Dropping index ${schema}.${indexName}, left by an interrupted upgrade; the migration creates it after changing the rows of ${tableName}`,
+    );
+    await dropIndexOnline({ client, schema, indexName });
+  }
+  const present: PendingAddColumn[] = [];
+  for (const column of candidate.addColumns) {
+    const existing = await client.query<{ present: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM information_schema.columns
+          WHERE table_schema = $1 AND table_name = $2 AND column_name = $3
+       ) AS present`,
+      [schema, tableName, column.columnName],
+    );
+    if (existing.rows[0]?.present) present.push(column);
+  }
+  return present;
+}
+
+/**
  * Build one candidate online. Resolves true when a valid index of that name
  * exists afterwards (the transactional migration may then be rewritten to
  * `IF NOT EXISTS`), false when the build was abandoned and the migration must
@@ -619,7 +758,7 @@ async function buildCandidateOnline({
   // would then skip it and keep a useless index forever.
   if ((await indexValidity({ client, schema, indexName })) === "invalid") {
     logger.warn(`Dropping invalid leftover index ${label} before rebuilding`);
-    await dropInvalidIndex({ client, schema, indexName });
+    await dropIndexOnline({ client, schema, indexName });
   }
 
   const startedAt = Date.now();
@@ -630,7 +769,7 @@ async function buildCandidateOnline({
     // A failed concurrent build can leave an invalid index; remove it so the
     // migration (or the next start) begins clean.
     try {
-      await dropInvalidIndex({ client, schema, indexName });
+      await dropIndexOnline({ client, schema, indexName });
     } catch (cleanupError) {
       logger.warn(`Could not clean up index ${label}`, cleanupError);
     }
@@ -651,7 +790,7 @@ async function buildCandidateOnline({
   }
 
   if ((await indexValidity({ client, schema, indexName })) !== "valid") {
-    await dropInvalidIndex({ client, schema, indexName });
+    await dropIndexOnline({ client, schema, indexName });
     logger.warn(
       `Index ${label} was not valid after the online build; the migration will build it in its transaction instead`,
     );
@@ -710,6 +849,21 @@ export async function buildPendingIndexesOnline({
     // A table the batch creates (or renames into place) later is not here
     // yet: nothing to build online.
     if (!present.rows[0]?.present) continue;
+
+    if (candidate.afterPendingWrite || candidate.replacesExisting) {
+      for (const column of await cleanUpEarlyBuild({
+        client,
+        candidate,
+        logger,
+      })) {
+        rewrites.push({
+          tag: column.tag,
+          statementIndex: column.statementIndex,
+          sql: column.idempotentSql,
+        });
+      }
+      continue;
+    }
 
     const columns = await addColumnsEarly({
       client,

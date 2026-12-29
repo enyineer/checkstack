@@ -166,25 +166,47 @@ interface EnabledPlugin {
   version?: string;
 }
 
+/** The plugins the server runs, or `undefined` when it did not answer. */
+async function fetchEnabledPlugins(): Promise<EnabledPlugin[] | undefined> {
+  try {
+    const response = await fetch("/api/plugins");
+    if (response.ok) return (await response.json()) as EnabledPlugin[];
+    console.error("Failed to fetch enabled plugins:", response.statusText);
+  } catch (error) {
+    console.error("Failed to fetch enabled plugins:", error);
+  }
+  return undefined;
+}
+
+/**
+ * Bring the loaded plugins in line with the server's list, after a time in
+ * which this browser could not hear about installed and removed plugins.
+ */
+export async function syncRemotePlugins(): Promise<void> {
+  // The first load is still running, and reads the same list.
+  if (hostPluginRegistry.isLoading()) return;
+  const list = await fetchEnabledPlugins();
+  if (!list) return;
+  const enabled = new Set(list.map((plugin) => plugin.name));
+  for (const packageName of remotePlugins.keys()) {
+    if (!enabled.has(packageName)) unloadPlugin({ packageName });
+  }
+  for (const { name, version } of list) {
+    try {
+      await loadSinglePlugin({ packageName: name, version });
+    } catch {
+      // Logged by the loader. The other plugins still load.
+    }
+  }
+}
+
 async function loadAndRegisterRemotes({
   enabledPlugins,
 }: {
   enabledPlugins?: EnabledPlugin[];
 }): Promise<void> {
-  let list = enabledPlugins;
-  if (!list) {
-    try {
-      const response = await fetch("/api/plugins");
-      if (!response.ok) {
-        console.error("Failed to fetch enabled plugins:", response.statusText);
-        return;
-      }
-      list = (await response.json()) as EnabledPlugin[];
-    } catch (error) {
-      console.error("Failed to fetch enabled plugins:", error);
-      return;
-    }
-  }
+  const list = enabledPlugins ?? (await fetchEnabledPlugins());
+  if (!list) return;
 
   // Fetch every remote's module in PARALLEL (boot latency must not grow with
   // the number of installed plugins), then register them in the list's order so

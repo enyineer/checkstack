@@ -1001,6 +1001,8 @@ export default createBackendPlugin({
           }
         },
           path: "/ldap/login",
+          // A user name and a password, read before anyone is signed in.
+          maxBodyBytes: 64 * 1024,
         });
 
         logger.debug("✅ LDAP authentication initialized");

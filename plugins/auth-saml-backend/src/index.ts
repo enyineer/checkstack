@@ -1,4 +1,7 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+} from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   authStrategyExtensionPoint,

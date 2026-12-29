@@ -37,6 +37,7 @@ function harness() {
   const errors: unknown[][] = [];
   const connected: boolean[] = [];
   const messages: unknown[] = [];
+  const reconnected: number[] = [];
   const open = () =>
     openSignalConnection({
       url: "ws://backend/api/signals/ws",
@@ -46,16 +47,42 @@ function harness() {
         return socket as unknown as WebSocket;
       },
       onConnectedChange: (value) => void connected.push(value),
+      onReconnected: () => void reconnected.push(sockets.length),
       onMessage: (message) => void messages.push(message),
       logger: { error: (...args: unknown[]) => void errors.push(args) },
       random: () => 0,
     });
-  return { sockets, errors, connected, messages, open };
+  return { sockets, errors, connected, messages, reconnected, open };
 }
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("openSignalConnection", () => {
+  it("reports every connection after an interruption, not the first one", async () => {
+    const h = harness();
+    const connection = h.open();
+    await tick();
+    h.sockets[0].finishHandshake();
+    expect(h.reconnected).toEqual([]);
+    h.sockets[0].serverClose(1001);
+    await tick(20);
+    expect(h.reconnected).toEqual([]);
+    h.sockets[1].finishHandshake();
+    expect(h.reconnected).toEqual([2]);
+    connection.dispose();
+  });
+
+  it("reports the first connection when an earlier attempt failed", async () => {
+    const h = harness();
+    const connection = h.open();
+    await tick();
+    h.sockets[0].serverClose(1001);
+    await tick(20);
+    h.sockets[1].finishHandshake();
+    expect(h.reconnected).toEqual([2]);
+    connection.dispose();
+  });
+
   it("opens no socket when disposed in the same task (StrictMode's mount, unmount, mount)", async () => {
     const h = harness();
     const first = h.open();

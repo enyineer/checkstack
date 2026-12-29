@@ -154,16 +154,17 @@ Each previous key must also be exactly 64 hex characters. You can list more than
    bun run --filter @checkstack/backend reencrypt-secrets
    ```
 
-   The command reports how many rows it scanned, re-encrypted, skipped, and failed for each store.
+   The command reports for each store how many rows it scanned, re-encrypted and skipped, and which ones failed or changed while it ran. It ends with an error when it cannot find a store it expects.
 
-4. When the command reports zero failures, remove `ENCRYPTION_MASTER_KEY_PREVIOUS` (or drop the old key from the list) and restart the backend.
+4. When the command says that you can drop the old key, remove `ENCRYPTION_MASTER_KEY_PREVIOUS` (or drop the old key from the list) and restart the backend.
 
 > [!IMPORTANT]
-> Do NOT drop the old key while the re-encrypt command still reports failures. A failure means at least one value could not be decrypted with any configured key, and dropping the key would make those values permanently unrecoverable.
+> Do NOT drop the old key until the re-encrypt command says that you can. A failure means at least one value could not be decrypted with any configured key, and dropping the key would make those values permanently unrecoverable.
 
 #### What the re-encrypt command covers
 
-- The local secret backend (`secrets` table).
+- The local secret store (`secrets` table of the local secrets backend).
+- The access tokens and the secret settings of GitOps providers.
 - Config-service `x-secret` fields stored in `plugin_configs` (every structurally-encrypted value in the stored JSON).
 
 It does NOT cover secrets held in external backends such as HashiCorp Vault. Those are not encrypted with this key, so rotate them through the external backend's own mechanism.

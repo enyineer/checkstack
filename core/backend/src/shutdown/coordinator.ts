@@ -39,6 +39,11 @@ export interface ShutdownCoordinator {
    * a second call forces an immediate exit(1).
    */
   handleSignal: (signalName: string) => void;
+  /**
+   * Call when the process must not go on. Runs the same steps, but exits with 1
+   * so a supervisor starts it again; a shutdown under way continues.
+   */
+  handleFatalError: () => void;
   isShuttingDown: () => boolean;
   /** Resolves with the exit code once the shutdown finished (testing aid). */
   finished: Promise<number>;
@@ -67,6 +72,7 @@ export function createShutdownCoordinator({
 }): ShutdownCoordinator {
   let started = false;
   let exited = false;
+  let exitCode = 0;
   const deferred = Promise.withResolvers<number>();
   const resolveFinished = deferred.resolve;
   const finished = deferred.promise;
@@ -109,7 +115,7 @@ export function createShutdownCoordinator({
       }
     }
     clock.clearTimer(globalTimer);
-    finish(0);
+    finish(exitCode);
   };
 
   return {
@@ -121,6 +127,13 @@ export function createShutdownCoordinator({
       }
       started = true;
       logger.info(`Received ${signalName}; shutting down gracefully`);
+      void run();
+    },
+    handleFatalError: () => {
+      exitCode = 1;
+      if (started) return;
+      started = true;
+      logger.info("Shutting down after an unhandled error");
       void run();
     },
     isShuttingDown: () => started,

@@ -1525,6 +1525,14 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       });
     }
 
+    test("the body of an anonymous request is not read", async () => {
+      const { handler } = buildHarness({ principal: undefined });
+      const req = mcpPost({ jsonrpc: "2.0", id: 7, method: "initialize" });
+      const res = await handler(req);
+      expect(res.status).toBe(401);
+      expect(req.bodyUsed).toBe(false);
+    });
+
     test("an authenticated initialize is unaffected", async () => {
       const { handler } = buildHarness({
         principal: limitedPrincipal,
