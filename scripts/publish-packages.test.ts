@@ -1,7 +1,13 @@
-import { describe, test, expect } from "bun:test";
+import { afterAll, describe, test, expect } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   buildPublishArgs,
+  getNpmPackage,
+  runPublish,
+  type NpmView,
+  type PublishResult,
   parsePublishArgs,
   determinePackageStatus,
   getPackageDirectories,
@@ -321,7 +327,11 @@ New tag: @checkstack/backend@0.4.9
   describe("dist-tag publishing (release candidates)", () => {
     test("a plain run publishes to latest", () => {
       expect(parsePublishArgs({ args: [] })).toEqual({ dryRun: false });
-      expect(buildPublishArgs({})).toEqual(["--access", "public"]);
+      expect(buildPublishArgs({})).toEqual([
+        "--access",
+        "public",
+        "--tolerate-republish",
+      ]);
     });
 
     test("--tag rc publishes under the rc dist-tag", () => {
@@ -330,6 +340,7 @@ New tag: @checkstack/backend@0.4.9
       expect(buildPublishArgs({ distTag: parsed.distTag })).toEqual([
         "--access",
         "public",
+        "--tolerate-republish",
         "--tag",
         "rc",
       ]);
@@ -342,6 +353,172 @@ New tag: @checkstack/backend@0.4.9
         parsePublishArgs({ args: ["--tag", "--dry-run"] }),
       ).toThrow();
       expect(() => parsePublishArgs({ args: ["--tag", "1.0"] })).toThrow();
+    });
+  });
+
+  test("a version that is on npm without being latest is up to date", () => {
+    expect(
+      determinePackageStatus({
+        pkg: { name: "@checkstack/test", version: "1.0.0-rc.3" },
+        npmVersion: "0.9.0",
+        publishedVersions: ["0.9.0", "1.0.0-rc.3"],
+      }),
+    ).toBe("up-to-date");
+  });
+
+  describe("getNpmPackage", () => {
+    const answer = (stdout: unknown, exitCode = 0) => ({
+      exitCode,
+      stdout: typeof stdout === "string" ? stdout : JSON.stringify(stdout),
+      stderr: exitCode === 0 ? "" : "npm error",
+    });
+    const sequence = (answers: ReturnType<typeof answer>[]) => {
+      let calls = 0;
+      const view: NpmView = async () => answers[calls++]!;
+      return { view, calls: () => calls };
+    };
+    const notFound = answer({ error: { code: "E404" } }, 1);
+    const unavailable = answer({ error: { code: "E503" } }, 1);
+    const retryDelaysMs = [0, 0];
+
+    test("reads the latest and every version, also a single one", async () => {
+      expect(
+        await getNpmPackage({
+          packageName: "a",
+          view: sequence([answer({ version: "1.1.0", versions: ["1.0.0", "1.1.0"] })]).view,
+        }),
+      ).toEqual({ latest: "1.1.0", versions: ["1.0.0", "1.1.0"] });
+      expect(
+        await getNpmPackage({
+          packageName: "a",
+          view: sequence([answer({ version: "1.0.0", versions: "1.0.0" })]).view,
+        }),
+      ).toEqual({ latest: "1.0.0", versions: ["1.0.0"] });
+    });
+
+    test("only a 404 means the package does not exist", async () => {
+      const { view, calls } = sequence([notFound]);
+      expect(await getNpmPackage({ packageName: "a", view, retryDelaysMs })).toBeUndefined();
+      expect(calls()).toBe(1);
+    });
+
+    test("another failure is retried", async () => {
+      const { view } = sequence([
+        unavailable,
+        answer("", 1),
+        answer({ version: "1.0.0", versions: ["1.0.0"] }),
+      ]);
+      expect(await getNpmPackage({ packageName: "a", view, retryDelaysMs })).toEqual({
+        latest: "1.0.0",
+        versions: ["1.0.0"],
+      });
+    });
+
+    test("and throws when it stays, naming the package", async () => {
+      const { view, calls } = sequence([unavailable, unavailable, unavailable]);
+      await expect(
+        getNpmPackage({ packageName: "@checkstack/common", view, retryDelaysMs }),
+      ).rejects.toThrow("Could not look up @checkstack/common on npm");
+      expect(calls()).toBe(3);
+    });
+  });
+
+  describe("package git tags of a release", () => {
+    const base = mkdtempSync(path.join(tmpdir(), "publish-tags-"));
+    afterAll(() => rmSync(base, { recursive: true, force: true }));
+
+    const git = ({ cwd, args }: { cwd: string; args: string[] }): string => {
+      const result = Bun.spawnSync(["git", ...args], { cwd });
+      if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+      return result.stdout.toString().trim();
+    };
+
+    /** 0.9.0 is released with a, b and c; then a and b are bumped to 1.0.0. */
+    const createRepo = ({ name }: { name: string }) => {
+      const remote = path.join(base, `${name}.git`);
+      const rootDir = path.join(base, name);
+      mkdirSync(path.join(rootDir, "plugins"), { recursive: true });
+      git({ cwd: base, args: ["init", "--bare", "-q", remote] });
+      git({ cwd: rootDir, args: ["init", "-q"] });
+      git({ cwd: rootDir, args: ["remote", "add", "origin", remote] });
+      const commit = (versions: Record<string, string>) => {
+        for (const [dir, version] of Object.entries(versions)) {
+          mkdirSync(path.join(rootDir, "core", dir), { recursive: true });
+          writeFileSync(
+            path.join(rootDir, "core", dir, "package.json"),
+            JSON.stringify({ name: `@t/${dir}`, version, private: dir === "release" }),
+          );
+        }
+        git({ cwd: rootDir, args: ["add", "."] });
+        git({
+          cwd: rootDir,
+          args: ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "v"],
+        });
+      };
+      commit({ release: "0.9.0", a: "0.9.0", b: "0.9.0", c: "0.9.0" });
+      git({ cwd: rootDir, args: ["tag", "v0.9.0"] });
+      commit({ release: "1.0.0", a: "1.0.0", b: "1.0.0" });
+      const remoteTags = () =>
+        git({ cwd: remote, args: ["tag", "--list"] }).split("\n").filter(Boolean);
+      /** What a new CI attempt starts from: local tags that were never pushed are gone. */
+      const freshCheckout = () => {
+        for (const tag of git({ cwd: rootDir, args: ["tag", "--list", "@t/*"] }).split("\n")) {
+          if (tag && !remoteTags().includes(tag)) git({ cwd: rootDir, args: ["tag", "-d", tag] });
+        }
+      };
+      return { rootDir, remote, remoteTags, freshCheckout };
+    };
+
+    const createNpm = ({ failing }: { failing: Set<string> }) => {
+      const versions: Record<string, string[]> = { "@t/a": ["0.9.0"], "@t/b": ["0.9.0"], "@t/c": ["0.9.0"] };
+      const view: NpmView = async ({ packageName }) => {
+        const list = versions[packageName]!;
+        return { exitCode: 0, stderr: "", stdout: JSON.stringify({ version: list.at(-1), versions: list }) };
+      };
+      const publish = async ({ dir }: { dir: string }): Promise<PublishResult> => {
+        const { name, version } = (await getPackageJson({ dir }))!;
+        if (failing.has(name)) return { name, version, success: false, error: "503" };
+        versions[name]!.push(version);
+        return { name, version, success: true };
+      };
+      return { view, publish };
+    };
+
+    test("one failed package does not lose the tags of the published ones", async () => {
+      const repo = createRepo({ name: "partial" });
+      const failing = new Set(["@t/b"]);
+      const npm = createNpm({ failing });
+      const first = await runPublish({ rootDir: repo.rootDir, dryRun: false, ...npm });
+      expect(first.failed.map((f) => f.name)).toEqual(["@t/b"]);
+      expect(repo.remoteTags()).toEqual(["@t/a@1.0.0"]);
+
+      failing.clear();
+      const second = await runPublish({ rootDir: repo.rootDir, dryRun: false, ...npm });
+      expect(second.successful.map((s) => s.name)).toEqual(["@t/b"]);
+      expect(repo.remoteTags()).toEqual(["@t/a@1.0.0", "@t/b@1.0.0"]);
+    });
+
+    test("the next attempt pushes the tags a failed push lost, and only those of this release", async () => {
+      const repo = createRepo({ name: "lost" });
+      const npm = createNpm({ failing: new Set() });
+      git({ cwd: repo.rootDir, args: ["remote", "set-url", "origin", path.join(base, "missing.git")] });
+      await expect(runPublish({ rootDir: repo.rootDir, dryRun: false, ...npm })).rejects.toThrow();
+      expect(repo.remoteTags()).toEqual([]);
+
+      git({ cwd: repo.rootDir, args: ["remote", "set-url", "origin", repo.remote] });
+      repo.freshCheckout();
+      const again = await runPublish({ rootDir: repo.rootDir, dryRun: false, ...npm });
+      expect(again).toEqual({ successful: [], failed: [] });
+      // c is unchanged since 0.9.0: tagging it here would name the wrong commit.
+      expect(repo.remoteTags()).toEqual(["@t/a@1.0.0", "@t/b@1.0.0"]);
+    });
+
+    test("a dry run and a dist-tag publish push no tags", async () => {
+      const repo = createRepo({ name: "none" });
+      const npm = createNpm({ failing: new Set() });
+      await runPublish({ rootDir: repo.rootDir, dryRun: true, ...npm });
+      await runPublish({ rootDir: repo.rootDir, dryRun: false, distTag: "rc", ...npm });
+      expect(repo.remoteTags()).toEqual([]);
     });
   });
 });

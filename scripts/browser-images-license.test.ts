@@ -27,6 +27,9 @@ export const ALLOWED_BROWSER_APT: Record<string, string> = {
   chromium:
     "BSD-3-Clause, with bundled MPL-2.0 / Apache-2.0 / MIT parts and LGPL-licensed components (FFmpeg built LGPL-only without GPL codecs). A separate subprocess, unmodified, not linked into Checkstack",
   "libnss3-tools": "MPL-2.0 (certutil, used to trust extra CA certificates)",
+  "iputils-ping":
+    "BSD-3-Clause and GPL-2.0-or-later (a separate executable, not linked; ping checks run it)",
+  "libcap2-bin": "BSD-3-Clause or GPL-2.0-only (setcap, for ping's capability)",
   "fonts-liberation": "SIL OFL-1.1 (metric-compatible fonts so pages render)",
 };
 
@@ -88,6 +91,12 @@ describe.each(BROWSER_IMAGES)("%s", (file) => {
 
   it("every runtime package is allowlisted with its license and none is forbidden", () => {
     expect(violationsOf({ dockerfile })).toEqual([]);
+  });
+
+  it("installs ping, startable with all capabilities dropped", () => {
+    expect(aptPackagesOf({ dockerfile: final })).toContain("iputils-ping");
+    // "+ep" would make the kernel refuse to start ping without the capability.
+    expect(final).toMatch(/setcap cap_net_raw\+p \/usr\/bin\/ping/);
   });
 
   it("the guard fails on an unknown package, a speech engine and a GPL codec pack", () => {

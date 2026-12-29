@@ -7,12 +7,14 @@
 #   satellite <image>  start the satellite with no config: it must load and
 #                      refuse with its "CHECKSTACK_CORE_URL ... required" error
 #                      (proves the entrypoint and the bun bundle start)
+#   ping <image>       run the system `ping` the ping health check spawns, also
+#                      as in deploy/k8s (all capabilities dropped)
 #   chromium <image>   launch the image's Chromium headless on about:blank and
 #                      print the installed version (-browser images only)
 set -euo pipefail
 
-kind="${1:?usage: smoke-image.sh core|satellite|chromium <image>}"
-image="${2:?usage: smoke-image.sh core|satellite|chromium <image>}"
+kind="${1:?usage: smoke-image.sh core|satellite|ping|chromium <image>}"
+image="${2:?usage: smoke-image.sh core|satellite|ping|chromium <image>}"
 suffix="$$-${RANDOM}"
 pg="smoke-pg-${suffix}"
 app="smoke-app-${suffix}"
@@ -72,6 +74,17 @@ case "${kind}" in
     echo "::error::${image} did not start as a satellite (exit ${code})"
     echo "${output}" | tail -40
     exit 1
+    ;;
+  ping)
+    for restrictions in "" "--cap-drop=ALL --security-opt=no-new-privileges"; do
+      # shellcheck disable=SC2086 # a list of options, split on purpose
+      output="$(docker run --rm ${restrictions} --entrypoint ping "${image}" -c 1 -W 5 127.0.0.1 2>&1)" || {
+        echo "::error::ping does not work in ${image} (docker run ${restrictions})"
+        echo "${output}" | tail -20
+        exit 1
+      }
+    done
+    echo "OK: ${image} can ping"
     ;;
   chromium)
     version="$(docker run --rm --entrypoint cat "${image}" /etc/checkstack/chromium-version)"

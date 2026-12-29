@@ -273,8 +273,8 @@ unaffected.
 `lockFileMaintenance` rewrites only `bun.lock`, which lives at the repo root.
 The Changeset Coverage guard maps changed files to the package directory that
 contains them, so a root-level file matches nothing and the PR passes with no
-changeset. That is a trap: `release.yml` builds the Docker image only when
-`changesets/action` published a package, and `inject-release.ts` bumps
+changeset. That is a trap: `release.yml` builds the Docker image only for a
+version that is not released yet, and `inject-release.ts` bumps
 `@checkstack/release` (which stamps the image tag) only when a changeset
 exists. A lockfile-only merge would therefore publish nothing, rebuild nothing,
 and never ship the refreshed resolutions.
