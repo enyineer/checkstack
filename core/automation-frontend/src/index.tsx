@@ -4,7 +4,6 @@ import {
   automationRoutes,
   automationSettingsPage,
   pluginMetadata,
-  automationAccess,
   automationContract,
   AutomationApi,
 } from "@checkstack/automation-common";
@@ -152,10 +151,9 @@ export default createFrontendPlugin({
         import("./pages/AutomationsIndexPage").then((m) => ({
           default: m.AutomationRunsPage,
         })),
-      // Every automation's runs: `listRuns` without an automation id needs the
-      // GLOBAL read rule (team grants read runs per automation instead), so no
-      // manageCapability here.
-      gate: { anyRule: [automationAccess.read] },
+      // Team-scoped like the list: `listRuns` returns the runs of the
+      // automations the caller may read.
+      gate: { procedure: automationContract.listRuns },
     },
     {
       route: automationRoutes.routes.create,

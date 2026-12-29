@@ -138,6 +138,11 @@ export const INTENTIONAL_CHANGES: Readonly<Record<string, Allowance>> = {
       "createSource is authorized by manage on a stream (its parent); global stream manage holders are admitted like the backend does.",
   },
   "telemetry.section": { may: "widen", reason: "Same as telemetry.sources." },
+  "automation.allRuns": {
+    may: "widen",
+    reason:
+      "The Runs tab is gated on its own procedure (listRuns, a listFilter read), so a team member holding a grant on an automation opens the list of the runs they can read, like the list of automations itself.",
+  },
   "catalog.home": {
     may: "widen",
     reason:

@@ -24,9 +24,8 @@ export const AUTOMATION_TAB_LABELS: Record<AutomationTab, string> = {
  * Which tabs the caller may see:
  * - Automations and Playground for anyone who reaches the page (team grants
  *   included; the list post-filters, rendering is a type-scoped utility).
- * - Runs only with the GLOBAL read rule: `listRuns` without an automation id
- *   is parent-scoped and fails closed for team-scoped callers, who read runs
- *   per automation instead.
+ * - Runs for anyone who may call `listRuns` (team grants included; it returns
+ *   the runs of the automations they may read), the same gate as its route.
  * - Templates only for callers who may create an automation.
  */
 export function visibleAutomationTabs({
