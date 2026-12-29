@@ -13,7 +13,6 @@ import {
   useInfiniteQuery,
   keepPreviousData,
   type InfiniteData,
-  type QueryClient,
   useMutation,
   useQueryClient,
   type UseMutationOptions,
@@ -22,6 +21,7 @@ import {
 import { signalScopeMeta } from "@checkstack/signal-common/host";
 import { useApi } from "./api-context";
 import { backoffMs } from "./backoff";
+import { cachedReadOf } from "./cached-read";
 import {
   rpcApiRef,
   accessApiRef,
@@ -639,28 +639,6 @@ export function readQueryOptions<TInput, TOutput>({
 }) {
   const { queryKey } = proc.queryOptions({ input });
   return { queryKey, queryFn: () => proc.call(input) };
-}
-
-/** The {@link CachedRead} of one query key. */
-function cachedReadOf<TOutput>({
-  queryClient,
-  queryKey,
-}: {
-  queryClient: QueryClient;
-  queryKey: readonly unknown[];
-}): CachedRead<TOutput> {
-  return {
-    patch: async (update) => {
-      await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData<TOutput>(queryKey);
-      if (previous === undefined) return () => {};
-      queryClient.setQueryData<TOutput>(queryKey, update(previous));
-      return () => {
-        queryClient.setQueryData<TOutput>(queryKey, previous);
-      };
-    },
-    invalidate: () => queryClient.invalidateQueries({ queryKey }),
-  };
 }
 
 /** Creates the hooks of a procedure from its operationType. */

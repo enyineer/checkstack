@@ -39,6 +39,7 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { RunStatusPill } from "./run-status-pill";
 import { runElapsed } from "./run-duration";
+import { RunPagesFooter, useRunPages } from "./run-pages";
 import { AutomationTabs } from "../components/AutomationTabs";
 
 /**
@@ -76,15 +77,11 @@ const RunsPageContent: React.FC = () => {
   );
   const automation = readyData(automationRead);
   useAutomationCrumbLabel({ name: automation?.name });
-  const runsQuery = client.listRuns.useGatedQuery(
-    {
-      automationId: automationId ?? "",
-      limit: 50,
-      ...(statusFilter === undefined ? {} : { status: statusFilter }),
-    },
-    { enabled: Boolean(automationId) },
-  );
-
+  const pages = useRunPages({
+    automationId: automationId ?? "",
+    status: statusFilter,
+    enabled: Boolean(automationId),
+  });
 
   const runHref = (run: AutomationRun) =>
     resolveRoute(automationRoutes.routes.runDetail, {
@@ -165,16 +162,16 @@ const RunsPageContent: React.FC = () => {
     >
       {automationId && <AutomationTabs automationId={automationId} value="runs" />}
       <QueryBoundary
-        query={runsQuery}
+        query={pages.query}
         resource="runs"
         kind="table"
         // No automation id: the query is disabled, so there is nothing to show.
         idle={<></>}
       >
-        {(data) => (
+        {() => (
           <DataTable
             noun={{ singular: "run", plural: "runs" }}
-            data={data.items}
+            data={pages.runs}
             columns={columns}
             getRowId={(run) => run.id}
             // The Status column declares its own filter, so the pills sit in
@@ -201,6 +198,7 @@ const RunsPageContent: React.FC = () => {
           />
         )}
       </QueryBoundary>
+      <RunPagesFooter pages={pages} />
     </PageLayout>
   );
 };

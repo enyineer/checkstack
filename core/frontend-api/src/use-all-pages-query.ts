@@ -1,7 +1,10 @@
 import { collectAllPages } from "@checkstack/common";
 import type { GatedRead } from "./gated-read";
 import type { ProcedureWithMeta } from "@checkstack/common";
+import { useQueryClient } from "@tanstack/react-query";
+import { cachedReadOf } from "./cached-read";
 import { useGatedCustomQuery } from "./orpc-query";
+import type { CachedRead } from "./query-types";
 
 /** Every row of a paginated list, as read by {@link useAllPagesQuery}. */
 export interface AllPagesData<TItem> {
@@ -10,6 +13,32 @@ export interface AllPagesData<TItem> {
   total: number;
   /** True when the list was longer than the safety cap and rows were left out. */
   truncated: boolean;
+}
+
+const allPagesKey = ({
+  pluginId,
+  name,
+  filters,
+}: {
+  pluginId: string;
+  name: string;
+  filters: Record<string, unknown>;
+}) => [[pluginId, name], { type: "all-pages", input: filters }] as const;
+
+/**
+ * The cached answer of a {@link useAllPagesQuery} with the same `pluginId`,
+ * `name` and `filters`, to update it before the server confirms a write (the
+ * `useCachedRead` of a procedure, for a list read page by page).
+ */
+export function useCachedAllPages<TItem>(input: {
+  pluginId: string;
+  name: string;
+  filters: Record<string, unknown>;
+}): CachedRead<AllPagesData<TItem>> {
+  return cachedReadOf<AllPagesData<TItem>>({
+    queryClient: useQueryClient(),
+    queryKey: allPagesKey(input),
+  });
 }
 
 /**
@@ -68,7 +97,7 @@ export function useAllPagesQuery<
   return useGatedCustomQuery({
     reads: query.procedure,
     gateInput: filters,
-    queryKey: [[pluginId, name], { type: "all-pages", input: filters }],
+    queryKey: allPagesKey({ pluginId, name, filters }),
     queryFn: () =>
       collectAllPages({
         fetchPage: ({ limit, offset }) => query.call({ ...filters, limit, offset }),

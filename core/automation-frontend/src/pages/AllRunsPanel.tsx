@@ -1,16 +1,14 @@
 import React from "react";
 import { useNavigate } from "react-router";
 import { History } from "lucide-react";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { readyData } from "@checkstack/frontend-api";
 import {
-  AutomationApi,
   automationRoutes,
   runResult,
   RunResultSchema,
   type AutomationRun,
 } from "@checkstack/automation-common";
 import {
-  Button,
   DataTable,
   useDataTableFilters,
   parsedFacetValue,
@@ -19,7 +17,7 @@ import {
   QueryBoundary,
   timeColumn,
 } from "@checkstack/ui";
-import { countLabel, resolveRoute } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import { RunStatusPill } from "./run-status-pill";
 import { runElapsed } from "./run-duration";
 import { useRunNames } from "./use-run-names";
@@ -29,7 +27,8 @@ import {
   RunProblemLine,
   RunTriggerCell,
 } from "./run-cells";
-import { nextRunsLimit, RUNS_PAGE_SIZE } from "./all-runs.logic";
+import { RunPagesFooter, useRunPages } from "./run-pages";
+import { useAllAutomations } from "../use-all-automations";
 
 /**
  * The Runs tab of the Automations page: the runs of every automation the caller
@@ -37,7 +36,6 @@ import { nextRunsLimit, RUNS_PAGE_SIZE } from "./all-runs.logic";
  * filter. `listRuns` does the scoping, so team members get theirs.
  */
 export const AllRunsPanel: React.FC = () => {
-  const client = usePluginClient(AutomationApi);
   const navigate = useNavigate();
   const names = useRunNames();
   const filters = useDataTableFilters({ facetIds: [RUN_STATUS_FACET_ID] });
@@ -46,20 +44,11 @@ export const AllRunsPanel: React.FC = () => {
     facetId: RUN_STATUS_FACET_ID,
     schema: RunResultSchema,
   });
-  const [limit, setLimit] = React.useState(RUNS_PAGE_SIZE);
-
-  const runsQuery = client.listRuns.useGatedQuery({
-    limit,
-    offset: 0,
-    ...(statusFilter === undefined ? {} : { status: statusFilter }),
-  });
-  // Same input as the Automations tab's unfiltered list, so the two share one
-  // cache entry. Names only: a run of a deleted automation (or one past the
-  // first 100), or every run when the list cannot be read, says "Another
-  // automation" instead. Labels only: never the runs' empty state.
-  const automationsData = readyData(
-    client.listAutomations.useGatedQuery({ limit: 100, offset: 0 }),
-  );
+  const pages = useRunPages({ status: statusFilter });
+  // The Automations tab's unfiltered list, so the two share one cache entry.
+  // Labels only, never the runs' empty state: a run of a deleted automation, or
+  // every run when the list cannot be read, says "Another automation".
+  const automationsData = readyData(useAllAutomations({ filters: {} }).query);
   const automationNames = React.useMemo(
     () =>
       new Map((automationsData?.items ?? []).map((a) => [a.id, a.name])),
@@ -67,12 +56,6 @@ export const AllRunsPanel: React.FC = () => {
   );
   const automationName = (id: string) =>
     automationNames.get(id) ?? "Another automation";
-
-  // Paging footer only; the table renders inside the QueryBoundary below.
-  const runsData = readyData(runsQuery);
-  const runs = runsData?.items ?? [];
-  const total = runsData?.total ?? 0;
-  const more = nextRunsLimit({ limit, total });
 
   const runHref = (run: AutomationRun) =>
     resolveRoute(automationRoutes.routes.runDetail, {
@@ -134,14 +117,14 @@ export const AllRunsPanel: React.FC = () => {
   return (
     <div className="space-y-3">
       <QueryBoundary
-        query={runsQuery}
+        query={pages.query}
         resource="runs"
         kind="table"
       >
-        {(data) => (
+        {() => (
           <DataTable
             noun={{ singular: "run", plural: "runs" }}
-            data={data.items}
+            data={pages.runs}
             columns={columns}
             getRowId={(run) => run.id}
             filters={filters.state}
@@ -154,7 +137,7 @@ export const AllRunsPanel: React.FC = () => {
                 <EmptyState
                   icon={<History className="h-8 w-8 text-muted-foreground" />}
                   title={
-                    runsQuery.state === "ready" && runsQuery.scope === "visible"
+                    pages.query.state === "ready" && pages.query.scope === "visible"
                       ? "No runs you can see"
                       : "No runs yet"
                   }
@@ -165,21 +148,7 @@ export const AllRunsPanel: React.FC = () => {
           />
         )}
       </QueryBoundary>
-      {more === undefined ? null : (
-        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>
-            Showing {runs.length} of {countLabel({ count: total, singular: "run" })}
-          </span>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setLimit(more)}
-            disabled={runsQuery.isFetching}
-          >
-            Load more
-          </Button>
-        </div>
-      )}
+      <RunPagesFooter pages={pages} />
     </div>
   );
 };
