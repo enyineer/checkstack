@@ -84,34 +84,9 @@ export function toTraceSearchInput({
   };
 }
 
-/**
- * Merge an older page of summaries onto the currently displayed list. `current`
- * is the newest-first list already shown; `incoming` is the next (older) page.
- * The result stays newest-first and de-duplicates by `traceId`, so a live
- * refresh of the newest page overlapping an accumulated older page never
- * doubles a row.
- */
-export function mergeOlderTraces({
-  current,
-  incoming,
-}: {
-  current: TraceSummary[];
-  incoming: TraceSummary[];
-}): TraceSummary[] {
-  const seen = new Set(current.map((t) => t.traceId));
-  const merged = [...current];
-  for (const trace of incoming) {
-    if (seen.has(trace.traceId)) continue;
-    seen.add(trace.traceId);
-    merged.push(trace);
-  }
-  return merged;
-}
-
 /** Largest `durationMs` among the visible traces (for the relative bar scale). */
 export function maxTraceDuration(traces: ReadonlyArray<TraceSummary>): number {
   let max = 0;
   for (const t of traces) if (t.durationMs > max) max = t.durationMs;
   return max;
 }
-

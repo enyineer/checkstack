@@ -1,15 +1,14 @@
 import {
   SEVERITY_BANDS,
   type EventCursor,
-  type LogEvent,
   type SearchEvents,
   type SeverityBand,
 } from "@checkstack/logstream-common";
 
 /**
  * Explorer filter state and keyset-pagination helpers. Kept pure and
- * unit-tested: the filter -> query-input mapping and the "load older" cursor
- * merge are the parts most likely to regress, and they must not depend on React.
+ * unit-tested: the filter -> query-input mapping is the part most
+ * likely to regress, and it must not depend on React.
  */
 export interface ExploreFilters {
   /** Free-text substring on the body (debounced before it reaches the query). */
@@ -82,27 +81,4 @@ export function toSearchInput({
     ...(cursor ? { cursor } : {}),
     limit: limit ?? 100,
   };
-}
-
-/**
- * Merge an older page onto the currently displayed events. `current` is the
- * newest-first list already shown; `incoming` is the next (older) page. The
- * result stays newest-first and de-duplicates by id, so a live refresh of the
- * newest page overlapping an accumulated older page never doubles a row.
- */
-export function mergeOlderEvents({
-  current,
-  incoming,
-}: {
-  current: LogEvent[];
-  incoming: LogEvent[];
-}): LogEvent[] {
-  const seen = new Set(current.map((e) => e.id));
-  const merged = [...current];
-  for (const event of incoming) {
-    if (seen.has(event.id)) continue;
-    seen.add(event.id);
-    merged.push(event);
-  }
-  return merged;
 }

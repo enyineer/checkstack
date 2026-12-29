@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { readyData, useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import { countLabel } from "@checkstack/common";
 import {
@@ -33,10 +33,14 @@ import {
   EMPTY_TRACE_FILTERS,
   hasActiveTraceFilters,
   maxTraceDuration,
-  mergeOlderTraces,
   toTraceSearchInput,
   type TraceSearchFilters,
 } from "../../lib/trace-search";
+import {
+  LoadOlderFooter,
+  NewerItemsButton,
+  useOlderPages,
+} from "@checkstack/telemetry-frontend";
 import { TraceView } from "../TraceView";
 
 const PAGE_LIMIT = 50;
@@ -63,8 +67,7 @@ export interface TracesTabProps {
 /**
  * Traces tab: a filterable, keyset-paginated trace search. The newest page is a
  * live `useQuery` (auto-invalidated by same-plugin signals, keep-previous so a
- * refresh never yanks scroll); older pages are fetched imperatively and merged
- * with de-duplication ("Load older"). Clicking a row opens the {@link TraceView}
+ * refresh never yanks scroll); older pages come through {@link useOlderPages}. Clicking a row opens the {@link TraceView}
  * waterfall + span detail.
  */
 export function TracesTab({
@@ -79,12 +82,6 @@ export function TracesTab({
     ...EMPTY_TRACE_FILTERS,
     serviceName: initialServiceName ?? null,
   }));
-  const [olderPages, setOlderPages] = useState<TraceSummary[]>([]);
-  const [nextCursorObj, setNextCursorObj] = useState<
-    { startTs: Date; traceId: string } | null
-  >(null);
-  const [loadingOlder, setLoadingOlder] = useState(false);
-
   const openTrace = (traceId: string | null) => onOpenTraceChange(traceId);
 
   // The range of the top bar.
@@ -109,8 +106,9 @@ export function TracesTab({
     serviceName: filters.serviceName,
   });
 
-  // Reset accumulated older pages whenever the user-driven facets change.
+  // The older pages stay until the user-driven facets change.
   const facetKey = JSON.stringify({
+    streamId,
     serviceName: filters.serviceName,
     spanName: filters.spanName,
     status: filters.status,
@@ -121,47 +119,23 @@ export function TracesTab({
     from: timeRange.from,
     to: timeRange.to,
   });
-  useEffect(() => {
-    setOlderPages([]);
-    setNextCursorObj(null);
-  }, [facetKey]);
-
-  const traces = useMemo(
+  const newest = useMemo(
     () =>
-      mergeOlderTraces({
-        current: firstPage?.traces ?? [],
-        incoming: olderPages,
-      }),
-    [firstPage, olderPages],
+      firstPage && { items: firstPage.traces, nextCursor: firstPage.nextCursor },
+    [firstPage],
   );
-
-  const baseCursor = firstPage?.nextCursor ?? null;
-  const effectiveCursor =
-    olderPages.length > 0 ? nextCursorObj : baseCursor;
-  const hasMore = effectiveCursor !== null;
+  const pages = useOlderPages({
+    resetKey: facetKey,
+    newest,
+    isCurrent: search.state === "ready" && !search.isPlaceholderData,
+    getKey: (trace) => trace.traceId,
+    load: async (cursor) => {
+      const page = await client.searchTraces.call({ ...searchInput, cursor });
+      return { items: page.traces, nextCursor: page.nextCursor };
+    },
+  });
+  const traces = pages.items;
   const visibleMax = maxTraceDuration(traces);
-
-  const loadOlder = async () => {
-    if (loadingOlder || !effectiveCursor) return;
-    setLoadingOlder(true);
-    try {
-      const res = await client.searchTraces.call(
-        toTraceSearchInput({
-          streamId,
-          filters,
-          range,
-          cursor: effectiveCursor,
-          limit: PAGE_LIMIT,
-        }),
-      );
-      setOlderPages((prev) =>
-        mergeOlderTraces({ current: prev, incoming: res.traces }),
-      );
-      setNextCursorObj(res.nextCursor);
-    } finally {
-      setLoadingOlder(false);
-    }
-  };
 
   if (openTraceId) {
     return (
@@ -304,6 +278,7 @@ export function TracesTab({
         isEmpty={() => traces.length === 0}
       >
         {() => (<>
+          <NewerItemsButton pages={pages} noun="traces" />
           <Panel
             padding="none"
             className={cn("overflow-hidden", isFetching && "opacity-70")}
@@ -323,21 +298,7 @@ export function TracesTab({
             />
           </Panel>
 
-          <div className="flex justify-center">
-            {hasMore ? (
-              <Button
-                variant="secondary"
-                onClick={() => void loadOlder()}
-                disabled={loadingOlder}
-              >
-                {loadingOlder ? "Loading..." : "Load older"}
-              </Button>
-            ) : (
-              <span className="py-2 text-xs text-muted-foreground">
-                End of results
-              </span>
-            )}
-          </div>
+          <LoadOlderFooter pages={pages} noun="traces" />
         </>)}
       </QueryBoundary>
     </div>

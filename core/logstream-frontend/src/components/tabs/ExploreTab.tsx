@@ -25,14 +25,17 @@ import {
 } from "@checkstack/ui";
 import {
   LogstreamApi,
-  type EventCursor,
   type LogEvent,
 } from "@checkstack/logstream-common";
 import { Search, Waypoints, X } from "lucide-react";
+import {
+  LoadOlderFooter,
+  NewerItemsButton,
+  useOlderPages,
+} from "@checkstack/telemetry-frontend";
 import { useDebouncedValue } from "@checkstack/ui";
 import {
   hasActiveFilters,
-  mergeOlderEvents,
   toggleBand,
   toSearchInput,
   type ExploreFilters,
@@ -67,8 +70,7 @@ function useStreamPatterns({ streamId }: { streamId: string }) {
 /**
  * Explore tab: a filterable, keyset-paginated log viewer. The newest page is a
  * live gated read (auto-invalidated by same-plugin signals, keep-previous so a
- * refresh never yanks scroll); older pages are fetched imperatively and merged
- * with de-duplication.
+ * refresh never yanks scroll); older pages come through {@link useOlderPages}.
  */
 export function ExploreTab({
   streamId,
@@ -95,12 +97,6 @@ export function ExploreTab({
     traceId: initialTraceId ?? "",
   }));
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [olderPages, setOlderPages] = useState<LogEvent[]>([]);
-  const [nextOlderCursor, setNextOlderCursor] = useState<EventCursor | null>(
-    null,
-  );
-  const [loadingOlder, setLoadingOlder] = useState(false);
-
   const debouncedText = useDebouncedValue(filters.text, 300);
   const debouncedTraceId = useDebouncedValue(filters.traceId, 300);
 
@@ -130,10 +126,11 @@ export function ExploreTab({
     [patterns],
   );
 
-  // Reset accumulated older pages whenever the USER-driven facets change.
+  // The older pages and the open row stay until the USER-driven facets change.
   // Keyed on the range that was picked, not on its dates: those move on with
   // every refresh, which would throw the older pages away.
   const facetKey = JSON.stringify({
+    streamId,
     text: debouncedText.trim(),
     traceId: debouncedTraceId.trim(),
     severityBands: filters.severityBands,
@@ -141,46 +138,24 @@ export function ExploreTab({
     from: timeRange.from,
     to: timeRange.to,
   });
-  useEffect(() => {
-    setOlderPages([]);
-    setNextOlderCursor(null);
-    setExpandedId(null);
-  }, [facetKey]);
+  useEffect(() => setExpandedId(null), [facetKey]);
 
-  const events = useMemo(
+  const newest = useMemo(
     () =>
-      mergeOlderEvents({
-        current: firstPage?.events ?? [],
-        incoming: olderPages,
-      }),
-    [firstPage, olderPages],
+      firstPage && { items: firstPage.events, nextCursor: firstPage.nextCursor },
+    [firstPage],
   );
-
-  const baseCursor = firstPage?.nextCursor ?? null;
-  const effectiveCursor = olderPages.length > 0 ? nextOlderCursor : baseCursor;
-  const hasMore = effectiveCursor !== null;
-
-  const loadOlder = async () => {
-    if (loadingOlder || !effectiveCursor) return;
-    setLoadingOlder(true);
-    try {
-      const res = await client.searchEvents.call(
-        toSearchInput({
-          streamId,
-          filters: effectiveFilters,
-          range: resolved,
-          cursor: effectiveCursor,
-          limit: PAGE_LIMIT,
-        }),
-      );
-      setOlderPages((prev) =>
-        mergeOlderEvents({ current: prev, incoming: res.events }),
-      );
-      setNextOlderCursor(res.nextCursor);
-    } finally {
-      setLoadingOlder(false);
-    }
-  };
+  const pages = useOlderPages({
+    resetKey: facetKey,
+    newest,
+    isCurrent: search.state === "ready" && !search.isPlaceholderData,
+    getKey: (event) => event.id,
+    load: async (cursor) => {
+      const page = await client.searchEvents.call({ ...searchInput, cursor });
+      return { items: page.events, nextCursor: page.nextCursor };
+    },
+  });
+  const events = pages.items;
 
   const filterToPattern = (patternId: string) =>
     setFilters((f) => ({ ...f, patternId }));
@@ -314,6 +289,7 @@ export function ExploreTab({
         isEmpty={() => events.length === 0}
       >
         {() => (<>
+          <NewerItemsButton pages={pages} noun="lines" />
           <div
             className={cn(
               "overflow-hidden rounded-lg border bg-card",
@@ -350,21 +326,7 @@ export function ExploreTab({
             />
           </div>
 
-          <div className="flex justify-center">
-            {hasMore ? (
-              <Button
-                variant="secondary"
-                onClick={() => void loadOlder()}
-                disabled={loadingOlder}
-              >
-                {loadingOlder ? "Loading..." : "Load older"}
-              </Button>
-            ) : (
-              <span className="py-2 text-xs text-muted-foreground">
-                End of results
-              </span>
-            )}
-          </div>
+          <LoadOlderFooter pages={pages} noun="lines" />
         </>)}
       </QueryBoundary>
 

@@ -4,7 +4,6 @@ import {
   EMPTY_TRACE_FILTERS,
   hasActiveTraceFilters,
   maxTraceDuration,
-  mergeOlderTraces,
   toTraceSearchInput,
 } from "./trace-search";
 
@@ -79,15 +78,6 @@ describe("toTraceSearchInput", () => {
     expect(input.traceId).toBe("abc");
     expect(input.cursor?.traceId).toBe("z");
     expect(input.limit).toBe(25);
-  });
-});
-
-describe("mergeOlderTraces", () => {
-  it("appends older traces and dedupes by traceId", () => {
-    const current = [summary("a", 10), summary("b", 20)];
-    const incoming = [summary("b", 20), summary("c", 30)];
-    const merged = mergeOlderTraces({ current, incoming });
-    expect(merged.map((t) => t.traceId)).toEqual(["a", "b", "c"]);
   });
 });
 

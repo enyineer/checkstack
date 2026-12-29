@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import {
-  Button,
   ChartCard,
   DataTable,
   EmptyState,
@@ -19,8 +18,6 @@ import { CatalogApi } from "@checkstack/catalog-common";
 import {
   logSeverityToKind,
   LogstreamApi,
-  type EventCursor,
-  type LogEvent,
   type LogPattern,
 } from "@checkstack/logstream-common";
 import {
@@ -30,10 +27,15 @@ import {
   type SignalsExplorerTabContext,
   type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
-import { NoStreamsState, SignalsScopeNotice } from "@checkstack/telemetry-frontend";
+import {
+  LoadOlderFooter,
+  NewerItemsButton,
+  NoStreamsState,
+  SignalsScopeNotice,
+  useOlderPages,
+} from "@checkstack/telemetry-frontend";
 import { BellPlus, ScrollText } from "lucide-react";
 import { patternText } from "../../lib/pattern-text";
-import { mergeOlderEvents } from "../../lib/explore-filters";
 import {
   SEVERITY_STACK_LABELS,
   toStackedBuckets,
@@ -182,44 +184,35 @@ export function LogsSignalsTab({
     setOpenAsQuery(href ? { href } : undefined);
   }, [filters, coveredStreamIds, setOpenAsQuery]);
 
-  // Older pages, reset whenever the query changes.
-  const [olderPages, setOlderPages] = useState<LogEvent[]>([]);
-  const [olderCursor, setOlderCursor] = useState<EventCursor | null>(null);
-  const [loadingOlder, setLoadingOlder] = useState(false);
+  // What the user chose. The picked range, not its dates: those move on with
+  // every refresh and would close the open line and drop the older pages.
+  const { timeRange } = useGlobalScope();
+  const resetKey = JSON.stringify({ filters, environmentId, timeRange });
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  useEffect(() => {
-    setOlderPages([]);
-    setOlderCursor(null);
-    setExpandedId(null);
-  }, [searchInput]);
+  useEffect(() => setExpandedId(null), [resetKey]);
 
-  const events = useMemo(
+  const newest = useMemo(
     () =>
-      mergeOlderEvents({
-        current: searchData?.events ?? [],
-        incoming: olderPages,
-      }),
-    [searchData, olderPages],
+      searchData && {
+        items: searchData.events,
+        nextCursor: searchData.nextCursor,
+      },
+    [searchData],
   );
-  const cursor =
-    olderPages.length > 0 ? olderCursor : (searchData?.nextCursor ?? null);
-
-  const loadOlder = async () => {
-    if (loadingOlder || !cursor) return;
-    setLoadingOlder(true);
-    try {
+  const pages = useOlderPages({
+    resetKey,
+    newest,
+    isCurrent: search.state === "ready" && !search.isPlaceholderData,
+    getKey: (event) => event.id,
+    load: async (cursor) => {
       const page = await client.searchEventsAcrossStreams.call({
         ...searchInput,
         cursor,
       });
-      setOlderPages((previous) =>
-        mergeOlderEvents({ current: previous, incoming: page.events }),
-      );
-      setOlderCursor(page.nextCursor);
-    } finally {
-      setLoadingOlder(false);
-    }
-  };
+      return { items: page.events, nextCursor: page.nextCursor };
+    },
+  });
+  const events = pages.items;
 
   const bucketsData = readyData(buckets);
   const stacked = useMemo(
@@ -408,6 +401,7 @@ export function LogsSignalsTab({
             />
           ) : (
             <>
+              <NewerItemsButton pages={pages} noun="lines" />
               <div
                 className={cn(
                   "overflow-hidden rounded-md border border-border bg-card",
@@ -443,21 +437,7 @@ export function LogsSignalsTab({
                   )}
                 />
               </div>
-              <div className="flex justify-center">
-                {cursor ? (
-                  <Button
-                    variant="secondary"
-                    onClick={() => void loadOlder()}
-                    disabled={loadingOlder}
-                  >
-                    {loadingOlder ? "Loading..." : "Load older"}
-                  </Button>
-                ) : (
-                  <span className="py-2 text-xs text-muted-foreground">
-                    End of results
-                  </span>
-                )}
-              </div>
+              <LoadOlderFooter pages={pages} noun="lines" />
             </>
           ) : (
             <div className="space-y-2" aria-busy="true">

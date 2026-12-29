@@ -1,8 +1,7 @@
 import { countLabel, formatDuration } from "@checkstack/common";
-import { useEffect, useMemo, useState } from "react";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { useEffect, useMemo } from "react";
+import { readyData, useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import {
-  Button,
   DataTable,
   EmptyState,
   QueryErrorState,
@@ -13,7 +12,6 @@ import {
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   TracestreamApi,
-  type MultiStreamTraceCursor,
   type StreamTraceSummary,
 } from "@checkstack/tracestream-common";
 import {
@@ -23,7 +21,13 @@ import {
   type SignalsExplorerTabContext,
   type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
-import { NoStreamsState, SignalsScopeNotice } from "@checkstack/telemetry-frontend";
+import {
+  LoadOlderFooter,
+  NewerItemsButton,
+  NoStreamsState,
+  SignalsScopeNotice,
+  useOlderPages,
+} from "@checkstack/telemetry-frontend";
 import { Waypoints } from "lucide-react";
 import {
   selectedTrace,
@@ -34,18 +38,6 @@ import {
 import { TraceView } from "../TraceView";
 
 const PAGE_LIMIT = 50;
-
-/** De-duplicate pages by (stream, trace) while keeping order. */
-function mergeTraces(
-  current: readonly StreamTraceSummary[],
-  incoming: readonly StreamTraceSummary[],
-): StreamTraceSummary[] {
-  const seen = new Set(current.map((t) => `${t.streamId}:${t.traceId}`));
-  return [
-    ...current,
-    ...incoming.filter((t) => !seen.has(`${t.streamId}:${t.traceId}`)),
-  ];
-}
 
 /**
  * The reads behind the filter pickers. Options only (they never feed the
@@ -168,41 +160,45 @@ export function TracesSignalsTab({
     setOpenAsQuery(href ? { href } : undefined);
   }, [filters, coveredStreamIds, setOpenAsQuery]);
 
-  const [olderPages, setOlderPages] = useState<StreamTraceSummary[]>([]);
-  const [olderCursor, setOlderCursor] =
-    useState<MultiStreamTraceCursor | null>(null);
-  const [loadingOlder, setLoadingOlder] = useState(false);
-  useEffect(() => {
-    setOlderPages([]);
-    setOlderCursor(null);
-  }, [searchInput]);
-
-  const traces = useMemo(
-    () => mergeTraces(searchData?.traces ?? [], olderPages),
-    [searchData, olderPages],
+  // What the user chose. The picked range, not its dates: those move on with
+  // every refresh and would drop the older pages.
+  const { timeRange } = useGlobalScope();
+  const newest = useMemo(
+    () =>
+      searchData && {
+        items: searchData.traces,
+        nextCursor: searchData.nextCursor,
+      },
+    [searchData],
   );
-  const cursor =
-    olderPages.length > 0 ? olderCursor : (searchData?.nextCursor ?? null);
-  const loadOlder = async () => {
-    if (loadingOlder || !cursor) return;
-    setLoadingOlder(true);
-    try {
+  const pages = useOlderPages({
+    resetKey: JSON.stringify({
+      // Opening a trace writes it to the filters and back.
+      filters: { ...filters, trace: undefined },
+      environmentId,
+      timeRange,
+    }),
+    newest,
+    isCurrent: search.state === "ready" && !search.isPlaceholderData,
+    getKey: (trace) => `${trace.streamId}:${trace.traceId}`,
+    load: async (cursor) => {
       const page = await client.searchTracesAcrossStreams.call({
         ...searchInput,
         cursor,
       });
-      setOlderPages((previous) => mergeTraces(previous, page.traces));
-      setOlderCursor(page.nextCursor);
-    } finally {
-      setLoadingOlder(false);
-    }
-  };
-
+      return { items: page.traces, nextCursor: page.nextCursor };
+    },
+  });
   const streamNames = useMemo(
     () => new Map((options.stream ?? []).map((o) => [o.value, o.label])),
     [options.stream],
   );
-  const open = selectedTrace({ filters, traces });
+  // With a trace in the filters the read looks for that one trace. It can also be
+  // on an older page.
+  const traces = filters.trace ? (searchData?.traces ?? []) : pages.items;
+  const open =
+    selectedTrace({ filters, traces: pages.items }) ??
+    selectedTrace({ filters, traces });
 
   const columns: ListColumns<StreamTraceSummary> = {
     name: {
@@ -310,6 +306,7 @@ export function TracesSignalsTab({
         />
       ) : (
         <>
+          <NewerItemsButton pages={pages} noun="traces" />
           <DataTable
             noun={{ singular: "trace", plural: "traces" }}
             data={traces}
@@ -318,21 +315,7 @@ export function TracesSignalsTab({
             sortable={false}
             onRowClick={(row) => setFilters({ trace: row.traceId })}
           />
-          <div className="flex justify-center">
-            {cursor ? (
-              <Button
-                variant="secondary"
-                onClick={() => void loadOlder()}
-                disabled={loadingOlder}
-              >
-                {loadingOlder ? "Loading..." : "Load older"}
-              </Button>
-            ) : (
-              <span className="py-2 text-xs text-muted-foreground">
-                End of results
-              </span>
-            )}
-          </div>
+          <LoadOlderFooter pages={pages} noun="traces" />
         </>
       )) : (
         <div className="space-y-2" aria-busy="true">
