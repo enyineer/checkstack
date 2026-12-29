@@ -38,7 +38,7 @@ return {
 };
 ```
 
-`error` is a string or `{ message, code?, retryable? }`; the run history records the code and the retry hint. Optional `effect` (`read` / `write` / `destructive`), `timeoutMs`, `idempotent` and `aliases` describe the action to the editor and to agents.
+`error` is a string or `{ message, code?, retryable? }`; the run history records the code and the retry hint. A failure that may pass by itself also returns `retryAfterMs`: the run waits that long and executes the step again, up to three times. With `retryable: false`, more than an hour, or no attempt left, the step fails. Optional `effect` (`read` / `write` / `destructive`), `timeoutMs`, `idempotent` and `aliases` describe the action to the editor and to agents.
 
 ### Target dimensions
 

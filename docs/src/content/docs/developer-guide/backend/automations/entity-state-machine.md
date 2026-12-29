@@ -290,31 +290,47 @@ import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
 
 const entity = env.getExtensionPoint(entityExtensionPoint);
 
-// Clean up dependency edges when a catalog system is deleted.
+// Refresh the copy of the system's name when a catalog system changes.
 entity.onEntityChanged({
   kind: CATALOG_SYSTEM_ENTITY_KIND,
   handler: async (change) => {
-    if (change.next !== null) return; // tombstones only
-    await service.removeSystemDependencies(change.id);
+    if (change.next === null) return; // deleted, see below
+    await service.refreshSystemName({ systemId: change.id });
   },
-  delivery: { mode: "work-queue", workerGroup: "dependency-system-cleanup", staleAfterSeconds: "never" },
+  delivery: { mode: "work-queue", workerGroup: "system-name", staleAfterSeconds: "never" },
 });
 ```
 
 ### Cleaning up when a catalog system is deleted
 
-A system id is stored as bare text by every plugin that references it (a plugin cannot take a foreign key into the catalog's Postgres schema), so deleting a system cascades into nothing on its own. Each plugin that persists a system id MUST subscribe to the durable, typed `core.resource.deleted` hook (`coreHooks.resourceDeleted` from `@checkstack/backend-api`, payload `{ resourceType, ids }`) in `work-queue` mode, and remove its own records. The catalog emits it for a deleted system (`catalog.system`), group (`catalog.group`) and environment (`catalog.environment`); a domain consumer filters on `catalogResourceTypes` from `catalog-common`, a platform consumer removes whatever it stores for the ids and imports no catalog package. The catalog emits them from its single write service (`createCatalogWriteService`), after the delete committed and only for rows that existed, so every deletion path (admin API, GitOps, automation) is covered and each delete announces once, and a subscription made with `onHook` is unsubscribed when your plugin is uninstalled. The older domain plugins still react to the `catalog-system` tombstone directly with `onEntityChanged`, which is equivalent.
+A system id is stored as bare text by every plugin that references it (a plugin cannot take a foreign key into the catalog's Postgres schema), so deleting a system cascades into nothing on its own. Each plugin that persists a system id MUST subscribe to the durable, typed `core.resource.deleted` hook (`coreHooks.resourceDeleted` from `@checkstack/backend-api`, payload `{ resourceType, ids }`) in `work-queue` mode, and remove its own records. A domain plugin uses `onCatalogResourceDeleted` from `@checkstack/catalog-backend-api`, which is that subscription for one catalog type. The catalog emits it for a deleted system (`catalog.system`), group (`catalog.group`) and environment (`catalog.environment`); a domain consumer filters on `catalogResourceTypes` from `catalog-common`, a platform consumer removes whatever it stores for the ids and imports no catalog package. The catalog emits them from its single write service (`createCatalogWriteService`), in the transaction of the delete and only for rows that existed, so every deletion path (admin API, GitOps, automation) is covered and each delete announces once, and a subscription made with `onHook` is unsubscribed when your plugin is uninstalled.
+
+```ts
+import { onCatalogResourceDeleted } from "@checkstack/catalog-backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+
+// In `afterPluginsReady`.
+onCatalogResourceDeleted({
+  onHook,
+  resourceType: catalogResourceTypes.system,
+  workerGroup: "dependency-system-cleanup",
+  handler: async ({ id }) => service.removeSystemDependencies(id),
+});
+```
+
+> [!WARNING]
+> Do not clean up on the tombstone of the `catalog-system` entity. It is sent after the delete committed and is lost when the process stops in between, which leaves your records behind for good.
 
 | Plugin | What it removes when the system is deleted |
 | --- | --- |
 | incident | the system from the incident's targets (the incident stays) |
-| maintenance | via `coreHooks.resourceDeleted`: the system from the window's targets (the window stays) |
+| maintenance | the system from the window's targets (the window stays) |
 | dependency, slo, healthcheck, dashboards | their edges, objectives, assignments and system dashboards |
 | logstream, metricstream, tracestream | the stream-to-system links |
 | anomaly | anomalies, baselines, per-assignment overrides and notification mutes |
-| problems, triage | via `coreHooks.resourceDeleted`: problems, acknowledgements and snoozes |
-| ai | via `coreHooks.resourceDeleted`: the system-scoped memories of the system (a memory has one system, so the whole row goes) |
-| status-page | via `coreHooks.resourceDeleted`: the id leaves every email subscriber's system filter, and a subscriber whose filter named only that system is removed (see [Anonymous email subscriptions](/checkstack/developer-guide/architecture/status-pages/)) |
+| problems, triage | problems, acknowledgements and snoozes |
+| ai | the system-scoped memories of the system (a memory has one system, so the whole row goes) |
+| status-page | the id leaves every email subscriber's system filter, and a subscriber whose filter named only that system is removed (see [Anonymous email subscriptions](/checkstack/developer-guide/architecture/status-pages/)) |
 
 In the Checkstack repository, `scripts/system-deleted-cleanup.test.ts` enumerates every backend schema with a `system_id` column and fails when a plugin is neither handled nor exempt with a written reason. In your own plugin, cover the cleanup with a test that fires `coreHooks.resourceDeleted`. Each plugin that adds the cleanup also ships a forward-only migration that removes the references accumulated before it existed (guarded by `to_regclass` on the catalog table, so it is a no-op without it).
 

@@ -45,7 +45,7 @@ The two-minute pre-flight check:
 
 1. **Have a recent database backup.** Checkstack stores plugin artifacts and encrypted secrets in Postgres. A backup is your only rollback path if a migration fails. See the backup notes in [Docker Compose](/checkstack/user-guide/installation/docker-compose/) or your Kubernetes Postgres operator docs.
 2. **Note your `ENCRYPTION_MASTER_KEY`.** You will need it after restore. Losing it means losing every encrypted secret.
-3. **Plan downtime.** Single-replica deployments take a brief outage during the restart. With several replicas you can roll them one by one: old and new versions run side by side on the same database. Until the last old replica stops, a health check run that it picks up can be skipped; a new replica does the next one.
+3. **Plan downtime.** Single-replica deployments take a brief outage during the restart. With several replicas you can roll them one by one: old and new versions run side by side on the same database. Until the last old replica stops, a health check run that it picks up can be skipped; a new replica does the next one. Do not change automations until the last old replica stops: a password or token typed into a step is kept in the secret storage when you save, and an old replica cannot read it there. For the same reason a new replica moves the values of existing automations only ten minutes after it started.
 
 ## Large tables and new indexes
 

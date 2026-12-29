@@ -287,14 +287,21 @@ The `ai_analyze` action runs a bounded AI agent on the automation's context (the
 
 When an automation fires again while an earlier run is still going, the **mode** decides what happens:
 
-- `single`: ignore the new event while a run is in progress.
+- `single`: ignore the new event while a run is in progress. A run that waits (a delay, a wait step) is in progress too.
 - `parallel`: start another run, up to the most runs at the same time (`max_runs`).
 - `queued`: accept the new run up to the most runs at the same time (`max_runs`) (today it behaves like `parallel`).
-- `restart`: cancel the in-flight run and start fresh.
+- `restart`: cancel the in-flight run and start fresh. A step that is being executed at that moment finishes, and no further step of the old run starts. The same happens when you cancel a run yourself.
 
 With `concurrency_scope: context_key` the mode applies per context (per system, per issue) instead of to the whole automation.
 
 In the editor these are under **Advanced**. **If it is already running** offers **Skip the new event** (`single`), **Run both** (`parallel`), **Wait, then run** (`queued`) and **Stop the old run** (`restart`). **What counts as already running** is **Any run of this automation** or **A run about the same thing**. **Most runs at the same time** appears only for `parallel` and `queued`, which are the ones that use it.
+
+## When a step or an instance fails
+
+- **A step that can work later is tried again.** When a service answers that it is busy, or cannot be reached, a step such as **Send webhook** runs again up to three times, after the time the service asks for (at most one hour). Until then the run is shown as waiting. The receiver of a webhook can therefore get the same request twice.
+- **An event is not lost to a short outage.** When Checkstack cannot read what it needs to decide about an event, the event is handled again a little later. The repetition does not start a second run.
+- **A run continues on another instance.** When the instance that executes a run stops, another one continues it after a minute or two. The step that was interrupted runs again, so a step that has an effect outside Checkstack can have it twice.
+- **A condition that cannot be evaluated is visible.** When a filter, a condition or a duration of a trigger fails (an unknown filter in a template, for example), the event leaves a failed run with the reason, instead of nothing.
 
 ## Durations in the editor
 

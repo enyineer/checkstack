@@ -41,7 +41,7 @@ Each migration runs in a transaction of its own, so a plain `CREATE INDEX` on an
 2. Selects each plain `CREATE [UNIQUE] INDEX` whose table already exists. An index on a table created in the same pending batch is skipped, because that table is new and empty.
 3. When the index covers a column that a pending `ALTER TABLE ... ADD COLUMN` adds to that existing table (in the same migration or an earlier pending one), runs that statement first as `ADD COLUMN IF NOT EXISTS`. Adding a column is a quick catalog change, so the column exists before the index is built.
 4. Runs `CREATE [UNIQUE] INDEX CONCURRENTLY IF NOT EXISTS ...` outside any transaction, logging the index, table and duration. An `INVALID` leftover from an interrupted attempt (`pg_index.indisvalid = false`) is dropped with `DROP INDEX CONCURRENTLY` and rebuilt.
-5. Rewrites every statement it ran (the index and any column added early) to its `IF NOT EXISTS` form in the runtime copy of the migrations folder, so the transactional migration is a no-op for them.
+5. Rewrites the index statement to its `IF NOT EXISTS` form in the runtime copy of the migrations folder, and takes out a column it added early, so the transactional migration has nothing to do for them. (`ADD COLUMN IF NOT EXISTS` would still lock the whole table until the migration commits.)
 
 ```sql
 -- committed migration (never edited)
@@ -63,7 +63,7 @@ ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "idempotency_key" text;
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "notifications_user_idempotency_uq" ON "notifications" USING btree ("user_id","idempotency_key") WHERE idempotency_key IS NOT NULL;
 
 -- what the migrator runs afterwards
-ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "idempotency_key" text;
+SELECT 1; -- the column is there already
 CREATE UNIQUE INDEX IF NOT EXISTS "notifications_user_idempotency_uq" ON "notifications" USING btree ("user_id","idempotency_key") WHERE idempotency_key IS NOT NULL;
 ```
 
@@ -77,7 +77,7 @@ A `UNIQUE` index is never built early when a pending statement writes the rows o
 
 An index that an earlier pending statement drops or renames, to create it anew under the same name, is left alone as well. The index in the database is then the released one, and the migration replaces it.
 
-If an online build fails for another reason (most often a `UNIQUE` index over duplicate rows), the runner removes any invalid index, logs a warning and leaves that statement untouched, so the migration builds it in its transaction as before and fails the same way. No data is lost. A column added early stays in place; its statement is idempotent in the migration, so the next start runs the same steps again.
+If an online build fails for another reason (most often a `UNIQUE` index over duplicate rows), the runner removes any invalid index, logs a warning and leaves that statement untouched, so the migration builds it in its transaction as before and fails the same way. No data is lost. A column added early stays in place, and the next start runs the same steps again.
 
 The rewrite only touches the temporary copy, never the committed files. Drizzle decides what is pending by comparing the journal's `when` with the latest applied `created_at`; it stores a content hash but never compares it, so a rewritten statement does not affect already-applied databases or later runs.
 
