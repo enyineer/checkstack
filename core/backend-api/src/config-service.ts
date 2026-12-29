@@ -53,10 +53,14 @@ export interface ConfigService {
    * wherever a page needs the same kind of row for a whole list (one per
    * channel, per person): a `get` per item makes one query per item.
    *
-   * A row that cannot be decrypted fails the whole call, as {@link get} does.
+   * A row that cannot be read (decrypted, migrated or validated) fails the
+   * whole call, as {@link get} does. Pass `onUnreadable` when one broken row
+   * must not take the others down: it is told about the row, which is then
+   * absent from the result. A failed database read always rejects.
    */
   getMany<T>(args: {
     entries: ReadonlyArray<{ id: string; config: Versioned<T> }>;
+    onUnreadable?: (args: { id: string; error: unknown }) => void;
   }): Promise<Map<string, T>>;
 
   /**

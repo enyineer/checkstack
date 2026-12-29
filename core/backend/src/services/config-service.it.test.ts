@@ -160,6 +160,24 @@ describe.skipIf(!isIntegrationEnabled())("config service (Postgres)", () => {
       expect(found.get("b")?.url).toBe("ub");
     });
 
+    it("one row that cannot be read fails the call, or is reported and left out", async () => {
+      await insert({ id: "a", url: "ua", secretValue: "sa" });
+      await testDb.pool.query(
+        "INSERT INTO plugin_configs (plugin_id, config_id, data) VALUES ('demo', 'broken', $1)",
+        [JSON.stringify({ version: 1, pluginId: "demo", data: { url: 5, tls: {} } })],
+      );
+      const entries = ["broken", "a"].map((id) => ({ id, config }));
+      await expect(pod(60_000).getMany({ entries })).rejects.toThrow();
+      const unreadable: string[] = [];
+      const found = await pod(60_000).getMany({
+        entries,
+        onUnreadable: ({ id }) => unreadable.push(id),
+      });
+      expect(unreadable).toEqual(["broken"]);
+      expect(found.get("a")?.tls.ca).toBe("sa");
+      expect(found.has("broken")).toBe(false);
+    });
+
     it("reads nothing for an empty list", async () => {
       expect((await pod(60_000).getMany({ entries: [] })).size).toBe(0);
     });
