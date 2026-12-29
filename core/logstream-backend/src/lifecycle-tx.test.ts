@@ -463,6 +463,29 @@ describe("system-link writes record the stream's updated event through their own
     expect(failing.emitted).toEqual([]);
   });
 
+  it("setSystemLinks announces the new set first, and writes nothing when that fails", async () => {
+    const world = createWorld({ selectRows: [{ systemId: "sys-1" }] });
+    const announced: unknown[] = [];
+    await createSystemLinkOperations({
+      db: world.db,
+      beforeLinksChange: async (edit) => {
+        announced.push({ ...edit, steps: [...world.steps] });
+      },
+    }).setSystemLinks({ streamId: "stream-1", systemIds: [] }, { emitHook: world.emitHook });
+    expect(announced).toEqual([{ id: "stream-1", parentIds: [], steps: [] }]);
+
+    const refused = createWorld({ selectRows: [{ systemId: "sys-1" }] });
+    await expect(
+      createSystemLinkOperations({
+        db: refused.db,
+        beforeLinksChange: async () => {
+          throw new Error("auth is unreachable");
+        },
+      }).setSystemLinks({ streamId: "stream-1", systemIds: [] }, { emitHook: refused.emitHook }),
+    ).rejects.toThrow("auth is unreachable");
+    expect(refused.steps).toEqual([]);
+  });
+
   it("removeLinksForSystem announces every stream that lost a link, through the delete's tx", async () => {
     const world = createWorld({
       rows: [{ streamId: "s1" }, { streamId: "s2" }, { streamId: "s1" }],

@@ -123,6 +123,8 @@ export interface CapturedResource {
   runtime: ResourceRuntime | undefined;
   /** How often `registration.linksChanged()` ran. */
   linksChangedCount: number;
+  /** Every `registration.beforeLinksChange(...)` call, in order. */
+  linkEdits: Array<{ id: string; parentIds: readonly string[] }>;
 }
 
 /** A worker the plugin registered, with the jobs enqueued on it. */
@@ -615,6 +617,7 @@ export function createTestPlugin({
         options,
         runtime: undefined,
         linksChangedCount: 0,
+        linkEdits: [],
       };
       resources.push(captured);
       accessRules.push(...Object.values(resource.rules));
@@ -624,6 +627,9 @@ export function createTestPlugin({
         },
         linksChanged: async () => {
           captured.linksChangedCount += 1;
+        },
+        beforeLinksChange: async (edit) => {
+          captured.linkEdits.push(edit);
         },
       };
     },

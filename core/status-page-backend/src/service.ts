@@ -13,6 +13,7 @@ import {
   emitResourceLifecycle,
   readScopeSql,
   type EmitHookFn,
+  type ResourceRegistration,
   type SafeDatabase,
   type RpcClient,
   notFound,
@@ -83,6 +84,7 @@ import {
   systemIdsOfPage,
   type SystemReferenceCache,
   type SystemReferencePage,
+  type SystemReferencePageRow,
 } from "./system-references";
 
 type Db = SafeDatabase<typeof schema>;
@@ -206,6 +208,12 @@ export interface StatusPageServiceDeps {
    * Called after every page write. A failure is logged, never fails the write.
    */
   onLinksChanged?: () => Promise<void>;
+  /**
+   * Called before a write that changes which systems a page shows. When it
+   * throws, nothing is written: a page that is private only through its systems
+   * must not become visible because it stops showing them.
+   */
+  beforeLinksChange?: ResourceRegistration["beforeLinksChange"];
   /**
    * Resolves the hook emitter (bound once plugins are ready). Every page write
    * announces `core.resource.created|updated|deleted` through it INSIDE the
@@ -416,6 +424,12 @@ export class StatusPageService {
     const changedFields = Object.entries(changes)
       .filter(([, value]) => value !== undefined)
       .map(([key]) => key);
+    if (
+      input.draftLayout !== undefined ||
+      input.publishedEnvironmentIds !== undefined
+    ) {
+      await this.announceShownSystems({ ...current, ...set });
+    }
     const row = await this.deps.db.transaction(async (tx) => {
       const [updated] = await tx
         .update(statusPages)
@@ -475,6 +489,7 @@ export class StatusPageService {
     await this.assertEditorCanAccess(input.userClient, row.draftLayout);
     const bound = this.collectBoundResources(row.draftLayout);
     const now = new Date();
+    await this.announceShownSystems({ ...row, publishedLayout: row.draftLayout });
     const updated = await this.deps.db.transaction(async (tx) => {
       const [written] = await tx
         .update(statusPages)
@@ -498,7 +513,8 @@ export class StatusPageService {
   }
 
   async unpublish(id: string): Promise<StatusPage> {
-    await this.requireRow(id);
+    const current = await this.requireRow(id);
+    await this.announceShownSystems({ ...current, publishedLayout: null });
     const row = await this.deps.db.transaction(async (tx) => {
       const [written] = await tx
         .update(statusPages)
@@ -721,6 +737,25 @@ export class StatusPageService {
         publishedEnvironmentIds: statusPages.publishedEnvironmentIds,
       })
       .from(statusPages);
+    return this.indexSystemReferences(rows);
+  }
+
+  /** Tell the inheritance edge which systems a page shows once `next` is stored. */
+  private async announceShownSystems(next: StatusPageRow): Promise<void> {
+    const { beforeLinksChange } = this.deps;
+    if (!beforeLinksChange) return;
+    const index = await this.indexSystemReferences([next]);
+    await beforeLinksChange({
+      id: next.id,
+      parentIds: systemIdsOfPage({ index, pageId: next.id }),
+    });
+  }
+
+  private async indexSystemReferences(
+    rows: Array<
+      SystemReferencePageRow & Pick<StatusPageRow, "publishedEnvironmentIds">
+    >,
+  ): Promise<SystemReferencePage[]> {
     const envByPage = new Map(
       rows.map((row) => [row.id, row.publishedEnvironmentIds]),
     );

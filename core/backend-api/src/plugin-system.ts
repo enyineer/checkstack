@@ -162,6 +162,16 @@ export interface ResourceRegistration {
    * `ResourceInheritanceRegistry.linksChanged`.
    */
   linksChanged: () => Promise<void>;
+  /**
+   * Call BEFORE an edit that removes parent links of one of these objects, with
+   * every parent it will have afterwards. Keeps an object private that was
+   * private only through its parents. When it throws, do not write the edit. See
+   * `ResourceInheritanceRegistry.beforeLinksChange`.
+   */
+  beforeLinksChange: (args: {
+    id: string;
+    parentIds: readonly string[];
+  }) => Promise<void>;
 }
 
 /**

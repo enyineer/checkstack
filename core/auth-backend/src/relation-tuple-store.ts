@@ -1112,18 +1112,7 @@ export class RelationTupleStore {
   }): Promise<GrantChange[]> {
     const childTypes = this.inheritance?.childTypesOf(objectType) ?? [];
     if (childTypes.length === 0) return [];
-    const parentTeams = await this.db
-      .selectDistinct({ teamId: schema.relationTuple.subjectId })
-      .from(schema.relationTuple)
-      .where(
-        and(
-          eq(schema.relationTuple.objectType, objectType),
-          eq(schema.relationTuple.objectId, objectId),
-          eq(schema.relationTuple.subjectType, "team"),
-          inArray(schema.relationTuple.relation, [...TEAM_ROLES]),
-        ),
-      );
-    const teamIds = parentTeams.map((row) => row.teamId).toSorted();
+    const teamIds = await this.listTeamsOn({ objectType, objectIds: [objectId] });
     const changes: GrantChange[] = [];
     for (const childType of childTypes) {
       const children = await this.inheritance
@@ -1147,7 +1136,57 @@ export class RelationTupleStore {
     return changes;
   }
 
-  /** One batch of {@link keepChildrenPrivate}; returns the ids that were private. */
+  /**
+   * The same for ONE child that is about to lose its last parent link by an
+   * edit. MUST run while the links still exist. Returns nothing when the child
+   * was not private.
+   */
+  async keepPrivateWhenUnlinked({
+    objectType,
+    objectId,
+  }: {
+    objectType: string;
+    objectId: string;
+  }): Promise<GrantChange | undefined> {
+    const edge = this.inheritance?.get(objectType);
+    if (!edge) return undefined;
+    const links = await edge.parentsOf({ childIds: [objectId] });
+    const teamIds = await this.listTeamsOn({
+      objectType: edge.parentType,
+      objectIds: links.get(objectId) ?? [],
+    });
+    const objectIds = await this.keepPrivate({
+      objectType,
+      objectIds: [objectId],
+      teamIds,
+    });
+    return objectIds.length > 0 ? { objectType, objectIds, teamIds } : undefined;
+  }
+
+  /** The teams holding a role directly on any of these objects, sorted. */
+  private async listTeamsOn({
+    objectType,
+    objectIds,
+  }: {
+    objectType: string;
+    objectIds: string[];
+  }): Promise<string[]> {
+    if (objectIds.length === 0) return [];
+    const rows = await this.db
+      .selectDistinct({ teamId: schema.relationTuple.subjectId })
+      .from(schema.relationTuple)
+      .where(
+        and(
+          eq(schema.relationTuple.objectType, objectType),
+          inArray(schema.relationTuple.objectId, objectIds),
+          eq(schema.relationTuple.subjectType, "team"),
+          inArray(schema.relationTuple.relation, [...TEAM_ROLES]),
+        ),
+      );
+    return rows.map((row) => row.teamId).toSorted();
+  }
+
+  /** One batch of the two above; returns the ids that were private. */
   private async keepPrivate({
     objectType,
     objectIds,

@@ -18,6 +18,7 @@ import { parseRuleId, usersWithObjectAccess } from "./users-with-object-access";
 import {
   type AuthUser,
   type RealUser,
+  type EmitHookFn,
   type ConfigService,
   type SettingsService,
   storedSecretFieldsOf,
@@ -422,6 +423,11 @@ export const createAuthRouter = (
      * Absent in tests that do not exercise it; its procedures then fail.
      */
     linkByCode?: LinkByCodeService;
+    /**
+     * Emits a hook outside a request (a plugin detaching something from its
+     * last system). Undefined until every plugin is ready, and in tests.
+     */
+    getEmitHook?: () => EmitHookFn | undefined;
   } = {},
 ) => {
   // Typed reads of the auth plugin's `defineSettings` rows (registration, MCP).
@@ -2985,6 +2991,23 @@ export const createAuthRouter = (
     await authCache.invalidatePrivateObjectIds(childType);
     // What a team reads of the child type follows its system links too.
     await authCache.invalidateTeamReadable(childType);
+  });
+  // An edit is about to detach a child from its last system: what the system
+  // gave it (privacy, teams) moves onto the child first. A failure is thrown, so
+  // the owning plugin does not write the edit.
+  inheritance?.onLastLinkRemoval(async ({ childType, childId }) => {
+    const kept = await tupleStore.keepPrivateWhenUnlinked({
+      objectType: childType,
+      objectId: childId,
+    });
+    if (!kept) return;
+    await authCache.invalidatePrivateObjectIds(childType);
+    await authCache.invalidateTeamReadable(childType);
+    if (kept.teamIds.length === 0) return;
+    await sessionDeps.getEmitHook?.()?.({
+      hook: authGrantHooks.teamGrantsChanged,
+      payload: kept,
+    });
   });
   const invalidatePrivacyOf = async (objectType: string) => {
     await authCache.invalidatePrivateObjectIds(objectType);

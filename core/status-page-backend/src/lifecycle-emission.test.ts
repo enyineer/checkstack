@@ -104,11 +104,17 @@ function harness({
   existing = [pageRow()],
   written = [pageRow()],
   failWrites = false,
+  ...deps
 }: {
   existing?: StatusPageRow[];
   written?: StatusPageRow[];
   failWrites?: boolean;
-} = {}) {
+} & Partial<
+  Pick<
+    ConstructorParameters<typeof StatusPageService>[0],
+    "registry" | "beforeLinksChange"
+  >
+> = {}) {
   const emitted: { id: string; payload: unknown }[] = [];
   const emittedTx: unknown[] = [];
   const writeRunners: string[] = [];
@@ -133,6 +139,7 @@ function harness({
     txtResolver: async () => [],
     primaryHost: null,
     getEmitHook: () => emitHook,
+    ...deps,
   });
   return { service, emitted, emittedTx, writeRunners, txs };
 }
@@ -157,6 +164,65 @@ function expectAtomic({
   expect(txs).toHaveLength(emits);
   emittedTx.forEach((tx, index) => expect(tx).toBe(txs[index]));
 }
+
+describe("the systems a page will show are announced before the write", () => {
+  const showing = (...systemIds: string[]) => [
+    { id: "b1", type: "test.systems", config: { systemIds } },
+  ];
+  /** One widget that shows the systems its config names. */
+  const systemsRegistry = {
+    ...registry,
+    get: () => ({
+      qualifiedId: "test.systems",
+      label: "Systems",
+      boundResources: () => [],
+      resolveScopedSystems: async ({ config }: { config: { systemIds: string[] } }) =>
+        new Set(config.systemIds),
+    }),
+  } as unknown as WidgetTypeRegistry;
+  const world = ({ row, fails = false }: { row: StatusPageRow; fails?: boolean }) => {
+    const announced: unknown[] = [];
+    const made = harness({
+      existing: [row],
+      registry: systemsRegistry,
+      beforeLinksChange: async (edit) => {
+        announced.push(edit);
+        expect(made.writeRunners).toEqual([]);
+        if (fails) throw new Error("auth is unreachable");
+      },
+    });
+    return { ...made, announced };
+  };
+
+  test("for a draft, the systems of the new draft", async () => {
+    const page = world({ row: pageRow({ draftLayout: showing("S1") }) });
+    await page.service.update({ id: "p1", draftLayout: [] });
+    expect(page.announced).toEqual([{ id: "p1", parentIds: [] }]);
+  });
+
+  test("a published page keeps its systems until the new draft is published", async () => {
+    const row = pageRow({ draftLayout: showing("S1"), publishedLayout: showing("S1") });
+    const edited = world({ row });
+    await edited.service.update({ id: "p1", draftLayout: [] });
+    expect(edited.announced).toEqual([{ id: "p1", parentIds: ["S1"] }]);
+
+    const published = world({ row: { ...row, draftLayout: [] } });
+    await published.service.publish({ id: "p1", userClient: {} as RpcClient });
+    expect(published.announced).toEqual([{ id: "p1", parentIds: [] }]);
+
+    const unpublished = world({ row: { ...row, draftLayout: [] } });
+    await unpublished.service.unpublish("p1");
+    expect(unpublished.announced).toEqual([{ id: "p1", parentIds: [] }]);
+  });
+
+  test("nothing is written when it fails", async () => {
+    const page = world({ row: pageRow({ draftLayout: showing("S1") }), fails: true });
+    await expect(page.service.update({ id: "p1", draftLayout: [] })).rejects.toThrow(
+      "auth is unreachable",
+    );
+    expect(page.writeRunners).toEqual([]);
+  });
+});
 
 describe("status page lifecycle emission", () => {
   test("create emits core.resource.created with the new id", async () => {

@@ -65,6 +65,7 @@ export function registerApi({
   }): Promise<string[]>;
 } {
   const onLinksChanged = () => registration.linksChanged();
+  const beforeLinksChange = registration.beforeLinksChange;
   const baseService = createMetricstreamService({
     db,
     storage,
@@ -77,6 +78,7 @@ export function registerApi({
       }),
     }),
     onLinksChanged,
+    beforeLinksChange,
   });
   const service: typeof baseService = {
     ...baseService,
@@ -91,7 +93,11 @@ export function registerApi({
   // Configuration kind: a role on ANY linked system reads it; changing it (and
   // its links) needs the Editor role on EVERY linked system; a stream linked
   // only to private systems is hidden from global readers without a team role.
-  const links = createSystemLinkOperations({ db, onLinksChanged });
+  const links = createSystemLinkOperations({
+    db,
+    onLinksChanged,
+    beforeLinksChange,
+  });
 
   rpc.registerRouter({
     router: createMetricstreamRouter({

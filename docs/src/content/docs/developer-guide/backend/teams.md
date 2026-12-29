@@ -73,6 +73,8 @@ register(env) {
       });
       // After EVERY committed change to an incident's links:
       // await incidents.linksChanged();
+      // BEFORE an edit that removes links, with the systems it will have then:
+      // await incidents.beforeLinksChange({ id, parentIds });
     },
   });
 }
@@ -81,6 +83,12 @@ register(env) {
 `catalogSystemResource` comes from `@checkstack/catalog-common`. Call
 `linksChanged` after a create with links, an edit of the links and a delete, so
 that every instance drops what it derived from them.
+
+Call `beforeLinksChange` before an edit takes an object off a system, while the
+old links are still stored. An object can be private, and reachable for its
+teams, only through its systems. When no system is left, the platform first
+writes that privacy and those roles onto the object itself. It throws when that
+fails: do not write the edit then, or a private object would become visible.
 
 The decision, one function (`evaluateAccess` in `@checkstack/common`), for a
 child with linked systems:
@@ -107,7 +115,8 @@ parent's privacy marker) invalidates it cluster-wide.
 
 Checklist when making a type inherit:
 
-1. Declare `inherits` (above) and call `linksChanged` from every link mutation.
+1. Declare `inherits` (above), call `linksChanged` from every link mutation and
+   `beforeLinksChange` before every edit that can remove a link.
 2. Give the write procedures the right level: `operate` for what a Responder
    does (acknowledge, post updates, resolve), `manage` for configuration. A
    `create.parent` on `catalog.system` is checked at the create rule's level.

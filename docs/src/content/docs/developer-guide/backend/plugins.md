@@ -459,6 +459,8 @@ register(env) {
       });
       // After every committed change to the parent links:
       // await registration.linksChanged();
+      // Before an edit that can remove links:
+      // await registration.beforeLinksChange({ id, parentIds });
     },
   });
 }

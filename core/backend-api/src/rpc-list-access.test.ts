@@ -183,7 +183,7 @@ describe("listFilter read scope (context.readScope)", () => {
     expect(result.systems).toEqual([]);
   });
 
-  it("fails closed when the scope cannot be resolved", async () => {
+  it("fails, instead of answering an empty list, when the scope cannot be resolved", async () => {
     const { procedure } = build();
     const base = withScope({
       scope: { kind: "all", except: [] },
@@ -200,8 +200,9 @@ describe("listFilter read scope (context.readScope)", () => {
         resolveReadScope: () => Promise.reject(new Error("s2s down")),
       },
     };
-    const result = await call(procedure, undefined, { context: ctx });
-    expect(result.systems).toEqual([]);
+    await expect(
+      call(procedure, undefined, { context: ctx }),
+    ).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
   });
 
   it("a handler that never reads its scope fails the request instead of leaking", async () => {

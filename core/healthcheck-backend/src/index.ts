@@ -2,7 +2,7 @@ import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
 import { healthcheckUpgradeNotices } from "./upgrade-notices";
 import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
-import { setLinksChangedHook } from "./links-changed";
+import { setBeforeLinksChangeHook, setLinksChangedHook } from "./links-changed";
 import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import { healthCheckProblem } from "@checkstack/healthcheck-common";
 import { getHealthProblemHandle, setHealthProblemHandle } from "./problem-reporter";
@@ -452,6 +452,9 @@ export default createBackendPlugin({
         // Every service instance (router, GitOps, automation actions, system
         // deletion) announces its committed link changes through this hook.
         setLinksChangedHook(() => healthCheckRegistration.linksChanged());
+        setBeforeLinksChangeHook((args) =>
+          healthCheckRegistration.beforeLinksChange(args),
+        );
 
         // Register this plugin's AI tools (propose/update/delete) into the AI
         // registry via the extension point - owned here, not in ai-backend.

@@ -25,7 +25,7 @@ function sink(): PluginEnvSink {
     extensionPoint: () => {},
     contributionHandle: () => ({}),
     accessRules: () => {},
-    resource: () => ({ provide: () => {}, linksChanged: async () => {} }),
+    resource: () => ({ provide: () => {}, linksChanged: async () => {}, beforeLinksChange: async () => {} }),
     capabilities: () => {},
     settings: () => {},
     cleanup: () => {},

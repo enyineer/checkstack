@@ -1,5 +1,9 @@
 import { and, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
-import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
+import type {
+  EmitHookFn,
+  ResourceRegistration,
+  SafeDatabase,
+} from "@checkstack/backend-api";
 import {
   emitResourceLifecycle,
   readScopeSql,
@@ -104,6 +108,7 @@ export function createSystemLinkOperations({
   db,
   now = () => new Date(),
   onLinksChanged,
+  beforeLinksChange,
 }: {
   db: SafeDatabase<typeof schema>;
   now?: () => Date;
@@ -113,6 +118,12 @@ export function createSystemLinkOperations({
    * swallowed: the cached derivative still expires on its TTL.
    */
   onLinksChanged?: () => Promise<void>;
+  /**
+   * Called before a stream's links are replaced, while the old ones are stored.
+   * When it throws, nothing is written: a stream that is private only through
+   * its systems must not become visible.
+   */
+  beforeLinksChange?: ResourceRegistration["beforeLinksChange"];
 }): SystemLinkOperations {
   const announce = async (): Promise<void> => {
     try {
@@ -216,6 +227,7 @@ export function createSystemLinkOperations({
       // De-dupe (a duplicated id in the request is not an extra system). The
       // router already verified existence + authorized the added subset.
       const uniqueSystemIds = [...new Set(systemIds)];
+      await beforeLinksChange?.({ id: streamId, parentIds: uniqueSystemIds });
       // Full replacement: clear then re-insert in ONE transaction so a reader
       // never sees a half-applied set.
       await withScopedTransaction({

@@ -1102,6 +1102,7 @@ export default createBackendPlugin({
           resourceResolverRegistry,
           resolvedAuthCache,
           {
+            getEmitHook: () => emitHookRef,
             // `auth.explainAccess` on a procedure reads its contract metadata.
             resolveProcedure: ({ pluginId, procedure }) => {
               const router = contractRegistry.getContracts().get(pluginId) as

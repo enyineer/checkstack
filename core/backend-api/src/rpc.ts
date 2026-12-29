@@ -1563,8 +1563,11 @@ async function resolveListReadScope({
     });
     return { scope, hasGlobalAccess };
   } catch {
-    // SECURITY: Fail-Closed - hide everything when the scope cannot be resolved.
-    return { scope: EMPTY_READ_SCOPE, hasGlobalAccess };
+    // SECURITY: Fail-Closed, and say so. An empty scope would read as "there is
+    // nothing here" on a list.
+    throw new ORPCError("SERVICE_UNAVAILABLE", {
+      message: "Your access could not be checked. Try again in a moment.",
+    });
   }
 }
 

@@ -76,6 +76,7 @@ describe.skipIf(!isIntegrationEnabled())("private objects (shared Postgres)", ()
   let testDb: TestDb<typeof schema>;
   let store: RelationTupleStore;
   let router: ReturnType<typeof createAuthRouter>;
+  let registry: ResourceResolverRegistry;
 
   const service = () => ({
     context: createMockRpcContext({ user: { type: "service", pluginId: "catalog" } }),
@@ -88,7 +89,7 @@ describe.skipIf(!isIntegrationEnabled())("private objects (shared Postgres)", ()
 
   beforeAll(async () => {
     testDb = await withTestDb({ schema, migrationsFolder });
-    const registry = new ResourceResolverRegistry();
+    registry = new ResourceResolverRegistry();
     const child = ({ type, kind }: { type: ResourceType; kind: InheritanceKind }) => {
       const owner = { pluginId: type.split(".")[0]! };
       registry.inheritance.register({
@@ -272,6 +273,61 @@ describe.skipIf(!isIntegrationEnabled())("private objects (shared Postgres)", ()
       await makePrivate(SYSTEM, "S1");
       await grant(SYSTEM, "S1", "sec", "owner");
       await deleteSystem("S1");
+      expect(await can(INCIDENT, "inc")).toBe(true);
+      expect(await rolesOf(INCIDENT, "inc")).toEqual({});
+    });
+  });
+
+  describe("when an edit detaches them from their last system", () => {
+    /** What an owning plugin does: announce the links it will have, then write. */
+    const relink = async (type: string, id: string, parentIds: string[]) => {
+      await registry.inheritance.beforeLinksChange({
+        childType: type,
+        childId: id,
+        parentIds,
+      });
+      links[type]![id] = parentIds;
+    };
+
+    it("stay private, and every team keeps what it reached through the systems", async () => {
+      links = { [CHECK]: { chk: ["S1"] } };
+      await makePrivate(SYSTEM, "S1");
+      await grant(SYSTEM, "S1", "sec", "owner");
+      await grant(SYSTEM, "S1", "ops", "viewer");
+      await relink(CHECK, "chk", []);
+      expect(await can(CHECK, "chk")).toBe(false);
+      expect(await store.listPrivateObjectIds({ objectType: CHECK })).toEqual(["chk"]);
+      expect(await rolesOf(CHECK, "chk")).toEqual({ sec: "owner", ops: "viewer" });
+      expect(await can(CHECK, "chk", { team: "dev" })).toBe(false);
+    });
+
+    it("with several private systems at once, no team gets more than before", async () => {
+      links = { [CHECK]: { chk: ["S1", "S2"] } };
+      for (const id of ["S1", "S2"]) await makePrivate(SYSTEM, id);
+      await grant(SYSTEM, "S1", "sec", "owner");
+      await grant(SYSTEM, "S1", "ops", "editor");
+      await grant(SYSTEM, "S2", "ops", "responder");
+      await relink(CHECK, "chk", []);
+      expect(await can(CHECK, "chk")).toBe(false);
+      expect(await rolesOf(CHECK, "chk")).toEqual({ sec: "viewer", ops: "responder" });
+    });
+
+    it("stay reachable when only their own marker makes them private", async () => {
+      links = { [CHECK]: { chk: ["S1"] } };
+      await makePrivate(CHECK, "chk");
+      await grant(SYSTEM, "S1", "sec", "editor");
+      await relink(CHECK, "chk", []);
+      expect(await can(CHECK, "chk", { team: "sec", action: "manage" })).toBe(true);
+    });
+
+    it("get nothing of their own while a system is left, or when they were not private", async () => {
+      links = { [CHECK]: { chk: ["S1", "S2"] }, [INCIDENT]: { inc: ["S2"] } };
+      await makePrivate(SYSTEM, "S1");
+      await grant(SYSTEM, "S1", "sec", "owner");
+      await grant(SYSTEM, "S2", "ops", "owner");
+      await relink(CHECK, "chk", ["S1"]);
+      expect(await rolesOf(CHECK, "chk")).toEqual({});
+      await relink(INCIDENT, "inc", []);
       expect(await can(INCIDENT, "inc")).toBe(true);
       expect(await rolesOf(INCIDENT, "inc")).toEqual({});
     });

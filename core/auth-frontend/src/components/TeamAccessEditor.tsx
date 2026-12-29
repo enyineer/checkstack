@@ -370,11 +370,23 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
         return;
       }
     }
-    removeAccessMutation.mutate({
-      objectType: resourceType,
-      objectId: resourceId,
-      teamId,
-    });
+    try {
+      await removeAccessMutation.mutateAsync({
+        objectType: resourceType,
+        objectId: resourceId,
+        teamId,
+      });
+    } catch {
+      // Shown next to the list (`failedChange`). The team kept its access, so
+      // the privacy that ended for it comes back.
+      if (endsPrivate) {
+        setSettingsMutation.mutate({
+          objectType: resourceType,
+          objectId: resourceId,
+          isPublic: false,
+        });
+      }
+    }
   };
 
   const typedAccessList = accessList;

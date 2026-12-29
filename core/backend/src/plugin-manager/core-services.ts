@@ -325,17 +325,10 @@ export function registerCoreServices({
       },
 
       resolveReadScope: async (params) => {
-        try {
-          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
-          const authClient = rpcClient.forPlugin(AuthApi);
-          return await authClient.resolveReadScope(params);
-        } catch (error) {
-          // SECURITY: Fail-Closed - an empty scope shows the caller nothing.
-          rootLogger.error(
-            `[auth] resolveReadScope: S2S call failed for type ${params.objectType}. Denying access (Fail-Closed). Error: ${error}`,
-          );
-          return { kind: "ids", ids: [] };
-        }
+        // A failure is thrown: an empty scope would read as "there is nothing
+        // here" on every list.
+        const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
+        return rpcClient.forPlugin(AuthApi).resolveReadScope(params);
       },
 
       filterPublicObjectIds: async ({ objectType, objectIds }) =>
