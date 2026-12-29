@@ -6,6 +6,8 @@ import {
   isTelegramReachableUrl,
   markdownToTelegramHtml,
   TELEGRAM_MAX_MESSAGE_LENGTH,
+  nestTags,
+  telegramPlainText,
 } from "./message";
 import { createTelegramStrategy, type TelegramBotLike } from "./index";
 
@@ -257,5 +259,49 @@ describe("Telegram strategy send", () => {
     const strategy = createTelegramStrategy({ createBot: () => { throw new Error("must not be called"); } });
     expect((await strategy.send(context({ strategyConfig: { botToken: "" } }))).ok).toBe(false);
     expect((await strategy.send(context({ userConfig: undefined }))).ok).toBe(false);
+  });
+});
+
+describe("tag nesting", () => {
+  /** Whether every closing tag closes the innermost open one. */
+  const isNested = (html: string): boolean => {
+    const open: string[] = [];
+    for (const [, slash, name] of html.matchAll(/<(\/?)([a-z]+)[^<>]*>/g)) {
+      if (slash === "") open.push(name);
+      else if (open.pop() !== name) return false;
+    }
+    return open.length === 0;
+  };
+
+  it("keeps overlapping emphasis as properly nested tags", () => {
+    const html = markdownToTelegramHtml({ markdown: "**bold *both** italic*" });
+    expect(html).toBe("<b>bold <i>both</i></b><i> italic</i>");
+  });
+
+  it("reopens a link with its address", () => {
+    expect(nestTags({ html: '<b>x <a href="https://e.test">y</b> z</a>' })).toBe(
+      '<b>x <a href="https://e.test">y</a></b><a href="https://e.test"> z</a>',
+    );
+    expect(nestTags({ html: "a</b> <i>c" })).toBe("a <i>c</i>");
+  });
+
+  it("nests whatever mix of markers a body has", () => {
+    const parts = ["**", "__", "~~", "*", "_", "`", "a", " ", "\n", "# ", "[l](https://e.test)", "- "];
+    let state = 7;
+    const next = (): number => {
+      state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return state >>> 8;
+    };
+    for (let n = 0; n < 5000; n++) {
+      const markdown = Array.from({ length: next() % 16 }, () => parts[next() % parts.length]).join("");
+      const html = markdownToTelegramHtml({ markdown });
+      expect({ markdown, html, nested: isNested(html) }).toEqual({ markdown, html, nested: true });
+    }
+  });
+
+  it("plain text drops the tags and keeps the words", () => {
+    expect(telegramPlainText({ html: '<b>a &lt;b&gt;</b> <a href="https://e.test?a=1&amp;b=2">c</a> &amp;lt;' })).toBe(
+      "a <b> c &lt;",
+    );
   });
 });

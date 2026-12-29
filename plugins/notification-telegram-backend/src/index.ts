@@ -5,6 +5,7 @@ import { createBackendPlugin, parseRetryAfter } from "@checkstack/backend-api";
 import {
   buildTelegramMessage,
   TELEGRAM_MAX_MESSAGE_LENGTH,
+  telegramPlainText,
   telegramMessageFormat,
   type TelegramMessage,
 } from "./message";
@@ -151,22 +152,25 @@ const userInstructions = `
 // Telegram Strategy Implementation
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+type TelegramSendOptions = {
+  /** Left out for a message sent as plain text. */
+  parse_mode?: "HTML";
+  reply_markup?: TelegramMessage["replyMarkup"];
+  link_preview_options: TelegramMessage["linkPreviewOptions"];
+  disable_notification: boolean;
+  reply_parameters?: {
+    message_id: number;
+    allow_sending_without_reply: boolean;
+  };
+};
+
 /** The slice of grammY's `Bot` the strategy uses (a test seam). */
 export interface TelegramBotLike {
   api: {
     sendMessage: (
       chatId: string,
       text: string,
-      options: {
-        parse_mode: "HTML";
-        reply_markup?: TelegramMessage["replyMarkup"];
-        link_preview_options: TelegramMessage["linkPreviewOptions"];
-        disable_notification: boolean;
-        reply_parameters?: {
-          message_id: number;
-          allow_sending_without_reply: boolean;
-        };
-      },
+      options: TelegramSendOptions,
     ) => Promise<{ message_id: number }>;
     editMessageReplyMarkup?: (
       chatId: string,
@@ -206,6 +210,12 @@ export function telegramFailure({ error }: { error: unknown }): NotificationFail
     : failureOfStatus({ status: parsed.data.error_code });
 }
 
+/** Telegram's wording when it cannot read a message's formatting. */
+const UNREADABLE_FORMATTING = /can't parse entities/i;
+
+/** Longest one Bot API call may take; grammY waits 500 seconds on its own. */
+const TELEGRAM_TIMEOUT_SECONDS = 15;
+
 /** Telegram's wording when the message to reply to was deleted. */
 const REPLY_NOT_FOUND = /repl(?:y|ied)[\w\s]*not found|message to reply not found/i;
 
@@ -221,10 +231,24 @@ async function deliver({
   thread: NotificationPayload["thread"];
 }): Promise<NotificationDeliveryResult> {
   const base = {
-    parse_mode: "HTML" as const,
     reply_markup: message.replyMarkup,
     link_preview_options: message.linkPreviewOptions,
     disable_notification: message.disableNotification,
+  };
+  // A message Telegram refuses for its formatting is sent again without any:
+  // plain words beat a lost alert.
+  const post = async (
+    options: Omit<TelegramSendOptions, "parse_mode">,
+  ): Promise<{ message_id: number }> => {
+    try {
+      return await bot.api.sendMessage(chatId, message.text, {
+        ...options,
+        parse_mode: "HTML",
+      });
+    } catch (error) {
+      if (!UNREADABLE_FORMATTING.test(extractErrorMessage(error, ""))) throw error;
+      return bot.api.sendMessage(chatId, telegramPlainText({ html: message.text }), options);
+    }
   };
   const rootId = thread?.root ? Number(thread.root.externalId) : Number.NaN;
   const canReply =
@@ -234,7 +258,7 @@ async function deliver({
   let rootReplaced = false;
   if (canReply) {
     try {
-      sent = await bot.api.sendMessage(chatId, message.text, {
+      sent = await post({
         ...base,
         reply_parameters: {
           message_id: rootId,
@@ -244,11 +268,11 @@ async function deliver({
     } catch (error) {
       if (!REPLY_NOT_FOUND.test(extractErrorMessage(error, ""))) throw error;
       // The original is gone: fall back to a fresh message that becomes the root.
-      sent = await bot.api.sendMessage(chatId, message.text, base);
+      sent = await post(base);
       rootReplaced = true;
     }
   } else {
-    sent = await bot.api.sendMessage(chatId, message.text, base);
+    sent = await post(base);
   }
 
   if (canReply && !rootReplaced && thread?.event === "resolve") {
@@ -279,7 +303,9 @@ async function deliver({
  * network.
  */
 function createTelegramStrategy({
-  createBot = (token: string) => new Bot(token) as unknown as TelegramBotLike,
+  createBot = (token: string) => new Bot(token, {
+      client: { timeoutSeconds: TELEGRAM_TIMEOUT_SECONDS },
+    }) as unknown as TelegramBotLike,
 }: {
   createBot?: (token: string) => TelegramBotLike;
 } = {}): NotificationStrategy<TelegramConfig, TelegramUserConfig, undefined, TelegramUserConfig> {

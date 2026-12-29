@@ -90,10 +90,50 @@ export function markdownToTelegramHtml({
     .replaceAll(/(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])/g, "<i>$1</i>")
     .replaceAll(/(?<![\w_])_(?!\s)(.+?)(?<!\s)_(?![\w_])/g, "<i>$1</i>");
 
-  return text.replaceAll(
-    new RegExp(String.raw`${MARK_OPEN}(\d+)${MARK_CLOSE}`, "g"),
-    (_m, index: string) => stash[Number(index)] ?? "",
-  );
+  return nestTags({
+    html: text.replaceAll(
+      new RegExp(String.raw`${MARK_OPEN}(\d+)${MARK_CLOSE}`, "g"),
+      (_m, index: string) => stash[Number(index)] ?? "",
+    ),
+  });
+}
+
+/**
+ * Put the tags of already converted text into a proper tree. Emphasis markers
+ * may overlap in markdown (`**a *b** c*`), but Telegram refuses a whole message
+ * whose tags do. A tag that closes too early closes the ones inside it and
+ * reopens them after it; a closing tag without an opening one is dropped, and
+ * what is still open at the end is closed.
+ */
+export function nestTags({ html }: { html: string }): string {
+  const open: Array<{ name: string; tag: string }> = [];
+  const nested = html.replaceAll(/<(\/?)([a-z]+)(?:\s[^<>]*)?>/g, (tag, slash: string, name: string) => {
+    if (slash === "") {
+      open.push({ name, tag });
+      return tag;
+    }
+    const index = open.findLastIndex((entry) => entry.name === name);
+    if (index === -1) return "";
+    const inner = open.slice(index + 1);
+    open.splice(index, 1);
+    return [
+      ...inner.toReversed().map((entry) => `</${entry.name}>`),
+      tag,
+      ...inner.map((entry) => entry.tag),
+    ].join("");
+  });
+  return nested + open.toReversed().map((entry) => `</${entry.name}>`).join("");
+}
+
+/** The words of an HTML message this module built, without its formatting. */
+export function telegramPlainText({ html }: { html: string }): string {
+  return html
+    .replaceAll(/<\/?[a-z]+(?:\s[^<>]*)?>/g, "")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&amp;", "&");
 }
 
 /**
