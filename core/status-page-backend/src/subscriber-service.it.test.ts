@@ -53,6 +53,7 @@ interface SentEmail {
 // none) were sent. Reset in beforeEach.
 const sentEmails: SentEmail[] = [];
 const failingFor = new Set<string>();
+let queueIsDown = false;
 const capturingMailer: SubscriberMailer = {
   sendRaw: async (m) => {
     if (failingFor.has(m.to)) throw new Error("mailbox is busy");
@@ -117,6 +118,7 @@ function makeService(registry: WidgetTypeRegistry): SubscriberService {
     queue: {
       enqueueNotice: async () => {},
       enqueueMail: async ({ mail }) => {
+        if (queueIsDown) throw new Error("queue is down");
         await service.sendMail({ mail }).catch(() => {});
       },
     },
@@ -235,6 +237,7 @@ describe.skipIf(!isIntegrationEnabled())(
     beforeEach(async () => {
       sentEmails.length = 0;
       failingFor.clear();
+      queueIsDown = false;
       await pool.query(
         `TRUNCATE status_page_subscribers,
                   status_page_verified_emails,
@@ -643,6 +646,44 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(after?.categories).toEqual(["maintenance.maintenance"]);
         expect(after?.systemIds).toEqual(["sys-B"]);
         expect(await subscriberCount("p1")).toBe(1);
+      },
+    );
+
+    /** Every column of the subscribers, to compare before and after. */
+    const allRows = async () =>
+      (await pool.query(`SELECT * FROM status_page_subscribers`)).rows;
+
+    it.each(["new", "pending", "active", "verified elsewhere"])(
+      "a mail that could not be queued is sent when somebody tries again (%s address)",
+      async (state) => {
+        await insertPage("p1", { enabled: true, publishedLayout: feedLayout });
+        if (state === "pending" || state === "active") {
+          await insertSubscriber({
+            id: "s1",
+            pageId: "p1",
+            email: "a@x.com",
+            verified: state === "active",
+          });
+          await pool.query(
+            `UPDATE status_page_subscribers SET created_at = now() - interval '1 day'`,
+          );
+        }
+        if (state === "verified elsewhere") await seedGlobalVerified("a@x.com");
+        const ask = () =>
+          service.subscribe({
+            slug: "slug-p1",
+            email: "a@x.com",
+            categories: ["maintenance.maintenance"],
+          });
+        const before = await allRows();
+
+        queueIsDown = true;
+        await expect(ask()).rejects.toThrow("queue is down");
+        expect(await allRows()).toEqual(before);
+
+        queueIsDown = false;
+        expect(await ask()).toEqual({ ok: true });
+        expect(sentEmails).toHaveLength(1);
       },
     );
 
