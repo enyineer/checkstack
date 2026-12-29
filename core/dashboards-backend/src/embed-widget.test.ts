@@ -11,6 +11,25 @@ import { registerDashboardsEmbedWidgets } from "./embed-widget";
  * dashboard. It reads as the viewer now.
  */
 describe("dashboards.saved reads as the viewer", () => {
+  it("shows many tags shortened, so the widget still loads", async () => {
+    const widgets: EmbedWidgetRegistration[] = [];
+    registerDashboardsEmbedWidgets({
+      register: (entry: EmbedWidgetRegistration) => widgets.push(entry),
+    } as unknown as WidgetExtensionPoint);
+    const saved = widgets.find((entry) => entry.id === "dashboards.saved")!;
+    const viewer = {
+      forPlugin: () => ({
+        listDashboards: async () => ({
+          dashboards: [{ title: "Mine", tags: Array.from({ length: 20 }, () => "t".repeat(40)) }],
+        }),
+      }),
+    } as unknown as RpcClient;
+    const dto = await saved.resolve({
+      context: { systemIds: [], rpcClient: viewer, userClient: viewer, systemNames: new Map(), locale: "en", environment: "production" },
+    });
+    expect(saved.dtoSchema.safeParse(dto).success).toBe(true);
+  });
+
   it("lists the dashboards the viewer's own read returns, never one only the service client sees", async () => {
     const widgets: EmbedWidgetRegistration[] = [];
     registerDashboardsEmbedWidgets({

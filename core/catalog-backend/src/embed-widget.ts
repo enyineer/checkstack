@@ -5,6 +5,7 @@ import { CatalogApi, pluginMetadata } from "@checkstack/catalog-common";
 import {
   defineEmbedWidget,
   type WidgetExtensionPoint,
+  clipLabel,
 } from "@checkstack/embed-backend-api";
 
 /**
@@ -42,7 +43,7 @@ async function resolveMySystems(
       .slice(0, 50)
       .map((system) => ({
         title: system.name,
-        ...(system.description ? { subtitle: system.description } : {}),
+        ...(system.description ? { subtitle: clipLabel({ text: system.description }) } : {}),
       })),
   };
 }

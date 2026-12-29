@@ -17,3 +17,4 @@ export {
   type EntitySubject,
 } from "./entity-links";
 export { chunkIds } from "./chunk";
+export { clipLabel } from "./clip";
