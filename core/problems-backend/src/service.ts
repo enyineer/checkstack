@@ -398,7 +398,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
               ...(story ? { story } : {}),
               // A source whose clock runs ahead (a satellite) would otherwise make
               // every correct report of the others look old.
-              observedAt: Math.min(input.observedAt, now),
+              observedAt: new Date(Math.min(input.observedAt.getTime(), now.getTime())),
               recoveryMs: clampRecoveryMs({
                 recoveryMs: input.recoveryMs ?? kind.recovery.defaultMs,
               }),
