@@ -18,7 +18,11 @@ import {
 import * as realSignalFrontend from "@checkstack/signal-frontend";
 
 const realSignals = { ...realSignalFrontend };
-mock.module("@checkstack/signal-frontend", () => ({ ...realSignals, useSignal: () => {} }));
+mock.module("@checkstack/signal-frontend", () => ({
+  ...realSignals,
+  useSignal: () => {},
+  useSubscribeAllSignals: () => {},
+}));
 afterAll(() => {
   mock.module("@checkstack/signal-frontend", () => realSignals);
 });

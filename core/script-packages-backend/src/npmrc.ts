@@ -27,7 +27,7 @@ export interface NpmrcInput {
 function npmrcValue({ value, what }: { value: string; what: string }): string {
   if (/\s|\$\{/.test(value)) {
     throw new Error(
-      `The ${what} contains a space, a line break or a variable. Enter it again under Settings > Script packages > npm registry.`,
+      `The ${what} contains a space, a line break or a variable. Enter it again in the npm registry settings of the script packages.`,
     );
   }
   return value;

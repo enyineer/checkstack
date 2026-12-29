@@ -376,6 +376,8 @@ export function createFakeVerificationService({
 
 type MemoryFanOut = ClaimedFanOut & { token: string | null; nextAttemptAt: Date };
 
+const leaseEnd = (now: Date) => new Date(now.getTime() + FAN_OUT_LEASE_MS);
+
 /** The outbox with the same claim rules as the Postgres store. */
 export function createMemoryFanOutStore({
   settled = async () => new Set<string>(),
@@ -392,7 +394,6 @@ export function createMemoryFanOutStore({
     key: string | null;
     importance: string;
   }> = [];
-  const leaseEnd = (now: Date) => new Date(now.getTime() + FAN_OUT_LEASE_MS);
   let next = 1;
   const claim = (row: MemoryFanOut, { token, now }: { token: string; now: Date }) => {
     row.token = token;
