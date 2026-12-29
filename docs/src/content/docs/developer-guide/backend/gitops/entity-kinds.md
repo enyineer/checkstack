@@ -395,9 +395,9 @@ The GitOps sync engine follows a strict **Collect → Sort → Reconcile** lifec
    - Then each extension's `reconcile()` is called with that `entityId`.
    - Provenance records are created/updated to track the mapping. The id a base kind returns is stored BEFORE the extensions run, so a failing extension is retried with the same object. `existingEntityId` can name an object that someone deleted since: create a new one and return its id, never the old one.
 
-An unchanged file is skipped. It is applied again when an entity it references has another id than the last time (`provenance.resolved_refs`), for example because that object was deleted and created again.
+An unchanged file is skipped. It is applied again when an entity it references has another id than the last time (`provenance.resolved_refs`), for example because that object was deleted and created again. A kind that fixes a reference at creation must accept the new id when the old object no longer exists.
 
-A sync that could not read or parse everything applies the rest, removes nothing and says why in the provider's `lastSyncError`. A file that is not about Checkstack (a wide path pattern also finds Helm templates) never holds back a removal. When two files of one provider declare the same kind and name, the file the object already comes from wins and the other one is reported.
+A sync that could not read or parse everything applies the rest, removes nothing and says why in the provider's `lastSyncError`. A file that is not about Checkstack (a wide path pattern also finds Helm templates) never holds back a removal. When two files of one provider declare the same kind and name, the file the object already comes from wins and the other one is reported. While that file is unread or broken, no other file takes the object over.
 
 ### Provenance
 

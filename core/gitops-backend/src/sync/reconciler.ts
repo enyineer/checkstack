@@ -225,7 +225,16 @@ export async function reconcileProvider(
         logger,
         result,
       })
-    : markObjectsOfBrokenFiles({ db, providerId, seenEntityKeys, broken }));
+    : markObjectsOfBrokenFiles({
+        db,
+        providerId,
+        appliedEntityKeys: new Set(
+          entities.map(({ entity }) =>
+            entityKeyOf({ kind: entity.kind, name: entity.metadata.name }),
+          ),
+        ),
+        broken,
+      }));
 
   // 6. Update provider sync status
   await updateProviderSyncStatus({
@@ -798,17 +807,17 @@ async function detectOrphans(params: {
 async function markObjectsOfBrokenFiles({
   db,
   providerId,
-  seenEntityKeys,
+  appliedEntityKeys,
   broken,
 }: {
   db: Db;
   providerId: string;
-  seenEntityKeys: Set<string>;
+  appliedEntityKeys: Set<string>;
   broken: readonly SyncIssue[];
 }): Promise<void> {
   if (broken.length === 0) return;
   for (const row of await loadProviderProvenance({ db, providerId })) {
-    if (seenEntityKeys.has(entityKeyOf({ kind: row.kind, name: row.entityName }))) continue;
+    if (appliedEntityKeys.has(entityKeyOf({ kind: row.kind, name: row.entityName }))) continue;
     const issue = brokenFileOf({ row, broken });
     if (!issue) continue;
     await db

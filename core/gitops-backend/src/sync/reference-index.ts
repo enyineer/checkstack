@@ -73,13 +73,14 @@ export function createReferenceIndex({
 
   return {
     async areCurrent({ stored, spec }) {
-      // Unknown: apply a file with references once more, which stores them.
-      if (!stored) return extractEntityRefs(spec).length === 0;
-      const entries = Object.entries(stored);
-      if (entries.length === 0) return true;
+      const keys = stored ? Object.keys(stored) : extractEntityRefs(spec).map((ref) => entityKeyOf(ref));
+      if (keys.length === 0) return true;
       current ??= await load();
       const { owners, detached } = current;
-      return entries.every(([key, entityId]) => {
+      // Unknown: apply the file once more, which stores them. Not while one of
+      // them resolves to nothing, or a file that was fine becomes an error.
+      if (!stored) return !keys.every((key) => owners.get(key)?.synced);
+      return Object.entries(stored).every(([key, entityId]) => {
         const owner = owners.get(key);
         if (entityId === null) return !owner?.synced;
         if (owner) return owner.entityId === entityId;

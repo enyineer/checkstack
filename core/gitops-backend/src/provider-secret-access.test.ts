@@ -76,5 +76,6 @@ describe("secretsToReenter", () => {
   it("does not ask somebody who may use stored secrets", () => {
     expect(decide({ value: moved, principal: secretUser })).toEqual([]);
     expect(decide({ value: moved, principal: { type: "user", accessRules: ["*"] } })).toEqual([]);
+    expect(decide({ value: moved, principal: { type: "service" } })).toEqual([]);
   });
 });

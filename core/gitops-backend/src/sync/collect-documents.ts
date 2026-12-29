@@ -58,7 +58,9 @@ const isAt = ({
  * One provider can read many repositories, so two files may declare the same
  * object. Exactly one of them wins: the file the object already comes from, else
  * another file of the same repository (the file was moved), else the first one
- * found. The others are conflicts and change nothing.
+ * found. The others are conflicts and change nothing. While the file it comes
+ * from cannot be read, no other file takes the object over: it would keep it
+ * after that file is readable again.
  */
 export async function collectDocuments({
   discovery,
@@ -135,22 +137,25 @@ export async function collectDocuments({
     const { kind, metadata } = winner.entity;
 
     // The file the object comes from may still declare it, but could not be
-    // read this time. A file of another repository must not take it over.
+    // read or understood this time.
     const hiddenOwner =
       row &&
-      row.repository !== winner.file.repository &&
+      (row.repository !== winner.file.repository || row.filePath !== winner.file.filePath) &&
       incomplete.some((issue) =>
         isAt({ issue, repository: row.repository, filePath: row.filePath }),
       );
     if (!hiddenOwner) entities.push(winner);
     const owner = hiddenOwner ? row : winner.file;
+    const advice = hiddenOwner
+      ? "That file cannot be read completely at the moment, so the object is left as it is."
+      : "Declare it in one file only, or rename it.";
     for (const candidate of list) {
       if (candidate === winner && !hiddenOwner) continue;
       const { file } = candidate;
       conflicts.push({
         repository: file.repository,
         filePath: file.filePath,
-        message: `${kind} "${metadata.name}" already comes from ${owner.repository}/${owner.filePath}. Declare it in one file only, or rename it.`,
+        message: `${kind} "${metadata.name}" already comes from ${owner.repository}/${owner.filePath}. ${advice}`,
       });
     }
   }

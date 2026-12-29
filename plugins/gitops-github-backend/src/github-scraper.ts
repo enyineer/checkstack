@@ -93,11 +93,6 @@ async function githubFetch(params: {
 
 // ─── Core Logic ────────────────────────────────────────────────────────────
 
-/** Whether a 403 is a rate limit (it passes) and not a missing permission. */
-const isRateLimit = (response: Response): boolean =>
-  response.headers.has("Retry-After") ||
-  response.headers.get("X-RateLimit-Remaining") === "0";
-
 /**
  * Whether the token belongs to the user `target`. GitHub lists a user's PRIVATE
  * repositories only to that user, and only on another endpoint.
@@ -115,10 +110,14 @@ async function isTokenOfUser(params: {
     const user = (await response.json()) as GitHubUser;
     return user.login.toLowerCase() === target.toLowerCase();
   }
-  // The token of a GitHub App has no user. Any other failure must not turn into
-  // "public repositories only", or the private ones would look removed.
+  // The token of a GitHub App has no user, which GitHub says in the text. Any
+  // other failure (a rate limit is a 403 too, not always with its headers) must
+  // not turn into "public repositories only", or the private ones would look
+  // removed.
   const hasNoUser =
-    response.status === 404 || (response.status === 403 && !isRateLimit(response));
+    response.status === 404 ||
+    (response.status === 403 &&
+      /not accessible by integration/i.test(await response.text()));
   if (hasNoUser) return false;
   throw new Error(
     `GitHub API error reading the token's user: ${response.status} ${response.statusText}`,

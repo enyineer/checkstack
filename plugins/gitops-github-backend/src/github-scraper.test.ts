@@ -514,7 +514,7 @@ describe("githubScraper", () => {
 
     it.each([
       ["somebody else's token", { response: { login: "bob" } }],
-      ["the token of an app", { response: {}, status: 403 }],
+      ["the token of an app", { response: { message: "Resource not accessible by integration" }, status: 403 }],
     ])("lists the public ones with %s", async (_name, user) => {
       const { run, requested } = await discoverUser(user);
       await run;
@@ -523,6 +523,7 @@ describe("githubScraper", () => {
 
     it.each([
       ["a server error", { response: {}, status: 500 }],
+      ["a refusal for another reason", { response: { message: "You have exceeded a secondary rate limit" }, status: 403 }],
       ["a rate limit", { response: {}, status: 403, headers: { "X-RateLimit-Remaining": "0" } }],
     ])("fails on %s instead of listing fewer repositories", async (_name, user) => {
       const { run } = await discoverUser(user);

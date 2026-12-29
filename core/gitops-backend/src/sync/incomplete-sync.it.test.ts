@@ -304,6 +304,29 @@ describe.skipIf(!isIntegrationEnabled())("GitOps sync (shared Postgres)", () => 
     });
   });
 
+  it("does not hand an object to a second file while its own file is broken", async () => {
+    const owner = file("org/one:a.yaml", doc("a"));
+    const duplicate = file("org/one:old/a.yaml", doc("a", "{ }"));
+    const typo = file("org/one:a.yaml", `${doc("a")}  broken: [`);
+    await sync({ files: [owner, duplicate] });
+    const id = world.idOf("a");
+
+    const error = await sync({ files: [typo, duplicate] });
+    expect(error).toContain("org/one/old/a.yaml");
+    expect(await rowOf("a")).toMatchObject({ filePath: "a.yaml", status: "error", entityId: id });
+    await sync({
+      files: [duplicate],
+      unread: [{ repository: "org/one", filePath: "a.yaml", reason: "HTTP 502" }],
+    });
+    expect(await rowOf("a")).toMatchObject({ filePath: "a.yaml", entityId: id });
+
+    await sync({ files: [owner, duplicate] });
+    expect(await rowOf("a")).toMatchObject({ filePath: "a.yaml", status: "synced", entityId: id });
+    // The owner is really gone (the file was moved): the other one continues.
+    expect(await sync({ files: [duplicate] })).toBeNull();
+    expect(await rowOf("a")).toMatchObject({ filePath: "old/a.yaml", entityId: id });
+  });
+
   describe("references", () => {
     const child = file("org/one:child.yaml", doc("child", dependingOn("a")));
     const linkOfChild = () => world.objects.get(world.idOf("child")!)?.dependsOn;
@@ -325,6 +348,22 @@ describe.skipIf(!isIntegrationEnabled())("GitOps sync (shared Postgres)", () => 
       world.objects.get(world.idOf("child")!)!.dependsOn = "stale";
       await sync({ files: [a, child] });
       expect(linkOfChild()).toBe(world.idOf("a"));
+    });
+
+    it("leaves such a row alone while a reference points at nothing GitOps applies", async () => {
+      await testDb.db.update(schema.providers).set({ deletionPolicy: "orphan" });
+      await sync({ files: [a, child] });
+      await sync({ files: [child] });
+      expect((await rowOf("a"))?.status).toBe("orphaned");
+      const { lastSyncedAt } = (await rowOf("child"))!;
+      await testDb.db.update(schema.provenance).set({ resolvedRefs: null });
+      const link = linkOfChild();
+      await sync({ files: [child] });
+      expect(await rowOf("child")).toMatchObject({ status: "synced", lastSyncedAt });
+      expect(linkOfChild()).toBe(link);
+      // The target is back: now the references are recorded.
+      await sync({ files: [a, child] });
+      expect((await rowOf("child"))?.resolvedRefs).toEqual({ "System::a": world.idOf("a")! });
     });
   });
 

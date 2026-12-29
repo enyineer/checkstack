@@ -313,6 +313,10 @@ export const gitopsContract = {
     },
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
+    accessNote: {
+      summary:
+        "Using a saved secret needs more than gitops.provider.manage. A saved token that would go to a changed address must be entered again or cleared, unless the caller holds secrets.secret-reference.operate. Trusted services are exempt.",
+    },
   })
     .route({ method: "PATCH" })
     .input(
