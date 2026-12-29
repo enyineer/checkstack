@@ -1,15 +1,16 @@
 /**
  * An event reaches an automation only when its service account may read what it
- * is about. By default that is every `catalog.system` the payload marks with
- * `entityRef`. A trigger whose payload marks none must therefore say itself what
- * reading it takes (`reads`, `requiredAccessRules`, an entity kind), or be listed
- * here with the reason why its payload needs no access.
+ * is about. An entity change asks for what its entity type declares
+ * (`readRequires`). Every other trigger must say it itself, with `reads` or
+ * `requiredAccessRules`: the default, each `catalog.system` in the payload, says
+ * nothing about another object the payload tells about and asks for nothing when
+ * the payload names no system. Or it is listed here with the reason why its
+ * payload needs no access.
  */
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
 import { captureRegistrations } from "../core/scripts/src/doctor/capture-registrations.ts";
 import { createTriggerRegistry } from "../core/automation-backend/src/trigger-registry.ts";
-import { triggerReadRequirements } from "../core/automation-backend/src/dispatch/run-as.ts";
 import { sortCalls } from "./automation-registrations.logic.ts";
 
 const NEEDS_NO_ACCESS: Readonly<Record<string, string>> = {
@@ -34,8 +35,7 @@ describe("automation triggers", () => {
     const silent = registered
       .filter((trigger) => {
         if (trigger.reads || trigger.entityKind) return false;
-        if (trigger.requiredAccessRules?.length) return false;
-        return !JSON.stringify(trigger.payloadJsonSchema).includes("catalog.system");
+        return !trigger.requiredAccessRules?.length;
       })
       .map((trigger) => trigger.qualifiedId)
       .toSorted();

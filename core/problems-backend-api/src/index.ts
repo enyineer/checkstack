@@ -1,7 +1,9 @@
 export {
+  problemGateReaderRef,
   problemKindExtensionPoint,
   problemLinkTypeExtensionPoint,
   problemMuteSourceExtensionPoint,
+  type ProblemGateReader,
   type ProblemKindExtensionPoint,
   type ProblemKindHandle,
   type ProblemKindRegisterInput,

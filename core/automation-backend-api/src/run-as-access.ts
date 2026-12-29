@@ -53,6 +53,11 @@ export interface RunAsRequirement {
    * then allows it too.
    */
   creates?: true;
+  /**
+   * Only the global rule meets it, for every id or for none. For objects whose
+   * reads are gated by a rule alone, so a team role does not count.
+   */
+  globalRule?: true;
 }
 
 /** The service account of a run and what it may access. */
@@ -84,7 +89,10 @@ export function createRunAsAccess({
   return {
     principal,
     holdsRule,
-    async accessibleIds({ rule, ids, parentType, creates }) {
+    async accessibleIds({ rule, ids, parentType, creates, globalRule }) {
+      if (globalRule) {
+        return new Set(holdsRule({ rule: rule.qualifiedId }) ? ids : []);
+      }
       const action = teamActionForLevel({ level: rule.level });
       const objectType =
         parentType ??
@@ -132,6 +140,14 @@ export async function runAsProblems({
   for (const requirement of requires) {
     const { rule, parentType } = requirement;
     const accessible = await runAsAccess.accessibleIds(requirement);
+    if (requirement.globalRule) {
+      if (requirement.ids.some((id) => !accessible.has(id))) {
+        problems.push(
+          `Not allowed: ${account} needs the access rule ${rule.qualifiedId}.`,
+        );
+      }
+      continue;
+    }
     const needs = `(needs ${rule.qualifiedId}, or a team role on it)`;
     for (const id of new Set(requirement.ids)) {
       if (accessible.has(id)) continue;

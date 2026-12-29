@@ -7,6 +7,7 @@
  * (the write runs inside `apply`); these tests assert the mutate is keyed by
  * maintenance id and `apply` returns the §10.2 entity shape.
  */
+import { runAsProblems } from "@checkstack/automation-backend-api";
 import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { createMaintenanceAftermath, timelineVerb, type MaintenanceChange } from "./aftermath";
 import { entityKind, toJsonSchema } from "@checkstack/common";
@@ -20,6 +21,7 @@ import {
   clearedWindowsArtifactType,
   createMaintenanceActions,
   maintenanceArtifactType,
+  maintenanceWindowTriggers,
 } from "./automations";
 import {
   maintenanceEntityStateSchema,
@@ -829,5 +831,47 @@ describe("maintenance steps are held to the service account's access", () => {
     });
     expect(result.ok).toBe(false);
     expect(writes).toBe(0);
+  });
+});
+
+describe("window triggers and the service account", () => {
+  const receives = async (
+    systemIds: string[],
+    account: Parameters<typeof fakeRunAsAccess>[0],
+  ) => {
+    const verdicts = await Promise.all(
+      maintenanceWindowTriggers.map(async (trigger) => {
+        const requires = trigger.reads?.({ payload: { maintenanceId: "m-1", systemIds } });
+        const problems = await runAsProblems({
+          runAsAccess: fakeRunAsAccess(account),
+          requires: requires ?? [],
+        });
+        return problems.length === 0;
+      }),
+    );
+    expect(new Set(verdicts).size).toBe(1);
+    return verdicts[0];
+  };
+  const systems = "catalog.system.read";
+  const maintenances = "maintenance.maintenance.read";
+  const privateObjects = ["maintenance.maintenance:m-1"];
+
+  it("need the maintenance, also when it names no system", async () => {
+    expect(await receives([], { accessRules: [] })).toBe(false);
+    expect(await receives(["sys-1"], { accessRules: [systems] })).toBe(false);
+    expect(await receives(["sys-1"], { accessRules: [maintenances] })).toBe(false);
+    expect(await receives(["sys-1"], { accessRules: [systems, maintenances] })).toBe(true);
+  });
+
+  it("leave a private maintenance on a readable system to its team", async () => {
+    const accessRules = [systems, maintenances];
+    expect(await receives(["sys-1"], { accessRules, privateObjects })).toBe(false);
+    expect(
+      await receives(["sys-1"], {
+        accessRules,
+        privateObjects,
+        roles: { "maintenance.maintenance:m-1": "read" },
+      }),
+    ).toBe(true);
   });
 });

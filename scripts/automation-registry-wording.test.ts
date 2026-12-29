@@ -32,6 +32,9 @@ const SYSTEM_REF = "catalog.system";
 
 /** Fields that name a system the run is deliberately NOT about. */
 const NOT_THE_SUBJECT = new Set([
+  // The digest ranks systems; it is about none of them.
+  "slo.slo.weekly.digest: topPerformers.systemId",
+  "slo.slo.weekly.digest: worstPerformers.systemId",
   // Every system a change passed on to. The run is about the system it came from.
   "dependency.impact_propagated: affectedSystems.systemId",
 ]);
@@ -74,10 +77,11 @@ const registerTrigger = (trigger: DefinedTrigger) => {
   if (!triggerRegistry.hasTrigger(`automation.${trigger.id}`)) triggerRegistry.register(trigger, platform);
 };
 registerBuiltinTriggers({
+  problemGates: { gateOf: () => {} },
   pluginMetadata: platform,
   registerTrigger: (trigger) => registerTrigger(trigger),
 });
-for (const trigger of createProblemTriggers()) registerTrigger(trigger);
+for (const trigger of createProblemTriggers({ gates: { gateOf: () => {} } })) registerTrigger(trigger);
 const { contributions } = sortCalls(captured);
 // Entity triggers (Incident created, ...) are declared on their entity.
 for (const { pluginId, entityTriggers, actions: own } of contributions) {

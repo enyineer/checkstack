@@ -21,6 +21,16 @@ const gate = {
 } as const;
 
 describe("problems registry", () => {
+  it("gives the gate of a problem, and none for a kind or key it does not know", () => {
+    const registry = createProblemsRegistry();
+    registry.addKind({ kind: fixtureHealthKind, pluginId: "fakehealth", registration: {} });
+    const kindId = fixtureHealthKind.id;
+    const key = { systemId: "sys-1", environmentId: null };
+    expect(registry.gateOf({ kindId, key })).toEqual({ gate, gateId: "sys-1" });
+    expect(registry.gateOf({ kindId, key: { host: "a" } })).toBeUndefined();
+    expect(registry.gateOf({ kindId: "gone.kind", key })).toBeUndefined();
+  });
+
   it("rejects a kind registered into another plugin's namespace (spoof check)", () => {
     const registry = createProblemsRegistry();
     expect(() =>

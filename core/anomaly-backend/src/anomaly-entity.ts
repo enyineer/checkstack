@@ -31,7 +31,7 @@ import type {
   ScopedQueryRunner,
 } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
-import { anomalyHooks } from "@checkstack/anomaly-common";
+import { anomalyAccess, anomalyHooks } from "@checkstack/anomaly-common";
 import {
   defineEntityType,
   type EntityHandle,
@@ -73,6 +73,7 @@ export const anomalyEntity = defineEntityType({
   state: AnomalyEntityStateSchema,
   readRequires: ({ state }) => [
     { rule: catalogAccess.system.read, ids: [state.systemId] },
+    { rule: anomalyAccess.feed.read, ids: [state.systemId], globalRule: true },
   ],
 });
 

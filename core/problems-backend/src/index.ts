@@ -21,6 +21,7 @@ import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { triageResponderExtensionPoint } from "@checkstack/triage-backend-api";
 import * as schema from "./schema";
 import {
+  problemGateReaderRef,
   problemKindExtensionPoint,
   problemLinkTypeExtensionPoint,
   problemMuteSourceExtensionPoint,
@@ -76,6 +77,7 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(problemsCapabilities));
     const registry = createProblemsRegistry();
     const service = createProblemsService({ registry });
+    env.registerService({ ref: problemGateReaderRef, impl: registry });
 
     // One extension point per concern, each with the single verb `register`.
     env.registerExtensionPoint({

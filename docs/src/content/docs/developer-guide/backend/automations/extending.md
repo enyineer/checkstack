@@ -249,7 +249,7 @@ An event starts or resumes a run only when the automation's service account may 
 - **`requiredAccessRules`.** Access rules the account must hold, for a payload that comes from a source with a rule of its own. A save that adds such a trigger to an account without the rule is refused.
 - **`visiblePayload`.** Returns the payload as this account may see it, for a payload that carries more than `reads` asks for: a summary drops the objects the account may not read, a check result is left out for an account that may not manage the check. The run, its filter and its conditions only ever get the result.
 
-A trigger whose payload marks no `catalog.system` declares `reads` or `requiredAccessRules`; `scripts/trigger-read-requires.test.ts` enforces it for the bundled plugins. When the platform cannot read the account's access at the moment, nothing is decided: the event is delivered again.
+Declare `reads` or `requiredAccessRules` on every trigger with a hook of its own: the default says nothing about another object in the payload, and asks for nothing when the payload names no system. `scripts/trigger-read-requires.test.ts` enforces it for the bundled plugins. A requirement with `globalRule: true` is only met by the global rule, not by a team role. When the platform cannot read the account's access at the moment, nothing is decided: the event is delivered again.
 
 ```ts
 defineTrigger({

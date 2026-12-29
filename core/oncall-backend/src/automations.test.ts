@@ -41,6 +41,16 @@ describe("on-call automation surface", () => {
     expect(await problems(["oncall.schedule.read"], ["sys-1"])).toHaveLength(1);
   });
 
+  test("alert triggers need the rule to see on-call alerts", () => {
+    const pages = onCallTriggers.filter((t) => t.id.startsWith("page_"));
+    expect(pages).toHaveLength(5);
+    for (const trigger of pages) {
+      expect(trigger.requiredAccessRules?.map((rule) => rule.qualifiedId)).toEqual([
+        "oncall.page.read",
+      ]);
+    }
+  });
+
   test("firstOnCallUser skips shifts with no Checkstack user", () => {
     expect(
       firstOnCallUser({

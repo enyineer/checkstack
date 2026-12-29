@@ -32,7 +32,7 @@ import { automationHealthStateExtensionPoint } from "@checkstack/automation-back
 import { AutomationHealthStateRegistry } from "./health-state-provider";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi, alertTypeToRecord, targetToRegistration } from "@checkstack/notification-common";
-import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
+import { problemGateReaderRef, problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import {
   automationAccess as automationRules,
   automationProblem,
@@ -408,6 +408,7 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         advisoryLock: coreServices.advisoryLock,
         settings: coreServices.settings,
+        problemGates: problemGateReaderRef,
       },
       init: async ({ clients,
         logger,
@@ -420,6 +421,7 @@ export default createBackendPlugin({
         signalService,
         advisoryLock,
         settings,
+        problemGates,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(automationTourContribution);
@@ -740,6 +742,7 @@ export default createBackendPlugin({
         // afterPluginsReady on, when every trigger and action is known.
         registerBuiltinTriggers({
           pluginMetadata,
+          problemGates,
           registerTrigger: (trigger, metadata) => {
             triggerRegistry.register(trigger, metadata);
           },

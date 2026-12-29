@@ -26,6 +26,7 @@ import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { entityRef, entityRefArray } from "@checkstack/automation-common";
 import { z } from "zod";
 import {
+  catalogAccess,
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
@@ -135,6 +136,16 @@ const windowEndedPayloadSchema = MaintenanceWindowEndedPayloadSchema.extend({
   systemIds: entityRefArray("catalog.system"),
 });
 
+/** The window itself, like the entity-driven triggers, and its systems. */
+const windowReads = ({
+  payload: p,
+}: {
+  payload: { maintenanceId: string; systemIds: string[] };
+}): RunAsRequirement[] => [
+  { rule: maintenanceAccess.maintenance.read, ids: [p.maintenanceId] },
+  { rule: catalogAccess.system.read, ids: p.systemIds },
+];
+
 export const maintenanceWindowStartedTrigger = defineTrigger({
   id: "window_started",
   label: "Maintenance window started",
@@ -144,6 +155,7 @@ export const maintenanceWindowStartedTrigger = defineTrigger({
   icon: "Wrench",
   payloadSchema: windowStartedPayloadSchema,
   hook: maintenanceHooks.windowStarted,
+  reads: windowReads,
   contextKey: ({ payload: p }) => p.maintenanceId,
   contextKeyLabel: "maintenance",
 });
@@ -157,6 +169,7 @@ export const maintenanceWindowEndedTrigger = defineTrigger({
   icon: "CalendarCheck",
   payloadSchema: windowEndedPayloadSchema,
   hook: maintenanceHooks.windowEnded,
+  reads: windowReads,
   contextKey: ({ payload: p }) => p.maintenanceId,
   contextKeyLabel: "maintenance",
 });
