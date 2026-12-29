@@ -341,13 +341,66 @@ describe("directory suggestions", () => {
     await h.service.syncDirectory({ strategyId: QID });
     expect(rowOf(h, "ann")?.status).toBe("active");
 
-    h.state.directory = [];
+    h.state.directory = [{ handle: "other", email: "other@corp.example" }];
     await h.service.syncDirectory({ strategyId: QID });
     expect(rowOf(h, "ann")).toMatchObject({ status: "paused", reason: "not-found" });
     expect(h.inApp.at(-1)?.title).toBe("Chat alerts are paused");
     expect((await h.service.contactsFor({ strategy: h.strategy, userIds: ["ann"] })).size).toBe(0);
 
     h.state.directory = [{ handle: "ann", email: "ann@corp.example" }];
+    await h.service.syncDirectory({ strategyId: QID });
+    expect(rowOf(h, "ann")?.status).toBe("active");
+  });
+
+  it("changes nothing when the list is empty or most connected people are missing", async () => {
+    const names = ["u1", "u2", "u3", "u4"];
+    const everyone = names.map((n) => ({ handle: n, email: `${n}@corp.example` }));
+    const h = harness({ directory: everyone, people: names.map((n) => person(n)) });
+    await h.service.syncDirectory({ strategyId: QID });
+    const active = () => h.store.rows.filter((r) => r.status === "active").length;
+    expect(active()).toBe(4);
+
+    for (const [directory, error] of [
+      [[], "lists nobody"],
+      [everyone.slice(0, 1), "3 of 4 connected people are missing"],
+    ] as const) {
+      h.state.directory = [...directory];
+      await expect(h.service.syncDirectory({ strategyId: QID })).rejects.toThrow(error);
+      expect(active()).toBe(4);
+      expect((await h.settings.get(QID)).lastSync).toMatchObject({
+        ok: false,
+        error: expect.stringContaining(error),
+      });
+    }
+
+    // Two people who really left are still paused.
+    h.state.directory = everyone.slice(0, 2);
+    await h.service.syncDirectory({ strategyId: QID });
+    expect(active()).toBe(2);
+  });
+
+  it("asks the directory for the person before pausing somebody the list left out", async () => {
+    const h = harness({
+      directory: [
+        { handle: "ann", email: "ann@corp.example" },
+        { handle: "bob", email: "bob@corp.example" },
+      ],
+      people: [person("ann"), person("bob")],
+    });
+    await h.service.syncDirectory({ strategyId: QID });
+    const directory = h.strategy.personal?.directory;
+    if (!directory) throw new Error("no directory");
+    const { list } = directory;
+    directory.list = async (args) => {
+      const page = await list(args);
+      return { ...page, entries: page.entries.slice(1) };
+    };
+    await h.service.syncDirectory({ strategyId: QID });
+    expect(rowOf(h, "ann")?.status).toBe("active");
+
+    directory.lookup = async () => {
+      throw new Error("directory unreachable");
+    };
     await h.service.syncDirectory({ strategyId: QID });
     expect(rowOf(h, "ann")?.status).toBe("active");
   });
