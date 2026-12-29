@@ -195,6 +195,24 @@ describeItInProcess("websocket: ws://", () => {
     expect(Date.now() - started).toBeLessThan(5000);
   });
 
+  it("a greeting no item has taken is left for an item that only waits, also after a sending item", async () => {
+    const { port } = await startServer({ greeting: "welcome", replyAfterMs: 30 });
+    const out = await withClient({
+      config: { url: `ws://127.0.0.1:${port}/` },
+      run: async (client) => {
+        // Let the greeting arrive first, so the sending item has to skip it.
+        await Bun.sleep(50);
+        return Promise.all([
+          message({ client, send: "a" }),
+          message({ client, waitMs: 300 }),
+          message({ client, send: "b" }),
+          message({ client, waitMs: 100 }),
+        ]);
+      },
+    });
+    expect(out.map((item) => item.result.message)).toEqual(["echo:a", "welcome", "echo:b", undefined]);
+  });
+
   it("a refused upgrade (401) is a metric, not an error", async () => {
     const port = await freePort();
     const server = http.createServer((_request, response) => {

@@ -35,6 +35,8 @@ interface Received {
   text: string;
   bytes: number;
   at: number;
+  /** A message item has already returned this message. */
+  taken: boolean;
 }
 
 /** The two WebSocket implementations (`ws` direct, Bun's for a proxy) behind one handle. */
@@ -63,8 +65,6 @@ export async function openWebSocket({
   options: WsConnectOptions;
 }): Promise<WsSession> {
   const messages: Received[] = [];
-  /** Messages an earlier message item has already seen. */
-  let taken = 0;
   const waiters = new Set<() => void>();
   let closed: { code: number; reason: string; at: number } | undefined;
   let socket: RawSocket | undefined;
@@ -75,7 +75,12 @@ export async function openWebSocket({
     for (const waiter of waiters) waiter();
   };
   const record = ({ text, bytes }: { text: string; bytes: number }) => {
-    messages.push({ text: text.slice(0, options.maxMessageBytes), bytes, at: performance.now() });
+    messages.push({
+      text: text.slice(0, options.maxMessageBytes),
+      bytes,
+      at: performance.now(),
+      taken: false,
+    });
     wake();
   };
   const onClose = ({ code, reason }: { code: number; reason: string }) => {
@@ -243,13 +248,14 @@ export async function openWebSocket({
       }
       // With a message to send, only a reply AFTER the send counts; without
       // one, the first message no earlier item has taken (a greeting the server
-      // sent on connect).
-      const baseline = send === undefined ? taken : messages.length;
+      // sent on connect). A message skipped by a sending item stays available.
+      const from = send === undefined ? 0 : messages.length;
+      const next = () => messages.find((entry, index) => index >= from && !entry.taken);
       const origin = send === undefined ? openedAt : performance.now();
       if (send !== undefined) socket?.send(send);
-      const got = await waitUntil({ ready: () => messages.length > baseline, waitMs });
-      const first = got ? messages[baseline] : undefined;
-      if (first) taken = baseline + 1;
+      await waitUntil({ ready: () => next() !== undefined, waitMs });
+      const first = next();
+      if (first) first.taken = true;
       return {
         received: first !== undefined,
         message: first?.text,
