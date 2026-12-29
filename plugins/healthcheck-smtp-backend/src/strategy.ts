@@ -41,6 +41,7 @@ import {
 import {
   connectGuardedTcp,
   connectGuardedTls,
+  createSerialQueue,
   describeTlsPeer,
   upgradeToTls,
   type TlsTrust,
@@ -474,40 +475,44 @@ export class SmtpHealthCheckStrategy extends HealthCheckStrategyBase<
       throw error;
     }
 
-    const client: SmtpTransportClient = {
-      async exec(request: SmtpRequest): Promise<SmtpResponse> {
-        const started = performance.now();
-        try {
-          switch (request.action) {
-            case "session": {
-              return { action: "session", session };
-            }
-            case "auth": {
-              return {
-                action: "auth",
-                auth: await authenticate({ connection, session, config }),
-              };
-            }
-            case "envelope": {
-              if (session.ehloCode === undefined) {
-                throw new Error(
-                  "The server did not accept the greeting, so no envelope check could run",
-                );
-              }
-              return {
-                action: "envelope",
-                envelope: await checkEnvelope({
-                  connection,
-                  from: request.from,
-                  to: request.to,
-                }),
-              };
-            }
+    const runRequest = async (request: SmtpRequest): Promise<SmtpResponse> => {
+      const started = performance.now();
+      try {
+        switch (request.action) {
+          case "session": {
+            return { action: "session", session };
           }
-        } finally {
-          timings.processingMs = elapsedMs({ since: started });
+          case "auth": {
+            return {
+              action: "auth",
+              auth: await authenticate({ connection, session, config }),
+            };
+          }
+          case "envelope": {
+            if (session.ehloCode === undefined) {
+              throw new Error(
+                "The server did not accept the greeting, so no envelope check could run",
+              );
+            }
+            return {
+              action: "envelope",
+              envelope: await checkEnvelope({
+                connection,
+                from: request.from,
+                to: request.to,
+              }),
+            };
+          }
         }
-      },
+      } finally {
+        timings.processingMs = elapsedMs({ since: started });
+      }
+    };
+    // Collectors run at the same time but share this one session, and an SMTP
+    // dialog is several commands that must not mix with another one.
+    const inTurn = createSerialQueue();
+    const client: SmtpTransportClient = {
+      exec: (request: SmtpRequest) => inTurn(() => runRequest(request)),
     };
 
     return {

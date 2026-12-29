@@ -254,6 +254,45 @@ describe("SMTP auth and envelope", () => {
     expect(verdict({ rules: [{ field: "rcptCode", operator: "equals", value: 550 }], result: out.result })).toBe("healthy");
   });
 
+  it("gives every item its own answers when several share the session", async () => {
+    // Like a real server: a second MAIL FROM inside a transaction is refused.
+    let inTransaction = false;
+    const { port } = await startServer({
+      handler: ({ line }) => {
+        if (line.startsWith("EHLO")) return EHLO_PLAIN;
+        if (line.startsWith("AUTH PLAIN")) return inTransaction ? "503 not now" : "235 welcome";
+        if (line.startsWith("MAIL FROM")) {
+          if (inTransaction) return "503 nested MAIL command";
+          inTransaction = true;
+          return "250 ok";
+        }
+        if (line.startsWith("RCPT TO")) return line.includes("nobody") ? "550 no such user" : "250 ok";
+        if (line === "RSET") {
+          inTransaction = false;
+          return "250 reset";
+        }
+        return undefined;
+      },
+    });
+    const { client, close } = await connect({
+      port,
+      extra: { username: "u", password: "p", allowInsecureAuth: true },
+    });
+    const recipient = (to: string) =>
+      new RecipientCollector().execute({ config: { from: "a@b.test", to }, client, pluginId: "x" });
+    const [refused, accepted, auth, again] = await Promise.all([
+      recipient("nobody@b.test"),
+      recipient("someone@b.test"),
+      new AuthCollector().execute({ config: {}, client, pluginId: "x" }),
+      recipient("someone@b.test"),
+    ]);
+    await close();
+    expect(refused?.result).toMatchObject({ mailFromCode: 250, rcptCode: 550 });
+    expect(accepted?.result).toMatchObject({ mailFromCode: 250, rcptCode: 250 });
+    expect(auth?.result.authenticated).toBe(true);
+    expect(again?.result).toMatchObject({ mailFromCode: 250, rcptCode: 250 });
+  });
+
   it("strips CR/LF and angle brackets from addresses (no command injection)", async () => {
     const seen: string[] = [];
     const { port } = await startServer({
