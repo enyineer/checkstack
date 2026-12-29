@@ -2,12 +2,14 @@
 "@checkstack/frontend-api": minor
 "@checkstack/ui": minor
 "@checkstack/ai-frontend": patch
+"@checkstack/anomaly-frontend": patch
 "@checkstack/auth-frontend": patch
 "@checkstack/automation-frontend": patch
 "@checkstack/catalog-frontend": patch
 "@checkstack/dashboards-frontend": patch
 "@checkstack/embed-frontend": patch
 "@checkstack/gitops-frontend": patch
+"@checkstack/healthcheck-frontend": patch
 "@checkstack/incident-frontend": patch
 "@checkstack/integration-frontend": patch
 "@checkstack/logstream-frontend": patch
@@ -17,6 +19,8 @@
 "@checkstack/notification-frontend": patch
 "@checkstack/oncall-frontend": patch
 "@checkstack/outbound-proxy-frontend": patch
+"@checkstack/problems-frontend": patch
+"@checkstack/queue-frontend": patch
 "@checkstack/script-packages-frontend": patch
 "@checkstack/secrets-frontend": patch
 "@checkstack/status-page-frontend": patch

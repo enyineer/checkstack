@@ -41,6 +41,7 @@ function NotificationDefaultsSection() {
   const fetched = readyData(
     client.getPlatformNotificationDefaults.useGatedQuery(undefined, {
       gcTime: 0,
+      keepOnError: true,
     }),
   );
   const save = client.setPlatformNotificationDefaults.useGatedMutation({

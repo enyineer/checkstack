@@ -49,7 +49,7 @@ export function AnomalyDefaultsSection({
   // leaves it idle and the form starts from the defaults.
   const configRead = anomalyClient.getAnomalyConfig.useGatedQuery(
     { configurationId: configurationId ?? "" },
-    { gcTime: 0, enabled: !!configurationId },
+    { gcTime: 0, keepOnError: true, enabled: !!configurationId },
   );
 
   const editor = useEditorForm({

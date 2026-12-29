@@ -16,7 +16,7 @@ export function WaitingJobsCard(): React.ReactElement {
   const client = usePluginClient(QueueApi);
   // `gcTime: 0`: the form seeds from this query once.
   // `readyData`: the form's prefill only (it falls back to the schema defaults).
-  const data = readyData(client.getLagStatus.useGatedQuery(undefined, { gcTime: 0 }));
+  const data = readyData(client.getLagStatus.useGatedQuery(undefined, { gcTime: 0, keepOnError: true }));
   const save = client.updateLagThresholds.useMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the warning numbers" },
   });
