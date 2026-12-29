@@ -45,6 +45,11 @@ export {
   DEFAULT_NOTIFICATION_POLICY,
   DEFAULT_RETENTION_CONFIG,
   DEFAULT_STATE_THRESHOLDS,
+  MAX_CONSECUTIVE_FAILURE_COUNT,
+  evaluatedRunCount,
+  resolveStateThresholds,
+  stateThresholdProblems,
+  type StateThresholdProblem,
   type DefinitionNames,
   DefinitionNamesSchema,
   type HealthCheckConfiguration,
@@ -367,3 +372,4 @@ export * from "./draft-issues";
 export * from "./editor-slots";
 export * from "./use-strategy-schemas";
 export * from "./collector-editor-host";
+export * from "./storable-json";

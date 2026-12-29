@@ -1,3 +1,4 @@
+import { withEmptyStatusTables } from "./empty-status-tables";
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import type { InferSelectModel } from "drizzle-orm";
 import { withTransactionMock } from "@checkstack/test-utils-backend";
@@ -68,7 +69,10 @@ describe("HealthCheckService data ordering", () => {
       // getSystemHealthOverview's "last successful run" query terminates in
       // `.where(...).groupBy(environmentId)` (a max-per-env aggregate). These
       // ordering tests don't assert last-success, so return no groups.
-      groupBy: mock(() => Promise.resolve([])),
+      groupBy: mock(() =>
+        // The slices are read with the same shape, ordered by their newest run.
+        Object.assign(Promise.resolve([]), { orderBy: mock(() => Promise.resolve([])) }),
+      ),
     }));
     const innerJoinMock = mock(() => ({
       where: mock(() => Promise.resolve([...mockAssociations])),
@@ -82,10 +86,10 @@ describe("HealthCheckService data ordering", () => {
     // getSystemHealthOverview batches its reads in ONE scoped transaction, so
     // the mock must expose `.transaction(cb)` (runs `cb` against the same mock
     // db). getHistory/getDetailedHistory run standalone and ignore it.
-    return withTransactionMock({
+    return withEmptyStatusTables(withTransactionMock({
       select: mock(() => ({ from: fromMock })),
       $count: mock(() => Promise.resolve(mockRuns.length)),
-    });
+    }));
   }
 
   beforeEach(() => {

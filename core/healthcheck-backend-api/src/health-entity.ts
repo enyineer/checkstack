@@ -14,15 +14,20 @@ function readStatus(state: Record<string, unknown> | null): string | null {
   return typeof status === "string" ? status : null;
 }
 
+/** Whether a status is an outage. `unknown` (nothing measured) is not. */
+function isDown(status: string): boolean {
+  return status === "degraded" || status === "unhealthy";
+}
+
 /**
  * Classify a `health` entity change for cross-plugin consumers (slo,
- * dependency) that previously subscribed to the directional
- * `systemDegraded` / `systemHealthy` hooks. Returns the systemId plus
- * boolean transition flags, reproducing the exact emit conditions so a
- * consumer can reproduce its old behavior via `onEntityChanged`.
+ * dependency). A system is DOWN while its status is `degraded` or `unhealthy`.
+ * `unknown` means nothing measures it, which is not an outage.
  *
- * - `degraded`: prev === "healthy" && next !== "healthy" (and next exists)
- * - `recovered`: next === "healthy" && prev !== "healthy" (and prev exists)
+ * - `degraded`: the system went down (it was `healthy` or `unknown`).
+ * - `recovered`: the system is no longer down: it became `healthy`, or
+ *   nothing measures it any more (its only failing check was paused or
+ *   removed), so an outage must not keep counting.
  *
  * Create / tombstone produce neither (no prior aggregate transition).
  */
@@ -49,10 +54,14 @@ export function classifyHealthChange(changed: {
   const previousStatus = readStatus(changed.prev);
   const newStatus = readStatus(changed.next);
   const bothPresent = previousStatus !== null && newStatus !== null;
-  const degraded =
-    bothPresent && previousStatus === "healthy" && newStatus !== "healthy";
+  const degraded = bothPresent && !isDown(previousStatus) && isDown(newStatus);
   const recovered =
-    bothPresent && newStatus === "healthy" && previousStatus !== "healthy";
+    bothPresent &&
+    !isDown(newStatus) &&
+    // The first healthy result of an unmeasured system counts too: it ends
+    // whatever was opened while its health was not known.
+    (isDown(previousStatus) ||
+      (previousStatus !== "healthy" && newStatus === "healthy"));
   return {
     systemId,
     environmentId,

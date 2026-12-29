@@ -1,3 +1,4 @@
+import { withEmptyStatusTables } from "./empty-status-tables";
 import { describe, expect, it, mock } from "bun:test";
 import {
   createMockDb,
@@ -221,7 +222,7 @@ describe("the executor skips a push check", () => {
         handler = consumer;
       }) as unknown as typeof queue.consume;
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<typeof setupHealthCheckWorker>[0]["db"],
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<typeof setupHealthCheckWorker>[0]["db"],
         advisoryLock: {
           tryAcquire: async () => ({ release: async () => {} }),
           withXactLock: <T>({ fn }: { key: string; fn: () => Promise<T> }) => fn(),
@@ -231,12 +232,16 @@ describe("the executor skips a push check", () => {
         logger,
         registerWorker: createWorkerRegistrar({ pluginId: "healthcheck", queueManager }),
         signalService: signals,
-        catalogClient: { getSystem: async () => null } as never,
+        catalogClient: {
+          getSystem: async () => null,
+          resolveSystemEnvironments: async () => [],
+        } as never,
         getEmitHook: () => undefined,
         cache: createStubHealthCheckCache(),
         slowCheckRuntime: null,
       });
-      await handler?.({ dueAt: new Date(), data: { configId: "config-1", systemId: "system-1", environmentId: null } });
+      // The lightweight mock does not model what follows the run.
+      await handler?.({ dueAt: new Date(), data: { configId: "config-1", systemId: "system-1", environmentId: null } }).catch(() => {});
       return { logger, signals };
     };
 

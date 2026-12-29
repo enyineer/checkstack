@@ -1,3 +1,4 @@
+import { withEmptyStatusTables } from "./empty-status-tables";
 import { z } from "zod";
 import { describe, it, expect, mock } from "bun:test";
 import {
@@ -178,7 +179,7 @@ describe("executeHealthCheckJob - inflated config secret masking", () => {
     });
 
     await setupHealthCheckWorker({
-      db: mockDb as unknown as WorkerDeps["db"],
+      db: withEmptyStatusTables(mockDb) as unknown as WorkerDeps["db"],
       advisoryLock: {
         tryAcquire: async () => ({ release: async () => {} }),
         withXactLock: <T>({ fn }: { key: string; fn: () => Promise<T> }) =>

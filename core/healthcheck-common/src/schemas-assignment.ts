@@ -66,6 +66,89 @@ export const DEFAULT_STATE_THRESHOLDS: StateThresholds = {
   unhealthy: { minFailureCount: 5 },
 };
 
+/** The highest number of failed runs in a row a check can be set to wait for. */
+export const MAX_CONSECUTIVE_FAILURE_COUNT = 10_000;
+
+/** The number of newest runs of one slice a status is read from, at least. */
+const MIN_EVALUATED_RUNS = 100;
+
+/** One reason why thresholds cannot work as written. */
+export interface StateThresholdProblem {
+  path: ["degraded" | "unhealthy", "minFailureCount"];
+  message: string;
+}
+
+/**
+ * Run counts a check can never reach. The ONE rule of every write (API, GitOps,
+ * AI tools, editor): a level nothing can reach would silently never be
+ * reported. Stored values are read through {@link resolveStateThresholds}
+ * instead, which keeps them working.
+ */
+export function stateThresholdProblems({
+  thresholds,
+}: {
+  thresholds: StateThresholds;
+}): StateThresholdProblem[] {
+  return (["degraded", "unhealthy"] as const).flatMap((level) => {
+    const count = thresholds[level].minFailureCount;
+    const path: StateThresholdProblem["path"] = [level, "minFailureCount"];
+    if (thresholds.mode === "window") {
+      return count > thresholds.windowSize
+        ? [
+            {
+              path,
+              message: `${level}.minFailureCount (${count}) is above windowSize (${thresholds.windowSize}), so it can never be reached. Fix: lower it to at most ${thresholds.windowSize} or raise windowSize.`,
+            },
+          ]
+        : [];
+    }
+    return count > MAX_CONSECUTIVE_FAILURE_COUNT
+      ? [
+          {
+            path,
+            message: `${level}.minFailureCount (${count}) is above the highest supported count. Fix: lower it to at most ${MAX_CONSECUTIVE_FAILURE_COUNT}, or run the check less often.`,
+          },
+        ]
+      : [];
+  });
+}
+
+/**
+ * The thresholds a check is judged by: its own, else the default of its check
+ * type, else {@link DEFAULT_STATE_THRESHOLDS}. A stored count that could never
+ * be reached is lowered to the highest one that can.
+ */
+export function resolveStateThresholds({
+  stored,
+  strategyDefault,
+}: {
+  stored: StateThresholds | null | undefined;
+  strategyDefault: StateThresholds | null | undefined;
+}): StateThresholds {
+  const thresholds = stored ?? strategyDefault ?? DEFAULT_STATE_THRESHOLDS;
+  const highest =
+    thresholds.mode === "window" ? thresholds.windowSize : MAX_CONSECUTIVE_FAILURE_COUNT;
+  const reachable = ({ minFailureCount }: { minFailureCount: number }) => ({
+    minFailureCount: Math.min(minFailureCount, highest),
+  });
+  return {
+    ...thresholds,
+    degraded: reachable(thresholds.degraded),
+    unhealthy: reachable(thresholds.unhealthy),
+  };
+}
+
+/** How many of a slice's newest runs decide its status under these thresholds. */
+export function evaluatedRunCount({ thresholds }: { thresholds: StateThresholds }): number {
+  return thresholds.mode === "window"
+    ? MIN_EVALUATED_RUNS
+    : Math.max(
+        MIN_EVALUATED_RUNS,
+        thresholds.degraded.minFailureCount,
+        thresholds.unhealthy.minFailureCount,
+      );
+}
+
 // --- Recovery time ---
 
 /** Lowest custom recovery time: 1 minute. */

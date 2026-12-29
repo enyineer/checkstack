@@ -2,7 +2,7 @@ import type { CacheManager } from "@checkstack/cache-api";
 import { createCachedScope, type CachedScope } from "@checkstack/cache-utils";
 import type { Logger } from "@checkstack/common";
 import type { SystemHealthStatusResponse } from "@checkstack/healthcheck-common";
-import { statusVectorChanged } from "./status-fingerprint";
+import { statusVectorChanged, type StatusFingerprintInput } from "./status-fingerprint";
 
 /**
  * TTL for a cached status entry. With a distributed backend (Redis) configured,
@@ -132,8 +132,8 @@ export interface HealthCheckCache {
      * a string = that environment. Any slice change also evicts the rollup.
      */
     environmentId?: string | null;
-    previous: SystemHealthStatusResponse;
-    next: SystemHealthStatusResponse;
+    previous: StatusFingerprintInput;
+    next: StatusFingerprintInput;
   }): Promise<void>;
 
   /** Evict a system's rollup + every per-env key. */

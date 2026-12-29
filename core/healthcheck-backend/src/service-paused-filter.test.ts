@@ -1,3 +1,4 @@
+import { withEmptyStatusTables } from "./empty-status-tables";
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { withTransactionMock } from "@checkstack/test-utils-backend";
 import { HealthCheckService } from "./service";
@@ -151,8 +152,8 @@ describe("HealthCheckService - paused configuration filtering", () => {
 
       const mockDb = createMockDb();
       const service = new HealthCheckService(
-        withTransactionMock(mockDb) as never,
-        {} as never,
+        withEmptyStatusTables(withTransactionMock(mockDb)) as never,
+        { getStrategy: () => undefined } as never,
         {} as never,
       );
 
@@ -239,8 +240,8 @@ describe("HealthCheckService - paused configuration filtering", () => {
       };
 
       const service = new HealthCheckService(
-        withTransactionMock(mockDb) as never,
-        {} as never,
+        withEmptyStatusTables(withTransactionMock(mockDb)) as never,
+        { getStrategy: () => undefined } as never,
         {} as never,
       );
 
@@ -256,8 +257,8 @@ describe("HealthCheckService - paused configuration filtering", () => {
 
       const mockDb = createMockDb();
       const service = new HealthCheckService(
-        withTransactionMock(mockDb) as never,
-        {} as never,
+        withEmptyStatusTables(withTransactionMock(mockDb)) as never,
+        { getStrategy: () => undefined } as never,
         {} as never,
       );
 
@@ -284,8 +285,8 @@ describe("HealthCheckService - paused configuration filtering", () => {
       };
 
       const service = new HealthCheckService(
-        withTransactionMock(mockDb) as never,
-        {} as never,
+        withEmptyStatusTables(withTransactionMock(mockDb)) as never,
+        { getStrategy: () => undefined } as never,
         {} as never,
       );
 
@@ -304,8 +305,8 @@ describe("HealthCheckService - paused configuration filtering", () => {
       };
 
       const service = new HealthCheckService(
-        withTransactionMock(mockDb) as never,
-        {} as never,
+        withEmptyStatusTables(withTransactionMock(mockDb)) as never,
+        { getStrategy: () => undefined } as never,
         {} as never,
       );
 
@@ -364,7 +365,9 @@ describe("HealthCheckService - paused configuration filtering", () => {
       const runsWhere = mock(() => ({
         orderBy: runsOrderBy,
         limit: runsLimit,
-        groupBy: mock(() => Promise.resolve([])),
+        groupBy: mock(() =>
+          Object.assign(Promise.resolve([]), { orderBy: mock(() => Promise.resolve([])) }),
+        ),
       }));
       const runsFrom = Object.assign(Promise.resolve(emptyRuns), {
         where: runsWhere,
@@ -395,8 +398,8 @@ describe("HealthCheckService - paused configuration filtering", () => {
       };
 
       const service = new HealthCheckService(
-        withTransactionMock(mockDb) as never,
-        {} as never,
+        withEmptyStatusTables(withTransactionMock(mockDb)) as never,
+        { getStrategy: () => undefined } as never,
         {} as never,
       );
 

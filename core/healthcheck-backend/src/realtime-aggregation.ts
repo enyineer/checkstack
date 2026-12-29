@@ -23,11 +23,11 @@ type Db = ScopedQueryRunner<typeof schema>;
 
 /**
  * Get the hour bucket start time for a given timestamp.
- * Floors the timestamp to the nearest hour.
+ * Floors the timestamp to the start of its UTC hour.
  */
 export function getHourBucketStart(timestamp: Date): Date {
   const bucketStart = new Date(timestamp);
-  bucketStart.setMinutes(0, 0, 0);
+  bucketStart.setUTCMinutes(0, 0, 0);
   return bucketStart;
 }
 

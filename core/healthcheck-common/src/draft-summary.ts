@@ -134,6 +134,8 @@ export interface DescribeDraftInput {
     | { label: string; assertable: ReadonlyArray<AssertableFieldDto> }
     | undefined;
   assignmentDefaults?: AssignmentDefaults;
+  /** The thresholds of the check type while the check sets none; omitted, the platform's. */
+  strategyThresholds?: StateThresholds | undefined;
   /** Names of the systems the check runs on (undefined = unknown). */
   systemNames?: ReadonlyArray<string>;
   /** Satellite id -> name, for the locations line. */
@@ -247,7 +249,7 @@ export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
   }
 
   lines.push(
-    `${describeThresholds({ thresholds: defaults.stateThresholds, intervalSeconds: input.intervalSeconds })}.`,
+    `${describeThresholds({ thresholds: defaults.stateThresholds ?? input.strategyThresholds, intervalSeconds: input.intervalSeconds })}.`,
   );
   return lines;
 }

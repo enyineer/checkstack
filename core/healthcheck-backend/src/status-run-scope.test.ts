@@ -10,7 +10,7 @@ import {
 } from "./status-run-scope";
 import { createHealthCheckRouter } from "./router";
 import { createStubHealthCheckCache } from "./cache-test-stub";
-import { summarizeRuns } from "./run-stats.logic";
+import { summarizeRunStats } from "./run-stats.logic";
 
 /**
  * Behavioral drift guard for the HANDLER-enforced authorization of the
@@ -218,7 +218,7 @@ describe("resolveStatusRunFacts", () => {
 function buildRouter() {
   const getHistory = mock(async (_props: { scope?: unknown }) => ({ runs: [], total: 0 }));
   const getRunStats = mock(async (_props: { scope?: unknown }) =>
-    summarizeRuns({ runs: [], startDate: statsInput.startDate, endDate: statsInput.endDate, maxBuckets: 24 }),
+    summarizeRunStats({ parts: [], startDate: statsInput.startDate, endDate: statsInput.endDate, maxBuckets: 24 }),
   );
   const router = createHealthCheckRouter({
     database: {} as never,

@@ -44,6 +44,8 @@ import { modeFromEnvironmentIds, type EnvironmentSelectorMode } from "./environm
 
 export interface ThresholdsEditorProps {
   value: StateThresholds | null;
+  /** The thresholds of the check type while none are set; omitted, the platform's. */
+  strategyThresholds?: StateThresholds | undefined;
   onChange: (next: StateThresholds) => void;
   intervalSeconds: number;
   disabled?: boolean;
@@ -53,12 +55,13 @@ export interface ThresholdsEditorProps {
 /** When the check's status changes: counts of failed runs, with the time they take. */
 export function ThresholdsEditor({
   value,
+  strategyThresholds,
   onChange,
   intervalSeconds,
   disabled,
   idPrefix,
 }: ThresholdsEditorProps): React.ReactElement {
-  const thresholds = value ?? DEFAULT_STATE_THRESHOLDS;
+  const thresholds = value ?? strategyThresholds ?? DEFAULT_STATE_THRESHOLDS;
   const windowSize = thresholds.mode === "window" ? thresholds.windowSize : undefined;
   const row = (status: "degraded" | "unhealthy") => {
     const runs = thresholds[status].minFailureCount;

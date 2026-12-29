@@ -33,8 +33,12 @@ const migrationsFolder = resolve(
   "drizzle",
 );
 
-const START = new Date("2026-06-01T00:00:00.000Z");
-const END = new Date("2026-06-01T23:59:59.000Z");
+// The newest runs are counted one by one; older ones from their summaries
+// (run-stats-query.it.test.ts).
+const START = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 - 12 * 3_600_000);
+const END = new Date();
+/** `hours` after the window's start. */
+const at = (hours: number) => new Date(START.getTime() + hours * 3_600_000).toISOString();
 
 let testDb: TestDb<typeof schema>;
 let pool: Pool;
@@ -104,12 +108,11 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     it("lists the environments each asked system has runs for, in one read", async () => {
-      const at = "2026-06-01T01:00:00Z";
       for (const [systemId, environmentId] of [
         ["sys-a", "prod"], ["sys-a", "prod"], ["sys-a", "dev"], ["sys-a", null],
         ["sys-b", null], ["sys-other", "prod"],
       ] as const) {
-        await insertRun({ systemId, environmentId, status: "healthy", at });
+        await insertRun({ systemId, environmentId, status: "healthy", at: at(1) });
       }
       const found = await service.getEnvironmentIdsBySystem(["sys-a", "sys-b", "sys-none"]);
       expect([...found.keys()]).toEqual(["sys-a"]);
@@ -119,14 +122,14 @@ describe.skipIf(!isIntegrationEnabled())(
 
     it("returns per-system stats identical to getRunStats for the same window", async () => {
       // sys-a: 3 healthy + 1 unhealthy; sys-b: 2 healthy; sys-c: no runs.
-      await insertRun({ systemId: "sys-a", status: "healthy", latencyMs: 10, at: "2026-06-01T01:00:00Z" });
-      await insertRun({ systemId: "sys-a", status: "healthy", latencyMs: 20, at: "2026-06-01T02:00:00Z" });
-      await insertRun({ systemId: "sys-a", status: "healthy", latencyMs: 30, at: "2026-06-01T03:00:00Z" });
-      await insertRun({ systemId: "sys-a", status: "unhealthy", latencyMs: 40, at: "2026-06-01T04:00:00Z" });
-      await insertRun({ systemId: "sys-b", status: "healthy", latencyMs: 5, at: "2026-06-01T05:00:00Z" });
-      await insertRun({ systemId: "sys-b", status: "healthy", latencyMs: 7, at: "2026-06-01T06:00:00Z" });
+      await insertRun({ systemId: "sys-a", status: "healthy", latencyMs: 10, at: at(1) });
+      await insertRun({ systemId: "sys-a", status: "healthy", latencyMs: 20, at: at(2) });
+      await insertRun({ systemId: "sys-a", status: "healthy", latencyMs: 30, at: at(3) });
+      await insertRun({ systemId: "sys-a", status: "unhealthy", latencyMs: 40, at: at(4) });
+      await insertRun({ systemId: "sys-b", status: "healthy", latencyMs: 5, at: at(5) });
+      await insertRun({ systemId: "sys-b", status: "healthy", latencyMs: 7, at: at(6) });
       // A run OUTSIDE the window must be ignored by both endpoints.
-      await insertRun({ systemId: "sys-a", status: "unhealthy", at: "2026-05-01T00:00:00Z" });
+      await insertRun({ systemId: "sys-a", status: "unhealthy", at: at(-700) });
 
       const ids = ["sys-a", "sys-b", "sys-c"];
       const stats = await service.getBulkRunStats({
@@ -156,11 +159,11 @@ describe.skipIf(!isIntegrationEnabled())(
       // sys-a: prod 2 healthy; staging 1 healthy + 1 unhealthy; env-less 1
       // unhealthy. A prod-only page must count ONLY the two prod runs (100%),
       // never the staging or env-less runs.
-      await insertRun({ systemId: "sys-a", status: "healthy", environmentId: "env-prod", at: "2026-06-01T01:00:00Z" });
-      await insertRun({ systemId: "sys-a", status: "healthy", environmentId: "env-prod", at: "2026-06-01T02:00:00Z" });
-      await insertRun({ systemId: "sys-a", status: "healthy", environmentId: "env-stage", at: "2026-06-01T03:00:00Z" });
-      await insertRun({ systemId: "sys-a", status: "unhealthy", environmentId: "env-stage", at: "2026-06-01T04:00:00Z" });
-      await insertRun({ systemId: "sys-a", status: "unhealthy", environmentId: null, at: "2026-06-01T05:00:00Z" });
+      await insertRun({ systemId: "sys-a", status: "healthy", environmentId: "env-prod", at: at(1) });
+      await insertRun({ systemId: "sys-a", status: "healthy", environmentId: "env-prod", at: at(2) });
+      await insertRun({ systemId: "sys-a", status: "healthy", environmentId: "env-stage", at: at(3) });
+      await insertRun({ systemId: "sys-a", status: "unhealthy", environmentId: "env-stage", at: at(4) });
+      await insertRun({ systemId: "sys-a", status: "unhealthy", environmentId: null, at: at(5) });
 
       const prodOnly = await service.getBulkRunStats({
         systemIds: ["sys-a"],

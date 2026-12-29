@@ -1,3 +1,4 @@
+import { withEmptyStatusTables } from "./empty-status-tables";
 import { z } from "zod";
 import { describe, it, expect, beforeEach } from "bun:test";
 import {
@@ -157,7 +158,7 @@ describe("Queue-Based Health Check Executor", () => {
       const mockCatalogClient = createMockCatalogClient();
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -255,7 +256,7 @@ describe("Queue-Based Health Check Executor", () => {
       );
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -384,7 +385,7 @@ describe("Queue-Based Health Check Executor", () => {
       });
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -690,7 +691,7 @@ describe("Queue-Based Health Check Executor", () => {
       );
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -888,7 +889,7 @@ describe("Queue-Based Health Check Executor", () => {
       );
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -1078,7 +1079,7 @@ describe("Queue-Based Health Check Executor", () => {
       );
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -1480,7 +1481,7 @@ describe("Queue-Based Health Check Executor", () => {
       );
 
       await setupHealthCheckWorker({
-        db: mockDb as unknown as Parameters<
+        db: withEmptyStatusTables(mockDb) as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
@@ -1541,6 +1542,7 @@ describe("recomputeSystemRollupHealth", () => {
 
     await recomputeSystemRollupHealth({
       systemId: "sys-1",
+      db: createMockDb() as never,
       service,
       getHealthEntity: () => undefined,
       advisoryLock: mockAdvisoryLock,
@@ -1561,6 +1563,7 @@ describe("recomputeSystemRollupHealth", () => {
     await expect(
       recomputeSystemRollupHealth({
         systemId: "sys-1",
+        db: createMockDb() as never,
         service,
         getHealthEntity: () => undefined,
         advisoryLock: mockAdvisoryLock,
@@ -1680,7 +1683,7 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
     );
 
     await setupHealthCheckWorker({
-      db: mockDb as unknown as Parameters<
+      db: withEmptyStatusTables(mockDb) as unknown as Parameters<
         typeof setupHealthCheckWorker
       >[0]["db"],
       advisoryLock: mockAdvisoryLock,
@@ -1884,7 +1887,7 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     );
 
     await setupHealthCheckWorker({
-      db: mockDb as unknown as Parameters<typeof setupHealthCheckWorker>[0]["db"],
+      db: withEmptyStatusTables(mockDb) as unknown as Parameters<typeof setupHealthCheckWorker>[0]["db"],
       advisoryLock: mockAdvisoryLock,
       registry: mockRegistry,
       collectorRegistry: mockCollectorRegistry as unknown as Parameters<
@@ -2064,7 +2067,7 @@ describe("executeHealthCheckJob - run captures", () => {
     );
 
     await setupHealthCheckWorker({
-      db: mockDb as unknown as Parameters<
+      db: withEmptyStatusTables(mockDb) as unknown as Parameters<
         typeof setupHealthCheckWorker
       >[0]["db"],
       advisoryLock: mockAdvisoryLock,

@@ -103,6 +103,11 @@ export const HealthCheckStrategyDtoSchema = z.object({
    * item tests nothing, so the editor does not save a new one.
    */
   connectionIsTheCheck: z.boolean(),
+  /**
+   * When a check of this type changes status while neither the check nor its
+   * system sets thresholds. Absent: the platform default.
+   */
+  defaultStateThresholds: StateThresholdsSchema.optional(),
   /** One thing such a check looks at, to follow "for example" ("a DNS record"). */
   example: z.string(),
   /** Starting points shown as type chips in the editor. */
@@ -686,6 +691,12 @@ export const RunStatsBucketSchema = z.object({
 export const RunStatsSchema = z.object({
   window: z.object({ start: z.string(), end: z.string() }),
   bucketIntervalSeconds: z.number(),
+  /**
+   * When the oldest counted run happened (or its hourly or daily summary
+   * began). Later than the window's start: older history does not exist, so the
+   * numbers cover less than was asked for. Absent without runs.
+   */
+  firstRunAt: z.string().optional(),
   total: z.object({
     runCount: z.number(),
     healthy: z.number(),

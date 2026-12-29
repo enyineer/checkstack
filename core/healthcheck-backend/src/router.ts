@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { HeartbeatReader } from "./heartbeat";
 import { readinessText } from "@checkstack/satellite-common";
 import { readStrategyReadiness } from "./strategy-readiness";
@@ -28,6 +29,7 @@ import {
   draftForTest,
   type CollectorConfigEntry,
   describeStrategyCategory,
+  stateThresholdProblems,
 } from "@checkstack/healthcheck-common";
 import { type SignalService } from "@checkstack/signal-common";
 import { describeActor } from "./config-change-log";
@@ -424,6 +426,7 @@ export const createHealthCheckRouter = (opts: {
         categoryLabel: category.label,
         categoryOrder: category.order,
         connectionIsTheCheck: r.strategy.connectionIsTheCheck,
+        defaultStateThresholds: r.strategy.defaultStateThresholds,
         example: resolveText(r.strategy.example),
         templates: strategyTemplates({
           own: r.strategy.templates,
@@ -609,14 +612,21 @@ export const createHealthCheckRouter = (opts: {
           });
           toValidate = { ...input, ...restored };
         }
+        const stored = input.existingConfigurationId
+          ? await service.getConfiguration(input.existingConfigurationId)
+          : undefined;
         const errors = await collectConfigurationIssues({
           input: toValidate,
-          stored: input.existingConfigurationId
-            ? await service.getConfiguration(input.existingConfigurationId)
-            : undefined,
+          stored,
           registry: opts.registry,
           collectorRegistry: opts.collectorRegistry,
         });
+        const thresholds = input.assignmentDefaults?.stateThresholds;
+        if (thresholds && !isDeepStrictEqual(thresholds, stored?.assignmentDefaults?.stateThresholds)) {
+          for (const { path, message } of stateThresholdProblems({ thresholds })) {
+            errors.push({ path: ["assignmentDefaults", "stateThresholds", ...path], message });
+          }
+        }
         return { valid: errors.length === 0, errors };
       },
     ),

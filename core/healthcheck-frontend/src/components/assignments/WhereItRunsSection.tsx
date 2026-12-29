@@ -7,6 +7,7 @@ import {
   type NotificationPolicy,
   AssignmentSettingsSectionSlot,
   type RegisterEditorPart,
+  type StateThresholds,
 } from "@checkstack/healthcheck-common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { DynamicForm, Panel, Subheading, cn, type JsonSchema } from "@checkstack/ui";
@@ -40,6 +41,8 @@ export interface WhereItRunsSectionProps {
    * there are no locations (satellites) to pick and no check interval.
    */
   push?: boolean;
+  /** The thresholds of the check type while none are set; omitted, the platform's. */
+  strategyThresholds?: StateThresholds | undefined;
   platformNotificationPolicy: NotificationPolicy | undefined;
   /** The check's own settings cannot change (no access or GitOps). */
   checkReadOnly: boolean;
@@ -81,6 +84,7 @@ export function WhereItRunsSection({
   satellites,
   localUnavailableReason,
   push = false,
+  strategyThresholds,
   platformNotificationPolicy,
   checkReadOnly,
   canAddSystems,
@@ -242,6 +246,7 @@ export function WhereItRunsSection({
         {...(localUnavailableReason ? { localUnavailableReason } : {})}
         push={push}
         environments={openView ? environments.filter((environment) => environment.systemIds.includes(openView.row.systemId)) : []}
+        strategyThresholds={strategyThresholds}
         platformNotificationPolicy={platformNotificationPolicy}
         readOnlyReason={openView ? readOnlyReason(openView.row.systemId) : undefined}
         configurationId={configurationId}

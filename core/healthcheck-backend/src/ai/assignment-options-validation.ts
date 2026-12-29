@@ -4,6 +4,7 @@ import {
   NotificationPolicySchema,
   RecoverySecondsSchema,
   StateThresholdsSchema,
+  stateThresholdProblems,
   type NotificationPolicy,
   type StateThresholds,
 } from "@checkstack/healthcheck-common";
@@ -130,16 +131,8 @@ function validateStateThresholds({
     });
   }
 
-  if (thresholds.mode === "window") {
-    for (const level of ["degraded", "unhealthy"] as const) {
-      const count = thresholds[level].minFailureCount;
-      if (count > thresholds.windowSize) {
-        issues.push({
-          path: ["stateThresholds", level, "minFailureCount"],
-          message: `${level}.minFailureCount (${count}) is above windowSize (${thresholds.windowSize}), so it can never be reached. Fix: lower it to at most ${thresholds.windowSize} or raise windowSize.`,
-        });
-      }
-    }
+  for (const { path, message } of stateThresholdProblems({ thresholds })) {
+    issues.push({ path: ["stateThresholds", ...path], message });
   }
 
   return issues;

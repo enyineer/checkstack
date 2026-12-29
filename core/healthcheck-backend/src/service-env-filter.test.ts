@@ -83,6 +83,8 @@ describe("HealthCheckService env filter on per-env queries", () => {
       limit: () => Chain;
       offset: () => Chain;
       innerJoin: () => Chain;
+      leftJoin: () => Chain;
+      groupBy: () => Chain;
     };
     const chain = Object.assign(Promise.resolve(returnValue), {
       where: mock((predicate: unknown) => {
@@ -93,6 +95,8 @@ describe("HealthCheckService env filter on per-env queries", () => {
       limit: mock(() => chain),
       offset: mock(() => chain),
       innerJoin: mock(() => chain),
+      leftJoin: mock(() => chain),
+      groupBy: mock(() => chain),
     }) as Chain;
     return { chain, whereCalls };
   }
@@ -224,7 +228,7 @@ describe("HealthCheckService env filter on per-env queries", () => {
   });
 
   describe("getRunStats", () => {
-    it("emits the env predicate (single where() on the runs table)", async () => {
+    it("emits the env predicate on the runs and on their summaries", async () => {
       const { db, runsChain } = buildDb();
       const service = new HealthCheckService(db as never, {} as never, {} as never);
       await service.getRunStats({
@@ -234,9 +238,11 @@ describe("HealthCheckService env filter on per-env queries", () => {
         endDate: new Date(2025, 0, 2),
         environmentId: "prod",
       });
-      const predicate = runsChain.whereCalls[0];
-      expect(containsString(predicate, "prod")).toBe(true);
-      expect(containsString(predicate, "environment_id")).toBe(true);
+      for (const predicate of [...runsChain.whereCalls]) {
+        expect(containsString(predicate, "prod")).toBe(true);
+        expect(containsString(predicate, "environment_id")).toBe(true);
+      }
+      expect(runsChain.whereCalls.length).toBeGreaterThan(0);
     });
   });
 

@@ -19,7 +19,11 @@ import type {
   AggregatedResultShape,
   InferAggregatedResult,
 } from "./aggregated-result";
-import type { StrategyCategory, StrategyCategoryId } from "@checkstack/healthcheck-common";
+import type {
+  StateThresholds,
+  StrategyCategory,
+  StrategyCategoryId,
+} from "@checkstack/healthcheck-common";
 import type { BaseStrategyConfig } from "./base-strategy-config";
 import type { CollectorRegistry } from "./collector-registry";
 import type { HealthCheckExecution, PushRunRecorder } from "./push-execution";
@@ -316,6 +320,14 @@ export interface HealthCheckStrategy<
    * (recovery time, staleness) means something for a check with no timer.
    */
   expectedIntervalSeconds?(config: unknown): number | undefined;
+
+  /**
+   * When a check of this type counts as degraded or unhealthy while its
+   * assignment sets no thresholds. Absent means the platform default (degraded
+   * after 2 failed runs in a row, unhealthy after 5), which suits a probe that
+   * runs every few minutes. Declare it when one failed run already matters.
+   */
+  defaultStateThresholds?: StateThresholds;
 
   /**
    * PUSH strategies only: the latest observation stored for a slice ("Test

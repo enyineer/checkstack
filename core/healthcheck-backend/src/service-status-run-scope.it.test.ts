@@ -25,8 +25,12 @@ const migrationsFolder = resolve(
   "drizzle",
 );
 
-const START = new Date("2026-06-01T00:00:00.000Z");
-const END = new Date("2026-06-01T23:59:59.000Z");
+// The newest runs are counted one by one; older ones from their summaries
+// (run-stats-query.it.test.ts).
+const START = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 - 12 * 3_600_000);
+const END = new Date();
+/** `hours` after the window's start. */
+const at = (hours: number) => new Date(START.getTime() + hours * 3_600_000).toISOString();
 
 const C1 = crypto.randomUUID();
 const C2 = crypto.randomUUID();
@@ -53,12 +57,12 @@ describe.skipIf(!isIntegrationEnabled())(
         );
       }
       const rows: Array<[string, string, string]> = [
-        ["s1", C1, "2026-06-01T01:00:00Z"],
-        ["s1", C2, "2026-06-01T02:00:00Z"],
-        ["s2", C1, "2026-06-01T03:00:00Z"],
-        ["s2", C2, "2026-06-01T04:00:00Z"],
-        ["s3", C3, "2026-06-01T05:00:00Z"],
-        ["s3", C3, "2026-06-01T06:00:00Z"],
+        ["s1", C1, at(1)],
+        ["s1", C2, at(2)],
+        ["s2", C1, at(3)],
+        ["s2", C2, at(4)],
+        ["s3", C3, at(5)],
+        ["s3", C3, at(6)],
       ];
       for (const [systemId, configurationId, at] of rows) {
         await testDb.pool.query(

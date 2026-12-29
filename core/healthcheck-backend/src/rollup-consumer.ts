@@ -38,6 +38,7 @@
  */
 import type {
   AdvisoryLockService,
+  SafeDatabase,
   WorkerRegistrar,
 } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
@@ -54,6 +55,7 @@ import { healthRollupWorker } from "./jobs";
 import { recomputeSystemRollupHealth } from "./queue-executor";
 import type { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
+import * as schema from "./schema";
 import { z } from "zod";
 
 /** Payload for a debounced rollup recompute job. */
@@ -81,6 +83,7 @@ export function encodeRollupDebounceJobId(props: {
 export interface RollupConsumerDeps {
   registerWorker: WorkerRegistrar;
   onEntityChanged: OnEntityChanged;
+  db: SafeDatabase<typeof schema>;
   service: HealthCheckService;
   advisoryLock: AdvisoryLockService;
   signalService: SignalService;
@@ -103,6 +106,7 @@ export async function setupRollupConsumer(
   const {
     registerWorker,
     onEntityChanged,
+    db,
     service,
     advisoryLock,
     signalService,
@@ -126,6 +130,9 @@ export async function setupRollupConsumer(
         signalService,
         cache,
         logger,
+        db,
+        // A change that could not be announced is retried by the queue.
+        throwOnFailure: true,
       });
     },
   });

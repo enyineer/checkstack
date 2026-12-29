@@ -1,4 +1,9 @@
-import type { JobDefinition, SafeDatabase } from "@checkstack/backend-api";
+import {
+  withScopedTransaction,
+  type JobDefinition,
+  type SafeDatabase,
+  type ScopedTransaction,
+} from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import { retentionJob } from "./jobs";
 import * as schema from "./schema";
@@ -7,13 +12,15 @@ import {
   systemHealthChecks,
   healthCheckAggregates,
   healthCheckStateTransitions,
+  healthCheckAnnouncedStates,
+  healthCheckSystemEnvironments,
   DEFAULT_RETENTION_CONFIG,
 } from "./schema";
 import {
   CONFIG_CHANGE_RETENTION_DAYS,
   pruneConfigChanges,
 } from "./config-change-log";
-import { eq, and, lt, sql, desc } from "drizzle-orm";
+import { eq, and, lt, sql, desc, notExists } from "drizzle-orm";
 import {
   ASSERTIONS_AGG_KEY,
   mergeAssertionStats,
@@ -33,6 +40,7 @@ interface RetentionJobDeps {
  * 1. Aggregates old raw runs into hourly buckets
  * 2. Rolls up old hourly aggregates into daily
  * 3. Deletes expired daily aggregates
+ * 4. Does the same for the history of checks that are no longer assigned
  */
 export function createRetentionJob({ db }: { db: Db }): JobDefinition {
   return {
@@ -51,6 +59,9 @@ export function createRetentionJob({ db }: { db: Db }): JobDefinition {
 export async function runRetentionJob(deps: RetentionJobDeps) {
   const { db, logger } = deps;
 
+  // Read before the assignments, so a check assigned meanwhile is in both and
+  // keeps its own retention.
+  const withHistory = await readPairsWithHistory({ db });
   // Get all unique system-config assignments
   const assignments = await db.select().from(systemHealthChecks);
 
@@ -90,40 +101,79 @@ export async function runRetentionJob(deps: RetentionJobDeps) {
     }
   }
 
-  for (const assignment of assignments) {
-    const retentionConfig =
-      assignment.retentionConfig ?? DEFAULT_RETENTION_CONFIG;
+  const assigned = new Set(assignments.map((assignment) => pairKey(assignment)));
+  // Runs outlive the assignment (and the system) they were made for, and
+  // nothing else ever removes them: they age out by the default retention.
+  const unassigned = withHistory
+    .filter((pair) => !assigned.has(pairKey(pair)))
+    .map((pair) => ({ ...pair, retentionConfig: null }));
+
+  for (const { systemId, configurationId, retentionConfig } of [...assignments, ...unassigned]) {
+    const { rawRetentionDays, hourlyRetentionDays, dailyRetentionDays } =
+      retentionConfig ?? DEFAULT_RETENTION_CONFIG;
+    const pair = { db, systemId, configurationId };
 
     try {
       // 1. Delete expired raw runs (aggregation now happens in real-time)
-      await deleteExpiredRawRuns({
-        db,
-        systemId: assignment.systemId,
-        configurationId: assignment.configurationId,
-        rawRetentionDays: retentionConfig.rawRetentionDays,
-      });
+      await deleteExpiredRawRuns({ ...pair, rawRetentionDays });
 
       // 2. Roll up old hourly aggregates into daily
-      await rollupHourlyAggregates({
-        db,
-        systemId: assignment.systemId,
-        configurationId: assignment.configurationId,
-        hourlyRetentionDays: retentionConfig.hourlyRetentionDays,
-      });
+      await rollupHourlyAggregates({ ...pair, hourlyRetentionDays });
 
       // 3. Delete expired daily aggregates
-      await deleteExpiredAggregates({
-        db,
-        systemId: assignment.systemId,
-        configurationId: assignment.configurationId,
-        dailyRetentionDays: retentionConfig.dailyRetentionDays,
-      });
+      await deleteExpiredAggregates({ ...pair, dailyRetentionDays });
     } catch (error) {
-      logger.error(
-        `Retention job failed for ${assignment.systemId}/${assignment.configurationId}`,
-        { error },
-      );
+      logger.error(`Retention job failed for ${systemId}/${configurationId}`, { error });
     }
+  }
+
+  try {
+    await pruneSystemsWithoutChecks({ db });
+  } catch (error) {
+    logger.error("Health check prune of systems without checks failed", { error });
+  }
+}
+
+type Pair = { systemId: string; configurationId: string };
+
+function pairKey({ systemId, configurationId }: Pair): string {
+  return `${configurationId}:${systemId}`;
+}
+
+/** Every (system, check) pair that has runs or summaries, assigned or not. */
+async function readPairsWithHistory({ db }: { db: Db }): Promise<Pair[]> {
+  const [runs, summaries] = await Promise.all(
+    [healthCheckRuns, healthCheckAggregates].map((table) =>
+      db
+        .selectDistinct({ systemId: table.systemId, configurationId: table.configurationId })
+        .from(table),
+    ),
+  );
+  return [
+    ...new Map([...(runs ?? []), ...(summaries ?? [])].map((pair) => [pairKey(pair), pair])).values(),
+  ];
+}
+
+/** Remove what is remembered per system once no check is assigned to it. */
+async function pruneSystemsWithoutChecks({ db }: { db: Db }): Promise<void> {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - DEFAULT_RETENTION_CONFIG.rawRetentionDays);
+  for (const [table, changedAt] of [
+    [healthCheckStateTransitions, healthCheckStateTransitions.transitionedAt],
+    [healthCheckAnnouncedStates, healthCheckAnnouncedStates.announcedAt],
+    [healthCheckSystemEnvironments, healthCheckSystemEnvironments.updatedAt],
+  ] as const) {
+    await db.delete(table).where(
+      and(
+        lt(changedAt, cutoff),
+        notExists(
+          db
+            .select({ systemId: systemHealthChecks.systemId })
+            .from(systemHealthChecks)
+            .where(eq(systemHealthChecks.systemId, table.systemId)),
+        ),
+      ),
+    );
   }
 }
 
@@ -227,10 +277,10 @@ export const DAILY_AGGREGATE_CONFLICT_TARGET = [
   healthCheckAggregates.sourceId,
 ] as const;
 
-/** Truncate a timestamp to the start of its (local) day. */
+/** The start of a timestamp's UTC day, as the readers of the summaries count days. */
 function dayStartOf(date: Date): Date {
   const day = new Date(date);
-  day.setHours(0, 0, 0, 0);
+  day.setUTCHours(0, 0, 0, 0);
   return day;
 }
 
@@ -371,12 +421,31 @@ async function rollupHourlyAggregates(params: RollupParams) {
 
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - hourlyRetentionDays);
-  cutoffDate.setHours(0, 0, 0, 0); // Round to day
+  cutoffDate.setUTCHours(0, 0, 0, 0); // Round to day
 
-  // Get old hourly aggregates
+  await withScopedTransaction({
+    db,
+    run: (tx) => foldIntoDaily({ db: tx, systemId, configurationId, cutoffDate }),
+  });
+}
+
+/**
+ * The hourly rows are taken out and added to their day in ONE transaction: an
+ * interruption leaves both untouched, so no hour is ever counted twice.
+ */
+async function foldIntoDaily({
+  db,
+  systemId,
+  configurationId,
+  cutoffDate,
+}: {
+  db: ScopedTransaction<typeof schema>;
+  systemId: string;
+  configurationId: string;
+  cutoffDate: Date;
+}) {
   const oldHourly = await db
-    .select()
-    .from(healthCheckAggregates)
+    .delete(healthCheckAggregates)
     .where(
       and(
         eq(healthCheckAggregates.systemId, systemId),
@@ -384,7 +453,8 @@ async function rollupHourlyAggregates(params: RollupParams) {
         eq(healthCheckAggregates.bucketSize, "hourly"),
         lt(healthCheckAggregates.bucketStart, cutoffDate),
       ),
-    );
+    )
+    .returning();
 
   if (oldHourly.length === 0) return;
 
@@ -481,13 +551,6 @@ async function rollupHourlyAggregates(params: RollupParams) {
             : { aggregatedResult: dailyAggregatedResult }),
         },
       });
-  }
-
-  // Delete the processed hourly aggregates (all were folded into daily rows).
-  for (const hourly of oldHourly) {
-    await db
-      .delete(healthCheckAggregates)
-      .where(eq(healthCheckAggregates.id, hourly.id));
   }
 }
 

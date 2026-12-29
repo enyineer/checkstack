@@ -136,6 +136,7 @@ import { IncidentApi } from "@checkstack/incident-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { resolveRoute } from "@checkstack/common";
 import { setupRollupConsumer } from "./rollup-consumer";
+import { trackSystemEnvironments } from "./system-environments";
 import { createHealthCheckCache } from "./cache";
 import { createHeartbeatReader } from "./heartbeat";
 import { createCachedScope } from "@checkstack/cache-utils";
@@ -194,7 +195,7 @@ export default createBackendPlugin({
         rateLimiter: coreServices.rateLimiter,
       },
       // Phase 2: Register router and setup worker
-      init: async ({ clients: { satellite: satelliteClient, catalog: catalogClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient },
+      init: async ({ clients: { satellite: satelliteClient, catalog: plainCatalogClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient },
         logger,
         database,
         healthCheckRegistry,
@@ -209,6 +210,17 @@ export default createBackendPlugin({
         secrets,
       }) => {
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
+        // Every read of a system's environments keeps the status in step with
+        // them (see system-environments.ts).
+        const catalogClient = trackSystemEnvironments({
+          client: plainCatalogClient,
+          db: database,
+          logger,
+          onChanged: async (systemId) => {
+            await cache.invalidateSystem(systemId);
+            await recomputeRollup(systemId);
+          },
+        });
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(healthcheckTourContribution);
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see
@@ -533,6 +545,7 @@ export default createBackendPlugin({
             getHealthEntity: () => healthEntity,
             advisoryLock,
             logger,
+            db: database,
           });
         };
 
@@ -849,9 +862,10 @@ export default createBackendPlugin({
           cache,
           kindRegistry,
           wiredService,
+          catalogClient,
         };
       },
-      afterPluginsReady: async ({ clients: { catalog: reconcileCatalogClient },
+      afterPluginsReady: async ({
         database,
         queueManager,
         logger,
@@ -869,6 +883,7 @@ export default createBackendPlugin({
           cache,
           kindRegistry,
           wiredService,
+          catalogClient,
         } = initResult;
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const satelliteCheckBridge = env.getExtensionPoint(
@@ -911,7 +926,7 @@ export default createBackendPlugin({
         await reconcileHealthCheckJobs({
           db: database,
           queueManager,
-          catalogClient: reconcileCatalogClient,
+          catalogClient,
           logger,
           registry: healthCheckRegistry,
           advisoryLock,
@@ -940,7 +955,7 @@ export default createBackendPlugin({
           // The write-path service (settings, catalog, secrets), like the RPCs.
           service: wiredService,
           queueManager,
-          catalogClient: reconcileCatalogClient,
+          catalogClient,
           emitHook,
         })) {
           automationActions.register(action);
@@ -954,6 +969,7 @@ export default createBackendPlugin({
         await setupRollupConsumer({
           registerWorker: env.registerWorker,
           onEntityChanged: entityPoint.onEntityChanged,
+          db: database,
           service,
           advisoryLock,
           signalService,
