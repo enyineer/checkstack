@@ -1,4 +1,5 @@
 import {
+  type DeliveryReportService,
   type ErasedNotificationSendContext,
   type NotificationDeliveryResult,
   type NotificationFailureKind,
@@ -189,6 +190,121 @@ export interface DispatchAttemptHookSink {
   }) => Promise<void>;
 }
 
+export interface AttemptOutcome {
+  status: "success" | "failure";
+  errorMessage: string | null;
+  failure?: NotificationFailureKind;
+  willRetry?: boolean;
+  durationMs: number;
+}
+
+/** Record one outcome and fire its hook. Both are best-effort; never throws. */
+export async function settleAttempt({
+  database,
+  logger,
+  hookSink,
+  notificationId,
+  strategyQualifiedId,
+  timestamp,
+  status,
+  errorMessage,
+  failure,
+  willRetry = false,
+  durationMs,
+}: AttemptOutcome & {
+  database: SafeDatabase<typeof schema>;
+  logger: Logger;
+  hookSink: DispatchAttemptHookSink | undefined;
+  notificationId: string;
+  strategyQualifiedId: string;
+  timestamp: string;
+}): Promise<void> {
+  await recordDeliveryAttempt({
+    database,
+    logger,
+    row: {
+      notificationId,
+      strategyQualifiedId,
+      status,
+      errorMessage,
+      durationMs,
+    },
+  });
+  // Fire the per-attempt outcome hook for automation triggers. Best-effort:
+  // failures here are logged but never propagated, the same as the
+  // persist-attempt guarantee.
+  if (!hookSink) return;
+  try {
+    await (status === "success"
+      ? hookSink.onDelivered({
+          notificationId,
+          strategyQualifiedId,
+          durationMs,
+          timestamp,
+        })
+      : hookSink.onFailed({
+          notificationId,
+          strategyQualifiedId,
+          errorMessage: failureReason(errorMessage),
+          ...(failure ? { failure } : {}),
+          willRetry,
+          durationMs,
+          timestamp,
+        }));
+  } catch (hookError) {
+    logger.error(
+      `[external-delivery] Hook sink failed for ${strategyQualifiedId}:`,
+      hookError,
+    );
+  }
+}
+
+/**
+ * The reports of channels that answered `pending`. A notification that was
+ * deleted meanwhile leaves nothing to attach an outcome to, which
+ * `recordDeliveryAttempt` logs.
+ */
+export function createDeliveryReports({
+  database,
+  logger,
+  getHookSink,
+}: {
+  database: SafeDatabase<typeof schema>;
+  logger: Logger;
+  getHookSink: () => DispatchAttemptHookSink | undefined;
+}): DeliveryReportService {
+  return {
+    report: ({
+      notificationId,
+      strategyQualifiedId,
+      result,
+      willRetry,
+      durationMs,
+    }) =>
+      settleAttempt({
+        database,
+        logger,
+        // Nothing was delivered when the message was no longer needed.
+        hookSink: "notNeeded" in result ? undefined : getHookSink(),
+        notificationId,
+        strategyQualifiedId,
+        timestamp: new Date().toISOString(),
+        ...(result.ok
+          ? {
+              status: "success" as const,
+              errorMessage: "notNeeded" in result ? result.notNeeded : null,
+            }
+          : {
+              status: "failure" as const,
+              errorMessage: failureReason(result.error),
+              failure: result.failure,
+              willRetry,
+            }),
+        durationMs,
+      }),
+  };
+}
+
 /**
  * Invoke `strategy.send(...)` with duration measurement + best-effort
  * attempt persistence on both branches. Centralized so the same
@@ -197,6 +313,8 @@ export interface DispatchAttemptHookSink {
  *
  * `strategy.send` may either:
  *   - resolve with `{ ok: true }` -> persisted as a `"success"` row.
+ *   - resolve with `{ ok: true, pending: true }` -> nothing is persisted yet;
+ *     the channel reports the outcome ({@link createDeliveryReports}).
  *   - resolve with `{ ok: false, error }` -> persisted as a
  *     `"failure"` row using the strategy's own (already-sanitized)
  *     error string.
@@ -242,60 +360,18 @@ export const dispatchWithAttempt = async ({
   const retries = (result: NotificationDeliveryResult): boolean =>
     sent !== undefined && planRetry({ result, sent }) !== undefined;
 
-  /** Record + fire the hook for one outcome. Both are best-effort. */
-  const settle = async ({
-    status,
-    errorMessage,
-    failure,
-    willRetry = false,
-    durationMs,
-  }: {
-    status: "success" | "failure";
-    errorMessage: string | null;
-    failure?: NotificationFailureKind;
-    willRetry?: boolean;
-    durationMs: number;
-  }): Promise<void> => {
-    if (notificationId === undefined) return;
-    await recordDeliveryAttempt({
-      database,
-      logger,
-      row: {
-        notificationId,
-        strategyQualifiedId: strategy.qualifiedId,
-        status,
-        errorMessage,
-        durationMs,
-      },
-    });
-    // Fire the per-attempt outcome hook for automation triggers. Best-effort:
-    // failures here are logged but never propagated, the same as the
-    // persist-attempt guarantee.
-    if (!hookSink) return;
-    try {
-      await (status === "success"
-        ? hookSink.onDelivered({
-            notificationId,
-            strategyQualifiedId: strategy.qualifiedId,
-            durationMs,
-            timestamp,
-          })
-        : hookSink.onFailed({
-            notificationId,
-            strategyQualifiedId: strategy.qualifiedId,
-            errorMessage: failureReason(errorMessage),
-            ...(failure ? { failure } : {}),
-            willRetry,
-            durationMs,
-            timestamp,
-          }));
-    } catch (hookError) {
-      logger.error(
-        `[external-delivery] Hook sink failed for ${strategy.qualifiedId}:`,
-        hookError,
-      );
-    }
-  };
+  const settle = (outcome: AttemptOutcome): Promise<void> =>
+    notificationId === undefined
+      ? Promise.resolve()
+      : settleAttempt({
+          ...outcome,
+          database,
+          logger,
+          hookSink,
+          notificationId,
+          strategyQualifiedId: strategy.qualifiedId,
+          timestamp,
+        });
 
   try {
     const result = await invoke();
@@ -304,6 +380,7 @@ export const dispatchWithAttempt = async ({
       `[external-delivery] Send result for ${strategy.qualifiedId}:`,
       result,
     );
+    if (result.ok && result.pending) return result;
     await settle(
       result.ok
         ? { status: "success", errorMessage: null, durationMs }

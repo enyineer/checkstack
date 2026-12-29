@@ -34,6 +34,7 @@ export interface NotifyUsersInput {
   notificationIds?: Record<string, string>;
   acknowledge?: FanOutAcknowledge;
   callFlowId?: string;
+  teamId?: string;
 }
 
 export interface NotifyUsersDelivery {
@@ -178,6 +179,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
               importance,
               urgency: input.urgency,
               ...(input.callFlowId ? { callFlowId: input.callFlowId } : {}),
+              ...(input.teamId ? { teamId: input.teamId } : {}),
             },
             preparedConfigs,
             qualifiedAction,
@@ -243,7 +245,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
                     })?.label ?? a.strategyQualifiedId,
                   ),
                   success: a.status === "success",
-                  ...(a.errorMessage ? { error: a.errorMessage } : {}),
+                  ...(a.status === "failure" && a.errorMessage ? { error: a.errorMessage } : {}),
                 })),
             ]
           : [],

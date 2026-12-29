@@ -50,7 +50,11 @@ export function judgeDeliveries({
 }: {
   attempts: readonly RecentAttempt[];
 }): Map<string, ChannelDeliveryState> {
-  const byChannel = Map.groupBy(attempts, (attempt) => attempt.strategyQualifiedId);
+  const byChannel = Map.groupBy(
+    // A message that was not needed was never sent: it says nothing about the channel.
+    attempts.filter((attempt) => attempt.status === "failure" || !attempt.errorMessage),
+    (attempt) => attempt.strategyQualifiedId,
+  );
   return new Map(
     [...byChannel].map(([id, recent]): [string, ChannelDeliveryState] => {
       if (recent.some((attempt) => attempt.status === "success")) return [id, { state: "working" }];

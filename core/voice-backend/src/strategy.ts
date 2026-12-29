@@ -110,7 +110,7 @@ const acknowledgeHandle: NotificationInteractionHandler<VoiceStrategyConfig> = {
   }),
 };
 
-/** A stable call id per (notification, person): a retried delivery never dials twice. */
+/** A stable call id per (notification, person): a retried delivery never dials twice (a redial is the call service's decision). */
 export function callIdFor({
   notificationId,
   userId,
@@ -184,10 +184,12 @@ export function createVoiceStrategy({
           // The flow an escalation step asked for (oncall paging sets it on the
           // payload); absent, the usual team/global default resolution applies.
           requestedFlowId: notification.callFlowId,
+          teamId: notification.teamId,
           ackActionId: notification.interactive?.acknowledge?.actionId,
           strategyQualifiedId: VOICE_STRATEGY_QUALIFIED_ID,
         });
-        return { ok: true, externalId: callId };
+        // Only queued so far: `call-report` tells how the call went.
+        return { ok: true, pending: true, externalId: callId };
       } catch (error) {
         return {
           ok: false,

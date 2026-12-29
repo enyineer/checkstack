@@ -41,6 +41,8 @@
     "@checkstack/notification-backend-api": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/outbound-proxy-backend-api": "workspace:*",
+    "@checkstack/secrets-backend-api": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
     "@checkstack/storage-backend-api": "workspace:*",
     "@checkstack/voice-backend-api": "workspace:*",
     "@checkstack/voice-common": "workspace:*",

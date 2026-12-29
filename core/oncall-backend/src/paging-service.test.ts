@@ -3,6 +3,7 @@ import {
   pageNotificationKey,
   type PagingChain,
 } from "@checkstack/oncall-common";
+import { CALL_NOT_NEEDED } from "@checkstack/voice-backend-api";
 import { FakePageStore } from "./page-store-fake";
 import {
   coversOccurrence,
@@ -46,7 +47,7 @@ function harness({
     onlyIfUnset: boolean;
   }> = [];
   const homeAcks: Array<{ userId: string; systemId: string }> = [];
-  const state = { chain, failNotify: false, namesDown: false, emitDown: false, problemOpen: true, operators: new Set(["alice", "bob"]), removedUsers: new Set<string>() };
+  const state = { chain, failNotify: false, failTeam: false, namesDown: false, emitDown: false, problemOpen: true, operators: new Set(["alice", "bob"]), removedUsers: new Set<string>() };
 
   const resolveOnCall = async (): Promise<ResolvedOnCall> => ({
     attached: true,
@@ -71,7 +72,11 @@ function harness({
     },
     handoff,
     systemName: async () => "Checkout",
-    owningTeamMembers: async () => ["lead"],
+    owningTeam: async () => {
+      if (state.failTeam) throw new Error("database down");
+      return "team-1";
+    },
+    teamMembers: async () => ["lead"],
     notifyUsers: async (args) => {
       if (state.failNotify) throw new Error("notification platform down");
       notifications.push(args);
@@ -360,6 +365,22 @@ describe("opening a page", () => {
     h.state.failNotify = false;
     await h.advance({ minutes: 0 });
     expect(h.notifications).toHaveLength(1);
+  });
+});
+
+describe("the team responsible for the system", () => {
+  test("is passed on, so a phone call without a flow uses the team's default", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
+    await open(h);
+    expect(h.notifications[0]).toMatchObject({ teamId: "team-1" });
+  });
+
+  test("a page goes out when the team cannot be read", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
+    h.state.failTeam = true;
+    expect((await open(h)).kind).toBe("opened");
+    expect(h.notifications).toHaveLength(1);
+    expect(h.notifications[0]).not.toHaveProperty("teamId");
   });
 });
 
@@ -1281,5 +1302,46 @@ describe("answers given in a phone call", () => {
         call: { notificationId: "unknown", outcome: "escalate" },
       }),
     ).toBe("ignored");
+  });
+
+  test("the outcome of the call is part of the page, also after it was closed", async () => {
+    const h = harness({ chain: twoLevels });
+    const pageId = await opened(h);
+    const finished = (args: {
+      userId: string;
+      status: string;
+      outcome?: string;
+      detail?: string;
+      willRetry?: boolean;
+    }) =>
+      h.service.handleCallFinished({
+        call: {
+          outcome: null,
+          ...args,
+          notificationId: notificationOf({ h, pageId, userId: args.userId }),
+        },
+      });
+    const events = () =>
+      h.store.events
+        .filter((e) => e.type === "delivered" || e.type === "delivery_failed")
+        .filter((e) => e.channel === "Phone call" && e.notificationId)
+        .map(({ type, userId, detail }) => ({ type, userId, detail }));
+    const before = events().length;
+
+    const busy = { userId: "alice", status: "busy", detail: "The line was busy" };
+    expect(await finished({ ...busy, willRetry: true })).toBe("ignored");
+    expect(await finished({ userId: "alice", status: CALL_NOT_NEEDED })).toBe("ignored");
+    expect(events()).toHaveLength(before);
+    expect(await finished(busy)).toBe("recorded");
+    expect(await finished(busy)).toBe("ignored");
+
+    await h.service.acknowledge({ pageId, userId: "dave", via: "voice" });
+    expect(
+      await finished({ userId: "dave", status: "completed", outcome: "acknowledge" }),
+    ).toBe("recorded");
+    expect(events().slice(before)).toMatchObject([
+      { type: "delivery_failed", userId: "alice", detail: "The line was busy" },
+      { type: "delivered", userId: "dave" },
+    ]);
   });
 });

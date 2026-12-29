@@ -339,6 +339,8 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       urgency?: "normal" | "page";
       /** Opaque call flow id for voice channels. */
       callFlowId?: string;
+      /** The responsible team, for voice channels. */
+      teamId?: string;
     };
     preparedConfigs: Map<string, PreparedStrategyConfig>;
     qualifiedAction: NotificationPayload["action"];
@@ -404,6 +406,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
           ...(notification.alertType ? { alertType: notification.alertType } : {}),
           ...(notification.urgency === "page" ? { urgency: "page" as const } : {}),
           ...(notification.callFlowId ? { callFlowId: notification.callFlowId } : {}),
+          ...(notification.teamId ? { teamId: notification.teamId } : {}),
         };
 
         // Quiet hours / digest: hold the notification instead of sending.

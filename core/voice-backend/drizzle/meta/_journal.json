@@ -71,6 +71,13 @@
       "when": 1797647593920,
       "tag": "0009_outcome_cards_terminal",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798567869676,
+      "tag": "0010_modern_famine",
+      "breakpoints": true
     }
   ]
 }

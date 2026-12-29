@@ -14,8 +14,9 @@ export const sweepStuckCallsJob = {
 
 /**
  * A call that has not changed for this long, and has not ended, is lost: no
- * provider runs a call longer than the platform's own 15 minute deadline, and
- * every event a provider reports refreshes `updated_at`. The margin covers a
+ * provider runs a call longer than the platform's own 15 minute deadline (which
+ * is also the longest a call waits to be placed), and every event a provider
+ * reports refreshes `updated_at`. The margin covers a
  * provider that reports the end late.
  */
 export const STUCK_CALL_AFTER_MS = 20 * 60_000;

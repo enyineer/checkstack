@@ -331,6 +331,7 @@ describe.skipIf(!isIntegrationEnabled())(
               acknowledged.push(args);
               return { status: "done", message: "Acknowledged" };
             },
+            isStillNeeded: async () => true,
           }),
         ],
         extensionPoints: [
@@ -353,17 +354,26 @@ describe.skipIf(!isIntegrationEnabled())(
         })
         .register(
         createTwilioVoiceProvider({
-          store: createTwilioCallStore({ db: twilioDb.db }),
+          store: createTwilioCallStore({
+            db: twilioDb.db,
+            advisoryLock: createAdvisoryLockService(twilioDb.pool),
+          }),
           rest: createTwilioRestClient({ apiBase: stub.url }),
         }),
       );
       podA = createWebhookHandler({
-        store: createTwilioCallStore({ db: twilioDb.db }),
+        store: createTwilioCallStore({
+            db: twilioDb.db,
+            advisoryLock: createAdvisoryLockService(twilioDb.pool),
+          }),
         host,
         logger,
       });
       podB = createWebhookHandler({
-        store: createTwilioCallStore({ db: secondPod.db }),
+        store: createTwilioCallStore({
+          db: secondPod.db,
+          advisoryLock: createAdvisoryLockService(secondPod.pool),
+        }),
         host,
         logger,
       });
@@ -505,10 +515,13 @@ describe.skipIf(!isIntegrationEnabled())(
     it("a busy line ends the call as busy and acknowledges nothing", async () => {
       behavior = { terminal: "busy" };
       await deliver({ notificationId: "n-4" });
-      expect((await records())[0]).toMatchObject({
-        status: "busy",
-        outcome: null,
-      });
+      // It ended, and a second call is waiting.
+      const calls = await records();
+      expect(calls.map((call) => call.status).toSorted()).toEqual([
+        "busy",
+        "queued",
+      ]);
+      expect(calls.every((call) => call.outcome === null)).toBe(true);
       expect(acknowledged).toEqual([]);
     });
 
@@ -519,8 +532,8 @@ describe.skipIf(!isIntegrationEnabled())(
       } finally {
         stub.refuse(undefined);
       }
-      const [call] = await records();
-      expect(call).toMatchObject({ status: "failed", outcome: null });
+      const call = (await records()).find(({ status }) => status === "failed");
+      expect(call).toMatchObject({ outcome: null });
       expect(JSON.stringify(call?.timeline)).toContain("21211");
       expect(acknowledged).toEqual([]);
     });
@@ -547,6 +560,29 @@ describe.skipIf(!isIntegrationEnabled())(
         ),
       ).toHaveLength(1);
       expect(call?.status).toBe("answered");
+    });
+
+    it("handling a webhook keeps no connection of the pool its own queries need", async () => {
+      const oneConnection = twilioDb.openPool({ max: 1 });
+      const store = createTwilioCallStore({
+        db: oneConnection.db,
+        advisoryLock: createAdvisoryLockService(twilioDb.pool),
+      });
+      const callIds = ["pool-1", "pool-2", "pool-3"];
+      for (const callId of callIds) await store.begin({ callId });
+      const handled = await Promise.all(
+        callIds.map((callId) =>
+          store.locked({
+            callId,
+            run: async () => {
+              const { rows } = await oneConnection.pool.query("SELECT 1 AS n");
+              return { result: rows[0]?.n, patch: { turn: 1 } };
+            },
+          }),
+        ),
+      );
+      expect(handled).toEqual([1, 1, 1]);
+      expect((await store.find({ callId: "pool-1" }))?.turn).toBe(1);
     });
 
     it("refuses a replayed turn on either pod, an unknown call and an unsigned request", async () => {

@@ -91,12 +91,28 @@ export const callRecords = pgTable(
     strategyQualifiedId: text("strategy_qualified_id"),
     /** The acknowledge handle was resolved (or tried): never resolve twice. */
     ackResolvedAt: timestamp("ack_resolved_at"),
+    /**
+     * The call that announces this alert too, so it gets none of its own. Such
+     * a row stays `queued` until that call ends, and then ends with it.
+     */
+    coveredBy: text("covered_by"),
+    /** 1 for the first call, 2 and up for a redial (a row of its own). */
+    attempt: integer("attempt").notNull().default(1),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (table) => [
     index("call_records_user_created_idx").on(table.userId, table.createdAt),
     index("call_records_notification_idx").on(table.notificationId),
+    // The calls that have not ended: what is live or waiting on a number.
+    index("call_records_open_idx")
+      .on(table.toAddress)
+      .where(
+        sql`${table.status} in ('queued', 'placing', 'ringing', 'answered')`,
+      ),
+    index("call_records_covered_by_idx")
+      .on(table.coveredBy)
+      .where(sql`${table.coveredBy} is not null`),
   ],
 );
 

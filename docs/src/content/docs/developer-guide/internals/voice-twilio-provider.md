@@ -25,7 +25,7 @@ env.registerInit({
   deps: { host: voiceProviderHostRef, rpc: coreServices.rpc },
   init: async ({ host, rpc }) => {
     // host.getCall({ providerId, callId })    -> flow + interpreter state (Postgres)
-    // host.reportEvent({ providerId, event }) -> applied under the call row lock
+    // host.reportEvent({ providerId, event }) -> applied in its own short transaction
     // host.respond({ providerId, callId, stepId, transcript }) -> assistant decision (assistant listen nodes)
     // host.resolveConfig({ providerId })      -> saved settings, secrets decrypted
     rpc.registerHttpHandler({ handler: myWebhookHandler, path: "/hooks" });
@@ -46,7 +46,9 @@ The plugin keeps one row per call (`twilio_calls`) with a `turn` counter. Every 
 | older | Refused with 410 (replay). |
 | above | Refused with 400. |
 
-Status callbacks are deduplicated by `<status>:<SequenceNumber>`. An unknown call id answers 404. A report that throws rolls the section back, so Twilio's retry is applied.
+Status callbacks are deduplicated by `<status>:<SequenceNumber>`. An unknown call id answers 404. A report that throws saves nothing, so Twilio's retry is applied.
+
+One webhook of a call is applied at a time, on any pod, under an advisory lock. The lock is held on the lock pool, so handling a webhook never keeps a connection of the pool its own queries need, and the assistant is asked before the lock is taken.
 
 ## Signature validation
 
@@ -68,8 +70,8 @@ computeTwilioSignature({
 | Interpreter command | TwiML |
 |---------------------|-------|
 | `say` | `<Say voice language>` (language from the locale, a matching Polly voice unless configured) |
-| `gather` (a `keypress` node) | `<Gather input="dtmf" numDigits="1" timeout>` containing the prompt, then a `<Redirect>` back with `timeout=1` |
-| `listen` | `<Gather input="speech dtmf" speechTimeout="auto" hints>` with the node's phrases as hints |
+| `gather` (a `keypress` node) | `<Gather input="dtmf" numDigits="1" finishOnKey="" timeout>` containing the prompt, then a `<Redirect>` back with `timeout=1`. The empty `finishOnKey` makes `#` a key like any other. |
+| `listen` | `<Gather input="speech dtmf" finishOnKey="" speechTimeout="auto" hints>` with the node's phrases as hints |
 | `pause` | `<Pause length>` |
 | `hangup` | `<Hangup/>` |
 | `outcome` | nothing (the platform derives it from the events) |

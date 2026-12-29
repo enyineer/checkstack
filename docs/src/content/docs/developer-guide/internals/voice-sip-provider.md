@@ -70,7 +70,9 @@ Received RTP is decoded from G.711 to 16-bit PCM at 8 kHz (a short run of lost p
 
 - 20 ms G.711 frames (160 samples), one RTP packet per frame, continuous: prompt audio when something plays, comfort silence otherwise. Sequence, timestamp and SSRC follow RFC 3550.
 - TTS audio arrives as 8 kHz 16-bit PCM or G.711 mu-law and is encoded to the negotiated law (PCMU or PCMA).
-- Symmetric RTP: the session latches onto the source address of the first valid packet, so a wrong or private address in the SDP does not break audio.
+- Only the other side of the call is listened to: packets are taken from the address the SDP names and from the address of the trunk, and everything else is dropped before it is read.
+- Symmetric RTP: within those two addresses the session answers to wherever the media actually comes from, so a wrong port or a private address in the SDP does not break audio. Once a stream is known, another one from the same address on another port is ignored until the SDP changes.
+- An SDP whose port is not a number from 0 to 65535 is not usable: the call ends as `failed`, and in a running call the change is ignored.
 - DTMF is decoded from RFC 4733 packets (events are identified by RTP timestamp, so triple-sent end packets and lost end packets are handled) and from SIP INFO (`application/dtmf-relay` and `application/dtmf`). In-band tones are ignored.
 - Barge-in: a key press during a keypress prompt stops the prompt immediately.
 

@@ -5,9 +5,11 @@ import { storageContract } from "@checkstack/storage-common";
 import {
   AdapterConfigError,
   type AdapterConfigStore,
-  type AuthorizeSettings,
 } from "./adapter-config";
-import { assertAdapterSecretUse } from "./adapter-secret-access";
+import {
+  assertSettingsSecretUse,
+  type AuthorizeSettings,
+} from "@checkstack/secrets-backend-api";
 import type { AdapterRegistry } from "./adapter-registry";
 import type { RegisteredStorageAdapter } from "@checkstack/storage-backend-api";
 import {
@@ -64,7 +66,7 @@ const secretUseOf =
     context: RpcContext;
   }): AuthorizeSettings =>
   (change) =>
-    assertAdapterSecretUse({
+    assertSettingsSecretUse({
       ...change,
       context,
       what: `${resolveText(adapter.label)} settings`,

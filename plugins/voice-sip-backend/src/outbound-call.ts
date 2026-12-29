@@ -411,6 +411,7 @@ export async function dial({
   try {
     rtp = await RtpSession.open({
       portRange: { min: config.rtpPortMin, max: config.rtpPortMax },
+      signalingAddress: lease.endpoint.remoteAddress,
     });
   } catch (error) {
     await lease.release();
@@ -483,7 +484,9 @@ export async function dial({
     return {
       kind: "failed",
       detail:
-        "The trunk answered without PCMU/PCMA audio (only G.711 is supported)",
+        answer === undefined
+          ? "The trunk answered without a usable audio stream"
+          : "The trunk answered without PCMU/PCMA audio (only G.711 is supported)",
     };
   }
   rtp.configure({

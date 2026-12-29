@@ -25,6 +25,16 @@ export interface DirectAcknowledgeService {
     /** Unique per answer (e.g. `voice:<callId>:<stepId>`). */
     replayKey: string;
   }): Promise<NotificationInteractionOutcome>;
+  /**
+   * Whether the matter behind the handle still needs somebody. True unless its
+   * owner says otherwise, also when that cannot be told: better one message too
+   * many. Never throws.
+   */
+  isStillNeeded(args: {
+    actionId: string;
+    strategyQualifiedId: string;
+    userId: string;
+  }): Promise<boolean>;
 }
 
 export const directAcknowledgeServiceRef =

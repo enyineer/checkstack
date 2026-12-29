@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, stat, readdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, stat, readdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
@@ -234,6 +235,30 @@ describe("reconcileSpeechEngines", () => {
       ),
     ).toBe(false);
     expect(await readdir(path.join(p.dir, "downloads"))).toEqual([]);
+  });
+
+  it("a full data volume fails the entry and says how much space it needs", async () => {
+    // Only Linux has the device that stands in for a full disk.
+    if (!existsSync("/dev/full")) return;
+    const p = await pod({
+      podId: "a",
+      upstream: upstreamOf(["https://up.example/m.bin", MODEL]),
+    });
+    // Every write to /dev/full fails the way a write to a full disk does.
+    const downloads = path.join(p.dir, "downloads");
+    await mkdir(downloads, { recursive: true });
+    await symlink("/dev/full", path.join(downloads, `${sha(MODEL)}.bin.partial`));
+    const [, model] = pinsFor({ model: true }).artifacts;
+    await reconcileSpeechEngines({
+      deps: p.deps,
+      desired: [{ entryId: "stt", pins: { artifacts: [model!] } }],
+    });
+    expect(p.reports.at(-1)?.status).toMatchObject({
+      state: "failed",
+      reason: expect.stringMatching(
+        /^Not enough disk space on the data volume: this needs .+ Free some space/,
+      ),
+    });
   });
 
   it("an upstream outage fails with the reason and a later pass recovers", async () => {

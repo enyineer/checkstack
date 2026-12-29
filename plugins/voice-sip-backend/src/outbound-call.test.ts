@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { createSocket } from "node:dgram";
 import { afterEach, describe, expect, it } from "bun:test";
 import { dial, type DialResult } from "./outbound-call";
 import { EndpointPool } from "./sip/endpoint-pool";
@@ -10,6 +11,8 @@ import {
 } from "./sip/message";
 import { rmsOfG711, tonePcm } from "./test-support/audio";
 import { encodePcm16 } from "./rtp/g711";
+import { buildRtpPacket, type RtpPacket } from "./rtp/packet";
+import { buildTelephoneEventPayload } from "./rtp/telephone-event";
 import { testConfig } from "./test-support/config";
 import {
   answerSdp,
@@ -379,6 +382,104 @@ describe("dial: answered call", () => {
     }
     await until(() => active.rtp.length > 3);
     await call.hangup();
+  });
+});
+
+describe("who a call listens to", () => {
+  /** A socket of somebody who is not part of the call. */
+  async function stranger() {
+    const socket = createSocket("udp4");
+    let received = 0;
+    socket.on("message", () => received++);
+    await new Promise<void>((resolve) => {
+      socket.bind(0, "127.0.0.2", () => resolve());
+    });
+    return {
+      received: () => received,
+      close: () => socket.close(),
+      send: ({ packet, port }: { packet: RtpPacket; port: number }) =>
+        new Promise<void>((resolve) => {
+          socket.send(buildRtpPacket({ packet }), port, "127.0.0.1", () =>
+            resolve(),
+          );
+        }),
+    };
+  }
+
+  it("ignores keys and audio from an address that is not part of the call", async () => {
+    let active!: FakeTrunk;
+    active = await trunk(answering(() => active));
+    const call = expectAnswered(
+      await dial({
+        config: testConfig({ port: active.sipPort }),
+        to: "100",
+        pool: newPool(),
+      }),
+    );
+    const port = Number(/m=audio (\d+)/.exec(active.requests[0].body)?.[1]);
+    const other = await stranger();
+    const gathering = call.gather({ timeoutMs: 700, maxDigits: 1 });
+    // The first packets of the call are the stranger's.
+    for (let index = 0; index < 5; index++) {
+      const end = index > 1;
+      await other.send({
+        port,
+        packet: {
+          payloadType: 101,
+          marker: index === 0,
+          sequenceNumber: index,
+          timestamp: 1000,
+          ssrc: 7,
+          payload: buildTelephoneEventPayload({
+            event: { event: 1, end, volume: 10, duration: 800 },
+          }),
+        },
+      });
+      await other.send({
+        port,
+        packet: {
+          payloadType: 0,
+          marker: false,
+          sequenceNumber: index,
+          timestamp: index * 160,
+          ssrc: 7,
+          payload: new Uint8Array(160).fill(0xff),
+        },
+      });
+    }
+    expect(await gathering).toEqual({ reason: "timeout", digits: "" });
+    expect(other.received()).toBe(0);
+    // The person on the phone is still heard.
+    const next = call.gather({ timeoutMs: 2000, maxDigits: 1 });
+    await active.sendDigit({ digit: "2" });
+    expect(await next).toEqual({ reason: "digits", digits: "2" });
+    other.close();
+    await call.hangup();
+  });
+
+  it("fails only its own call when the answer names an impossible port", async () => {
+    let active!: FakeTrunk;
+    active = await trunk(({ request, reply }) => {
+      if (request.method === "INVITE") {
+        const body = answerSdp({ rtpPort: 99_999 });
+        const headers = [
+          { name: "contact", value: "<sip:trunk@127.0.0.1>" },
+          { name: "content-type", value: "application/sdp" },
+        ];
+        reply({ status: 183, headers, body });
+        reply({ status: 200, headers, body });
+      } else reply({ status: 200 });
+    });
+    const result = await dial({
+      config: testConfig({ port: active.sipPort }),
+      to: "100",
+      pool: newPool(),
+    });
+    expect(result).toEqual({
+      kind: "failed",
+      detail: "The trunk answered without a usable audio stream",
+    });
+    await until(() => methods(active).includes("BYE"));
   });
 });
 

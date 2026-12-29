@@ -6,8 +6,13 @@ import {
   resolveText,
   runConnectionTest,
   type ConnectionTestResult,
+  configString,
+  secret,
+  SECRET_CLEAR_SENTINEL,
   Versioned,
 } from "@checkstack/common";
+import type { AuthorizeSettings } from "@checkstack/secrets-backend-api";
+import { secretNameSchema } from "@checkstack/secrets-common";
 import {
   StorageError,
   StorageIntegrityError,
@@ -270,10 +275,14 @@ export interface SpeechLibraryService {
     userId: string;
     /** An omitted setting keeps its stored value. */
     settings: Partial<SpeechRemoteSettings>;
+    /** Every call on behalf of a person passes it. */
+    authorize?: AuthorizeSettings;
   }): Promise<void>;
   testRemote(args: {
     entryId: string;
     settings?: Partial<SpeechRemoteSettings>;
+    /** Every call on behalf of a person passes it. */
+    authorize?: AuthorizeSettings;
   }): Promise<ConnectionTestResult>;
   setPreferences(args: {
     tts?: SpeechEnginePreference;
@@ -315,6 +324,68 @@ export interface SpeechLibraryService {
   shutdown(): Promise<void>;
   /** Whether the pod's local speech engines for the entries that exist are ready (job gating). */
   localEntryStates(): Promise<Record<string, PodEntryState["state"]>>;
+}
+
+/** The address a connection is made to: the vendor's own, the saved one, or the entry's default. */
+const addressOf = ({
+  entry,
+  saved,
+}: {
+  entry: SpeechLibraryEntry;
+  saved: string | undefined;
+}): string | undefined =>
+  entry.connection?.fixedBaseUrl ??
+  (saved || entry.connection?.defaults?.baseUrl);
+
+/** A connection as the check of who may send a secret where reads it. */
+export const connectionSecretSchema = z.object({
+  baseUrl: configString({ "x-destination": true }).optional(),
+  apiKeySecretId: secret().optional(),
+});
+
+const referenceTo = (secretName: string) => `\${{ secrets.${secretName} }}`;
+
+/** Refuse a connection the caller may not make with the API key secret in it. */
+async function authorizeConnection({
+  entry,
+  stored,
+  settings,
+  authorize,
+}: {
+  entry: SpeechLibraryEntry;
+  stored: SpeechRemoteSettings | null | undefined;
+  settings: Partial<SpeechRemoteSettings>;
+  authorize: AuthorizeSettings | undefined;
+}): Promise<void> {
+  const name = settings.apiKeySecretName;
+  // A platform-managed secret has no name that parses, so it cannot be chosen.
+  if (name && !secretNameSchema.safeParse(name).success) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "Choose the API key from your saved secrets.",
+    });
+  }
+  await authorize?.({
+    schema: connectionSecretSchema,
+    stored: stored
+      ? {
+          baseUrl: addressOf({ entry, saved: stored.baseUrl }),
+          ...(stored.apiKeySecretName
+            ? { apiKeySecretId: referenceTo(stored.apiKeySecretName) }
+            : {}),
+        }
+      : undefined,
+    incoming: {
+      baseUrl: addressOf({
+        entry,
+        saved: settings.baseUrl ?? stored?.baseUrl,
+      }),
+      ...(name === undefined
+        ? {}
+        : {
+            apiKeySecretId: name ? referenceTo(name) : SECRET_CLEAR_SENTINEL,
+          }),
+    },
+  });
 }
 
 export function createSpeechLibraryService({
@@ -854,6 +925,7 @@ export function createSpeechLibraryService({
       entryId,
       userId,
       settings,
+      authorize,
     }) {
       const entry = entryOf({ entryId });
       if (entry.meta.setup !== "self-hosted" && entry.meta.setup !== "cloud") {
@@ -871,6 +943,7 @@ export function createSpeechLibraryService({
           message: `Set the base URL of "${entry.meta.label}".`,
         });
       }
+      await authorizeConnection({ entry, stored, settings, authorize });
       await store.upsertInstall({
         entryId,
         pins: { artifacts: [] },
@@ -914,17 +987,22 @@ export function createSpeechLibraryService({
       return programOf({ voiceDir, entryId, layout: entry.layout });
     },
 
-    async testRemote({ entryId, settings }) {
+    async testRemote({ entryId, settings, authorize }) {
       const entry = entryOf({ entryId });
       const tester = testerOf({ entryId });
       const saved = await store.getInstall({ entryId });
+      await authorizeConnection({
+        entry,
+        stored: saved?.settings,
+        settings: settings ?? {},
+        authorize,
+      });
       const merged: Partial<SpeechRemoteSettings> = {
         ...saved?.settings,
         ...settings,
       };
       const defaults = entry.connection?.defaults;
-      const baseUrl =
-        entry.connection?.fixedBaseUrl ?? (merged.baseUrl || defaults?.baseUrl);
+      const baseUrl = addressOf({ entry, saved: merged.baseUrl });
       if (!tester) {
         return {
           ok: false,

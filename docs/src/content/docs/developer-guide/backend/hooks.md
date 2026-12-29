@@ -221,7 +221,7 @@ The automation trigger column names the trigger (qualified `<pluginId>.<id>`) th
 | `statuspage.system-references.announced` | `@checkstack/status-page-backend-api` | 1 | durable | `pageId`, `systemIds` | none | A status page write changed which systems the status pages show. Legacy id: `statuspage.systemReferences.announced`. |
 | `telemetry.push-token.invalidated` | `@checkstack/telemetry-backend-api` | 1 | durable | `sourceTypeId`, `sourceId`, `tokenHash`, `reason` | none | A push token's cached ingest verdict must be reconverged on every pod (minted or revoked). |
 | `triage.system.acknowledged` | `@checkstack/triage-common` | 1 | durable | `systemId`, `userId`, `userName`, `acknowledgedAt`, `source` | none | A system was acknowledged in triage. |
-| `voice.call.finished` | `@checkstack/voice-backend-api` | 1 | durable | `callId`, `notificationId`, `providerId`, `outcome`, `status` | none | A voice call finished, with its outcome and final status. |
+| `voice.call.finished` | `@checkstack/voice-backend-api` | 1 | durable | `callId`, `notificationId`, `providerId`, `outcome`, `status`, `detail`, `willRetry` | none | A voice call finished, with its outcome and final status. |
 | `voice.speech-library.changed` | `@checkstack/voice-backend-api` | 1 | durable | `originPodId` | none | An administrator changed the speech library; every pod reconciles its speech engines. Legacy id: `voice.speechLibrary.changed`. |
 
 > [!NOTE]

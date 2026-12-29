@@ -215,6 +215,7 @@ export const CompiledCallFlowSchema = z.object({
     notUnderstood: z.string().max(MAX_TEXT_LENGTH),
   }),
   entryNodeId: NodeIdSchema,
-  nodes: z.array(CompiledFlowNodeSchema).min(1).max(MAX_FLOW_NODES),
+  /** The nodes of the flow, and one the platform may put in front (other waiting alerts). */
+  nodes: z.array(CompiledFlowNodeSchema).min(1).max(MAX_FLOW_NODES + 1),
 });
 export type CompiledCallFlow = z.infer<typeof CompiledCallFlowSchema>;

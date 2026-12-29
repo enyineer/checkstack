@@ -1,10 +1,11 @@
 import {
+  deliveryReportServiceRef,
   directAcknowledgeServiceRef,
   notificationStrategyExtensionPoint,
   type DirectAcknowledgeService,
 } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
-import { runUpgradeStep, isStale,
+import { runUpgradeStep,
   createBackendPlugin,
   coreServices,
   type EmitHookFn,
@@ -27,6 +28,7 @@ import {
   flowNodeTypeExtensionPoint,
   speechToTextEngineExtensionPoint,
   ttsEngineExtensionPoint,
+  CALL_NOT_NEEDED,
   voiceHooks,
   voiceProviderExtensionPoint,
   voiceProviderHostRef,
@@ -74,7 +76,6 @@ import { createFakeVoiceProvider, offersFakeProvider } from "./fake-provider";
 import { FlowService } from "./flow-service";
 import {
   PlaceCallPayloadSchema,
-  CALL_STALE_AFTER_SECONDS,
   placeCallWorker,
   PrerenderPayloadSchema,
   prerenderWorker,
@@ -92,6 +93,8 @@ import {
 } from "./provider-config";
 import { createProviderHost } from "./provider-host";
 import { createProviderRegistry } from "./provider-registry";
+import { callsWithoutJob } from "./call-queue";
+import { createCallReporter } from "./call-report";
 import { createVoiceRouter } from "./router";
 import {
   createFlowNodeTypeRegistry,
@@ -333,6 +336,7 @@ export default createBackendPlugin({
     let shutdownLibrary: (() => Promise<void>) | undefined;
     let queuePrerender: (() => Promise<void>) | undefined;
     let directAcknowledge: DirectAcknowledgeService | undefined;
+    let reportFinishedCall: ReturnType<typeof createCallReporter> | undefined;
 
     // A pod that leaves on purpose removes its own speech library report, so the
     // settings page does not count it until the report expires. Idempotent.
@@ -354,6 +358,7 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
         rpcClientAsUser: hostServices.rpcClientAsUser,
         directAcknowledge: directAcknowledgeServiceRef,
+        deliveryReports: deliveryReportServiceRef,
         network: outboundNetworkRef,
         storage: storageServiceRef,
         secrets: coreServices.secrets,
@@ -367,6 +372,7 @@ export default createBackendPlugin({
         cacheManager,
         rpcClientAsUser,
         directAcknowledge: acknowledgeService,
+        deliveryReports,
         network,
         storage,
         secrets,
@@ -564,11 +570,7 @@ export default createBackendPlugin({
         const placeCall = env.registerWorker({
           ...placeCallWorker,
           payload: PlaceCallPayloadSchema,
-          handler: async ({ data: { callId, attempt }, job: { dueAt } }) => {
-            if (isStale({ since: dueAt, staleAfterSeconds: CALL_STALE_AFTER_SECONDS })) {
-              await calls.dropLateCall({ callId, dueAt });
-              return "stale";
-            }
+          handler: async ({ data: { callId, attempt } }) => {
             // Only a pod whose speech engines are ready places a call: a pod
             // still installing one defers the job so a ready pod can take it.
             const gate = await callGate({ callId, attempt: attempt ?? 0 });
@@ -645,26 +647,38 @@ export default createBackendPlugin({
           directAcknowledge: () => directAcknowledge,
           conversationEngine: () => conversationEngine(),
           assistantConnectionId: () => assistantSettings.connectionId(),
-          enqueue: async ({ callId }) => {
-            await placeCall.enqueue({ data: { callId }, jobId: callId });
+          enqueue: async ({ callId, jobId = callId, delaySeconds }) => {
+            await placeCall.enqueue({
+              data: { callId },
+              jobId,
+              ...(delaySeconds === undefined ? {} : { startDelay: delaySeconds }),
+            });
           },
-          onFinished: async ({ record }) => {
+          onFinished: async ({ call, detail, willRetry, notNeeded, tx }) => {
             await emitHookRef?.({
               hook: voiceHooks.callFinished,
               payload: {
-                callId: record.callId,
-                notificationId: record.notificationId,
-                providerId: record.providerId,
-                outcome: record.outcome,
-                status: record.status,
+                callId: call.callId,
+                notificationId: call.notificationId,
+                providerId: call.providerId,
+                outcome: call.outcome,
+                status: notNeeded ? CALL_NOT_NEEDED : call.status,
+                detail,
+                willRetry,
               },
+              tx,
             });
           },
+        });
+        reportFinishedCall = createCallReporter({
+          getRecord: calls.getRecord,
+          deliveryReports,
         });
 
         providerHost = createProviderHost({ calls, providerConfig, flowNodes });
 
-        // A call whose provider never reported an end is failed, not left open.
+        // A call whose provider never reported an end is failed, not left open,
+        // and a waiting call whose job was lost is queued again.
         env.registerJob({
           ...sweepStuckCallsJob,
           run: async () => {
@@ -678,6 +692,14 @@ export default createBackendPlugin({
               logger.warn(
                 `[voice] Failed ${failed} call(s) that never reported an end.`,
               );
+            const now = new Date();
+            const minute = Math.floor(now.getTime() / 60_000);
+            for (const callId of await callsWithoutJob({ db: database, now })) {
+              await placeCall.enqueue({
+                data: { callId },
+                jobId: `${callId}~sweep-${minute}`,
+              });
+            }
           },
         });
 
@@ -734,6 +756,18 @@ export default createBackendPlugin({
       },
       afterPluginsReady: async ({ emitHook, onHook, logger, advisoryLock }) => {
         emitHookRef = emitHook;
+        // The outcome of a call is what the delivery log shows for it.
+        onHook({
+          hook: voiceHooks.callFinished,
+          listener: async (call) => {
+            await reportFinishedCall?.(call);
+          },
+          options: {
+            mode: "work-queue",
+            workerGroup: "voice-delivery-report",
+            staleAfterSeconds: "never",
+          },
+        });
         // Provider settings saved before ids were qualified name a provider by
         // its bare id; rename them now that every provider plugin registered.
         await runUpgradeStep({

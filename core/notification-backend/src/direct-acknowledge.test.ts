@@ -20,9 +20,11 @@ const logger = {
 function setup({
   handle,
   execute,
+  isStillNeeded,
 }: {
   handle?: Partial<StoredAction> | null;
   execute?: () => Promise<{ status: "done"; message: string }>;
+  isStillNeeded?: (args: { params: { systemId: string } }) => Promise<boolean>;
 } = {}) {
   const seen = new Set<string>();
   const executed: Array<{ userId: string }> = [];
@@ -55,6 +57,7 @@ function setup({
       version: 1,
       schema: z.object({ systemId: z.string() }),
     }),
+    ...(isStillNeeded ? { isStillNeeded } : {}),
     execute: async ({ userId }: { userId: string }) => {
       executed.push({ userId });
       return execute
@@ -131,5 +134,41 @@ describe("directAcknowledge", () => {
       },
     });
     expect((await call(service)).status).toBe("forbidden");
+  });
+});
+
+describe("isStillNeeded", () => {
+  const ask = (service: ReturnType<typeof setup>["service"], overrides = {}) =>
+    service.isStillNeeded({
+      actionId: HANDLE,
+      strategyQualifiedId: "voice.voice",
+      userId: "alice",
+      ...overrides,
+    });
+
+  it("asks the action with the stored parameters", async () => {
+    const asked: string[] = [];
+    const { service } = setup({
+      isStillNeeded: async ({ params }) => {
+        asked.push(params.systemId);
+        return false;
+      },
+    });
+    expect(await ask(service)).toBe(false);
+    expect(asked).toEqual(["s1"]);
+    // Somebody else's handle says nothing about the alert.
+    expect(await ask(service, { userId: "mallory" })).toBe(true);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("is true when it cannot be told", async () => {
+    expect(await ask(setup().service)).toBe(true);
+    expect(await ask(setup({ handle: null }).service)).toBe(true);
+    const { service } = setup({
+      isStillNeeded: async () => {
+        throw new Error("database down");
+      },
+    });
+    expect(await ask(service)).toBe(true);
   });
 });

@@ -100,6 +100,8 @@ export function speechHints({ phrases }: { phrases: string[] }): string {
  * - `say` -> `<Say>`; `pause` -> `<Pause>`; `hangup` -> `<Hangup/>`
  * - `gather` -> `<Gather input="dtmf" numDigits="1">`
  * - `listen` -> `<Gather input="speech dtmf">` with the phrase hints of the step
+ * - `finishOnKey=""`: by default Twilio swallows "#" as the end-of-input key, but
+ *   a flow may offer it as an answer.
  * - `outcome` produces nothing: the platform derives it from the events.
  *
  * A `<Gather>` that hears nothing falls through to a `<Redirect>` back to the
@@ -135,7 +137,7 @@ export function renderTwiml({
           text: actionUrl({ stepId: command.stepId }),
         });
         body.push(
-          `<Gather input="dtmf" numDigits="1" timeout="${command.timeoutSeconds}" action="${action}" method="POST">${sayTag({ text: command.prompt, language, voice })}</Gather>`,
+          `<Gather input="dtmf" numDigits="1" finishOnKey="" timeout="${command.timeoutSeconds}" action="${action}" method="POST">${sayTag({ text: command.prompt, language, voice })}</Gather>`,
           `<Redirect method="POST">${escapeXml({ text: `${actionUrl({ stepId: command.stepId })}&timeout=1` })}</Redirect>`,
         );
         break;
@@ -155,7 +157,7 @@ export function renderTwiml({
           ? ` hints="${escapeXml({ text: hints })}"`
           : "";
         body.push(
-          `<Gather input="speech dtmf" numDigits="1" timeout="${command.timeoutSeconds}" speechTimeout="auto" language="${language}"${hintAttribute} action="${action}" method="POST">${sayTag({ text: command.prompt, language, voice })}</Gather>`,
+          `<Gather input="speech dtmf" numDigits="1" finishOnKey="" timeout="${command.timeoutSeconds}" speechTimeout="auto" language="${language}"${hintAttribute} action="${action}" method="POST">${sayTag({ text: command.prompt, language, voice })}</Gather>`,
           `<Redirect method="POST">${escapeXml({ text: `${actionUrl({ stepId: command.stepId })}&timeout=1` })}</Redirect>`,
         );
         break;

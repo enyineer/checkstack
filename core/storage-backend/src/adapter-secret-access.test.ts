@@ -20,7 +20,7 @@ import { defineStorageAdapter } from "@checkstack/storage-backend-api";
 import { storageAccess } from "@checkstack/storage-common";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { z } from "zod";
-import { decideAdapterSecretUse } from "./adapter-secret-access";
+import { decideSettingsSecretUse } from "@checkstack/secrets-backend-api";
 import { createStorageRouter, type StorageRouterDeps } from "./router";
 import { createHarness } from "./test-support/harness";
 import {
@@ -67,7 +67,7 @@ const decide = ({
   before?: Record<string, unknown>;
   secretReadScope?: ReadScope;
 }) =>
-  decideAdapterSecretUse({
+  decideSettingsSecretUse({
     principal,
     secretReadScope,
     schema,

@@ -18,7 +18,7 @@ export const sipConfigSchema = defineForm(
   z
     .object({
       host: field.ui(
-        configString({})
+        configString({ "x-destination": true })
           .trim()
           .min(1, "Enter the server address of your phone provider.")
           .max(253)
@@ -34,7 +34,7 @@ export const sipConfigSchema = defineForm(
         },
       ),
       port: field.ui(
-        configNumber({}).int().min(1).max(65_535).default(5060),
+        configNumber({ "x-destination": true }).int().min(1).max(65_535).default(5060),
         {
           label: "Provider port",
           description: "Leave at 5060 unless your provider gave you another port.",

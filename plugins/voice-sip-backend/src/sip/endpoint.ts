@@ -108,6 +108,11 @@ export class SipEndpoint {
     return this.closed;
   }
 
+  /** The resolved address of the trunk. */
+  get remoteAddress(): string {
+    return this.transport.remoteAddress;
+  }
+
   get remoteHost(): string {
     return this.options.host;
   }

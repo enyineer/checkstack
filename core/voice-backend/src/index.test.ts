@@ -58,6 +58,7 @@ function setup() {
         } as never),
         provideService(directAcknowledgeServiceRef, {
           acknowledge: async () => ({ status: "done", message: "ok" }),
+          isStillNeeded: async () => true,
         }),
       ],
       extensionPoints: [

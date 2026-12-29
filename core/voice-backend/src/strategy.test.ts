@@ -72,6 +72,12 @@ describe("voice notification strategy", () => {
       }) as never,
     );
     await strategy.send(context() as never);
+    await strategy.send(
+      context({
+        notification: { ...base.notification, teamId: "team-1" },
+      }) as never,
+    );
+    expect(requests[2]?.teamId).toBe("team-1");
     expect(requests[0]?.requestedFlowId).toBe("flow-escalation");
     expect(requests[1]?.requestedFlowId).toBeUndefined();
   });

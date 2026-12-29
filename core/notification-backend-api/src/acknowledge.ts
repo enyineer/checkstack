@@ -35,6 +35,11 @@ export interface NotificationAcknowledgeAction<TParams = unknown> {
     rpcClient: RpcClient;
     logger: Logger;
   }): Promise<NotificationAcknowledgeResult>;
+  /**
+   * Whether somebody still has to take care of this. Asked before a channel
+   * reaches a person late (a phone call that had to wait). Absent: always.
+   */
+  isStillNeeded?(args: { params: TParams }): Promise<boolean>;
 }
 
 /** What an acknowledge action reports back to the person who clicked. */

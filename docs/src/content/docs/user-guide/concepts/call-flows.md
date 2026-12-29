@@ -28,6 +28,19 @@ A call uses the first of these that exists:
 
 Everyone together, and each team, has exactly one default flow. The first flow you create for everyone, or for a team, becomes its default.
 
+The responsible team is the team that owns the system the alert is about, so an on-call alert uses that team's default flow unless the escalation step names another one.
+
+## When calls are placed
+
+A phone gets one call at a time. What happens around it:
+
+- **Several alerts at once.** Alerts that wait for the same person are announced in one call: it starts with "You have 3 new alerts" and then runs the call flow of the first one. A key press answers that alert only. Open Checkstack for the others.
+- **The line is busy, or the provider reports an error.** Checkstack calls again after 30 seconds and once more a minute later. A phone that nobody picks up is not called again: the escalation policy alerts the next person.
+- **Somebody already took care of the alert.** A call that is still waiting is not placed. If it was also about other alerts, Checkstack calls about those.
+- **Checkstack was not running.** A call that could not start within 15 minutes is not placed anymore. Newer alerts that waited with it still get their call.
+
+The delivery log of an alert shows how each call ended, with the reason when nobody was reached.
+
 ## Build a flow
 
 A flow is made of **steps** (a text to say, a question, a decision) joined by lines. Every step that can go on has named **answers** or endings: "Press 1", "No answer", "Then". You decide what happens after each one.
@@ -115,7 +128,7 @@ Under an assistant-written step, **Preview with a recent problem** runs the assi
 
 A **Listen** step speaks a prompt and then listens for a spoken answer. The person called can still press a key at any time, and a key press always wins.
 
-- **Spoken answers** are the things somebody may say, each with a name and its phrases ("yes", "acknowledge", "I'm on it"). Every spoken answer leads to a next step, so "yes" can go to an Acknowledge step and "no" to a Decline step. A cheap keyword matcher checks the phrases first, so the common answers need no AI call. They also help the speech recognition hear exactly these words.
+- **Spoken answers** are the things somebody may say, each with a name and its phrases ("yes", "acknowledge", "I'm on it"). Every spoken answer leads to a next step, so "yes" can go to an Acknowledge step and "no" to a Decline step. A cheap keyword matcher checks the phrases first, so the common answers need no AI call. They also help the speech recognition hear exactly these words. The answer has to be clear: a sentence with a "not" in front of a phrase ("do not acknowledge"), or with phrases of two different answers, fits none of them.
 - **Not understood** is what happens when nothing fits, **No answer** when the person called says nothing in time. Both usually lead back to the step, which asks again until its retry limit.
 - **Listen up to (seconds)** limits how long one answer may be. The call stops recording when the person called stops talking.
 - **Time to hear the answer (seconds)** is how long the person called waits for the speech engine (10 seconds unless you change it, at most 30). Past it the answer counts as not heard and the keys apply. Raise it on a slow server.

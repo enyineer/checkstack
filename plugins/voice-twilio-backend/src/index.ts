@@ -27,9 +27,10 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         logger: coreServices.logger,
         host: voiceProviderHostRef,
+        advisoryLock: coreServices.advisoryLock,
       },
-      init: async ({ database, rpc, logger, host }) => {
-        const store = createTwilioCallStore({ db: database });
+      init: async ({ database, rpc, logger, host, advisoryLock }) => {
+        const store = createTwilioCallStore({ db: database, advisoryLock });
 
         env
           .getExtensionPoint(voiceProviderExtensionPoint)

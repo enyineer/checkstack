@@ -1,8 +1,8 @@
 import { type DirectAcknowledgeService } from "@checkstack/notification-backend-api";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
-import type { SafeDatabase } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/common";
+import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
+import type { ConnectionTestResult, Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
   type CallConversationEngine,
@@ -12,6 +12,7 @@ import {
   type VoiceProvider,
 } from "@checkstack/voice-backend-api";
 import {
+  defaultCallFlowGraph,
   initialInterpreterState,
   type CallEvent,
   type CallRecord,
@@ -20,6 +21,16 @@ import {
   type SpeechReply,
 } from "@checkstack/voice-common";
 import { createCallResponder } from "./assistant-responder";
+import {
+  claimCall,
+  isTooLate,
+  nextWaiting,
+  settleCall,
+  skipCall,
+  TOO_LATE_REASON,
+  waitingTogether,
+  type SettledCall,
+} from "./call-queue";
 import { applyCallEvent, isTerminalStatus } from "./call-state";
 import { isDialable, normalizeAddress } from "./call-variables";
 import { composeAssistantTexts } from "./compose";
@@ -96,6 +107,24 @@ export function testCallCoolingDown({
   );
 }
 
+async function lastTestCallAt({
+  db,
+  userId,
+}: {
+  db: Pick<Db, "select">;
+  userId: string;
+}): Promise<Date | undefined> {
+  const [row] = await db
+    .select({ createdAt: callRecords.createdAt })
+    .from(callRecords)
+    .where(
+      and(eq(callRecords.userId, userId), isNull(callRecords.notificationId)),
+    )
+    .orderBy(desc(callRecords.createdAt))
+    .limit(1);
+  return row?.createdAt;
+}
+
 export interface CallServiceDeps {
   db: Db;
   logger: Logger;
@@ -111,9 +140,19 @@ export interface CallServiceDeps {
   conversationEngine: () => CallConversationEngine | undefined;
   /** The AI connection chosen for calls (the voice setting), or undefined for none. */
   assistantConnectionId: () => Promise<string | undefined>;
-  /** Put the placement job on the queue (one job per callId, on one pod). */
-  enqueue: (args: { callId: string }) => Promise<void>;
-  onFinished: (args: { record: CallRecordRow }) => Promise<void>;
+  /** Put the placement job on the queue (one job per `jobId`, on one pod). */
+  enqueue: (args: {
+    callId: string;
+    /** Defaults to the call id: requesting a call again queues it once. */
+    jobId?: string;
+    delaySeconds?: number;
+  }) => Promise<void>;
+  /** Told about every ended call in the transaction that ends it. */
+  onFinished: (
+    args: SettledCall["finished"][number] & {
+      tx: Parameters<EmitHookFn>[0]["tx"];
+    },
+  ) => Promise<void>;
 }
 
 export function createCallService(deps: CallServiceDeps) {
@@ -140,6 +179,18 @@ export function createCallService(deps: CallServiceDeps) {
     return provider;
   }
 
+  async function getRecord({
+    callId,
+  }: {
+    callId: string;
+  }): Promise<CallRecordRow | undefined> {
+    const [row] = await db
+      .select()
+      .from(callRecords)
+      .where(eq(callRecords.callId, callId));
+    return row;
+  }
+
   /**
    * Handle one event a provider reports. The call row is locked while the
    * event is applied, so events arriving on different pods apply in turn, and
@@ -147,6 +198,7 @@ export function createCallService(deps: CallServiceDeps) {
    * key press resolves it at most once.
    */
   async function handleEvent({ event }: { event: CallEvent }): Promise<void> {
+    const now = new Date();
     const result = await db.transaction(async (tx) => {
       const [row] = await tx
         .select()
@@ -171,16 +223,33 @@ export function createCallService(deps: CallServiceDeps) {
           digits: update.digits,
           timeline: update.timeline,
           interpreterState: update.interpreterState,
-          ...(claimAck ? { ackResolvedAt: new Date() } : {}),
-          updatedAt: new Date(),
+          ...(claimAck ? { ackResolvedAt: now } : {}),
+          updatedAt: now,
         })
         .where(eq(callRecords.callId, row.callId));
-      return {
-        row: { ...row, ...update },
-        claimAck,
-        wasFinished: isTerminalStatus({ status: row.status }),
-        finished: update.finished,
+      const updated: CallRecordRow = {
+        ...row,
+        status: update.status,
+        outcome: update.outcome,
+        digits: update.digits,
+        timeline: update.timeline,
+        interpreterState: update.interpreterState,
+        updatedAt: now,
       };
+      const settled =
+        update.finished && !isTerminalStatus({ status: row.status })
+          ? await settleCall({
+              tx,
+              call: updated,
+              wasPlaced: row.status !== "queued",
+              detail: "detail" in event ? event.detail : undefined,
+              now,
+            })
+          : undefined;
+      for (const finished of settled?.finished ?? []) {
+        await deps.onFinished({ ...finished, tx });
+      }
+      return { row: updated, claimAck, settled };
     });
     if (!result) {
       logger.warn(
@@ -189,10 +258,111 @@ export function createCallService(deps: CallServiceDeps) {
       return;
     }
     if (result.claimAck) await resolveAcknowledge({ row: result.row });
-    if (result.finished && !result.wasFinished) {
-      await deps.onFinished({ record: result.row });
+    if (result.settled)
+      await afterCall({ call: result.row, settled: result.settled });
+  }
+
+  /**
+   * The number is free: queue the next call and whatever else waits for it. Best effort,
+   * the rows are committed and the sweep queues a call that lost its job.
+   */
+  async function afterCall({
+    call,
+    settled,
+  }: {
+    call: CallRecordRow;
+    settled: SettledCall;
+  }): Promise<void> {
+    const [{ detail, willRetry } = { detail: undefined, willRetry: false }] =
+      settled.finished;
+    if (detail !== undefined) {
+      logger.warn(
+        `[voice] Call ${call.callId} did not reach anybody: ${detail}.${willRetry ? " Calling again." : ""}`,
+      );
+    }
+    try {
+      if (settled.next) {
+        const { callId, delaySeconds } = settled.next;
+        await deps.enqueue({
+          callId,
+          // The call may have had a job of its own under its id before.
+          jobId: `${callId}~after-${call.callId}`,
+          delaySeconds,
+        });
+      }
+      const next = await nextWaiting({
+        db,
+        to: call.toAddress,
+        exceptCallId: settled.next?.callId,
+      });
+      if (next) {
+        await deps.enqueue({ callId: next, jobId: `${next}~after-${call.callId}` });
+      }
+    } catch (error) {
+      logger.warn(
+        `[voice] Could not queue the next call after ${call.callId}; it is tried again within minutes: ${extractErrorMessage(error)}`,
+      );
     }
   }
+
+  /** Whether the alert behind a call is still open. When that cannot be told, the call is made. */
+  async function isStillNeeded({
+    call,
+  }: {
+    call: CallRecordRow;
+  }): Promise<boolean> {
+    const service = deps.directAcknowledge();
+    if (!service || !call.ackActionId || !call.strategyQualifiedId) return true;
+    return service.isStillNeeded({
+      actionId: call.ackActionId,
+      strategyQualifiedId: call.strategyQualifiedId,
+      userId: call.userId,
+    });
+  }
+
+  /**
+   * End the waiting calls that are not wanted anymore, and return one of those
+   * that are. A call that ends may hand its place to another alert, which is
+   * then looked at as well.
+   */
+  async function firstPlaceable({
+    callId,
+  }: {
+    callId: string;
+  }): Promise<CallRecordRow | undefined> {
+    let asked: string | undefined = callId;
+    while (asked !== undefined) {
+      const now = new Date();
+      const waiting = await waitingTogether({ db, callId: asked, now });
+      const [first] = waiting;
+      if (!first) return;
+      let ended = false;
+      for (const call of waiting) {
+        if (isTooLate({ call, now })) {
+          await fail({ callId: call.callId, detail: TOO_LATE_REASON });
+          ended = true;
+        } else if (!(await isStillNeeded({ call }))) {
+          await db.transaction(async (tx) => {
+            const settled = await skipCall({ tx, call, now });
+            for (const finished of settled?.finished ?? [])
+              await deps.onFinished({ ...finished, tx });
+          });
+          ended = true;
+        }
+      }
+      if (!ended) return first;
+      asked = await nextWaiting({
+        db,
+        to: first.toAddress,
+        exceptCallId: undefined,
+      });
+    }
+  }
+
+  const fail = ({ callId, detail }: { callId: string; detail: string }) =>
+    handleEvent({
+      event: { type: "failed", callId, at: new Date().toISOString(), detail },
+    });
 
   /** A key mapped to acknowledge resolves the notification exactly like a chat button. */
   async function resolveAcknowledge({
@@ -322,59 +492,39 @@ export function createCallService(deps: CallServiceDeps) {
         })
         .onConflictDoNothing()
         .returning({ callId: callRecords.callId });
-      if (inserted.length > 0) await deps.enqueue({ callId });
+      // Asked for again while still waiting: queueing it may have failed the
+      // last time. The job id is the call id, so it is never queued twice.
+      const earlier =
+        inserted.length > 0 ? undefined : await getRecord({ callId });
+      if (!earlier || earlier.status === "queued")
+        await deps.enqueue({ callId });
       return { callId };
-    },
-
-    /** Record a queued call that is too old to place. */
-    async dropLateCall({
-      callId,
-      dueAt,
-    }: {
-      callId: string;
-      dueAt: Date;
-    }): Promise<void> {
-      const [record] = await db
-        .select({ status: callRecords.status })
-        .from(callRecords)
-        .where(eq(callRecords.callId, callId));
-      if (record?.status !== "queued") return;
-      await handleEvent({
-        event: {
-          type: "failed",
-          callId,
-          at: new Date().toISOString(),
-          detail: `Not placed: the call was due at ${dueAt.toISOString()}, but the platform was not running then.`,
-        },
-      });
     },
 
     /**
      * Run one queued call: claim it (so a duplicate job does nothing), let the
      * assistant write its composed texts within the budget, then hand it to
      * the provider and feed every event it reports back through `handleEvent`.
+     * Another call than `callId` may be placed: the most urgent one waiting for
+     * the same person. Nothing is placed while the number is busy.
      */
-    async runCall({ callId }: { callId: string }): Promise<void> {
-      const [claimed] = await db
-        .update(callRecords)
-        .set({ status: "placing", updatedAt: new Date() })
-        .where(
-          and(eq(callRecords.callId, callId), eq(callRecords.status, "queued")),
-        )
-        .returning();
+    async runCall({ callId: asked }: { callId: string }): Promise<void> {
+      const first = await firstPlaceable({ callId: asked });
+      if (!first) return;
+      const claimed = await claimCall({
+        db,
+        callId: first.callId,
+        to: first.toAddress,
+        now: new Date(),
+      });
       if (!claimed) return;
-      const fail = (detail: string) =>
-        handleEvent({
-          event: {
-            type: "failed",
-            callId,
-            at: new Date().toISOString(),
-            detail,
-          },
-        });
+      const { callId } = claimed;
       const provider = deps.providers.get(claimed.providerId);
       if (!provider) {
-        await fail("The phone provider of this call is no longer installed.");
+        await fail({
+          callId,
+          detail: "the phone provider of this call is no longer installed",
+        });
         return;
       }
       try {
@@ -428,7 +578,7 @@ export function createCallService(deps: CallServiceDeps) {
         logger.error(
           `[voice] Call ${callId} failed: ${extractErrorMessage(error)}`,
         );
-        await fail(extractErrorMessage(error));
+        await fail({ callId, detail: extractErrorMessage(error) });
       }
     },
 
@@ -462,37 +612,79 @@ export function createCallService(deps: CallServiceDeps) {
       }).respond({ stepId, transcript });
     },
 
-    async getRecord({
-      callId,
-    }: {
-      callId: string;
-    }): Promise<CallRecordRow | undefined> {
-      const [row] = await db
-        .select()
-        .from(callRecords)
-        .where(eq(callRecords.callId, callId));
-      return row;
-    },
+    getRecord,
 
     /** The time the user's last test call was placed (notification-less calls only). */
-    async lastTestCallAt({
+    lastTestCallAt: ({ userId }: { userId: string }) =>
+      lastTestCallAt({ db, userId }),
+
+    /**
+     * Record the call a provider's connection check is about to make, so it
+     * counts as a test call of this person on every pod. Undefined while the
+     * last one is too recent.
+     */
+    async startProviderTest({
       userId,
+      providerId,
+      to,
+      now,
     }: {
       userId: string;
-    }): Promise<Date | undefined> {
-      const [row] = await db
-        .select({ createdAt: callRecords.createdAt })
-        .from(callRecords)
-        .where(
-          and(
-            eq(callRecords.userId, userId),
-            isNull(callRecords.notificationId),
-            gt(callRecords.createdAt, new Date(0)),
-          ),
-        )
-        .orderBy(desc(callRecords.createdAt))
-        .limit(1);
-      return row?.createdAt;
+      providerId: string;
+      to: string;
+      now: Date;
+    }): Promise<string | undefined> {
+      const { compiled } = await compileForCall({
+        graph: defaultCallFlowGraph(),
+        flowId: null,
+        isDraft: false,
+        locale: "en",
+        variables: {},
+        nodes: deps.flowNodes,
+        onFallback: () => {},
+      });
+      return db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`voice:test-call:${userId}`}, 0))`,
+        );
+        const lastCallAt = await lastTestCallAt({ db: tx, userId });
+        if (testCallCoolingDown({ lastCallAt, now })) return;
+        const callId = crypto.randomUUID();
+        await tx.insert(callRecords).values({
+          callId,
+          userId,
+          providerId,
+          toAddress: to,
+          status: "placing",
+          compiledFlow: compiled,
+          interpreterState: initialInterpreterState(),
+          timeline: [
+            {
+              status: "placing",
+              at: now.toISOString(),
+              detail: "Connection check of the phone provider",
+            },
+          ],
+          createdAt: now,
+          updatedAt: now,
+        });
+        return callId;
+      });
+    },
+
+    async finishProviderTest({
+      callId,
+      result,
+    }: {
+      callId: string;
+      result: ConnectionTestResult;
+    }): Promise<void> {
+      const event = { callId, at: new Date().toISOString() };
+      await handleEvent({
+        event: result.ok
+          ? { ...event, type: "completed" }
+          : { ...event, type: "failed", detail: result.message.slice(0, 500) },
+      });
     },
   };
 }

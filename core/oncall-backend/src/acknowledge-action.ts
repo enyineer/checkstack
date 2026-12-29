@@ -23,7 +23,12 @@ function isForbidden(error: unknown): boolean {
  * rules as the UI apply: being paged on the page, or else the Respond
  * capability (or a team Responder role) plus read access to the system.
  */
-export function createAcknowledgePageAction(): NotificationAcknowledgeAction<AcknowledgePageActionParams> {
+export function createAcknowledgePageAction({
+  isPageOpen,
+}: {
+  /** Whether nobody acknowledged the page yet. */
+  isPageOpen: (args: { pageId: string }) => Promise<boolean>;
+}): NotificationAcknowledgeAction<AcknowledgePageActionParams> {
   return {
     id: ACKNOWLEDGE_PAGE_ACTION_ID,
     params: new Versioned({
@@ -31,6 +36,7 @@ export function createAcknowledgePageAction(): NotificationAcknowledgeAction<Ack
       schema: AcknowledgePageActionParamsSchema,
     }),
     label: "Acknowledge",
+    isStillNeeded: ({ params }) => isPageOpen({ pageId: params.pageId }),
     execute: async ({ params, rpcClient }) => {
       const oncall = rpcClient.forPlugin(OncallApi);
       // The button goes to the people the page was sent to, and being paged is

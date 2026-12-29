@@ -30,7 +30,9 @@ Open **Settings > Organization > Voice calls > Phone provider**, choose **Twilio
 | Voice | Optional Twilio voice, for example `Polly.Joanna`. Empty picks a voice that matches the call's language. |
 | Ring timeout | Give up when nobody answers within this many seconds. |
 
-Then make Twilio the **active** provider. Use **Test** on the provider: with no phone number it checks the credentials without calling anyone; with a number it places a short call that says one sentence.
+To keep a saved token or key, leave its field blank. Any other field you empty is removed.
+
+Then make Twilio the **active** provider. Use **Test** on the provider: with no phone number it checks the credentials without calling anyone; with a number it places a short call that says one sentence, at most one every half minute.
 
 ## Webhook address and signatures
 

@@ -64,6 +64,7 @@ export const HeldNotificationPayloadSchema = z.object({
   // covering every payload key.
   urgency: z.enum(["normal", "page"]).optional(),
   callFlowId: z.string().optional(),
+  teamId: z.string().optional(),
   interactive: z
     .object({
       acknowledge: z

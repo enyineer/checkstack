@@ -410,7 +410,7 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     queue: "voice-place-call",
     group: "voice-place-call-worker",
     jobId: "voice-place-call",
-    retries: 0,
+    retries: 3,
   },
 ];
 
