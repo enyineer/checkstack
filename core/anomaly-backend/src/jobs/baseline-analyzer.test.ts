@@ -149,6 +149,7 @@ async function runAnalyzer({
     catalogClient: {} as never,
     problems: {
       report: async () => ({ problemId: null, href: null, state: null }),
+      closeActive: async () => false,
       deleteForSubject: async () => 0,
     },
     collectorRegistry: createMockCollectorRegistry(),

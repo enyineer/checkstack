@@ -49,7 +49,7 @@ See [Open problems from automations](/checkstack/user-guide/guides/open-problems
 
 ## Deleting the subject
 
-Deleting what a problem is about deletes its problems: a system, a satellite, an objective, a stream, a telemetry source, a GitOps provider or an automation.
+Deleting what a problem is about deletes its problems: a system, a health check (also when you only remove it from a system), a satellite, an objective, a stream, a telemetry source, a GitOps provider or an automation.
 
 ## Find the kinds on your server
 

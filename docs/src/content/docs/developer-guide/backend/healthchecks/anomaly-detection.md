@@ -505,7 +505,7 @@ Anomalies notify through the problems engine. The detectors report each confirm 
 | `drift_confirmed` | `bad` |
 | `recovered` | `clear` (recovers the problem) |
 | `drift_recovered` | `clear` |
-| `unwatched` (detection turned off) | `clear` |
+| `unwatched` (detection turned off) | none: `closeActive` closes the problem at once, and the next anomaly opens a new one |
 
 Suppressing a confirmed anomaly also clears its problem, and un-suppressing opens it again. The alert sent for an open, flapping or still-open problem has importance `warning`; the recovery alert has importance `info`.
 

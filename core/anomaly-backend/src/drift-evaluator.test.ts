@@ -39,7 +39,7 @@ function createMockProblems() {
     } });
   const report = mock(sim.handle.report);
   return {
-    problems: { report, deleteForSubject: sim.handle.deleteForSubject },
+    problems: { ...sim.handle, report },
     report,
     notifyFollowers,
     sim,

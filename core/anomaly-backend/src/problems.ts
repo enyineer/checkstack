@@ -29,11 +29,11 @@ type Evidence = ProblemEvidenceOf<typeof metricAnomalyProblem>;
 /** What the detectors need of the "Metric anomaly" problem handle. */
 export type AnomalyProblems = Pick<
   ProblemKindHandle<Key, Evidence>,
-  "report" | "deleteForSubject"
+  "report" | "closeActive" | "deleteForSubject"
 >;
 
 /** What reporting an edge needs of it. */
-type AnomalyProblemReporter = Pick<AnomalyProblems, "report">;
+type AnomalyProblemReporter = Pick<AnomalyProblems, "report" | "closeActive">;
 
 /**
  * The anomaly edges the detectors report:
@@ -41,7 +41,8 @@ type AnomalyProblemReporter = Pick<AnomalyProblems, "report">;
  * - `recovered` / `drift_recovered`: the metric is back to normal (clears it);
  * - `suppressed` / `unsuppressed`: a person accepted the new level (clears it),
  *   or the metric moved again after that (opens it again);
- * - `unwatched`: detection was turned off for the metric (clears it).
+ * - `unwatched`: detection was turned off for the metric (closes it at once:
+ *   nobody saw it recover, so the next anomaly is a new problem).
  */
 export type AnomalyProblemEdge =
   | "confirmed"
@@ -156,14 +157,19 @@ export async function reportAnomalyProblem({
 }): Promise<boolean> {
   try {
     const system = await catalogClient.getSystem({ systemId: input.systemId });
-    await problems.report(
-      anomalyProblemReport({
-        ...input,
-        // A system that is gone has no name; never put its id in the story.
-        systemName: system?.name ?? "Unknown system",
-        observedAt: new Date(),
-      }),
-    );
+    const report = anomalyProblemReport({
+      ...input,
+      // A system that is gone has no name; never put its id in the story.
+      systemName: system?.name ?? "Unknown system",
+      observedAt: new Date(),
+    });
+    await (input.edge === "unwatched"
+      ? problems.closeActive({
+          key: report.key,
+          reason: "No longer watched: anomaly detection was turned off",
+          story: report.story,
+        })
+      : problems.report(report));
     return true;
   } catch (error) {
     logger.warn(

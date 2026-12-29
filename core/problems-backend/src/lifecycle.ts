@@ -25,6 +25,9 @@ import type { ProblemEventRef } from "./schema";
  *    same problem as `flapping`: one "flapping" message, then silence until it
  *    stayed healthy for S = max(30 min, 3 R), then one "recovered".
  *
+ * A problem closed because nothing watches it anymore did not recover, so rule
+ * 3 does not apply to it: the next bad report opens a new problem.
+ *
  * Mutes ("you hear the end of what you heard the start of"):
  * - opening (or reopening) while muted: silent for the problem's whole life;
  * - an escalation while muted is held back: it is sent when the mute ends, if
@@ -179,6 +182,13 @@ interface Kind {
   notifyOnDeescalate: boolean;
 }
 
+/**
+ * The stored lookback of a problem that was closed without a recovery: nothing
+ * reopens it. Negative, because a source may fix any other value; readers of
+ * the windows treat it like "no fixed lookback".
+ */
+const NEVER_REOPENS_MS = -1;
+
 /** W and S of a problem, from its stored R and lookback. */
 export function windowsOf({ record }: { record: Pick<ProblemRecord, "recoveryMs" | "flapLookbackMs"> }) {
   return deriveProblemWindows({
@@ -316,7 +326,12 @@ export function applyReport({
   if (report.condition === "clear") {
     return { action: "ignore", reason: "clear with no open problem" };
   }
-  if (latest && latest.closedAt) {
+  if (latest?.closedAt && latest.flapLookbackMs === NEVER_REOPENS_MS) {
+    // Seen before its source stopped watching: it says nothing about now.
+    if (report.observedAt.getTime() < latest.closedAt.getTime()) {
+      return { action: "ignore", reason: "observed before the problem was closed as no longer watched" };
+    }
+  } else if (latest?.closedAt) {
     const { flapLookbackMs } = windowsOf({ record: latest });
     const gap = report.observedAt.getTime() - latest.closedAt.getTime();
     if (gap <= flapLookbackMs) return reopenAsFlapping({ latest, report, kind, mutedNow, gap });
@@ -617,20 +632,33 @@ export function applyTimer({
 /**
  * Close a problem whose source no longer watches it (a paused check): nothing
  * will report on it again, so it could never close by itself. Whoever heard it
- * open hears that it is over, like for a recovery.
+ * open hears that it is over, like for a recovery. But nobody saw one, so the
+ * next failure is a new problem and not a return of this one. `story` replaces
+ * the last story when the closing state reads differently.
  */
 export function applyClose({
   current,
   now,
   reason,
+  story,
 }: {
   current: ProblemRecord;
   now: Date;
   reason: string;
+  story?: ProblemStory;
 }): LifecycleDecision {
   if (current.state === "closed") return { action: "ignore", reason: "already closed" };
   const rec = new Recorder(current.seq);
-  const record = closeRecord({ record: current, at: now, rec, note: reason });
+  const record = closeRecord({
+    record: {
+      ...current,
+      flapLookbackMs: NEVER_REOPENS_MS,
+      ...(story ? { storyLatest: withTrend({ story, atOpen: current.storyAtOpen }) } : {}),
+    },
+    at: now,
+    rec,
+    note: reason,
+  });
   return { action: "update", record, events: rec.events, messages: rec.messages };
 }
 

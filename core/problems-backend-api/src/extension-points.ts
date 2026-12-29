@@ -181,10 +181,12 @@ export interface ProblemKindHandle<
    * paused check, a turned-off rule), so no report can ever clear it. The
    * problem and its timeline stay as history, `reason` is its closing note, and
    * whoever was told about it gets the `recovered` message: word it for this
-   * case when the latest evidence still shows the trouble. Returns whether one
-   * was open. Use {@link deleteForSubject} when the subject itself is gone.
+   * case when the latest evidence still shows the trouble. Nobody saw it
+   * recover, so the next bad report opens a NEW problem, however soon it comes.
+   * Pass a `story` when the closing state reads differently from the last bad
+   * report; without one the last story stays. Returns whether one was open. Use {@link deleteForSubject} when the subject itself is gone.
    */
-  closeActive(args: { key: TKey; reason: string }): Promise<boolean>;
+  closeActive(args: { key: TKey; reason: string; story?: ProblemStoryInput }): Promise<boolean>;
   /** The problem of `key` that is not closed, if any. */
   findActive(key: TKey): Promise<ProblemSummary | null>;
   /**
