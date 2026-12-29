@@ -38,6 +38,12 @@ describe("canonicalEntityRef", () => {
     expect(canonicalEntityRef({ entityRef: "component:default/x" })).toBe("component:default/x");
     expect(canonicalEntityRef({ entityRef: "nope" })).toBe("nope");
   });
+
+  it("is one key for every case, as Backstage compares refs", () => {
+    expect(canonicalEntityRef({ entityRef: "Component:Default/PaymentsAPI" })).toBe(
+      "component:default/paymentsapi",
+    );
+  });
 });
 
 describe("suggestFor", () => {
@@ -101,6 +107,8 @@ describe("buildEntityLinkResolution", () => {
       systems: [{ id: "sys_1", name: "Payments API" }],
     });
     expect(resolution.links.filter((l) => l.provenance === "annotation")).toEqual([]);
+    // Nor may the rejected system feed the widgets of the component's page.
+    expect(resolution.subjects).toEqual([]);
   });
 
   it("adds a suggestion for a readable system that matches the entity name", () => {

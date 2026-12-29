@@ -41,9 +41,9 @@ export interface DashboardSnapshotReadArgs<Q extends DataSourceQuery> {
   maxDataPoints: number;
   /**
    * Narrow `ids` (instances of `resourceType`, default derived from
-   * `accessRule`) to those the link's CREATOR may read: all of them when the
-   * creator holds `accessRule` globally, else the ones their team grants
-   * allow. Always pass every id your query will touch through it, and read only
+   * `accessRule`) to those the link's CREATOR may read: with
+   * `accessRule` held globally all but the ones private to other teams, else
+   * the ones their team grants allow. Always pass every id your query will touch through it, and read only
    * what it returns.
    */
   gate(args: {

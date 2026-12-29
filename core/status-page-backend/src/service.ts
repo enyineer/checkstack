@@ -1,5 +1,6 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import {
   extractErrorMessage,
@@ -19,6 +20,7 @@ import {
   notFound,
 } from "@checkstack/backend-api";
 import {
+  statusPageParentResource,
   statusPageResourceTypes,
   StatusPageVisibilitySchema,
   StatusPageThemeSchema,
@@ -47,6 +49,7 @@ import {
   applyThemeUpdate,
   type UpdateStatusPageTheme,
 } from "@checkstack/status-page-common";
+import type { CachedScope } from "@checkstack/cache-utils";
 import * as schema from "./schema";
 import { statusPages, type StatusPageRow } from "./schema";
 import {
@@ -61,8 +64,18 @@ import type {
 import { pagePublicSystemLabels } from "./public-system-labels";
 import {
   subscriptionCategoryIdOf,
+  type RegisteredWidgetType,
   type WidgetTypeRegistry,
 } from "./widget-registry";
+
+/** How long visitors share one rendering of a published page. */
+export const PUBLISHED_PAGE_TTL_MS = 5000;
+/** Longer than any real language tag; the header is the visitor's to choose. */
+const MAX_LOCALE_LENGTH = 35;
+
+function bindingKey({ resourceType, resourceId }: BoundResource): string {
+  return `${resourceType}:${resourceId}`;
+}
 
 /** What the public request contributes to a widget resolve. */
 export interface ResolveRequestInfo {
@@ -78,6 +91,7 @@ import {
   type LayoutIssue,
 } from "./layout-validation";
 import {
+  effectiveReferenceLayout,
   buildSystemReferenceIndex,
   changedSystemIds,
   selectSystemReferences,
@@ -193,6 +207,8 @@ export interface StatusPageServiceDeps {
    * invalidates it. Optional so unit tests can omit it (then uncached).
    */
   systemRefsCache?: SystemReferenceCache;
+  /** Shares what a published page shows between its visitors, on every pod. */
+  publishedPages?: Pick<CachedScope, "wrap">;
   /**
    * Called after a page write with the systems the page showed before or shows
    * now (the system hub refreshes exactly those). A failure is logged and never
@@ -465,7 +481,7 @@ export class StatusPageService {
         bound = [];
       }
       for (const b of bound) {
-        const key = `${b.resourceType}:${b.resourceId}`;
+        const key = bindingKey(b);
         if (!seen.has(key)) {
           seen.add(key);
           out.push(b);
@@ -887,6 +903,59 @@ export class StatusPageService {
     return result;
   }
 
+  /**
+   * The pages that would show no system any more once `systemIds` leave
+   * `container` (a group a widget shows, or an environment the page publishes).
+   * A system the page also names itself stays, whatever group it leaves.
+   */
+  async listPagesLosingSystems({
+    container,
+    systemIds,
+  }: {
+    container: { type: string; id: string };
+    systemIds: string[];
+  }): Promise<string[]> {
+    const leaving = new Set(systemIds);
+    const index = await this.loadIndex();
+    const candidates = index.flatMap((page) => {
+      const shown = systemIdsOfPage({ index: [page], pageId: page.id });
+      return shown.length > 0 && shown.every((id) => leaving.has(id))
+        ? [page.id]
+        : [];
+    });
+    if (candidates.length === 0) return [];
+    const rows = await this.deps.db
+      .select()
+      .from(statusPages)
+      .where(inArray(statusPages.id, candidates));
+    return rows.flatMap((row) => {
+      if (row.publishedEnvironmentIds?.includes(container.id)) return [row.id];
+      const bound = effectiveReferenceLayout(row).layout.flatMap((block) =>
+        this.boundResourcesOf(block),
+      );
+      const names = (type: string, ids: Set<string>) =>
+        bound.some((r) => r.resourceType === type && ids.has(r.resourceId));
+      return names(container.type, new Set([container.id])) &&
+        !names(statusPageParentResource.resourceType, leaving)
+        ? [row.id]
+        : [];
+    });
+  }
+
+  private boundResourcesOf(block: StatusPageLayout[number]) {
+    try {
+      return this.deps.registry.get(block.type)?.boundResources(block.config) ?? [];
+    } catch {
+      // An unreadable config shows nothing, so it binds nothing.
+      return [];
+    }
+  }
+
+  /** The systems pages show may have changed outside this plugin. */
+  async forgetSystemReferences(): Promise<void> {
+    await this.deps.systemRefsCache?.invalidate();
+  }
+
   /** Every problem of a layout's block configs (empty when it is valid). */
   validateLayout({
     layout,
@@ -942,13 +1011,7 @@ export class StatusPageService {
     for (const block of layout) {
       const widget = this.deps.registry.get(block.type);
       if (!widget) continue;
-      let binds: BoundResource[] = [];
-      try {
-        binds = widget.boundResources(block.config);
-      } catch {
-        binds = [];
-      }
-      if (binds.length === 0) continue;
+      if (this.collectBoundResources([block]).length === 0) continue;
       if (!widget.assertBindingsReadable) {
         throw new ORPCError("FORBIDDEN", {
           message:
@@ -967,6 +1030,64 @@ export class StatusPageService {
         });
       }
     }
+  }
+
+  /**
+   * The same rule for a draft: every block that binds something new must be
+   * readable for the caller. Blocks that only keep what the page already bound
+   * stay as they are, so a page stays editable for its other editors.
+   */
+  async assertAddedBindingsReadable({
+    userClient,
+    previous,
+    next,
+    checkedResourceType,
+  }: {
+    userClient: RpcClient;
+    previous: StatusPageLayout;
+    next: StatusPageLayout;
+    /** A type the caller's access was already checked for. */
+    checkedResourceType?: string;
+  }): Promise<void> {
+    const known = new Set(this.collectBoundResources(previous).map((b) => bindingKey(b)));
+    await this.assertEditorCanAccess(
+      userClient,
+      next.filter((block) =>
+        this.collectBoundResources([block]).some(
+          (b) => b.resourceType !== checkedResourceType && !known.has(bindingKey(b)),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * The blocks of a draft whose data the caller may see: what is published
+   * already, and what the caller can read.
+   */
+  private async previewableBlocks({
+    row,
+    userClient,
+  }: {
+    row: StatusPageRow;
+    userClient: RpcClient;
+  }): Promise<Set<string>> {
+    const allowed = new Set<string>();
+    for (const block of row.draftLayout) {
+      const live = row.publishedLayout?.some(
+        (published) =>
+          published.type === block.type &&
+          isDeepStrictEqual(published.config, block.config),
+      );
+      if (!live) {
+        try {
+          await this.assertEditorCanAccess(userClient, [block]);
+        } catch {
+          continue;
+        }
+      }
+      allowed.add(block.id);
+    }
+    return allowed;
   }
 
   /**
@@ -1077,6 +1198,8 @@ export class StatusPageService {
     layout: StatusPageLayout;
     ctx: WidgetResolveContext;
     slug: string;
+    /** Leaves a block without data, like one that failed. */
+    withholds?: (block: StatusPageLayout[number]) => boolean;
     onRemote?: (widgetTypeId: string, packageName: string) => void;
   }): Promise<ResolvedBlock[]> {
     const blocks: ResolvedBlock[] = [];
@@ -1088,11 +1211,13 @@ export class StatusPageService {
       }
       let data: unknown = null;
       try {
-        const raw = await widget.resolvePublic({
-          config: block.config,
-          ctx: input.ctx,
-        });
-        data = widget.dtoSchema.parse(raw);
+        if (!input.withholds?.(block)) {
+          const raw = await widget.resolvePublic({
+            config: block.config,
+            ctx: input.ctx,
+          });
+          data = widget.dtoSchema.parse(raw);
+        }
       } catch (error) {
         this.deps.logger.warn("Status page widget failed to resolve", {
           slug: input.slug,
@@ -1116,10 +1241,14 @@ export class StatusPageService {
    * The saved draft resolved with real data for the builder preview (UX critic
    * M8: the preview showed "(live on published page)" boxes). Uses the same
    * resolver and environment scope as the published page; null when the page
-   * does not exist. Access is the page read rule (checked by the contract).
+   * does not exist. Access is the page read rule (checked by the contract); a
+   * block that is not published yet and shows something the caller cannot read
+   * comes without data.
    */
   async resolveDraftPreview(input: {
     id: string;
+    /** Reads as the caller. Absent for a trusted service. */
+    userClient?: RpcClient;
     request?: ResolveRequestInfo;
   }): Promise<StatusPagePreview | null> {
     const [row] = await this.deps.db
@@ -1133,10 +1262,14 @@ export class StatusPageService {
       input.request,
       row.draftLayout,
     );
+    const allowed = input.userClient
+      ? await this.previewableBlocks({ row, userClient: input.userClient })
+      : undefined;
     const blocks = await this.resolveBlocks({
       layout: row.draftLayout,
       ctx,
       slug: row.slug,
+      ...(allowed ? { withholds: (block) => !allowed.has(block.id) } : {}),
     });
     return { blocks, generatedAt: new Date().toISOString() };
   }
@@ -1148,19 +1281,37 @@ export class StatusPageService {
   }): Promise<PublishedStatusPage | null> {
     const row = await this.loadPublishedRow(input);
     if (!row || row.publishedLayout === null) return null;
+    const locale = (input.request?.locale ?? "en").slice(0, MAX_LOCALE_LENGTH);
+    const layout = row.publishedLayout;
+    // Whether the caller may see the page was just read; what it shows is shared
+    // between the visitors of a few seconds. The row's time is in the key, so an
+    // edit shows at once. No visitor's `signal`: it would end the others' page.
+    const loader = () => this.renderPublished({ row, layout, locale });
+    return this.deps.publishedPages
+      ? this.deps.publishedPages.wrap({
+          key: `${row.id}:${row.updatedAt.getTime()}:${locale}`,
+          loader,
+        })
+      : loader();
+  }
 
-    const { ctx } = this.loadPublishedForResolve(
-      row,
-      input.request,
-      row.publishedLayout,
-    );
+  private async renderPublished({
+    row,
+    layout,
+    locale,
+  }: {
+    row: StatusPageRow;
+    layout: StatusPageLayout;
+    locale: string;
+  }): Promise<PublishedStatusPage> {
+    const { ctx } = this.loadPublishedForResolve(row, { locale }, layout);
 
     // Renderer remotes this page needs (third-party widgets only; built-ins are
     // bundled). Deduped by widget type so the public bundle loads each once.
     const remoteByType = new Map<string, string>();
 
     const blocks = await this.resolveBlocks({
-      layout: row.publishedLayout,
+      layout: layout,
       ctx,
       slug: row.slug,
       onRemote: (type, packageName) => remoteByType.set(type, packageName),
@@ -1173,7 +1324,7 @@ export class StatusPageService {
     const emailSubscriptions = acceptsEmailSubscribers(row);
     const subscribableSystems = emailSubscriptions
       ? await resolveSubscribableSystems({
-          layout: row.publishedLayout,
+          layout: layout,
           registry: this.deps.registry,
           ctx,
           logger: this.deps.logger,
@@ -1199,7 +1350,7 @@ export class StatusPageService {
       emailConfirmationRequired: row.emailVerificationRequired,
       subscribableSystems,
       subscriptionCategories: this.pageSubscriptionCategories({
-        layout: row.publishedLayout,
+        layout: layout,
       }),
       generatedAt: new Date().toISOString(),
     };
@@ -1331,50 +1482,67 @@ export class StatusPageService {
       row.publishedLayout,
     );
 
-    // De-duplicate first: one page can reference the same item from several
-    // updates, and each distinct ref should cost at most one resolve.
-    const seen = new Set<string>();
-    const distinct = input.refs.filter((ref) => {
-      const key = `${ref.type}/${ref.id}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+    // What is still to be found, by mention type. Blocks are asked one after the
+    // other for everything at once, so the work of a request follows the page,
+    // not the number of ids a visitor sends.
+    const open = new Map<string, Set<string>>();
+    for (const ref of input.refs) {
+      const ids = open.get(ref.type) ?? new Set();
+      ids.add(ref.id);
+      open.set(ref.type, ids);
+    }
 
-    const resolved = await Promise.all(
-      distinct.map(async (ref) => {
-        for (const block of row.publishedLayout ?? []) {
-          const widget = this.deps.registry.get(block.type);
-          if (!widget?.resolveDetail) continue;
-          if (widget.mentionType !== ref.type) continue;
-          if (widget.detailKind === undefined) continue;
-
-          try {
-            const item = await widget.resolveDetail({
-              id: ref.id,
-              config: block.config,
-              ctx,
-            });
-            if (item !== null) {
-              return { ...ref, detailKind: widget.detailKind };
-            }
-          } catch (error) {
-            // Same posture as `resolvePublishedDetail`: a failing widget makes
-            // its references unlinkable, never accidentally linkable.
-            this.deps.logger.warn(
-              "Status page mention widget failed to resolve",
-              {
-                slug: row.slug,
-                blockType: block.type,
-                error: extractErrorMessage(error),
-              },
-            );
-          }
+    const resolved: Array<{ type: string; id: string; detailKind: string }> = [];
+    for (const block of row.publishedLayout) {
+      const widget = this.deps.registry.get(block.type);
+      if (!widget?.mentionType || widget.detailKind === undefined) continue;
+      const ids = open.get(widget.mentionType);
+      if (!ids || ids.size === 0) continue;
+      try {
+        const surfaced = await surfacedIds({
+          widget,
+          ids: [...ids],
+          config: block.config,
+          ctx,
+        });
+        for (const id of surfaced) {
+          if (!ids.delete(id)) continue;
+          resolved.push({ type: widget.mentionType, id, detailKind: widget.detailKind });
         }
-        return null;
-      }),
-    );
-
-    return resolved.filter((ref) => ref !== null);
+      } catch (error) {
+        // Same posture as `resolvePublishedDetail`: a failing widget makes
+        // its references unlinkable, never accidentally linkable.
+        this.deps.logger.warn("Status page mention widget failed to resolve", {
+          slug: row.slug,
+          blockType: block.type,
+          error: extractErrorMessage(error),
+        });
+      }
+    }
+    return resolved;
   }
+}
+
+/** Which of `ids` a block surfaces, the way its detail page would answer. */
+async function surfacedIds({
+  widget,
+  ids,
+  config,
+  ctx,
+}: {
+  widget: RegisteredWidgetType;
+  ids: string[];
+  config: unknown;
+  ctx: WidgetResolveContext;
+}): Promise<string[]> {
+  if (widget.resolveSurfacedIds) {
+    return widget.resolveSurfacedIds({ ids, config, ctx });
+  }
+  const found: string[] = [];
+  if (!widget.resolveDetail) return found;
+  for (const id of ids) {
+    const item = await widget.resolveDetail({ id, config, ctx });
+    if (item !== null) found.push(id);
+  }
+  return found;
 }

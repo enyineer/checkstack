@@ -1,7 +1,6 @@
 import React, { useMemo } from "react";
 import { Hash } from "lucide-react";
 import {
-  collectSeries,
   reduceSeries,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
@@ -15,6 +14,7 @@ import {
   type ThresholdColor,
 } from "../lib/thresholds";
 import { StatOptionsSchema, parseOptions } from "../lib/viz-options";
+import { panelSeries } from "../lib/chart-data";
 import { seriesDisplayNames, panelNote } from "../lib/series-names";
 import { PanelMessage } from "../components/option-fields";
 import { PanelNote } from "../components/PanelNote";
@@ -56,7 +56,7 @@ export const StatViz: React.FC<VisualizationProps> = ({
   height,
 }) => {
   const options = parseOptions({ schema: StatOptionsSchema, options: raw });
-  const series = useMemo(() => collectSeries({ frames }), [frames]);
+  const series = useMemo(() => panelSeries({ frames }), [frames]);
 
   if (series.length === 0) {
     return <PanelMessage icon={<Hash className="h-6 w-6" />} title="No data" description="Nothing was recorded in this time range." />;

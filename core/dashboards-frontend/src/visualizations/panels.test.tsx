@@ -59,6 +59,20 @@ describe("a panel never leaves series out without saying so", () => {
     });
   }
 
+  for (const [name, Viz] of Object.entries({ TimeSeriesViz, StatViz, GaugeViz, BarGaugeViz })) {
+    it(`${name} names every series, also when two queries use the same id`, () => {
+      const [one] = regions(1);
+      const container = show(Viz, {
+        series: [
+          { ...one, id: "throughput", name: "Checkout" },
+          { ...one, id: "throughput", name: "Cart" },
+        ],
+      });
+      expect(container.textContent).toContain("Checkout");
+      expect(container.textContent).toContain("Cart");
+    });
+  }
+
   it("StatViz and GaugeViz count what had no room", () => {
     expect(show(StatViz, { series: regions(20) }).textContent).toContain("12 of 20 shown");
     expect(show(GaugeViz, { series: regions(20) }).textContent).toContain("8 of 20 shown");

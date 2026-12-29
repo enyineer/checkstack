@@ -1,6 +1,17 @@
-import { reduceSeries, type TimeSeries } from "@checkstack/dashboards-common";
+import {
+  collectSeries,
+  isAdditive,
+  reduceSeries,
+  type DataFrame,
+  type TimeSeries,
+} from "@checkstack/dashboards-common";
 
 export type ChartRow = { t: number } & Record<string, number | null>;
+
+/** The series of a panel's frames, each with an id of its own. */
+export function panelSeries({ frames }: { frames: DataFrame[] }): TimeSeries[] {
+  return uniqueSeriesIds({ series: collectSeries({ frames }) });
+}
 
 /**
  * Make series ids unique across frames (two queries may both emit `latency`),
@@ -54,23 +65,28 @@ export function niceBucketMs({
   );
 }
 
-/** True when every value of every series is a whole number (counts). */
-export function allIntegers({ series }: { series: TimeSeries[] }): boolean {
-  return series.every(
-    (s) =>
-      s.merged?.counts ??
-      s.points.every((p) => p.v === null || Number.isInteger(p.v)),
+/** True when every drawn value is a whole number. */
+export function allIntegers({
+  series,
+}: {
+  series: ReadonlyArray<{ points: readonly PlotPoint[] }>;
+}): boolean {
+  return series.every((s) =>
+    s.points.every((p) => p.y === null || Number.isInteger(p.y)),
   );
 }
+
+/** A value without the last digits a mean times its size leaves behind. */
+const withoutFloatNoise = (value: number): number => Math.round(value * 1e6) / 1e6;
 
 /**
  * Re-sample series into evenly spaced, aligned time buckets so a bar chart
  * shows one readable bar per bucket instead of a hairline per raw point.
  *
- * Counts (whole numbers) are summed, so "failures per 10 min" stays a true
- * total; measurements (fractions) are averaged. Every bucket in the range is
+ * Additive series are summed, so "failures per 10 min" stays a true total;
+ * measurements (a rate, a latency) are averaged. Every bucket in the range is
  * present, and a merged point counts for all the points it stands for: an empty
- * bucket is 0 for counts (nothing happened) and null for
+ * bucket is 0 for additive series (nothing happened) and null for
  * measurements (no data). Rows are keyed by bucket center (`t`).
  */
 export function bucketSeries({
@@ -90,7 +106,7 @@ export function bucketSeries({
     t: first + i * bucketMs + bucketMs / 2,
   }));
   for (const s of series) {
-    const counts = allIntegers({ series: [s] });
+    const additive = isAdditive({ series: s });
     const size = s.merged?.size ?? 1;
     const sum = Array.from({ length: count }, () => 0);
     const n = Array.from({ length: count }, () => 0);
@@ -98,11 +114,11 @@ export function bucketSeries({
       if (p.v === null || !Number.isFinite(p.v)) continue;
       const i = Math.floor((p.t - first) / bucketMs);
       if (i < 0 || i >= count) continue;
-      sum[i] += counts ? Math.round(p.v * size) : p.v;
+      sum[i] += additive && size > 1 ? withoutFloatNoise(p.v * size) : p.v;
       n[i] += 1;
     }
     for (const [i, row] of rows.entries()) {
-      row[s.id] = counts ? sum[i] : n[i] === 0 ? null : sum[i] / n[i];
+      row[s.id] = additive ? sum[i] : n[i] === 0 ? null : sum[i] / n[i];
     }
   }
   return rows;
@@ -114,8 +130,8 @@ export interface LegendSummary {
 }
 
 /**
- * The legend's value columns, matched to what the chart draws. Count bars
- * (whole numbers, bucketed) read as Total / Peak / Last per bucket, so the
+ * The legend's value columns, matched to what the chart draws. Bars of
+ * additive series read as Total / Peak / Last per bucket, so the
  * legend agrees with the bar heights; everything else reads Mean / Max / Last
  * over the raw points.
  */
@@ -131,7 +147,7 @@ export function legendSummary({
   to: number;
 }): LegendSummary {
   const values: LegendSummary["values"] = new Map();
-  if (bucketMs !== undefined && allIntegers({ series })) {
+  if (bucketMs !== undefined && series.every((s) => isAdditive({ series: s }))) {
     const rows = bucketSeries({ series, from, to, bucketMs });
     for (const s of series) {
       const column = rows.map((r) => r[s.id] ?? 0);

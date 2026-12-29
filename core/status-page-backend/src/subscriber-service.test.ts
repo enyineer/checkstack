@@ -16,7 +16,8 @@ const CATEGORY_OWNER: Record<SubscriptionCategory, string> = {
 /** The qualified id a subscriber stores for a category. */
 const categoryId = (c: SubscriptionCategory) => `${CATEGORY_OWNER[c]}.${c}`;
 import { SubscriberService } from "./subscriber-service";
-import { publicPageUrl, type SubscriberMailer } from "./subscriber-mailer";
+import { publicPageUrl } from "./subscriber-mailer";
+import type { SubscriberQueue } from "./subscriber-jobs";
 import type {
   RegisteredWidgetType,
   WidgetTypeRegistry,
@@ -74,7 +75,9 @@ function fakeDb({
           // map has one entry.
           return {
             where: () =>
-              Promise.resolve([...subsByPage.values()].flat()),
+              Promise.resolve(
+                [...subsByPage.values()].flat().map((sub) => ({ id: sub.email, ...sub })),
+              ),
           };
         }
         throw new Error("unexpected table");
@@ -143,11 +146,26 @@ function registryOf(widgets: RegisteredWidgetType[]): WidgetTypeRegistry {
   };
 }
 
-function recordingMailer(): { mailer: SubscriberMailer; sent: string[] } {
+/** Records who a mail is queued for; the fake db uses the address as the row id. */
+function recordingQueue(): {
+  queue: SubscriberQueue;
+  sent: string[];
+  mails: Array<{ subject: string; body: string; deliveryKey: string }>;
+} {
   const sent: string[] = [];
+  const mails: Array<{ subject: string; body: string; deliveryKey: string }> = [];
   return {
     sent,
-    mailer: { sendRaw: async ({ to }) => { sent.push(to); } },
+    mails,
+    queue: {
+      enqueueNotice: async () => {},
+      enqueueMail: async ({ mail }) => {
+        sent.push(mail.subscriberId);
+        if (mail.kind === "update") {
+          mails.push({ subject: mail.title, body: mail.body, deliveryKey: mail.deliveryKey });
+        }
+      },
+    },
   };
 }
 
@@ -155,17 +173,18 @@ function makeService({
   pages,
   subsByPage,
   widgets,
-  mailer,
+  queue,
 }: {
   pages: PageRow[];
   subsByPage: Map<string, SubRow[]>;
   widgets: RegisteredWidgetType[];
-  mailer: SubscriberMailer;
+  queue: SubscriberQueue;
 }): SubscriberService {
   return new SubscriberService({
     db: fakeDb({ pages, subsByPage }),
     logger: noopLogger,
-    mailer,
+    queue,
+    mailer: { sendRaw: async () => {} },
     baseUrl: "https://status.example.com",
     registry: registryOf(widgets),
     rpcClient: noRpc,
@@ -210,6 +229,7 @@ describe("SubscriberService - a failure is never a success", () => {
       transaction: async () => down(),
     } as unknown as SafeDatabase<typeof schema>,
     logger: noopLogger,
+    queue: recordingQueue().queue,
     mailer: { sendRaw: async () => {} },
     baseUrl: "https://example.com",
     registry: registryOf([]),
@@ -231,21 +251,22 @@ describe("SubscriberService - a failure is never a success", () => {
 
 describe("the link in a subscriber mail", () => {
   test("opens the public page, never the signed-in app", async () => {
-    const bodies: string[] = [];
+    const { queue, mails } = recordingQueue();
     const widgets = [scopedWidget(["sys"])];
     const service = makeService({
       pages: [publishedPage(widgets)],
       subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
       widgets,
-      mailer: { sendRaw: async ({ body }) => { bodies.push(body); } },
+      queue,
     });
     await service.notifyForSystems({
       systemIds: ["sys"],
       title: "API down",
       body: "We are on it.",
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
-    expect(bodies).toEqual([
+    expect(mails.map((mail) => mail.body)).toEqual([
       "We are on it.\n\n[View the status page](https://status.example.com/statuspage/view/acme)",
     ]);
   });
@@ -268,85 +289,120 @@ describe("the link in a subscriber mail", () => {
 
 describe("SubscriberService.notifyForSystems (send-time scoping)", () => {
   test("does NOT email when the affected system is outside the page's live scope", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const widgets = [scopedWidget(["in-scope-sys"])]; // surfaces only this system
     const svc = makeService({
       pages: [publishedPage(widgets)],
       subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Incident",
       body: "down",
       systemIds: ["OTHER-sys"], // not in the widget's scope
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(0);
     expect(sent).toEqual([]);
   });
 
   test("emails verified subscribers when an affected system IS in the live scope", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const widgets = [scopedWidget(["sys-1"])];
     const svc = makeService({
       pages: [publishedPage(widgets)],
       subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Incident",
       body: "down",
       systemIds: ["sys-1"],
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
   });
 
   test("never emails a page that disabled email subscriptions, even if in scope", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const widgets = [scopedWidget(["sys-1"])];
     const svc = makeService({
       pages: [publishedPage(widgets, { emailSubscriptionsEnabled: false })],
       subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "t",
       body: "b",
       systemIds: ["sys-1"],
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(0);
     expect(sent).toEqual([]);
   });
 
   test("never emails a non-public page", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const widgets = [scopedWidget(["sys-1"])];
     const svc = makeService({
       pages: [publishedPage(widgets, { visibility: "authenticated" })],
       subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "t",
       body: "b",
       systemIds: ["sys-1"],
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(0);
     expect(sent).toEqual([]);
   });
 });
 
+describe("SubscriberService.notifyForSystems (a widget that cannot answer)", () => {
+  test("queues what is known and then fails, so the notice is tried again", async () => {
+    const { queue, sent } = recordingQueue();
+    const broken: RegisteredWidgetType = {
+      ...scopedWidget([], "maintenance"),
+      subscriptionCategory: { id: "incident", label: "incident" },
+      ownerPluginId: "incident",
+      resolveScopedSystems: async () => {
+        throw new Error("catalog unreachable");
+      },
+    };
+    const widgets = [scopedWidget(["sys-1"]), broken];
+    const svc = makeService({
+      pages: [publishedPage(widgets)],
+      subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
+      widgets,
+      queue,
+    });
+    await expect(
+      svc.notifyForSystems({
+        title: "Incident",
+        body: "down",
+        systemIds: ["sys-1"],
+        sourcePluginId: "incident",
+        deliveryKey: "n1",
+      }),
+    ).rejects.toThrow("1 block could not say");
+    expect(sent).toEqual(["a@x.com"]);
+  });
+});
+
 describe("SubscriberService.notifyForSystems (per-category widget scoping)", () => {
   test("a HEALTH change is NOT surfaced by a page that only has an INCIDENT widget", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     // The page shows incidents for sys-1 but never its health. A health change
     // must not email even an all-category subscriber - the author did not choose
     // to display sys-1's health on this page.
@@ -355,20 +411,21 @@ describe("SubscriberService.notifyForSystems (per-category widget scoping)", () 
       pages: [publishedPage(widgets)],
       subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Status change",
       body: "degraded",
       systemIds: ["sys-1"],
       sourcePluginId: "healthcheck",
+      deliveryKey: "n1",
     });
     expect(n).toBe(0);
     expect(sent).toEqual([]);
   });
 
   test("a HEALTH change IS surfaced by a page with a HEALTH widget showing the system", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const widgets = [scopedWidget(["sys-1"], "health")];
     const svc = makeService({
       pages: [publishedPage(widgets)],
@@ -376,20 +433,21 @@ describe("SubscriberService.notifyForSystems (per-category widget scoping)", () 
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Status change",
       body: "degraded",
       systemIds: ["sys-1"],
       sourcePluginId: "healthcheck",
+      deliveryKey: "n1",
     });
     expect(n).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
   });
 
   test("each category is surfaced only by its OWN widget on a mixed page", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     // The page shows incidents for sys-A and health for sys-B (distinct systems).
     const widgets = [
       scopedWidget(["sys-A"], "incident"),
@@ -399,7 +457,7 @@ describe("SubscriberService.notifyForSystems (per-category widget scoping)", () 
       pages: [publishedPage(widgets)],
       subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
       widgets,
-      mailer,
+      queue,
     });
     // An incident on sys-B (only the HEALTH widget shows sys-B) is not surfaced.
     expect(
@@ -408,6 +466,7 @@ describe("SubscriberService.notifyForSystems (per-category widget scoping)", () 
         body: "down",
         systemIds: ["sys-B"],
         sourcePluginId: "incident",
+        deliveryKey: "n1",
       }),
     ).toBe(0);
     // A health change on sys-B (its health IS shown) is surfaced.
@@ -417,6 +476,7 @@ describe("SubscriberService.notifyForSystems (per-category widget scoping)", () 
         body: "degraded",
         systemIds: ["sys-B"],
         sourcePluginId: "healthcheck",
+        deliveryKey: "n1",
       }),
     ).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
@@ -425,7 +485,7 @@ describe("SubscriberService.notifyForSystems (per-category widget scoping)", () 
 
 describe("SubscriberService.notifyForSystems (category + system scope)", () => {
   test("a category-scoped subscriber does NOT get an out-of-category event", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     // The page surfaces sys-1 via BOTH incident and maintenance widgets, so the
     // maintenance event passes the page gate and the SUBSCRIBER category filter
     // is what excludes the incident-only subscriber.
@@ -439,20 +499,21 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("incident")] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Maintenance",
       body: "window",
       systemIds: ["sys-1"],
       sourcePluginId: "maintenance",
+      deliveryKey: "n1",
     });
     expect(n).toBe(0);
     expect(sent).toEqual([]);
   });
 
   test("a category-scoped subscriber gets NOTHING for an uncategorized source", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const widgets = [scopedWidget(["sys-1"])];
     const svc = makeService({
       pages: [publishedPage(widgets)],
@@ -460,7 +521,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("incident")] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     // No widget shows anomalies, so no page has subscribers for them.
     const n = await svc.notifyForSystems({
@@ -468,13 +529,14 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
       body: "spike",
       systemIds: ["sys-1"],
       sourcePluginId: "anomaly",
+      deliveryKey: "n1",
     });
     expect(n).toBe(0);
     expect(sent).toEqual([]);
   });
 
   test("a system-scoped subscriber is NOT emailed about a system the page no longer surfaces", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     // The subscriber scoped to sys-B, but the page's widget now surfaces only
     // sys-A (sys-B was removed from the layout).
     const widgets = [scopedWidget(["sys-A"])];
@@ -484,7 +546,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", systemIds: ["sys-B"] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     // The event affects both A and B; the page gate passes on A (surfaced), but
     // the subscriber's [B] must be matched against affected ∩ surfaced = {A}, so
@@ -494,13 +556,14 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
       body: "down",
       systemIds: ["sys-A", "sys-B"],
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(0);
     expect(sent).toEqual([]);
   });
 
   test("a category-scoped subscriber DOES get an in-category event", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const widgets = [scopedWidget(["sys-1"])];
     const svc = makeService({
       pages: [publishedPage(widgets)],
@@ -508,20 +571,21 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("incident")] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Incident",
       body: "down",
       systemIds: ["sys-1"],
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
   });
 
   test("healthcheck source maps to the 'health' category", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const widgets = [scopedWidget(["sys-1"], "health")];
     const svc = makeService({
       pages: [publishedPage(widgets)],
@@ -529,20 +593,21 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Status change",
       body: "degraded",
       systemIds: ["sys-1"],
       sourcePluginId: "healthcheck",
+      deliveryKey: "n1",
     });
     expect(n).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
   });
 
   test("a system-scoped subscriber does NOT get an event for a different system", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const widgets = [scopedWidget(["sys-A", "sys-B"])];
     const svc = makeService({
       pages: [publishedPage(widgets)],
@@ -550,20 +615,21 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", systemIds: ["sys-A"] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Incident",
       body: "down",
       systemIds: ["sys-B"],
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(0);
     expect(sent).toEqual([]);
   });
 
   test("a system-scoped subscriber DOES get an event intersecting its systems", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const widgets = [scopedWidget(["sys-A", "sys-B"])];
     const svc = makeService({
       pages: [publishedPage(widgets)],
@@ -571,20 +637,21 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", systemIds: ["sys-A"] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Incident",
       body: "down",
       systemIds: ["sys-A", "sys-B"],
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
   });
 
   test("combined category + system filter: both must match", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     // Both an incident and a maintenance widget surface sys-A/sys-B, so each
     // event category passes the page gate and the SUBSCRIBER filters decide.
     const widgets = [
@@ -607,7 +674,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         ],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     // Right category, wrong system -> no email.
     expect(
@@ -616,6 +683,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         body: "down",
         systemIds: ["sys-B"],
         sourcePluginId: "incident",
+        deliveryKey: "n1",
       }),
     ).toBe(0);
     // Right system, wrong category -> no email.
@@ -625,6 +693,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         body: "window",
         systemIds: ["sys-A"],
         sourcePluginId: "maintenance",
+        deliveryKey: "n1",
       }),
     ).toBe(0);
     // Both match -> email.
@@ -634,13 +703,14 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         body: "down",
         systemIds: ["sys-A"],
         sourcePluginId: "incident",
+        deliveryKey: "n1",
       }),
     ).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
   });
 
   test("a legacy subscriber (NULL categories AND NULL systemIds) gets every category, and nothing without one", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     // The page surfaces sys-A for every category, so a legacy "everything"
     // subscriber receives each source a widget has a category for.
     const widgets = [
@@ -664,7 +734,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
         ],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     for (const sourcePluginId of ["incident", "maintenance", "healthcheck", "anomaly"]) {
       expect(
@@ -673,6 +743,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
           body: "b",
           systemIds: ["sys-A"],
           sourcePluginId,
+          deliveryKey: "n1",
         }),
       ).toBe(sourcePluginId === "anomaly" ? 0 : 1);
     }
@@ -713,54 +784,57 @@ describe("SubscriberService.notifyForSystems (environment scope)", () => {
   const widgets = [envAwareWidget({ bound: ["prod-sys", "stage-sys"], envSystems })];
 
   test("a prod-only page does NOT email about a staging-only system", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const svc = makeService({
       pages: [publishedPage(widgets, { publishedEnvironmentIds: ["prod"] })],
       subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Incident",
       body: "down",
       systemIds: ["stage-sys"],
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(0);
     expect(sent).toEqual([]);
   });
 
   test("a prod-only page DOES email about a prod system", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const svc = makeService({
       pages: [publishedPage(widgets, { publishedEnvironmentIds: ["prod"] })],
       subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Incident",
       body: "down",
       systemIds: ["prod-sys"],
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
   });
 
   test("an all-environments page (null scope) emails about any surfaced system", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const svc = makeService({
       pages: [publishedPage(widgets, { publishedEnvironmentIds: null })],
       subsByPage: new Map([["p1", [{ email: "a@x.com", unsubscribeToken: "u1" }]]]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Incident",
       body: "down",
       systemIds: ["stage-sys"],
       sourcePluginId: "incident",
+      deliveryKey: "n1",
     });
     expect(n).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
@@ -784,20 +858,21 @@ describe("SubscriberService.notifyForSystems (origin-environment gate)", () => {
   ];
 
   test("a prod-only page does NOT email about a change that happened in dev", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const svc = makeService({
       pages: [publishedPage(widgets, { publishedEnvironmentIds: ["prod"] })],
       subsByPage: new Map([
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Status change",
       body: "degraded",
       systemIds: ["sys"],
       sourcePluginId: "healthcheck",
+      deliveryKey: "n1",
       originEnvironmentId: "dev",
     });
     expect(n).toBe(0);
@@ -805,20 +880,21 @@ describe("SubscriberService.notifyForSystems (origin-environment gate)", () => {
   });
 
   test("a prod-only page DOES email about a change that happened in prod", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const svc = makeService({
       pages: [publishedPage(widgets, { publishedEnvironmentIds: ["prod"] })],
       subsByPage: new Map([
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Status change",
       body: "degraded",
       systemIds: ["sys"],
       sourcePluginId: "healthcheck",
+      deliveryKey: "n1",
       originEnvironmentId: "prod",
     });
     expect(n).toBe(1);
@@ -826,20 +902,21 @@ describe("SubscriberService.notifyForSystems (origin-environment gate)", () => {
   });
 
   test("an all-environments page emails about a change in any environment", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     const svc = makeService({
       pages: [publishedPage(widgets, { publishedEnvironmentIds: null })],
       subsByPage: new Map([
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Status change",
       body: "degraded",
       systemIds: ["sys"],
       sourcePluginId: "healthcheck",
+      deliveryKey: "n1",
       originEnvironmentId: "dev",
     });
     expect(n).toBe(1);
@@ -847,7 +924,7 @@ describe("SubscriberService.notifyForSystems (origin-environment gate)", () => {
   });
 
   test("an env-less health notification (system rollup) reaches a prod-only page", async () => {
-    const { mailer, sent } = recordingMailer();
+    const { queue, sent } = recordingQueue();
     // No originEnvironmentId (the catastrophic/system-rollup path): the origin
     // gate does not apply, so it delivers as long as the system is surfaced.
     const svc = makeService({
@@ -856,13 +933,14 @@ describe("SubscriberService.notifyForSystems (origin-environment gate)", () => {
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
-      mailer,
+      queue,
     });
     const n = await svc.notifyForSystems({
       title: "Status change",
       body: "degraded",
       systemIds: ["sys"],
       sourcePluginId: "healthcheck",
+      deliveryKey: "n1",
     });
     expect(n).toBe(1);
     expect(sent).toEqual(["a@x.com"]);
@@ -879,7 +957,7 @@ describe("SubscriberService.notifyForSystems (public wording)", () => {
     subscriber?: Partial<SubRow>;
     systemIds?: string[];
   }) => {
-    const mails: Array<{ subject: string; body: string }> = [];
+    const { queue, mails } = recordingQueue();
     const base = scopedWidget(["sys-1", "sys-2"], "health");
     const widgets: RegisteredWidgetType[] = [
       {
@@ -907,11 +985,7 @@ describe("SubscriberService.notifyForSystems (public wording)", () => {
         ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", ...subscriber }]],
       ]),
       widgets,
-      mailer: {
-        sendRaw: async ({ subject, body }) => {
-          mails.push({ subject, body });
-        },
-      },
+      queue,
     });
     const sent = await service.notifyForSystems({
       title: "orders-db-probe is down on pay-svc.internal",
@@ -919,6 +993,7 @@ describe("SubscriberService.notifyForSystems (public wording)", () => {
       systemIds,
       systemStatuses,
       sourcePluginId: "healthcheck",
+      deliveryKey: "n1",
     });
     expect(sent).toBe(mails.length);
     return mails;
@@ -929,6 +1004,7 @@ describe("SubscriberService.notifyForSystems (public wording)", () => {
       {
         subject: "Payments: unhealthy",
         body: "Changed: Payments\n\n[View the status page](https://status.example.com/statuspage/view/acme)",
+        deliveryKey: "n1:sys-1",
       },
     ]);
   });
@@ -945,5 +1021,13 @@ describe("SubscriberService.notifyForSystems (public wording)", () => {
       subscriber: { systemIds: ["sys-2"] },
     });
     expect(mails.map((mail) => mail.subject)).toEqual(["Search: degraded"]);
+  });
+
+  test("two systems are two mails, neither taken for a repeat of the other", async () => {
+    const mails = await send({
+      systemIds: ["sys-1", "sys-2"],
+      systemStatuses: { "sys-1": "healthy", "sys-2": "degraded" },
+    });
+    expect(mails.map((mail) => mail.deliveryKey)).toEqual(["n1:sys-1", "n1:sys-2"]);
   });
 });

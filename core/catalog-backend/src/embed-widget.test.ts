@@ -41,6 +41,20 @@ describe("catalog mySystems embed widget", () => {
     expect(JSON.stringify(dto)).not.toContain("sys1");
   });
 
+  it("shows a long description shortened, so the widget still loads", async () => {
+    const rpc = {
+      forPlugin: () => ({
+        listSystems: async () => ({
+          systems: [{ id: "sys1", name: "checkout-api", description: "long ".repeat(100) }],
+        }),
+      }),
+    } as unknown as RpcClient;
+    const dto = await widget().resolve({
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
+    });
+    expect(widget().dtoSchema.safeParse(dto).success).toBe(true);
+  });
+
   it("returns no systems when none is linked", async () => {
     const rpc = {
       forPlugin: () => ({

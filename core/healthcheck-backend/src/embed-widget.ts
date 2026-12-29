@@ -22,6 +22,7 @@ import {
   chunkIds,
   defineEmbedWidget,
   type WidgetExtensionPoint,
+  clipLabel,
 } from "@checkstack/embed-backend-api";
 
 /**
@@ -295,7 +296,7 @@ const checksWidget = defineEmbedWidget({
     for (const id of context.systemIds) {
       for (const check of statuses[id]?.checkStatuses ?? []) {
         checks.push({
-          check: check.configurationName,
+          check: clipLabel({ text: check.configurationName }),
           result: CHECK_STATUS_WORD[check.status] ?? STATUS_WORD.nodata,
           at: (check.lastRunAt ?? new Date(0)).toISOString(),
         });
@@ -718,7 +719,7 @@ export async function resolveCheckHistory({
   }
   const checks = [...byCheck.entries()]
     .map(([configurationId, runs]) => ({
-      check: names.get(configurationId) ?? "A check",
+      check: clipLabel({ text: names.get(configurationId) ?? "A check" }),
       latest: Math.max(...runs.map((run) => run.at.getTime())),
       runs: runs
         .toSorted((a, b) => b.at.getTime() - a.at.getTime())

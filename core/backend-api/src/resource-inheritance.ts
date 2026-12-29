@@ -52,6 +52,34 @@ export interface ResourceInheritanceEdge {
    * team owns") and the anonymous privacy filter.
    */
   childrenOf(args: { parentIds: string[] }): Promise<Map<string, string[]>>;
+  /**
+   * Set when a child also reaches parents through something the PARENT's plugin
+   * edits (a status page shows the systems of a group), so its links change
+   * without a write to the child. See {@link ContainerLinks}.
+   */
+  viaContainers?: ContainerLinks;
+}
+
+/** What parents are grouped by: `{ type: "catalog.group", id }`. */
+export interface ParentContainer {
+  /** Qualified resource type. */
+  type: string;
+  id: string;
+}
+
+/** The half of an edge whose links follow the parent's own containers. */
+export interface ContainerLinks {
+  /**
+   * The children that would have no parent left when `parentIds` leave
+   * `container`, read from the stored state before that edit. Naming a child
+   * that keeps a parent is allowed; missing one that does not is not.
+   */
+  childrenLosingLinks(args: {
+    container: ParentContainer;
+    parentIds: string[];
+  }): Promise<string[]>;
+  /** Drop cached links: a container gained or lost parents. */
+  forgetLinks(): Promise<void>;
 }
 
 /** Listener notified when the parent links of a child type changed. */
@@ -186,6 +214,55 @@ export class ResourceInheritanceRegistry {
     for (const listener of this.lastLinkListeners) {
       await listener({ childType, childId });
     }
+  }
+
+  /**
+   * CONTRACT FOR THE PARENT'S PLUGIN: call this BEFORE parents leave a
+   * container (a system leaves a group). A child that would lose its last
+   * parent by it gets what {@link beforeLinksChange} gives one that is edited
+   * itself. THROWS when it fails: do not write the edit then.
+   */
+  async beforeParentsLeave({
+    parentType,
+    container,
+    parentIds,
+  }: {
+    parentType: string;
+    container: ParentContainer;
+    parentIds: string[];
+  }): Promise<void> {
+    if (parentIds.length === 0) return;
+    for (const { childType, viaContainers } of this.followers(parentType)) {
+      const childIds = await viaContainers.childrenLosingLinks({
+        container,
+        parentIds,
+      });
+      for (const childId of childIds) {
+        await this.beforeLinksChange({ childType, childId, parentIds: [] });
+      }
+    }
+  }
+
+  /**
+   * CONTRACT FOR THE PARENT'S PLUGIN: call this after a committed change to what
+   * a container holds. The children that follow it read their links anew; a
+   * failure is reported and never throws here.
+   */
+  async parentsRegrouped({ parentType }: { parentType: string }): Promise<void> {
+    for (const { childType, viaContainers } of this.followers(parentType)) {
+      try {
+        await viaContainers.forgetLinks();
+      } catch (error) {
+        this.onListenerError?.({ childType, error });
+      }
+      await this.linksChanged({ childType });
+    }
+  }
+
+  private followers(parentType: string) {
+    return this.list().flatMap(({ parentType: type, childType, viaContainers }) =>
+      type === parentType && viaContainers ? [{ childType, viaContainers }] : [],
+    );
   }
 
   /**

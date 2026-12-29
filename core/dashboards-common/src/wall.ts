@@ -54,6 +54,7 @@ const TimeSeriesFrameSchema = z.object({
       id: z.string(),
       name: z.string(),
       unit: z.string().optional(),
+      additive: z.boolean().optional(),
       points: z.array(z.object({ t: z.number(), v: z.number().nullable() })),
       otherCount: z.number().int().positive().optional(),
       merged: z

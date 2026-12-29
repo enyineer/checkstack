@@ -151,6 +151,8 @@ export type DueMaintenance = MaintenanceWithSystems & {
 
 /** Filters shared by the maintenance list and its id-only twin. */
 export interface MaintenanceListFilters {
+  /** Only these ids. */
+  ids?: string[];
   status?: MaintenanceStatus;
   systemId?: string;
   includeCompleted?: boolean;
@@ -608,6 +610,7 @@ export class MaintenanceService {
       run: async (tx) => {
         const where = and(
           readScopeSql({ scope, column: maintenances.id }),
+          filters?.ids ? inArray(maintenances.id, filters.ids) : undefined,
           filters?.systemId
             ? inArray(
                 maintenances.id,

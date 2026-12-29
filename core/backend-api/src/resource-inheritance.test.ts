@@ -127,6 +127,68 @@ describe("before a child loses its last parent link", () => {
   });
 });
 
+describe("parents leaving a container a child follows", () => {
+  const container = { type: "catalog.group", id: "g1" };
+  const following = () => {
+    const registry = new ResourceInheritanceRegistry();
+    const forgetLinks = mock(async () => {});
+    registry.register({
+      edge: {
+        ...edge("statuspage.page"),
+        viaContainers: {
+          childrenLosingLinks: async ({ parentIds }) =>
+            parentIds.includes("s1") ? ["p1"] : [],
+          forgetLinks,
+        },
+      },
+      owner: { pluginId: "statuspage" },
+    });
+    registry.register({
+      edge: edge("incident.incident"),
+      owner: { pluginId: "incident" },
+    });
+    return { registry, forgetLinks };
+  };
+
+  it("asks for the children that lose their last parent", async () => {
+    const { registry } = following();
+    const listener = mock(async (_child: unknown) => {});
+    registry.onLastLinkRemoval(listener);
+    const leave = (parentIds: string[]) =>
+      registry.beforeParentsLeave({ parentType: "catalog.system", container, parentIds });
+    await leave(["s2"]);
+    await leave([]);
+    expect(listener).not.toHaveBeenCalled();
+    await leave(["s1"]);
+    expect(listener.mock.calls).toEqual([
+      [{ childType: "statuspage.page", childId: "p1" }],
+    ]);
+  });
+
+  it("a failure reaches the caller, so the parents stay", async () => {
+    const { registry } = following();
+    registry.onLastLinkRemoval(async () => {
+      throw new Error("auth is unreachable");
+    });
+    await expect(
+      registry.beforeParentsLeave({
+        parentType: "catalog.system",
+        container,
+        parentIds: ["s1"],
+      }),
+    ).rejects.toThrow("auth is unreachable");
+  });
+
+  it("reads the links of the followers anew after the edit", async () => {
+    const { registry, forgetLinks } = following();
+    const changed = mock(async (_change: unknown) => {});
+    registry.onLinksChanged(changed);
+    await registry.parentsRegrouped({ parentType: "catalog.system" });
+    expect(forgetLinks).toHaveBeenCalledTimes(1);
+    expect(changed.mock.calls).toEqual([[{ childType: "statuspage.page" }]]);
+  });
+});
+
 describe("links-changed listener failures", () => {
   it("never fail the contributor, and are reported instead of swallowed", async () => {
     const reported: Array<{ childType: string; error: unknown }> = [];

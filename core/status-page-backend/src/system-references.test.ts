@@ -41,7 +41,7 @@ function widget(
     dtoVersion: 1,
     config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: z.unknown(),
-    boundResources: () => [],
+    boundResources: over.boundResources ?? (() => []),
     resolvePublic: async () => ({}),
     resolveScopedSystems: over.resolveScopedSystems,
     resolveScopedSystemsDetailed: over.resolveScopedSystemsDetailed,
@@ -88,11 +88,21 @@ const registry = registryOf([
   }),
   // Content widget: shows no system.
   widget({ id: "text" }),
-  // Broken resolver: contributes nothing, never fails the index.
+  // A stored config nobody can read any more: shows nothing.
   widget({
     id: "broken",
+    boundResources: () => {
+      throw new Error("bad config");
+    },
     resolveScopedSystemsDetailed: async () => {
-      throw new Error("boom");
+      throw new Error("bad config");
+    },
+  }),
+  // The catalog cannot be read right now.
+  widget({
+    id: "unavailable",
+    resolveScopedSystemsDetailed: async () => {
+      throw new Error("catalog unavailable");
     },
   }),
 ]);
@@ -152,6 +162,17 @@ describe("effectiveReferenceLayout", () => {
 });
 
 describe("system reference index", () => {
+  test("fails while the systems of a page cannot be read, never 'shows none'", async () => {
+    await expect(
+      buildSystemReferenceIndex({
+        rows: [{ ...rows[0], publishedLayout: [block("unavailable", {})] }],
+        registry,
+        contextFor: () => ctx,
+        logger,
+      }),
+    ).rejects.toThrow("catalog unavailable");
+  });
+
   test("resolves each widget type through its own resolver", async () => {
     const refs = selectSystemReferences({ index: await index(), systemId: "sys-1" });
     expect(refs.pages).toEqual([
@@ -462,5 +483,94 @@ describe("StatusPageService announces system reference changes", () => {
     });
     await service.unpublish("p1");
     expect(warnings[0]).toContain("bus down");
+  });
+});
+
+describe("pages that lose their last system by a catalog edit", () => {
+  const GROUP = "catalog.group";
+  const bindingRegistry = registryOf([
+    widget({
+      id: "group",
+      boundResources: (config) => [
+        { resourceType: GROUP, resourceId: (config as { groupId: string }).groupId },
+      ],
+      resolveScopedSystems: async ({ config }) =>
+        new Set(GROUPS[(config as { groupId: string }).groupId] ?? []),
+    }),
+    widget({
+      id: "system",
+      boundResources: (config) => [
+        {
+          resourceType: "catalog.system",
+          resourceId: (config as { systemId: string }).systemId,
+        },
+      ],
+      resolveScopedSystems: async ({ config }) =>
+        new Set([(config as { systemId: string }).systemId]),
+    }),
+  ]);
+
+  const leave = async ({
+    layout,
+    container = { type: GROUP, id: "grp-pay" },
+    systemIds,
+    publishedEnvironmentIds = null,
+  }: {
+    layout: StatusPageLayout;
+    container?: { type: string; id: string };
+    systemIds: string[];
+    publishedEnvironmentIds?: string[] | null;
+  }) => {
+    const row = {
+      id: "p1",
+      title: "T",
+      slug: "s",
+      draftLayout: layout,
+      publishedLayout: null,
+      publishedEnvironmentIds,
+    };
+    const read = Object.assign(Promise.resolve([row]), {
+      where: async () => [row],
+    });
+    const service = new StatusPageService({
+      db: {
+        select: () => ({ from: () => read }),
+      } as unknown as SafeDatabase<typeof schema>,
+      registry: bindingRegistry,
+      rpcClient: stubRpcClient({ forPlugin: () => ({}) as never }),
+      logger: { warn: () => {} } as unknown as Logger,
+      txtResolver: async () => [],
+      primaryHost: null,
+    });
+    return service.listPagesLosingSystems({ container, systemIds });
+  };
+
+  const showsGroup = [block("group", { groupId: "grp-pay" })];
+
+  test("names the page only when nothing it shows is left", async () => {
+    expect(await leave({ layout: showsGroup, systemIds: ["sys-1", "sys-2"] })).toEqual(["p1"]);
+    expect(await leave({ layout: showsGroup, systemIds: ["sys-1"] })).toEqual([]);
+  });
+
+  test("leaves a page alone that names the system itself or does not show the group", async () => {
+    const both = [...showsGroup, block("system", { systemId: "sys-1" })];
+    expect(await leave({ layout: both, systemIds: ["sys-1", "sys-2"] })).toEqual([]);
+    expect(
+      await leave({
+        layout: showsGroup,
+        container: { type: GROUP, id: "other" },
+        systemIds: ["sys-1", "sys-2"],
+      }),
+    ).toEqual([]);
+  });
+
+  test("follows the environments the page publishes", async () => {
+    const args = {
+      layout: [block("system", { systemId: "sys-1" })],
+      container: { type: "catalog.environment", id: "prod" },
+      systemIds: ["sys-1"],
+    };
+    expect(await leave({ ...args, publishedEnvironmentIds: ["prod"] })).toEqual(["p1"]);
+    expect(await leave(args)).toEqual([]);
   });
 });

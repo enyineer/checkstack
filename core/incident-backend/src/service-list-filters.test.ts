@@ -107,6 +107,17 @@ describe("IncidentService.listIncidentPage (scope is part of the query)", () => 
     expect(rendered?.params).toEqual(["a", "b"]);
   });
 
+  it("narrows to the asked ids", async () => {
+    const { db, capture } = createCapturingDb();
+    await new IncidentService(db as never, {} as never).listIncidentPage({
+      filters: { includeResolved: true, ids: ["a", "b"] },
+      scope: everyone,
+      limit: 10,
+      offset: 0,
+    });
+    expect(render(capture.where)?.params).toEqual(["a", "b"]);
+  });
+
   it("matches nothing for an empty scope (a caller with no grants)", async () => {
     const { db, capture } = createCapturingDb();
     await new IncidentService(db as never, {} as never).listIncidentPage({

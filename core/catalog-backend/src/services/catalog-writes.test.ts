@@ -57,7 +57,11 @@ function setup({ store: overrides = {} }: { store?: Partial<CatalogWriteStore> }
     deleteGroup: mock(async () => true),
     addSystemToGroup: mock(async () => true),
     removeSystemFromGroup: mock(async () => true),
-    getEnvironment: mock(async () => ({ id: "e1", name: "Env" })),
+    getEnvironment: mock(async () => ({ id: "e1", name: "Env", systemIds: ["s1", "s2"] })),
+    getEnvironmentsForSystem: mock(async () => [
+      { environmentId: "e1", systemId: "s1" },
+      { environmentId: "e2", systemId: "s1" },
+    ]),
     createEnvironment: mock(async () => ({ id: "e1", name: "Env" })),
     updateEnvironment: mock(async () => ({ id: "e1", name: "Env" })),
     deleteEnvironment: mock(async () => true),
@@ -102,8 +106,11 @@ function setup({ store: overrides = {} }: { store?: Partial<CatalogWriteStore> }
     },
   };
   const keepChildrenPrivate = mock(async () => {});
+  const beforeLeave = mock(async (_leaving: unknown) => {});
+  const regrouped = mock(async () => {});
   const writes = createCatalogWriteService({
     store: store as unknown as CatalogWriteStore,
+    systemRegistration: { beforeLeave, regrouped },
     authClient: { keepChildrenPrivate },
     notificationClient: {
       upsertNotificationResource: mock(async () => {}),
@@ -117,7 +124,7 @@ function setup({ store: overrides = {} }: { store?: Partial<CatalogWriteStore> }
     logger: createMockLogger(),
     getEmitHook: () => emitHook,
   });
-  return { writes, keepChildrenPrivate, store: mocks, emitted, emittedTx, transactions, writeTx };
+  return { writes, keepChildrenPrivate, beforeLeave, regrouped, store: mocks, emitted, emittedTx, transactions, writeTx };
 }
 
 const created = coreHooks.resourceCreated.id;
@@ -147,6 +154,68 @@ describe("catalog write service: what is attached to a deleted system", () => {
     expect(store.deleteSystem).not.toHaveBeenCalled();
     expect(emitted).toEqual([]);
   });
+});
+
+describe("catalog write service: what follows a group or an environment", () => {
+  const groups = { store: { getGroups: mock(async () => [{ id: "g1", name: "G", systemIds: ["s1", "s2"], sortOrder: 0, metadata: null, createdAt: new Date(), updatedAt: new Date() }]) } };
+  const group = (id: string) => ({ type: catalogResourceTypes.group, id });
+  const environment = (id: string) => ({ type: catalogResourceTypes.environment, id });
+  type Writes = ReturnType<typeof setup>["writes"];
+  const leaves: Array<{
+    name: string;
+    run: (writes: Writes) => Promise<unknown>;
+    write: "removeSystemFromGroup" | "deleteGroup" | "setSystemEnvironments" | "deleteEnvironment";
+    leaving: unknown;
+  }> = [
+    {
+      name: "a system leaves a group",
+      run: (writes) => writes.removeSystemFromGroup({ groupId: "g1", systemId: "s1" }),
+      write: "removeSystemFromGroup",
+      leaving: { container: group("g1"), ids: ["s1"] },
+    },
+    {
+      name: "a group is deleted",
+      run: (writes) => writes.deleteGroup({ id: "g1" }),
+      write: "deleteGroup",
+      leaving: { container: group("g1"), ids: ["s1", "s2"] },
+    },
+    {
+      name: "a system leaves an environment",
+      run: (writes) => writes.setSystemEnvironments({ systemId: "s1", environmentIds: ["e1"] }),
+      write: "setSystemEnvironments",
+      leaving: { container: environment("e2"), ids: ["s1"] },
+    },
+    {
+      name: "an environment is deleted",
+      run: (writes) => writes.deleteEnvironment({ id: "e1" }),
+      write: "deleteEnvironment",
+      leaving: { container: environment("e1"), ids: ["s1", "s2"] },
+    },
+  ];
+  for (const { name, run, write, leaving } of leaves) {
+    it(`is told before ${name}, and again after`, async () => {
+      const { writes, store, beforeLeave, regrouped } = setup(groups);
+      beforeLeave.mockImplementation(async () => {
+        expect(store[write]).not.toHaveBeenCalled();
+      });
+      regrouped.mockImplementation(async () => {
+        expect(store[write]).toHaveBeenCalled();
+      });
+      await run(writes);
+      expect(beforeLeave.mock.calls).toEqual([[leaving]]);
+      expect(regrouped).toHaveBeenCalledTimes(1);
+    });
+
+    it(`stops the edit when that fails: ${name}`, async () => {
+      const { writes, store, emitted, beforeLeave } = setup(groups);
+      beforeLeave.mockImplementation(async () => {
+        throw new Error("auth is down");
+      });
+      await expect(run(writes)).rejects.toThrow("auth is down");
+      expect(store[write]).not.toHaveBeenCalled();
+      expect(emitted).toEqual([]);
+    });
+  }
 });
 
 describe("catalog write service: core.resource lifecycle", () => {

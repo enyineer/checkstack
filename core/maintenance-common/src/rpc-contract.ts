@@ -34,6 +34,11 @@ import {
  * read that matches the filters.
  */
 export const ListMaintenancesInputSchema = PaginationInput.extend({
+  ids: z
+    .array(ResourceIdSchema)
+    .max(200)
+    .optional()
+    .describe("Only these maintenances."),
   status: MaintenanceStatusEnum.optional().describe(
     "Only maintenances in this status.",
   ),

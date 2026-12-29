@@ -5,6 +5,8 @@ import { BACKSTAGE_IMPORT_PROVIDER_TYPE_ID, foldBackstageEntityName } from "@che
 import { topLevelSecretFields } from "@checkstack/common";
 import {
   createBackstageImportProviderType,
+  readBackstageCatalogReport,
+  readBackstageUserKeys,
 } from "./import-provider";
 
 const logger: Logger = {
@@ -83,6 +85,71 @@ describe("backstage import provider type", () => {
         fetch: async () => new Response("nope", { status: 500 }),
       }),
     ).rejects.toThrow(/HTTP 500/);
+  });
+
+  const discover = (body: unknown) =>
+    createBackstageImportProviderType().scraper.discoverFiles({
+      target: "https://backstage.example.com",
+      pathPattern: "catalog",
+      config: { namespaces: ["default"], kinds: ["component"] },
+      logger,
+      fetch: async () => new Response(JSON.stringify(body), { status: 200 }),
+    });
+
+  it("fails the read when the answer is not a catalog, so nothing looks removed", async () => {
+    await expect(discover({ error: "unavailable" })).rejects.toThrow("list of entities");
+    await expect(discover([IMPORTED, { kind: "Component" }])).rejects.toThrow("cannot be read");
+  });
+
+  it("keeps an entity whose texts are too long or no texts", async () => {
+    const files = await discover([
+      {
+        ...IMPORTED,
+        metadata: {
+          ...IMPORTED.metadata,
+          title: "t".repeat(501),
+          description: "d".repeat(2001),
+          annotations: { ...IMPORTED.metadata.annotations, count: 3 },
+        },
+        spec: { owner: { not: "text" } },
+      },
+    ]);
+    expect(files).toHaveLength(1);
+    const { metadata } = JSON.parse(files[0]!.content);
+    expect(metadata.title).toHaveLength(200);
+    expect(metadata.description).toHaveLength(2000);
+  });
+
+  it("keeps the identity GitOps knows an entity by, also with capitals", async () => {
+    const [file] = await discover([
+      { ...IMPORTED, metadata: { ...IMPORTED.metadata, name: "PaymentsAPI" } },
+    ]);
+    expect(file!.filePath).toBe("component:default/PaymentsAPI");
+    expect(JSON.parse(file!.content).metadata.name).toBe(
+      foldBackstageEntityName({ sourceRef: "backstage:default/component/PaymentsAPI" }),
+    );
+  });
+
+  it("reads people, links, owners and groups under the refs Backstage sends", async () => {
+    const catalog = [
+      { ...IMPORTED, metadata: { ...IMPORTED.metadata, name: "PaymentsAPI", annotations: { "checkstack.dev/system-id": "s1" } }, spec: { owner: "Payments" } },
+      { kind: "Group", metadata: { name: "Payments" } },
+      { kind: "User", metadata: { name: "JaneDoe" } },
+    ];
+    const args = {
+      target: "https://backstage.example.com",
+      fetchFn: async () => new Response(JSON.stringify(catalog), { status: 200 }),
+    };
+    expect(await readBackstageUserKeys({ ...args, key: "metadata.name" })).toEqual([
+      { userRef: "user:default/janedoe", key: "JaneDoe" },
+    ]);
+    const report = await readBackstageCatalogReport(args);
+    expect(report.annotated.map((link) => link.entityRef)).toEqual(["component:default/paymentsapi"]);
+    expect([...report.groupRefs]).toEqual(["group:default/payments"]);
+    expect(report.owners.get("component:default/paymentsapi")).toEqual({
+      owner: "Payments",
+      namespace: "default",
+    });
   });
 
   it("previews the import as a readable create/update/orphan plan", async () => {

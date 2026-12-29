@@ -655,6 +655,8 @@ export const createNotificationRouter = ({
       sinks,
       event,
       affected: { subjects: input.subjects, about: input.about },
+      listPrivateObjectIds: (args) =>
+        rpcApi.forPlugin(AuthApi).listPrivateObjectIds(args),
       idempotencyKey: input.idempotencyKey,
       claims: audienceClaims,
       logger,

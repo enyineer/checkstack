@@ -519,7 +519,10 @@ function buildRouterForDispatch({
       getStrategy: () => undefined,
     } as never,
     rpcApi: {
-      forPlugin: () => ({ getUserById: async () => null }),
+      forPlugin: () => ({
+        getUserById: async () => null,
+        listPrivateObjectIds: async () => [],
+      }),
     } as never,
     logger: makeLogger() as never,
     cache: passthroughCache,

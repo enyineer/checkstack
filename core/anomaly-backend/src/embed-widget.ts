@@ -13,6 +13,7 @@ import {
   chunkIds,
   defineEmbedWidget,
   type WidgetExtensionPoint,
+  clipLabel,
 } from "@checkstack/embed-backend-api";
 
 /**
@@ -103,7 +104,9 @@ export async function resolveActiveAnomalies({
     anomalies: rows.slice(0, ANOMALIES_OVERVIEW_CAP).map((row) => {
       const system = names.get(row.systemId);
       return {
-        title: `${row.kind === "drift" ? "Drift" : "Spike"} in ${fieldLabel({ fieldPath: row.fieldPath })}`,
+        title: clipLabel({
+          text: `${row.kind === "drift" ? "Drift" : "Spike"} in ${fieldLabel({ fieldPath: row.fieldPath })}`,
+        }),
         ...(system ? { system } : {}),
         badge: row.kind === "drift" ? "Drift" : "Spike",
         tone: "warning" as const,

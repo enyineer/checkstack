@@ -19,6 +19,7 @@ import {
   chunkIds,
   defineEmbedWidget,
   type WidgetExtensionPoint,
+  clipLabel,
 } from "@checkstack/embed-backend-api";
 
 /**
@@ -235,11 +236,11 @@ export async function resolveBudgetOverview({
       return {
         rank: status.errorBudgetRemainingPercent,
         value: {
-          title: describeSloTarget({
+          title: clipLabel({ text: describeSloTarget({
             ...objective,
             healthCheckConfigurationId: status.healthCheckConfigurationId,
             healthCheckConfigurationName: status.healthCheckConfigurationName,
-          }).slice(0, 200),
+          }) }),
           ...(system ? { system } : {}),
           remainingPercent: remaining,
           badge: SLO_TIER_WORD[tier],
@@ -380,11 +381,11 @@ export async function resolveBudgetBurn({
         (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
       );
       return {
-        title: describeSloTarget({
+        title: clipLabel({ text: describeSloTarget({
           ...objective,
           healthCheckConfigurationId: status.healthCheckConfigurationId,
           healthCheckConfigurationName: status.healthCheckConfigurationName,
-        }).slice(0, 200),
+        }) }),
         remainingPercent: Math.min(
           100,
           Math.max(0, Math.round(status.errorBudgetRemainingPercent * 10) / 10),

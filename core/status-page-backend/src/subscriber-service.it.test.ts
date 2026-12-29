@@ -34,6 +34,8 @@ const migrationsFolder = resolve(
   "drizzle",
 );
 
+const feedLayout = [{ id: "b1", type: "test.feed", config: {} }];
+
 const noopLogger: Logger = {
   debug: () => {},
   info: () => {},
@@ -50,8 +52,10 @@ interface SentEmail {
 // Capturing mailer so tests can assert which emails (verification vs courtesy vs
 // none) were sent. Reset in beforeEach.
 const sentEmails: SentEmail[] = [];
+const failingFor = new Set<string>();
 const capturingMailer: SubscriberMailer = {
   sendRaw: async (m) => {
+    if (failingFor.has(m.to)) throw new Error("mailbox is busy");
     sentEmails.push(m);
   },
 };
@@ -105,14 +109,22 @@ function scopeRegistry(scope: string[]): WidgetTypeRegistry {
 }
 
 function makeService(registry: WidgetTypeRegistry): SubscriberService {
-  return new SubscriberService({
+  const service: SubscriberService = new SubscriberService({
     db,
     logger: noopLogger,
     mailer: capturingMailer,
+    // Stands in for the queue worker: every mail is tried once, at once.
+    queue: {
+      enqueueNotice: async () => {},
+      enqueueMail: async ({ mail }) => {
+        await service.sendMail({ mail }).catch(() => {});
+      },
+    },
     baseUrl: "https://example.com",
     registry,
     rpcClient: { forPlugin: () => ({}) as never },
   });
+  return service;
 }
 
 async function insertPage(
@@ -222,6 +234,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
     beforeEach(async () => {
       sentEmails.length = 0;
+      failingFor.clear();
       await pool.query(
         `TRUNCATE status_page_subscribers,
                   status_page_verified_emails,
@@ -469,14 +482,66 @@ describe.skipIf(!isIntegrationEnabled())(
         body: "down",
         systemIds: ["sys-1"],
         sourcePluginId: "incident",
+        deliveryKey: "n1",
       });
       expect(n).toBe(1);
       expect(sentEmails.map((e) => e.to)).toEqual(["verified@x.com"]);
     });
 
-    // ----- granular scope (categories + systems) round-trip -----
+    it("a notice that runs again mails only who has not got it yet", async () => {
+      await insertPage("p1", { enabled: true, publishedLayout: feedLayout });
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "a@x.com" });
+      await insertSubscriber({ id: "s2", pageId: "p1", email: "b@x.com" });
+      const svc = makeService(scopeRegistry(["sys-1"]));
+      const notice = {
+        title: "Incident",
+        body: "down",
+        systemIds: ["sys-1"],
+        sourcePluginId: "incident",
+        deliveryKey: "n1",
+      };
+      failingFor.add("b@x.com");
+      await svc.notifyForSystems(notice);
+      expect(sentEmails.map((e) => e.to)).toEqual(["a@x.com"]);
+      failingFor.clear();
+      await svc.notifyForSystems(notice);
+      expect(sentEmails.map((e) => e.to)).toEqual(["a@x.com", "b@x.com"]);
+      // Another notification is another mail.
+      await svc.notifyForSystems({ ...notice, deliveryKey: "n2" });
+      expect(sentEmails).toHaveLength(4);
+    });
 
-    const feedLayout = [{ id: "b1", type: "test.feed", config: {} }];
+    it("a queued mail is not sent to somebody who left or for a page that stopped mailing", async () => {
+      await insertPage("p1", { enabled: true });
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "a@x.com" });
+      const mail = {
+        kind: "update",
+        subscriberId: "s1",
+        deliveryKey: "n1",
+        title: "t",
+        body: "b",
+      } as const;
+      await pool.query(`UPDATE status_pages SET visibility = 'authenticated'`);
+      await service.sendMail({ mail });
+      await pool.query(`UPDATE status_pages SET visibility = 'public'`);
+      await service.unsubscribe({ token: "unsub-s1" });
+      await service.sendMail({ mail });
+      expect(sentEmails).toEqual([]);
+    });
+
+    it("forgets old sent mails and keeps recent ones", async () => {
+      await insertPage("p1", { enabled: true });
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "a@x.com" });
+      await pool.query(
+        `INSERT INTO status_page_sent_mails (delivery_key, subscriber_id, sent_at)
+         VALUES ('old', 's1', now() - interval '8 days'), ('new', 's1', now())`,
+      );
+      await service.pruneSentMails();
+      const { rows } = await pool.query(`SELECT delivery_key FROM status_page_sent_mails`);
+      expect(rows).toEqual([{ delivery_key: "new" }]);
+    });
+
+    // ----- granular scope (categories + systems) round-trip -----
 
     it("new subscription defaults to incident+maintenance categories and all systems", async () => {
       await insertPage("p1", {
@@ -529,30 +594,79 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(sub?.systemIds).toBeNull();
     });
 
-    it("re-subscribing a verified address updates its scope (no duplicate row)", async () => {
-      await insertPage("p1", {
-        enabled: true,
-        verificationRequired: false,
-        publishedLayout: feedLayout,
-      });
-      const svc = makeService(scopeRegistry(["sys-A", "sys-B"]));
-      await svc.subscribe({
-        slug: "slug-p1",
-        email: "a@x.com",
-        categories: ["incident.incident"],
-        systemIds: ["sys-A"],
-      });
-      await svc.subscribe({
-        slug: "slug-p1",
-        email: "a@x.com",
-        categories: ["maintenance.maintenance", "healthcheck.health"],
-        systemIds: ["sys-B"],
-      });
+    const changeToken = async (email: string): Promise<string | null> => {
+      const { rows } = await pool.query(
+        `SELECT scope_change_token FROM status_page_subscribers WHERE email = $1`,
+        [email],
+      );
+      return rows[0]?.scope_change_token ?? null;
+    };
 
-      expect(await subscriberCount("p1")).toBe(1);
-      const sub = await getSubscriber("p1", "a@x.com");
-      expect(sub?.categories).toEqual(["maintenance.maintenance", "healthcheck.health"]);
-      expect(sub?.systemIds).toEqual(["sys-B"]);
+    it.each([true, false])(
+      "changing an active subscription waits for the mailed link (confirmation required: %p)",
+      async (verificationRequired) => {
+        await insertPage("p1", {
+          enabled: true,
+          verificationRequired,
+          publishedLayout: feedLayout,
+        });
+        await insertSubscriber({ id: "s1", pageId: "p1", email: "a@x.com" });
+        const svc = makeService(scopeRegistry(["sys-A", "sys-B"]));
+        await svc.subscribe({
+          slug: "slug-p1",
+          email: "a@x.com",
+          categories: ["maintenance.maintenance"],
+          systemIds: ["sys-B"],
+        });
+
+        // Nothing changed, and the owner of the address is told.
+        const before = await getSubscriber("p1", "a@x.com");
+        expect(before?.categories).toBeNull();
+        expect(before?.systemIds).toBeNull();
+        const token = (await changeToken("a@x.com"))!;
+        expect(sentEmails).toHaveLength(1);
+        expect(sentEmails[0]?.body).toContain(token);
+        expect(sentEmails[0]?.body).toContain("Maintenance");
+        expect(sentEmails[0]?.body).toContain("1 selected system");
+
+        // Asking again right away replaces neither the link nor the mail.
+        await svc.subscribe({
+          slug: "slug-p1",
+          email: "a@x.com",
+          categories: ["incident.incident"],
+        });
+        expect(sentEmails).toHaveLength(1);
+
+        expect(await svc.verify({ token })).toEqual({ ok: true });
+        expect(await svc.verify({ token })).toEqual({ ok: true });
+        const after = await getSubscriber("p1", "a@x.com");
+        expect(after?.categories).toEqual(["maintenance.maintenance"]);
+        expect(after?.systemIds).toEqual(["sys-B"]);
+        expect(await subscriberCount("p1")).toBe(1);
+      },
+    );
+
+    it("asking for the scope an address already has mails nobody", async () => {
+      await insertPage("p1", { enabled: true, publishedLayout: feedLayout });
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "a@x.com" });
+      await makeService(scopeRegistry(["sys-A"])).subscribe({
+        slug: "slug-p1",
+        email: "a@x.com",
+        systemIds: [],
+      });
+      expect(sentEmails).toEqual([]);
+      expect(await changeToken("a@x.com")).toBeNull();
+    });
+
+    it("a requested change that names a deleted system is dropped", async () => {
+      await insertPage("p1", { enabled: true, publishedLayout: feedLayout });
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "a@x.com" });
+      const svc = makeService(scopeRegistry(["gone"]));
+      await svc.subscribe({ slug: "slug-p1", email: "a@x.com", systemIds: ["gone"] });
+      const token = (await changeToken("a@x.com"))!;
+      await svc.removeSystemReferences({ systemId: "gone" });
+      expect(await svc.verify({ token })).toEqual({ ok: false, reason: "unknown" });
+      expect((await getSubscriber("p1", "a@x.com"))?.systemIds).toBeNull();
     });
 
     it("a legacy row (NULL scope) reads back as all categories / all systems", async () => {
@@ -606,6 +720,7 @@ describe.skipIf(!isIntegrationEnabled())(
         systemIds: ["sys-B"],
       });
 
+      await svc.verify({ token: (await changeToken("a@x.com"))! });
       const sub = await getSubscriber("p1", "a@x.com");
       expect(sub?.categories).toEqual(["incident.incident"]);
       expect(sub?.systemIds).toEqual(["sys-B"]);

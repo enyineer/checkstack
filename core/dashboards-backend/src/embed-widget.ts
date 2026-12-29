@@ -5,6 +5,7 @@ import { DashboardsApi, pluginMetadata } from "@checkstack/dashboards-common";
 import {
   defineEmbedWidget,
   type WidgetExtensionPoint,
+  clipLabel,
 } from "@checkstack/embed-backend-api";
 
 /**
@@ -35,7 +36,7 @@ async function resolveDashboards(
   return {
     dashboards: dashboards.slice(0, 50).map((dashboard) => ({
       title: dashboard.title,
-      ...(dashboard.tags.length > 0 ? { subtitle: dashboard.tags.join(", ") } : {}),
+      ...(dashboard.tags.length > 0 ? { subtitle: clipLabel({ text: dashboard.tags.join(", ") }) } : {}),
     })),
   };
 }

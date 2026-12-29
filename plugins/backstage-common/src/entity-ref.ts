@@ -67,6 +67,31 @@ export function formatBackstageEntityRef({ ref }: { ref: BackstageEntityRef }): 
   return `${ref.kind}:${ref.namespace}/${ref.name}`;
 }
 
+/**
+ * The one spelling Checkstack stores and compares a ref in. Backstage treats
+ * refs as case-insensitive and sends them in lower case, whatever case the
+ * catalog file has. Missing parts are filled in, as people write refs short:
+ * `payments` with the kind `group` is `group:default/payments`.
+ */
+export function canonicalBackstageRef({
+  ref,
+  kind,
+  namespace = "default",
+}: {
+  ref: string;
+  /** The kind of a ref that names none. */
+  kind: string;
+  /** The namespace of a ref that names none. */
+  namespace?: string;
+}): string {
+  const trimmed = ref.trim().toLowerCase();
+  if (trimmed === "") return "";
+  const colon = trimmed.indexOf(":");
+  const refKind = colon === -1 ? kind : trimmed.slice(0, colon);
+  const rest = trimmed.slice(colon + 1);
+  return `${refKind}:${rest.includes("/") ? rest : `${namespace.toLowerCase()}/${rest}`}`;
+}
+
 /** A validated Backstage entity ref string. */
 export const backstageEntityRefSchema = z
   .string()
@@ -86,4 +111,19 @@ export const checkstackSystemIdSchema = z.string().min(1).max(128);
  */
 export function backstageSourceRef({ ref }: { ref: BackstageEntityRef }): string {
   return `${BACKSTAGE_SOURCE_REF_PREFIX}${ref.namespace}/${ref.kind}/${ref.name}`;
+}
+
+const LEFT_OUT = undefined;
+
+/**
+ * A part of a catalog entity that is nice to have. One that cannot be read is
+ * left out: the entity itself is there and must never look removed because of it.
+ */
+export function optionalPart<T extends z.ZodType>(schema: T) {
+  return schema.optional().catch(LEFT_OUT);
+}
+
+/** An {@link optionalPart} text. A longer one is cut. */
+export function clippedText({ max }: { max: number }) {
+  return optionalPart(z.string().transform((text) => text.slice(0, max)));
 }

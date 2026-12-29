@@ -25,6 +25,8 @@ export const backstageEntityLinks = pgTable(
     systemId: text("system_id").notNull(),
     location: text("location").notNull(),
     provenance: text("provenance").notNull().default("annotation"),
+    /** The import provider whose catalog declares the link (null: a host or a person did). */
+    providerId: text("provider_id"),
     ignored: boolean("ignored").notNull().default(false),
     ignoredBy: text("ignored_by"),
     ignoredAt: timestamp("ignored_at", { withTimezone: true }),
@@ -37,6 +39,17 @@ export const backstageEntityLinks = pgTable(
     pk: primaryKey({ columns: [t.entityRef, t.systemId] }),
   }),
 );
+
+/**
+ * The imported systems that got their owning team from the import. Each gets it
+ * once: afterwards the team access of a system belongs to the people, who may
+ * change or remove it.
+ */
+export const backstageSystemOwners = pgTable("backstage_system_owners", {
+  systemId: text("system_id").primaryKey(),
+  teamId: text("team_id").notNull(),
+  assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * The Checkstack teams the Backstage import created and manages (plan v2,

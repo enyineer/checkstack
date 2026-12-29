@@ -221,6 +221,7 @@ describe("status page inherits team access from the systems it shows", () => {
       get: async (id: string) => page(id),
       update: mock(async (input: { id: string }) => page(input.id)),
       validateLayout: () => [],
+      assertAddedBindingsReadable: async () => {},
       collectBoundResources: (layout: Array<{ config: { system?: string } }>) =>
         layout.map((b) => ({
           resourceType: "catalog.system",
@@ -252,5 +253,66 @@ describe("status page inherits team access from the systems it shows", () => {
       { id: "p12", draftLayout: [{ id: "b1", type: "x", config: { system: "S4" } }] } as never,
       { context: admin },
     );
+  });
+
+  describe("a published page is widened only by somebody who may publish", () => {
+    const PUBLISH = "statuspage.publication.manage";
+    const widening = [
+      { visibility: "public" },
+      { publishedEnvironmentIds: [] },
+      { emailSubscriptionsEnabled: true },
+      { emailVerificationRequired: false },
+    ];
+    const publishedScenario = () => {
+      const { world } = scenario();
+      const update = mock(async (input: { id: string }) => page(input.id));
+      const router = createStatusPageRouter({
+        service: {
+          get: async (id: string) => ({
+            ...page(id),
+            published: true,
+            publishedEnvironmentIds: ["prod"],
+          }),
+          update,
+        } as unknown as StatusPageService,
+        subscriberService: {} as never,
+        internalUrl: "http://localhost",
+      });
+      return { world, router, update };
+    };
+
+    it("refuses a team editor and somebody who manages all pages", async () => {
+      const { world, router, update } = publishedScenario();
+      for (const context of [
+        world.caller({ userId: "both", pluginId: PLUGIN }),
+        world.caller({ userId: "adm", rules: [MANAGE, READ], pluginId: PLUGIN }),
+      ]) {
+        for (const change of widening) {
+          await expect(
+            call(router.updateStatusPage, { id: "p12", ...change } as never, { context }),
+          ).rejects.toThrow(/may publish status pages/);
+        }
+        // Everything else stays theirs.
+        await call(
+          router.updateStatusPage,
+          { id: "p12", title: "New", visibility: "authenticated" } as never,
+          { context },
+        );
+      }
+      expect(update).toHaveBeenCalledTimes(2);
+    });
+
+    it("lets a publisher do it", async () => {
+      const { world, router, update } = publishedScenario();
+      const context = world.caller({
+        userId: "pub",
+        rules: [MANAGE, READ, PUBLISH],
+        pluginId: PLUGIN,
+      });
+      for (const change of widening) {
+        await call(router.updateStatusPage, { id: "p12", ...change } as never, { context });
+      }
+      expect(update).toHaveBeenCalledTimes(4);
+    });
   });
 });

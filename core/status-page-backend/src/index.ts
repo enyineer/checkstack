@@ -20,7 +20,7 @@ import {
   statusPageResource,
   statusPageCapabilities,
   statusPageRoutes } from "@checkstack/status-page-common";
-import { foreignResourceType, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, foreignResourceType, resolveRoute } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { count as usageCount } from "drizzle-orm";
@@ -28,9 +28,19 @@ import * as schema from "./schema";
 import { statusPages } from "./schema";
 import { createStatusPageRouter } from "./router";
 import { createSystemReferenceCache } from "./system-references";
-import { StatusPageService } from "./service";
+import { createCachedScope } from "@checkstack/cache-utils";
+import { PUBLISHED_PAGE_TTL_MS, StatusPageService } from "./service";
 import { SubscriberService } from "./subscriber-service";
 import { createNotificationSubscriberMailer } from "./subscriber-mailer";
+import {
+  NoticeSchema,
+  SubscriberMailSchema,
+  noticeWorker,
+  sentMailsCleanupJob,
+  subscriberMailJobId,
+  subscriberMailWorker,
+  type SubscriberQueue,
+} from "./subscriber-jobs";
 import { systemTxtResolver } from "./custom-domain";
 import { createWidgetTypeRegistry } from "./widget-registry";
 import { registerContentWidgets } from "./content-widgets";
@@ -143,6 +153,14 @@ export default createBackendPlugin({
           primaryHost,
           // "Which status pages show system X" index on the SHARED cache,
           // invalidated by every page write (see system-references.ts).
+          publishedPages: createCachedScope({
+            cacheManager,
+            pluginId: `${pluginMetadata.pluginId}.published`,
+            defaultTtlMs: PUBLISHED_PAGE_TTL_MS,
+            onError: ({ op, error }) => {
+              logger.warn(`published page cache ${op} failed: ${extractErrorMessage(error)}`);
+            },
+          }),
           systemRefsCache: createSystemReferenceCache({ cacheManager, logger }),
           // A page's linked systems come from its widget configs: drop the
           // team-access inheritance edge's derived data after every page write.
@@ -156,10 +174,35 @@ export default createBackendPlugin({
         // Anonymous email subscribers (opt-in per page). Emails go out via the
         // notification-backend `sendRawEmail` primitive using the trusted
         // service client.
+        const notices = env.registerWorker({
+          ...noticeWorker,
+          payload: NoticeSchema,
+          handler: async ({ data }) => {
+            await subscriberService.notifyForSystems(data);
+          },
+        });
+        const mails = env.registerWorker({
+          ...subscriberMailWorker,
+          payload: SubscriberMailSchema,
+          handler: ({ data }) => subscriberService.sendMail({ mail: data }),
+        });
+        env.registerJob({
+          ...sentMailsCleanupJob,
+          run: () => subscriberService.pruneSentMails(),
+        });
+        const subscriberQueue: SubscriberQueue = {
+          enqueueNotice: async ({ notice }) => {
+            await notices.enqueue({ data: notice, jobId: `notice-${notice.deliveryKey}` });
+          },
+          enqueueMail: async ({ mail }) => {
+            await mails.enqueue({ data: mail, jobId: subscriberMailJobId({ mail }) });
+          },
+        };
         const subscriberService = new SubscriberService({
           db,
           logger,
-          mailer: createNotificationSubscriberMailer({ rpcClient, logger }),
+          queue: subscriberQueue,
+          mailer: createNotificationSubscriberMailer({ rpcClient }),
           baseUrl,
           registry,
           rpcClient,
@@ -202,11 +245,15 @@ export default createBackendPlugin({
         // (the privacy boundary), in the words of the owning widget's
         // `publicMessage` where it has one. The domain plugins stay unchanged; the
         // dependency flows status-page -> notification-backend (both platform).
+        // The sink only queues: whoever changed the incident does not wait for
+        // the mails.
         env.getExtensionPoint(notificationAudienceExtensionPoint).register({
           id: "subscribers",
           resourceType: statusPageParentResource.resourceType,
           deliver: async ({ event: audienceEvent }) => {
-            await subscriberService.notifyForSystems({
+            if (audienceEvent.resourceIds.length === 0) return;
+            await subscriberQueue.enqueueNotice({ notice: {
+              deliveryKey: audienceEvent.deliveryKey,
               title: audienceEvent.title,
               body: audienceEvent.body,
               systemIds: audienceEvent.resourceIds,
@@ -215,7 +262,7 @@ export default createBackendPlugin({
               ...(audienceEvent.originEnvironmentId
                 ? { originEnvironmentId: audienceEvent.originEnvironmentId }
                 : {}),
-            });
+            } });
           },
         });
 
@@ -291,6 +338,13 @@ export default createBackendPlugin({
               service.listSystemIdsByPages({ pageIds: childIds }),
             childrenOf: ({ parentIds }) =>
               service.listPageIdsBySystems({ systemIds: parentIds }),
+            // A page follows the groups its widgets show and the environments
+            // it publishes, so a catalog edit can take its last system away.
+            viaContainers: {
+              childrenLosingLinks: ({ container, parentIds }) =>
+                service.listPagesLosingSystems({ container, systemIds: parentIds }),
+              forgetLinks: () => service.forgetSystemReferences(),
+            },
           },
         });
 

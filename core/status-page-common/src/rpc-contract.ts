@@ -121,6 +121,7 @@ export const statusPageContract = {
       ],
       notes: [
         "A page inherits access through every system its widgets show, so without the global manage rule you may only add systems you can manage.",
+        "Visibility, environments and email settings of a published page are live at once.",
         "Agents change pages with `statuspage.propose`, which validates the whole draft first.",
       ],
       errors: [
@@ -133,6 +134,15 @@ export const statusPageContract = {
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
     instanceAccess: { by: "id", idParam: "id" },
+    accessNote: {
+      summary:
+        "beyond MANAGE on the page, showing a PUBLISHED page to more people (making " +
+        "it public, showing more environments, turning on email updates, no longer " +
+        "asking subscribers to confirm) needs the publication rule, and a draft may " +
+        "only add systems you can manage and groups you can read in full. " +
+        "Behavioral tests: status-page-backend publication-gate and " +
+        "team-inheritance tests.",
+    },
   })
     .input(UpdateStatusPageInputSchema)
     .output(StatusPageSchema),
@@ -470,7 +480,7 @@ export const statusPageContract = {
       description: "Anonymous visitor flow. The answer never tells whether the address is subscribed or the page exists. A failure of the server is an error, never a success.",
       sideEffects: [
         "For a published page that accepts subscriptions, stores the subscriber and, when verification is required, sends a verification email; otherwise activates it immediately.",
-        "Re-subscribing an active address only updates its categories and systems.",
+        "For an address that is already active, mails a link that applies the new categories and systems. Nothing changes before it is opened.",
       ],
       notes: [
         "Answers `ok: false` with reason `tryLater` when the page reached its hourly limit of new subscribers.",

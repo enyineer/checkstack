@@ -26,6 +26,7 @@ describe("bar bucketing", () => {
   const series = (id: string, points: Array<[number, number | null]>) => ({
     id,
     name: id,
+    ...(id === "fail" ? { unit: "count" } : {}),
     points: points.map(([t, v]) => ({ t, v })),
   });
 
@@ -86,18 +87,30 @@ describe("bar bucketing", () => {
     expect(rows.map((r) => r.lat)).toEqual([2, null]);
   });
 
-  it("detects whole-number series", () => {
-    expect(
-      allIntegers({
-        series: [
-          series("a", [
-            [0, 1],
-            [1, null],
-          ]),
-        ],
-      }),
-    ).toBe(true);
-    expect(allIntegers({ series: [series("a", [[0, 0.5]])] })).toBe(false);
+  it("averages whole numbers that are no counts: a rate, a latency", () => {
+    const points = Array.from({ length: 60 }, (_, i) => ({ t: i * MIN, v: 100 }));
+    const range = { from: 0, to: 60 * MIN, bucketMs: 10 * MIN };
+    for (const unit of ["percent", "ms", undefined]) {
+      const rate = [{ id: "rate", name: "rate", unit, points }];
+      expect(bucketSeries({ series: rate, ...range }).map((r) => r.rate)).toEqual(
+        Array.from({ length: 6 }, () => 100),
+      );
+      expect(legendSummary({ series: rate, ...range }).columns).toEqual(["Mean", "Max", "Last"]);
+    }
+  });
+
+  it("sums what its data source calls additive", () => {
+    const sent = [{ ...series("sent", [[0, 1.5], [MIN, 2.5]]), unit: "bytes", additive: true }];
+    const rows = bucketSeries({ series: sent, from: 0, to: 10 * MIN, bucketMs: 10 * MIN });
+    expect(rows.map((r) => r.sent)).toEqual([4]);
+  });
+
+  it("detects whole numbers", () => {
+    const drawn = (...values: Array<number | null>) => ({
+      points: values.map((y, x) => ({ x, y })),
+    });
+    expect(allIntegers({ series: [drawn(1, null)] })).toBe(true);
+    expect(allIntegers({ series: [drawn(1), drawn(0.5)] })).toBe(false);
   });
 });
 
@@ -106,6 +119,7 @@ describe("legendSummary", () => {
   const s = (id: string, points: Array<[number, number]>) => ({
     id,
     name: id,
+    ...(id === "fail" ? { unit: "count" } : {}),
     points: points.map(([t, v]) => ({ t, v })),
   });
 

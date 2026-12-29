@@ -180,6 +180,17 @@ export interface WidgetTypeDefinition extends RegistryDefinition<unknown> {
     ctx: WidgetResolveContext;
   }): Promise<unknown | null>;
   /**
+   * OPTIONAL: which of `ids` this config surfaces, by the same rule as
+   * {@link resolveDetail}. A visitor's page asks for every item its texts
+   * mention at once, so read them in one query. Without it the page calls
+   * `resolveDetail` for one id after the other.
+   */
+  resolveSurfacedIds?(args: {
+    ids: string[];
+    config: unknown;
+    ctx: WidgetResolveContext;
+  }): Promise<string[]>;
+  /**
    * OPTIONAL: the cross-entity MENTION type whose records this widget
    * surfaces, e.g. `"incident"`. Set it alongside {@link resolveDetail}.
    *
@@ -336,6 +347,12 @@ export interface WidgetTypeSpec<
     config: TConfig;
     ctx: WidgetResolveContext;
   }): Promise<TDetail | null>;
+  /** See {@link WidgetTypeDefinition.resolveSurfacedIds}. */
+  resolveSurfacedIds?(args: {
+    ids: string[];
+    config: TConfig;
+    ctx: WidgetResolveContext;
+  }): Promise<string[]>;
   /** See {@link WidgetTypeDefinition.assertBindingsReadable}. */
   assertBindingsReadable?(args: {
     userClient: RpcClient;
@@ -397,6 +414,7 @@ export function defineWidgetType<TConfig, TDto, TDetail = never>(
     boundResources,
     resolvePublic,
     resolveDetail,
+    resolveSurfacedIds,
     assertBindingsReadable,
     resolveScopedSystems,
     resolveScopedSystemsDetailed,
@@ -417,6 +435,10 @@ export function defineWidgetType<TConfig, TDto, TDetail = never>(
   if (resolveDetail) {
     registration.resolveDetail = async ({ id, config: raw, ctx }) =>
       resolveDetail({ id, config: await parse(raw), ctx });
+  }
+  if (resolveSurfacedIds) {
+    registration.resolveSurfacedIds = async ({ ids, config: raw, ctx }) =>
+      resolveSurfacedIds({ ids, config: await parse(raw), ctx });
   }
   if (assertBindingsReadable) {
     registration.assertBindingsReadable = async ({ userClient, config: raw }) =>

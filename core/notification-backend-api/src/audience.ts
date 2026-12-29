@@ -55,6 +55,11 @@ export interface NotificationAudienceEvent {
    * needs a link of its own.
    */
   link?: string;
+  /**
+   * The same for every attempt to deliver this notification. A sink that keeps
+   * work for later uses it to reach nobody twice.
+   */
+  deliveryKey: string;
 }
 
 /** What one sink reports back for the delivery log. */

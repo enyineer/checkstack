@@ -1,6 +1,7 @@
 import { defineFieldKind } from "@checkstack/common";
 import { z } from "zod";
 
+import { canonicalBackstageRef } from "./entity-ref";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -30,9 +31,5 @@ export const backstageGroupTeamsKind = defineFieldKind({
  * `default/payments` both mean `group:default/payments`.
  */
 export function normalizeGroupRef({ ref }: { ref: string }): string {
-  const trimmed = ref.trim();
-  if (trimmed === "") return "";
-  const withKind = trimmed.includes(":") ? trimmed : `group:${trimmed}`;
-  const [kind = "", rest = ""] = withKind.split(/:(.*)/s);
-  return `${kind.toLowerCase()}:${rest.includes("/") ? rest : `default/${rest}`}`;
+  return canonicalBackstageRef({ ref, kind: "group" });
 }

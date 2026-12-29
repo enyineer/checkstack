@@ -49,6 +49,11 @@ export type SystemHealthOverride = z.infer<typeof SystemHealthOverrideSchema>;
  * matches the filters.
  */
 export const ListIncidentsInputSchema = PaginationInput.extend({
+  ids: z
+    .array(ResourceIdSchema)
+    .max(200)
+    .optional()
+    .describe("Only these incidents."),
   status: IncidentStatusEnum.optional().describe("Only incidents in this status."),
   systemId: ResourceIdSchema.optional().describe(
     "Only incidents affecting this system.",

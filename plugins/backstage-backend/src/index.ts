@@ -7,6 +7,7 @@ import type { InferClient } from "@checkstack/common";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import { entityExtensionPoint } from "@checkstack/automation-backend-api";
 import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { entityLinkProviderExtensionPoint } from "@checkstack/embed-backend-api";
 import { gitopsProviderTypeExtensionPoint, gitopsHooks } from "@checkstack/gitops-backend-api";
 import { GitOpsApi } from "@checkstack/gitops-common";
@@ -20,20 +21,20 @@ import {
   backstageProviderName,
   BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
   pluginMetadata,
-  type TeamSyncOptions,
 } from "@checkstack/backstage-common";
 
 import { buildBackstageGuidance } from "./ai/guidance";
 import { createBackstageEntityLinkProvider } from "./entity-link-provider";
 import {
   createBackstageImportProviderType,
-  readBackstageAnnotatedEntities,
+  readBackstageCatalogReport,
   readBackstageGroups,
   readBackstageUserKeys,
 } from "./import-provider";
 import { createBackstageRouter } from "./router";
 import { createSystemDeletedCleanup } from "./system-deleted-cleanup";
 import {
+  describeReport,
   readImportedLinksFromProvenance,
   reportProviderLinks,
   type AnnotationReporterPort,
@@ -44,7 +45,8 @@ import {
   type TeamSyncAuthPort,
   type TeamSyncCatalogPort,
 } from "./team-sync";
-import { createBackstageTeamSyncStore } from "./team-sync-store";
+import { createBackstageTeamSyncStore, type BackstageTeamSyncStore } from "./team-sync-store";
+import { assignSystemOwners, type SystemOwnersPort } from "./system-owners";
 import type {
   AccountNamesPort,
   IdentityMappingAuthPort,
@@ -125,21 +127,66 @@ function buildTeamCatalog({
   };
 }
 
-/** The team-sync options of a provider, from its import config. */
-async function teamSyncOptionsOf(
+/** The team settings of a provider, from its import config. */
+async function teamSettingsOf(
   gitops: GitOpsClient,
   providerId: string,
-): Promise<TeamSyncOptions> {
+): Promise<Awaited<ReturnType<SystemOwnersPort["loadSettings"]>>> {
   const runtime = await gitops.getProviderRuntimeConfig({ providerId });
   const extras = backstageImportExtrasSchema.parse(runtime.config ?? {});
   return {
-    createTeamPerGroup: extras.createTeamPerOwnerGroup,
-    ...(extras.fallbackTeamId === undefined
-      ? {}
-      : { fallbackTeamId: extras.fallbackTeamId }),
-    ...(extras.groupTeamMap === undefined
-      ? {}
-      : { groupTeamMap: extras.groupTeamMap }),
+    defaultOwnerGroup: extras.defaultOwnerGroup,
+    options: {
+      createTeamPerGroup: extras.createTeamPerOwnerGroup,
+      ...(extras.fallbackTeamId === undefined
+        ? {}
+        : { fallbackTeamId: extras.fallbackTeamId }),
+      ...(extras.groupTeamMap === undefined
+        ? {}
+        : { groupTeamMap: extras.groupTeamMap }),
+    },
+  };
+}
+
+/** `auth.getObjectOwners` answers for at most this many ids. */
+const OWNERS_PER_READ = 2000;
+
+/** The reads and writes the owning teams of imported systems need. */
+function buildSystemOwners({
+  auth,
+  gitops,
+  store,
+  teamStore,
+  providerId,
+}: {
+  auth: AuthClient;
+  gitops: GitOpsClient;
+  store: BackstageLinkStore;
+  teamStore: BackstageTeamSyncStore;
+  providerId: string;
+}): SystemOwnersPort {
+  const objectType = catalogResourceTypes.system;
+  return {
+    loadSettings: () => teamSettingsOf(gitops, providerId),
+    listManagedTeams: () => teamStore.listManaged(providerId),
+    listTeamIds: async () => {
+      const teams = await auth.getTeams();
+      return teams.map((team) => team.id);
+    },
+    listAssigned: (systemIds) => store.listAssignedSystems(systemIds),
+    listOwners: async (systemIds) => {
+      const owners = new Map<string, string>();
+      for (let start = 0; start < systemIds.length; start += OWNERS_PER_READ) {
+        const page = await auth.getObjectOwners({
+          objectType,
+          objectIds: systemIds.slice(start, start + OWNERS_PER_READ),
+        });
+        for (const { objectId, teamId } of page.owners) owners.set(objectId, teamId);
+      }
+      return owners;
+    },
+    setOwner: ({ systemId, teamId }) => auth.setOwner({ objectType, objectId: systemId, teamId }),
+    recordAssigned: (args) => store.recordAssignedSystem(args),
   };
 }
 
@@ -207,21 +254,32 @@ export function buildIdentityAuth(auth: AuthClient): IdentityMappingAuthPort & A
  * and the import-created systems' links carry the `imported` provenance.
  */
 function buildAnnotationReporter({
+  auth,
   gitops,
   store,
+  teamStore,
 }: {
+  auth: AuthClient;
   gitops: GitOpsClient;
   store: BackstageLinkStore;
+  teamStore: BackstageTeamSyncStore;
 }): AnnotationReporterPort {
   return {
-    readAnnotatedEntities: async (providerId) => {
+    readCatalog: async (providerId) => {
       const runtime = await gitops.getProviderRuntimeConfig({ providerId });
-      return readBackstageAnnotatedEntities({
+      return readBackstageCatalogReport({
         target: runtime.target,
         ...(runtime.authToken === null ? {} : { authToken: runtime.authToken }),
       });
     },
     upsertAnnotationLink: (link) => store.upsert(link),
+    removeUndeclaredLinks: (args) => store.removeUndeclared(args),
+    assignOwners: ({ providerId, imported, catalog }) =>
+      assignSystemOwners({
+        port: buildSystemOwners({ auth, gitops, store, teamStore, providerId }),
+        imported,
+        catalog,
+      }),
     readImportedLinks: (providerId) =>
       readImportedLinksFromProvenance({
         providerId,
@@ -300,7 +358,10 @@ export default createBackendPlugin({
                   ? { ok: true, plan: parsed.data, error: null }
                   : { ok: false, plan: null, error: "The preview returned an unexpected shape." };
               },
-              optionsFor: (providerId) => teamSyncOptionsOf(gitops, providerId),
+              optionsFor: async (providerId) => {
+                const { options } = await teamSettingsOf(gitops, providerId);
+                return options;
+              },
             },
             identity: {
               catalog: buildIdentityCatalog(gitops),
@@ -367,7 +428,7 @@ export default createBackendPlugin({
         // as the import's service account and store the annotation links, so a
         // real deployment (no browser session) still resolves them. Runs on a
         // schedule here and after every catalog sync (the post-sync hook).
-        const annotationReporter = buildAnnotationReporter({ gitops, store });
+        const annotationReporter = buildAnnotationReporter({ auth, gitops, store, teamStore });
         env.registerJob({
           id: "report-links",
           label: "Update links from Backstage",
@@ -382,9 +443,7 @@ export default createBackendPlugin({
                 port: annotationReporter,
                 providerId: provider.id,
               });
-              jobLogger.debug(
-                `Backstage link report: provider ${provider.id} annotation=${report.annotation} imported=${report.imported}`,
-              );
+              jobLogger.debug(describeReport({ providerId: provider.id, report }));
             }
           },
         });
@@ -395,11 +454,15 @@ export default createBackendPlugin({
         onHook,
         logger,
         database,
-        clients: { gitops },
+        clients: { auth, gitops },
       }) => {
         const db = database as SafeDatabase<typeof schema>;
-        const linkStore = createBackstageLinkStore({ db });
-        const annotationReporter = buildAnnotationReporter({ gitops, store: linkStore });
+        const annotationReporter = buildAnnotationReporter({
+          auth,
+          gitops,
+          store: createBackstageLinkStore({ db }),
+          teamStore: createBackstageTeamSyncStore({ db }),
+        });
         // The import sync worker's post-sync hook: report the catalog's
         // annotation links (and the import-created links) after a Backstage
         // catalog sync (plan v2, decision 1). Runs once per provider across pods
@@ -418,12 +481,10 @@ export default createBackendPlugin({
               port: annotationReporter,
               providerId,
             });
-            logger.debug(
-              `Backstage link report: provider ${providerId} annotation=${report.annotation} imported=${report.imported}`,
-            );
+            logger.debug(describeReport({ providerId, report }));
 
             // Teams are NEVER created or changed here: a catalog sync only
-            // refreshes links. Creating teams and moving members is an explicit
+            // refreshes links and gives new systems to teams there are. Creating teams and moving members is an explicit
             // admin action (`applyTeamSync`, after reading the preview).
           },
           options: { mode: "work-queue", workerGroup: "backstage-link-report", staleAfterSeconds: "never" },

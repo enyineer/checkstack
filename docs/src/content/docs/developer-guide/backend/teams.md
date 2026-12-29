@@ -90,6 +90,14 @@ teams, only through its systems. When no system is left, the platform first
 writes that privacy and those roles onto the object itself. It throws when that
 fails: do not write the edit then, or a private object would become visible.
 
+Links can also follow something the parent's plugin edits: a status page shows
+the systems of a group. Add `viaContainers` to `links` for that.
+`childrenLosingLinks({ container, parentIds })` names the objects that would have
+no system left once these systems leave the group or environment, and
+`forgetLinks` drops links you cached. The catalog calls
+`beforeLeave({ container, ids })` on its own registration before such an edit and
+`regrouped()` after it.
+
 The decision, one function (`evaluateAccess` in `@checkstack/common`), for a
 child with linked systems:
 

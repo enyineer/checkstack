@@ -93,6 +93,7 @@ export interface DashboardWallViewDeps {
    * May `principal` view `dashboard` right now: a team grant, the manage rule
    * or its visibility, AND its catalog system (if any) readable. The same
    * decision the dashboard's own page makes (`filterDashboardsForCaller`).
+   * `false` revokes the link for good, so a lookup that failed must THROW.
    */
   canViewDashboard(args: {
     principal: AuthUser;
@@ -103,12 +104,6 @@ export interface DashboardWallViewDeps {
     principal: AuthUser;
     ids: readonly string[];
   }): Promise<ReadonlySet<string>>;
-  /**
-   * A liveness probe of the access checks. The checks above FAIL CLOSED on an
-   * infrastructure error, which looks the same as "no access"; a link is
-   * revoked for good only when this still answers.
-   */
-  accessChecksAlive(): Promise<boolean>;
   /** The data source spec (query schema) for an id, if one is registered. */
   dataSourceSpec(id: string): DashboardDataSourceSpec | undefined;
   /** The snapshot reader of a data source, if it contributes one. */
@@ -359,10 +354,7 @@ export function createDashboardWallView(
       if (!dashboard) return { state: "unavailable", revoke: true };
       const principal = creatorPrincipal(creator);
       if (!(await deps.canViewDashboard({ principal, dashboard }))) {
-        // "No access" and "the access check failed" look alike (fail closed):
-        // revoke for good only while the checks demonstrably work.
-        const alive = await deps.accessChecksAlive().catch(() => false);
-        return { state: "unavailable", revoke: alive };
+        return { state: "unavailable", revoke: true };
       }
 
       const at = quantizeNow({ now, windowMs: WALL_SNAPSHOT_TTL_MS });

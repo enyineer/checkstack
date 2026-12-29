@@ -50,6 +50,32 @@ describe("problems embed widgets", () => {
     expect(JSON.stringify(dto)).not.toContain("critical");
   });
 
+  it.each(["problems.openSection", "problems.openHome", "problems.openOverview"])(
+    "%s still loads when a problem has a long title",
+    async (id) => {
+      const long = {
+        forPlugin: () => ({
+          listProblems: async () => ({
+            total: 1,
+            problems: [
+              {
+                title: "x".repeat(300),
+                kindLabel: "y".repeat(300),
+                severity: "critical",
+                systemId: "sys1",
+                openedAt: "2026-01-01T00:00:00Z",
+              },
+            ],
+          }),
+        }),
+      } as unknown as RpcClient;
+      const dto = await widget(id).resolve({
+        context: { systemIds: ["sys1"], rpcClient: long, userClient: long, systemNames: new Map([["sys1", "Shop"]]), locale: "en", environment: "production" },
+      });
+      expect(widget(id).dtoSchema.safeParse(dto).success).toBe(true);
+    },
+  );
+
   it("is empty when nothing is linked", async () => {
     const empty = { forPlugin: () => ({}) } as unknown as RpcClient;
     const dto = (await widget("problems.openHome").resolve({

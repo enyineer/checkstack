@@ -42,6 +42,7 @@ function recordingSink(
 
 const event = { title: "Down", body: "", importance: "info" as const, sourcePluginId: "x" };
 const affected = { about: [] };
+const listPrivateObjectIds = async () => [];
 
 describe("deliverToAudienceSinksOnce", () => {
   it("a retried dispatch with the same idempotency key reaches no sink twice, on any pod", async () => {
@@ -52,6 +53,7 @@ describe("deliverToAudienceSinksOnce", () => {
       sinks: [sink],
       event,
       affected,
+      listPrivateObjectIds,
       idempotencyKey: "evt-1",
       claims,
       logger,
@@ -60,6 +62,7 @@ describe("deliverToAudienceSinksOnce", () => {
       sinks: [sink],
       event,
       affected,
+      listPrivateObjectIds,
       idempotencyKey: "evt-1",
       claims,
       logger,
@@ -96,7 +99,7 @@ describe("deliverToAudienceSinksOnce", () => {
     const sink = recordingSink();
     const logger = createMockLogger();
     for (const idempotencyKey of ["a", "b", undefined, undefined]) {
-      await deliverToAudienceSinksOnce({ sinks: [sink], event, affected, idempotencyKey, claims, logger });
+      await deliverToAudienceSinksOnce({ sinks: [sink], event, affected, listPrivateObjectIds, idempotencyKey, claims, logger });
     }
     expect(sink.events).toHaveLength(4);
   });
@@ -118,6 +121,7 @@ describe("deliverToAudienceSinksOnce", () => {
       sinks: [sink],
       event,
       affected,
+      listPrivateObjectIds,
       idempotencyKey: "evt-1",
       claims,
       logger,
@@ -133,6 +137,7 @@ describe("deliverToAudienceSinksOnce", () => {
       sinks: [sink],
       event,
       affected,
+      listPrivateObjectIds,
       idempotencyKey: "evt-1",
       claims,
       logger,
@@ -146,6 +151,7 @@ describe("deliverToAudienceSinksOnce", () => {
       sinks: [sink],
       event,
       affected,
+      listPrivateObjectIds,
       idempotencyKey: "evt-1",
       claims,
       logger,
@@ -170,6 +176,7 @@ describe("deliverToAudienceSinksOnce", () => {
       sinks: [delivered, flaky],
       event,
       affected,
+      listPrivateObjectIds,
       idempotencyKey: "evt-1",
       claims,
       logger,
@@ -184,6 +191,7 @@ describe("deliverToAudienceSinksOnce", () => {
       sinks: [delivered, flaky],
       event,
       affected,
+      listPrivateObjectIds,
       idempotencyKey: "evt-1",
       claims,
       logger,
@@ -199,6 +207,7 @@ describe("deliverToAudienceSinksOnce", () => {
       sinks: [sink],
       event,
       affected,
+      listPrivateObjectIds,
       idempotencyKey: "k",
       claims: {
         claim: async () => {
@@ -224,6 +233,7 @@ describe("deliverToAudienceSinksOnce", () => {
       sinks: [bad, good],
       event,
       affected,
+      listPrivateObjectIds,
       idempotencyKey: "k",
       claims: sharedClaims(),
       logger: createMockLogger(),
@@ -237,6 +247,7 @@ describe("deliverToAudienceSinksOnce", () => {
       sinks: [],
       event,
       affected,
+      listPrivateObjectIds,
       idempotencyKey: "k",
       claims: {
         claim: async () => {
@@ -248,5 +259,66 @@ describe("deliverToAudienceSinksOnce", () => {
       logger: createMockLogger(),
     });
     expect(claimed).toBe(0);
+  });
+});
+
+describe("an external audience and private objects", () => {
+  const INCIDENT = "incident.incident";
+  const SYSTEM = "catalog.system";
+  const about = [
+    {
+      targetTypeId: INCIDENT,
+      resourceKey: "secret",
+      parents: [{ targetTypeId: SYSTEM, resourceKey: "s1" }],
+    },
+  ];
+  const send = async ({
+    privateIds,
+    about: aboutRefs = about,
+  }: {
+    privateIds: (objectType: string) => string[];
+    about?: typeof about;
+  }) => {
+    const sink = recordingSink();
+    const result = await deliverToAudienceSinksOnce({
+      sinks: [sink],
+      event,
+      affected: { about: aboutRefs },
+      listPrivateObjectIds: async ({ objectType }) => privateIds(objectType),
+      idempotencyKey: undefined,
+      claims: sharedClaims(),
+      logger: createMockLogger(),
+    });
+    return { sink, result };
+  };
+
+  it("hears nothing about a private object", async () => {
+    const { sink, result } = await send({
+      privateIds: (type) => (type === INCIDENT ? ["secret"] : []),
+    });
+    expect(sink.events).toEqual([]);
+    expect(result).toEqual({ delivered: false, failed: [] });
+  });
+
+  it("hears about a visible object, and about a private one the sink publishes itself", async () => {
+    const visible = await send({
+      privateIds: (type) => (type === INCIDENT ? ["other"] : []),
+    });
+    expect(visible.sink.events).toHaveLength(1);
+    const own = await send({
+      about: [{ targetTypeId: SYSTEM, resourceKey: "s1", parents: [] }],
+      privateIds: () => ["s1"],
+    });
+    expect(own.sink.events).toHaveLength(1);
+  });
+
+  it("hears nothing while nobody can say what is private, and the sink counts as failed", async () => {
+    const { sink, result } = await send({
+      privateIds: () => {
+        throw new Error("auth unreachable");
+      },
+    });
+    expect(sink.events).toEqual([]);
+    expect(result).toEqual({ delivered: false, failed: [sink.id] });
   });
 });

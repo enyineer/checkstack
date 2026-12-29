@@ -21,8 +21,6 @@ import {
   filterCatalogIdsForCaller,
 } from "@checkstack/catalog-common";
 import {
-  createSystemAccessResolver,
-  filterAccessibleIds,
   triageWallViewExtensionPoint,
   type TriageWallViewProvider,
 } from "@checkstack/triage-backend-api";
@@ -51,6 +49,7 @@ import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 import { registerDashboardsEmbedWidgets } from "./embed-widget";
 import { createRouter } from "./router";
 import { filterDashboardsForCaller } from "./read-access";
+import { createWallGate } from "./wall-gate";
 import {
   createSnapshotReaderRegistry,
   createWidgetSnapshotReaderRegistry,
@@ -216,7 +215,6 @@ dashboardRegistration.linksChanged();
           onError: ({ op, error }) =>
             logger.warn(`cache ${op} failed: ${String(error)}`),
         });
-        const accessResolver = createSystemAccessResolver(rpcClient);
         const wallView: TriageWallViewProvider = createDashboardWallView({
           getDashboard: ({ id }) => service.get({ id }),
           canViewDashboard: async ({ principal, dashboard }) => {
@@ -234,24 +232,11 @@ dashboardRegistration.linksChanged();
               kind: "system",
               ids,
             }),
-          accessChecksAlive: async () => {
-            await auth.getAnonymousAccessRules();
-            return true;
-          },
           dataSourceSpec: (id) => buildingBlocks.getDataSource(id),
           snapshotReader: (id) => snapshotReaders.get(id),
           widgetSnapshotReader: (id) => widgetReaders.get(id),
           widgetUnsupportedMessage: (id) => CORE_WIDGET_WALL_NOTES[id],
-          gate: async ({ principal, accessRule, resourceType, ids }) => {
-            const accessible = await filterAccessibleIds({
-              principal,
-              accessRule,
-              resourceType,
-              ids,
-              resolver: accessResolver,
-            });
-            return accessible.ids;
-          },
+          gate: createWallGate({ auth }),
           cache: {
             read: ({ key, ttlMs, load }) =>
               snapshotCache.wrap({ key, loader: load, ttlMs }),

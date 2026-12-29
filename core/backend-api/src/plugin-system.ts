@@ -18,7 +18,10 @@ import type {
   Hook,
 } from "@checkstack/common";
 import type { ResourceResolver } from "./resource-resolver";
-import type { ResourceInheritanceEdge } from "./resource-inheritance";
+import type {
+  ParentContainer,
+  ResourceInheritanceEdge,
+} from "./resource-inheritance";
 import type { HookSubscribeOptions, HookUnsubscribe } from "./hooks";
 import type { ClientsSpec, ResolvedClients } from "./clients";
 import type { JobDefinition, WorkerDefinition, WorkerHandle } from "./jobs";
@@ -144,7 +147,10 @@ export interface ResourceRuntime {
    * The batch lookups over the plugin's own link table. Required when the
    * resource was registered with `inherits`.
    */
-  links?: Pick<ResourceInheritanceEdge, "parentsOf" | "childrenOf">;
+  links?: Pick<
+    ResourceInheritanceEdge,
+    "parentsOf" | "childrenOf" | "viaContainers"
+  >;
 }
 
 /** Handle returned by `env.registerResource`; use it from `init`. */
@@ -172,6 +178,21 @@ export interface ResourceRegistration {
     id: string;
     parentIds: readonly string[];
   }) => Promise<void>;
+  /**
+   * For a resource others inherit from: call BEFORE some of its objects leave a
+   * container (a system leaves a group). When it throws, do not write the edit.
+   * See `ResourceInheritanceRegistry.beforeParentsLeave`.
+   */
+  beforeLeave: (args: {
+    container: ParentContainer;
+    ids: string[];
+  }) => Promise<void>;
+  /**
+   * For a resource others inherit from: call after every committed change to
+   * what a container of it holds. See
+   * `ResourceInheritanceRegistry.parentsRegrouped`.
+   */
+  regrouped: () => Promise<void>;
 }
 
 /**

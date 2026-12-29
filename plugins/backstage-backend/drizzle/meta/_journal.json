@@ -36,6 +36,13 @@
       "when": 1797658133594,
       "tag": "0004_dedupe_synced_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798567638005,
+      "tag": "0005_burly_speedball",
+      "breakpoints": true
     }
   ]
 }

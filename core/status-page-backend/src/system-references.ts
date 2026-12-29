@@ -8,7 +8,7 @@ import {
   type StatusPageSystemReferences,
 } from "@checkstack/status-page-common";
 import type { WidgetResolveContext } from "@checkstack/status-page-backend-api";
-import type { WidgetTypeRegistry } from "./widget-registry";
+import type { RegisteredWidgetType, WidgetTypeRegistry } from "./widget-registry";
 
 /**
  * Reverse lookup "which status pages show system X" (the system hub's
@@ -59,9 +59,10 @@ export function effectiveReferenceLayout(
 
 /**
  * Build the page -> component -> systems index. Each block resolves through
- * its own widget; a widget without a scope resolver shows no system, and a
- * resolver error contributes nothing for that block (fails closed per block,
- * logged).
+ * its own widget; a widget without a scope resolver, or a block whose stored
+ * config can no longer be read, shows no system. Any other failure throws: team
+ * access and privacy follow this index, and a page whose systems are unknown
+ * must not pass for a page that shows none.
  */
 export async function buildSystemReferenceIndex({
   rows,
@@ -102,6 +103,7 @@ export async function buildSystemReferenceIndex({
           components.push({ widgetType: widget.qualifiedId, systems });
         }
       } catch (error) {
+        if (hasReadableConfig({ widget, config: block.config })) throw error;
         logger.warn(
           `status-page system references: resolve failed for page ${row.slug} block ${block.type}: ${extractErrorMessage(error)}`,
         );
@@ -118,6 +120,21 @@ export async function buildSystemReferenceIndex({
     }
   }
   return pages;
+}
+
+function hasReadableConfig({
+  widget,
+  config,
+}: {
+  widget: Pick<RegisteredWidgetType, "boundResources">;
+  config: unknown;
+}): boolean {
+  try {
+    widget.boundResources(config);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The pages (and their components) that show `systemId`. */

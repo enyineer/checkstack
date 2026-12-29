@@ -631,6 +631,8 @@ export function createTestPlugin({
         beforeLinksChange: async (edit) => {
           captured.linkEdits.push(edit);
         },
+        beforeLeave: async () => {},
+        regrouped: async () => {},
       };
     },
     capabilities: (list) => {

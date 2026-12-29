@@ -349,7 +349,7 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
     expect(out.total).toBe(1);
   });
 
-  it("fails closed when the directory cannot answer", async () => {
+  it("reports an error, not an all-clear, when the directory cannot answer", async () => {
     const { service } = setup({
       directoryExtras: {
         listReadableSystemIds: async () => {
@@ -357,8 +357,15 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
         },
       },
     });
-    const out = await service.getIssues({ principal: admin, input: {} });
-    expect(out.groups).toEqual([]);
+    await expect(
+      service.getIssues({ principal: admin, input: {} }),
+    ).rejects.toThrow("catalog down");
+    await expect(
+      service.getWall({ principal: admin, input: {} }),
+    ).rejects.toThrow("catalog down");
+    await expect(
+      service.searchWallLinkSystems({ principal: admin }),
+    ).rejects.toThrow("catalog down");
   });
 
   it("does not count a system whose only problem is in a source the caller cannot read as healthy", async () => {

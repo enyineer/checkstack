@@ -59,7 +59,7 @@ export const backstageImportConfigSchema = z.object({
     .min(1)
     .max(128)
     .optional()
-    .describe("Team imported systems go to when per-group teams are off or the group is unknown."),
+    .describe("Team that owns imported systems whose owner has no team, and that gets the people of every group when per-group teams are off."),
   groupTeamMap: z
     .record(z.string().min(1).max(256), z.string().min(1).max(128))
     .optional()

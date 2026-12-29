@@ -89,8 +89,11 @@ function makeCtx(args: {
   systems?: Array<{ id: string; name: string }>;
   /** Team-private incident ids (auth `listPrivateObjectIds`). */
   privateIds?: string[];
+  /** Called with the ids filter of every list read. */
+  onList?: (ids: string[] | undefined) => void;
 }): WidgetResolveContext {
   const {
+    onList,
     publishedEnvironmentIds,
     incidents = [],
     updatesById = {},
@@ -117,12 +120,20 @@ function makeCtx(args: {
     listGroups: async () => [],
     listPrivateObjectIds: async () => privateIds,
     listSystems: async () => ({ systems }),
-    listIncidents: async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number } = {}) => ({
-      items: incidents.slice(offset, offset + limit),
-      total: incidents.length,
-      limit,
-      offset,
-    }),
+    listIncidents: async ({
+      ids,
+      limit = 20,
+      offset = 0,
+    }: { ids?: string[]; limit?: number; offset?: number } = {}) => {
+      onList?.(ids);
+      const matching = ids ? incidents.filter(({ id }) => ids.includes(id)) : incidents;
+      return {
+        items: matching.slice(offset, offset + limit),
+        total: matching.length,
+        limit,
+        offset,
+      };
+    },
     getBulkIncidentUpdates: async ({
       incidentIds,
     }: {
@@ -339,6 +350,28 @@ describe("incidents widget — resolveDetail (full detail page)", () => {
         ctx: ctx(),
       }),
     ).toBeNull();
+  });
+
+  test("many mentioned ids are read in one list by id, with the gate of the detail page", async () => {
+    const lists: Array<string[] | undefined> = [];
+    const ids = ["inc-1", "private", "elsewhere", "made-up"];
+    const surfaced = await capture().resolveSurfacedIds!({
+      ids,
+      config: { systemIds: ["s1"] },
+      ctx: makeCtx({
+        incidents: [
+          incident,
+          { ...incident, id: "private" },
+          { ...incident, id: "elsewhere", systemIds: ["s2"] },
+          { ...incident, id: "not-asked" },
+        ],
+        systems,
+        privateIds: ["private"],
+        onList: (asked) => lists.push(asked),
+      }),
+    });
+    expect(surfaced).toEqual(["inc-1"]);
+    expect(lists).toEqual([ids]);
   });
 
   test("finds an incident that sits beyond the first list page (no silent truncation)", async () => {

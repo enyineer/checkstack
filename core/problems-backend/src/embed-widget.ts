@@ -6,6 +6,7 @@ import {
   chunkIds,
   defineEmbedWidget,
   type WidgetExtensionPoint,
+  clipLabel,
 } from "@checkstack/embed-backend-api";
 
 /**
@@ -60,8 +61,8 @@ async function resolveOpenProblems(
   return {
     open: total,
     problems: problems.map((problem) => ({
-      title: problem.title,
-      ...(problem.kindLabel ? { subtitle: problem.kindLabel } : {}),
+      title: clipLabel({ text: problem.title }),
+      ...(problem.kindLabel ? { subtitle: clipLabel({ text: problem.kindLabel }) } : {}),
       tone: toneForSeverity(problem.severity),
     })),
   };
@@ -193,8 +194,8 @@ export async function resolveProblemsOverview({
     rows.push({
       at: new Date(problem.openedAt),
       value: {
-        title: problem.title,
-        ...(problem.kindLabel ? { subtitle: problem.kindLabel } : {}),
+        title: clipLabel({ text: problem.title }),
+        ...(problem.kindLabel ? { subtitle: clipLabel({ text: problem.kindLabel }) } : {}),
         badge: problemSeverityLabel({ severity: problem.severity }),
         tone: toneForSeverity(problem.severity),
         systems: name ? [name] : [],

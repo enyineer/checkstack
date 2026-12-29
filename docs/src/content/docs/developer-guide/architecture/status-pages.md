@@ -58,7 +58,7 @@ Publishing is a one-time, deliberate decision to expose the bound resources' pub
 
 ## Team scoping (RLAC)
 
-A status page is a team-scopable resource (`statuspage.page`). It is created through the standard create-mode flow (`instanceAccess: { by: "create" }` + the owning-team picker), team-owned via the relation-tuple store, and resolvable by name in the Teams admin through the `ResourceResolverRegistry`. `page.read` / `page.manage` gate the authenticated builder (editing and saving drafts, unpublishing); publishing, custom domains and the subscriber list need the separate global `statuspage.publication.manage` rule (capability "Publish status pages"), so a team owner edits a page but cannot put it on the internet; the public read is a separate `published.read` rule, default-granted to the anonymous role (revoke it to switch public status pages off platform-wide). Per-page `visibility` (`public` or `authenticated`) is enforced in the handler on top of that.
+A status page is a team-scopable resource (`statuspage.page`). It is created through the standard create-mode flow (`instanceAccess: { by: "create" }` + the owning-team picker), team-owned via the relation-tuple store, and resolvable by name in the Teams admin through the `ResourceResolverRegistry`. `page.read` / `page.manage` gate the authenticated builder (editing and saving drafts, unpublishing); publishing, custom domains and the subscriber list need the separate global `statuspage.publication.manage` rule (capability "Publish status pages"), so a team owner edits a page but cannot put it on the internet, nor widen the audience of a page that is already published (`publication-gate.ts`); the public read is a separate `published.read` rule, default-granted to the anonymous role (revoke it to switch public status pages off platform-wide). Per-page `visibility` (`public` or `authenticated`) is enforced in the handler on top of that.
 
 ## Custom domains
 
@@ -171,10 +171,13 @@ The contract is in `@checkstack/status-page-backend-api` (`defineWidgetType`, th
 | `binding` | What the widget binds: `"none"` or any kind your plugin defines. The platform never interprets it; it only echoes it to the builder. |
 | `dtoVersion` | Version of the public DTO shape. Every resolved block carries it as `dtoVersion`, so other frontends and custom-domain bundles can branch when the shape changes. Defaults to 1. |
 | `subscriptionCategory` | The email-subscriber category the widget feeds (see [subscriptions](#send-time-scoping-is-the-privacy-boundary)). `{ id, label: Text, defaultEnabled?, publicMessage? }`; the stored id is `<pluginId>.<id>`. |
+| `resolveSurfacedIds` | Which of the given item ids the block surfaces, by the rule of `resolveDetail`. A page resolves all mentions of its texts at once, so read the ids in one query. |
 | `mentionType` + `detailKind` | The cross-entity mention type the widget surfaces and the public detail-page kind a resolved mention links to. Declared by the owning plugin, echoed to the public renderer. |
 | `rendererRemote` | The npm package of the frontend plugin that ships a third-party renderer; validated as a package name. |
 
 `ctx` (`WidgetResolveContext`) carries the trusted `rpcClient`, `cache({ key, loader })` (memoization shared by every widget of one resolve), the visitor's `locale`, the resolve's `now`, an optional abort `signal` and the page's `publishedEnvironmentIds`.
+
+The visitors of a published page share one resolve for 5 seconds through the platform cache, so many visits do not multiply the reads. Whether a visitor may see the page is checked on every request, and an edit or a publish shows at once.
 
 ### The config schema is the builder and the agent contract
 
@@ -488,6 +491,10 @@ Fan-out (`SubscriberService.notifyForSystems`) is driven by the notification pla
 
 The page's scope says nothing about the text or the record itself, so the notifying plugin decides that: `notifyFollowers` takes an `externalBody`, the body for readers without an account. Omitted, they get the same `body`; `null` skips every audience sink. Incidents and maintenances pass `null` for a private record (and when its privacy cannot be read) and for a signed-in-only note, and leave the text out when such an update changed the status.
 
+The notification platform does not call the sink at all when the notification is about a team-private object of another type (a private incident on a visible system). When it cannot find out what is private, the sink counts as failed.
+
+The sink only queues a job, so whoever changed the incident does not wait for the mails. That job finds the recipients and queues one mail job per subscriber row, which is retried on its own. `status_page_sent_mails` remembers who got which `deliveryKey` (with the system id added when a `publicMessage` makes one mail per system), so a job that runs again mails nobody twice.
+
 Two further gates make delivery reflect exactly what the author placed on the page:
 
 - **Per-category.** Only widgets whose `subscriptionCategory` matches the notification contribute to the surfaced set. A category is declared by the plugin that owns the notifications and stored qualified (`incident.incident`, `maintenance.maintenance`, `healthcheck.health`); a notification belongs to the category its source plugin (`sourcePluginId`) declared, so the platform keeps no source-to-category table. A health status change reaches a page only through a HEALTH widget that shows the affected system, an incident only through an incident widget, and so on - so a page that lists a system's incidents but never its health does NOT email health subscribers about it. A source without a category (no widget of its plugin declares one, such as anomalies or SLOs) emails nobody. The public page offers exactly the categories its own blocks feed (`subscriptionCategories` on the published page).
@@ -522,7 +529,7 @@ A deleted system leaves every subscriber filter: status-page subscribes to the d
 
 Defaults for a NEW subscription are all systems and every category whose `defaultEnabled` is not `false` (health is off). A NULL `categories` or NULL `system_ids` means everything.
 
-`subscribe()` CLAMPS its input: invalid categories are dropped (falling back to the defaults), and `systemIds` are filtered to the page's currently-surfaced systems (an all-invalid list falls back to "all systems"). Nothing is ever rejected or reflected back, so the constant, non-enumerable response holds. Re-subscribing an existing address updates its scope in place.
+`subscribe()` CLAMPS its input: invalid categories are dropped (falling back to the defaults), and `systemIds` are filtered to the page's currently-surfaced systems (an all-invalid list falls back to "all systems"). Nothing is ever rejected or reflected back, so the constant, non-enumerable response holds. Subscribing an address that is already active changes nothing at once: the new scope is stored next to the old one (`scope_change_*`) and takes effect when the link mailed to the address is opened, also on a page that does not require verification.
 
 ## Which status pages show a system
 
