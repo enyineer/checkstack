@@ -44,6 +44,7 @@ import {
 import {
   assertValidAssertionSets,
   carryLegacyRules,
+  newCollectorEntries,
   normalizedEntries,
 } from "./assertion-sets";
 import { gradeSatelliteResult } from "./satellite-grading";
@@ -399,27 +400,22 @@ export class HealthCheckService {
   }
 
   async createConfiguration(
-    requested: CreateHealthCheckConfiguration,
+    input: CreateHealthCheckConfiguration,
     options?: WriteTransactionOptions<{ id: string }>,
   ): Promise<HealthCheckConfiguration> {
-    const input: CreateHealthCheckConfiguration = {
-      ...requested,
-      collectors: carryLegacyRules({ collectors: requested.collectors, stored: undefined }),
-    };
     // Rules are validated against each collector's result contract (invalid
     // regex / path / field rejected at save) and stored with stable ids.
-    assertValidAssertionSets({
-      collectors: input.collectors,
-      collectorRegistry: this.collectorRegistry,
-    });
+    const data = {
+      ...input,
+      collectors: newCollectorEntries({
+        collectors: input.collectors,
+        collectorRegistry: this.collectorRegistry,
+      }),
+    };
     assertNoSatellitesForPush({
       strategy: this.registry.getStrategy(input.strategyId),
       satelliteIds: input.assignmentDefaults?.satelliteIds,
     });
-    const data = {
-      ...input,
-      collectors: normalizedEntries(input.collectors),
-    };
     // Generate the id up front: secret extraction keys internal secrets by
     // configuration id, and the raw values must never reach the row insert.
     const id = crypto.randomUUID();
@@ -1287,6 +1283,11 @@ export class HealthCheckService {
       satelliteEnvironmentIds,
       inherit,
     } = props;
+    // The same rule checks as createConfiguration.
+    const collectors = newCollectorEntries({
+      collectors: configuration.collectors,
+      collectorRegistry: this.collectorRegistry,
+    });
 
     // The new assignment inherits every setting the call does not name (or
     // exactly `inherit`), taking the new check's defaults for those.
@@ -1311,7 +1312,7 @@ export class HealthCheckService {
     // secrets can be keyed by it.
     const id = crypto.randomUUID();
     let configToStore = configuration.config;
-    let collectorsToStore = configuration.collectors;
+    let collectorsToStore = collectors;
     // Gate on `this.secrets` alone (see createConfiguration): gating on
     // strategySchema would leave a registered collector's inline secret as
     // plaintext at rest when the strategy is unregistered.
@@ -1321,7 +1322,7 @@ export class HealthCheckService {
         configurationId: id,
         strategySchema,
         config: configuration.config,
-        collectors: configuration.collectors,
+        collectors,
         getCollectorSchema: this.getCollectorSchema,
         internalSecrets: this.secrets.internalSecrets,
       });

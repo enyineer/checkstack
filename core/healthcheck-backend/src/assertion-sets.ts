@@ -166,3 +166,20 @@ export function normalizedEntries(
 ): CollectorConfigEntry[] | undefined {
   return normalizeCollectorEntries(collectors);
 }
+
+/**
+ * The collectors of a check that does not exist yet, ready to store: no rule
+ * is a legacy rule, every rule is valid (else BAD_REQUEST), and every rule has
+ * an id. Every path that inserts a check runs this.
+ */
+export function newCollectorEntries({
+  collectors,
+  collectorRegistry,
+}: {
+  collectors: CollectorConfigEntry[] | undefined;
+  collectorRegistry: Pick<CollectorRegistry, "getCollector">;
+}): CollectorConfigEntry[] | undefined {
+  const entries = carryLegacyRules({ collectors, stored: undefined });
+  assertValidAssertionSets({ collectors: entries, collectorRegistry });
+  return normalizedEntries(entries);
+}
