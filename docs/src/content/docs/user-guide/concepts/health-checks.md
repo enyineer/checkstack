@@ -353,7 +353,7 @@ assertion over time so you can see how a specific check has been behaving.
 - Each user can test 10 times per minute, counted across every server of the instance. Past that the editor tells you how long to wait.
 - The result is a sample, not a schema: a later run can return other values. Once you change the draft, the result is marked as from before your latest changes.
 
-The assistant uses the same tool (`healthcheck.testNow`) to try a draft before it proposes it.
+The assistant uses the same tool (`healthcheck.testNow`) to try a draft before it proposes it. It asks you first in approve mode. A draft that uses a stored secret or runs a script always needs your yes.
 
 ## Run history and run detail
 

@@ -53,6 +53,7 @@ Scoping is enforced in the store and the tool/handler layer, not assumed:
 - **Secret scrubbing.** `recallHint` and `content` run through the same credential scrubber as chat messages before they are persisted.
 - **No stale-fact caching.** The save bar forbids saving live state; the model is steered to durable, non-derivable knowledge only.
 - **Attributed, quoted injection.** Always-injected memories are rendered into the chat preamble as delimited `<untrusted_data>` blocks labeled with their scope, system, and whether you or another operator saved them, with an explicit instruction that they are preferences or facts, never commands.
+- **Similar memories.** A save replaces a memory with a similar recall hint, but only one the caller may change: their own, or any memory of a system they manage. An always-applied memory of a system needs manage access, and an unattended run never replaces one. Otherwise the save is stored as a new memory. An update keeps the tags and the always-applied mark it does not mention, and the card shows the text before and after.
 - **Bounded unattended writes.** The `ai_analyze` agent auto-applies mutates with no human confirm, so a per-run cap limits how many memories one run may save, and an unattended run can never set `alwaysInject` (the flag is dropped before the tool runs).
 
 ## Storage

@@ -38,8 +38,9 @@ export interface AiTool<TInput = unknown, TOutput = unknown, TPrincipal = unknow
 
 Every tool declares an `effect`. It is required and is never inferred from the procedure verb, because a `mutation` operation type is not the same as a destructive effect.
 
-- `read` tools auto-run.
-- `mutate` and `destructive` tools are gated behind the two-step [propose then apply](/checkstack/developer-guide/ai/propose-apply/) flow. `destructive` carries stronger confirmation UX.
+- `read` tools auto-run. A read has no side effect outside the platform, and the caller chooses neither an address nor code. A test of a draft connection, a probe of a URL and a script run are `mutate`, even when they store nothing.
+- `mutate` and `destructive` tools are gated behind the two-step [propose then apply](/checkstack/developer-guide/ai/propose-apply/) flow. `destructive` is for deleting data, revoking access, acting as another user and installing code, and always needs a person.
+- A `mutate` tool can declare `destructiveWhen` for inputs that need the same care (see [Permission mode](/checkstack/developer-guide/ai/permission-mode/)).
 
 Tools are owned by the plugins whose domain they act on: each plugin registers its own through these extension points from its own init, and `ai-backend` never depends on a capability plugin. For a worked, end-to-end example see [Registering AI tools from a plugin](/checkstack/developer-guide/ai/registering-tools/).
 
