@@ -247,6 +247,9 @@ An event starts or resumes a run only when the automation's service account may 
 - **Systems in the payload.** Every id marked with `entityRef("catalog.system")` must be readable (`catalog.system.read`, or a team role). Declare `reads` on the trigger to name something else.
 - **The changed entity.** An event fired by an entity change needs what the entity's [`readRequires`](/checkstack/developer-guide/backend/automations/entity-state-machine/#who-may-read-an-entity) asks for.
 - **`requiredAccessRules`.** Access rules the account must hold, for a payload that comes from a source with a rule of its own. A save that adds such a trigger to an account without the rule is refused.
+- **`visiblePayload`.** Returns the payload as this account may see it, for a payload that carries more than `reads` asks for: a summary drops the objects the account may not read, a check result is left out for an account that may not manage the check. The run, its filter and its conditions only ever get the result.
+
+A trigger whose payload marks no `catalog.system` declares `reads` or `requiredAccessRules`; `scripts/trigger-read-requires.test.ts` enforces it for the bundled plugins. When the platform cannot read the account's access at the moment, nothing is decided: the event is delivered again.
 
 ```ts
 defineTrigger({
