@@ -55,10 +55,10 @@ describe.skipIf(!isIntegrationEnabled())("run statistics over the retention tier
     );
     await testDb.pool.query(
       `INSERT INTO health_check_aggregates (configuration_id, system_id, environment_id, bucket_start, bucket_size,
-         run_count, healthy_count, degraded_count, unhealthy_count, latency_sum_ms, avg_latency_ms, min_latency_ms, max_latency_ms, p95_latency_ms)
+         run_count, healthy_count, degraded_count, unhealthy_count, latency_sum_ms, avg_latency_ms, min_latency_ms, max_latency_ms, p95_latency_ms, tdigest_state)
        SELECT configuration_id, system_id, environment_id, date_trunc('hour', timestamp), 'hourly',
          count(*), count(*) FILTER (WHERE status = 'healthy'), 0, count(*) FILTER (WHERE status = 'unhealthy'),
-         sum(latency_ms), 100, 100, 100, 100
+         sum(latency_ms), 100, 100, 100, 100, jsonb_build_array(100, count(*))
        FROM health_check_runs WHERE system_id = $1 GROUP BY 1, 2, 3, 4`,
       [systemId],
     );
@@ -80,6 +80,10 @@ describe.skipIf(!isIntegrationEnabled())("run statistics over the retention tier
       ...overrides,
     });
 
+  /** Everything but the percentile, which a daily summary cannot give. */
+  const countsOf = (all: Awaited<ReturnType<typeof stats>>) =>
+    JSON.parse(JSON.stringify(all, (key, value) => (key === "p95LatencyMs" ? undefined : value)));
+
   it("keeps an outage in the uptime after its runs, and then its hours, are gone", async () => {
     await assign("shop");
     await seed({ systemId: "shop", since: daysAgo(40), outage: daysAgo(35) });
@@ -90,10 +94,15 @@ describe.skipIf(!isIntegrationEnabled())("run statistics over the retention tier
     expect(await countRows("health_check_runs", `timestamp < now() - interval '8 days'`)).toBe(0);
     expect(await countRows("health_check_aggregates", "bucket_size = 'daily'")).toBeGreaterThan(0);
 
-    expect(await stats()).toEqual(before);
+    const after = await stats();
+    expect(countsOf(after)).toEqual(countsOf(before));
+    // A day without a latency distribution gets no guess.
+    expect(after.shop?.total.p95LatencyMs).toBeUndefined();
+    expect(after.shop?.buckets[0]?.p95LatencyMs).toBeUndefined();
+    expect(after.shop?.buckets.at(-2)?.p95LatencyMs).toBe(100);
     // A second pass finds nothing to fold and changes nothing.
     await runRetentionJob({ db: testDb.db, logger });
-    expect(await stats()).toEqual(before);
+    expect(await stats()).toEqual(after);
 
     // Every run in the raw table would have been counted the same.
     expect(before.shop?.total.runCount).toBe(Math.floor((now.getTime() - daysAgo(40).getTime()) / 600_000) + 1);
@@ -175,6 +184,45 @@ describe.skipIf(!isIntegrationEnabled())("run statistics over the retention tier
     expect(await countRows("health_check_aggregates", "bucket_size = 'daily'")).toBe(0);
     await testDb.pool.query("DROP FUNCTION fail_daily CASCADE");
     await runRetentionJob({ db: testDb.db, logger });
-    expect(await stats()).toEqual(before);
+    expect(countsOf(await stats())).toEqual(countsOf(before));
+  });
+
+  it("the 95th percentile weighs every run, also where only hourly summaries are left", async () => {
+    await assign("shop");
+    // 100 ms, except for two hours of one old and one hour of one recent day.
+    const slowOldDay = daysAgo(10);
+    const slowRecentDay = daysAgo(3);
+    await testDb.pool.query(
+      `INSERT INTO health_check_runs (id, configuration_id, system_id, environment_id, status, latency_ms, timestamp)
+       SELECT gen_random_uuid(), $1, 'shop', 'prod', 'healthy',
+         CASE WHEN at >= $3::timestamp AND at < $3::timestamp + interval '2 hours' THEN 5000
+              WHEN at >= $4::timestamp AND at < $4::timestamp + interval '1 hour' THEN 5000 ELSE 100 END, at
+       FROM generate_series($2::timestamp, $5::timestamp, interval '1 minute') AS at`,
+      [CHECK, daysAgo(12).toISOString(), slowOldDay.toISOString(), slowRecentDay.toISOString(), now.toISOString()],
+    );
+    await testDb.pool.query(
+      `INSERT INTO health_check_aggregates (configuration_id, system_id, environment_id, bucket_start, bucket_size,
+         run_count, healthy_count, degraded_count, unhealthy_count, latency_sum_ms, avg_latency_ms, min_latency_ms, max_latency_ms, p95_latency_ms, tdigest_state)
+       SELECT configuration_id, system_id, environment_id, date_trunc('hour', timestamp), 'hourly',
+         count(*), count(*), 0, 0, sum(latency_ms), avg(latency_ms), min(latency_ms), max(latency_ms), max(latency_ms),
+         jsonb_build_array(min(latency_ms), count(*))
+       FROM health_check_runs GROUP BY 1, 2, 3, 4`,
+    );
+    const window = { startDate: daysAgo(12), maxBuckets: 13 };
+    const before = (await stats(window)).shop;
+    await runRetentionJob({ db: testDb.db, logger });
+    expect(await countRows("health_check_runs", `timestamp < now() - interval '8 days'`)).toBe(0);
+
+    const after = (await stats(window)).shop;
+    expect(after).toEqual(before);
+    expect(after?.total).toMatchObject({ p95LatencyMs: 100, maxLatencyMs: 5000 });
+    // Everything else is there without it.
+    const without = (await stats({ ...window, percentiles: false })).shop;
+    expect(without?.total.p95LatencyMs).toBeUndefined();
+    expect(countsOf({ shop: without! })).toEqual(countsOf({ shop: after! }));
+    const dayOf = (day: Date) => after?.buckets.find(({ start }) => start === day.toISOString())?.p95LatencyMs;
+    // 120 of 1440 runs were slow, against 60 of 1440.
+    expect(dayOf(slowOldDay)).toBe(5000);
+    expect(dayOf(slowRecentDay)).toBe(100);
   });
 });

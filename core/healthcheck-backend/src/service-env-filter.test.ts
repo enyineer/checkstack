@@ -139,7 +139,7 @@ describe("HealthCheckService env filter on per-env queries", () => {
         set: mock(() => ({ where: mock(() => Promise.resolve()) })),
       })),
       delete: mock(() => ({ where: mock(() => Promise.resolve()) })),
-      execute: mock(() => Promise.resolve()),
+      execute: mock(() => Promise.resolve({ rows: [] })),
     };
 
     return {

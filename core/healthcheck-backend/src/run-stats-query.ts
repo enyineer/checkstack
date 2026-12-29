@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, isNull, lt, lte, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
 import {
@@ -11,11 +12,18 @@ import * as schema from "./schema";
 import {
   runStatsBuckets,
   summarizeRunStats,
+  type RunStatsPercentiles,
   type RunStats,
   type RunStatsPart,
 } from "./run-stats.logic";
 
 const HOUR_MS = 3_600_000;
+
+const PercentileRowSchema = z.object({
+  key: z.string(),
+  bucket: z.number().nullable(),
+  p95: z.number().nullable(),
+});
 
 /** The two tables runs are counted from; both have these columns. */
 export type RunStatsTable = typeof healthCheckRuns | typeof healthCheckAggregates;
@@ -71,6 +79,11 @@ function filterConditions({
  *    whole hours fit such buckets.
  *  - Finer buckets, or a status filter (a summary holds no latency per status):
  *    as far back as the assignment keeps its raw runs.
+ *
+ * The 95th percentile is read apart (percentiles cannot be added up): from the
+ * latency of every run that is still stored, and before that from the latency
+ * distribution (t-digest) that each hourly summary carries. A daily summary has
+ * none, so what reaches into one has no percentile.
  */
 export async function readRunStats({
   db,
@@ -79,6 +92,7 @@ export async function readRunStats({
   startDate,
   endDate,
   maxBuckets,
+  percentiles = true,
   now = new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -88,11 +102,13 @@ export async function readRunStats({
   startDate: Date;
   endDate: Date;
   maxBuckets: number;
+  /** `false` skips the one part that reads every latency. */
+  percentiles?: boolean | undefined;
   now?: Date;
 }): Promise<Record<string, RunStats>> {
   const { count, intervalMs } = runStatsBuckets({ startDate, endDate, maxBuckets });
   const statuses = filter.statusFilter?.length ? filter.statusFilter : undefined;
-  const perRun = intervalMs < HOUR_MS || statuses !== undefined;
+  const countPerRun = intervalMs < HOUR_MS || statuses !== undefined;
 
   // Dates in raw SQL go through the column's type, never the session's zone.
   const at = (date: Date) => sql`${sql.param(date, healthCheckRuns.timestamp)}::timestamp`;
@@ -101,9 +117,11 @@ export async function readRunStats({
     sql`coalesce((${systemHealthChecks.retentionConfig}->>${sql.raw(`'${key}'`)})::int, ${DEFAULT_RETENTION_CONFIG[key]}::int)`;
   // Hours folded into a day cannot be left out again, so never past them.
   const rawDays = sql`least(${keptDays("rawRetentionDays")}, ${keptDays("hourlyRetentionDays")})`;
+  /** From this hour on, every raw run is still stored. */
+  const rawKeptSince = sql`(${at(nextHour(now))} - make_interval(days => ${rawDays}))`;
   /** From here on runs are counted one by one, before it from the summaries. */
-  const rawSince = perRun
-    ? sql`(${at(nextHour(now))} - make_interval(days => ${rawDays}))`
+  const rawSince = countPerRun
+    ? rawKeptSince
     : at(nextHour(new Date(now.getTime() - 24 * HOUR_MS)));
 
   const bucketOf = (moment: SQL) =>
@@ -115,11 +133,29 @@ export async function readRunStats({
       eq(systemHealthChecks.systemId, table.systemId),
       eq(systemHealthChecks.configurationId, table.configurationId),
     );
-  // The whole window is a group of its own, so its percentile is exact.
+  // Every bucket, and the whole window.
   const grouping = sql`grouping sets ((1, 2), (1))`;
   const number = (value: SQL) => sql<number>`(${value})::float8`;
 
   const runs = healthCheckRuns;
+  const summaries = healthCheckAggregates;
+  const rawWindow = (since: SQL) =>
+    and(
+      ...filterConditions({ table: runs, filter }),
+      statuses && inArray(runs.status, statuses),
+      gte(runs.timestamp, startDate),
+      lte(runs.timestamp, endDate),
+      // The summary of a partly covered first hour starts before the window
+      // and is left out below, so that hour's runs are counted here.
+      sql`(${runs.timestamp} >= ${since} or ${runs.timestamp} < ${at(nextHour(new Date(startDate.getTime() - 1)))})`,
+    );
+  const summaryWindow = (until: SQL) =>
+    and(
+      ...filterConditions({ table: summaries, filter }),
+      gte(summaries.bucketStart, startDate),
+      lt(summaries.bucketStart, endDate),
+      sql`${summaries.bucketStart} < ${until}`,
+    );
   const rawBucket = bucketOf(sql`${runs.timestamp}`);
   const rawQuery = db
     .select({
@@ -133,27 +169,13 @@ export async function readRunStats({
       latencyCount: number(sql`count(${runs.latencyMs})`),
       minLatencyMs: sql<number | null>`min(${runs.latencyMs})`,
       maxLatencyMs: sql<number | null>`max(${runs.latencyMs})`,
-      p95LatencyMs: sql<
-        number | null
-      >`percentile_disc(0.95) within group (order by ${runs.latencyMs})`,
       firstRunAt: sql<Date>`min(${runs.timestamp})`.mapWith(runs.timestamp),
     })
     .from(runs)
     .leftJoin(systemHealthChecks, assignmentOf(runs))
-    .where(
-      and(
-        ...filterConditions({ table: runs, filter }),
-        statuses && inArray(runs.status, statuses),
-        gte(runs.timestamp, startDate),
-        lte(runs.timestamp, endDate),
-        // The summary of a partly covered first hour starts before the window
-        // and is left out below, so that hour's runs are counted here.
-        sql`(${runs.timestamp} >= ${rawSince} or ${runs.timestamp} < ${at(nextHour(new Date(startDate.getTime() - 1)))})`,
-      ),
-    )
+    .where(rawWindow(rawSince))
     .groupBy(grouping);
 
-  const summaries = healthCheckAggregates;
   const countOf = {
     healthy: summaries.healthyCount,
     degraded: summaries.degradedCount,
@@ -183,22 +205,62 @@ export async function readRunStats({
       ),
       minLatencyMs: sql<number | null>`${latency(sql`min(${summaries.minLatencyMs})`)}`,
       maxLatencyMs: sql<number | null>`${latency(sql`max(${summaries.maxLatencyMs})`)}`,
-      p95LatencyMs: sql<number | null>`${latency(sql`max(${summaries.p95LatencyMs})`)}`,
       firstRunAt: sql<Date>`min(${summaries.bucketStart})`.mapWith(summaries.bucketStart),
     })
     .from(summaries)
     .leftJoin(systemHealthChecks, assignmentOf(summaries))
-    .where(
-      and(
-        ...filterConditions({ table: summaries, filter }),
-        gte(summaries.bucketStart, startDate),
-        lt(summaries.bucketStart, endDate),
-        sql`${summaries.bucketStart} < ${rawSince}`,
-      ),
-    )
+    .where(summaryWindow(rawSince))
     .groupBy(grouping);
 
-  const [rawRows, summaryRows] = await Promise.all([rawQuery, summaryQuery]);
+  // How many runs had which latency: one row per value and bucket. A summary
+  // without a distribution gives a row without a value.
+  const storedLatencies = sql`
+    select ${keyOf(runs)} as key, ${rawBucket} as bucket, ${runs.latencyMs}::float8 as value, 1::float8 as n
+    from ${runs} left join ${systemHealthChecks} on ${assignmentOf(runs)}
+    where ${rawWindow(rawKeptSince)} and ${runs.latencyMs} is not null
+  `;
+  const summarizedLatencies = sql`
+    select ${keyOf(summaries)}, ${bucketOf(sql`${summaries.bucketStart}`)}, centroid.mean, coalesce(centroid.n, 0)
+    from ${summaries} left join ${systemHealthChecks} on ${assignmentOf(summaries)}
+    left join lateral (
+      select max(entry::float8) filter (where position % 2 = 1) as mean,
+             max(entry::float8) filter (where position % 2 = 0) as n
+      from jsonb_array_elements_text(${summaries.tdigestState}) with ordinality as pair(entry, position)
+      group by (position - 1) / 2
+    ) as centroid on true
+    where ${summaryWindow(rawKeptSince)} and ${summaries.avgLatencyMs} is not null
+  `;
+  const reached = (scope: SQL) => sql`
+    sum(n) over (partition by ${scope} order by value) >= ceil(0.95 * sum(n) over (partition by ${scope}) - 1e-9)
+  `;
+  const p95 = (isReached: SQL) =>
+    sql`case when bool_or(value is null) then null else round(min(value) filter (where ${isReached})) end::float8`;
+  const percentileQuery = sql`
+    with latencies as materialized (
+      select key, bucket, value, sum(n) as n
+      from (${statuses ? storedLatencies : sql`${storedLatencies} union all ${summarizedLatencies}`}) as latency
+      group by key, bucket, value
+    ), ranked as (
+      select key, bucket, value, ${reached(sql`key, bucket`)} as in_bucket, ${reached(sql`key`)} as in_window
+      from latencies
+    )
+    select key, bucket, ${p95(sql`in_bucket`)} as p95 from ranked group by key, bucket
+    union all
+    select key, null, ${p95(sql`in_window`)} from ranked group by key
+  `;
+
+  const [rawRows, summaryRows, percentileRows] = await Promise.all([
+    rawQuery,
+    summaryQuery,
+    percentiles ? db.execute(percentileQuery).then(({ rows }) => rows) : [],
+  ]);
+  const p95ByKey = new Map<string, RunStatsPercentiles>();
+  for (const row of percentileRows) {
+    const { key, bucket, p95: value } = PercentileRowSchema.parse(row);
+    if (value === null) continue;
+    const known = p95ByKey.get(key) ?? new Map<number | null, number>();
+    p95ByKey.set(key, known.set(bucket, value));
+  }
   const byKey = new Map<string, RunStatsPart[]>();
   for (const { key, ...part } of [...rawRows, ...summaryRows]) {
     // A status filter can leave a summary without a run to count.
@@ -210,7 +272,13 @@ export async function readRunStats({
   return Object.fromEntries(
     [...byKey].map(([key, parts]) => [
       key,
-      summarizeRunStats({ parts, startDate, endDate, maxBuckets }),
+      summarizeRunStats({
+        parts,
+        percentiles: p95ByKey.get(key),
+        startDate,
+        endDate,
+        maxBuckets,
+      }),
     ]),
   );
 }

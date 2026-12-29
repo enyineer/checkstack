@@ -252,12 +252,6 @@ export interface AssignmentDefaultsPropagation {
 }
 
 /**
- * Narrow a migrated config (typed `unknown` by the versioning chain) to a
- * spreadable record. Every registered strategy/collector config schema is an
- * object, so a successfully validated value is always object-shaped at
- * runtime; this guard keeps the type-level handling cast-free.
- */
-/**
  * Refuse thresholds that can never be reached. A value that is already stored
  * may be sent back unchanged: it was accepted once and is lowered when read.
  */
@@ -294,6 +288,12 @@ function assertRetentionOrder({
   }
 }
 
+/**
+ * Narrow a migrated config (typed `unknown` by the versioning chain) to a
+ * spreadable record. Every registered strategy/collector config schema is an
+ * object, so a successfully validated value is always object-shaped at
+ * runtime; this guard keeps the type-level handling cast-free.
+ */
 function isConfigRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -2904,8 +2904,10 @@ export class HealthCheckService {
     endDate: Date;
     environmentIds?: string[];
     maxBuckets?: number;
+    /** `false` leaves `p95LatencyMs` out. */
+    percentiles?: boolean;
   }): Promise<Record<string, RunStats>> {
-    const { systemIds, startDate, endDate, environmentIds, maxBuckets = 24 } = props;
+    const { systemIds, startDate, endDate, environmentIds, maxBuckets = 24, percentiles } = props;
     if (systemIds.length === 0) return {};
     return readRunStats({
       db: this.db,
@@ -2914,6 +2916,7 @@ export class HealthCheckService {
       startDate,
       endDate,
       maxBuckets,
+      percentiles,
     });
   }
 

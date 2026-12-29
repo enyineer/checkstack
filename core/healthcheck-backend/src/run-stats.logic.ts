@@ -12,7 +12,7 @@
 
 /** What the database counted for one bucket, from one source of runs. */
 export interface RunStatsPart {
-  /** Bucket index; `null` = the whole window (exact percentiles). */
+  /** Bucket index; `null` = the whole window. */
   bucket: number | null;
   runCount: number;
   healthy: number;
@@ -23,10 +23,12 @@ export interface RunStatsPart {
   latencyCount: number;
   minLatencyMs: number | null;
   maxLatencyMs: number | null;
-  p95LatencyMs: number | null;
   /** When the oldest counted run (or hourly / daily summary) started. */
   firstRunAt: Date;
 }
+
+/** The 95th percentile of the latency per bucket index; `null` = the whole window. */
+export type RunStatsPercentiles = Map<number | null, number>;
 
 /** The uniform buckets of a window. */
 export function runStatsBuckets({
@@ -91,7 +93,13 @@ function uptimePct({
 }
 
 /** Combine parts that count different runs. */
-function foldParts(parts: RunStatsPart[]): RunStatsTotal {
+function foldParts({
+  parts,
+  p95LatencyMs,
+}: {
+  parts: RunStatsPart[];
+  p95LatencyMs: number | undefined;
+}): RunStatsTotal {
   const sum = (pick: (part: RunStatsPart) => number) =>
     parts.reduce((total, part) => total + pick(part), 0);
   const known = (pick: (part: RunStatsPart) => number | null) =>
@@ -101,9 +109,6 @@ function foldParts(parts: RunStatsPart[]): RunStatsTotal {
   const latencyCount = sum((part) => part.latencyCount);
   const min = known((part) => part.minLatencyMs);
   const max = known((part) => part.maxLatencyMs);
-  // Percentiles cannot be added up: the highest one is the upper bound, as in
-  // the hourly and daily summaries.
-  const p95 = known((part) => part.p95LatencyMs);
   return {
     runCount,
     healthy,
@@ -115,17 +120,19 @@ function foldParts(parts: RunStatsPart[]): RunStatsTotal {
       : {}),
     ...(min.length > 0 ? { minLatencyMs: Math.min(...min) } : {}),
     ...(max.length > 0 ? { maxLatencyMs: Math.max(...max) } : {}),
-    ...(p95.length > 0 ? { p95LatencyMs: Math.max(...p95) } : {}),
+    ...(p95LatencyMs === undefined ? {} : { p95LatencyMs }),
   };
 }
 
 export function summarizeRunStats({
   parts,
+  percentiles,
   startDate,
   endDate,
   maxBuckets,
 }: {
   parts: RunStatsPart[];
+  percentiles?: RunStatsPercentiles | undefined;
   startDate: Date;
   endDate: Date;
   maxBuckets: number;
@@ -139,7 +146,10 @@ export function summarizeRunStats({
   const buckets = [...byBucket.entries()]
     .toSorted(([a], [b]) => a - b)
     .map(([index, bucketParts]): RunStatsBucket => {
-      const { minLatencyMs: _min, maxLatencyMs: _max, ...counts } = foldParts(bucketParts);
+      const { minLatencyMs: _min, maxLatencyMs: _max, ...counts } = foldParts({
+        parts: bucketParts,
+        p95LatencyMs: percentiles?.get(index),
+      });
       const start = startDate.getTime() + index * intervalMs;
       return {
         start: new Date(start).toISOString(),
@@ -152,7 +162,7 @@ export function summarizeRunStats({
     window: { start: startDate.toISOString(), end: endDate.toISOString() },
     bucketIntervalSeconds: Math.round(intervalMs / 1000),
     ...(first.length > 0 ? { firstRunAt: new Date(Math.min(...first)).toISOString() } : {}),
-    total: foldParts(whole),
+    total: foldParts({ parts: whole, p95LatencyMs: percentiles?.get(null) }),
     buckets,
   };
 }

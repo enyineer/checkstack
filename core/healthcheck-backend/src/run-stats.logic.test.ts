@@ -16,7 +16,6 @@ function part(overrides: Partial<RunStatsPart>): RunStatsPart {
     latencyCount: 0,
     minLatencyMs: null,
     maxLatencyMs: null,
-    p95LatencyMs: null,
     firstRunAt: startDate,
     ...overrides,
   };
@@ -35,15 +34,18 @@ describe("summarizeRunStats", () => {
   test("adds up the summaries and the runs of one window", () => {
     const stats = summarizeRunStats({
       ...window,
+      percentiles: new Map([[null, 350], [0, 300]]),
       parts: [
-        part({ runCount: 3, healthy: 2, unhealthy: 1, latencySumMs: 600, latencyCount: 3, minLatencyMs: 100, maxLatencyMs: 300, p95LatencyMs: 300 }),
-        part({ runCount: 1, degraded: 1, latencySumMs: 400, latencyCount: 1, minLatencyMs: 400, maxLatencyMs: 400, p95LatencyMs: 400, firstRunAt: new Date("2026-06-10T03:00:00Z") }),
+        part({ bucket: 0, runCount: 3, healthy: 3 }),
+        part({ runCount: 3, healthy: 2, unhealthy: 1, latencySumMs: 600, latencyCount: 3, minLatencyMs: 100, maxLatencyMs: 300 }),
+        part({ runCount: 1, degraded: 1, latencySumMs: 400, latencyCount: 1, minLatencyMs: 400, maxLatencyMs: 400, firstRunAt: new Date("2026-06-10T03:00:00Z") }),
       ],
     });
     expect(stats.total).toEqual({
       runCount: 4, healthy: 2, degraded: 1, unhealthy: 1, uptimePct: 50,
-      avgLatencyMs: 250, minLatencyMs: 100, maxLatencyMs: 400, p95LatencyMs: 400,
+      avgLatencyMs: 250, minLatencyMs: 100, maxLatencyMs: 400, p95LatencyMs: 350,
     });
+    expect(stats.buckets[0]?.p95LatencyMs).toBe(300);
     expect(stats.window).toEqual({ start: startDate.toISOString(), end: endDate.toISOString() });
     expect(stats.firstRunAt).toBe(startDate.toISOString());
   });

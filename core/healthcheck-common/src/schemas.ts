@@ -685,6 +685,7 @@ export const RunStatsBucketSchema = z.object({
   /** Percent of runs healthy, 0-100. */
   uptimePct: z.number(),
   avgLatencyMs: z.number().optional(),
+  /** Absent when the time is so old that only daily summaries are left. */
   p95LatencyMs: z.number().optional(),
 });
 
@@ -706,6 +707,7 @@ export const RunStatsSchema = z.object({
     avgLatencyMs: z.number().optional(),
     minLatencyMs: z.number().optional(),
     maxLatencyMs: z.number().optional(),
+    /** Absent when a part of the window is so old that only daily summaries are left. */
     p95LatencyMs: z.number().optional(),
   }),
   buckets: z.array(RunStatsBucketSchema),

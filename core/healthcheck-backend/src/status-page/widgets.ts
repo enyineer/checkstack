@@ -510,6 +510,8 @@ async function uptimeMap(
         ? { environmentIds: ctx.publishedEnvironmentIds }
         : {}),
       maxBuckets: 1,
+      // Only the uptime is shown.
+      percentiles: false,
     });
   for (const systemId of ids) {
     const s = stats[systemId];
