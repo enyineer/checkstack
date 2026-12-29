@@ -475,8 +475,9 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
     // Parse latency statistics (format varies by OS)
     // macOS: round-trip min/avg/max/stddev = 0.043/0.059/0.082/0.016 ms
     // Linux: rtt min/avg/max/mdev = 0.039/0.049/0.064/0.009 ms
+    // BusyBox (Alpine): round-trip min/avg/max = 0.053/0.066/0.081 ms
     const latencyMatch = output.match(
-      /(?:round-trip|rtt) min\/avg\/max\/(?:std-dev|stddev|mdev) = ([\d.]+)\/([\d.]+)\/([\d.]+)/,
+      /(?:round-trip|rtt) min\/avg\/max(?:\/(?:std-dev|stddev|mdev))? = ([\d.]+)\/([\d.]+)\/([\d.]+)/,
     );
 
     let minLatency: number | undefined;
