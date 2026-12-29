@@ -383,7 +383,7 @@ export const notificationContract = {
       label: "Get deliveries",
       effect: "read",
       description:
-        "List per-channel delivery attempts (email, chat, webhook and so on) with their success or failure outcome, newest first. Use this to find out why a notification did not arrive; optionally scope to one notification id.",
+        "List per-channel delivery attempts (email, chat, webhook and so on) with their success or failure outcome, newest first. Use this to find out why a notification did not arrive; optionally scope to one notification id. A `success` with an `errorMessage` was not delivered: nothing was sent because it was no longer needed, for example a phone call about an alert somebody already acknowledged, and the message says why.",
     },
     userType: "user",
     access: [notificationAccess.admin],
@@ -391,7 +391,10 @@ export const notificationContract = {
     .input(ListDeliveryAttemptsInputSchema)
     .output(
       PaginatedResult(DeliveryAttemptSchema).extend({
-        /** Exact per-outcome counts across ALL pages for the same filters. */
+        /**
+         * Exact per-outcome counts across ALL pages for the same filters.
+         * `success` includes what was no longer needed and never sent.
+         */
         statusCounts: z
           .object({ success: z.number(), failure: z.number() })
           .optional(),

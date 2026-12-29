@@ -127,8 +127,9 @@ export type ListNotificationsInput = z.infer<typeof ListNotificationsInputSchema
 // --- Delivery attempt schemas ---
 
 /**
- * Outcome of one external `strategy.send(...)` call. Visibility-only —
- * `failure` here is a final, surfaced outcome (no retries in v1).
+ * Outcome of one external `strategy.send(...)` call. `success` with an
+ * `errorMessage` means that nothing was sent, because it was no longer needed
+ * (somebody already took care of the alert); the message says why.
  */
 export const DeliveryAttemptStatusSchema = z.enum(["success", "failure"]);
 export type DeliveryAttemptStatus = z.infer<typeof DeliveryAttemptStatusSchema>;
@@ -145,7 +146,12 @@ export const DeliveryAttemptSchema = z.object({
   attemptedAt: z.coerce.date(),
   status: DeliveryAttemptStatusSchema,
   /** Sanitized via `extractErrorMessage` on the backend before persistence. */
-  errorMessage: z.string().nullable(),
+  errorMessage: z
+    .string()
+    .nullable()
+    .describe(
+      "Why it failed. With status `success`: why nothing was sent, because the message was no longer needed. `null` when it was delivered.",
+    ),
   /** Wall-clock duration of the `send()` call in milliseconds. */
   durationMs: z.number().int().min(0),
   /** Who should have got it. `null` when the account no longer exists. */
