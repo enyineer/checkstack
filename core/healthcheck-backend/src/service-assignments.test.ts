@@ -167,6 +167,39 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
     );
   });
 
+  it("sends no check of a system that was just deleted", async () => {
+    associations = ["gone", "kept"].map((systemId) => ({
+      systemId,
+      configurationId: "config-1",
+      satelliteIds: [SATELLITE_ID],
+      enabled: true,
+    }));
+    configs = [
+      {
+        id: "config-1",
+        name: "API health",
+        strategyId: "http",
+        config: {},
+        collectors: null,
+        intervalSeconds: 60,
+        paused: false,
+      },
+    ];
+    const service = new HealthCheckService(
+      createMockDb() as never,
+      { getStrategy: () => undefined } as never,
+      {} as never,
+      undefined,
+      {
+        getSystem: async ({ systemId }: { systemId: string }) =>
+          systemId === "kept" ? { id: systemId, name: "Production API" } : null,
+        resolveSystemEnvironments: async () => [],
+      } as never,
+    );
+    const result = await service.getAssignmentsForSatellite(SATELLITE_ID);
+    expect(result.map(({ systemId }) => systemId)).toEqual(["kept"]);
+  });
+
   it("sends a config stored by an older version in today's shape", async () => {
     associations = [
       { systemId: "system-1", configurationId: "config-1", satelliteIds: [SATELLITE_ID], enabled: true },

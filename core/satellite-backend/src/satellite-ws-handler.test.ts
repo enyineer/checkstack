@@ -1185,6 +1185,51 @@ describe("SatelliteWsHandler", () => {
       expect(msg.policy.network.mode).toBe("allowlist");
       expect(msg.policy.network.allow).toEqual(["10.0.0.1"]);
     });
+
+    it("a policy or lockfile hash changed during the login is never undone by it", async () => {
+      const changed = { ...POLICY, resources: { cpuSeconds: 5 } };
+      let finishRead = () => {};
+      const reading = new Promise<void>((resolve) => {
+        finishRead = resolve;
+      });
+      const read = mock(async () => {
+        await reading;
+        return MOCK_ASSIGNMENTS;
+      });
+      const h = new SatelliteWsHandler(
+        service,
+        { getAssignmentsForSatellite: read } as unknown as ConfigRelay,
+        resultHandler,
+        logger,
+        undefined,
+        {
+          getDesiredLockfileHash: async () => "old-hash",
+        } as unknown as SatelliteScriptPackageSink,
+        undefined,
+        makeSandboxSink().sink,
+      );
+      const ws = createMockWs();
+      const loggingIn = h.onConnection(ws).onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+        }),
+      );
+      while (read.mock.calls.length === 0) await Bun.sleep(1);
+      h.pushSandboxPolicyToAll(changed);
+      h.pushRefreshScriptPackagesToAll("new-hash");
+      expect(ws.messages).toEqual([]);
+      finishRead();
+      await loggingIn;
+
+      const sent = ws.messages.map((message) => JSON.parse(message));
+      expect(sent).toMatchObject([
+        { type: "authenticated", sandboxPolicy: POLICY, scriptPackagesLockfileHash: "old-hash" },
+        { type: "sandbox_policy", policy: changed },
+        { type: "refresh_script_packages", lockfileHash: "new-hash" },
+      ]);
+    });
   });
 
   describe("strategy readiness reporting", () => {

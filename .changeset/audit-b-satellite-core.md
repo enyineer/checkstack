@@ -11,6 +11,8 @@ Satellites and their results stay in line with the server:
 - Deleting a satellite removes it from every check, also when it was the only one. Such a check runs on the server again. Leftovers of satellites deleted earlier are removed when the server starts.
 - A run is recorded at the time the satellite measured it, even when it arrives late or the satellite's clock is wrong, and a result that is sent twice counts once.
 - A run still counts when a secret of its check cannot be read. It is then stored without its details.
+- A satellite no longer runs checks of a system that was just deleted.
+- A script sandbox policy that changes while a satellite connects always applies.
 - Raw responses of a failed check on a satellite are no longer stored.
 
 For plugin authors: `SatelliteCheckBridge` has the new method `getAssignedCheck({ satelliteId, configId })`.

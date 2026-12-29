@@ -3748,24 +3748,25 @@ export class HealthCheckService {
     // systemId. A failed read throws, like the environments below: the values
     // are part of what the check sends, so a made-up name would change it. The
     // metadata rides the assignment so satellite runs
-    // template `{{ system.metadata.<key> }}` identically to local runs.
-    const systemCache = new Map<
-      string,
-      { name: string; metadata: Record<string, unknown> }
-    >();
+    // template `{{ system.metadata.<key> }}` identically to local runs. `null`
+    // means the catalog has no such system.
+    interface AssignedSystem {
+      name: string;
+      metadata: Record<string, unknown>;
+    }
+    const systemCache = new Map<string, AssignedSystem | null>();
     const resolveSystem = async (
       systemId: string,
-    ): Promise<{ name: string; metadata: Record<string, unknown> }> => {
+    ): Promise<AssignedSystem | null> => {
       const cached = systemCache.get(systemId);
       if (cached !== undefined) return cached;
 
-      let resolved: { name: string; metadata: Record<string, unknown> } = {
-        name: systemId,
-        metadata: {},
-      };
-      const system = await this.catalogClient?.getSystem({ systemId });
-      if (system) {
-        resolved = { name: system.name, metadata: system.metadata ?? {} };
+      let resolved: AssignedSystem | null = { name: systemId, metadata: {} };
+      if (this.catalogClient) {
+        const system = await this.catalogClient.getSystem({ systemId });
+        resolved = system
+          ? { name: system.name, metadata: system.metadata ?? {} }
+          : null;
       }
       systemCache.set(systemId, resolved);
       return resolved;
@@ -3791,6 +3792,10 @@ export class HealthCheckService {
 
     const assignments = [];
     for (const { config, ...assoc } of matching) {
+      const system = await resolveSystem(assoc.systemId);
+      // Deleted a moment ago: its assignments are removed separately, so they
+      // can still be here when the satellites are told about the deletion.
+      if (system === null) continue;
       // The assignment decides which environments exist for this check; the
       // satellite decides which of those IT is responsible for. Narrowing in
       // that order is what lets a prod satellite run only prod, and stops any
@@ -3804,7 +3809,6 @@ export class HealthCheckService {
       // empty list would mean "run once without an environment".
       if (slices.length === 0) continue;
       const environments = slices.filter((slice) => slice !== null);
-      const system = await resolveSystem(assoc.systemId);
       assignments.push({
         configId: config.id,
         systemId: assoc.systemId,

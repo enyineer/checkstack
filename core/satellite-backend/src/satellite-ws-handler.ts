@@ -184,6 +184,13 @@ interface SatelliteConnection {
   allowedResults: Set<string>;
   /** Fingerprint of the assignments last sent; undefined until `authenticated`. */
   sentAssignments: string | undefined;
+  /**
+   * What was pushed while the login was still going on, sent right after
+   * `authenticated`. That message carries values read earlier (the sandbox
+   * policy, the lockfile hash) and the agent applies them in the order they
+   * arrive, so a newer value sent ahead of it would be undone.
+   */
+  heldMessages: CoreToSatelliteMessage[];
   /** When the assignments were last read for this socket (monotonic). */
   assignmentsReadAt: number;
   /** The assignments changed since they were last read. */
@@ -479,6 +486,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
           mirrored: Promise.resolve(),
           allowedResults: new Set(),
           sentAssignments: undefined,
+          heldMessages: [],
           assignmentsReadAt: performance.now(),
           assignmentsStale: false,
           refreshing: undefined,
@@ -823,6 +831,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       protocolVersion: SATELLITE_PROTOCOL_VERSION,
       acknowledges: true,
     });
+    for (const held of conn.heldMessages.splice(0)) this.send(conn, held);
     this.logger.info(
       `Satellite authenticated: ${satellite.name} (${satellite.region})`,
     );
@@ -1489,9 +1498,14 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     ];
   }
 
-  /** Send to an authenticated socket, unless it was closed meanwhile. */
+  /**
+   * Send to an authenticated socket, unless it was closed meanwhile. Nothing
+   * goes out ahead of `authenticated`: until then it is held back.
+   */
   private send(conn: SatelliteConnection, message: CoreToSatelliteMessage): void {
-    if (!conn.released) this.sendMessage(conn.ws, message);
+    if (conn.released) return;
+    if (conn.sentAssignments === undefined) conn.heldMessages.push(message);
+    else this.sendMessage(conn.ws, message);
   }
 
   private sendMessage(
