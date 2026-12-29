@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { IngestAuthenticator } from "@checkstack/ingest-utils";
+import { TooManyLookupsError, type IngestAuthenticator } from "@checkstack/ingest-utils";
 import type { WireDatapoint } from "@checkstack/metricstream-common";
 import type * as schema from "../schema";
 import type { MetricIngestSink } from "../sources/ingest-sink";
@@ -157,5 +157,44 @@ describe("metricstream forward capability handler", () => {
 
     const read = await handler.payload.safeParse({ version: 1, data: { nonsense: true } });
     expect(read.ok).toBe(false);
+  });
+
+  /** Knows one token; every other one cannot be checked at the moment. */
+  const busyAuth: IngestAuthenticator = {
+    verify: async (token) => {
+      if (token !== "ckms_good") throw new TooManyLookupsError();
+      return { ok: true, resourceId: "stream-1", tokenId: "good-id" };
+    },
+  };
+
+  it("accepts nothing of a batch when one of its tokens cannot be checked", async () => {
+    const { sink, calls } = recordingSink();
+    const handler = build(sink, busyAuth);
+
+    // The satellite sends the whole batch again, so no group may be in already.
+    await expect(
+      handler.handleTelemetryBatch!({
+        satelliteId: "sat-a",
+        payload: [
+          { streamToken: "ckms_good", datapoints: [dp("cpu", 1)] },
+          { streamToken: "ckms_new", datapoints: [dp("cpu", 2)] },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(TooManyLookupsError);
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps the ack of an accepted batch when a drop's token cannot be checked", async () => {
+    const { sink, calls } = recordingSink();
+    const handler = build(sink, busyAuth);
+
+    const outcome = await handler.handleTelemetryBatch!({
+      satelliteId: "sat-a",
+      payload: [{ streamToken: "ckms_good", datapoints: [dp("cpu", 1)] }],
+      droppedByGroup: { ckms_new: 3 },
+    });
+
+    expect(outcome).toEqual({ accepted: 1, rejected: 0 });
+    expect(calls).toHaveLength(1);
   });
 });
