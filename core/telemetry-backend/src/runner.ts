@@ -12,6 +12,7 @@
  */
 
 import { extractErrorMessage, type Logger } from "@checkstack/common";
+import { runBounded } from "./run-bounded";
 import { createBoundSink } from "./bound-sink";
 import {
   createGuardedFetch,
@@ -94,115 +95,130 @@ export function createPullRunner({
   /** DNS resolver seam for the guarded fetch (tests inject a stub). */
   lookupFn?: GuardedLookupFn;
 }): PullRunner {
-  return {
-    async run({ sourceId }) {
-      const row = await store.load(sourceId);
-      // Stale fire (reconcile will cancel it): gone, disabled, or satellite-bound.
-      if (!row || !row.enabled || row.satelliteId) return;
+  /**
+   * Pod-local bookkeeping, never read as state: a schedule fires on its interval
+   * even while the previous run is still waiting for a slow target. Skipping
+   * that fire keeps one source from taking every worker slot of this pod.
+   */
+  const running = new Set<string>();
 
-      const type = sourceRegistry.get(row.sourceTypeId);
-      if (!type?.pull) return;
-      const pull = type.pull;
-      // A non-null binding of the narrowed row, so the nested closure below keeps
-      // it non-null (control-flow narrowing does not cross a function boundary).
-      const runRow = row;
+  async function runSource(sourceId: string): Promise<void> {
+    const row = await store.load(sourceId);
+    // Stale fire (reconcile will cancel it): gone, disabled, or satellite-bound.
+    if (!row || !row.enabled || row.satelliteId) return;
 
-      /**
-       * Record a run failure, then best-effort-invoke the type's `onRunFailure`
-       * health hook with the just-stored consecutive-failure count. A throw in
-       * the hook is logged and never affects run bookkeeping. `config` is the
-       * STORED config (secret markers unresolved) per the hook contract.
-       */
-      async function recordFailure(rawMessage: string): Promise<void> {
-        const message = truncateError(rawMessage);
-        const { consecutiveFailures } = await store.markFailure({
-          sourceId,
-          at: now(),
+    const type = sourceRegistry.get(row.sourceTypeId);
+    if (!type?.pull) return;
+    const pull = type.pull;
+    // A non-null binding of the narrowed row, so the nested closure below keeps
+    // it non-null (control-flow narrowing does not cross a function boundary).
+    const runRow = row;
+
+    /**
+     * Record a run failure, then best-effort-invoke the type's `onRunFailure`
+     * health hook with the just-stored consecutive-failure count. A throw in
+     * the hook is logged and never affects run bookkeeping. `config` is the
+     * STORED config (secret markers unresolved) per the hook contract.
+     */
+    async function recordFailure(rawMessage: string): Promise<void> {
+      const message = truncateError(rawMessage);
+      const { consecutiveFailures } = await store.markFailure({
+        sourceId,
+        at: now(),
+        error: message,
+      });
+      if (!pull.onRunFailure) return;
+      try {
+        await pull.onRunFailure({
+          sourceId: runRow.id,
+          sourceName: runRow.name,
+          config: runRow.config,
           error: message,
+          consecutiveFailures,
+          bindings: runRow.bindings,
         });
-        if (!pull.onRunFailure) return;
+      } catch (error) {
+        logger.warn(
+          `telemetry: pull onRunFailure hook failed for ${sourceId}: ${String(error)}`,
+        );
+      }
+    }
+
+    let config: unknown;
+    try {
+      const resolved = await secretStore.resolve({
+        config: row.config,
+        sourceId: row.id,
+      });
+      config = await type.config.parseStoredAssumingV1({
+        rawData: resolved,
+        onBoundViolation: ({ paths }) =>
+          logger.debug(
+            `telemetry: source ${row.id} config is above a newer limit at: ${paths.join(", ")}. Its values keep working as stored.`,
+          ),
+      });
+    } catch (error) {
+      await recordFailure(`config resolution failed: ${extractErrorMessage(error)}`);
+      return;
+    }
+
+    const { sink } = createBoundSink({
+      bindings: row.bindings,
+      sinkRegistry,
+      sourceRef: { sourceId: row.id, sourceTypeId: row.sourceTypeId },
+      now,
+    });
+    const fetchImpl = createGuardedFetch({
+      logger,
+      ...(lookupFn === undefined ? {} : { lookupFn }),
+    });
+
+    try {
+      const outcome = await runBounded({
+        timeoutMs,
+        timeoutMessage: `pull run timed out after ${timeoutMs}ms`,
+        run: async (abortSignal) =>
+          pull.execute({
+            config,
+            sink,
+            fetch: fetchImpl,
+            logger,
+            abortSignal,
+          }),
+      });
+      if (outcome?.summary) {
+        logger.debug(`telemetry: pull run ${sourceId}: ${outcome.summary}`);
+      }
+      const { recovered } = await store.markSuccess({ sourceId, at: now() });
+      // A success that cleared a non-zero failure count is the FIRST success
+      // after failures - fire the recovery hook (best-effort) exactly once.
+      if (recovered && pull.onRunRecovery) {
         try {
-          await pull.onRunFailure({
-            sourceId: runRow.id,
-            sourceName: runRow.name,
-            config: runRow.config,
-            error: message,
-            consecutiveFailures,
-            bindings: runRow.bindings,
+          await pull.onRunRecovery({
+            sourceId: row.id,
+            sourceName: row.name,
+            config: row.config,
+            bindings: row.bindings,
           });
         } catch (error) {
           logger.warn(
-            `telemetry: pull onRunFailure hook failed for ${sourceId}: ${String(error)}`,
+            `telemetry: pull onRunRecovery hook failed for ${sourceId}: ${String(error)}`,
           );
         }
       }
+    } catch (error) {
+      await recordFailure(extractErrorMessage(error));
+    }
+  }
 
-      let config: unknown;
+  return {
+    async run({ sourceId }) {
+      if (running.has(sourceId)) return;
+      running.add(sourceId);
       try {
-        const resolved = await secretStore.resolve({
-          config: row.config,
-          sourceId: row.id,
-        });
-        config = await type.config.parseStoredAssumingV1({
-          rawData: resolved,
-          onBoundViolation: ({ paths }) =>
-            logger.debug(
-              `telemetry: source ${row.id} config is above a newer limit at: ${paths.join(", ")}. Its values keep working as stored.`,
-            ),
-        });
-      } catch (error) {
-        await recordFailure(`config resolution failed: ${extractErrorMessage(error)}`);
-        return;
-      }
-
-      const { sink } = createBoundSink({
-        bindings: row.bindings,
-        sinkRegistry,
-        sourceRef: { sourceId: row.id, sourceTypeId: row.sourceTypeId },
-        now,
-      });
-      const fetchImpl = createGuardedFetch({
-        logger,
-        ...(lookupFn === undefined ? {} : { lookupFn }),
-      });
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-      try {
-        const outcome = await pull.execute({
-          config,
-          sink,
-          fetch: fetchImpl,
-          logger,
-          abortSignal: controller.signal,
-        });
-        if (outcome?.summary) {
-          logger.debug(`telemetry: pull run ${sourceId}: ${outcome.summary}`);
-        }
-        const { recovered } = await store.markSuccess({ sourceId, at: now() });
-        // A success that cleared a non-zero failure count is the FIRST success
-        // after failures - fire the recovery hook (best-effort) exactly once.
-        if (recovered && pull.onRunRecovery) {
-          try {
-            await pull.onRunRecovery({
-              sourceId: row.id,
-              sourceName: row.name,
-              config: row.config,
-              bindings: row.bindings,
-            });
-          } catch (error) {
-            logger.warn(
-              `telemetry: pull onRunRecovery hook failed for ${sourceId}: ${String(error)}`,
-            );
-          }
-        }
-      } catch (error) {
-        const message = controller.signal.aborted
-          ? `pull run timed out after ${timeoutMs}ms`
-          : extractErrorMessage(error);
-        await recordFailure(message);
+        await runSource(sourceId);
       } finally {
-        clearTimeout(timer);
+        running.delete(sourceId);
       }
     },
   };

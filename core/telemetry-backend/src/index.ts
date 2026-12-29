@@ -10,6 +10,7 @@ import {
 import {
   createTelemetrySecretReferenceContributor,
 } from "./secret-usage-contributor";
+import { satelliteHooks } from "@checkstack/satellite-common";
 import {
   satelliteCapabilityExtensionPoint,
 } from "@checkstack/satellite-backend-api";
@@ -352,10 +353,20 @@ export default createBackendPlugin({
         advisoryLock,
         secrets,
         logger,
+        onHook,
         initResult,
       }) => {
         const { internal: internalSecrets } = secrets;
         const { telemetry, inheritance } = initResult;
+        onHook({
+          hook: satelliteHooks.satelliteRemoved,
+          listener: ({ satelliteId }) => telemetry.satelliteRemoved({ satelliteId }),
+          options: {
+            mode: "work-queue",
+            workerGroup: "satellite-cleanup",
+            staleAfterSeconds: "never",
+          },
+        });
         // Every source type is registered now: secrets an older release stored
         // in the clear move into the secret store before the first run.
         await runUpgradeStep({

@@ -30,6 +30,7 @@ import {
   secret,
   Versioned,
   extractErrorMessage,
+  withConfigMeta,
 } from "@checkstack/common";
 import { z } from "zod";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
@@ -95,9 +96,13 @@ export const SCRAPE_FAILING_THRESHOLD = 3;
  * `${{ secrets.NAME }}` reference resolved at run time.
  */
 export const PrometheusScrapeConfigSchema = z.object({
-  url: ScrapeTargetUrlSchema.describe(
-    "Prometheus text-exposition endpoint to scrape (e.g. https://app.internal:9090/metrics).",
-  ),
+  // A stored token is not sent to a changed address (see `x-destination`).
+  url: withConfigMeta({
+    schema: ScrapeTargetUrlSchema.describe(
+      "Prometheus text-exposition endpoint to scrape (e.g. https://app.internal:9090/metrics).",
+    ),
+    meta: { "x-destination": true },
+  }),
   timeoutMs: field
     .duration({
       label: "Timeout",
@@ -163,6 +168,9 @@ async function resolveBearer({
   return configuredBearer;
 }
 
+/** The target answered, but not with metrics that can be read. */
+class ScrapeResponseError extends Error {}
+
 /**
  * Execute one scrape run against the instance's config and emit the produced
  * metric points through the bound sink. Split out (and given injectable `now` /
@@ -209,15 +217,28 @@ export async function executePrometheusPull({
   else abortSignal.addEventListener("abort", onParentAbort, { once: true });
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
 
-  let response: Response;
+  let text: string;
   try {
     const headers: Record<string, string> = { accept: "text/plain" };
     if (bearer) headers.authorization = `Bearer ${bearer}`;
-    response = await guardedFetch(config.url, {
+    const response = await guardedFetch(config.url, {
       headers,
       signal: controller.signal,
     });
+    if (!response.ok) {
+      // A non-2xx means the metrics could not be collected - a transport failure
+      // for a SCRAPE (unlike a health-check collector asserting on a status code).
+      await response.body?.cancel();
+      throw new ScrapeResponseError(`scrape returned HTTP ${response.status}`);
+    }
+    // Inside the time limit: a target can stall in the middle of its answer.
+    text = await readCappedText({
+      response,
+      maxBytes,
+      makeError: (message) => new ScrapeResponseError(message),
+    });
   } catch (error) {
+    if (error instanceof ScrapeResponseError) throw error;
     if (controller.signal.aborted) {
       throw new Error(`scrape timed out after ${config.timeoutMs}ms`);
     }
@@ -227,14 +248,6 @@ export async function executePrometheusPull({
     abortSignal.removeEventListener("abort", onParentAbort);
   }
 
-  if (!response.ok) {
-    // A non-2xx means the metrics could not be collected - a transport failure
-    // for a SCRAPE (unlike a health-check collector asserting on a status code).
-    await response.body?.cancel();
-    throw new Error(`scrape returned HTTP ${response.status}`);
-  }
-
-  const text = await readCappedText({ response, maxBytes });
   const parsed = parsePrometheusText({ text, now: now() });
   const { kept, seriesCount } = capScrapeSeries({
     datapoints: parsed.datapoints,

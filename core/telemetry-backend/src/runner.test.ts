@@ -173,6 +173,43 @@ describe("createPullRunner", () => {
     expect(calls.failures[0]).toContain("timed out");
   });
 
+  it("records a timeout even when the run ignores the abort", async () => {
+    const { store, calls } = fakeStore(row);
+    const runner = createPullRunner({
+      store,
+      sourceRegistry: registryFor(() => new Promise(() => {})),
+      sinkRegistry: emptySinkRegistry,
+      secretStore: passthroughSecrets,
+      logger: createMockLogger(),
+      timeoutMs: 5,
+    });
+    await runner.run({ sourceId: "src-1" });
+    expect(calls.failures).toEqual(["pull run timed out after 5ms"]);
+  });
+
+  it("skips a fire while the previous run of the source is still going", async () => {
+    const { store, calls } = fakeStore(row);
+    const gate = Promise.withResolvers<void>();
+    let started = 0;
+    const runner = createPullRunner({
+      store,
+      sourceRegistry: registryFor(() => {
+        started += 1;
+        return gate.promise;
+      }),
+      sinkRegistry: emptySinkRegistry,
+      secretStore: passthroughSecrets,
+      logger: createMockLogger(),
+    });
+    const first = runner.run({ sourceId: "src-1" });
+    await runner.run({ sourceId: "src-1" });
+    gate.resolve();
+    await first;
+    expect(started).toBe(1);
+    await runner.run({ sourceId: "src-1" });
+    expect(calls.success).toBe(2);
+  });
+
   it("skips a disabled / gone / satellite-bound source", async () => {
     const disabled = { ...row, enabled: false };
     const { store, calls } = fakeStore(disabled);

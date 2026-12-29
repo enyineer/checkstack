@@ -134,7 +134,7 @@ Syslog ingestion is a configurable **source** bound to a stream, not an environm
 - **TLS** (optional) - filesystem paths to a certificate and private key mounted into the Checkstack container. When both are set the listener serves syslog over TLS. Paths, not inline PEM, so infrastructure can mount the material as a volume.
 - **Max connections** - a ceiling on concurrent inbound connections.
 
-The source binds to this one stream, so every RFC 5424 line received on the port is stored in it - there is no per-message token. On Kubernetes (per-pod network namespaces) every Checkstack pod binds the port and a Service or load balancer distributes connections across them, just like the HTTP endpoints. On a shared host network only one pod can hold the port; the others record `EADDRINUSE` as the source's last error, which is expected.
+The source binds to this one stream, so every RFC 5424 line received on the port is stored in it - there is no per-message token. On Kubernetes (per-pod network namespaces) every Checkstack pod binds the port and a Service or load balancer distributes connections across them, just like the HTTP endpoints. On a shared host network one process holds the port, and another one takes over within a minute when it stops.
 
 > [!NOTE]
 > A syslog source owns a whole port and routes everything on it to one stream. To split syslog traffic across streams, add one source per stream on a distinct port.

@@ -79,6 +79,8 @@ function row(overrides: Partial<ListenerRow> = {}): ListenerRow {
     enabled: true,
     config: {},
     bindings: [{ signal: "logs", streamId: "stream-1" }],
+    consecutiveFailures: 0,
+    lastRunAt: null,
     ...overrides,
   };
 }
@@ -97,7 +99,21 @@ function fakeStore(rows: ListenerRow[]): {
     store: {
       listStartable: async () => [...map.values()].filter((r) => r.enabled),
       get: async (id) => map.get(id) ?? null,
-      markFailure: async ({ sourceId }) => void failures.push(sourceId),
+      markFailure: async ({ sourceId, at }) => {
+        failures.push(sourceId);
+        const held = map.get(sourceId);
+        if (held) {
+          map.set(sourceId, {
+            ...held,
+            consecutiveFailures: held.consecutiveFailures + 1,
+            lastRunAt: at,
+          });
+        }
+      },
+      markListening: async ({ sourceId, at }) => {
+        const held = map.get(sourceId);
+        if (held) map.set(sourceId, { ...held, consecutiveFailures: 0, lastRunAt: at });
+      },
     },
   };
 }
@@ -142,12 +158,14 @@ function manager({
   bus,
   onStart,
   instanceRuntime = defaultInstance,
+  portTakenGraceMs = 0,
 }: {
   rows: ListenerRow[];
   counters: { starts: number; stops: number };
   bus?: EventBus;
   onStart?: (ctx: TelemetryListenerContext) => void;
   instanceRuntime?: InstanceRuntime;
+  portTakenGraceMs?: number;
 }) {
   const { store, map, failures } = fakeStore(rows);
   const mgr = createListenerManager({
@@ -158,6 +176,7 @@ function manager({
     instanceRuntime,
     eventBus: bus,
     logger: createMockLogger(),
+    portTakenGraceMs,
   });
   return { mgr, map, failures };
 }
@@ -277,5 +296,108 @@ describe("ListenerManager", () => {
     await mgr.stop();
     expect(counters.stops).toBe(1);
     expect(unsubscribed()).toBe(true);
+  });
+
+  it("changes in quick succession leave exactly the listener that is wanted", async () => {
+    const counters = { starts: 0, stops: 0 };
+    const { mgr, map } = manager({ counters, rows: [row()] });
+    await Promise.all([
+      mgr.reconcileSource({ sourceId: "src-1" }),
+      mgr.reconcileSource({ sourceId: "src-1" }),
+    ]);
+    expect(counters.starts - counters.stops).toBe(1);
+
+    map.set("src-1", row({ enabled: false }));
+    await Promise.all([
+      mgr.reconcileSource({ sourceId: "src-1" }),
+      mgr.reconcileSource({ sourceId: "src-1" }),
+    ]);
+    expect(counters.starts - counters.stops).toBe(0);
+  });
+
+  it("a start that works ends the failures before it", async () => {
+    let broken = true;
+    const { mgr, map } = manager({
+      counters: { starts: 0, stops: 0 },
+      rows: [row()],
+      onStart: () => {
+        if (broken) throw new Error("bad certificate");
+      },
+    });
+    await mgr.reconcileSource({ sourceId: "src-1" });
+    expect(map.get("src-1")?.consecutiveFailures).toBe(1);
+    broken = false;
+    // Nobody has to save the source again: the periodic check retries.
+    await mgr.check();
+    expect(map.get("src-1")?.consecutiveFailures).toBe(0);
+    await mgr.stop();
+  });
+
+  it("the check repairs what a missed event left behind", async () => {
+    const counters = { starts: 0, stops: 0 };
+    const { mgr, map } = manager({ counters, rows: [row()] });
+    await mgr.check();
+    await mgr.check();
+    expect(counters).toEqual({ starts: 1, stops: 0 });
+    map.set("src-1", row({ config: { port: 2 } }));
+    await mgr.check();
+    expect(counters).toEqual({ starts: 2, stops: 1 });
+    map.delete("src-1");
+    await mgr.check();
+    expect(counters).toEqual({ starts: 2, stops: 2 });
+  });
+
+  describe("a port that is taken", () => {
+    const portTaken = () => {
+      throw Object.assign(new Error("Failed to listen"), { code: "EADDRINUSE" });
+    };
+
+    it("is no failure while another process runs the listener", async () => {
+      const { mgr, failures } = manager({
+        counters: { starts: 0, stops: 0 },
+        rows: [row({ lastRunAt: new Date() })],
+        onStart: portTaken,
+      });
+      await mgr.check();
+      await mgr.reconcileSource({ sourceId: "src-1" });
+      expect(failures).toEqual([]);
+    });
+
+    it("waits for the stamp of the process that was faster", async () => {
+      const { mgr, map, failures } = manager({
+        counters: { starts: 0, stops: 0 },
+        rows: [row()],
+        onStart: portTaken,
+        portTakenGraceMs: 40,
+      });
+      const attempt = mgr.reconcileSource({ sourceId: "src-1" });
+      await Bun.sleep(5);
+      map.set("src-1", row({ lastRunAt: new Date() }));
+      await attempt;
+      expect(failures).toEqual([]);
+    });
+
+    it("is a failure when nobody runs the listener", async () => {
+      const stale = new Date(Date.now() - 10 * 60_000);
+      const { mgr, failures } = manager({
+        counters: { starts: 0, stops: 0 },
+        rows: [row({ lastRunAt: stale })],
+        onStart: portTaken,
+      });
+      await mgr.check();
+      // The stamp of a failure is no sign of life either.
+      await mgr.check();
+      expect(failures).toEqual(["src-1", "src-1"]);
+    });
+
+    it("a stamp from before a change does not count", async () => {
+      const { mgr, failures } = manager({
+        counters: { starts: 0, stops: 0 },
+        rows: [row({ lastRunAt: new Date(Date.now() - 30_000) })],
+        onStart: portTaken,
+      });
+      await mgr.reconcileSource({ sourceId: "src-1" });
+      expect(failures).toEqual(["src-1"]);
+    });
   });
 });
