@@ -85,10 +85,8 @@ export const NOTIFICATION_SEND_TIMEOUT_MS = 75_000;
 /** The result of `send`, or a retryable failure when it takes too long. */
 async function withinSendTimeout({
   send,
-  timeoutMs,
 }: {
   send: Promise<NotificationDeliveryResult>;
-  timeoutMs: number;
 }): Promise<NotificationDeliveryResult> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<NotificationDeliveryResult>((resolve) => {
@@ -97,9 +95,9 @@ async function withinSendTimeout({
         resolve({
           ok: false,
           failure: "retryable",
-          error: `The channel did not answer within ${Math.round(timeoutMs / 1000)} seconds`,
+          error: `The channel did not answer within ${NOTIFICATION_SEND_TIMEOUT_MS / 1000} seconds`,
         }),
-      timeoutMs,
+      NOTIFICATION_SEND_TIMEOUT_MS,
     );
   });
   try {
@@ -129,7 +127,6 @@ export function defineNotificationStrategy<
     TTeamAddress,
     TPersonalAddress
   >,
-  { sendTimeoutMs = NOTIFICATION_SEND_TIMEOUT_MS }: { sendTimeoutMs?: number } = {},
 ): ErasedNotificationStrategy {
   const {
     send,
@@ -215,7 +212,6 @@ export function defineNotificationStrategy<
     capabilities,
     send: async (context) =>
       withinSendTimeout({
-        timeoutMs: sendTimeoutMs,
         send: send.call(strategy, {
           ...context,
           strategyConfig: parseConfig(context.strategyConfig),
@@ -228,7 +224,6 @@ export function defineNotificationStrategy<
   if (sendDigest) {
     erased.sendDigest = async (context) =>
       withinSendTimeout({
-        timeoutMs: sendTimeoutMs,
         send: sendDigest.call(strategy, {
           ...context,
           strategyConfig: parseConfig(context.strategyConfig),
