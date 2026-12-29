@@ -610,7 +610,7 @@ export const notificationContract = {
       sideEffects: [
         "Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients.",
         "Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule.",
-        "Also dispatches to the registered audience sinks. With an `idempotencyKey`, a sink that fails makes the call throw after the in-app deliveries, so a retry with the same key reaches only the sinks that did not deliver.",
+        "Also dispatches to the registered audience sinks (readers without an account), unless `externalBody` is null. With an `idempotencyKey`, a sink that fails makes the call throw after the in-app deliveries, so a retry with the same key reaches only the sinks that did not deliver.",
       ],
       notes: [
         "Returns `notifiedCount`; zero recipients is a success.",
@@ -653,6 +653,14 @@ export const notificationContract = {
           .string()
           .max(20_000)
           .describe("Notification body (supports markdown)"),
+        externalBody: z
+          .string()
+          .max(20_000)
+          .nullable()
+          .optional()
+          .describe(
+            "The body for readers without an account (the email subscribers of a public status page). Omit to send them the same body; null to tell them nothing. Set it when the body or the record is not public.",
+          ),
         details: NotificationDetailsInput,
         importance: z
           .enum(["info", "warning", "critical"])

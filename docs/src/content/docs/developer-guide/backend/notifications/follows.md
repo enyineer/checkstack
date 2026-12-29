@@ -163,6 +163,18 @@ await notificationClient.notifyFollowers({
 });
 ```
 
+Readers without an account (the subscribers of a public status page) get the
+same `body`. When the body or the record is not public, pass `externalBody`: the
+text they get instead, or `null` to tell them nothing.
+
+```ts
+await notificationClient.notifyFollowers({
+  // ...
+  body: `Incident updated.\n\n${internalDetails}`,
+  externalBody: isPrivate ? null : "Incident updated.",
+});
+```
+
 `about` lists what the alert is about. Followers of the incident, of any of
 its systems, of those systems' groups, and of everything receive it, unless a
 mute on the way blocks them. Inline `parents` replace the stored edges of
