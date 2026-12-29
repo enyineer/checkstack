@@ -105,14 +105,14 @@ export const shellRunConfigSchema = z.object({
     "x-editor-types": ["shell"],
     "x-script-testable": true,
     "x-help": {
-      summary: "The Bash commands to run. A non-zero exit code fails the step.",
+      summary: "The shell commands to run (POSIX sh, not bash). A non-zero exit code fails the step.",
       details:
         "{{ }} templates are NOT filled in here. Read run data from $CHECKSTACK_* variables instead: type $ for the list. Output is captured for later steps as artifacts.<actionId>.shell_result.stdout.",
       example: 'echo "Restarting $CHECKSTACK_TRIGGER_PAYLOAD_SYSTEMID"',
     },
   })
     .max(1_000_000)
-    .describe("Bash script to execute"),
+    .describe("Shell script to run (POSIX sh, not bash)"),
   env: withConfigMeta(
     {
       schema: z
