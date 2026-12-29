@@ -248,7 +248,7 @@ The reference implementation is the **syslog** source type (`logstream.syslog`, 
 
 ## Derive sources
 
-A `derive` source type transforms one signal into another. Its seam is `derive: { fromSignal, getInputStreamId, process }`: `fromSignal` is the signal it CONSUMES (distinct from `signals`, which it EMITS), `getInputStreamId(config)` resolves the input stream id from validated config, and `process` folds the flushed records into output records emitted through the bound sink. The INPUT stream is named in config; the OUTPUT streams come from the instance's bindings. Saving a derive source requires manage access to both.
+A `derive` source type transforms one signal into another. Its seam is `derive: { fromSignal, getInputStreamId, process }`: `fromSignal` is the signal it CONSUMES (distinct from `signals`, which it EMITS), `getInputStreamId(config)` resolves the input stream id from validated config, and `process` folds the flushed records into output records emitted through the bound sink. The INPUT stream is named in config; the OUTPUT streams come from the instance's bindings. Creating a derive source, giving it another input stream or adding an output stream requires manage access to the input and the output streams. Whoever may edit the source, but not its input stream, can still change the rest.
 
 Derivation is a **post-flush tap**: the dispatcher (`core/telemetry-backend/src/derive.ts`) runs `process` only AFTER the input stream's flush has committed, and the tap is fully error-isolated - a deriver throw is caught and recorded as the instance's `lastError`, and can never break or slow the source stream's ingest. The tap is a no-op until connected and skips empty batches.
 

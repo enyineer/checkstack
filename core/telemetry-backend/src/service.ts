@@ -243,22 +243,34 @@ export async function assertBindingsAuthorized({
 export async function assertInputStreamAuthorized({
   type,
   config,
-  storedConfig,
+  bindings,
+  stored,
   sinkRegistry,
   user,
 }: {
   type: RegisteredTelemetrySourceType;
   /** The parsed config about to be saved. */
   config: Record<string, unknown>;
-  /** The saved config: an unchanged input stream was authorized before. */
-  storedConfig?: Record<string, unknown>;
+  /** The bindings about to be saved. */
+  bindings: SourceBinding[];
+  /**
+   * What is saved. The same input stream into the same streams, or fewer, was
+   * authorized before; a new output stream shows the records to other people.
+   */
+  stored?: { config: Record<string, unknown>; bindings: SourceBinding[] };
   sinkRegistry: TelemetrySinkRegistry;
   user: AuthUser | undefined;
 }): Promise<void> {
   if (!type.derive) return;
   const streamId = type.derive.getInputStreamId(config);
-  if (storedConfig) {
-    const before = type.config.safeValidate(storedConfig);
+  const addsOutput = bindings.some(
+    (binding) =>
+      !stored?.bindings.some(
+        (b) => b.signal === binding.signal && b.streamId === binding.streamId,
+      ),
+  );
+  if (stored && !addsOutput) {
+    const before = type.config.safeValidate(stored.config);
     if (before.success && type.derive.getInputStreamId(before.data) === streamId) {
       return;
     }
@@ -641,7 +653,13 @@ export function createTelemetryService({
         sourceId: id,
       });
       const parsedConfig = parseConfig({ type, config: configToStore });
-      await assertInputStreamAuthorized({ type, config: parsedConfig, sinkRegistry, user });
+      await assertInputStreamAuthorized({
+        type,
+        config: parsedConfig,
+        bindings: input.bindings,
+        sinkRegistry,
+        user,
+      });
 
       const intervalSeconds = resolveInterval({
         type,
@@ -783,14 +801,17 @@ export function createTelemetryService({
           sourceId: id,
         });
         nextConfig = parseConfig({ type, config: configToStore, stored: existing.config });
+        secretChanges = { toStore, toClear };
+      }
+      if (body.config || body.bindings) {
         await assertInputStreamAuthorized({
           type,
           config: nextConfig,
-          storedConfig: existing.config,
+          bindings: body.bindings ?? existing.bindings,
+          stored: existing,
           sinkRegistry,
           user,
         });
-        secretChanges = { toStore, toClear };
       }
 
       const intervalSeconds =

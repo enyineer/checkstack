@@ -3,6 +3,8 @@ import { hostServices } from "@checkstack/backend-api/host";
 import {
   runUpgradeStep, createBackendPlugin, coreServices, runOnce, type SafeDatabase, containsPattern, configRegistryValidatorExtensionPoint } from "@checkstack/backend-api";
 import { moveClearSourceSecrets } from "./clear-secret-backfill";
+import { markSourcesOfMissingSatellites } from "./satellite/removed";
+import { SatelliteApi } from "@checkstack/satellite-common";
 import { createTelemetryConfigValidator } from "./config-registry-validator";
 import {
   secretReferenceExtensionPoint,
@@ -379,6 +381,21 @@ export default createBackendPlugin({
               internalSecrets,
               advisoryLock,
               logger,
+            }),
+        });
+        await runUpgradeStep({
+          name: "Marking the telemetry sources of deleted satellites",
+          logger,
+          run: () =>
+            markSourcesOfMissingSatellites({
+              db: database as SafeDatabase<typeof schema>,
+              listSatelliteIds: async () => {
+                const { satellites } = await rpcClient
+                  .forPlugin(SatelliteApi)
+                  .listSatellites();
+                return satellites.map(({ id }) => id);
+              },
+              satelliteRemoved: (input) => telemetry.satelliteRemoved(input),
             }),
         });
         try {

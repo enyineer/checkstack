@@ -39,7 +39,11 @@ import { createTelemetryService } from "./service";
 import { createTelemetrySecretReferenceContributor } from "./secret-usage-contributor";
 import { moveClearSourceSecrets } from "./clear-secret-backfill";
 import { createWebhookHandler } from "./webhooks";
-import { createSatelliteRemovedHandler, SATELLITE_REMOVED_ERROR } from "./satellite/removed";
+import {
+  createSatelliteRemovedHandler,
+  markSourcesOfMissingSatellites,
+  SATELLITE_REMOVED_ERROR,
+} from "./satellite/removed";
 import { createTelemetrySinkRegistry, createTelemetrySourceRegistry, type RegisteredTelemetrySink } from "./extension-points";
 import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 
@@ -1366,6 +1370,20 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
       body: { name: "Renamed", config: { inputStreamId: "mine" } },
       user,
     });
+    // But not send its records to another stream, with or without the config.
+    const elsewhere = [{ signal: "metrics" as const, streamId: "other-metrics" }];
+    for (const body of [
+      { bindings: elsewhere },
+      { bindings: [...input.bindings, ...elsewhere] },
+      { bindings: elsewhere, config: { inputStreamId: "mine" } },
+    ]) {
+      await expect(
+        other.updateSource({ id: created.id, body, user }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    }
+    expect((await other.getSource({ id: created.id })).bindings).toMatchObject(input.bindings);
+    await other.updateSource({ id: created.id, body: { bindings: input.bindings }, user });
+    await service.updateSource({ id: created.id, body: { bindings: elsewhere }, user });
   });
 
   it("a type with its own verification gets its deliveries, also with a new secret", async () => {
@@ -1451,5 +1469,37 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
     expect(await state(on.id)).toEqual({ lastError: SATELLITE_REMOVED_ERROR, satelliteId: "gone" });
     expect(await state(off.id)).toEqual({ lastError: SATELLITE_REMOVED_ERROR, satelliteId: "gone" });
     expect(await state(other.id)).toEqual({ lastError: null, satelliteId: "kept" });
+  });
+
+  it("the upgrade marks sources of satellites that are gone, once", async () => {
+    const { service } = build(testDb.db);
+    const input = { ...createInput, sourceTypeId: "p.edge", config: { url: "https://x" } };
+    await service.createSource({ input: { ...input, satelliteId: "gone-before" }, user });
+    await service.createSource({ input: { ...input, satelliteId: "still-there" }, user });
+    const reported: string[] = [];
+    const satelliteRemoved = createSatelliteRemovedHandler({
+      db: testDb.db,
+      reportHealth: async ({ sourceId }) => void reported.push(sourceId),
+      logger: createMockLogger(),
+    });
+    const all = await testDb.db
+      .selectDistinct({ id: telemetrySources.satelliteId })
+      .from(telemetrySources);
+    const run = (listSatelliteIds: () => Promise<string[]>) =>
+      markSourcesOfMissingSatellites({ db: testDb.db, listSatelliteIds, satelliteRemoved });
+
+    await expect(
+      run(async () => {
+        throw new Error("satellite plugin unreachable");
+      }),
+    ).rejects.toThrow("unreachable");
+    expect(reported).toEqual([]);
+
+    const listed = async () =>
+      all.flatMap(({ id }) => (id === null || id === "gone-before" ? [] : [id]));
+    await run(listed);
+    expect(reported).toHaveLength(1);
+    await run(listed);
+    expect(reported).toHaveLength(1);
   });
 });
