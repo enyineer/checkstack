@@ -75,7 +75,7 @@ Templating is not limited to HTTP. Most connection and target fields across the 
 > A field that accepts templating shows a small **Templating** badge next to its label, and typing `{{` offers autocomplete for the available variables. Pick a system and an environment under **Test as** in the editor's test panel and a **Preview** line appears under each templatable field, resolving the template against that environment's custom fields so you can confirm the substitution looks right before saving. **Test now** then runs the check against that environment.
 
 > [!WARNING]
-> If the check signs in with a password or token, fill in **Allowed hosts** in its settings. Otherwise everyone who can edit the environment's or the system's fields can send the credentials to another server. See [Keep credentials on your own hosts](/checkstack/user-guide/concepts/environments/#keep-credentials-on-your-own-hosts).
+> If the check signs in with a password or token, fill in **Allowed hosts** in its settings, or it cannot be saved. Otherwise everyone who can edit the environment's or the system's fields could send the credentials to another server. See [Keep credentials on your own hosts](/checkstack/user-guide/concepts/environments/#keep-credentials-on-your-own-hosts).
 
 ### Assign to the system
 

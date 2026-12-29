@@ -212,7 +212,7 @@ export const myConfigSchema = baseStrategyConfigSchema.extend({
 });
 ```
 
-The execution engine, on the core and on satellites, compares every rendered `x-destination` text of the strategy and of its collectors with the list and fails the run before it connects. When your strategy connects to an address that no such field holds, such as a redirect or a step, call `assertAllowedHost({ allowedHosts: allowedHostsOf({ config }), address })` yourself. A check without a list is not restricted. The list is a destination field too, so changing it asks for the credentials again.
+The execution engine, on the core and on satellites, compares every rendered `x-destination` text of the strategy and of its collectors with the list and fails the run before it connects. When your strategy connects to an address that no such field holds, such as a redirect or a step, call `assertAllowedHost({ allowedHosts: allowedHostsOf({ config }), address })` yourself. A check without a list is not restricted, but one that combines a credential with a template in its host cannot be created, edited or tested until the list is filled in (`findMissingAllowedHosts`, enforced in the one write path of health checks). A text field named `url` counts as an address there even without the marker, because the steps of a flow render their own templates. The list is a destination field too, so changing it asks for the credentials again.
 
 #### Use the shared rule in your plugin
 

@@ -26,7 +26,7 @@ Settings for the whole check (the strategy):
 | `proxyUrl`, `proxyUsername`, `proxyPassword` | Send requests through an HTTP proxy. The destination guard then applies to the proxy host. Supports `{{ environment.* }}` templates. |
 | `clientCertificate`, `clientKey` | Client certificate and private key (PEM, both required together) presented to servers that demand mutual TLS (mTLS). Both are secrets. The certificate is sent on every HTTPS request of the check, including the steps of an [HTTP flow](/checkstack/user-guide/reference/http-flow-checks/). |
 | `egressDenyCidrs` | Extra CIDR ranges the check may never connect to, on top of the always-on cloud metadata and link-local block. |
-| `allowedHosts` | The only hosts the check may connect to, such as `api.example.com` or `*.example.com`. Covers the URL, the proxy, redirects and every step of an [HTTP flow](/checkstack/user-guide/reference/http-flow-checks/). Behind a proxy, a check with allowed hosts does not follow redirects. Set it when a check with credentials has a [templated address](/checkstack/user-guide/concepts/environments/#keep-credentials-on-your-own-hosts). |
+| `allowedHosts` | The only hosts the check may connect to, such as `api.example.com` or `*.example.com`. Covers the URL, the proxy, redirects and every step of an [HTTP flow](/checkstack/user-guide/reference/http-flow-checks/). Behind a proxy, a check with allowed hosts does not follow redirects. Required when a check with credentials has a [templated address](/checkstack/user-guide/concepts/environments/#keep-credentials-on-your-own-hosts). |
 
 Settings of each **HTTP request** item:
 
@@ -101,6 +101,8 @@ spec:
   config:
     authType: token
     authToken: "${{ secrets.payments-api-token }}"
+    # Required: the check has a secret and the environment decides its address.
+    allowedHosts: ["*.example.com"]
   collectors:
     - collectorId: healthcheck-http.request
       config:

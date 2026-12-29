@@ -1,6 +1,7 @@
 ---
 "@checkstack/healthcheck-backend-api": minor
 "@checkstack/healthcheck-execution": minor
+"@checkstack/healthcheck-backend": minor
 "@checkstack/healthcheck-browser-backend": minor
 "@checkstack/healthcheck-http-backend": minor
 "@checkstack/healthcheck-imap-backend": minor
@@ -19,4 +20,6 @@
 "@checkstack/healthcheck-websocket-backend": minor
 ---
 
-Checks with credentials can be limited to the hosts you choose. The new **Allowed hosts** setting lists the only hosts a check may connect to, for example `api.example.com` or `*.example.com`. Fill it in when the address uses environment or system fields, because whoever can edit those fields otherwise decides which server gets the credentials. The list is empty by default, and existing checks run as before.
+Checks with credentials can be limited to the hosts you choose. The new **Allowed hosts** setting lists the only hosts a check may connect to, for example `api.example.com` or `*.example.com`. In a browser check it lists the hosts the browser may open pages from, redirects, clicks and new tabs included.
+
+The list is required when a check has credentials and an environment or system field decides its host, because whoever can edit those fields would otherwise decide which server gets the credentials. Such a check cannot be created, edited or tested until you fill it in. Checks you already have keep running, and GitOps keeps syncing unchanged manifests.

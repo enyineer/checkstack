@@ -55,5 +55,7 @@ describe("health-check configuration write path", () => {
     const source = readFileSync(join(SRC, "config-mutations.ts"), "utf8");
     expect(source.match(/assertCreatable\(\{/g)?.length).toBe(2);
     expect(source).toContain("assertUpdateReferencesRegistered({");
+    // Once for both creates (assertCreatable), once for the update.
+    expect(source.match(/assertAllowedHostsListed\(\{/g)?.length).toBe(2);
   });
 });

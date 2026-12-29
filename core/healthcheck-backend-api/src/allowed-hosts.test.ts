@@ -1,11 +1,19 @@
 import { describe, expect, it } from "bun:test";
-import { configNumber, configString, isDestinationSchema } from "@checkstack/common";
+import {
+  configNumber,
+  configString,
+  isDestinationSchema,
+  secret,
+  SECRET_CLEAR_SENTINEL,
+  withConfigMeta,
+} from "@checkstack/common";
 import { z } from "zod";
 import {
   allowedHostsConfig,
   allowedHostsOf,
   assertAllowedDestinations,
   assertAllowedHost,
+  findMissingAllowedHosts,
 } from "./allowed-hosts";
 
 const allowed = (address: string, ...allowedHosts: string[]): boolean => {
@@ -91,5 +99,93 @@ describe("allowedHostsConfig", () => {
     expect(check({ ...config, host: "" })).not.toThrow();
     expect(check({ ...config, host: "evil.example" })).toThrow('"evil.example"');
     expect(check({ ...config, relays: [{ url: "https://evil.example" }] })).toThrow("evil.example");
+  });
+});
+
+describe("findMissingAllowedHosts", () => {
+  const strategySchema = z.object({
+    host: configString({ "x-templatable": true, "x-destination": true }).optional(),
+    password: secret({ id: "password" }).optional(),
+    ...allowedHostsConfig,
+  });
+  const collectorSchema = z.object({
+    steps: z
+      .array(
+        z.discriminatedUnion("type", [
+          z.object({ type: z.literal("goto"), url: z.string() }),
+          z.object({ type: z.literal("fill"), value: z.string() }),
+        ]),
+      )
+      .optional(),
+    secretEnv: withConfigMeta({
+      schema: z.record(z.string(), z.string()),
+      meta: { "x-secret-env": true },
+    }).optional(),
+  });
+  const refused = (
+    config: z.input<typeof strategySchema>,
+    collector: z.input<typeof collectorSchema> = {},
+  ): boolean =>
+    findMissingAllowedHosts({
+      strategy: { schema: strategySchema, config },
+      collectors: [{ schema: collectorSchema, config: collector }],
+    }) !== undefined;
+
+  it("asks for the list when a credential meets a templated host", () => {
+    const password = "s3cret";
+    expect(refused({ host: "{{ environment.host }}", password })).toBe(true);
+    expect(refused({ host: "{{ environment.host }}", password, allowedHosts: [] })).toBe(true);
+    expect(
+      refused({ host: "{{ environment.host }}", password, allowedHosts: ["*.example.com"] }),
+    ).toBe(false);
+  });
+
+  it("asks for nothing without a credential or without a template", () => {
+    expect(refused({ host: "{{ environment.host }}" })).toBe(false);
+    expect(refused({ host: "{{ environment.host }}", password: "" })).toBe(false);
+    expect(refused({ host: "{{ environment.host }}", password: SECRET_CLEAR_SENTINEL })).toBe(false);
+    expect(refused({ host: "db.example.com", password: "s3cret" })).toBe(false);
+  });
+
+  it("sees the URL of a step, and secrets mapped for the steps", () => {
+    const steps = [{ type: "goto" as const, url: "{{ system.metadata.url }}/login" }];
+    const secretEnv = { PASSWORD: "${{ secrets.login }}" };
+    expect(refused({}, { steps, secretEnv })).toBe(true);
+    expect(refused({ password: "s3cret" }, { steps })).toBe(true);
+    expect(refused({}, { steps, secretEnv: {} })).toBe(false);
+    expect(
+      refused({}, { secretEnv, steps: [{ type: "fill", value: "{{ environment.user }}" }] }),
+    ).toBe(false);
+  });
+
+  it("looks only at templates that can change the host", () => {
+    const templated = (url: string) =>
+      refused({ password: "s3cret" }, { steps: [{ type: "goto", url }] });
+    for (const url of [
+      "https://{{ environment.host }}/x",
+      "https://api.example.com{{ environment.suffix }}/x",
+      "https://api.example.com:{{ environment.port }}/x",
+      "{{ environment.scheme }}://api.example.com/x",
+      "${{ env.BASE }}{{ environment.path }}",
+    ]) {
+      expect([url, templated(url)]).toEqual([url, true]);
+    }
+    for (const url of [
+      "https://api.example.com/{{ environment.path }}",
+      "https://api.example.com?x={{ environment.id }}",
+      "${{ env.BASE_URL }}/login",
+    ]) {
+      expect([url, templated(url)]).toEqual([url, false]);
+    }
+  });
+
+  it("asks nothing of a check type that has no such setting", () => {
+    const schema = strategySchema.omit({ allowedHosts: true });
+    expect(
+      findMissingAllowedHosts({
+        strategy: { schema, config: { host: "{{ environment.host }}", password: "x" } },
+        collectors: [],
+      }),
+    ).toBeUndefined();
   });
 });

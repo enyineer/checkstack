@@ -45,6 +45,7 @@ import {
 } from "./satellite-readiness-guard";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
+import { assertAllowedHostsListed } from "./allowed-hosts-guard";
 import {
   assertCollectorsRegistered,
   assertStrategyRegistered,
@@ -405,18 +406,24 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
   /**
    * Refuse a NEW configuration whose strategy or collector ids nothing is
    * registered under: it would schedule but never run. Lives here, in the one
-   * write path, so the RPC router, GitOps and the AI tools cannot diverge.
+   * write path, so the RPC router, GitOps and the AI tools cannot diverge. The
+   * same goes for a check whose credentials could be sent anywhere
+   * (allowed-hosts-guard.ts).
    */
   const assertCreatable = ({
-    strategyId,
-    collectors,
+    configuration,
   }: {
-    strategyId: string;
-    collectors: ReadonlyArray<{ collectorId: string }> | undefined;
+    configuration: CreateHealthCheckConfiguration;
   }): void => {
-    assertStrategyRegistered({ strategyId, registry });
+    assertStrategyRegistered({ strategyId: configuration.strategyId, registry });
     assertCollectorsRegistered({
-      collectorIds: (collectors ?? []).map((entry) => entry.collectorId),
+      collectorIds: (configuration.collectors ?? []).map((entry) => entry.collectorId),
+      collectorRegistry,
+    });
+    assertAllowedHostsListed({
+      next: configuration,
+      stored: undefined,
+      registry,
       collectorRegistry,
     });
   };
@@ -432,10 +439,7 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       input: CreateHealthCheckConfiguration;
       actor: MutationActor;
     }): Promise<HealthCheckConfiguration> {
-      assertCreatable({
-        strategyId: input.strategyId,
-        collectors: input.collectors,
-      });
+      assertCreatable({ configuration: input });
       const created = await guarded({
         strategyConfig: input.config,
         collectors: input.collectors,
@@ -492,6 +496,26 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
         registry,
         collectorRegistry,
       });
+      if (stored && (body.strategyId || body.config || body.collectors)) {
+        const strategyId = body.strategyId ?? stored.strategyId;
+        const incoming = {
+          config: body.config ?? stored.config,
+          collectors: body.collectors ?? stored.collectors,
+        };
+        const effective = mergeSecrets
+          ? await service.restoreSecretsForValidation({
+              existingConfigurationId: id,
+              strategyId,
+              ...incoming,
+            })
+          : incoming;
+        assertAllowedHostsListed({
+          next: { strategyId, ...effective },
+          stored,
+          registry,
+          collectorRegistry,
+        });
+      }
       // Diff the REDACTED before/after so no secret value enters the log.
       // Computed inside the write transaction (the announcement depends on it)
       // and reused for the change log afterwards.
@@ -750,10 +774,7 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       actor: MutationActor;
       queueManager: QueueManager;
     }): Promise<HealthCheckConfiguration> {
-      assertCreatable({
-        strategyId: input.configuration.strategyId,
-        collectors: input.configuration.collectors,
-      });
+      assertCreatable({ configuration: input.configuration });
       await assertSatellitesReady({
         strategyId: input.configuration.strategyId,
         satelliteIds: input.satelliteIds,

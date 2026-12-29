@@ -36,6 +36,7 @@ spec:
     timeout: 10000
     authType: token
     authToken: \${{ secrets.PAYMENTS_API_TOKEN }}
+    allowedHosts: ["*.example.com"]
   collectors:
     - collectorId: healthcheck-http.request
       config:
@@ -147,6 +148,7 @@ spec:
     "A check that no `System` lists under `spec.healthchecks` is stored but never runs.",
     "`assignmentDefaults` holds the per-system settings (thresholds, recovery time, locations, environments, notification policy, retention) every assigned system uses unless its `System` entry sets its own. Changing a default updates every system that follows it; a system that overrides a setting keeps its own value.",
     "Use `{{ environment.<field> }}` and `{{ system.metadata.<field> }}` templates in templatable fields (such as a collector `url`) so one check covers every environment.",
+    "A check that has credentials AND such a template in its host needs `allowedHosts` in its strategy `config` (for example `[\"*.example.com\"]`): the only hosts it may connect to. A stored check whose settings stay unchanged keeps syncing without it.",
     "Collectors fail only when the probe itself could not complete (connection refused, timeout). A 404, a non-zero exit code or an empty result is recorded as a metric and graded by `assertions`, so write the expectation as an assertion.",
     "Strategies and collectors are validated strictly when the manifest is validated and when it syncs: a misspelled config field is an error, not ignored.",
   ],
